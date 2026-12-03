@@ -32,6 +32,13 @@ export function CallVisualSettings({kind}:{kind:CallVisualKind}){
       <button type="button" className="menu-item w-full" aria-expanded={previewOpen} onClick={()=>setPreviewOpen(v=>!v)}><div className="menu-label-group"><span className="menu-label">预览</span><span className="menu-desc">调整参数时实时显示</span></div><span className="menu-right">{previewOpen?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</span></button>
       {previewOpen&&<CallVisualPreview kind={kind} group={group}/>}
       {group.enabled&&<>
+
+      </>}
+      {group.enabled&&<>
+        <ExtraEditor kind={kind} config={c} onChange={extra=>update({extra:{...c.extra,...extra}})}/>
+
+        <button type="button" className="menu-item" onClick={()=>{update(defaultCallVisual(kind));setSelected("");setName("");}}><span className="menu-label">恢复默认参数</span></button>
+
         <section className="call-visual-preset-section" aria-label="美化预设管理">
           <button type="button" className="menu-item w-full call-visual-preset-toggle" aria-expanded={presetOpen} onClick={()=>setPresetOpen(v=>!v)}>
             <div className="menu-label-group"><span className="menu-label">美化预设</span><span className="menu-desc">{group.presets.length?`${group.presets.length} 个已保存预设`:"点击展开管理、导入或导出"}</span></div>
@@ -50,11 +57,6 @@ export function CallVisualSettings({kind}:{kind:CallVisualKind}){
           <div className="call-visual-preset-io"><button type="button" className="ui-btn ui-btn-outline" onClick={()=>{const payload={format:"tutuma-call-visual-preset",version:1,kind,presets:group.presets};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`tutuma-${kind}-call-presets.json`;a.click();URL.revokeObjectURL(url);}}>导出预设</button><button type="button" className="ui-btn ui-btn-outline" onClick={()=>importRef.current?.click()}>导入预设</button><input ref={importRef} type="file" accept="application/json,.json" hidden onChange={async e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;try{const parsed=JSON.parse(await file.text());if(parsed?.format!=="tutuma-call-visual-preset"||!Array.isArray(parsed.presets))throw new Error("文件格式不正确");if(parsed.kind!==kind)throw new Error("这是另一种通话类型的预设文件，请在对应的美化设置中导入");const incoming=parsed.presets.filter((p:any)=>p&&typeof p.name==="string"&&p.config&&typeof p.config==="object").slice(0,50).map((p:any)=>({id:"call-visual-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name:p.name,config:normalizeCallVisual(kind,p.config)}));if(!incoming.length)throw new Error("文件中没有可导入的预设");persist({...group,presets:[...group.presets,...incoming].slice(0,50)});window.alert(`已导入 ${incoming.length} 个${kind==="video"?"视频":"语音"}通话预设`);}catch(err){window.alert(err instanceof Error?err.message:"导入失败");}}}/></div>
           </div>}
         </section>
-      </>}
-      {group.enabled&&<>
-        <ExtraEditor kind={kind} config={c} onChange={extra=>update({extra:{...c.extra,...extra}})}/>
-
-        <button type="button" className="menu-item" onClick={()=>{update(defaultCallVisual(kind));setSelected("");setName("");}}><span className="menu-label">恢复默认参数</span></button>
       </>}
     </div>}
   </div>;
