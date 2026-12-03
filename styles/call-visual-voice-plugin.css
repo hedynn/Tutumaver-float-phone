@@ -44,7 +44,10 @@
 :is([data-call-visual="voice"],[data-call-visual="voice"] *) :is(.voicecall-dark,.gcall-voice-cards,.gcall-setup-root) .chat-call-input-dialog form > button {background:var(--tvcv-input-button-bg)!important;color:var(--tvcv-input-button-text)!important;border-color:var(--tvcv-input-border)!important;}
 [data-call-visual="voice"].voicecall-dark.voicecall-cards .call-speech-row {display:flex!important;align-items:flex-start!important;gap:6px!important;width:100%;min-width:0;}
 [data-call-visual="voice"].voicecall-cards .call-speech-bubble {display:block!important;min-width:0;max-width:100%;padding:10px 13px!important;box-shadow:0 5px 19px #0002!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-[data-call-visual="voice"].voicecall-dark.voicecall-cards .call-speech-audio {background:var(--tvcv-speech-bg)!important;color:var(--tvcv-speech-text)!important;border-radius:var(--tvcv-bubble-radius)!important;}
+[data-call-visual="voice"].voicecall-dark.voicecall-cards .call-speech-audio {background:var(--tvcv-speech-bg)!important;color:var(--tvcv-speech-text)!important;border-radius:var(--tvcv-bubble-radius)!important;opacity:1!important;}
+[data-call-visual="voice"].voicecall-dark.voicecall-cards .call-speech-audio svg {opacity:var(--tvcv-speech-icon-opacity,1)!important;}
+[data-call-visual="voice"] .call-speech-audio {background:var(--tvcv-speech-bg)!important;color:var(--tvcv-speech-text)!important;opacity:1!important;}
+[data-call-visual="voice"] .call-speech-audio svg {opacity:var(--tvcv-speech-icon-opacity,1)!important;}
 [data-call-visual="voice"].voicecall-dark.voicecall-cards .call-speech-translate {background:var(--tvcv-speech-bg)!important;color:var(--tvcv-speech-text)!important;}
 [data-call-visual="voice"].voicecall-dark.voicecall-cards .chat-call-line {color:var(--tvcv-bubble-text)!important;}
 :is([data-call-visual="voice"].voicecall-dark,[data-call-visual="voice"].gcall-voice-cards) .call039-voice-compose,
@@ -171,7 +174,7 @@
 :is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-preview-person-card .chat-call-line {padding:1px 0!important}
 :is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-preview-person-card .call-speech-row {display:flex;align-items:center;justify-content:center;gap:3px}
 :is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-preview-person-card .call-speech-audio {width:12px;height:12px;padding:0;border:0;background:var(--tvcv-speech-bg);color:var(--tvcv-speech-text);border-radius:4px}
-:is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-preview-person-card .call-speech-audio svg {width:8px;height:8px;stroke:currentColor;fill:none}
+:is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-preview-person-card .call-speech-audio svg {width:8px;height:8px;stroke:currentColor;fill:none;opacity:var(--tvcv-speech-icon-opacity,1)}
 :is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-preview-person-card .call-speech-bubble {display:block!important;min-width:0;max-width:100%;font-size:8px;line-height:1.35;box-shadow:0 2px 6px #0002}
 :is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-preview-person-card .call-speech-translation {display:block}
 :is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-preview-person-card .chat-call-user-line {display:block!important;width:fit-content;max-width:90%;margin:0 auto;font-size:8px;line-height:1.35}

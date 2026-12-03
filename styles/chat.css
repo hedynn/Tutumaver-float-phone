@@ -8768,11 +8768,11 @@
 
 /* Restore native typography for ordinary call-visual option rows. Keep preset-management typography untouched. */
 .call-visual-editor .call-visual-extra .menu-label {
-  font-size: calc(12.6px * var(--app-text-scale, 1)) !important;
+  font-size: calc(11.6px * var(--app-text-scale, 1)) !important;
   font-weight: 400 !important;
 }
 .call-visual-editor .call-visual-extra .menu-desc {
-  font-size: calc(10.8px * var(--app-text-scale, 1)) !important;
+  font-size: calc(9.8px * var(--app-text-scale, 1)) !important;
   font-weight: 500 !important;
 }
 
@@ -8823,3 +8823,7 @@
 .call-visual-editor :is(button, input, select, textarea)::selection { background: transparent !important; }
 .call-visual-editor :is(button, input, select, textarea):focus,
 .call-visual-editor :is(button, input, select, textarea):focus-visible { border-color: inherit !important; }
+
+/* v13: call-visual subcategory rows and their selected values sit one type step below parent headings. */
+.call-visual-editor .call-visual-extra .call-visual-subsection > button .menu-label {font-size:calc(11.6px * var(--app-text-scale,1))!important;font-weight:500!important;}
+.call-visual-editor .call-visual-extra .menu-right select.ui-input {font-size:calc(9.8px * var(--app-text-scale,1))!important;}
