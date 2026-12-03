@@ -169,123 +169,83 @@ controls and overlays. */
 }
 
 
-/* Exact Apple Books v1.4.1 "纯白" preset: white shelf/paper + original DEFAULTS palette. */
+
+
+/* Fixed white surfaces only. Keep every text/font setting from the original plugin and native Reading Appearance. */
 .reading-app-surface {
   --ab-shelf-bg: #FFFFFF !important;
   --ab-paper: #FFFFFF !important;
   --ab-reading-bg: #FFFFFF !important;
-  --ab-text-color: #29251F !important;
-  --ab-secondary: #766D61 !important;
-  --ab-accent: #8A7353 !important;
-  --ab-panel: #FFFEFA !important;
+  --ab-panel: #FFFFFF !important;
   --ab-border: #DED6C8 !important;
   background-color: #FFFFFF !important;
-  color: #29251F !important;
 }
 .reading-app-surface:not([data-reverse-book-id]),
 .reading-app-surface[data-reverse-book-id],
 .reading-app-surface .reading-page-stage,
 .reading-app-surface .reading-page-surface,
 .reading-app-surface .reading-page-content,
-.reading-app-surface .reading-scroll-content { background-color: #FFFFFF !important; }
-.reading-app-surface .reading-shelf-title,
-.reading-app-surface .reading-list-title,
-.reading-app-surface .reading-line,
-.reading-app-surface .reading-nav-title,
-.reading-app-surface .reading-nav-chapter-name,
-.reading-app-surface .reading-settings-group,
-.reading-app-surface .reading-option-card,
-.reading-app-surface .reading-debug-card,
-.reading-app-surface .reading-import-error-card { color: #29251F !important; }
-.reading-app-surface .reading-shelf-subtitle,
-.reading-app-surface .reading-list-author,
-.reading-app-surface .reading-list-meta,
-.reading-app-surface .reading-shelf-footer,
-.reading-app-surface .reading-nav-chapter-count,
-.reading-app-surface .reading-status-float { color: #766D61 !important; }
-.reading-app-surface .reading-shelf-back,
-.reading-app-surface .reading-shelf-action-btn,
-.reading-app-surface .reading-shelf-action-primary,
-.reading-app-surface .reading-footer-icon-btn,
-.reading-app-surface .reading-footer-text-btn,
-.reading-app-surface .reading-footer-icon-btn.is-active,
-.reading-app-surface .reading-custom-slider::-webkit-slider-thumb,
-.reading-app-surface .reading-annotation-name,
-.reading-app-surface .reading-nav-close { color: #8A7353 !important; }
-.reading-app-surface .reading-shelf-action-primary,
-.reading-app-surface .reading-nav-close,
-.reading-app-surface .reading-nav-chapter-item.is-active,
-.reading-app-surface .reading-option-card.is-active { background-color: color-mix(in srgb, #8A7353 14%, #FFFEFA) !important; }
-.reading-app-surface .reading-search-bar,
-.reading-app-surface .reading-nav-drawer,
-.reading-app-surface .reading-nav-header,
-.reading-app-surface .reading-nav-slider-section,
+.reading-app-surface .reading-scroll-content {
+  background-color: #FFFFFF !important;
+}
+.reading-app-surface .reading-bg-preview {
+  background-color: #FFFFFF !important;
+  border-color: #DED6C8 !important;
+}
 .reading-app-surface .reading-settings-group,
 .reading-app-surface .reading-option-card,
 .reading-app-surface .reading-debug-card,
 .reading-app-surface .reading-import-error-card,
-.reading-app-surface .reading-status-float { background-color: #FFFEFA !important; }
-.reading-app-surface .reading-search-bar,
-.reading-app-surface .reading-shelf-back,
-.reading-app-surface .reading-shelf-action-btn,
-.reading-app-surface .reading-footer,
+.reading-app-surface .reading-bg-preview,
 .reading-app-surface .reading-nav-drawer,
 .reading-app-surface .reading-nav-header,
-.reading-app-surface .reading-nav-slider-section,
-.reading-app-surface .reading-settings-group,
-.reading-app-surface .reading-option-card,
-.reading-app-surface .reading-debug-card,
-.reading-app-surface .reading-import-error-card { border-color: #DED6C8 !important; }
-.reading-app-surface .reading-search-input { color: #29251F !important; }
-.reading-app-surface .reading-list-progress-fill,
-.reading-app-surface .reading-custom-slider::-webkit-slider-thumb { background-color: #8A7353 !important; }
-.reading-app-surface .reading-list-progress-track { background-color: color-mix(in srgb, #8A7353 16%, #FFFFFF) !important; }
-.reading-app-surface .reading-list-badge { background-color: color-mix(in srgb, #8A7353 14%, #FFFEFA) !important; color: #8A7353 !important; }
-.reading-app-surface .reading-annotation { background-color: rgba(218,197,151,.30) !important; border-left-color: #8A7353 !important; }
-
-
-/* v9: finish the white appearance across the restored native Reading Appearance dialog
-   and the existing Reading Settings dialog. The old bg preview used a pale yellow inline CSS. */
-.reading-app-surface {
-  --c-panel: #FFFEFA !important;
-  --c-panel-border: #DED6C8 !important;
-  --c-icon-active: #8A7353 !important;
-  --c-success: #8A7353 !important;
+.reading-app-surface .reading-nav-slider-section {
+  background-color: #FFFFFF !important;
 }
-.reading-app-surface .reading-bg-preview {
-  background-color: #FFFEFA !important;
-  border-color: #DED6C8 !important;
-  color: #766D61 !important;
-}
-.reading-app-surface .modal-dialog {
-  background: #FFFEFA !important;
-  color: #29251F !important;
-  border: 1px solid #DED6C8 !important;
-}
-.reading-app-surface .modal-dialog .modal-title,
-.reading-app-surface .modal-dialog .modal-header,
-.reading-app-surface .modal-dialog .modal-body,
-.reading-app-surface .modal-dialog .modal-footer { color: #29251F !important; }
-.reading-app-surface .modal-dialog .modal-header,
-.reading-app-surface .modal-dialog .modal-footer { border-color: #DED6C8 !important; }
-.reading-app-surface .modal-dialog .ui-btn-primary,
-.reading-app-surface .modal-dialog .ui-btn-action {
-  background: #8A7353 !important;
-  color: #FFFFFF !important;
-  border-color: #8A7353 !important;
-  box-shadow: none !important;
-}
-.reading-app-surface .modal-dialog .ui-btn-outline {
+/* ContentDialog is portaled outside the reading root; target only the two reading dialogs. */
+.modal-dialog:has(.reading-settings-grid),
+.modal-dialog:has(.reading-settings-prompt) {
   background: #FFFFFF !important;
-  color: #8A7353 !important;
-  border: 1px solid #DED6C8 !important;
+  border-color: #DED6C8 !important;
 }
-.reading-app-surface .modal-dialog .ui-btn-ghost { color: #8A7353 !important; }
-.reading-app-surface .reading-option-card.is-active {
-  background: color-mix(in srgb, #8A7353 14%, #FFFEFA) !important;
-  border-color: #8A7353 !important;
+.modal-dialog:has(.reading-settings-grid) .reading-settings-group,
+.modal-dialog:has(.reading-settings-prompt) .reading-settings-group,
+.modal-dialog:has(.reading-settings-grid) .reading-bg-preview {
+  background: #FFFFFF !important;
+  border-color: #DED6C8 !important;
 }
-.reading-app-surface input[type="range"],
-.reading-app-surface input[type="checkbox"],
-.reading-app-surface select { accent-color: #8A7353 !important; }
-.reading-app-surface .ui-toggle[data-checked] { background: #8A7353 !important; }
+
+
+/* Apple Books plugin appearance panel only: apply the selected white palette to its own controls.
+   Keep its typography, spacing, layout and user-selected text colors untouched. */
+.reading-app-surface .tb-books-v120-panel {
+  color: var(--ab-text-color, #29251F) !important;
+}
+.reading-app-surface .tb-books-v120-preview-wrap {
+  background: #FFFFFF !important;
+  border-color: #DED6C8 !important;
+}
+.reading-app-surface .tb-books-v120-preview {
+  background: #FFFFFF !important;
+  border-color: #DED6C8 !important;
+}
+.reading-app-surface .tb-books-v120-control select {
+  background: #FFFFFF !important;
+  color: var(--ab-text-color, #29251F) !important;
+  border-color: #DED6C8 !important;
+}
+.reading-app-surface .tb-books-v120-color input {
+  background: #FFFFFF !important;
+  border-color: #DED6C8 !important;
+}
+.reading-app-surface .tb-books-v120-actions button {
+  background: #FFFFFF !important;
+  color: var(--ab-text-color, #29251F) !important;
+  border-color: #DED6C8 !important;
+}
+.reading-app-surface .tb-books-v120-section-title {
+  color: var(--ab-accent, #8A7353) !important;
+}
+.reading-app-surface .tb-books-v120-range input {
+  accent-color: var(--ab-accent, #8A7353) !important;
+}

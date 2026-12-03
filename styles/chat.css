@@ -8777,7 +8777,7 @@
 }
 
 /* Preset manager sits at the bottom and shares the preview viewport's 12px inset. */
-.call-visual-preset-section{box-sizing:border-box;width:calc(100% - 24px);margin:0 12px;border-top:1px solid var(--c-card-border);}
+.call-visual-preset-section{box-sizing:border-box;width:100%;min-width:0;margin:0;padding:8px 12px 0;border-top:1px solid var(--c-card-border);}
 .call-visual-editor .call-visual-preset-toggle{box-sizing:border-box;width:100%;min-height:50px;padding:9px 0;}
 
 /* Keep controls in normal flow: no oversized bordered card around the expanded options. */
@@ -8798,3 +8798,28 @@
 
 
 @media(max-width:380px){.call-visual-preset-heading{align-items:flex-start;flex-direction:column}.call-visual-editor .call-visual-preset{width:100%;max-width:none}.call-visual-preset-save{grid-template-columns:minmax(0,1fr) auto}.call-visual-preset-save .ui-btn{padding-inline:9px}}
+
+
+/* Preview and preset manager share the same full-width shell and 12px content inset. */
+.call-visual-editor :is(.call-visual-preview, .call-visual-preset-section) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin-inline: 0;
+  padding-inline: 12px;
+}
+.call-visual-editor .call-visual-preset-section { padding-top: 8px; }
+.call-visual-editor .call-visual-preset-toggle,
+.call-visual-editor .call-visual-preset-panel { box-sizing: border-box; width: 100%; min-width: 0; }
+
+/* Remove focus rings and selection outlines without changing normal control borders or states. */
+.call-visual-editor :is(button, input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="switch"]):focus,
+.call-visual-editor :is(button, input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="switch"]):focus-visible,
+.call-visual-editor :is(button, input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="switch"]):active {
+  outline: 0 !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+.call-visual-editor :is(button, input, select, textarea)::selection { background: transparent !important; }
+.call-visual-editor :is(button, input, select, textarea):focus,
+.call-visual-editor :is(button, input, select, textarea):focus-visible { border-color: inherit !important; }
