@@ -8767,7 +8767,10 @@
 .chat-photo-deck-expanded>.chat-photo-deck-toggle{align-self:center;flex:0 0 auto;margin:0}
 
 /* Refined compact layout for built-in call visual preset management. */
-.call-visual-editor .call-visual-preset-panel{margin:12px 14px 16px;padding:14px;border:1px solid var(--c-card-border);border-radius:14px;background:color-mix(in srgb,var(--c-card-bg) 76%,var(--c-page-body-bg));display:flex;flex-direction:column;gap:12px;}
+.call-visual-preset-section{border-top:1px solid var(--c-card-border);}
+.call-visual-editor .call-visual-preset-toggle{min-height:54px;padding:10px 14px;}
+.call-visual-editor .call-visual-preset-toggle .menu-label{font-weight:600;}
+.call-visual-editor .call-visual-preset-panel{margin:0 14px 14px;padding:12px;border:1px solid var(--c-card-border);border-radius:12px;background:color-mix(in srgb,var(--c-card-bg) 76%,var(--c-page-body-bg));display:flex;flex-direction:column;gap:12px;}
 .call-visual-preset-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}
 .call-visual-preset-heading .menu-label-group{min-width:0;}
 .call-visual-preset-heading .menu-label{font-weight:650;}
