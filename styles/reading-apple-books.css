@@ -37,18 +37,14 @@
   --reading-warm-accent-muted: color-mix(in srgb, var(--ab-accent, #8A7353) 20%, var(--ab-panel, #FFFEFA)) !important;
   --reading-warm-brown: var(--ab-accent, #8A7353) !important;
   --reading-warm-brown-light: var(--ab-secondary, #766D61) !important;
-  --reading-font-family: var(--ab-font, ui-serif, Georgia, serif) !important;
-  --reading-font-size: var(--ab-font-size, 17px) !important;
-  --reading-line-height: var(--ab-line-height, 1.9) !important;
-  --reading-text-color: var(--ab-text-color, #29251F) !important;
   background-color: var(--ab-shelf-bg, #FFFFFF) !important;
   color: var(--ab-text-color, #29251F) !important;
-  font-family: var(--ab-font, ui-serif, Georgia, serif) !important;
+  font-family: var(--reading-font-family, var(--ab-font, ui-serif, Georgia, serif)) !important;
 }.reading-app-surface,
 .reading-app-surface * { -webkit-tap-highlight-color: transparent; }.reading-app-surface button,
 .reading-app-surface input,
 .reading-app-surface select,
-.reading-app-surface textarea { font-family: var(--ab-font, ui-serif, Georgia, serif) !important; }/* The actual app has two distinct roots in source:
+.reading-app-surface textarea { font-family: var(--reading-font-family, var(--ab-font, ui-serif, Georgia, serif)) !important; }/* The actual app has two distinct roots in source:
    shelf: .reading-app-surface (no data-reverse-book-id)
    reader: .reading-app-surface[data-reverse-book-id]
    Keep the library environment and the paper sheet independent. */
@@ -99,10 +95,10 @@
   background-image: none !important;
 }.reading-app-surface .reading-page-content,
 .reading-app-surface .reading-page-measure { padding-left: var(--ab-page-padding, 24px) !important; padding-right: var(--ab-page-padding, 24px) !important; box-sizing: border-box !important; }.reading-app-surface .reading-line {
-  font-family: var(--ab-font, ui-serif, Georgia, serif) !important;
-  font-size: var(--ab-font-size, 17px) !important;
-  line-height: var(--ab-line-height, 1.9) !important;
-  color: var(--ab-text-color, #29251F) !important; letter-spacing: .012em !important;
+  font-family: var(--reading-font-family, var(--ab-font, ui-serif, Georgia, serif)) !important;
+  font-size: var(--reading-font-size, var(--ab-font-size, 17px)) !important;
+  line-height: var(--reading-line-height, var(--ab-line-height, 1.9)) !important;
+  color: var(--reading-text-color, var(--ab-text-color, #29251F)) !important; letter-spacing: .012em !important;
   font-weight: 400 !important;
 }.reading-app-surface .reading-line-gap { height: 1.2em !important; }.reading-app-surface .reading-footer {
   background: color-mix(in srgb, var(--ab-paper, #FFFFFF) 92%, transparent) !important;
@@ -246,3 +242,50 @@ controls and overlays. */
 .reading-app-surface .reading-list-progress-track { background-color: color-mix(in srgb, #8A7353 16%, #FFFFFF) !important; }
 .reading-app-surface .reading-list-badge { background-color: color-mix(in srgb, #8A7353 14%, #FFFEFA) !important; color: #8A7353 !important; }
 .reading-app-surface .reading-annotation { background-color: rgba(218,197,151,.30) !important; border-left-color: #8A7353 !important; }
+
+
+/* v9: finish the white appearance across the restored native Reading Appearance dialog
+   and the existing Reading Settings dialog. The old bg preview used a pale yellow inline CSS. */
+.reading-app-surface {
+  --c-panel: #FFFEFA !important;
+  --c-panel-border: #DED6C8 !important;
+  --c-icon-active: #8A7353 !important;
+  --c-success: #8A7353 !important;
+}
+.reading-app-surface .reading-bg-preview {
+  background-color: #FFFEFA !important;
+  border-color: #DED6C8 !important;
+  color: #766D61 !important;
+}
+.reading-app-surface .modal-dialog {
+  background: #FFFEFA !important;
+  color: #29251F !important;
+  border: 1px solid #DED6C8 !important;
+}
+.reading-app-surface .modal-dialog .modal-title,
+.reading-app-surface .modal-dialog .modal-header,
+.reading-app-surface .modal-dialog .modal-body,
+.reading-app-surface .modal-dialog .modal-footer { color: #29251F !important; }
+.reading-app-surface .modal-dialog .modal-header,
+.reading-app-surface .modal-dialog .modal-footer { border-color: #DED6C8 !important; }
+.reading-app-surface .modal-dialog .ui-btn-primary,
+.reading-app-surface .modal-dialog .ui-btn-action {
+  background: #8A7353 !important;
+  color: #FFFFFF !important;
+  border-color: #8A7353 !important;
+  box-shadow: none !important;
+}
+.reading-app-surface .modal-dialog .ui-btn-outline {
+  background: #FFFFFF !important;
+  color: #8A7353 !important;
+  border: 1px solid #DED6C8 !important;
+}
+.reading-app-surface .modal-dialog .ui-btn-ghost { color: #8A7353 !important; }
+.reading-app-surface .reading-option-card.is-active {
+  background: color-mix(in srgb, #8A7353 14%, #FFFEFA) !important;
+  border-color: #8A7353 !important;
+}
+.reading-app-surface input[type="range"],
+.reading-app-surface input[type="checkbox"],
+.reading-app-surface select { accent-color: #8A7353 !important; }
+.reading-app-surface .ui-toggle[data-checked] { background: #8A7353 !important; }

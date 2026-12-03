@@ -8776,11 +8776,12 @@
   font-weight: 500 !important;
 }
 
-/* Refined compact layout for built-in call visual preset management. */
-.call-visual-preset-section{border-top:1px solid var(--c-card-border);}
-.call-visual-editor .call-visual-preset-toggle{min-height:54px;padding:10px 14px;}
+/* Preset manager sits at the bottom and shares the preview viewport's 12px inset. */
+.call-visual-preset-section{box-sizing:border-box;width:calc(100% - 24px);margin:0 12px;border-top:1px solid var(--c-card-border);}
+.call-visual-editor .call-visual-preset-toggle{box-sizing:border-box;width:100%;min-height:50px;padding:9px 0;}
 
-.call-visual-editor .call-visual-preset-panel{margin:0 14px 14px;padding:12px;border:1px solid var(--c-card-border);border-radius:12px;background:color-mix(in srgb,var(--c-card-bg) 76%,var(--c-page-body-bg));display:flex;flex-direction:column;gap:12px;}
+/* Keep controls in normal flow: no oversized bordered card around the expanded options. */
+.call-visual-editor .call-visual-preset-panel{box-sizing:border-box;width:100%;margin:0;padding:10px 0 14px;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;gap:12px;}
 .call-visual-preset-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}
 .call-visual-preset-heading .menu-label-group{min-width:0;}
 
