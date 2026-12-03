@@ -1,25 +1,17 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ChevronLeft, Palette, Settings } from "lucide-react";
+import { ChevronLeft, Settings } from "lucide-react";
 import { loadBooks, addBook, deleteBook, saveChapters, loadProgress, saveRawFile } from "@/lib/reading-storage";
 import { decodeTxtArrayBuffer, parseTxtContent, parseEpubFile, PDF_PAGES_PER_CHAPTER } from "@/lib/reading-parser";
 import { loadReadingInteractionConfig } from "@/lib/reading-storage";
 import type { Book, BookChapter } from "@/lib/reading-types";
-import type { ReadingAppearance } from "@/lib/reading-appearance";
-import { ReadingAppearanceDialog } from "./reading-appearance-dialog";
 import { ReadingInteractionDialog } from "./reading-interaction-dialog";
 import { kvGet, kvSet, kvRemove } from "@/lib/kv-db";
 
 type Props = {
     onOpenBook: (book: Book) => void;
     onClose: () => void;
-    appearance: ReadingAppearance;
-    backgroundUrl: string | null;
-    onSaveAppearance: (
-        appearance: ReadingAppearance,
-        options: { backgroundFile: File | null; clearBackground: boolean; customFontFile: File | null; clearCustomFont: boolean }
-    ) => Promise<void>;
 };
 
 const IMPORT_DIAG_KEY = "reading-import-diagnostic-v1";
@@ -86,7 +78,7 @@ function buildImportError(stage: string, err: unknown, format?: Book["format"]):
     };
 }
 
-export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, onSaveAppearance }: Props) {
+export function ReadingShelf({ onOpenBook, onClose }: Props) {
     const [books, setBooks] = useState<Book[]>([]);
     const [progressMap, setProgressMap] = useState<Record<string, {
         chapterIndex: number;
@@ -101,7 +93,6 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
     const [importStatus, setImportStatus] = useState<string | null>(null);
     const [importError, setImportError] = useState<{ summary: string; detail?: string } | null>(null);
     const [search, setSearch] = useState("");
-    const [showAppearanceDialog, setShowAppearanceDialog] = useState(false);
     const [showInteractionDialog, setShowInteractionDialog] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
 
@@ -368,9 +359,6 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                         <button className="reading-shelf-action-btn" type="button" onClick={() => setShowInteractionDialog(true)} aria-label="阅读设置">
                             <Settings size={16} strokeWidth={1.7} />
                         </button>
-                        <button className="reading-shelf-action-btn" type="button" onClick={() => setShowAppearanceDialog(true)} aria-label="阅读外观">
-                            <Palette size={16} strokeWidth={1.7} />
-                        </button>
                         <label className="reading-shelf-action-btn reading-shelf-action-primary" style={{ cursor: "pointer" }}>
                             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M12 5v14M5 12h14" />
@@ -487,15 +475,6 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                     共 {books.length} 本书籍
                 </div>
             </div>
-
-            {showAppearanceDialog && (
-                <ReadingAppearanceDialog
-                    appearance={appearance}
-                    backgroundUrl={backgroundUrl}
-                    onClose={() => setShowAppearanceDialog(false)}
-                    onSave={onSaveAppearance}
-                />
-            )}
 
             {showInteractionDialog && (
                 <ReadingInteractionDialog onClose={() => setShowInteractionDialog(false)} />

@@ -133,9 +133,6 @@ export default function ReadingApp({ onClose }: Props) {
                 <ReadingShelf
                     onOpenBook={setActiveBook}
                     onClose={onClose}
-                    appearance={appearance}
-                    backgroundUrl={backgroundUrl}
-                    onSaveAppearance={handleSaveAppearance}
                 />
             )}
             {lastBookRef.current && (
