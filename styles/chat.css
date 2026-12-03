@@ -8766,10 +8766,10 @@
 .chat-photo-deck-expanded .chat-photo-deck-item .chat-photo-card-image{max-width:100%}
 .chat-photo-deck-expanded>.chat-photo-deck-toggle{align-self:center;flex:0 0 auto;margin:0}
 
-/* Call appearance hierarchy: subsection titles 13px bold; option rows and values 12px regular. */
+/* Call appearance hierarchy: subsection titles 13px regular; option rows and values 12px regular. */
 .call-visual-editor .call-visual-extra > .call-visual-subsection > button .menu-label {
   font-size: calc(13px * var(--app-text-scale, 1)) !important;
-  font-weight: 700 !important;
+  font-weight: 400 !important;
 }
 .call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-label,
 .call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-desc,
