@@ -8781,28 +8781,9 @@
   font-weight: 500 !important;
 }
 
-/* Preset manager: use Tutuma's native .menu-item horizontal inset (16px). */
-.call-visual-preset-section{
-  box-sizing:border-box;
-  display:block;
-  width:100%;
-  min-width:0;
-  max-width:100%;
-  margin:0;
-  padding:8px 0 0;
-  border-top:1px solid var(--c-card-border);
-}
-.call-visual-editor .call-visual-preset-toggle{
-  box-sizing:border-box;
-  display:flex;
-  width:100%;
-  min-width:0;
-  max-width:100%;
-  min-height:50px;
-  padding:13px 16px;
-}
-
-/* Expanded controls align with the native menu-item text inset. */
+/* Preset manager uses the same native menu-item row as its sibling settings.
+   The fragment in JSX removes the extra section box/gutter instead of compensating
+   with a custom left offset. Expanded controls remain unboxed. */
 .call-visual-editor .call-visual-preset-panel{
   box-sizing:border-box;
   display:flex;
@@ -8810,12 +8791,12 @@
   gap:12px;
   width:100%;
   min-width:0;
-  margin:0;
-  padding:10px 16px 14px;
-  border:0;
-  border-radius:0;
-  background:transparent;
-  box-shadow:none;
+  margin:0 !important;
+  padding:10px 16px 14px !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
 }
 .call-visual-preset-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}
 .call-visual-preset-heading .menu-label-group{min-width:0;}
