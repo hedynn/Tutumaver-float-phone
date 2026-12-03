@@ -221,3 +221,16 @@
 :is([data-call-visual="video"],[data-call-visual="video"] *) .tvc-preset-actions button:disabled { opacity:.38; }
 :is([data-call-visual="video"],[data-call-visual="video"] *) .tvc-preset-note { font-size:10px;line-height:1.45;opacity:.56; }
     
+
+/* v3 correction: the call screen itself carries data-call-visual, so target its descendants directly. */
+[data-call-visual="video"].videocall-redesign .call039-video-controls > button {
+  background:var(--tvc-action-bg)!important;color:var(--tvc-action-text)!important;border:1px solid var(--tvc-dialog-border)!important;
+}
+[data-call-visual="video"].videocall-redesign .call039-video-controls > button.hang {background:var(--tvc-hangup-bg)!important;color:#fff!important;}
+[data-call-visual="video"].videocall-redesign .call039-video-controls > button[aria-label="接听"] {background:var(--tvc-accept-bg)!important;color:#fff!important;}
+[data-call-visual="video"].videocall-redesign .call039-disclaimer {background:var(--tvc-dialog-backdrop)!important;}
+[data-call-visual="video"].videocall-redesign .call039-disclaimer > section {background:var(--tvc-dialog-bg)!important;color:var(--tvc-dialog-text)!important;border:1px solid var(--tvc-dialog-border)!important;border-radius:var(--tvc-dialog-radius)!important;}
+[data-call-visual="video"].videocall-redesign .call039-disclaimer section button {background:var(--tvc-dialog-button-bg)!important;color:var(--tvc-dialog-button-text)!important;}
+[data-call-visual="video"].videocall-redesign .videocall-toast.tvc-hidden {display:none!important;}
+/* This pill lives in DesktopShell, outside the call screen root. */
+.floating-call-status.tvc-hidden {display:none!important;}

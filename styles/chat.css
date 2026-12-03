@@ -8540,8 +8540,40 @@
   justify-self:center;
 }
 /* 042: preserve Chat context-menu skin but use a legible vertical action list. */
-.call039-native-chat-menu { width:max-content; min-width:0; box-sizing:border-box; }
-.call039-native-chat-menu .ctx-menu-btn { white-space:nowrap; }
+.call039-native-chat-menu {
+  width:min(252px,calc(100vw - 32px));
+  max-width:calc(100vw - 32px);
+  box-sizing:border-box;
+  align-items:stretch;
+  gap:0;
+  padding:6px 0;
+}
+.call039-native-chat-menu > .flex {
+  display:flex;
+  width:100%;
+  min-width:0;
+}
+.call039-native-chat-menu .ctx-menu-btn {
+  display:block;
+  width:100%;
+  min-height:43px;
+  padding:10px 18px;
+  text-align:center;
+  border-right:0;
+  font-size:calc(13px * var(--app-text-scale,1));
+  line-height:1.35;
+  white-space:normal;
+}
+.call039-native-chat-menu > .flex:not(:last-of-type) {
+  border-bottom:1px solid rgba(255,255,255,.1);
+}
+.call039-native-chat-menu .ctx-menu-btn:not(:last-of-type) {
+  border-right:0;
+}
+
+/* 044 approved Chat transcript menu width; keep for 045 navigation test. */
+.call039-native-chat-menu { width:108px!important; min-width:108px!important; max-width:calc(100vw - 32px)!important; }
+
 
 /* Text placeholders use the existing Chat photo width and rounding. */
 .chat-photo-card.unified-text-image{width:180px;max-width:min(180px,62vw);height:auto;min-width:0;aspect-ratio:1;border-radius:12px;overflow:hidden;box-shadow:none}
@@ -8712,11 +8744,11 @@
 [data-call-visual="video"] :is(.gcall-video-tile,.gcall-video-tile-self) .chat-call-visual-background{filter:blur(var(--cv-bg-blur));}
 
 /* 088: same production call surfaces in a measured, inert local preview. */
-.call-visual-preview{position:sticky;top:0;z-index:25;background:var(--c-page-body-bg);padding:8px 12px;border-bottom:1px solid var(--c-card-border);}
+.call-visual-preview{position:relative;z-index:1;display:block;width:100%;min-width:0;background:var(--c-page-body-bg);padding:8px 12px;border-bottom:1px solid var(--c-card-border);}
 .call-visual-preview-head{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:calc(12px * var(--app-text-scale,1));color:var(--c-text-title);}
 .call-visual-preview-head select{margin-left:auto;min-width:0;max-width:55%;background:var(--c-input);color:var(--c-text-title);border-radius:7px;padding:3px 6px;font:inherit;}
-.call-visual-preview-viewport{position:relative;height:clamp(260px,46dvh,400px);overflow:hidden;background:var(--c-input);border-radius:12px;}
-.call-visual-preview-frame{position:absolute;left:50%;top:50%;transform-origin:center;overflow:hidden;border-radius:18px;pointer-events:none;}
+.call-visual-preview-viewport{position:relative;display:block;width:100%;height:clamp(260px,46dvh,400px);min-height:260px;overflow:hidden;background:var(--c-input);border-radius:12px;}
+.call-visual-preview-frame{position:absolute;left:50%;top:50%;z-index:1;transform-origin:center;overflow:hidden;border-radius:18px;pointer-events:none;}
 .call-visual-preview-note{margin:5px 0 0;text-align:center;font-size:calc(10px * var(--app-text-scale,1));color:var(--c-icon);}
 
 /* Folded Chat call records: speech follows ordinary Chat skins; actions stay centered. */
@@ -8734,5 +8766,21 @@
 .chat-photo-deck-expanded .chat-photo-deck-item .chat-photo-card-image{max-width:100%}
 .chat-photo-deck-expanded>.chat-photo-deck-toggle{align-self:center;flex:0 0 auto;margin:0}
 
-.ctx-menu.chat-voice-action-menu > .flex {justify-content:center;}
-.ctx-menu.chat-voice-action-menu .ctx-menu-btn {padding-inline:clamp(4px,1.5vw,8px);white-space:nowrap;min-height:26px;}
+/* Refined compact layout for built-in call visual preset management. */
+.call-visual-editor .call-visual-preset-panel{margin:12px 14px 16px;padding:14px;border:1px solid var(--c-card-border);border-radius:14px;background:color-mix(in srgb,var(--c-card-bg) 76%,var(--c-page-body-bg));display:flex;flex-direction:column;gap:12px;}
+.call-visual-preset-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}
+.call-visual-preset-heading .menu-label-group{min-width:0;}
+.call-visual-preset-heading .menu-label{font-weight:650;}
+.call-visual-editor .call-visual-preset{width:min(52%,220px);min-height:38px;padding:7px 30px 7px 10px;border-radius:9px;font-size:14px;}
+.call-visual-preset-save{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;}
+.call-visual-preset-save .ui-input{width:100%;min-width:0;min-height:40px;padding:8px 11px;border-radius:9px;font-size:14px;}
+.call-visual-preset-save .ui-btn,.call-visual-preset-manage .ui-btn,.call-visual-preset-io .ui-btn{min-height:38px;padding:7px 12px;border-radius:9px;font-size:13px;white-space:nowrap;}
+.call-visual-preset-manage,.call-visual-preset-io{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;}
+.call-visual-preset-manage{padding-top:10px;border-top:1px solid color-mix(in srgb,var(--c-card-border) 65%,transparent);}
+.call-visual-preset-manage .danger{color:var(--c-danger,var(--c-text-secondary));}
+.call-visual-preset-io{justify-content:flex-start;}
+.call-visual-preset-io .ui-btn{flex:1 1 0;}
+.call-visual-editor>.menu-item{min-height:54px;padding-top:10px;padding-bottom:10px;}
+.call-visual-editor .call-visual-subsection>.menu-item{min-height:48px;padding-top:9px;padding-bottom:9px;}
+.call-visual-editor .call-visual-subsection .menu-item .menu-label{font-size:14px;}
+@media(max-width:380px){.call-visual-preset-heading{align-items:flex-start;flex-direction:column}.call-visual-editor .call-visual-preset{width:100%;max-width:none}.call-visual-preset-save{grid-template-columns:minmax(0,1fr) auto}.call-visual-preset-save .ui-btn{padding-inline:9px}}

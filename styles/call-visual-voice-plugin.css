@@ -190,3 +190,21 @@
 :is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-preset select {width:100%;font-size:12px}
 :is([data-call-visual="voice"],[data-call-visual="voice"] *) .tvcv-note {font-size:10px;line-height:1.5;opacity:.58}
     
+
+/* v3 correction: real voice-call root owns data-call-visual; modal/control selectors must not look for it as a parent of itself. */
+[data-call-visual="voice"] .chat-call-new-controls > button {background:var(--tvcv-control-bg)!important;color:var(--tvcv-control-text)!important;border:1px solid var(--tvcv-control-border)!important;}
+[data-call-visual="voice"] .chat-call-new-controls > .chat-call-hangup {background:var(--tvcv-hangup-bg)!important;color:#fff!important;}
+[data-call-visual="voice"] .chat-call-new-controls > .chat-call-accept,
+[data-call-visual="voice"] .chat-call-new-controls > button[aria-label="接听通话"] {background:var(--tvcv-accept-bg)!important;color:#fff!important;}
+[data-call-visual="voice"] .chat-call-new-controls > button:disabled {background:var(--tvcv-inactive-bg)!important;opacity:1!important;}
+[data-call-visual="voice"] .chat-call-dialog-backdrop {background:var(--tvcv-dialog-backdrop)!important;}
+[data-call-visual="voice"] .chat-call-dialog:not(.chat-call-input-dialog):not(.chat-call-member-dialog):not(.chat-call-actions) {background:var(--tvcv-settings-modal-bg)!important;color:var(--tvcv-settings-modal-text)!important;border:1px solid var(--tvcv-settings-modal-border)!important;border-radius:var(--tvcv-settings-modal-radius)!important;}
+[data-call-visual="voice"] .chat-call-dialog:not(.chat-call-input-dialog):not(.chat-call-member-dialog):not(.chat-call-actions) button {background:var(--tvcv-settings-modal-button-bg)!important;color:var(--tvcv-settings-modal-button-text)!important;border-color:var(--tvcv-settings-modal-border)!important;}
+[data-call-visual="voice"] .chat-call-dialog.chat-call-member-dialog {background:var(--tvcv-member-modal-bg)!important;color:var(--tvcv-member-modal-text)!important;border:1px solid var(--tvcv-member-modal-border)!important;border-radius:var(--tvcv-member-modal-radius)!important;}
+[data-call-visual="voice"] .chat-call-member-dialog .chat-call-member-row {border-bottom-color:var(--tvcv-member-row-border)!important;}
+[data-call-visual="voice"] .chat-call-member-dialog button:not([aria-label]) {background:var(--tvcv-member-modal-button-bg)!important;color:var(--tvcv-member-modal-button-text)!important;}
+[data-call-visual="voice"] .chat-call-dialog.chat-call-actions {background:var(--tvcv-action-modal-bg)!important;color:var(--tvcv-action-modal-text)!important;border:1px solid var(--tvcv-action-modal-border)!important;border-radius:var(--tvcv-action-modal-radius)!important;}
+[data-call-visual="voice"] .chat-call-dialog.chat-call-actions > button {background:var(--tvcv-action-modal-button-bg)!important;color:var(--tvcv-action-modal-button-text)!important;border:1px solid var(--tvcv-action-modal-border)!important;}
+[data-call-visual="voice"] .chat-call-dialog.chat-call-input-dialog {background:var(--tvcv-input-modal-bg)!important;color:var(--tvcv-input-modal-text)!important;border:1px solid var(--tvcv-input-modal-border)!important;border-radius:var(--tvcv-input-modal-radius)!important;}
+[data-call-visual="voice"] .chat-call-input-backdrop {background:var(--tvcv-input-backdrop)!important;}
+[data-call-visual="voice"] .chat-call-input-dialog form > button {background:var(--tvcv-input-modal-button-bg)!important;color:var(--tvcv-input-modal-button-text)!important;border-color:var(--tvcv-input-modal-border)!important;}
