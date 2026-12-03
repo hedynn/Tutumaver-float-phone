@@ -8766,22 +8766,57 @@
 .chat-photo-deck-expanded .chat-photo-deck-item .chat-photo-card-image{max-width:100%}
 .chat-photo-deck-expanded>.chat-photo-deck-toggle{align-self:center;flex:0 0 auto;margin:0}
 
-/* Restore native typography for ordinary call-visual option rows. Keep preset-management typography untouched. */
-.call-visual-editor .call-visual-extra .menu-label {
-  font-size: calc(11.6px * var(--app-text-scale, 1)) !important;
+/* Typography hierarchy: subsection headings match Preview; only their option rows are one step smaller. */
+.call-visual-editor .call-visual-extra > .call-visual-subsection > button .menu-label {
+  font-size: calc(12px * var(--app-text-scale, 1)) !important;
+  font-weight: 500 !important;
+}
+.call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-label {
+  font-size: calc(11px * var(--app-text-scale, 1)) !important;
   font-weight: 400 !important;
 }
-.call-visual-editor .call-visual-extra .menu-desc {
-  font-size: calc(9.8px * var(--app-text-scale, 1)) !important;
+.call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-desc,
+.call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-right select.ui-input {
+  font-size: calc(10px * var(--app-text-scale, 1)) !important;
   font-weight: 500 !important;
 }
 
-/* Preset manager sits at the bottom and shares the preview viewport's 12px inset. */
-.call-visual-preset-section{box-sizing:border-box;width:100%;min-width:0;margin:0;padding:8px 12px 0;border-top:1px solid var(--c-card-border);}
-.call-visual-editor .call-visual-preset-toggle{box-sizing:border-box;width:100%;min-height:50px;padding:9px 0;}
+/* Preset manager: use Tutuma's native .menu-item horizontal inset (16px). */
+.call-visual-preset-section{
+  box-sizing:border-box;
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  margin:0;
+  padding:8px 0 0;
+  border-top:1px solid var(--c-card-border);
+}
+.call-visual-editor .call-visual-preset-toggle{
+  box-sizing:border-box;
+  display:flex;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  min-height:50px;
+  padding:13px 16px;
+}
 
-/* Keep controls in normal flow: no oversized bordered card around the expanded options. */
-.call-visual-editor .call-visual-preset-panel{box-sizing:border-box;width:100%;margin:0;padding:10px 0 14px;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;gap:12px;}
+/* Expanded controls align with the native menu-item text inset. */
+.call-visual-editor .call-visual-preset-panel{
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  width:100%;
+  min-width:0;
+  margin:0;
+  padding:10px 16px 14px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
 .call-visual-preset-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}
 .call-visual-preset-heading .menu-label-group{min-width:0;}
 
@@ -8800,18 +8835,6 @@
 @media(max-width:380px){.call-visual-preset-heading{align-items:flex-start;flex-direction:column}.call-visual-editor .call-visual-preset{width:100%;max-width:none}.call-visual-preset-save{grid-template-columns:minmax(0,1fr) auto}.call-visual-preset-save .ui-btn{padding-inline:9px}}
 
 
-/* Preview and preset manager share the same full-width shell and 12px content inset. */
-.call-visual-editor :is(.call-visual-preview, .call-visual-preset-section) {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  margin-inline: 0;
-  padding-inline: 12px;
-}
-.call-visual-editor .call-visual-preset-section { padding-top: 8px; }
-.call-visual-editor .call-visual-preset-toggle,
-.call-visual-editor .call-visual-preset-panel { box-sizing: border-box; width: 100%; min-width: 0; }
-
 /* Remove focus rings and selection outlines without changing normal control borders or states. */
 .call-visual-editor :is(button, input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="switch"]):focus,
 .call-visual-editor :is(button, input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="switch"]):focus-visible,
@@ -8824,6 +8847,4 @@
 .call-visual-editor :is(button, input, select, textarea):focus,
 .call-visual-editor :is(button, input, select, textarea):focus-visible { border-color: inherit !important; }
 
-/* v13: call-visual subcategory rows and their selected values sit one type step below parent headings. */
-.call-visual-editor .call-visual-extra .call-visual-subsection > button .menu-label {font-size:calc(11.6px * var(--app-text-scale,1))!important;font-weight:500!important;}
-.call-visual-editor .call-visual-extra .menu-right select.ui-input {font-size:calc(9.8px * var(--app-text-scale,1))!important;}
+/* v14: keep parent category headings at Preview scale; reduce only subordinate controls. */
