@@ -26,7 +26,10 @@ function PreviewSurface({kind,group,session}:{kind:CallVisualKind;group:CallVisu
   const avatar=character?resolveChatCharacterAvatar(character)||"":"";
   const name=character&&session?chatContactDisplayName(character.id,session):"对方";
   const myName=(session?resolveUserIdentity(session.contactId,"chat"):resolveUserIdentity())?.name||"我方";
-  const style=callVisualStyle(kind,group);
+  // The production call screen installs a MutationObserver in useCallVisual() to
+  // mirror the backdrop inline image into --tvc-bg-image for the custom CSS layer.
+  // The offline preview does not mount that hook, so provide the same variable here.
+  const style={...callVisualStyle(kind,group),"--tvc-bg-image":background?`url("${background}")`:"none"} as React.CSSProperties;
   if(kind==="voice") return <div className="absolute inset-0 overflow-hidden voicecall-dark voicecall-cards" data-call-visual={group.enabled?"voice":undefined} style={group.enabled?style:background?{background:`url(${background}) center/cover no-repeat`}:{}}>
     {group.enabled&&background&&<div className="chat-call-visual-background" aria-hidden="true" style={{backgroundImage:`url(${background})`}}/>}
     <VoiceCallLayout name={name} avatar={avatar} userName={myName} userAvatar={myAvatar} lines={voiceLines} roundStart={null} playingId={null} state="IDLE" duration="00:32" queued={0} error={null} onClearError={noop} onMinimize={noop} onSummon={noop} onInput={noop} onHangup={noop} incoming={false} onAccept={noop} onDecline={noop} onPlay={noop} onFavorite={noop} onRetry={noop} onDelete={noop} onOutput={noop} outputName="播放设备" input={null} settings={null}/>
