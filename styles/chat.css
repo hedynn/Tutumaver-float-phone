@@ -8792,12 +8792,14 @@
   width:100%;
   min-width:0;
   margin:0 !important;
-  padding:10px 16px 14px !important;
+  /* Match the parent settings column; do not add a second horizontal inset. */
+  padding:10px 0 14px !important;
   border:0 !important;
   border-radius:0 !important;
   background:transparent !important;
   box-shadow:none !important;
 }
+.call-visual-preset-reset{width:100%;}
 .call-visual-preset-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}
 .call-visual-preset-heading .menu-label-group{min-width:0;}
 
