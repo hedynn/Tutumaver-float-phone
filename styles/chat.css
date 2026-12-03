@@ -8766,19 +8766,16 @@
 .chat-photo-deck-expanded .chat-photo-deck-item .chat-photo-card-image{max-width:100%}
 .chat-photo-deck-expanded>.chat-photo-deck-toggle{align-self:center;flex:0 0 auto;margin:0}
 
-/* Typography hierarchy: subsection headings match Preview; only their option rows are one step smaller. */
+/* Call appearance hierarchy: subsection titles 13px bold; option rows and values 12px regular. */
 .call-visual-editor .call-visual-extra > .call-visual-subsection > button .menu-label {
-  font-size: calc(12px * var(--app-text-scale, 1)) !important;
-  font-weight: 500 !important;
+  font-size: calc(13px * var(--app-text-scale, 1)) !important;
+  font-weight: 700 !important;
 }
-.call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-label {
-  font-size: calc(11px * var(--app-text-scale, 1)) !important;
-  font-weight: 400 !important;
-}
+.call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-label,
 .call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-desc,
 .call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-right select.ui-input {
-  font-size: calc(10px * var(--app-text-scale, 1)) !important;
-  font-weight: 500 !important;
+  font-size: calc(12px * var(--app-text-scale, 1)) !important;
+  font-weight: 400 !important;
 }
 
 /* Preset manager uses the same native menu-item row as its sibling settings.
@@ -8788,16 +8785,20 @@
   box-sizing:border-box;
   display:flex;
   flex-direction:column;
-  gap:0;
+  gap:4px;
   width:100%;
   min-width:0;
   margin:0 !important;
-  /* Each expanded row uses Tutuma's native .menu-item padding (13px 16px). */
   padding:0 !important;
   border:0 !important;
   border-radius:0 !important;
   background:transparent !important;
   box-shadow:none !important;
+}
+/* Keep the native horizontal alignment, but restore the compact vertical rhythm. */
+.call-visual-editor .call-visual-preset-panel > .menu-item{
+  min-height:0;
+  padding-block:5px !important;
 }
 .call-visual-preset-reset{display:block;width:100%;min-height:38px;padding:7px 12px;border-radius:9px;white-space:nowrap;text-align:center;}
 .call-visual-preset-reset-row{display:block;}
@@ -8809,8 +8810,8 @@
 .call-visual-preset-save{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;}
 .call-visual-preset-save .ui-input{width:100%;min-width:0;min-height:40px;padding:8px 11px;border-radius:9px;}
 .call-visual-preset-save .ui-btn,.call-visual-preset-manage .ui-btn,.call-visual-preset-io .ui-btn{min-height:38px;padding:7px 12px;border-radius:9px;white-space:nowrap;}
-.call-visual-preset-manage,.call-visual-preset-io{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;}
-.call-visual-preset-manage{padding-top:10px;border-top:1px solid color-mix(in srgb,var(--c-card-border) 65%,transparent);}
+.call-visual-preset-manage,.call-visual-preset-io{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;}
+.call-visual-preset-manage{padding-top:0;border-top:0;}
 .call-visual-preset-manage .danger{color:var(--c-danger,var(--c-text-secondary));}
 .call-visual-preset-io{justify-content:flex-start;}
 .call-visual-preset-io .ui-btn{flex:1 1 0;}
