@@ -92,7 +92,10 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
   }
 
   useEffect(() => {
-    const onReadingBack = () => setSelectedItem(null);
+    const onReadingBack = () => {
+      setSelectedItem(null);
+      window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: "" } }));
+    };
     window.addEventListener("checkphone-browser-reading-back", onReadingBack);
     return () => window.removeEventListener("checkphone-browser-reading-back", onReadingBack);
   }, []);
@@ -101,8 +104,8 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
     const onToolbarAction = (event: Event) => {
       const action = (event as CustomEvent<{ action?: string }>).detail?.action;
       if (action === "refresh") void handleRefresh();
-      if (action === "bookmarks") { setSelectedItem(null); setActiveTab("bookmarks"); }
-      if (action === "history") { setSelectedItem(null); setActiveTab("history"); }
+      if (action === "bookmarks") { setSelectedItem(null); window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: "" } })); setActiveTab("bookmarks"); }
+      if (action === "history") { setSelectedItem(null); window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: "" } })); setActiveTab("history"); }
       if (action === "clear") setConfirmClearOpen(true);
     };
     window.addEventListener("checkphone-browser-action", onToolbarAction);
@@ -120,7 +123,11 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
   const formatVisitedAt = (value: string) => {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return "";
-    return new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+    return new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+  };
+  const openReadingItem = (item: CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number]) => {
+    setSelectedItem(item);
+    window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: item.urlLabel } }));
   };
 
   return (
@@ -129,24 +136,38 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
         {selectedItem ? (
           <>
             <header className="cp-safari-reading-toolbar">
-              <button type="button" onClick={() => setSelectedItem(null)} aria-label="返回浏览记录"><ChevronLeft size={25} strokeWidth={2.1} /></button>
-              <span>{selectedIsHistory ? "历史记录" : "个人收藏"}</span>
+              <button type="button" onClick={() => { setSelectedItem(null); window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: "" } })); }} aria-label="返回浏览记录"><ChevronLeft size={25} strokeWidth={2.1} /></button>
               <span className="cp-safari-reading-toolbar-spacer" />
             </header>
             <article className="cp-safari-reading-page">
               <h1><CheckPhoneBilingualText text={selectedItem.title} tone="browser" /></h1>
-              <div className="cp-safari-reading-url">{selectedItem.urlLabel}</div>
-              {selectedIsHistory ? <div className="cp-safari-reading-date">{formatVisitedAt((selectedItem as CheckPhoneBrowserPayload["history"][number]).createdAt)}</div> : null}
               <div className="cp-safari-reading-body">
-                <CheckPhoneBilingualText text={selectedItem.content || selectedItem.title} tone="browser" />
+                {(selectedItem.content || selectedItem.title).split(/\n\s*\n/).filter(Boolean).map((paragraph, index) => (
+                  <p key={index}><CheckPhoneBilingualText text={paragraph} tone="browser" /></p>
+                ))}
               </div>
               {selectedIsHistory ? (
-                <>
-                  {(selectedItem as CheckPhoneBrowserPayload["history"][number]).context ? <p className="cp-safari-reading-aside"><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["history"][number]).context} tone="browser" /></p> : null}
-                  {(selectedItem as CheckPhoneBrowserPayload["history"][number]).innerThought ? <p className="cp-safari-reading-aside"><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["history"][number]).innerThought} tone="browser" /></p> : null}
-                </>
+                <div className="cp-safari-reading-notes">
+                  {(selectedItem as CheckPhoneBrowserPayload["history"][number]).context ? (
+                    <section className="cp-safari-reading-note">
+                      <span className="cp-safari-reading-note-label">浏览情境</span>
+                      <p><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["history"][number]).context} tone="browser" /></p>
+                    </section>
+                  ) : null}
+                  {(selectedItem as CheckPhoneBrowserPayload["history"][number]).innerThought ? (
+                    <section className="cp-safari-reading-note cp-safari-reading-note-thought">
+                      <span className="cp-safari-reading-note-label">当时想法</span>
+                      <p><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["history"][number]).innerThought} tone="browser" /></p>
+                    </section>
+                  ) : null}
+                </div>
               ) : (selectedItem as CheckPhoneBrowserPayload["bookmarks"][number]).reason ? (
-                <p className="cp-safari-reading-aside"><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["bookmarks"][number]).reason} tone="browser" /></p>
+                <div className="cp-safari-reading-notes">
+                  <section className="cp-safari-reading-note cp-safari-reading-note-thought">
+                    <span className="cp-safari-reading-note-label">收藏原因</span>
+                    <p><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["bookmarks"][number]).reason} tone="browser" /></p>
+                  </section>
+                </div>
               ) : null}
             </article>
           </>
@@ -194,7 +215,7 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
             {activeTab === "history" && visibleHistory.map((item) => {
               return (
                 <article key={item.id} className="cp-safari-row">
-                  <button type="button" className="cp-safari-row-main" onClick={() => setSelectedItem(item)}>
+                  <button type="button" className="cp-safari-row-main" onClick={() => openReadingItem(item)}>
                     <span className="cp-safari-favicon"><Globe size={17} /></span>
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title"><CheckPhoneBilingualText text={item.title} tone="browser" variant="inline" /></span>
@@ -209,7 +230,7 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
             {activeTab === "bookmarks" && visibleBookmarks.map((item) => {
               return (
                 <article key={item.id} className="cp-safari-row cp-safari-bookmark-row">
-                  <button type="button" className="cp-safari-row-main" onClick={() => setSelectedItem(item)}>
+                  <button type="button" className="cp-safari-row-main" onClick={() => openReadingItem(item)}>
                     <span className="cp-safari-favicon cp-safari-bookmark-favicon"><Bookmark size={16} /></span>
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title"><CheckPhoneBilingualText text={item.title} tone="browser" variant="inline" /></span>
