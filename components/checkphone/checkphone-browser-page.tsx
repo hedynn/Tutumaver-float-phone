@@ -3,7 +3,7 @@
 import { BrowserApp } from "@/components/browser/browser-app";
 import { useEffect, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { Bookmark, Clock, Globe, RefreshCw, Trash2, ChevronDown } from "lucide-react";
+import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { ConfirmDialog } from "@/components/ui";
@@ -27,13 +27,16 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<BrowserTab>("history");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [searchText, setSearchText] = useState("");
+  const [selectedItem, setSelectedItem] = useState<CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setLoaded(false);
     setError(null);
     setSnapshot(null);
+    setSelectedItem(null);
+    setSearchText("");
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);
     setDebugParseMode(null);
@@ -78,6 +81,7 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
     if (loading) return;
     await clearPhoneSnapshot(character.id, "browser");
     setSnapshot(null);
+    setSelectedItem(null);
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);
@@ -88,11 +92,17 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
   }
 
   useEffect(() => {
+    const onReadingBack = () => setSelectedItem(null);
+    window.addEventListener("checkphone-browser-reading-back", onReadingBack);
+    return () => window.removeEventListener("checkphone-browser-reading-back", onReadingBack);
+  }, []);
+
+  useEffect(() => {
     const onToolbarAction = (event: Event) => {
       const action = (event as CustomEvent<{ action?: string }>).detail?.action;
       if (action === "refresh") void handleRefresh();
-      if (action === "bookmarks") { setActiveTab("bookmarks"); setExpandedId(null); }
-      if (action === "history") { setActiveTab("history"); setExpandedId(null); }
+      if (action === "bookmarks") { setSelectedItem(null); setActiveTab("bookmarks"); }
+      if (action === "history") { setSelectedItem(null); setActiveTab("history"); }
       if (action === "clear") setConfirmClearOpen(true);
     };
     window.addEventListener("checkphone-browser-action", onToolbarAction);
@@ -102,11 +112,45 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
   const payload = snapshot?.payload ?? null;
   const history = payload?.history ?? [];
   const bookmarks = payload?.bookmarks ?? [];
-  const activeItems = activeTab === "history" ? history : bookmarks;
+  const query = searchText.trim().toLocaleLowerCase();
+  const visibleHistory = history.filter((item) => !query || `${item.title} ${item.urlLabel}`.toLocaleLowerCase().includes(query));
+  const visibleBookmarks = bookmarks.filter((item) => !query || `${item.title} ${item.urlLabel} ${item.categoryLabel}`.toLocaleLowerCase().includes(query));
+  const visibleItems = activeTab === "history" ? visibleHistory : visibleBookmarks;
+  const selectedIsHistory = selectedItem ? "createdAt" in selectedItem : false;
+  const formatVisitedAt = (value: string) => {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "";
+    return new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+  };
 
   return (
-    <div className="cp-browser-module cp-safari-module">
+    <div className={`cp-browser-module cp-safari-module${selectedItem ? " is-reading" : ""}`}>
       <div className="cp-safari-content">
+        {selectedItem ? (
+          <>
+            <header className="cp-safari-reading-toolbar">
+              <button type="button" onClick={() => setSelectedItem(null)} aria-label="返回浏览记录"><ChevronLeft size={25} strokeWidth={2.1} /></button>
+              <span>{selectedIsHistory ? "历史记录" : "个人收藏"}</span>
+              <span className="cp-safari-reading-toolbar-spacer" />
+            </header>
+            <article className="cp-safari-reading-page">
+              <h1><CheckPhoneBilingualText text={selectedItem.title} tone="browser" /></h1>
+              <div className="cp-safari-reading-url">{selectedItem.urlLabel}</div>
+              {selectedIsHistory ? <div className="cp-safari-reading-date">{formatVisitedAt((selectedItem as CheckPhoneBrowserPayload["history"][number]).createdAt)}</div> : null}
+              <div className="cp-safari-reading-body">
+                <CheckPhoneBilingualText text={selectedItem.content || selectedItem.title} tone="browser" />
+              </div>
+              {selectedIsHistory ? (
+                <>
+                  {(selectedItem as CheckPhoneBrowserPayload["history"][number]).context ? <p className="cp-safari-reading-aside"><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["history"][number]).context} tone="browser" /></p> : null}
+                  {(selectedItem as CheckPhoneBrowserPayload["history"][number]).innerThought ? <p className="cp-safari-reading-aside"><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["history"][number]).innerThought} tone="browser" /></p> : null}
+                </>
+              ) : (selectedItem as CheckPhoneBrowserPayload["bookmarks"][number]).reason ? (
+                <p className="cp-safari-reading-aside"><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["bookmarks"][number]).reason} tone="browser" /></p>
+              ) : null}
+            </article>
+          </>
+        ) : <>
         <div className="cp-safari-heading">
           <div>
             <h1>{activeTab === "history" ? "历史记录" : "个人收藏"}</h1>
@@ -122,12 +166,18 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
         </div>
 
         <div className="cp-safari-segmented" role="tablist" aria-label="浏览器内容">
-          <button type="button" role="tab" aria-selected={activeTab === "history"} className={activeTab === "history" ? "active" : ""} onClick={() => { setActiveTab("history"); setExpandedId(null); }}>
+          <button type="button" role="tab" aria-selected={activeTab === "history"} className={activeTab === "history" ? "active" : ""} onClick={() => setActiveTab("history")}>
             <Clock size={14} /> 历史记录
           </button>
-          <button type="button" role="tab" aria-selected={activeTab === "bookmarks"} className={activeTab === "bookmarks" ? "active" : ""} onClick={() => { setActiveTab("bookmarks"); setExpandedId(null); }}>
+          <button type="button" role="tab" aria-selected={activeTab === "bookmarks"} className={activeTab === "bookmarks" ? "active" : ""} onClick={() => setActiveTab("bookmarks")}>
             <Bookmark size={14} /> 收藏夹
           </button>
+        </div>
+
+        <div className="cp-safari-search">
+          <Search size={16} aria-hidden="true" />
+          <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={activeTab === "history" ? "搜索历史记录" : "搜索收藏夹"} aria-label="搜索网页标题和网址" />
+          {searchText ? <button type="button" onClick={() => setSearchText("")} aria-label="清除搜索"><X size={15} /></button> : null}
         </div>
 
         {loading && <div className="cp-safari-loading" aria-live="polite"><RefreshCw size={14} className="cp-spin" /> 正在同步浏览记录…</div>}
@@ -139,53 +189,40 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
 
         {loaded && payload && (
           <section className="cp-safari-list-section" aria-label={activeTab === "history" ? "历史记录列表" : "收藏夹列表"}>
-            <div className="cp-safari-list-caption">{activeTab === "history" ? `${history.length} 条浏览记录` : `${bookmarks.length} 个收藏网页`}</div>
-            {!activeItems.length && <div className="cp-safari-empty-list">{activeTab === "history" ? "暂无历史记录" : "暂无收藏网页"}</div>}
-            {activeTab === "history" && history.map((item) => {
-              const expanded = expandedId === item.id;
+            <div className="cp-safari-list-caption">{query ? `找到 ${visibleItems.length} 条结果` : activeTab === "history" ? `${history.length} 条浏览记录` : `${bookmarks.length} 个收藏网页`}</div>
+            {!visibleItems.length && <div className="cp-safari-empty-list">{query ? "没有找到相关网页" : activeTab === "history" ? "暂无历史记录" : "暂无收藏网页"}</div>}
+            {activeTab === "history" && visibleHistory.map((item) => {
               return (
-                <article key={item.id} className={`cp-safari-row ${expanded ? "expanded" : ""}`}>
-                  <button type="button" className="cp-safari-row-main" aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : item.id)}>
+                <article key={item.id} className="cp-safari-row">
+                  <button type="button" className="cp-safari-row-main" onClick={() => setSelectedItem(item)}>
                     <span className="cp-safari-favicon"><Globe size={17} /></span>
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title"><CheckPhoneBilingualText text={item.title} tone="browser" variant="inline" /></span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
+                      <time className="cp-safari-row-time">{formatVisitedAt(item.createdAt)}</time>
                     </span>
-                    <span className="cp-safari-row-meta" aria-hidden="true"><ChevronDown size={16} /></span>
+                    <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
                   </button>
-                  {expanded && (item.content || item.context || item.innerThought) && (
-                    <div className="cp-safari-row-details">
-                      {item.content && <p><b>网页内容</b><span><CheckPhoneBilingualText text={item.content} tone="browser" /></span></p>}
-                      {item.context && <p><b>浏览情境</b><span><CheckPhoneBilingualText text={item.context} tone="browser" /></span></p>}
-                      {item.innerThought && <p><b>当时想法</b><span><CheckPhoneBilingualText text={item.innerThought} tone="browser" /></span></p>}
-                    </div>
-                  )}
                 </article>
               );
             })}
-            {activeTab === "bookmarks" && bookmarks.map((item) => {
-              const expanded = expandedId === item.id;
+            {activeTab === "bookmarks" && visibleBookmarks.map((item) => {
               return (
-                <article key={item.id} className={`cp-safari-row cp-safari-bookmark-row ${expanded ? "expanded" : ""}`}>
-                  <button type="button" className="cp-safari-row-main" aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : item.id)}>
+                <article key={item.id} className="cp-safari-row cp-safari-bookmark-row">
+                  <button type="button" className="cp-safari-row-main" onClick={() => setSelectedItem(item)}>
                     <span className="cp-safari-favicon cp-safari-bookmark-favicon"><Bookmark size={16} /></span>
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title"><CheckPhoneBilingualText text={item.title} tone="browser" variant="inline" /></span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
                     </span>
-                    <span className="cp-safari-row-meta" aria-hidden="true"><ChevronDown size={16} /></span>
+                    <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
                   </button>
-                  {expanded && (item.content || item.reason) && (
-                    <div className="cp-safari-row-details">
-                      {item.content && <p><b>网页内容</b><span><CheckPhoneBilingualText text={item.content} tone="browser" /></span></p>}
-                      {item.reason && <p><b>收藏原因</b><span><CheckPhoneBilingualText text={item.reason} tone="browser" /></span></p>}
-                    </div>
-                  )}
                 </article>
               );
             })}
           </section>
         )}
+        </>}
       </div>
       {confirmClearOpen && <ConfirmDialog title="清空浏览器内容？" message="确认后会清空当前浏览器缓存。之后重新刷新时，不会再带入旧浏览内容。" variant="danger" confirmLabel="确认清空" cancelLabel="取消" onConfirm={handleClear} onCancel={() => setConfirmClearOpen(false)} />}
     </div>

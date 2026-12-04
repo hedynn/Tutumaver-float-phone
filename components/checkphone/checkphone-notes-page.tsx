@@ -102,7 +102,6 @@ export function CheckPhoneNotesPage({ character, onBack }: CheckPhoneNotesPagePr
               </div>
             </header>
             <article className="cp-notes-native-detail">
-              <div className="cp-notes-detail-date">{selectedNote.updatedLabel}</div>
               {selectedNote.title ? <h1><CheckPhoneBilingualText text={selectedNote.title} tone="notes" /></h1> : null}
               <div className="cp-notes-detail-body"><CheckPhoneBilingualText text={selectedNote.body || selectedNote.preview} tone="notes" /></div>
               {selectedNote.imageDescription ? (
@@ -114,6 +113,7 @@ export function CheckPhoneNotesPage({ character, onBack }: CheckPhoneNotesPagePr
                   {selectedNote.tagLabel ? <span className="cp-notes-detail-tag">{selectedNote.tagLabel}</span> : null}
                 </div>
               ) : null}
+              <div className="cp-notes-detail-date">{selectedNote.updatedLabel}</div>
             </article>
           </>
         ) : (
