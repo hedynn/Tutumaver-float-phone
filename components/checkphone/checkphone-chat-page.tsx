@@ -866,6 +866,7 @@ export function CheckPhoneChatPage({
       }}
     >
       <header
+        className="cp-chat-ios-header"
         style={{
           display: "flex",
           alignItems: "center",

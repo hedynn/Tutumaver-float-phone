@@ -291,7 +291,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
                 <ChevronRight size={16} strokeWidth={2.2} className="cp-message-thread-arrow" />
               </button>
             ))}
-            {hasMoreThreads && <button type="button" className="cp-message-thread-card" onClick={() => setVisibleCount(count => count + 10)}>查看更多</button>}
+            {hasMoreThreads && <button type="button" className="cp-message-thread-more" onClick={() => setVisibleCount(count => count + 10)}>查看更多</button>}
             {!hasMoreThreads && display.blocked.length > 0 && (
               <button type="button" className="cp-message-thread-card" aria-expanded={showBlocked} onClick={() => setShowBlocked(value => !value)}>
                 {showBlocked ? "收起已拦截的虚拟号码" : `已拦截的虚拟号码（${display.blocked.length}）`}
