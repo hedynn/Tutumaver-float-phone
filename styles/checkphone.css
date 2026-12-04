@@ -20568,3 +20568,388 @@
 /* Neutral remains deliberately plain when the classifier has little evidence. */
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner { min-height:42px; margin-bottom:18px; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-article-kicker { color:#92929a; }
+
+/* ---------------- CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
+/* Assets: raise only the check-phone WalletPanel controls and remove their button plates. */
+.cp-checkphone-assets-wallet .wallet-page-root > header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
+  padding-bottom: 0 !important;
+}
+.cp-checkphone-assets-wallet .wallet-page-root > header > button,
+.cp-checkphone-assets-wallet .wallet-page-root > header > div > button {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.cp-checkphone-assets-wallet .wallet-page-root > header > button:active,
+.cp-checkphone-assets-wallet .wallet-page-root > header > div > button:active {
+  background: transparent !important;
+  opacity: .55;
+}
+
+/* Phone: native iOS Phone visual language, retaining the existing three working tabs. */
+.cp-phone-module {
+  background: #f2f2f7 !important;
+  color: #111 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif !important;
+}
+.cp-phone-module::before { display: none !important; }
+.cp-phone-cyber-header {
+  background: rgba(242, 242, 247, .96) !important;
+  border-bottom: 1px solid #dedee3 !important;
+  box-shadow: none !important;
+  backdrop-filter: saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+}
+.cp-phone-cyber-header--compact {
+  min-height: 44px;
+  padding: calc(var(--cp-appbar-safe-top, 48px) + 1px) 16px 7px !important;
+  display: grid !important;
+  grid-template-columns: 42px minmax(0, 1fr) 76px;
+  gap: 8px;
+}
+.cp-phone-cyber-header .cp-cyber-header-left { justify-content: flex-start; }
+.cp-phone-cyber-header .cp-cyber-title-stack { min-width: 0; align-items: center; text-align: center; gap: 1px; }
+.cp-phone-cyber-header .cp-cyber-title-row { justify-content: center; }
+.cp-phone-cyber-header .cp-cyber-blink,
+.cp-phone-cyber-header .cp-cyber-status-bar { display: none !important; }
+.cp-phone-cyber-header .cp-cyber-title {
+  color: #171719 !important;
+  font-size: calc(17px * var(--app-text-scale, 1)) !important;
+  font-weight: 650 !important;
+  letter-spacing: -.25px !important;
+  text-shadow: none !important;
+}
+.cp-phone-cyber-header .cp-cyber-subtitle {
+  color: #8a8a90 !important;
+  font-size: calc(10px * var(--app-text-scale, 1)) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+.cp-phone-cyber-header .cp-cyber-header-right { justify-content: flex-end; }
+.cp-phone-cyber-header .cp-cyber-actions { display: flex; align-items: center; gap: 12px; }
+.cp-phone-cyber-header .cp-cyber-btn {
+  width: 30px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #007aff !important;
+  box-shadow: none !important;
+}
+.cp-phone-cyber-header .cp-cyber-btn:active { background: rgba(0,122,255,.1) !important; }
+.cp-phone-body { min-height: 0; flex: 1; background: #f2f2f7 !important; }
+.cp-phone-scroll {
+  padding: 10px 16px calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  gap: 12px !important;
+}
+.cp-phone-scroll .cp-app-searchbar {
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #e3e3e8 !important;
+  color: #8e8e93 !important;
+  box-shadow: none !important;
+  justify-content: flex-start !important;
+}
+.cp-phone-scroll .cp-app-searchbar-input {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  color: #1c1c1e !important;
+  font-size: calc(13px * var(--app-text-scale, 1)) !important;
+}
+.cp-phone-scroll .cp-app-searchbar-input::placeholder { color: #8e8e93 !important; }
+.cp-phone-list { gap: 0 !important; overflow: hidden; border-radius: 12px; background: #fff; }
+.cp-phone-list .cp-accordion-wrapper {
+  border: 0 !important;
+  border-bottom: 1px solid #e7e7eb !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+.cp-phone-list .cp-accordion-wrapper:last-child { border-bottom: 0 !important; }
+.cp-phone-list .cp-accordion-wrapper::before { display: none !important; }
+.cp-phone-list .cp-phone-call-card,
+.cp-phone-list .cp-phone-contact-card {
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 12px !important;
+  grid-template-columns: 42px minmax(0, 1fr) !important;
+  gap: 11px !important;
+  background: #fff !important;
+  transform: none !important;
+}
+.cp-phone-list .cp-phone-call-card::after,
+.cp-phone-list .cp-phone-contact-card::after,
+.cp-phone-list .cp-phone-voicemail-card::after { display: none !important; }
+.cp-phone-avatar {
+  width: 40px !important;
+  height: 40px !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #d9d9de !important;
+  color: #fff !important;
+  font-size: calc(16px * var(--app-text-scale, 1)) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+.cp-phone-call-meta,
+.cp-phone-contact-meta { min-width: 0; }
+.cp-phone-call-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cp-phone-call-top strong { color: #111 !important; font-size: calc(14px * var(--app-text-scale, 1)) !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+.cp-phone-call-top time { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; white-space: nowrap; }
+.cp-phone-call-mid { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+.cp-phone-call-mid span,
+.cp-phone-contact-tags span,
+.cp-phone-contact-tags em,
+.cp-phone-call-mid em { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; font-style: normal; }
+.cp-phone-call-mid.is-missed span,
+.cp-phone-call-mid.is-missed .cp-call-flow-icon { color: #ff3b30 !important; }
+.cp-call-flow-icon { color: #34a853 !important; }
+.cp-phone-call-card p,
+.cp-phone-contact-card p,
+.cp-phone-voicemail-card p {
+  margin: 4px 0 0 !important;
+  color: #8e8e93 !important;
+  font-size: calc(11px * var(--app-text-scale, 1)) !important;
+  line-height: 1.35 !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cp-phone-list .cp-accordion-wrapper.is-expanded { background: #fff !important; }
+.cp-phone-list .cp-accordion-wrapper.is-expanded .cp-accordion-inner { border-top: 1px solid #e7e7eb !important; padding: 12px 14px !important; }
+.cp-phone-memo,
+.cp-phone-memo--thought,
+.cp-phone-memo--contact {
+  padding: 10px 12px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #f2f2f7 !important;
+}
+.cp-phone-memo .cp-memo-tape { display: none !important; }
+.cp-phone-memo .cp-memo-title { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; letter-spacing: 0 !important; }
+.cp-phone-memo .cp-memo-body { color: #222 !important; font-size: calc(12px * var(--app-text-scale, 1)) !important; line-height: 1.55 !important; }
+.cp-phone-tabbar {
+  position: relative !important;
+  display: flex !important;
+  justify-content: space-around !important;
+  gap: 0 !important;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  background: rgba(249, 249, 249, .96) !important;
+  border-top: 1px solid #d8d8dd !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+}
+.cp-phone-tab {
+  min-width: 0 !important;
+  min-height: 42px !important;
+  flex: 1 1 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 3px !important;
+  color: #8e8e93 !important;
+  font-size: calc(9px * var(--app-text-scale, 1)) !important;
+  background: transparent !important;
+}
+.cp-phone-tab svg { width: 19px; height: 19px; }
+.cp-phone-tab.is-active { color: #007aff !important; }
+.cp-phone-tab.is-active::after { display: none !important; }
+
+/* Messages: iOS Messages conversation list and iMessage bubble treatment. */
+.cp-messages-module {
+  background: #fff !important;
+  color: #111 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif !important;
+}
+.cp-messages-module::before { display: none !important; }
+.cp-messages-module .cp-phone-cyber-header {
+  background: rgba(249, 249, 249, .96) !important;
+  border-bottom: 1px solid #e5e5ea !important;
+  box-shadow: none !important;
+  backdrop-filter: saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+}
+.cp-messages-module .cp-phone-cyber-header--compact {
+  min-height: 44px;
+  padding: calc(var(--cp-appbar-safe-top, 48px) + 1px) 14px 7px !important;
+  display: grid !important;
+  grid-template-columns: 42px minmax(0, 1fr) 76px;
+  gap: 8px;
+}
+.cp-messages-module .cp-cyber-title-stack { min-width: 0; align-items: center; text-align: center; gap: 1px; }
+.cp-messages-module .cp-cyber-title-row { justify-content: center; }
+.cp-messages-module .cp-cyber-blink,
+.cp-messages-module .cp-cyber-status-bar { display: none !important; }
+.cp-messages-module .cp-cyber-title {
+  color: #111 !important;
+  font-size: calc(17px * var(--app-text-scale, 1)) !important;
+  font-weight: 650 !important;
+  letter-spacing: -.2px !important;
+  text-shadow: none !important;
+}
+.cp-messages-module .cp-cyber-subtitle { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; letter-spacing: 0 !important; text-transform: none !important; }
+.cp-messages-module .cp-cyber-btn {
+  width: 30px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #007aff !important;
+  box-shadow: none !important;
+}
+.cp-messages-module .cp-cyber-btn:active { background: rgba(0,122,255,.1) !important; }
+.cp-messages-body { padding: 10px 0 28px !important; background: #fff !important; }
+.cp-messages-body > .cp-app-searchbar {
+  margin: 0 16px 10px !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #f1f1f5 !important;
+  color: #8e8e93 !important;
+  box-shadow: none !important;
+  justify-content: flex-start !important;
+}
+.cp-messages-body > .cp-app-searchbar .cp-app-searchbar-input {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  color: #111 !important;
+  font-size: calc(13px * var(--app-text-scale, 1)) !important;
+}
+.cp-messages-body > .cp-app-searchbar .cp-app-searchbar-input::placeholder { color: #8e8e93 !important; }
+.cp-messages-thread-list { gap: 0 !important; padding: 0 0 20px !important; background: #fff !important; }
+.cp-message-thread-card {
+  position: relative !important;
+  width: 100%;
+  min-height: 76px;
+  display: grid !important;
+  grid-template-columns: 46px minmax(0, 1fr) 12px !important;
+  align-items: center !important;
+  gap: 11px !important;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #e7e7eb !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  text-align: left !important;
+}
+.cp-message-thread-avatar {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #d8d8de;
+  color: #fff;
+  font-size: calc(16px * var(--app-text-scale, 1));
+  font-weight: 500;
+}
+.cp-message-thread-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cp-message-thread-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cp-message-thread-sender { color: #111 !important; font-size: calc(14px * var(--app-text-scale, 1)) !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+.cp-message-thread-time { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; white-space: nowrap; }
+.cp-message-thread-meta { display: flex; align-items: center; gap: 6px; }
+.cp-message-thread-meta::before { display: none !important; }
+.cp-message-thread-kind,
+.cp-message-thread-muted { display: none !important; }
+.cp-message-thread-unread { color: #007aff !important; font-size: calc(9px * var(--app-text-scale, 1)) !important; }
+.cp-message-thread-preview { margin: 0 !important; color: #8e8e93 !important; font-size: calc(11px * var(--app-text-scale, 1)) !important; line-height: 1.35 !important; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.cp-message-thread-arrow { display: block !important; color: #c7c7cc !important; width: 13px; height: 13px; }
+.cp-message-thread-card::after { display: none !important; }
+.cp-message-detail-view { gap: 12px !important; padding: 10px 14px calc(28px + env(safe-area-inset-bottom, 0px)) !important; background: #fff !important; }
+.cp-message-detail-threadhead {
+  width: auto !important;
+  max-width: 100%;
+  margin: 0 auto 10px !important;
+  padding: 4px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.cp-message-detail-pill { display: none !important; }
+.cp-message-detail-stamp { color: #8e8e93 !important; font-family: inherit !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; letter-spacing: 0 !important; }
+.cp-message-bubbles { gap: 12px !important; }
+.cp-message-bubble-row { gap: 3px !important; }
+.cp-message-bubble {
+  max-width: 82% !important;
+  padding: 8px 12px !important;
+  border-radius: 18px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.cp-message-bubble--incoming {
+  background: #e9e9eb !important;
+  border: 0 !important;
+  color: #111 !important;
+  border-bottom-left-radius: 5px !important;
+}
+.cp-message-bubble--outgoing {
+  background: #34c759 !important;
+  border: 0 !important;
+  color: #fff !important;
+  border-bottom-right-radius: 5px !important;
+}
+.cp-message-bubble--incoming p { color: #111 !important; }
+.cp-message-bubble--outgoing p { color: #fff !important; }
+.cp-message-bubble .cp-bilingual--messages .cp-bilingual-translation { font-size: .9em !important; }
+.cp-message-time { color: #8e8e93 !important; font-size: calc(9px * var(--app-text-scale, 1)) !important; }
+.cp-messages-module .cp-empty-copy { color: #111 !important; }
+.cp-messages-module .cp-empty-copy span { color: #8e8e93 !important; }
+
+/* Takeout: align order states and action controls to the right without wrapping. */
+.cp-takeout-order-head { gap: 10px; }
+.cp-takeout-order-status {
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+  text-align: right !important;
+  white-space: nowrap !important;
+}
+.cp-takeout-order-footer { min-width: 0; gap: 10px; }
+.cp-takeout-order-time { min-width: 0; }
+.cp-takeout-order-actions {
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+  justify-content: flex-end !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+}
+.cp-takeout-order-actions .cp-takeout-btn { flex: 0 0 auto !important; white-space: nowrap !important; }
+.cp-takeout-detail-status-header { text-align: right !important; }
+.cp-takeout-detail-actions {
+  justify-content: flex-end !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  white-space: nowrap !important;
+  scrollbar-width: none;
+}
+.cp-takeout-detail-actions::-webkit-scrollbar { display: none; }
+.cp-takeout-detail-actions .cp-takeout-btn { flex: 0 0 auto !important; white-space: nowrap !important; }
+
+/* Shopping: keep the add control pinned to the card's right edge. */
+.cp-shopping-module .cp-shopping-scroll > section > div[style*="grid-template-columns"] > button > div:last-child {
+  width: 100% !important;
+  justify-content: flex-end !important;
+}
+.cp-shopping-module .cp-shopping-scroll > section > div[style*="grid-template-columns"] > button > div:last-child > div {
+  flex: 0 0 24px !important;
+  margin-left: auto !important;
+}
+/* ---------------- END CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
+.cp-phone-cyber-header .cp-cyber-btn--danger,
+.cp-messages-module .cp-cyber-btn--danger { color: #ff3b30 !important; }
