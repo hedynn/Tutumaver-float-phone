@@ -110,7 +110,6 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
       <div className="cp-safari-content">
         <div className="cp-safari-heading">
           <div>
-            <p className="cp-safari-eyebrow">{activeTab === "history" ? "RECENT ACTIVITY" : "SAVED PAGES"}</p>
             <h1>{activeTab === "history" ? "历史记录" : "个人收藏"}</h1>
           </div>
           <div className="cp-safari-heading-actions">
