@@ -20447,7 +20447,7 @@
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-title { display:block; width:100%; color:#1c1c1e; font-size:15px; line-height:1.35; font-weight:600; overflow-wrap:anywhere; text-align:left; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-url { display:block; max-width:100%; overflow:hidden; color:#8e8e93; font-size:11px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet { display:none!important; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-time { display:block; margin-top:5px; color:#8e8e93; font-size:12px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-time { display:block; margin-top:5px; color:#8e8e93; font-size:11px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-meta { display:flex; align-items:center; align-self:center; color:#c7c7cc; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-details { display:flex; flex-direction:column; gap:12px; padding:0 15px 15px 58px; background:#fff; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-details p { display:flex; flex-direction:column; gap:4px; margin:0; color:#3a3a3c; font-size:12px; line-height:1.6; text-align:left; }
@@ -20460,17 +20460,20 @@
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading,
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content { background:#fff!important; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content { padding:0 0 28px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page { min-height:100%; padding:0 22px 48px; background:#fff; color:#1c1c1e; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page { min-height:100%; padding:6px 22px 42px; background:#fff; color:#1c1c1e; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-heading { margin:0 0 22px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 { margin:0; color:#1c1c1e; font-size:25px; line-height:1.32; letter-spacing:-.02em; font-weight:700; overflow-wrap:anywhere; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body { margin:0; color:#262629; font-size:16px; line-height:1.78; letter-spacing:.005em; font-weight:400; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body p { margin:0 0 1.15em; text-align:justify; text-justify:inter-ideograph; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 { margin:0; color:#1c1c1e; font-size:22px; line-height:1.34; letter-spacing:-.025em; font-weight:700; overflow-wrap:anywhere; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body { margin:0; color:#262629; font-size:15px; line-height:1.72; letter-spacing:0; font-weight:400; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body p { margin:0 0 1.05em; text-align:justify; text-justify:inter-ideograph; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body p:last-child { margin-bottom:0; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-notes { display:grid; gap:18px; margin:34px 0 0; padding-top:20px; border-top:1px solid #ededf0; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note { margin:0; padding:0 0 0 13px; border-left:2px solid #d8dce5; background:transparent; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-thought { border-left-color:#c8d8f2; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-label { display:block; margin:0 0 5px; color:#8e8e93; font-size:11px; line-height:1.3; font-weight:600; letter-spacing:.02em; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note p { margin:0; color:#636366; font-size:14px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-notes { display:grid; gap:10px; margin:30px 0 0; padding-top:15px; border-top:1px solid #e8e8ed; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note { margin:0; padding:0; border:0; background:transparent; color:#77777f; font-size:12px; line-height:1.7; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-thought { border:0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-label { display:inline; margin:0 7px 0 0; color:#92929a; font-size:11px; line-height:inherit; font-weight:500; letter-spacing:0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note p { display:inline; margin:0; color:#77777f; font-size:12px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
+/* Keep the Safari back control icon-only; its action is routed to history while an article is open. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-bottom .hb-tools > button small { display:none; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-bottom .hb-tools > button { width:28px; justify-content:flex-start; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-url > span:nth-child(2) { font-size:0!important; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-url > span:nth-child(2)::after { content:attr(data-checkphone-address); margin-left:5px; font-size:14px; line-height:1; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual,
