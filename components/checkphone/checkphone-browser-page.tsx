@@ -16,6 +16,19 @@ type CheckPhoneBrowserPageProps = { character: Character; onBack: () => void };
 
 type BrowserTab = "history" | "bookmarks";
 
+type SafariTheme = "editorial" | "commerce" | "social" | "technology" | "travel" | "neutral";
+
+function inferSafariTheme(item: CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number]): SafariTheme {
+  const category = "categoryLabel" in item ? item.categoryLabel : "";
+  const source = `${item.urlLabel} ${item.title} ${category} ${(item.content || "").slice(0, 500)}`.toLocaleLowerCase();
+  if (/(shop|store|mall|market|淘宝|天猫|京东|商品|购物|价格|优惠|购买|旗舰店)/i.test(source)) return "commerce";
+  if (/(video|youtube|bilibili|tiktok|instagram|weibo|social|community|论坛|社交|视频|短视频|动态|帖子)/i.test(source)) return "social";
+  if (/(travel|trip|hotel|flight|booking|旅游|旅行|酒店|机票|景点|攻略|民宿)/i.test(source)) return "travel";
+  if (/(github|developer|docs\.|api\.|software|technology|tech|代码|开发|编程|技术|人工智能|ai模型)/i.test(source)) return "technology";
+  if (/(news|journal|times|post|daily|report|新闻|资讯|报道|专栏|时政|财经|文章)/i.test(source)) return "editorial";
+  return "neutral";
+}
+
 function OrdinaryBrowserPage({ character, readingActiveRef }: CheckPhoneBrowserPageProps & { readingActiveRef: MutableRefObject<boolean> }) {
   const [snapshot, setSnapshot] = useState<CheckPhoneSnapshot<CheckPhoneBrowserPayload> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -146,7 +159,11 @@ function OrdinaryBrowserPage({ character, readingActiveRef }: CheckPhoneBrowserP
       <div className="cp-safari-content">
         {selectedItem ? (
           <>
-            <article className="cp-safari-reading-page">
+            <article className="cp-safari-reading-page" data-theme={inferSafariTheme(selectedItem)}>
+              <div className="cp-safari-site-banner" aria-hidden="true">
+                <span>{({ editorial: "EDITORIAL", commerce: "SHOPPING", social: "COMMUNITY", technology: "TECHNOLOGY", travel: "TRAVEL GUIDE", neutral: "WEB ARTICLE" } as const)[inferSafariTheme(selectedItem)]}</span>
+                <i />
+              </div>
               <div className="cp-safari-article-heading">
                 <h1><CheckPhoneBilingualText text={selectedItem.title} tone="browser" /></h1>
               </div>
