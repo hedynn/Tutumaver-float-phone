@@ -20512,3 +20512,59 @@
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-label { display:block; margin:0 0 4px; color:#a0a0a7; font-size:10px; line-height:1.3; font-weight:600; letter-spacing:.08em; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note p { display:block; margin:0; color:#626269; font-size:13px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
 
+
+/* Refined article mastheads: stronger editorial hierarchy without inventing page content. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page { padding-top:0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner { min-height:58px; margin-bottom:20px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-heading { margin:0 0 24px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-kicker {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 11px; color:var(--site-accent);
+  font-size:9px; line-height:1.35; font-weight:700; letter-spacing:.13em; text-transform:uppercase;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-kicker span:last-child {
+  min-width:0; overflow:hidden; color:#a0a0a7; font-size:9px; font-weight:500; letter-spacing:.025em; text-overflow:ellipsis; white-space:nowrap;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 { font-size:24px; line-height:1.38; letter-spacing:-.035em; }
+
+/* Editorial: quiet masthead and a strong typographic title. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-site-banner {
+  min-height:48px; background:#fff; border-bottom:1px solid #e7e7eb; color:#8e929a;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-site-banner i { display:none; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-article-kicker { color:#8e929a; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] h1 { color:#202126; font-size:25px; }
+
+/* Community/video: the pale masthead becomes a recognizable platform-like header. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner {
+  min-height:82px; margin-bottom:24px; background:#f0f0f3; color:#4e4e57;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner i {
+  right:4px; top:-47px; width:178px; height:178px; border-width:1.5px;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner i::after { inset:18px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-article-kicker { color:#55555e; }
+
+/* Commerce: warm paper tone with a restrained top rule rather than a generic card. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] .cp-safari-site-banner {
+  min-height:52px; background:#fbf4ed; border-bottom:1px solid #f0e5dc;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] .cp-safari-site-banner i { right:12px; top:-72px; width:150px; height:150px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] h1 { color:#493225; }
+
+/* Technology: compact documentation-style masthead and a precise accent edge. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-site-banner {
+  min-height:54px; background:#f4f1fb; border-left:3px solid #7668b3;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-site-banner i { right:18px; top:-83px; width:145px; height:145px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-article-kicker { letter-spacing:.09em; }
+
+/* Travel: airy destination-style header with a softer green field. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] .cp-safari-site-banner {
+  min-height:88px; background:#edf6f3; color:#347c78;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] .cp-safari-site-banner i { right:-4px; top:-57px; width:176px; height:176px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] h1 { color:#234542; }
+
+/* Neutral remains deliberately plain when the classifier has little evidence. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner { min-height:42px; margin-bottom:18px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-article-kicker { color:#92929a; }
