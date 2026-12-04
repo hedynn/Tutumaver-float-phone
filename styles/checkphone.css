@@ -20611,3 +20611,157 @@
 }
 .cp-notes-detail-tag { color: #8e8e93; }
 @media (prefers-reduced-motion: reduce) { .cp-notes-native * { scroll-behavior: auto !important; } }
+
+
+/* Safari reading flow: searchable index, timestamp footer, and a separate article view. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin: 0 0 16px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 10px;
+  background: #e5e5ea;
+  color: #8e8e93;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #1c1c1e;
+  font: 400 14px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-search input::placeholder { color: #8e8e93; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-search button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #c7c7cc;
+  color: #fff;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-copy { gap: 3px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-time {
+  display: block;
+  margin-top: 4px;
+  color: #aeaeb2;
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-meta {
+  align-self: center;
+  color: #c7c7cc;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content {
+  background: #fff !important;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content {
+  padding: 0 0 max(42px, calc(env(safe-area-inset-bottom, 0px) + 28px));
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 3px 13px;
+  background: rgba(255,255,255,.94);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  margin-left: -5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d49b18;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-toolbar > span:not(.cp-safari-reading-toolbar-spacer) {
+  color: #d49b18;
+  font-size: 15px;
+  font-weight: 500;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-toolbar-spacer { flex: 1; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page {
+  padding: 22px 22px 48px;
+  background: #fff;
+  color: #1c1c1e;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 {
+  margin: 0 0 9px;
+  color: #1c1c1e;
+  font-size: 25px;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-url {
+  color: #8e8e93;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-date {
+  margin-top: 8px;
+  color: #aeaeb2;
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body {
+  margin-top: 25px;
+  color: #242426;
+  font-size: 17px;
+  line-height: 1.68;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-aside {
+  margin: 23px 0 0;
+  padding-top: 15px;
+  border-top: 1px solid #ededf0;
+  color: #8e8e93;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual-original,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual-translation {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* The note's modified time belongs after its contents, like a quiet footer. */
+.cp-notes-detail-date {
+  margin: 25px 0 0;
+  color: #aeaeb2;
+  text-align: right;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  line-height: 1.4;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
