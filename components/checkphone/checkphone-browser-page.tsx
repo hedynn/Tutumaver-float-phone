@@ -29,6 +29,15 @@ function inferSafariTheme(item: CheckPhoneBrowserPayload["history"][number] | Ch
   return "neutral";
 }
 
+function getSafariSourceLabel(value: string): string {
+  const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+  try {
+    return new URL(candidate).hostname.replace(/^www\./i, "");
+  } catch {
+    return value.split("/")[0].replace(/^www\./i, "");
+  }
+}
+
 function OrdinaryBrowserPage({ character, readingActiveRef }: CheckPhoneBrowserPageProps & { readingActiveRef: MutableRefObject<boolean> }) {
   const [snapshot, setSnapshot] = useState<CheckPhoneSnapshot<CheckPhoneBrowserPayload> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -165,6 +174,10 @@ function OrdinaryBrowserPage({ character, readingActiveRef }: CheckPhoneBrowserP
                 <i />
               </div>
               <div className="cp-safari-article-heading">
+                <div className="cp-safari-article-kicker">
+                  <span>{({ editorial: "ARTICLE", commerce: "SHOPPING GUIDE", social: "VIDEO · COMMUNITY", technology: "TECH NOTES", travel: "TRAVEL JOURNAL", neutral: "WEB PAGE" } as const)[inferSafariTheme(selectedItem)]}</span>
+                  <span>{getSafariSourceLabel(selectedItem.urlLabel)}</span>
+                </div>
                 <h1><CheckPhoneBilingualText text={selectedItem.title} tone="browser" /></h1>
               </div>
               <div className="cp-safari-reading-body">
