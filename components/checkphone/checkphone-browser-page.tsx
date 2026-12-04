@@ -3,7 +3,7 @@
 import { BrowserApp } from "@/components/browser/browser-app";
 import { useEffect, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { Bookmark, Clock, Globe, RefreshCw, Trash2, ChevronDown, ShieldCheck } from "lucide-react";
+import { Bookmark, Clock, Globe, RefreshCw, Trash2, ChevronDown } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { ConfirmDialog } from "@/components/ui";
@@ -184,7 +184,6 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
             })}
           </section>
         )}
-        <div className="cp-safari-privacy"><ShieldCheck size={13} /> 角色手机中的模拟浏览记录</div>
       </div>
       {confirmClearOpen && <ConfirmDialog title="清空浏览器内容？" message="确认后会清空当前浏览器缓存。之后重新刷新时，不会再带入旧浏览内容。" variant="danger" confirmLabel="确认清空" cancelLabel="取消" onConfirm={handleClear} onCancel={() => setConfirmClearOpen(false)} />}
     </div>
