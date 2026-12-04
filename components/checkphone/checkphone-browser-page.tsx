@@ -3,7 +3,7 @@
 import { BrowserApp } from "@/components/browser/browser-app";
 import { useEffect, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { ConfirmDialog } from "@/components/ui";
@@ -94,7 +94,6 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
   useEffect(() => {
     const onReadingBack = () => {
       setSelectedItem(null);
-      window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: "" } }));
     };
     window.addEventListener("checkphone-browser-reading-back", onReadingBack);
     return () => window.removeEventListener("checkphone-browser-reading-back", onReadingBack);
@@ -104,8 +103,8 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
     const onToolbarAction = (event: Event) => {
       const action = (event as CustomEvent<{ action?: string }>).detail?.action;
       if (action === "refresh") void handleRefresh();
-      if (action === "bookmarks") { setSelectedItem(null); window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: "" } })); setActiveTab("bookmarks"); }
-      if (action === "history") { setSelectedItem(null); window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: "" } })); setActiveTab("history"); }
+      if (action === "bookmarks") { setSelectedItem(null); setActiveTab("bookmarks"); }
+      if (action === "history") { setSelectedItem(null); setActiveTab("history"); }
       if (action === "clear") setConfirmClearOpen(true);
     };
     window.addEventListener("checkphone-browser-action", onToolbarAction);
@@ -127,26 +126,31 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
   };
   const openReadingItem = (item: CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number]) => {
     setSelectedItem(item);
-    window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: item.urlLabel } }));
   };
+
+  useEffect(() => {
+    const address = selectedItem?.urlLabel || "browser.home";
+    const root = Array.from(document.querySelectorAll<HTMLElement>(".hb-browser[data-browser-owner]"))
+      .find((node) => node.dataset.browserOwner === character.id);
+    const addressNode = root?.querySelector<HTMLElement>(".hb-url > span:nth-child(2)");
+    if (addressNode) addressNode.dataset.checkphoneAddress = address;
+    return () => { if (addressNode) delete addressNode.dataset.checkphoneAddress; };
+  }, [selectedItem]);
 
   return (
     <div className={`cp-browser-module cp-safari-module${selectedItem ? " is-reading" : ""}`}>
       <div className="cp-safari-content">
         {selectedItem ? (
           <>
-            <header className="cp-safari-reading-toolbar">
-              <button type="button" onClick={() => { setSelectedItem(null); window.dispatchEvent(new CustomEvent("checkphone-browser-address", { detail: { url: "" } })); }} aria-label="返回浏览记录"><ChevronLeft size={25} strokeWidth={2.1} /></button>
-              <span className="cp-safari-reading-toolbar-spacer" />
-            </header>
             <article className="cp-safari-reading-page">
-              <div className="cp-safari-reading-article">
+              <div className="cp-safari-article-heading">
                 <h1><CheckPhoneBilingualText text={selectedItem.title} tone="browser" /></h1>
-                <div className="cp-safari-reading-body">
+              </div>
+              <div className="cp-safari-reading-body">
                 {(selectedItem.content || selectedItem.title).split(/\n\s*\n/).filter(Boolean).map((paragraph, index) => (
                   <p key={index}><CheckPhoneBilingualText text={paragraph} tone="browser" /></p>
                 ))}
-                </div>
+              </div>
               {selectedIsHistory ? (
                 <div className="cp-safari-reading-notes">
                   {(selectedItem as CheckPhoneBrowserPayload["history"][number]).context ? (
@@ -170,7 +174,6 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
                   </section>
                 </div>
               ) : null}
-              </div>
             </article>
           </>
         ) : <>
