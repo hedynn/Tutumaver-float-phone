@@ -140,12 +140,13 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
               <span className="cp-safari-reading-toolbar-spacer" />
             </header>
             <article className="cp-safari-reading-page">
-              <h1><CheckPhoneBilingualText text={selectedItem.title} tone="browser" /></h1>
-              <div className="cp-safari-reading-body">
+              <div className="cp-safari-reading-article">
+                <h1><CheckPhoneBilingualText text={selectedItem.title} tone="browser" /></h1>
+                <div className="cp-safari-reading-body">
                 {(selectedItem.content || selectedItem.title).split(/\n\s*\n/).filter(Boolean).map((paragraph, index) => (
                   <p key={index}><CheckPhoneBilingualText text={paragraph} tone="browser" /></p>
                 ))}
-              </div>
+                </div>
               {selectedIsHistory ? (
                 <div className="cp-safari-reading-notes">
                   {(selectedItem as CheckPhoneBrowserPayload["history"][number]).context ? (
@@ -169,6 +170,7 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
                   </section>
                 </div>
               ) : null}
+              </div>
             </article>
           </>
         ) : <>
