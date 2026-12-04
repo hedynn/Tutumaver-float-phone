@@ -90,7 +90,7 @@ export function CheckPhoneNotesPage({ character, onBack }: CheckPhoneNotesPagePr
           <>
             <header className="cp-notes-native-toolbar">
               <button type="button" className="cp-notes-back" onClick={() => setSelectedNoteId(null)} aria-label="返回备忘录列表">
-                <ChevronLeft size={22} strokeWidth={2.3} /><span>备忘录</span>
+                <ChevronLeft size={24} strokeWidth={2.1} />
               </button>
               <div className="cp-notes-toolbar-actions">
                 <button type="button" onClick={handleRefresh} disabled={loading} aria-label="刷新备忘录">
@@ -109,14 +109,17 @@ export function CheckPhoneNotesPage({ character, onBack }: CheckPhoneNotesPagePr
                 <div className="cp-notes-detail-image-note"><CheckPhoneBilingualText text={selectedNote.imageDescription} tone="notes" /></div>
               ) : null}
               {selectedNote.tagLabel || selectedNote.pinned ? (
-                <div className="cp-notes-detail-tag">{selectedNote.pinned ? "置顶" : selectedNote.tagLabel}</div>
+                <div className="cp-notes-detail-meta">
+                  {selectedNote.pinned ? <span className="cp-notes-detail-pinned"><Pin size={12} fill="currentColor" />已置顶</span> : null}
+                  {selectedNote.tagLabel ? <span className="cp-notes-detail-tag">{selectedNote.tagLabel}</span> : null}
+                </div>
               ) : null}
             </article>
           </>
         ) : (
           <>
             <header className="cp-notes-native-toolbar cp-notes-list-toolbar">
-              <button type="button" className="cp-notes-back" onClick={onBack} aria-label="返回查手机"><ChevronLeft size={22} strokeWidth={2.3} /><span>查手机</span></button>
+              <button type="button" className="cp-notes-back" onClick={onBack} aria-label="返回查手机"><ChevronLeft size={24} strokeWidth={2.1} /></button>
               <div className="cp-notes-toolbar-actions">
                 <button type="button" onClick={handleRefresh} disabled={loading} aria-label="刷新备忘录"><RefreshCw size={18} className={loading ? "cp-spin" : ""} /></button>
                 <button type="button" onClick={() => setConfirmClearOpen(true)} disabled={loading || !snapshot} aria-label="清空备忘录"><Trash2 size={17} /></button>

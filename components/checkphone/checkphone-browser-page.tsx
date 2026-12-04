@@ -11,7 +11,6 @@ import type { Character } from "@/lib/character-types";
 import type { CheckPhoneBrowserPayload, CheckPhoneSnapshot } from "@/lib/checkphone-config";
 import { generateCheckPhoneBrowser } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { formatChatUiTime } from "@/lib/chat-time";
 
 type CheckPhoneBrowserPageProps = { character: Character; onBack: () => void };
 
@@ -151,12 +150,12 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title"><CheckPhoneBilingualText text={item.title} tone="browser" variant="inline" /></span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
-                      {item.content && <span className="cp-safari-row-snippet"><CheckPhoneBilingualText text={item.content} tone="browser" /></span>}
                     </span>
-                    <span className="cp-safari-row-meta"><time>{formatChatUiTime(item.createdAt) || item.createdAt}</time><ChevronDown size={15} /></span>
+                    <span className="cp-safari-row-meta" aria-hidden="true"><ChevronDown size={16} /></span>
                   </button>
-                  {expanded && (item.context || item.innerThought) && (
+                  {expanded && (item.content || item.context || item.innerThought) && (
                     <div className="cp-safari-row-details">
+                      {item.content && <p><b>网页内容</b><span><CheckPhoneBilingualText text={item.content} tone="browser" /></span></p>}
                       {item.context && <p><b>浏览情境</b><span><CheckPhoneBilingualText text={item.context} tone="browser" /></span></p>}
                       {item.innerThought && <p><b>当时想法</b><span><CheckPhoneBilingualText text={item.innerThought} tone="browser" /></span></p>}
                     </div>
@@ -173,11 +172,15 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title"><CheckPhoneBilingualText text={item.title} tone="browser" variant="inline" /></span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
-                      {item.content && <span className="cp-safari-row-snippet"><CheckPhoneBilingualText text={item.content} tone="browser" /></span>}
                     </span>
-                    <span className="cp-safari-row-meta"><span className="cp-safari-category">{item.categoryLabel}</span><ChevronDown size={15} /></span>
+                    <span className="cp-safari-row-meta" aria-hidden="true"><ChevronDown size={16} /></span>
                   </button>
-                  {expanded && item.reason && <div className="cp-safari-row-details"><p><b>收藏原因</b><span><CheckPhoneBilingualText text={item.reason} tone="browser" /></span></p></div>}
+                  {expanded && (item.content || item.reason) && (
+                    <div className="cp-safari-row-details">
+                      {item.content && <p><b>网页内容</b><span><CheckPhoneBilingualText text={item.content} tone="browser" /></span></p>}
+                      {item.reason && <p><b>收藏原因</b><span><CheckPhoneBilingualText text={item.reason} tone="browser" /></span></p>}
+                    </div>
+                  )}
                 </article>
               );
             })}
