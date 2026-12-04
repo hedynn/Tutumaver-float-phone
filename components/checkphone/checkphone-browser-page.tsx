@@ -1,7 +1,7 @@
 "use client";
 
 import { BrowserApp } from "@/components/browser/browser-app";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
@@ -16,7 +16,7 @@ type CheckPhoneBrowserPageProps = { character: Character; onBack: () => void };
 
 type BrowserTab = "history" | "bookmarks";
 
-function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
+function OrdinaryBrowserPage({ character, readingActiveRef }: CheckPhoneBrowserPageProps & { readingActiveRef: MutableRefObject<boolean> }) {
   const [snapshot, setSnapshot] = useState<CheckPhoneSnapshot<CheckPhoneBrowserPayload> | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useCheckPhoneRefresh(character.id, "browser", setSnapshot);
@@ -35,6 +35,7 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
     setLoaded(false);
     setError(null);
     setSnapshot(null);
+    readingActiveRef.current = false;
     setSelectedItem(null);
     setSearchText("");
     setDebugRawOutput(null);
@@ -79,6 +80,7 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
 
   async function handleClear() {
     if (loading) return;
+    readingActiveRef.current = false;
     await clearPhoneSnapshot(character.id, "browser");
     setSnapshot(null);
     setSelectedItem(null);
@@ -93,18 +95,19 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
 
   useEffect(() => {
     const onReadingBack = () => {
+      readingActiveRef.current = false;
       setSelectedItem(null);
     };
     window.addEventListener("checkphone-browser-reading-back", onReadingBack);
     return () => window.removeEventListener("checkphone-browser-reading-back", onReadingBack);
-  }, []);
+  }, [readingActiveRef]);
 
   useEffect(() => {
     const onToolbarAction = (event: Event) => {
       const action = (event as CustomEvent<{ action?: string }>).detail?.action;
       if (action === "refresh") void handleRefresh();
-      if (action === "bookmarks") { setSelectedItem(null); setActiveTab("bookmarks"); }
-      if (action === "history") { setSelectedItem(null); setActiveTab("history"); }
+      if (action === "bookmarks") { readingActiveRef.current = false; setSelectedItem(null); setActiveTab("bookmarks"); }
+      if (action === "history") { readingActiveRef.current = false; setSelectedItem(null); setActiveTab("history"); }
       if (action === "clear") setConfirmClearOpen(true);
     };
     window.addEventListener("checkphone-browser-action", onToolbarAction);
@@ -125,6 +128,7 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
     return new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
   };
   const openReadingItem = (item: CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number]) => {
+    readingActiveRef.current = true;
     setSelectedItem(item);
   };
 
@@ -135,7 +139,7 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
     const addressNode = root?.querySelector<HTMLElement>(".hb-url > span:nth-child(2)");
     if (addressNode) addressNode.dataset.checkphoneAddress = address;
     return () => { if (addressNode) delete addressNode.dataset.checkphoneAddress; };
-  }, [selectedItem]);
+  }, [selectedItem, character.id]);
 
   return (
     <div className={`cp-browser-module cp-safari-module${selectedItem ? " is-reading" : ""}`}>
@@ -256,5 +260,13 @@ function OrdinaryBrowserPage({ character }: CheckPhoneBrowserPageProps) {
 }
 
 export function CheckPhoneBrowserPage(props: CheckPhoneBrowserPageProps) {
-  return <BrowserApp owner={props.character.id} onClose={props.onBack} ordinary={<OrdinaryBrowserPage {...props} />} />;
+  const readingActiveRef = useRef(false);
+  const handleBrowserBack = () => {
+    if (readingActiveRef.current) {
+      window.dispatchEvent(new Event("checkphone-browser-reading-back"));
+      return;
+    }
+    props.onBack();
+  };
+  return <BrowserApp owner={props.character.id} onClose={handleBrowserBack} ordinary={<OrdinaryBrowserPage {...props} readingActiveRef={readingActiveRef} />} />;
 }
