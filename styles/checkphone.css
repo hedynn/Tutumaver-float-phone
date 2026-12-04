@@ -20953,3 +20953,141 @@
 /* ---------------- END CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
 .cp-phone-cyber-header .cp-cyber-btn--danger,
 .cp-messages-module .cp-cyber-btn--danger { color: #ff3b30 !important; }
+
+/* Final iOS refinements: scoped to CheckPhone apps only. */
+.cp-checkphone-assets-wallet .wallet-page-root > header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 22px) !important;
+  padding-bottom: 8px !important;
+  background: transparent !important;
+}
+.cp-checkphone-assets-wallet .wallet-page-root > main {
+  padding-top: 24px !important;
+  scroll-behavior: auto;
+  overflow-anchor: none;
+}
+
+/* Messages: native-like blue iMessage outgoing bubbles and a standalone See More row. */
+.cp-messages-module .cp-message-bubble--outgoing {
+  background: #0a84ff !important;
+  color: #fff !important;
+  border: 0 !important;
+  border-bottom-right-radius: 5px !important;
+}
+.cp-messages-module .cp-message-bubble--outgoing p,
+.cp-messages-module .cp-message-bubble--outgoing * { color: #fff !important; }
+.cp-messages-module .cp-message-thread-more {
+  display: block !important;
+  width: 100% !important;
+  min-height: 48px !important;
+  padding: 13px 18px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #e7e7eb !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  color: #007aff !important;
+  font: inherit !important;
+  font-size: calc(13px * var(--app-text-scale, 1)) !important;
+  text-align: center !important;
+  box-shadow: none !important;
+}
+
+/* Phone: remove the glass-card treatment around the Recents list and make
+   expanded summaries read as part of the selected row. */
+.cp-phone-module {
+  background: #f2f2f7 !important;
+  color: #111 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif !important;
+}
+.cp-phone-module::before { display: none !important; }
+.cp-phone-module .cp-phone-cyber-header {
+  background: rgba(249,249,249,.96) !important;
+  border-bottom: 1px solid #e5e5ea !important;
+  box-shadow: none !important;
+  backdrop-filter: saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+}
+.cp-phone-module .cp-phone-cyber-header--compact {
+  display: grid !important;
+  grid-template-columns: 44px minmax(0,1fr) 76px !important;
+  gap: 8px !important;
+  padding: calc(var(--cp-appbar-safe-top, 48px) + 2px) 14px 8px !important;
+}
+.cp-phone-module .cp-cyber-title-stack { min-width:0 !important; text-align:center !important; align-items:center !important; }
+.cp-phone-module .cp-cyber-title { color:#111 !important; font: 650 calc(17px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:-.2px !important; text-shadow:none !important; }
+.cp-phone-module .cp-cyber-subtitle { color:#8e8e93 !important; font: 400 calc(10px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+.cp-phone-module .cp-cyber-blink,
+.cp-phone-module .cp-cyber-status-bar { display:none !important; }
+.cp-phone-module .cp-cyber-btn { color:#007aff !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+.cp-phone-module .cp-phone-scroll { background:#f2f2f7 !important; padding:12px 0 calc(80px + env(safe-area-inset-bottom,0px)) !important; }
+.cp-phone-module .cp-phone-list,
+.cp-phone-module .cp-phone-detail-list { gap:0 !important; padding:0 16px !important; }
+.cp-phone-module .cp-accordion-wrapper {
+  border:0 !important;
+  border-bottom:1px solid #e5e5ea !important;
+  border-radius:0 !important;
+  background:#fff !important;
+  box-shadow:none !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+  animation:none !important;
+}
+.cp-phone-module .cp-accordion-wrapper:first-child { border-radius:12px 12px 0 0 !important; }
+.cp-phone-module .cp-accordion-wrapper:last-child { border-radius:0 0 12px 12px !important; border-bottom:0 !important; }
+.cp-phone-module .cp-accordion-wrapper::before,
+.cp-phone-module .cp-accordion-wrapper::after { display:none !important; }
+.cp-phone-module .cp-phone-call-card,
+.cp-phone-module .cp-phone-contact-card,
+.cp-phone-module .cp-phone-voicemail-card {
+  background:#fff !important;
+  color:#111 !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+.cp-phone-module .cp-phone-call-meta strong,
+.cp-phone-module .cp-phone-contact-meta strong,
+.cp-phone-module .cp-phone-call-top strong { color:#111 !important; }
+.cp-phone-module .cp-phone-call-meta p,
+.cp-phone-module .cp-phone-contact-meta p { color:#8e8e93 !important; }
+.cp-phone-module .cp-cyber-deco { display:none !important; }
+.cp-phone-module .cp-accordion-content { background:#f2f2f7 !important; }
+.cp-phone-module .cp-accordion-inner { padding:10px 14px 14px !important; gap:8px !important; }
+.cp-phone-module .cp-phone-memo,
+.cp-phone-module .cp-phone-memo--thought,
+.cp-phone-module .cp-phone-memo--contact {
+  margin:0 !important;
+  padding:12px 14px !important;
+  border:0 !important;
+  border-radius:12px !important;
+  background:#fff !important;
+  box-shadow:none !important;
+  transform:none !important;
+}
+.cp-phone-module .cp-memo-tape { display:none !important; }
+.cp-phone-module .cp-memo-title { color:#8e8e93 !important; font:600 10px -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:.02em !important; }
+.cp-phone-module .cp-memo-body { color:#222 !important; font:400 13px/1.55 -apple-system,BlinkMacSystemFont,sans-serif !important; }
+.cp-phone-module .cp-phone-searchbar,
+.cp-phone-module .cp-app-searchbar { width:auto !important; min-height:36px !important; margin:0 16px 12px !important; border-radius:10px !important; background:#e5e5ea !important; }
+
+/* Chat app: unify both list and conversation headers into one calm iOS-style bar. */
+.cp-chat-module .cp-chat-ios-header {
+  min-height:58px !important;
+  box-sizing:border-box !important;
+  padding:calc(var(--cp-appbar-safe-top, 48px) + 2px) 16px 10px !important;
+  gap:10px !important;
+  background:rgba(249,249,249,.94) !important;
+  border-bottom:1px solid rgba(60,60,67,.12) !important;
+  backdrop-filter:saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter:saturate(180%) blur(18px) !important;
+}
+.cp-chat-module .cp-chat-ios-header button {
+  width:34px !important;
+  height:34px !important;
+  min-width:34px !important;
+  border:0 !important;
+  border-radius:50% !important;
+  background:transparent !important;
+  color:#007aff !important;
+  box-shadow:none !important;
+}
+.cp-chat-module .cp-chat-ios-header strong { color:#111 !important; font-weight:650 !important; letter-spacing:-.2px !important; }
+.cp-chat-module .cp-chat-ios-header > div { min-width:0 !important; }
