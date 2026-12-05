@@ -21163,3 +21163,84 @@
 .cp-notes-detail-bottom svg { width:20px; height:20px; stroke-width:1.8; }
 .cp-notes-native[data-view="detail"] .cp-notes-native-toolbar { background:#fff !important; }
 .cp-notes-native[data-view="detail"] .cp-notes-detail-bottom { background:#fff !important; }
+
+
+/* CheckPhone-only corrective pass: keep phone navigation in the page flex flow. */
+.cp-phone-module .cp-phone-body { display:flex !important; flex:1 1 auto !important; min-height:0 !important; }
+.cp-phone-module .cp-phone-scroll { flex:1 1 auto !important; min-height:0 !important; }
+.cp-phone-module .cp-phone-tabbar { position:relative !important; inset:auto !important; flex:0 0 auto !important; margin-top:auto !important; width:100% !important; box-sizing:border-box !important; }
+
+/* Messages header follows the Phone app's taller iOS header proportions. */
+.cp-messages-module .cp-messages-ios-header { flex:0 0 auto !important; min-height:0 !important; padding-bottom:0 !important; }
+.cp-messages-module .cp-messages-ios-header .cp-phone-cyber-header--compact {
+  min-height:64px !important; box-sizing:border-box !important;
+  display:grid !important; grid-template-columns:44px minmax(0,1fr) 76px !important;
+  align-items:center !important; gap:8px !important;
+  padding:calc(var(--cp-appbar-safe-top, 48px) + 2px) 14px 12px !important;
+}
+.cp-messages-module .cp-messages-ios-header .cp-cyber-title-stack { min-width:0 !important; padding:0 6px !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-title { font:650 calc(17px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:-.2px !important; text-transform:none !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-subtitle { font:400 calc(11px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-status-bar { display:none !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-btn { width:38px !important; height:38px !important; border-radius:50% !important; }
+
+/* Wallet scroll correction is deliberately confined to CheckPhone's wrapper. */
+.cp-checkphone-assets-wallet .wallet-page-root > main { overflow-anchor:none !important; scroll-behavior:auto !important; }
+
+/* Notes: pure white paper, yellow typography and yellow SVG strokes throughout. */
+.cp-notes-native svg { color:#d6a21d !important; stroke:#d6a21d !important; }
+.cp-notes-native .cp-notes-row-tag,
+.cp-notes-native .cp-notes-detail-tag { color:#d6a21d !important; background:transparent !important; border:0 !important; padding:0 !important; font-weight:600 !important; }
+.cp-notes-native .cp-notes-detail-bottom { border-top:0 !important; box-shadow:none !important; background:#fff !important; }
+.cp-notes-native .cp-notes-detail-bottom span { color:#d6a21d !important; }
+.cp-notes-native .cp-notes-detail-actions { color:#d6a21d !important; }
+.cp-notes-native .cp-notes-detail-actions span { color:#d6a21d !important; }
+.cp-notes-native .cp-notes-back { color:#d6a21d !important; }
+
+/* Takeout list only: retain the original typography while keeping right alignment. */
+.cp-takeout-order-status { font-size:calc(13px * var(--app-text-scale,1)) !important; }
+.cp-takeout-order-price { font-size:calc(14px * var(--app-text-scale,1)) !important; font-weight:600 !important; color:#333 !important; }
+.cp-takeout-order-actions .cp-takeout-btn { font-size:calc(12px * var(--app-text-scale,1)) !important; }
+
+/* KakaoTalk-inspired visual language, scoped only to CheckPhone's Chat app. */
+.cp-chat-module { background:#b9cbd0 !important; color:#222 !important; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif !important; }
+.cp-chat-module .cp-chat-ios-header {
+  min-height:62px !important; box-sizing:border-box !important;
+  padding:calc(var(--cp-appbar-safe-top, 0px) + 4px) 16px 10px !important;
+  background:rgba(255,255,255,.96) !important; border-bottom:1px solid rgba(0,0,0,.07) !important;
+  box-shadow:none !important; backdrop-filter:blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(160%) !important;
+}
+.cp-chat-module .cp-chat-ios-header button { background:#f2f2f2 !important; border:0 !important; box-shadow:none !important; color:#333 !important; }
+.cp-chat-module .cp-chat-ios-header strong { color:#222 !important; font-size:calc(16px * var(--app-text-scale,1)) !important; font-weight:650 !important; }
+.cp-chat-module .cp-chat-body { background:#b9cbd0 !important; }
+.cp-chat-module .cp-chat-scroll { padding:10px 14px 18px !important; }
+.cp-chat-module .cp-chat-thread-card,
+.cp-chat-module .cp-chat-group-card,
+.cp-chat-module .cp-chat-contact-card,
+.cp-chat-module .cp-chat-moment-card,
+.cp-chat-module .cp-chat-mini-card {
+  background:#fff !important; border:0 !important; border-radius:14px !important;
+  box-shadow:0 1px 2px rgba(0,0,0,.06) !important;
+}
+.cp-chat-module .cp-chat-thread-card,
+.cp-chat-module .cp-chat-group-card,
+.cp-chat-module .cp-chat-contact-card { padding:13px 14px !important; }
+.cp-chat-module .cp-chat-avatar { background:#fee500 !important; color:#332d00 !important; box-shadow:none !important; }
+.cp-chat-module .cp-chat-thread-top strong,
+.cp-chat-module .cp-chat-detail-meta h3 { color:#222 !important; }
+.cp-chat-module .cp-chat-thread-meta p,
+.cp-chat-module .cp-chat-contact-note { color:#777 !important; }
+.cp-chat-module .cp-chat-bubble { background:#fff !important; color:#222 !important; border:0 !important; border-radius:15px !important; box-shadow:0 1px 2px rgba(0,0,0,.06) !important; }
+.cp-chat-module .cp-chat-bubble.is-outgoing { background:#fee500 !important; color:#222 !important; border-radius:15px !important; }
+.cp-chat-module .cp-chat-bubble.is-outgoing p,
+.cp-chat-module .cp-chat-bubble.is-outgoing strong,
+.cp-chat-module .cp-chat-bubble.is-outgoing time,
+.cp-chat-module .cp-chat-bubble.is-outgoing .cp-bilingual--chat { color:#222 !important; }
+.cp-chat-module .cp-chat-detail,
+.cp-chat-module .cp-chat-contact-detail,
+.cp-chat-module .cp-chat-moment-detail { background:transparent !important; }
+.cp-chat-module .cp-chat-detail-hero { background:rgba(255,255,255,.9) !important; border:0 !important; box-shadow:none !important; }
+
+/* iMessage outgoing bubbles stay system blue. */
+.cp-messages-module .cp-message-bubble--outgoing { background:#0a84ff !important; color:#fff !important; }
