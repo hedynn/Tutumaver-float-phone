@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { ChevronLeft, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronLeft, RefreshCw, Trash2, Search, Share2, MoreHorizontal, ListChecks, Paperclip, PenTool, SquarePen, Pin } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { ConfirmDialog } from "@/components/ui";
@@ -34,6 +34,8 @@ export function CheckPhoneNotesPage({
   const [error, setError] = useState<string | null>(null);
   const [debugRawOutput, setDebugRawOutput] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +43,8 @@ export function CheckPhoneNotesPage({
     setError(null);
     setDebugRawOutput(null);
     setSnapshot(null);
+    setSelectedNoteId(null);
+    setSearchQuery("");
     (async () => {
       const cached = await loadPhoneSnapshot<CheckPhoneNotesPayload>(
         character.id,
@@ -102,345 +106,109 @@ export function CheckPhoneNotesPage({
 
   const payload = snapshot?.payload ?? null;
   const notes = useMemo(() => payload?.notes ?? [], [payload]);
+  const selectedNote = useMemo(
+    () => notes.find((note) => note.id === selectedNoteId) ?? null,
+    [notes, selectedNoteId],
+  );
+  const visibleNotes = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    if (!query) return notes;
+    return notes.filter((note) => `${note.title} ${note.preview} ${note.body} ${note.tagLabel ?? ""}`.toLocaleLowerCase().includes(query));
+  }, [notes, searchQuery]);
 
   return (
-    <div
-      className="cp-notes-module"
-      style={{
-        background: "#fffced",
-        minHeight: "100%",
-        display: "flex",
-        flexDirection: "column",
-        fontFamily: "'Inter', sans-serif",
-      }}
-    >
-      <header
-        style={{
-          padding: "var(--cp-appbar-safe-top) 24px 12px",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Back"
-            style={{
-              background: "#fff",
-              border: "none",
-              borderRadius: "50%",
-              width: "38px",
-              height: "38px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 0,
-              boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
-            }}
-          >
-            <ChevronLeft size={20} color="#111" strokeWidth={2} />
+    <div className="cp-notes-native" data-view={selectedNote ? "detail" : "list"}>
+      <header className="cp-notes-native-toolbar">
+        {selectedNote ? (
+          <button type="button" className="cp-notes-back" onClick={() => setSelectedNoteId(null)} aria-label="返回备忘录列表">
+            <ChevronLeft size={25} strokeWidth={2.2} />
           </button>
-
-          <div style={{ display: "flex", gap: "10px" }}>
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={loading}
-              aria-label="Refresh"
-              style={{
-                background: "#fae389",
-                color: "#111",
-                border: "none",
-                width: "38px",
-                height: "38px",
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
-                padding: 0,
-              }}
-            >
-              <RefreshCw
-                size={17}
-                strokeWidth={2.5}
-                className={loading ? "cp-spin" : ""}
-              />
+        ) : (
+          <button type="button" className="cp-notes-back" onClick={onBack} aria-label="返回查手机">
+            <ChevronLeft size={25} strokeWidth={2.2} />
+          </button>
+        )}
+        {selectedNote ? (
+          <div className="cp-notes-toolbar-actions cp-notes-detail-actions" aria-label="备忘录功能">
+            <span aria-label="分享" title="分享"><Share2 /></span>
+            <span aria-label="更多功能" title="更多功能"><MoreHorizontal /></span>
+          </div>
+        ) : (
+          <div className="cp-notes-toolbar-actions">
+            <button type="button" onClick={handleRefresh} disabled={loading} aria-label="刷新备忘录">
+              <RefreshCw className={loading ? "cp-spin" : ""} />
             </button>
-            <button
-              type="button"
-              onClick={() => setConfirmClearOpen(true)}
-              disabled={loading || !snapshot}
-              aria-label="Clear notes snapshot"
-              style={{
-                background: "#fff",
-                color: "#111",
-                border: "none",
-                width: "38px",
-                height: "38px",
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: 0,
-                boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
-              }}
-            >
-              <Trash2 size={17} strokeWidth={2} />
+            <button type="button" onClick={() => setConfirmClearOpen(true)} disabled={loading || !snapshot} aria-label="清空备忘录">
+              <Trash2 />
             </button>
           </div>
-        </div>
+        )}
       </header>
 
       {loading && (
-        <div
-          className="cp-refresh-indicator cp-refresh-indicator--floating"
-          aria-live="polite"
-        >
+        <div className="cp-refresh-indicator cp-refresh-indicator--floating" aria-live="polite">
           <span className="cp-refresh-indicator-text">正在刷新备忘录</span>
-          <span className="cp-refresh-indicator-dots" aria-hidden="true">
-            <i></i>
-            <i></i>
-            <i></i>
-          </span>
+          <span className="cp-refresh-indicator-dots" aria-hidden="true"><i></i><i></i><i></i></span>
         </div>
       )}
 
-      <div style={{ flex: 1, padding: "0 16px 48px", overflowY: "auto" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: "4px", margin: "0 8px 20px" }}>
-          <h1
-            style={{
-              fontSize: "calc(36px*var(--app-text-scale,1))",
-              fontWeight: 900,
-              fontStyle: "italic",
-              color: "#111",
-              margin: 0,
-              letterSpacing: 0,
-              lineHeight: 1,
-            }}
-          >
-            Memos
-          </h1>
-          <div
-            style={{
-              maxWidth: "100%",
-              fontSize: "calc(12px*var(--app-text-scale,1))",
-              lineHeight: 1.65,
-              color: "#777",
-              fontStyle: "italic",
-            }}
-          >
-            PRIVATE FRAGMENTS
-          </div>
-        </div>
-
-        {!loaded && (
-          <div
-            style={{
-              padding: "48px 24px",
-              textAlign: "center",
-              color: "#999",
-              fontSize: "calc(14px*var(--app-text-scale,1))",
-              fontStyle: "italic",
-            }}
-          >
-            Retrieving fragments...
-          </div>
-        )}
-
-        {loaded && !payload && !loading && (
-          <div className="cp-empty-copy">
-            <p>暂无备忘录内容</p>
-            <span>点刷新同步备忘录片段</span>
-          </div>
-        )}
-
-        {error ? <CheckPhoneDebugErrorCard error={error} debugRawOutput={debugRawOutput} /> : null}
-
-        {payload && (
-          <div>
-            {notes.map((note) => {
-              return (
-                <article
-                  key={note.id}
-                  style={{
-                    marginBottom: "20px",
-                    background: "#fff",
-                    padding: "20px 18px 30px",
-                    borderRadius: "16px",
-                    boxShadow: "0 10px 30px rgba(60, 45, 20, 0.075)",
-                    border: "1px solid #f9f9f9",
-                    position: "relative",
-                    display: "flex",
-                    flexDirection: "column",
-                  }}
-                >
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "-8px",
-                      right: "-8px",
-                      width: "54px",
-                      height: "20px",
-                      background: "#fae389",
-                      transform: "rotate(10deg)",
-                      zIndex: 10,
-                      boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-                      opacity: 0.55,
-                      borderRadius: "2px",
-                    }}
-                  />
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      marginBottom: "18px",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "10px",
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: "32px",
-                          height: "32px",
-                          borderRadius: "50%",
-                          background: "#111",
-                          color: "#fff",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: "calc(14px*var(--app-text-scale,1))",
-                          fontWeight: 800,
-                        }}
-                      >
-                        {character.name.trim().slice(0, 1) || "?"}
-                      </div>
-                      <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span
-                          style={{
-                            fontSize: "calc(12px*var(--app-text-scale,1))",
-                            fontWeight: 700,
-                            color: "#111",
-                          }}
-                        >
-                          {character.name}
-                        </span>
-                        <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "#999" }}>
-                          {note.updatedLabel}
-                        </span>
-                      </div>
+      <div className="cp-notes-native-scroll">
+        {!selectedNote ? (
+          <>
+            <div className="cp-notes-native-heading">
+              <h1>备忘录</h1>
+              <div className="cp-notes-native-count">{notes.length} 条备忘录</div>
+            </div>
+            <label className="cp-notes-native-search">
+              <Search size={15} />
+              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="搜索备忘录" />
+            </label>
+            {!loaded && <div className="cp-notes-native-loading">正在同步备忘录…</div>}
+            {loaded && !payload && !loading && <div className="cp-notes-native-empty"><strong>暂无备忘录</strong><span>点右上角刷新同步备忘录片段</span></div>}
+            {error ? <div className="cp-notes-native-error"><CheckPhoneDebugErrorCard error={error} debugRawOutput={debugRawOutput} /></div> : null}
+            {payload && visibleNotes.length > 0 && (
+              <div className="cp-notes-native-list">
+                {visibleNotes.map((note) => (
+                  <button key={note.id} type="button" className="cp-notes-native-row" onClick={() => setSelectedNoteId(note.id)}>
+                    <div className="cp-notes-row-copy">
+                      <strong><CheckPhoneBilingualText text={note.title || "无标题"} tone="notes" /></strong>
+                      <span className="cp-notes-row-preview"><CheckPhoneBilingualText text={note.preview || note.body} tone="notes" /></span>
+                      <span className="cp-notes-row-meta">
+                        <span className="cp-notes-row-time">{note.updatedLabel}</span>
+                        {note.tagLabel && <span className="cp-notes-row-tag">{note.tagLabel}</span>}
+                      </span>
                     </div>
-                    {note.pinned ? (
-                      <div
-                        style={{
-                          background: "#ecfdf5",
-                          color: "#10b981",
-                          fontSize: "calc(10px*var(--app-text-scale,1))",
-                          padding: "3px 7px",
-                          borderRadius: "4px",
-                          fontWeight: 500,
-                        }}
-                      >
-                        ✓ 置顶
-                      </div>
-                    ) : note.tagLabel ? (
-                      <div
-                        style={{
-                          background: "#ecfdf5",
-                          color: "#10b981",
-                          fontSize: "calc(10px*var(--app-text-scale,1))",
-                          padding: "3px 7px",
-                          borderRadius: "4px",
-                          fontWeight: 500,
-                        }}
-                      >
-                        ✓ {note.tagLabel}
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div style={{ marginBottom: "10px" }}>
-                    {note.title && (
-                      <h2
-                        style={{
-                          fontSize: "calc(20px*var(--app-text-scale,1))",
-                          fontWeight: 800,
-                          color: "#111",
-                          margin: 0,
-                          lineHeight: 1.3,
-                          position: "relative",
-                          display: "inline-block",
-                        }}
-                      >
-                        <span style={{ position: "relative", zIndex: 1 }}>
-                          <CheckPhoneBilingualText text={note.title} tone="notes" />
-                          <span
-                            style={{
-                              position: "absolute",
-                              bottom: "2px",
-                              left: 0,
-                              right: 0,
-                              height: "8px",
-                              background: "rgba(250, 227, 137, 0.8)",
-                              zIndex: -1,
-                            }}
-                          />
-                        </span>
-                      </h2>
-                    )}
-                  </div>
-
-                  <p
-                    style={{
-                      fontSize: "calc(13px*var(--app-text-scale,1))",
-                      color: "#666",
-                      lineHeight: 1.95,
-                      margin: 0,
-                      whiteSpace: "pre-wrap",
-                      wordBreak: "break-word",
-                    }}
-                  >
-                    <CheckPhoneBilingualText text={note.body} tone="notes" />
-                  </p>
-                  {note.imageDescription && (
-                    <div
-                      style={{
-                        alignSelf: "center",
-                        width: "100%",
-                        marginTop: "18px",
-                        padding: "10px 12px",
-                        background: "#fff1a8",
-                        color: "#6f642f",
-                        fontSize: "calc(11px*var(--app-text-scale,1))",
-                        fontStyle: "italic",
-                        lineHeight: 1.55,
-                        boxShadow: "0 2px 5px rgba(92, 73, 22, 0.035)",
-                        borderRadius: "2px",
-                        whiteSpace: "pre-wrap",
-                        wordBreak: "break-word",
-                      }}
-                    >
-                      <CheckPhoneBilingualText text={note.imageDescription} tone="notes" />
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
+                    {note.pinned ? <Pin size={15} className="cp-notes-row-pin" /> : <ChevronLeft size={17} className="cp-notes-row-chevron" />}
+                  </button>
+                ))}
+              </div>
+            )}
+            {payload && visibleNotes.length === 0 && <div className="cp-notes-native-empty">没有找到相关备忘录</div>}
+          </>
+        ) : (
+          <article className="cp-notes-native-detail">
+            <h1><CheckPhoneBilingualText text={selectedNote.title || "无标题"} tone="notes" /></h1>
+            <div className="cp-notes-detail-date">{selectedNote.updatedLabel}</div>
+            <div className="cp-notes-detail-body"><CheckPhoneBilingualText text={selectedNote.body} tone="notes" /></div>
+            {selectedNote.imageDescription && <div className="cp-notes-detail-image-note"><CheckPhoneBilingualText text={selectedNote.imageDescription} tone="notes" /></div>}
+            {(selectedNote.pinned || selectedNote.tagLabel) && (
+              <div className="cp-notes-detail-meta">
+                {selectedNote.pinned && <span className="cp-notes-detail-pinned"><Pin size={12} /> 已置顶</span>}
+                {selectedNote.tagLabel && <span className="cp-notes-detail-tag">{selectedNote.tagLabel}</span>}
+              </div>
+            )}
+          </article>
         )}
       </div>
+
+      {selectedNote && (
+        <footer className="cp-notes-detail-bottom" aria-label="备忘录工具栏">
+          <span title="清单"><ListChecks /></span>
+          <span title="附件"><Paperclip /></span>
+          <span title="标记"><PenTool /></span>
+          <span title="新建备忘录"><SquarePen /></span>
+        </footer>
+      )}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空备忘录内容？"

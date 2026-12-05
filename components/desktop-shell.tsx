@@ -171,6 +171,7 @@ import type { DIYWidgetTemplate } from "@/lib/widget-types";
 import { DebugPromptPanel } from "@/components/debug-prompt-panel";
 import { QuickActionFloat } from "@/components/quick-action-float";
 import { ErrorDiagnosticsFloat } from "@/components/error-diagnostics-float";
+import { readCallVisual, useCallAppearanceSettings } from "@/lib/chat-call-appearance";
 import { CHAT_MESSAGE_PUSHED_EVENT, CHAT_REQUEST_REPLY_EVENT, createOrGetSession, findChatSessionById, hydrateChatStorage, loadChatSessions, loadChatMessages, pushChatMessage, type ChatMessage, type ChatSession } from "@/lib/chat-storage";
 import { ensureGlobalBindingDefaults, resolveUserIdentity } from "@/lib/settings-storage";
 import { loadCharacters } from "@/lib/character-storage";
@@ -1316,6 +1317,9 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   const activeSmsThreadRef = useRef<string | null>(null);
   const [activePhoneCall, setActivePhoneCall] = useState<{ characterId: string; connectedAt: number } | null>(null);
   const [activeChatCall, setActiveChatCall] = useState<{ sessionId: string; type: "voice" | "video"; phase: "ringing" | "connected" } | null>(null);
+  const callAppearanceSettings = useCallAppearanceSettings();
+  const activeCallVisual = activeChatCall && readCallVisual(activeChatCall.type, callAppearanceSettings);
+  const hideChatCallReturn = activeCallVisual?.enabled && activeCallVisual.config.extra.hideFloatingCallStatus === true;
   const [islandCallSeconds, setIslandCallSeconds] = useState(0);
   useEffect(() => { if (incomingCall) setIslandExpanded(true); }, [incomingCall]);
   const enqueueIslandNotice = useCallback((raw: DesktopMessageNotice) => {
@@ -4896,7 +4900,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
               {/* Music custom CSS — injected at shell level so it persists across apps */}
               {musicCustomCss && <style dangerouslySetInnerHTML={{ __html: musicCustomCss }} />}
 
-              {(draftTheme.hideTopBar||renderTheme.cssOverrides["--status-island-visibility"]==="hidden")&&(activePhoneCall||activeChatCall)&&<button className="floating-call-status" onClick={()=>{if(activePhoneCall)setActiveApp('phone');else if(activeChatCall)openChatSessionFromNotice(activeChatCall.sessionId);}}>☎ {activePhoneCall?"电话通话中":"Chat 通话中"} · 点击返回</button>}
+              {(draftTheme.hideTopBar||renderTheme.cssOverrides["--status-island-visibility"]==="hidden")&&(activePhoneCall||(activeChatCall&&!hideChatCallReturn))&&<button className="floating-call-status" onClick={()=>{if(activePhoneCall)setActiveApp('phone');else if(activeChatCall)openChatSessionFromNotice(activeChatCall.sessionId);}}>☎ {activePhoneCall?"电话通话中":"Chat 通话中"} · 点击返回</button>}
               <NetflixPauseBubble visible={activeApp!=="netflix"} onOpen={()=>setActiveApp("netflix")}/>
               <LiveBackgroundWindows youtube={youtubeBackground} showYoutube={draftTheme.hideTopBar||renderTheme.cssOverrides["--status-island-visibility"]==="hidden"} activeApp={activeApp} onOpen={(app,id)=>{setActiveApp(app);window.setTimeout(()=>window.dispatchEvent(new CustomEvent(app==='ytb'?'youtube-open-stream':'wvs-open-live',{detail:id})),60);}}/>
               {/* Music overlays are isolated so playback progress does not rerender the desktop shell. */}

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "../styles/call-visual-video-plugin.css";
+@import "../styles/call-visual-voice-plugin.css";
 @import "../styles/tokens.css";
 @import "../styles/base.css";
 @import "../styles/builtin-apple-font.css";
@@ -7,6 +9,7 @@
 @import "../styles/phone-shell.css";
 @import "../styles/widgets.css";
 @import "../styles/chat.css";
+@import "../styles/reading-apple-books.css";
 @import "../styles/chat-shared-cards.css";
 @import "../styles/character.css";
 @import "../styles/animations.css";

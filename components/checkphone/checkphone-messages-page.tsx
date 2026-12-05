@@ -168,7 +168,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
 
   return (
     <div className="cp-messages-module">
-      <header className="cp-phone-cyber-header">
+      <header className="cp-phone-cyber-header cp-messages-ios-header">
         <div className="cp-phone-cyber-header--compact">
           <div className="cp-cyber-header-left">
             <button
@@ -184,10 +184,10 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
           <div className="cp-cyber-title-stack">
             <div className="cp-cyber-title-row">
               <i className="cp-cyber-blink"></i>
-              <span className="cp-cyber-title">{payload?.headerTitle || "MSG_LINK"}</span>
+              <span className="cp-cyber-title">{selectedThread ? getMessagesListPlainText(selectedThread.sender) : "信息"}</span>
             </div>
             <div className="cp-cyber-subtitle">
-              {selectedThread ? selectedThread.sender : payload?.headerSubtitle || "通知与短信"}
+              {selectedThread ? "iMessage" : "短信与通知"}
             </div>
           </div>
 
@@ -216,8 +216,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
         </div>
         
         <div className="cp-cyber-status-bar">
-          <span className="cp-cyber-mini-text">[ SYS.OP : 0xMSG ]</span>
-          <span className="cp-cyber-mini-text">LAT 35.41°N // LON 139.46°E</span>
+          <span className="cp-cyber-mini-text">信息</span>
         </div>
       </header>
 
@@ -237,7 +236,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
             <input
               className="cp-app-searchbar-input"
               type="text"
-              placeholder="搜索短信与通知"
+              placeholder="搜索"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -274,6 +273,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
                 onClick={() => setSelectedThreadId(thread.id)}
               >
                 <div className={`cp-message-thread-dot cp-message-thread-dot--${thread.kind}`} />
+                <div className="cp-message-thread-avatar" aria-hidden="true">{getMessagesListPlainText(thread.sender).trim().slice(0, 1) || "?"}</div>
                 <div className="cp-message-thread-main">
                   <div className="cp-message-thread-topline">
                     <span className="cp-message-thread-sender">{getMessagesListPlainText(thread.sender)}</span>

@@ -32,8 +32,6 @@ type MusicInnerFloat = {
   top: number;
   width: number;
   fontSize: number;
-  color: string;
-  glow: string;
   delay: number;
   zIndex: number;
 };
@@ -53,14 +51,6 @@ const MUSIC_INNER_FLOAT_LAYOUTS = [
   { left: 58, top: 61 },
   { left: 47, top: 70 },
   { left: 52, top: 33 },
-] as const;
-const MUSIC_INNER_FLOAT_COLORS = [
-  { color: "rgba(238, 238, 244, 0.94)", glow: "hsl(252 1% 78% / 0.72)" },
-  { color: "rgba(235, 240, 241, 0.92)", glow: "hsl(194 1% 76% / 0.62)" },
-  { color: "rgba(241, 238, 233, 0.92)", glow: "hsl(38 1% 76% / 0.55)" },
-  { color: "rgba(239, 235, 242, 0.93)", glow: "hsl(285 1% 78% / 0.6)" },
-  { color: "rgba(233, 237, 242, 0.92)", glow: "hsl(218 1% 78% / 0.58)" },
-  { color: "rgba(242, 235, 238, 0.92)", glow: "hsl(334 1% 78% / 0.55)" },
 ] as const;
 const MUSIC_INNER_FLOAT_MAX_STACK = 8;
 const MUSIC_INNER_FLOAT_AVOID_LIMIT = 6;
@@ -101,7 +91,6 @@ function createMusicInnerFloat(
 
   for (let attempt = 0; attempt < attempts; attempt++) {
     const layout = MUSIC_INNER_FLOAT_LAYOUTS[(sequence + attempt) % MUSIC_INNER_FLOAT_LAYOUTS.length];
-    const colorSet = MUSIC_INNER_FLOAT_COLORS[Math.floor(Math.random() * MUSIC_INNER_FLOAT_COLORS.length)];
     const candidate: MusicInnerFloat = {
       id: `music-inner-${Date.now()}-${sequence}`,
       text,
@@ -110,8 +99,6 @@ function createMusicInnerFloat(
       top: layout.top + (Math.random() * 7 - 3.5),
       width: 54 + Math.random() * 30,
       fontSize: 10 + Math.random() * 4,
-      color: colorSet?.color ?? "rgba(236, 235, 255, 0.94)",
-      glow: colorSet?.glow ?? "hsl(252 28% 78% / 0.72)",
       delay: -0.28 * (sequence % 5),
       zIndex: 10 + sequence,
     };
@@ -455,8 +442,7 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
                       aria-label={`显示《${nowPlayingTrack.title}》的内心`}
                     >
                       <div className="cp-music-now-visual" aria-hidden="true">
-                        <span className="cp-music-now-glow" />
-                        <span className="cp-music-now-vinyl" />
+                        <MusicCover icon={nowPlayingTrack.coverIcon} tone={nowPlayingTrack.tone} large />
                       </div>
                       <div className="cp-music-now-meta">
                         <div className="cp-music-now-title-row">
@@ -649,8 +635,6 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
                 "--music-inner-top": `${item.top}%`,
                 "--music-inner-width": `${item.width}%`,
                 "--music-inner-size": `${item.fontSize}px`,
-                "--music-inner-color": item.color,
-                "--music-inner-glow": item.glow,
                 "--music-inner-delay": `${item.delay}s`,
                 zIndex: item.zIndex,
               } as CSSProperties}

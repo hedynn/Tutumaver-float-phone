@@ -371,9 +371,9 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                           </div>
                           <strong style={{ fontSize: "calc(13px*var(--app-text-scale,1))", color: "#222", fontWeight: 600, marginBottom: "4px", display: "block", width: "100%", minWidth: 0 }}>{renderShoppingCardText(item.title)}</strong>
                           <div style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#888", marginBottom: "8px" }}>{item.merchantLabel}</div>
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "auto" }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", width: "100%", marginTop: "auto" }}>
                             <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "#222", fontWeight: "bold" }}>{item.priceLabel}</span>
-                            <div style={{ background: "#f46200", color: "#fff", width: "24px", height: "24px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                            <div style={{ background: "#f46200", color: "#fff", width: "24px", height: "24px", flexShrink: 0, marginLeft: "auto", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
                               <Plus size={16} />
                             </div>
                           </div>
