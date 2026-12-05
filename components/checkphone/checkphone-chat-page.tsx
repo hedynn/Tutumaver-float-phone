@@ -124,12 +124,6 @@ function isCheckPhoneStickerOnly(text: string): boolean {
   return parts.length === 1 && parts[0].type === "sticker";
 }
 
-function isCheckPhoneImageStickerOnly(text: string, characterId: string): boolean {
-  const parts = parseCheckPhoneChatText(text.trim());
-  if (parts.length !== 1 || parts[0].type !== "sticker") return false;
-  const custom = findCustomStickerByName(characterId, parts[0].label);
-  return Boolean(custom?.externalUrl || custom?.assetId);
-}
 
 function formatCheckPhonePreviewText(text: string): string {
   return text.replace(CHECKPHONE_STICKER_RE, (_, label: string) => `[${label.trim() || "表情包"}]`);
@@ -181,17 +175,6 @@ function isSameBubbleSender(
   return Math.abs(currentTime - adjacentTime) <= CHECKPHONE_BUBBLE_MERGE_THRESHOLD_MS;
 }
 
-function getMergedBubbleRadius(): string {
-  return "16px";
-}
-
-function getSoftBubbleFill(outgoing: boolean): string {
-  return outgoing ? "#95EC69" : "#ffffff";
-}
-
-function getSoftBubbleGlow(_outgoing: boolean): string {
-  return "0 2px 6px rgba(0, 0, 0, 0.025)";
-}
 
 function parseCheckPhoneTimeRank(timeLabel: string): number {
   const label = timeLabel.trim();
@@ -569,15 +552,10 @@ function CheckPhoneMomentMedia({
           style={{
             width: "100%",
             fontSize: "calc(12px*var(--app-text-scale,1))",
-            fontStyle: "italic",
-            lineHeight: 1.6,
-            color: "rgba(62, 67, 95, 0.62)",
-            background: "#f7f4ff",
-            borderRadius: "12px",
-            padding: "14px 34px",
-            boxSizing: "border-box",
+            lineHeight: 1.55,
+            color: "#616167",
             whiteSpace: "pre-wrap",
-            textAlign: "center",
+            textAlign: "start",
           }}
         >
           <CheckPhoneBilingualText text={mediaDescription} tone="chat" />
@@ -589,12 +567,10 @@ function CheckPhoneMomentMedia({
 
 function CheckPhoneBubbleAvatar({
   label,
-  outgoing,
   visible,
   reserveSpace = true,
 }: {
   label: string;
-  outgoing: boolean;
   visible: boolean;
   reserveSpace?: boolean;
 }) {
@@ -606,10 +582,8 @@ function CheckPhoneBubbleAvatar({
         width: "38px",
         height: "38px",
         borderRadius: "50%",
-        background: outgoing
-          ? "linear-gradient(145deg, #fee500, #e5c900)"
-          : "linear-gradient(145deg, #fff7c2, #fffbe5)",
-        color: outgoing ? "#fff" : "#332d00",
+        background: "#fff",
+        color: "#161616",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -662,7 +636,7 @@ function CheckPhoneChatComposer() {
         style={{
           flex: 1,
           minWidth: 0,
-          background: "rgba(247, 244, 255, 0.92)",
+          background: "#f2f3f4",
           height: "36px",
           borderRadius: "18px",
           padding: "0 12px 0 15px",
@@ -672,7 +646,7 @@ function CheckPhoneChatComposer() {
           gap: "10px",
           color: "rgba(62, 67, 95, 0.42)",
           fontSize: "calc(12px*var(--app-text-scale,1))",
-          border: "1px solid rgba(155, 132, 235, 0.08)",
+          border: "1px solid #e4e5e7",
         }}
       >
         <span
@@ -705,6 +679,7 @@ export function CheckPhoneChatPage({
   const [, updateCommunications] = useState(0);
   useEffect(() => { const changed = () => updateCommunications(v => v + 1); const events = [COMMUNICATIONS_UPDATED_EVENT,"chat-message-pushed","chat-messages-deleted","chat-messages-updated"]; events.forEach(e => window.addEventListener(e,changed)); return () => events.forEach(e => window.removeEventListener(e,changed)); }, []);
   const [selectedTab, setSelectedTab] = useState<ChatTabId>("conversations");
+  const [searchQuery, setSearchQuery] = useState("");
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | null
   >(null);
@@ -722,6 +697,7 @@ export function CheckPhoneChatPage({
     setSnapshot(null);
     setDebugRawOutput(null);
     setSelectedTab("conversations");
+    setSearchQuery("");
     setSelectedConversationId(null);
     setSelectedGroupId(null);
     (async () => {
@@ -780,6 +756,7 @@ export function CheckPhoneChatPage({
     await clearPhoneSnapshot(character.id, "chat");
     setSnapshot(null);
     setSelectedTab("conversations");
+    setSearchQuery("");
     setSelectedConversationId(null);
     setSelectedGroupId(null);
     setError(null);
@@ -843,7 +820,9 @@ export function CheckPhoneChatPage({
   const homeDescription =
     CHAT_TABS.find((tab) => tab.id === selectedTab)?.description ?? "";
   const homeSearchLabel =
-    selectedTab === "groups" ? "Search group chats..." : "Search chats...";
+    selectedTab === "groups" ? "Search group chats..." : selectedTab === "contacts" ? "Search contacts..." : "Search chats...";
+  const query = searchQuery.trim().toLocaleLowerCase();
+  const matchesSearch = (name: string) => name.toLocaleLowerCase().includes(query);
 
   const backAction = activeConversation
     ? () => setSelectedConversationId(null)
@@ -918,13 +897,11 @@ export function CheckPhoneChatPage({
                       width: "40px",
                       height: "40px",
                       borderRadius: activeGroup ? "15px" : "50%",
-                      background: activeConversation?.pinned
-                        ? "linear-gradient(145deg, #fff2a8, #fff9d6)"
-                        : "linear-gradient(145deg, #fff7c2, #fffbe5)",
+                      background: "#fff",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      color: "#332d00",
+                      color: "#171717",
                       fontSize: "calc(15px*var(--app-text-scale,1))",
                       fontWeight: 600,
                       flexShrink: 0,
@@ -1044,7 +1021,7 @@ export function CheckPhoneChatPage({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "#332d00",
+                    color: "#171717",
                     border: "1px solid rgba(159, 164, 188, 0.18)",
                     boxShadow: "0 8px 20px rgba(64, 69, 102, 0.05)",
                   }}
@@ -1120,8 +1097,7 @@ export function CheckPhoneChatPage({
                         color: "#222222",
                         letterSpacing: "-0.035em",
                         fontWeight: 600,
-                        fontStyle: "italic",
-                        lineHeight: 0.98,
+                        lineHeight: 1.05,
                       }}
                     >
                       {homeTitle}
@@ -1145,29 +1121,13 @@ export function CheckPhoneChatPage({
                 </p>
               </div>
 
-                {(selectedTab === "conversations" || selectedTab === "groups") ? (
-                  <div
-                    className="cp-kakao-search"
-                    style={{
-                      height: "44px",
-                      margin: "14px 18px 22px",
-                      padding: "0 17px",
-                      borderRadius: "22px",
-                      background: "rgba(255, 255, 255, 0.86)",
-                      border: "1px solid rgba(255, 255, 255, 0.78)",
-                      boxShadow: "0 6px 14px rgba(70, 76, 112, 0.02)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "10px",
-                      color: "rgba(62, 67, 95, 0.42)",
-                      fontSize: "calc(13px*var(--app-text-scale,1))",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Search size={16} strokeWidth={2.1} />
-                    <span>{homeSearchLabel}</span>
-                  </div>
-              ) : null}
+              {selectedTab !== "moments" && (
+                <label className="cp-kakao-search">
+                  <Search size={16} strokeWidth={2.1} aria-hidden="true" />
+                  <input type="search" aria-label={homeSearchLabel} placeholder={homeSearchLabel}
+                    value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+                </label>
+              )}
 
               {selectedTab === "conversations" && (
                 <div
@@ -1179,7 +1139,7 @@ export function CheckPhoneChatPage({
                       padding: "0 18px",
                     }}
                   >
-                  {sortedConversations.map((item) => {
+                  {sortedConversations.filter((item) => matchesSearch(getConversationDisplayName(item))).map((item) => {
                     const conversationName = getConversationDisplayName(item);
                     return (
                     <button
@@ -1210,7 +1170,7 @@ export function CheckPhoneChatPage({
                             alignItems: "center",
                             justifyContent: "center",
                             fontSize: "calc(18px*var(--app-text-scale,1))",
-                            color: "#332d00",
+                            color: "#171717",
                             fontWeight: "600",
                             flexShrink: 0,
                           }}
@@ -1268,7 +1228,7 @@ export function CheckPhoneChatPage({
                               <span
                                 style={{
                                     background: "rgba(0, 0, 0, 0.06)",
-                                    color: "#332d00",
+                                    color: "#171717",
                                   fontSize: "calc(9px*var(--app-text-scale,1))",
                                   padding: "2px 6px",
                                   borderRadius: "8px",
@@ -1340,7 +1300,7 @@ export function CheckPhoneChatPage({
                       padding: "0 18px",
                     }}
                   >
-                  {sortedGroups.map((item) => (
+                  {sortedGroups.filter((item) => matchesSearch(item.name)).map((item) => (
                     <button
                       key={item.id}
                       type="button"
@@ -1368,7 +1328,7 @@ export function CheckPhoneChatPage({
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                            color: "#332d00",
+                            color: "#171717",
                           flexShrink: 0,
                         }}
                       >
@@ -1509,12 +1469,12 @@ export function CheckPhoneChatPage({
                               width: "44px",
                               height: "44px",
                               borderRadius: "50%",
-                              background: "linear-gradient(145deg, #fff2a8, #fffbe5)",
+                              background: "#fff",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
                               fontSize: "calc(14px*var(--app-text-scale,1))",
-                              color: "#332d00",
+                              color: "#171717",
                               fontWeight: "600",
                           }}
                         >
@@ -1653,10 +1613,8 @@ export function CheckPhoneChatPage({
                       {item.comments.length > 0 && (
                         <div
                           style={{
-                              background: "rgba(248, 247, 255, 0.82)",
-                              padding: "14px",
-                              borderRadius: "12px",
-                              border: "1px solid rgba(155, 132, 235, 0.10)",
+                              padding: "10px 0 0",
+                              borderTop: "1px solid #e7e7e7",
                               display: "flex",
                             flexDirection: "column",
                             gap: "8px",
@@ -1687,7 +1645,7 @@ export function CheckPhoneChatPage({
                                 <strong
                                   style={{
                                       fontWeight: 600,
-                                      color: "#332d00",
+                                      color: "#171717",
                                     marginRight: "4px",
                                   }}
                                 >
@@ -1714,27 +1672,7 @@ export function CheckPhoneChatPage({
                       padding: "16px 18px",
                     }}
                   >
-                  <div
-                    className="cp-kakao-contacts-search"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                        background: "rgba(255, 255, 255, 0.86)",
-                        borderRadius: "22px",
-                        border: "1px solid rgba(255, 255, 255, 0.78)",
-                        boxShadow: "0 6px 14px rgba(70, 76, 112, 0.02)",
-                        padding: "0 17px",
-                        height: "44px",
-                        color: "rgba(62, 67, 95, 0.42)",
-                        fontSize: "calc(13px*var(--app-text-scale,1))",
-                        gap: "10px",
-                        margin: "0 0 8px",
-                      }}
-                    >
-                      <Search size={16} strokeWidth={2.1} />
-                      <span>Search contacts...</span>
-                    </div>
-                  {payload.contacts.map((item) => (
+                  {payload.contacts.filter((item) => matchesSearch(item.name)).map((item) => (
                     <article
                       key={item.id}
                       className="cp-kakao-contact-card"
@@ -1756,12 +1694,12 @@ export function CheckPhoneChatPage({
                             width: "52px",
                             height: "52px",
                             borderRadius: "50%",
-                            background: "linear-gradient(145deg, #fff2a8, #fffbe5)",
+                            background: "#fff",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
                             fontSize: "calc(16px*var(--app-text-scale,1))",
-                            color: "#332d00",
+                            color: "#171717",
                             fontWeight: "600",
                           flexShrink: 0,
                         }}
@@ -1875,7 +1813,7 @@ export function CheckPhoneChatPage({
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setSelectedTab(tab.id)}
+                    onClick={() => { setSelectedTab(tab.id); setSearchQuery(""); }}
                     data-active={active ? "true" : "false"}
                     style={{
                       background: "transparent",
@@ -1945,7 +1883,6 @@ export function CheckPhoneChatPage({
               >
                 {activeConversation.messages.map((message, index, messages) => {
                   const stickerOnly = isCheckPhoneStickerOnly(message.text);
-                  const imageStickerOnly = isCheckPhoneImageStickerOnly(message.text, character.id);
                   const outgoing = message.direction === "outgoing";
                   const groupedWithPrevious = isSameBubbleSender(
                     message,
@@ -1979,51 +1916,10 @@ export function CheckPhoneChatPage({
                       >
                         <CheckPhoneBubbleAvatar
                           label={outgoing ? "我" : getInitial(activeConversationDisplayName)}
-                          outgoing={outgoing}
                           visible={!outgoing && !groupedWithPrevious}
                           reserveSpace={!outgoing}
                         />
-                        <div
-                          className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}`}
-                          style={{
-                            position: "relative",
-                            isolation: "isolate",
-                            overflow: "visible",
-                            background: "transparent",
-                            color: imageStickerOnly
-                              ? "#222222"
-                              : stickerOnly
-                                ? outgoing
-                                  ? "rgba(62, 67, 95, 0.58)"
-                                  : "rgba(62, 67, 95, 0.56)"
-                                : outgoing
-                                  ? "#ffffff"
-                                  : "#222222",
-                            padding: imageStickerOnly ? 0 : "8px 13px",
-                            borderRadius: getMergedBubbleRadius(),
-                            fontSize: "calc(13px*var(--app-text-scale,1))",
-                            lineHeight: 1.55,
-                            border: imageStickerOnly ? "none" : "1px solid rgba(0, 0, 0, 0.045)",
-                            boxSizing: "border-box",
-                            boxShadow: imageStickerOnly ? "none" : getSoftBubbleGlow(outgoing),
-                            wordBreak: "break-word",
-                          }}
-                        >
-                          {!imageStickerOnly ? (
-                            <span
-                              aria-hidden="true"
-                              style={{
-                                position: "absolute",
-                                inset: 0,
-                                zIndex: 0,
-                                pointerEvents: "none",
-                                borderRadius: getMergedBubbleRadius(),
-                                background: getSoftBubbleFill(outgoing),
-                                filter: "blur(2.5px)",
-                                transform: "scale(1.018)",
-                              }}
-                            />
-                          ) : null}
+                        <div className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}${stickerOnly ? " is-sticker" : ""}`}>
                           <span style={{ position: "relative", zIndex: 1, display: "block" }}>
                             <CheckPhoneMessageContent
                               text={message.text}
@@ -2089,7 +1985,6 @@ export function CheckPhoneChatPage({
               >
                 {activeGroup.messages.map((message, index, messages) => {
                   const stickerOnly = isCheckPhoneStickerOnly(message.text);
-                  const imageStickerOnly = isCheckPhoneImageStickerOnly(message.text, character.id);
                   const outgoing = message.direction === "outgoing";
                   const speakerLabel = outgoing ? "我" : message.authorLabel;
                   const groupedWithPrevious = isSameBubbleSender(
@@ -2124,51 +2019,10 @@ export function CheckPhoneChatPage({
                       >
                         <CheckPhoneBubbleAvatar
                           label={outgoing ? "我" : getInitial(message.authorLabel || activeGroup.name)}
-                          outgoing={outgoing}
                           visible={!outgoing && !groupedWithPrevious}
                           reserveSpace={!outgoing}
                         />
-                        <div
-                          className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}`}
-                          style={{
-                            position: "relative",
-                            isolation: "isolate",
-                            overflow: "visible",
-                            background: "transparent",
-                            color: imageStickerOnly
-                              ? "#222222"
-                              : stickerOnly
-                                ? outgoing
-                                  ? "rgba(62, 67, 95, 0.58)"
-                                  : "rgba(62, 67, 95, 0.56)"
-                                : outgoing
-                                  ? "#ffffff"
-                                  : "#222222",
-                            padding: imageStickerOnly ? 0 : "8px 13px",
-                            borderRadius: getMergedBubbleRadius(),
-                            fontSize: "calc(13px*var(--app-text-scale,1))",
-                            lineHeight: 1.55,
-                            border: imageStickerOnly ? "none" : "1px solid rgba(0, 0, 0, 0.045)",
-                            boxSizing: "border-box",
-                            boxShadow: imageStickerOnly ? "none" : getSoftBubbleGlow(outgoing),
-                            wordBreak: "break-word",
-                          }}
-                        >
-                          {!imageStickerOnly ? (
-                            <span
-                              aria-hidden="true"
-                              style={{
-                                position: "absolute",
-                                inset: 0,
-                                zIndex: 0,
-                                pointerEvents: "none",
-                                borderRadius: getMergedBubbleRadius(),
-                                background: getSoftBubbleFill(outgoing),
-                                filter: "blur(2.5px)",
-                                transform: "scale(1.018)",
-                              }}
-                            />
-                          ) : null}
+                        <div className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}${stickerOnly ? " is-sticker" : ""}`}>
                           <span style={{ position: "relative", zIndex: 1, display: "block" }}>
                             <CheckPhoneMessageContent
                               text={message.text}
@@ -2192,7 +2046,7 @@ export function CheckPhoneChatPage({
                           }}
                         >
                             {speakerLabel ? (
-                              <span style={{ color: "#332d00", fontWeight: 600 }}>
+                              <span style={{ color: "#171717", fontWeight: 600 }}>
                                 {speakerLabel}
                               </span>
                             ) : null}

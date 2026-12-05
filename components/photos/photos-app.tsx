@@ -1089,7 +1089,6 @@ export function PhotosApp({ onClose, onNotice }: Props) {
           <ChevronLeft size={21} />
         </button>
         <div>
-          <span>PHOTOS</span>
           <h1>{tab === "library" ? "首页" : tab === "people" ? "人物" : tab === "pools" ? "专用媒体池" : "共享"}</h1>
         </div>
         {tab === "library" ? <button type="button" className="photos-text-btn" onClick={() => { setSelecting(!selecting); setSelectedIds([]); }}>{selecting ? "取消" : "选择"}</button> : null}

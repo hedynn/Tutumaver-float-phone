@@ -10,7 +10,6 @@ import { ConfirmDialog } from "@/components/ui";
 import type { Character } from "@/lib/character-types";
 import type {
   CheckPhoneCallDirection,
-  CheckPhoneContactCard,
   CheckPhonePhonePayload,
   CheckPhoneSnapshot,
   CheckPhoneVoicemail,
@@ -18,7 +17,6 @@ import type {
 import { formatChatUiTime } from "@/lib/chat-time";
 import { generateCheckPhonePhone } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
 import { mergeNativePhoneIntoCheckPhone } from "@/lib/phone-checkphone";
 import { PHONE_EVENT } from "@/lib/phone-storage";
 
@@ -70,18 +68,14 @@ function getContactInitial(name: string): string {
   return trimmed ? trimmed.slice(0, 1).toUpperCase() : "?";
 }
 
-function getPhoneListPlainText(text: string): string {
-  const normalized = normalizeBilingualTextInput(text);
-  return splitBilingualText(normalized)?.original ?? normalized;
-}
-
-function buildVoicemailPreview(transcript: string): string {
-  const lines = getPhoneListPlainText(transcript)
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const preview = (lines[0] ?? transcript.trim()).replace(/\s+/g, " ");
-  return preview;
+function PhoneDetail({ label, text, thought = false }: { label: string; text: string; thought?: boolean }) {
+  if (!text.trim()) return null;
+  return (
+    <section className={thought ? "cp-phone-memo cp-phone-memo--thought" : "cp-phone-memo"}>
+      <h3 className="cp-memo-title">{label}</h3>
+      <div className="cp-memo-body"><CheckPhoneBilingualText text={text} tone="phone" /></div>
+    </section>
+  );
 }
 
 export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePageProps) {
@@ -327,6 +321,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                       <button
                         type="button"
                         className={`cp-phone-call-card cp-phone-call-card--${item.direction} ${isExpanded ? "is-active" : ""}`}
+                        aria-expanded={isExpanded}
                         onClick={() => setSelectedCallId(isExpanded ? null : item.id)}
                       >
                         <div className="cp-phone-avatar">{getContactInitial(item.name)}</div>
@@ -343,22 +338,15 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                               <em>{item.durationLabel}</em>
                             )}
                           </div>
-                          <p>{getPhoneListPlainText(item.summary)}</p>
                         </div>
                       </button>
 
-                      <div className="cp-accordion-content">
-                        <div className="cp-accordion-inner">
-                          <div className="cp-phone-memo">
-                            <span className="cp-memo-tape"></span>
-                            <p className="cp-memo-body"><CheckPhoneBilingualText text={item.summary} tone="phone" /></p>
-                          </div>
-                          <div className="cp-phone-memo cp-phone-memo--thought">
-                            <span className="cp-memo-tape cp-memo-tape--thought"></span>
-                            <p className="cp-memo-body cp-memo-body--italic"><CheckPhoneBilingualText text={item.innerThought} tone="phone" /></p>
-                          </div>
+                      {isExpanded && (
+                        <div className="cp-phone-expanded">
+                          <PhoneDetail label="通话摘要" text={item.summary} />
+                          <PhoneDetail label="当时想法" text={item.innerThought} thought />
                         </div>
-                      </div>
+                      )}
                     </div>
                   )})}
                 </div>
@@ -373,6 +361,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                       <button
                         type="button"
                         className={`cp-phone-contact-card ${isExpanded ? "is-active" : ""}`}
+                        aria-expanded={isExpanded}
                         onClick={() => setSelectedContactId(isExpanded ? null : item.id)}
                       >
                         <div className="cp-phone-avatar">{getContactInitial(item.name)}</div>
@@ -382,22 +371,17 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                             <time>{latestCallByName.has(item.name) ? <><span className="cp-cyber-deco">[T]</span> {formatChatUiTime(latestCallByName.get(item.name) || "")}</> : ""}</time>
                           </div>
                           <div className="cp-phone-contact-tags">
-
                             <span>{item.tagLabel}</span>
                             <em>{item.accentLabel}</em>
                           </div>
-                          <p>{getPhoneListPlainText(item.note)}</p>
                         </div>
                       </button>
                       
-                      <div className="cp-accordion-content">
-                        <div className="cp-accordion-inner">
-                          <div className="cp-phone-memo cp-phone-memo--contact">
-                            <span className="cp-memo-tape"></span>
-                            <p className="cp-memo-body cp-memo-body--italic"><CheckPhoneBilingualText text={item.note} tone="phone" /></p>
-                          </div>
+                      {isExpanded && (
+                        <div className="cp-phone-expanded">
+                          <PhoneDetail label="联系人备注" text={item.note} />
                         </div>
-                      </div>
+                      )}
                     </div>
                   )})}
                 </div>
@@ -412,6 +396,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                       <button
                         type="button"
                         className={`cp-phone-call-card cp-phone-voicemail-card ${isExpanded ? "is-active" : ""}`}
+                        aria-expanded={isExpanded}
                         onClick={() => setSelectedVoicemailId(isExpanded ? null : item.id)}
                       >
                         <div className="cp-phone-avatar">{getContactInitial(item.name)}</div>
@@ -424,18 +409,14 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                             <Voicemail size={12} strokeWidth={2.2} className="cp-call-flow-icon" />
                             <em>{item.durationLabel}</em>
                           </div>
-                          <p>{buildVoicemailPreview(item.transcript)}</p>
                         </div>
                       </button>
 
-                      <div className="cp-accordion-content">
-                        <div className="cp-accordion-inner">
-                          <div className="cp-phone-memo">
-                            <span className="cp-memo-tape"></span>
-                            <p className="cp-memo-body"><CheckPhoneBilingualText text={item.transcript} tone="phone" /></p>
-                          </div>
+                      {isExpanded && (
+                        <div className="cp-phone-expanded">
+                          <PhoneDetail label="留言转写" text={item.transcript} />
                         </div>
-                      </div>
+                      )}
                     </div>
                   )})}
                 </div>

@@ -18,6 +18,7 @@ import {
   ImagePlus,
   Loader2,
   MapPin,
+  Mars,
   MessageCircle,
   MoreHorizontal,
   Plus,
@@ -28,6 +29,7 @@ import {
   Sparkles,
   Trash2,
   UserRound,
+  Venus,
 } from "lucide-react";
 
 import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
@@ -892,6 +894,7 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
   const profileCoverStyle: CSSProperties | undefined = profileCoverImage
     ? { backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.34), rgba(0,0,0,0.54)), url(${profileCoverImage})` }
     : undefined;
+  const profileGenderClass = getGenderClassName(state.profile.gender);
   const profileStats = useMemo(() => ({
     followingCount: state.socialGraph.following.length,
     followerCount: state.socialGraph.followers.length,
@@ -2960,7 +2963,10 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
                 </div>
                 <div className="cp-xhs-profile-bio">
                   <p>{state.profile.signature}</p>
-                  <em className={getGenderClassName(state.profile.gender)}>{state.profile.gender || "♀"}</em>
+                  <em className={`cp-xhs-gender ${profileGenderClass}`} aria-label={state.profile.gender || "女"}>
+                    {profileGenderClass.endsWith("--male") ? <Mars size={13} aria-hidden="true" /> :
+                      profileGenderClass.endsWith("--female") ? <Venus size={13} aria-hidden="true" /> : state.profile.gender}
+                  </em>
                 </div>
                 <div className="cp-xhs-profile-actions">
                   <div className="cp-xhs-profile-stats">

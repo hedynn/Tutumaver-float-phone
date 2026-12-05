@@ -29,11 +29,11 @@ const READING_TABS: Array<{ id: ReadingTabId; label: string; icon: typeof BookOp
   { id: "notes", label: "笔记", icon: NotebookText },
 ];
 
-const READING_HEADER_COPY: Record<ReadingTabId, { title: string; subtitle: string }> = {
-  current: { title: "Reading", subtitle: "CURRENT BOOKS" },
-  highlights: { title: "Highlights", subtitle: "SAVED LINES" },
-  library: { title: "Bookshelf", subtitle: "WISHLIST AND SHELF" },
-  notes: { title: "Notes", subtitle: "READING NOTES" },
+const READING_TITLES: Record<ReadingTabId, string> = {
+  current: "继续阅读",
+  highlights: "书摘",
+  library: "书库",
+  notes: "读书笔记",
 };
 
 function getCoverLayout(id: string) {
@@ -71,13 +71,14 @@ function ReadingBookCard({
     <button
       type="button"
       className={`cp-reading-book-card ${shelf ? "cp-reading-book-card--shelf" : ""}`}
+      aria-label={book.title}
       onClick={onOpen}
     >
       <ReadingCover book={book} />
       <div className="cp-reading-book-body">
-        <strong><CheckPhoneBilingualText text={book.title} tone="reading" /></strong>
+        <strong>{book.title}</strong>
         <span>{book.author}</span>
-        <p><CheckPhoneBilingualText text={book.summary} tone="reading" /></p>
+        {!shelf && <p>{book.summary}</p>}
         <em>{book.progressLabel}</em>
       </div>
     </button>
@@ -196,8 +197,6 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
     [activeBook, payload],
   );
 
-  const headerCopy = READING_HEADER_COPY[selectedTab];
-
   const backAction = activeBook
     ? () => setSelectedBookId(null)
     : onBack;
@@ -234,7 +233,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
       )}
 
       <div className="cp-reading-body">
-        {!loaded && <div className="cp-reading-status">Syncing shelf...</div>}
+        {!loaded && <div className="cp-reading-status">正在同步书库…</div>}
 
         {loaded && !payload && !loading && (
           <div className="cp-reading-status cp-empty-copy">
@@ -256,8 +255,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
           <>
             <div key={selectedTab} className="cp-reading-scroll">
               <div className="cp-reading-header-stack">
-                <div className="cp-reading-header-title">{headerCopy.title}</div>
-                <div className="cp-reading-header-subtitle">{headerCopy.subtitle}</div>
+                <h1 className="cp-reading-header-title">{READING_TITLES[selectedTab]}</h1>
               </div>
 
               {selectedTab === "current" && (
@@ -266,6 +264,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
                     <p><CheckPhoneBilingualText text={payload.profile.status || payload.profile.summary || "最近的阅读痕迹"} tone="reading" /></p>
                     <time>{[character.name, payload.profile.updatedLabel].filter(Boolean).join(" · ")}</time>
                   </div>
+                  <h2 className="cp-reading-section-head">正在读</h2>
                   <div className="cp-reading-book-stack">
                     {payload.currentBooks.map((book) => (
                       <ReadingBookCard key={book.id} book={book} shelf onOpen={() => setSelectedBookId(book.id)} />

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { ChevronLeft, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronLeft, Images, LibraryBig, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { ConfirmDialog } from "@/components/ui";
@@ -37,7 +37,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
   const [snapshot, setSnapshot] = useState<CheckPhoneSnapshot<CheckPhonePhotosPayload> | null>(null);
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
-  const [homeSection, setHomeSection] = useState<"featured" | "albums" | "recent">("featured");
+  const [homeSection, setHomeSection] = useState<"featured" | "albums" | "recent">("recent");
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useCheckPhoneRefresh(character.id, "photos", setSnapshot);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
     setSnapshot(null);
     setSelectedAlbumId(null);
     setSelectedPhotoId(null);
-    setHomeSection("featured");
+    setHomeSection("recent");
     (async () => {
       const cached = await loadPhoneSnapshot<CheckPhonePhotosPayload>(character.id, "photos");
       if (cancelled) return;
@@ -94,7 +94,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
       setSnapshot(nextSnapshot);
       setSelectedAlbumId(null);
       setSelectedPhotoId(null);
-      setHomeSection("featured");
+      setHomeSection("recent");
     }
     setError(nextError ?? null);
     setDebugRawOutput(nextDebugRawOutput ?? null);
@@ -108,7 +108,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
     setSnapshot(null);
     setSelectedAlbumId(null);
     setSelectedPhotoId(null);
-    setHomeSection("featured");
+    setHomeSection("recent");
     setError(null);
     setDebugRawOutput(null);
     setLoaded(true);
@@ -134,7 +134,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
     () => (selectedAlbum ? photos.filter((photo) => photo.albumId === selectedAlbum.id) : []),
     [photos, selectedAlbum],
   );
-  const highlightedPhotos = useMemo(() => photos.slice(0, 4), [photos]);
+  const highlightedPhotos = photos.filter((photo) => photo.id !== featuredPhoto?.id).slice(0, 3);
 
   const backAction = selectedPhoto
     ? () => setSelectedPhotoId(null)
@@ -153,7 +153,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
       <header className="cp-browser-appbar cp-browser-appbar--unified">
         <div className="cp-browser-unified-compact">
           <div className="cp-unified-header-left">
-            <button type="button" className="cp-unified-btn" onClick={backAction} aria-label="Back">
+            <button type="button" className="cp-unified-btn" onClick={backAction} aria-label="返回">
               <ChevronLeft size={20} strokeWidth={2.5} />
             </button>
           </div>
@@ -168,7 +168,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
 
           <div className="cp-unified-header-right">
             <div className="cp-unified-actions">
-              <button type="button" className="cp-unified-btn" onClick={handleRefresh} disabled={loading} aria-label="Refresh">
+              <button type="button" className="cp-unified-btn" onClick={handleRefresh} disabled={loading} aria-label="刷新相册">
                 <RefreshCw size={16} strokeWidth={2.5} className={loading ? "cp-spin" : ""} />
               </button>
               <button
@@ -176,18 +176,14 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                 className="cp-unified-btn cp-unified-btn--danger"
                 onClick={() => setConfirmClearOpen(true)}
                 disabled={loading || !snapshot}
-                aria-label="Clear photos snapshot"
+                aria-label="清空相册"
               >
                 <Trash2 size={16} strokeWidth={2.5} />
               </button>
             </div>
           </div>
         </div>
-        
-        <div className="cp-unified-status-bar">
-          <span className="cp-unified-mini-text">[ SYS.NET : ONLINE ]</span>
-          <span className="cp-unified-mini-text">SEC 9 {">"} PORT 443</span>
-        </div>
+
       </header>
 
       {loading && (
@@ -200,7 +196,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
       )}
 
       <div className="cp-photos-body">
-        {!loaded && <div className="cp-photos-status">Reading frames...</div>}
+        {!loaded && <div className="cp-photos-status">正在同步相册…</div>}
 
         {loaded && !payload && !loading && (
           <div className="cp-photos-status cp-empty-copy">
@@ -213,30 +209,8 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
 
         {payload && !selectedAlbum && !selectedPhoto && (
           <div className="cp-photos-scroll">
-            <section className="cp-photo-overview-hero">
-              <span className="cp-photo-overview-kicker">MOMENTS</span>
-              <div className="cp-photo-overview-metrics">
-                <span>{albums.length} 个相簿</span>
-                <span>{photos.length} 张照片</span>
-              </div>
-            </section>
-
-            <div className="cp-photo-overview-tabs" role="tablist" aria-label="相册分区">
-              {[
-                { id: "featured", label: "精选" },
-                { id: "albums", label: "相簿" },
-                { id: "recent", label: "最近" },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={`cp-photo-overview-tab ${homeSection === tab.id ? "is-active" : ""}`}
-                  onClick={() => setHomeSection(tab.id as "featured" | "albums" | "recent")}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <h1 className="cp-photo-library-title">{homeSection === "albums" ? "相簿" : homeSection === "featured" ? "精选" : "图库"}</h1>
+            <p className="cp-photo-library-count">{homeSection === "albums" ? `${albums.length} 个相簿` : `${photos.length} 张照片`}</p>
 
             {homeSection === "featured" && featuredPhoto && (
               <section className="cp-photo-feature">
@@ -246,7 +220,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                     <span>{featuredPhoto.shotAtLabel}</span>
                     <h3><CheckPhoneBilingualText text={featuredPhoto.title} tone="photos" /></h3>
                   </div>
-                  <button type="button" className="cp-photo-open-hit" onClick={() => setSelectedPhotoId(featuredPhoto.id)} aria-label="Open featured photo" />
+                  <button type="button" className="cp-photo-open-hit" onClick={() => setSelectedPhotoId(featuredPhoto.id)} aria-label="打开精选照片" />
                 </div>
                 <div className="cp-photo-feature-footnote">
                   <span>{featuredPhoto.locationLabel}</span>
@@ -259,10 +233,10 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                         key={photo.id}
                         type="button"
                         className={`cp-photo-mini-card ${getToneClass(photo.tone)}`}
+                        aria-label={photo.title}
                         onClick={() => setSelectedPhotoId(photo.id)}
                       >
                         <PhotoPreviewIcon icon={photo.previewIcon} />
-                        <span><CheckPhoneBilingualText text={photo.title} tone="photos" /></span>
                       </button>
                     ))}
                   </div>
@@ -272,7 +246,6 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
 
             {homeSection === "albums" && (
               <section className="cp-photo-albums">
-                <div className="cp-photo-section-title">相簿</div>
                 <div className="cp-photo-album-list">
                   {albums.map((album) => {
                     const cover = photos.find((photo) => photo.id === album.coverPhotoId);
@@ -301,17 +274,16 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
 
             {homeSection === "recent" && (
               <section className="cp-photo-grid-wrap">
-                <div className="cp-photo-section-title">最近照片</div>
-                <div className="cp-photo-grid cp-photo-grid--editorial">
-                  {photos.slice(0, 12).map((photo, index) => (
+                <div className="cp-photo-grid cp-photo-library-grid">
+                  {photos.map((photo) => (
                     <button
                       key={photo.id}
                       type="button"
-                      className={`cp-photo-grid-item ${getToneClass(photo.tone)} ${index === 0 ? "is-large" : ""}`}
+                      className={`cp-photo-grid-item ${getToneClass(photo.tone)}`}
+                      aria-label={photo.title}
                       onClick={() => setSelectedPhotoId(photo.id)}
                     >
                       <PhotoPreviewIcon icon={photo.previewIcon} />
-                      <span><CheckPhoneBilingualText text={photo.title} tone="photos" /></span>
                     </button>
                   ))}
                 </div>
@@ -331,16 +303,16 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                 <span>{selectedAlbum.updatedLabel}</span>
               </div>
             </section>
-            <div className="cp-photo-grid cp-photo-grid--editorial">
+            <div className="cp-photo-grid cp-photo-library-grid">
               {albumPhotos.map((photo) => (
                 <button
                   key={photo.id}
                   type="button"
                   className={`cp-photo-grid-item ${getToneClass(photo.tone)}`}
+                  aria-label={photo.title}
                   onClick={() => setSelectedPhotoId(photo.id)}
                 >
                   <PhotoPreviewIcon icon={photo.previewIcon} />
-                  <span><CheckPhoneBilingualText text={photo.title} tone="photos" /></span>
                 </button>
               ))}
             </div>
@@ -366,6 +338,20 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
           </div>
         )}
       </div>
+      {payload && !selectedAlbum && !selectedPhoto && (
+        <nav className="cp-photo-library-nav" aria-label="相册分区">
+          {([
+            { id: "recent", label: "图库", Icon: Images },
+            { id: "albums", label: "相簿", Icon: LibraryBig },
+            { id: "featured", label: "精选", Icon: Sparkles },
+          ] as const).map(({ id, label, Icon }) => (
+            <button key={id} type="button" aria-pressed={homeSection === id} onClick={() => setHomeSection(id)}>
+              <Icon size={21} aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空相册内容？"

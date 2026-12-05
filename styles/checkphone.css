@@ -20541,7 +20541,6 @@
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note p { display:inline; margin:0; color:#77777f; font-size:12px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
 /* Keep the Safari back control icon-only; its action is routed to history while an article is open. */
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-bottom .hb-tools > button small { display:none; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-bottom .hb-tools > button:first-child { width:28px; justify-content:flex-start; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual,
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual-original,
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual-translation { white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
@@ -21567,3 +21566,381 @@
 .cp-music-module .cp-music-playlist-hero { background:#fff !important; border:1px solid rgba(60,60,67,.08) !important; box-shadow:0 2px 10px rgba(0,0,0,.045) !important; }
 .cp-music-module .cp-music-playlist-hero .cp-music-cover--large { border-radius:14px !important; }
 .cp-music-module .cp-music-cover { border:0 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+
+/* Check Phone app surfaces */
+.cp-phone-module .cp-accordion-wrapper + .cp-accordion-wrapper {
+  border-top: 1px solid #ededf0 !important;
+}
+.cp-phone-module .cp-phone-list .cp-accordion-wrapper:not(:last-child) :is(.cp-phone-call-card,.cp-phone-contact-card)::after {
+  display: none !important;
+}
+.cp-phone-module .cp-phone-expanded {
+  display: grid;
+  gap: 10px;
+  padding: 10px clamp(18px, 6vw, 26px) 16px clamp(22px, 17%, 74px);
+  border-top: 1px solid #eeeef1;
+  background: #f8f8fa;
+  overflow-wrap: anywhere;
+}
+.cp-phone-module .cp-phone-expanded .cp-memo-title {
+  display: block;
+  margin: 0 0 5px;
+  color: #62626a !important;
+  font-size: calc(11px * var(--app-text-scale, 1)) !important;
+  font-weight: 650;
+}
+.cp-phone-module .cp-phone-expanded .cp-memo-body {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.cp-chat-module .cp-chat-ios-header.is-home-header,
+.cp-chat-module .cp-chat-ios-header button {
+  background: transparent !important;
+}
+.cp-chat-module .cp-kakao-home-heading strong {
+  font-style: normal;
+}
+.cp-chat-module .cp-kakao-search {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+}
+.cp-chat-module .cp-kakao-search input {
+  min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  color: #242429;
+  font: inherit;
+}
+.cp-chat-module .cp-kakao-search input::placeholder {
+  color: #707079;
+}
+.cp-chat-module :is(.cp-kakao-avatar,.cp-kakao-group-avatar),
+.cp-chat-module .cp-kakao-contact-card > div:first-child {
+  background: #fff !important;
+  color: #171717 !important;
+}
+.cp-chat-module .cp-kakao-message-row {
+  max-width: 75% !important;
+}
+.cp-chat-module .cp-kakao-message-row.is-incoming .cp-kakao-message-bubble {
+  max-width: 100% !important;
+}
+.cp-chat-module .cp-kakao-message-bubble {
+  padding: 8px 12px;
+  font-size: calc(13px * var(--app-text-scale, 1));
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cp-chat-module .cp-kakao-message-bubble.is-sticker {
+  padding: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.cp-chat-module .cp-kakao-moment-card {
+  padding: 14px 12px 16px !important;
+  margin-bottom: 8px !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+}
+
+.cp-xhs-profile-bio .cp-xhs-gender {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 0;
+}
+.cp-xhs-profile-bio .cp-xhs-gender svg {
+  display: block;
+  flex: none;
+}
+
+.cp-music-module .cp-music-tabbar {
+  padding: 6px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+.cp-music-module .cp-music-tab {
+  min-height: 44px;
+}
+
+.cp-safari-article-subtitle {
+  margin: 9px 0 0;
+  color: #65656c;
+  font-size: calc(13px * var(--app-text-scale, 1));
+  font-weight: 450;
+  line-height: 1.5;
+}
+.hb-browser[data-browser-page="ordinary"]:has(.cp-safari-module) .hb-tools {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: 38px;
+  padding-inline: 0;
+}
+.hb-browser[data-browser-page="ordinary"]:has(.cp-safari-module) .hb-tools > button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+}
+.hb-browser[data-browser-page="ordinary"]:has(.cp-safari-module) .hb-tools > button:disabled {
+  opacity: .43;
+  cursor: default;
+}
+
+/* Reading, game library and photo library */
+.cp-reading-module {
+  --cp-book-accent: #a1542f;
+  background: #fbfaf8;
+  color: #25211e;
+}
+.cp-reading-module .cp-reading-appbar {
+  background: #fbfaf8;
+}
+.cp-reading-module .cp-reading-appbar .cp-appbar-actions button,
+.cp-reading-module .cp-reading-appbar .cp-float-back {
+  background: transparent;
+  color: var(--cp-book-accent);
+  box-shadow: none;
+}
+.cp-reading-module .cp-reading-header-stack {
+  padding: 2px 0 18px;
+}
+.cp-reading-module .cp-reading-header-title {
+  margin: 0;
+  font-size: calc(31px * var(--app-text-scale, 1));
+  font-style: normal;
+  font-weight: 730;
+  letter-spacing: -.035em;
+}
+.cp-reading-module .cp-reading-section-head {
+  margin: 0;
+  color: #2a2421;
+  font-size: calc(17px * var(--app-text-scale, 1));
+}
+.cp-reading-module .cp-reading-profile-card {
+  border-radius: 12px;
+  background: #f2ede7;
+  box-shadow: none;
+}
+.cp-reading-module .cp-reading-profile-card p {
+  color: #62534a;
+  font-style: normal;
+}
+.cp-reading-module :is(.cp-reading-profile-card,.cp-reading-book-card,.cp-reading-highlight-card,.cp-reading-note-card)::after,
+.cp-reading-module .cp-reading-book-card::before {
+  display: none;
+}
+.cp-reading-module .cp-reading-library-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 15px;
+  background: none;
+}
+.cp-reading-module .cp-reading-book-card {
+  box-shadow: none;
+  border-color: #ebe4dd;
+}
+.cp-reading-module .cp-reading-book-card--shelf {
+  justify-content: start;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+}
+.cp-reading-module .cp-reading-book-card--shelf .cp-reading-cover {
+  width: min(100%, 118px);
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+.cp-reading-module .cp-reading-cover {
+  box-shadow: inset 2px 0 0 #ffffff45, 0 7px 14px #34231029;
+}
+.cp-reading-module .cp-reading-tabbar {
+  border-top: 1px solid #eae3db;
+  background: #fbfaf8f5;
+}
+.cp-reading-module .cp-reading-tab.is-active {
+  color: var(--cp-book-accent);
+}
+.cp-reading-module .cp-reading-book-modal {
+  background: #fbfaf8;
+}
+
+.cp-steam-module {
+  --cp-game-highlight: #76c9e9;
+  background: linear-gradient(160deg, #21394f, #151e2b 54%, #101822);
+}
+.cp-steam-module .cp-steam-appbar {
+  background: #152433ed;
+}
+.cp-steam-module :is(.cp-steam-profile-card,.cp-steam-detail-card,.cp-steam-section) {
+  border-radius: 9px;
+  background: #223446;
+  box-shadow: 0 3px 12px #0002;
+}
+.cp-steam-module .cp-steam-profile-card::before,
+.cp-steam-module .cp-steam-profile-card::after {
+  display: none;
+}
+.cp-steam-module .cp-steam-card {
+  border-radius: 6px;
+  background: #263e54;
+  box-shadow: none;
+}
+.cp-steam-module .cp-steam-card:active {
+  background: #33536e;
+}
+.cp-steam-module .cp-steam-card-cover {
+  border-radius: 5px;
+}
+.cp-steam-module .cp-steam-tab.is-active {
+  color: var(--cp-game-highlight);
+}
+.cp-steam-module .cp-steam-tab.is-active::after,
+.cp-steam-module :is(.cp-steam-card-progress,.cp-steam-detail-progress) > span {
+  background: var(--cp-game-highlight);
+}
+
+.cp-photos-module {
+  --cp-photos-accent: #285abb;
+  overflow: hidden;
+}
+.cp-photos-module .cp-browser-appbar {
+  position: relative !important;
+  flex-shrink: 0;
+  background: #fff !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.cp-photos-module .cp-unified-btn {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--cp-photos-accent) !important;
+}
+.cp-photos-module .cp-unified-blink {
+  display: none;
+}
+.cp-photos-module .cp-photos-scroll {
+  gap: 10px;
+  padding: 6px 14px 24px;
+}
+.cp-photo-library-title {
+  margin: 0 0 0 5px;
+  color: #232429;
+  font-size: calc(31px * var(--app-text-scale, 1));
+  font-weight: 730;
+  letter-spacing: -.04em;
+}
+.cp-photo-library-count {
+  margin: -4px 0 6px 5px;
+  color: #64656e;
+  font-size: calc(12px * var(--app-text-scale, 1));
+}
+.cp-photos-module .cp-photo-library-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 0;
+}
+.cp-photos-module .cp-photo-library-grid .cp-photo-grid-item {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  filter: none;
+}
+.cp-photos-module .cp-photo-library-grid .cp-photo-grid-item::before {
+  display: none;
+}
+.cp-photos-module .cp-photo-library-grid .cp-photo-preview-icon {
+  position: static;
+  transform: none;
+}
+.cp-photos-module .cp-photo-album-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 10px;
+}
+.cp-photos-module .cp-photo-album-card {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 4px;
+}
+.cp-photos-module .cp-photo-album-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  filter: none;
+}
+.cp-photos-module .cp-photo-album-meta {
+  min-width: 0;
+  padding: 6px 1px 0;
+  align-items: start;
+  gap: 4px;
+}
+.cp-photos-module .cp-photo-album-meta > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cp-photos-module :is(.cp-photo-album-meta h4,.cp-photo-album-hero h3,.cp-photo-detail-meta h3) {
+  margin: 0 0 4px;
+  font-family: inherit;
+  font-size: calc(15px * var(--app-text-scale, 1));
+  font-weight: 650;
+}
+.cp-photos-module .cp-photo-album-eyebrow {
+  margin-bottom: 4px;
+  letter-spacing: 0;
+}
+.cp-photos-module .cp-photo-album-side b {
+  font-size: calc(13px * var(--app-text-scale, 1));
+}
+.cp-photos-module :is(.cp-photo-detail,.cp-photo-detail-meta,.cp-photo-album-hero) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.cp-photos-module .cp-photo-detail-frame {
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+}
+.cp-photo-library-nav {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid #e6e6ea;
+  background: #fcfcfe;
+  padding: 3px 8px max(6px, env(safe-area-inset-bottom, 0px));
+}
+.cp-photo-library-nav button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #626570;
+  font-size: calc(10px * var(--app-text-scale, 1));
+}
+.cp-photo-library-nav button[aria-pressed="true"] {
+  color: var(--cp-photos-accent);
+}

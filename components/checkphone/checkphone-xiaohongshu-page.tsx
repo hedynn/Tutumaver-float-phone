@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent, type UIEvent, type WheelEvent } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { ChevronDown, ChevronLeft, CirclePlus, Eraser, Heart, House, MessageCircleMore, Mic, MoreHorizontal, RotateCcw, Settings, Smile, Plus, Search, Share } from "lucide-react";
+import { ChevronDown, ChevronLeft, CirclePlus, Eraser, Heart, House, Mars, MessageCircleMore, Mic, MoreHorizontal, RotateCcw, Settings, Smile, Plus, Search, Share } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { ConfirmDialog } from "@/components/ui";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
@@ -1032,7 +1032,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                     </div>
                     <div className="cp-xhs-profile-bio">
                       <p><CheckPhoneBilingualText text={payload.profile.bio} tone="xiaohongshu" /></p>
-                      <em>♂</em>
+                      <em className="cp-xhs-gender" aria-label="男"><Mars size={13} aria-hidden="true" /></em>
                     </div>
                     <div className="cp-xhs-profile-actions">
                       <div className="cp-xhs-profile-stats">

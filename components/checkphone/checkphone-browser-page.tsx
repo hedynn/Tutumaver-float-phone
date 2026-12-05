@@ -6,6 +6,7 @@ import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
+import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
 import { ConfirmDialog } from "@/components/ui";
 import type { Character } from "@/lib/character-types";
 import type { CheckPhoneBrowserPayload, CheckPhoneSnapshot } from "@/lib/checkphone-config";
@@ -17,6 +18,12 @@ type CheckPhoneBrowserPageProps = { character: Character; onBack: () => void };
 type BrowserTab = "history" | "bookmarks";
 
 type SafariTheme = "editorial" | "commerce" | "social" | "technology" | "travel" | "neutral";
+
+function readBrowserText(value: string) {
+  const normalized = normalizeBilingualTextInput(value);
+  const split = splitBilingualText(normalized);
+  return { title: split?.original ?? normalized, translation: split?.translated };
+}
 
 function inferSafariTheme(item: CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number]): SafariTheme {
   const category = "categoryLabel" in item ? item.categoryLabel : "";
@@ -51,6 +58,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   const [activeTab, setActiveTab] = useState<BrowserTab>("history");
   const [searchText, setSearchText] = useState("");
   const [selectedItem, setSelectedItem] = useState<CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number] | null>(null);
+  const [forwardItem, setForwardItem] = useState<CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +66,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
     setError(null);
     setSnapshot(null);
     setSelectedItem(null);
+    setForwardItem(null);
     setSearchText("");
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);
@@ -104,6 +113,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
     await clearPhoneSnapshot(character.id, "browser");
     setSnapshot(null);
     setSelectedItem(null);
+    setForwardItem(null);
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);
@@ -126,6 +136,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
     if (!Number.isFinite(date.getTime())) return "";
     return new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
   };
+  const articleTitle = selectedItem ? readBrowserText(selectedItem.title) : null;
   const ordinary = (
     <div className={`cp-browser-module cp-safari-module${selectedItem ? " is-reading" : ""}`}>
       <div className="cp-safari-content">
@@ -141,7 +152,8 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                   <span>{({ editorial: "ARTICLE", commerce: "SHOPPING GUIDE", social: "VIDEO · COMMUNITY", technology: "TECH NOTES", travel: "TRAVEL JOURNAL", neutral: "WEB PAGE" } as const)[inferSafariTheme(selectedItem)]}</span>
                   <span>{getSafariSourceLabel(selectedItem.urlLabel)}</span>
                 </div>
-                <h1><CheckPhoneBilingualText text={selectedItem.title} tone="browser" /></h1>
+                <h1>{articleTitle?.title}</h1>
+                {articleTitle?.translation && <p className="cp-safari-article-subtitle">{articleTitle.translation}</p>}
               </div>
               <div className="cp-safari-reading-body">
                 {(selectedItem.content || selectedItem.title).split(/\n\s*\n/).filter(Boolean).map((paragraph, index) => (
@@ -217,12 +229,12 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
             {activeTab === "history" && visibleHistory.map((item) => {
               return (
                 <article key={item.id} className="cp-safari-row">
-                  <button type="button" className="cp-safari-row-main" onClick={() => setSelectedItem(item)}>
+                  <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <span className="cp-safari-favicon"><Globe size={17} /></span>
                     <span className="cp-safari-row-copy">
-                      <span className="cp-safari-row-title"><CheckPhoneBilingualText text={item.title} tone="browser" variant="inline" /></span>
+                      <span className="cp-safari-row-title">{readBrowserText(item.title).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
-                      {item.content?.trim() ? <span className="cp-safari-row-snippet"><CheckPhoneBilingualText text={item.content.trim()} tone="browser" variant="inline" /></span> : null}
+                      {item.content?.trim() ? <span className="cp-safari-row-snippet">{readBrowserText(item.content).title}</span> : null}
                       <time className="cp-safari-row-time">{formatVisitedAt(item.createdAt)}</time>
                     </span>
                     <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
@@ -233,10 +245,10 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
             {activeTab === "bookmarks" && visibleBookmarks.map((item) => {
               return (
                 <article key={item.id} className="cp-safari-row cp-safari-bookmark-row">
-                  <button type="button" className="cp-safari-row-main" onClick={() => setSelectedItem(item)}>
+                  <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <span className="cp-safari-favicon cp-safari-bookmark-favicon"><Bookmark size={16} /></span>
                     <span className="cp-safari-row-copy">
-                      <span className="cp-safari-row-title"><CheckPhoneBilingualText text={item.title} tone="browser" variant="inline" /></span>
+                      <span className="cp-safari-row-title">{readBrowserText(item.title).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
                     </span>
                     <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
@@ -258,11 +270,12 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
       ordinary={ordinary}
       ordinaryToolbar={{
         address: selectedItem?.urlLabel,
-        onBack: selectedItem ? () => setSelectedItem(null) : onBack,
+        onBack: selectedItem ? () => { setForwardItem(selectedItem); setSelectedItem(null); } : onBack,
+        onForward: !selectedItem && forwardItem ? () => { setSelectedItem(forwardItem); setForwardItem(null); } : undefined,
+        share: selectedItem && articleTitle ? { title: articleTitle.title, text: selectedItem.urlLabel } : undefined,
         onRefresh: handleRefresh,
         refreshDisabled: loading,
-        onHistory: () => { setSelectedItem(null); setActiveTab("history"); },
-        onBookmarks: () => { setSelectedItem(null); setActiveTab("bookmarks"); },
+        onBookmarks: () => { setSelectedItem(null); setForwardItem(null); setActiveTab("bookmarks"); },
       }}
     />
   );

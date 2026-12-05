@@ -6,7 +6,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(ellipse at 95% 0%, #e9eef8 0%, transparent 44%), #f5f5f8;
+  background: #fcfcfe;
   color: #24262d;
   font-family: var(--app-font-family, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
   --photos-accent: #2767ce;
@@ -95,7 +95,7 @@
 
 .photos-home-header h1 {
   margin: 0;
-  font-size: calc(25px * var(--app-text-scale, 1));
+  font-size: calc(30px * var(--app-text-scale, 1));
   line-height: 1.08;
   letter-spacing: -0.5px;
   font-weight: 760;
@@ -168,8 +168,8 @@
 .photos-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 0 10px 20px;
+  gap: 3px;
+  padding: 0 3px 20px;
 }
 
 .photos-grid-item {
@@ -180,7 +180,7 @@
   background: #e8e8ed;
   aspect-ratio: 1 / 1;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 3px;
   -webkit-touch-callout: none;
   user-select: none;
 }
@@ -282,21 +282,19 @@
 .photos-tabbar {
   position: absolute;
   z-index: 5;
-  left: 12px;
-  right: 12px;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  min-height: 64px;
-  padding: 7px 10px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: 53px;
+  padding: 4px 10px max(6px, env(safe-area-inset-bottom, 0px));
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   border-top: 1px solid rgba(60, 60, 67, 0.11);
-  background: linear-gradient(145deg,rgba(255,255,255,.82),rgba(249,250,253,.58));
+  background: rgba(252,252,254,.94);
   backdrop-filter: blur(24px) saturate(145%);
   -webkit-backdrop-filter: blur(24px) saturate(145%);
-  border: 1px solid rgba(255,255,255,.88);
-  box-shadow: 0 8px 28px rgba(32,43,70,.08), inset 0 1px 0 rgba(255,255,255,.95);
-  border-radius: 30px;
+  border-radius: 0;
 }
 
 .photos-tabbar button {
@@ -315,7 +313,6 @@
 
 .photos-tabbar button.is-active {
   color: var(--photos-accent);
-  background: rgba(39,103,206,.08);
 }
 
 .photos-album-grid {

@@ -244,8 +244,6 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
     ? payload.recentlyPlayed.reduce((sum, item) => sum + item.recentHours, 0)
     : 0;
 
-  const subtitle = "游玩记录与收藏状态概览";
-
   return (
     <div className="cp-steam-module">
       <header className="cp-steam-appbar">
@@ -254,7 +252,6 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
         </button>
         <div className="cp-steam-header-stack">
           <div className="cp-steam-header-title">{formatGameLibraryHeaderTitle(payload?.headerTitle)}</div>
-          <div className="cp-steam-header-subtitle">{subtitle}</div>
         </div>
         <div className="cp-appbar-actions">
           <button type="button" className="cp-float-refresh" onClick={handleRefresh} disabled={loading} aria-label="Refresh">
@@ -308,7 +305,6 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
                 <div className="cp-steam-profile-copy">
                   <div className="cp-steam-profile-name-row">
                     <h3>{payload.profile.name}</h3>
-                    <span className="cp-steam-profile-badge">GAME ID</span>
                   </div>
                   <span className="cp-steam-profile-handle">{payload.profile.handle}</span>
                   <p><CheckPhoneBilingualText text={payload.profile.bio} tone="steam" /></p>

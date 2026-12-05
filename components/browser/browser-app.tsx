@@ -1,7 +1,7 @@
 'use client';
 import {batchReportOf,formatBatchReport} from '@/lib/generation-batch-result';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {Search,RefreshCw,SlidersHorizontal,Languages,Heart,ChevronLeft,ChevronRight,ChevronDown,X,Lock,Share,BookOpen,Copy,Play,Volume2,Maximize,Globe,Trash2,Clock} from 'lucide-react';
+import {Search,RefreshCw,SlidersHorizontal,Languages,Heart,ChevronLeft,ChevronRight,ChevronDown,X,Lock,Share,BookOpen,Copy,Play,Volume2,Maximize,Globe,Trash2} from 'lucide-react';
 import {useAppBack} from '@/lib/back-navigation';
 import {loadBrowserCollection,saveBrowserCollection,deleteBrowserVideo,toggleBrowserFavorite,markBrowserOpened,generateBrowserVideos,updateBrowserPreferences,BROWSER_UPDATED,BrowserGenerationError,type BrowserVideo,type BrowserPreferences,type Pairing} from '@/lib/browser-collection';
 import {activeReverse,reversePageIntent} from '@/lib/reverse-phone-state';
@@ -16,7 +16,8 @@ type OrdinaryBrowserToolbar = {
  onBack: () => void;
  onRefresh: () => void;
  refreshDisabled?: boolean;
- onHistory: () => void;
+ onForward?: () => void;
+ share?: { title: string; text: string };
  onBookmarks: () => void;
 };
 
@@ -34,6 +35,18 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
  useEffect(()=>{requestOwner.current=owner;setData(loadBrowserCollection(owner));setDetail(null);setPage(0);setTranslated(new Set());},[owner]);
  useEffect(()=>{const navigate=(e:Event)=>{const d=(e as CustomEvent).detail;if(d?.app!=='browser'||owner!=='user')return;setPage(d.view==='list'?0:1);const s=loadBrowserCollection(owner);setData(s);if(d.view==='video'){setDetail([...s.items,...s.favorites].find(v=>v.id===(d.browserId||d.bookId))||null)}else setDetail(null)};window.addEventListener('rabbit-reverse-page',navigate);if(reversePageIntent())navigate(new CustomEvent('rabbit-reverse-page',{detail:reversePageIntent()}));return()=>window.removeEventListener('rabbit-reverse-page',navigate)},[owner]);
  useEffect(()=>{const fn=()=>setData(loadBrowserCollection(owner));window.addEventListener(BROWSER_UPDATED,fn);return()=>{window.removeEventListener(BROWSER_UPDATED,fn);controller.current?.abort()}},[owner]);
+ async function shareOrdinary() {
+   if (!toolbar?.share) return;
+   try {
+     if (navigator.share) await navigator.share(toolbar.share);
+     else {
+       await navigator.clipboard.writeText(toolbar.share.text);
+       setShareNotice('已复制网页地址');
+     }
+   } catch (error) {
+     if (!(error instanceof Error && error.name === 'AbortError')) setShareNotice('无法分享网页');
+   }
+ }
  const back=()=>{if(prefs)setPrefs(null);else if(detail){setDetail(null);requestAnimationFrame(()=>{if(scroller.current)scroller.current.scrollTop=scrollPos.current})}else if(toolbar)toolbar.onBack();else onClose()};useAppBack(back,()=>true,23);
  const translate=(id:string)=>setTranslated(s=>{const n=new Set(s);n.has(id)?n.delete(id):n.add(id);return n});
  const tr=(id:string)=><button className={`hb-translate ${translated.has(id)?'active':''}`} onClick={e=>{e.stopPropagation();translate(id)}} aria-label={translated.has(id)?'恢复原文':'翻译成中文'} aria-pressed={translated.has(id)}><Languages size={16}/></button>;
@@ -64,7 +77,7 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
  <footer className="hb-bottom"><div className="hb-page-dots" aria-label="浏览器分页"><button aria-label="浏览器第一页" aria-current={page===0?'page':undefined} onClick={()=>{setPage(0);setDetail(null)}}/><button aria-label="浏览器第二页" aria-current={page===1?'page':undefined} onClick={()=>setPage(1)}/></div><div className="hb-url"><span>ᴀA</span><span><Lock size={10}/><span className="hb-address">{page===0?toolbar?.address||'browser.home':'p-hub.example'}</span></span>{toolbar?<button type="button" aria-label="刷新浏览记录" disabled={toolbar.refreshDisabled} onClick={toolbar.onRefresh}><RefreshCw size={15}/></button>:<RefreshCw size={15}/>}</div>
  <div className="hb-tools">
    <button aria-label={toolbar?.address?'返回浏览记录':toolbar?'返回查手机':'返回桌面'} onClick={toolbar?.onBack||onClose}><ChevronLeft size={21}/><small>Desktop</small></button>
-   {toolbar?<><button type="button" aria-label="历史记录" onClick={toolbar.onHistory}><Clock size={20}/></button><button type="button" aria-label="收藏夹" onClick={toolbar.onBookmarks}><BookOpen size={20}/></button></>:<><ChevronRight size={21}/><Share size={20}/><BookOpen size={20}/><Copy size={19}/></>}
+   {toolbar?<><button type="button" aria-label="前进" disabled={!toolbar.onForward} onClick={toolbar.onForward}><ChevronRight size={21}/></button><button type="button" aria-label="分享网页" disabled={!toolbar.share} onClick={shareOrdinary}><Share size={20}/></button><button type="button" aria-label="收藏夹" onClick={toolbar.onBookmarks}><BookOpen size={20}/></button><button type="button" aria-label="切换到第二页" onClick={()=>setPage(1)}><Copy size={19}/></button></>:<><ChevronRight size={21}/><Share size={20}/><BookOpen size={20}/><Copy size={19}/></>}
  </div></footer>
  {batchNotice&&<AppDialog title="本批生成结果" onClose={()=>setBatchNotice('')}>{batchNotice}</AppDialog>}{shareNotice&&<p className="hb-share-notice" role="status">{shareNotice}</p>}{shareOpen&&<ChatSharePicker title="分享视频到 Chat" onClose={()=>setShareOpen(false)} onSelect={target=>void shareTo(target)}/>}
  {prefs&&<div className="hb-modal" onClick={e=>{if(e.target===e.currentTarget)setPrefs(null)}}><section role="dialog" aria-modal="true" aria-label="Preferences"><header><h2>Preferences</h2><button aria-label="Close preferences" onClick={()=>setPrefs(null)}><X size={20}/></button></header><p>A little more you. Choose what appears in your feed.</p>{(['include','exclude'] as const).map(kind=><div key={kind}><label>{kind==='include'?'CONTENT PAIRINGS':'NOT INTERESTED'}<small>{kind==='include'?'Optional · Choose any':'Always excluded'}</small></label><div className="hb-chips">{(['BG','BL','GL'] as Pairing[]).map((p,i)=><button key={p} aria-pressed={prefs[kind].includes(p)} onClick={()=>choose(kind,p)}>{['M / F','M / M','F / F'][i]} <small>{p}</small></button>)}</div></div>)}<label htmlFor="hb-prompt">CUSTOM PROMPT <small>Optional</small></label><textarea id="hb-prompt" rows={7} value={prefs.prompt} onChange={e=>setPrefs({...prefs,prompt:e.target.value})} placeholder="Style, tone, themes, or other instructions…"/><p>Custom prompt syncs across your browser and all characters. Pairing preferences stay separate.</p><button className="hb-primary" onClick={()=>{updateBrowserPreferences(owner,prefs);setPrefs(null)}}>Save preferences</button></section></div>}
