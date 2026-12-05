@@ -211,3 +211,70 @@
 
 /* Shared call visibility controls also apply to voice-call notices outside the call card tree. */
 .speech-failure-notice.tvc-hidden,.chat-call-error.tvc-hidden,.floating-call-status.tvc-hidden {display:none!important;}
+/* Preview-only fallback: the voice preview's customization layer makes the root transparent.
+   Restore the native dark canvas only when no custom wallpaper is active. */
+.call-visual-preview-frame [data-call-visual="voice"].voicecall-dark.voicecall-cards:not(.tvcv-wallpaper-active) {
+  background-color: #111113 !important;
+}
+
+
+/* The transcript editor is portaled to body; restore voice modal theme and glass blur. */
+.call039-edit-backdrop[data-call-visual="voice"] { background:var(--tvcv-dialog-backdrop,rgba(0,0,0,.62)) !important; }
+.call039-edit-backdrop[data-call-visual="voice"] .call039-edit {
+  background:var(--tvcv-dialog-bg,rgba(41,37,46,.88)) !important;
+  color:var(--tvcv-dialog-text,#f3eef7) !important;
+  border:1px solid var(--tvcv-dialog-border,rgba(255,255,255,.18)) !important;
+  border-radius:var(--tvcv-dialog-radius,16px) !important;
+  backdrop-filter:blur(var(--tvc-blur,10px)) !important;
+  -webkit-backdrop-filter:blur(var(--tvc-blur,10px)) !important;
+}
+.call039-edit-backdrop[data-call-visual="voice"] .call039-edit textarea {
+  background:var(--tvcv-input-bg,#141218) !important;
+  color:var(--tvcv-input-text,#fff) !important;
+  border-color:var(--tvcv-input-border,rgba(255,255,255,.22)) !important;
+}
+.call039-edit-backdrop[data-call-visual="voice"] .call039-edit-actions button {
+  background:var(--tvcv-dialog-button-bg,#605967) !important;
+  color:var(--tvcv-dialog-button-text,#fff) !important;
+}
+
+
+/* Keep the transcript editor action labels the same size as its 15px heading.
+   Scoped to this editor only; does not affect other voice-call dialogs. */
+.call039-edit-backdrop[data-call-visual="voice"] .call039-edit-actions button {
+  font-size: 15px !important;
+}
+
+
+/* Voice favorite dialog: this is a separate modal from the call settings/action/input dialogs.
+   Scope it to an enabled voice-call surface only; leave ordinary settings dialogs untouched.
+   Its glass blur follows the transcript editor's blur amount, not the adjustable call controls. */
+[data-call-visual="voice"] .voice-feature-overlay {
+  background: var(--tvcv-dialog-backdrop, rgba(0,0,0,.62)) !important;
+  -webkit-backdrop-filter: blur(var(--tvc-blur,10px)) !important;
+  backdrop-filter: blur(var(--tvc-blur,10px)) !important;
+}
+[data-call-visual="voice"] .voice-feature-dialog {
+  background: var(--tvcv-dialog-bg, rgba(41,37,46,.88)) !important;
+  color: var(--tvcv-dialog-text, #f3eef7) !important;
+  border: 1px solid var(--tvcv-dialog-border, rgba(255,255,255,.18)) !important;
+  border-radius: var(--tvcv-dialog-radius, 16px) !important;
+  box-shadow: var(--tvcv-dialog-shadow, 0 8px 28px rgba(0,0,0,.24)) !important;
+  backdrop-filter: blur(var(--tvc-blur,10px)) !important;
+  -webkit-backdrop-filter: blur(var(--tvc-blur,10px)) !important;
+}
+[data-call-visual="voice"] .voice-feature-dialog .settings-dialog-heading,
+[data-call-visual="voice"] .voice-feature-dialog .settings-dialog-heading h3,
+[data-call-visual="voice"] .voice-feature-dialog > p,
+[data-call-visual="voice"] .voice-feature-dialog [role="alert"] {
+  color: var(--tvcv-dialog-text, #f3eef7) !important;
+}
+[data-call-visual="voice"] .voice-feature-dialog .settings-dialog-heading button {
+  background: transparent !important;
+  color: var(--tvcv-dialog-text, #f3eef7) !important;
+}
+[data-call-visual="voice"] .voice-feature-dialog > button.ui-btn-primary {
+  background: var(--tvcv-dialog-button-bg, #605967) !important;
+  color: var(--tvcv-dialog-button-text, #fff) !important;
+  border-color: var(--tvcv-dialog-border, rgba(255,255,255,.18)) !important;
+}

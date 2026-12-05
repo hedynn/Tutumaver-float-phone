@@ -234,3 +234,23 @@
 [data-call-visual="video"].videocall-redesign .videocall-toast.tvc-hidden {display:none!important;}
 /* This pill lives in DesktopShell, outside the call screen root. */
 .floating-call-status.tvc-hidden {display:none!important;}
+
+
+/* The transcript editor is portaled to body; mirror the video theme on that portal. */
+.call039-edit-backdrop[data-call-visual="video"] { background:var(--tvc-dialog-backdrop,rgba(0,0,0,.6)) !important; }
+.call039-edit-backdrop[data-call-visual="video"] .call039-edit {
+  background:var(--tvc-system-bg,rgba(24,28,34,.82)) !important;
+  color:var(--tvc-system-text,#fff) !important;
+  border:1px solid var(--tvc-border,rgba(255,255,255,.22)) !important;
+  border-radius:var(--tvc-bubble-radius,17px) !important;
+  box-shadow:var(--tvc-shadow,0 8px 28px rgba(0,0,0,.22)) !important;
+  backdrop-filter:blur(var(--tvc-blur,10px)) !important;
+  -webkit-backdrop-filter:blur(var(--tvc-blur,10px)) !important;
+}
+
+
+/* Keep the transcript editor action labels the same size as its 15px heading.
+   Scoped to this editor only; does not affect other video-call dialogs. */
+.call039-edit-backdrop[data-call-visual="video"] .call039-edit-actions button {
+  font-size: 15px !important;
+}

@@ -14905,16 +14905,14 @@
 }
 
 .cp-takeout-order-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
+  column-gap: 14px;
+  width: 100%;
 }
 
-.cp-takeout-order-shop {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.cp-takeout-order-shop { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
 .cp-takeout-order-icon {
   width: 28px;
@@ -14935,14 +14933,24 @@
 }
 
 .cp-takeout-order-status {
-  font-size: calc(13px*var(--app-text-scale,1));
+  justify-self: end;
+  min-width: max-content;
+  margin: 0;
+  padding-left: 12px;
+  padding-right: 2px;
   color: #666;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .cp-takeout-order-content {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  column-gap: 16px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding-left: 36px;
 }
 
@@ -14957,18 +14965,24 @@
 }
 
 .cp-takeout-order-price {
-  font-size: calc(14px*var(--app-text-scale,1));
-  font-weight: 600;
-  color: #333;
+  justify-self: end;
+  margin-left: auto;
+  padding-left: 12px;
+  padding-right: 2px;
+  text-align: right;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .cp-takeout-order-footer {
-  display: flex;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  padding-left: 36px;
+  column-gap: 16px;
+  width: 100%;
+  min-width: 0;
 }
+
 
 .cp-takeout-order-time {
   font-size: calc(11px*var(--app-text-scale,1));
@@ -14976,9 +14990,21 @@
 }
 
 .cp-takeout-order-actions {
+  justify-self: end;
   display: flex;
-  gap: 8px;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 0 auto;
+  padding-left: 20px;
+  padding-right: 2px;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
+
+.cp-takeout-order-actions .cp-takeout-btn { flex: 0 0 auto; white-space: nowrap; }
 
 .cp-takeout-btn {
   padding: 6px 12px;
@@ -20900,7 +20926,7 @@
   border-bottom-left-radius: 5px !important;
 }
 .cp-message-bubble--outgoing {
-  background: #34c759 !important;
+  background: #007aff !important;
   border: 0 !important;
   color: #fff !important;
   border-bottom-right-radius: 5px !important;
@@ -20911,35 +20937,6 @@
 .cp-message-time { color: #8e8e93 !important; font-size: calc(9px * var(--app-text-scale, 1)) !important; }
 .cp-messages-module .cp-empty-copy { color: #111 !important; }
 .cp-messages-module .cp-empty-copy span { color: #8e8e93 !important; }
-
-/* Takeout: align order states and action controls to the right without wrapping. */
-.cp-takeout-order-head { gap: 10px; }
-.cp-takeout-order-status {
-  flex: 0 0 auto !important;
-  margin-left: auto !important;
-  text-align: right !important;
-  white-space: nowrap !important;
-}
-.cp-takeout-order-footer { min-width: 0; gap: 10px; }
-.cp-takeout-order-time { min-width: 0; }
-.cp-takeout-order-actions {
-  flex: 0 0 auto !important;
-  margin-left: auto !important;
-  justify-content: flex-end !important;
-  flex-wrap: nowrap !important;
-  white-space: nowrap !important;
-}
-.cp-takeout-order-actions .cp-takeout-btn { flex: 0 0 auto !important; white-space: nowrap !important; }
-.cp-takeout-detail-status-header { text-align: right !important; }
-.cp-takeout-detail-actions {
-  justify-content: flex-end !important;
-  flex-wrap: nowrap !important;
-  overflow-x: auto;
-  white-space: nowrap !important;
-  scrollbar-width: none;
-}
-.cp-takeout-detail-actions::-webkit-scrollbar { display: none; }
-.cp-takeout-detail-actions .cp-takeout-btn { flex: 0 0 auto !important; white-space: nowrap !important; }
 
 /* Shopping: keep the add control pinned to the card's right edge. */
 .cp-shopping-module .cp-shopping-scroll > section > div[style*="grid-template-columns"] > button > div:last-child {
@@ -21021,6 +21018,7 @@
 .cp-phone-module .cp-phone-scroll { background:#f2f2f7 !important; padding:12px 0 calc(80px + env(safe-area-inset-bottom,0px)) !important; }
 .cp-phone-module .cp-phone-list,
 .cp-phone-module .cp-phone-detail-list { gap:0 !important; padding:0 16px !important; }
+.cp-phone-module .cp-phone-list { overflow:visible !important; border-radius:0 !important; background:transparent !important; }
 .cp-phone-module .cp-accordion-wrapper {
   border:0 !important;
   border-bottom:1px solid #e5e5ea !important;
@@ -21031,8 +21029,9 @@
   -webkit-backdrop-filter:none !important;
   animation:none !important;
 }
-.cp-phone-module .cp-accordion-wrapper:first-child { border-radius:12px 12px 0 0 !important; }
-.cp-phone-module .cp-accordion-wrapper:last-child { border-radius:0 0 12px 12px !important; border-bottom:0 !important; }
+.cp-phone-module .cp-accordion-wrapper:first-child,
+.cp-phone-module .cp-accordion-wrapper:last-child { border-radius:0 !important; }
+.cp-phone-module .cp-accordion-wrapper:last-child { border-bottom:0 !important; }
 .cp-phone-module .cp-accordion-wrapper::before,
 .cp-phone-module .cp-accordion-wrapper::after { display:none !important; }
 .cp-phone-module .cp-phone-call-card,
@@ -21050,15 +21049,15 @@
 .cp-phone-module .cp-phone-contact-meta p { color:#8e8e93 !important; }
 .cp-phone-module .cp-cyber-deco { display:none !important; }
 .cp-phone-module .cp-accordion-content { background:#f2f2f7 !important; }
-.cp-phone-module .cp-accordion-inner { padding:10px 14px 14px !important; gap:8px !important; }
+.cp-phone-module .cp-accordion-inner { padding:10px 14px 14px !important; gap:5px !important; }
 .cp-phone-module .cp-phone-memo,
 .cp-phone-module .cp-phone-memo--thought,
 .cp-phone-module .cp-phone-memo--contact {
   margin:0 !important;
-  padding:12px 14px !important;
+  padding:4px 0 !important;
   border:0 !important;
-  border-radius:12px !important;
-  background:#fff !important;
+  border-radius:0 !important;
+  background:transparent !important;
   box-shadow:none !important;
   transform:none !important;
 }
@@ -21068,26 +21067,99 @@
 .cp-phone-module .cp-phone-searchbar,
 .cp-phone-module .cp-app-searchbar { width:auto !important; min-height:36px !important; margin:0 16px 12px !important; border-radius:10px !important; background:#e5e5ea !important; }
 
-/* Chat app: unify both list and conversation headers into one calm iOS-style bar. */
+/* Chat app: mirror the real Chat room's compact iOS header. */
 .cp-chat-module .cp-chat-ios-header {
-  min-height:58px !important;
+  min-height:54px !important;
   box-sizing:border-box !important;
-  padding:calc(var(--cp-appbar-safe-top, 48px) + 2px) 16px 10px !important;
+  padding:calc(var(--cp-appbar-safe-top, 0px) + 2px) 14px 9px !important;
   gap:10px !important;
-  background:rgba(249,249,249,.94) !important;
+  background:rgba(255,255,255,.94) !important;
   border-bottom:1px solid rgba(60,60,67,.12) !important;
+  box-shadow:none !important;
   backdrop-filter:saturate(180%) blur(18px) !important;
   -webkit-backdrop-filter:saturate(180%) blur(18px) !important;
 }
 .cp-chat-module .cp-chat-ios-header button {
-  width:34px !important;
-  height:34px !important;
-  min-width:34px !important;
+  width:38px !important;
+  height:38px !important;
+  min-width:38px !important;
+  flex:0 0 38px !important;
   border:0 !important;
   border-radius:50% !important;
-  background:transparent !important;
+  background:#f2f2f7 !important;
   color:#007aff !important;
   box-shadow:none !important;
 }
-.cp-chat-module .cp-chat-ios-header strong { color:#111 !important; font-weight:650 !important; letter-spacing:-.2px !important; }
+.cp-chat-module .cp-chat-ios-header strong { color:#1c1c1e !important; font-size:calc(16px * var(--app-text-scale,1)) !important; font-weight:650 !important; letter-spacing:-.2px !important; }
 .cp-chat-module .cp-chat-ios-header > div { min-width:0 !important; }
+
+
+/* Browser history: summary sits between the URL and the timestamp. */
+.cp-browser-item-info { gap: 5px !important; }
+.cp-browser-item-snippet {
+  display: -webkit-box !important;
+  max-height: calc(2 * 1.45em);
+  overflow: hidden !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  text-overflow: ellipsis;
+  line-height: 1.45 !important;
+  margin-top: 0 !important;
+}
+.cp-browser-item-snippet .cp-bilingual,
+.cp-browser-item-snippet .cp-bilingual-original,
+.cp-browser-item-snippet .cp-bilingual-translation {
+  display: inline !important;
+  white-space: normal !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.cp-browser-item-date { align-self: flex-start; margin-top: 1px; }
+
+/* Check Phone unlock: remove the blue focus ring from the password field. */
+.cp-access-overlay input[type="password"] {
+  outline: none !important;
+  box-shadow: none !important;
+  -webkit-appearance: none;
+  appearance: none;
+  accent-color: #a6a6a6;
+  border-color: #3a3a3c !important;
+}
+.cp-access-overlay input[type="password"]:focus,
+.cp-access-overlay input[type="password"]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: #5a5a5e !important;
+}
+
+/* Phone search: use the full available row width. */
+.cp-phone-module .cp-phone-scroll > .cp-app-searchbar {
+  display: flex !important;
+  width: calc(100% - 32px) !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  margin: 0 16px 12px !important;
+}
+
+/* iOS Notes: yellow is the accent, while the paper stays pure white. */
+.cp-notes-native { background: #f2f2f7 !important; color: #1c1c1e !important; font-family: -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif !important; }
+.cp-notes-native-toolbar { background: #f2f2f7 !important; }
+.cp-notes-native-heading h1 { color: #1c1c1e !important; }
+.cp-notes-back, .cp-notes-toolbar-actions button { color: #d6a21d !important; }
+.cp-notes-toolbar-actions button:active { background: rgba(255,204,0,.14) !important; }
+.cp-notes-native-list { background: #fff !important; }
+.cp-notes-native-row { background: #fff !important; }
+.cp-notes-row-pin, .cp-notes-detail-pinned { color: #d6a21d !important; }
+.cp-notes-row-meta { display:flex; align-items:center; gap:8px; }
+.cp-notes-row-time { color:#aeaeb2 !important; }
+.cp-notes-row-tag { color:#d6a21d !important; }
+.cp-notes-detail-tag { color: #9a741a !important; background: rgba(255,204,0,.16); border-radius: 5px; padding: 3px 7px; }
+.cp-notes-detail-actions { display:flex; align-items:center; gap:18px; color:#d6a21d; }
+.cp-notes-detail-actions span { width:36px; height:36px; display:grid; place-items:center; }
+.cp-notes-detail-actions svg { width:21px; height:21px; stroke-width:1.8; }
+.cp-notes-detail-bottom { flex:0 0 auto; display:flex; align-items:center; justify-content:space-around; min-height:52px; padding:0 18px calc(env(safe-area-inset-bottom,0px) + 4px); background:#f2f2f7; border-top:1px solid #e5e5ea; color:#d6a21d; }
+.cp-notes-detail-bottom span { width:42px; height:42px; display:grid; place-items:center; }
+.cp-notes-detail-bottom svg { width:20px; height:20px; stroke-width:1.8; }
+.cp-notes-native[data-view="detail"] .cp-notes-native-toolbar { background:#fff !important; }
+.cp-notes-native[data-view="detail"] .cp-notes-detail-bottom { background:#fff !important; }
