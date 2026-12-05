@@ -34,3 +34,6 @@
 /* LAB 015: secondary screen contrast. */
 
 [data-phone-appearance="night"] .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]){background:#242424;color:#ededed}
+
+.hb-url > span:nth-child(2) { min-width:0; }
+.hb-address { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

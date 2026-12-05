@@ -81,7 +81,7 @@ function buildVoicemailPreview(transcript: string): string {
     .map((line) => line.trim())
     .filter(Boolean);
   const preview = (lines[0] ?? transcript.trim()).replace(/\s+/g, " ");
-  return preview.length > 60 ? `${preview.slice(0, 57).trimEnd()}...` : preview;
+  return preview;
 }
 
 export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePageProps) {
@@ -226,10 +226,10 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
   }, [payload]);
 
   const subtitle = selectedTab === "recents" 
-    ? "最近联络与未接来电" 
+    ? "最近通话"
     : selectedTab === "contacts" 
-      ? "通讯录与特工档案" 
-      : "语音留言归档";
+      ? "通讯录"
+      : "语音留言";
 
   const backAction = onBack;
 
@@ -246,7 +246,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
           <div className="cp-cyber-title-stack">
             <div className="cp-cyber-title-row">
               <i className="cp-cyber-blink"></i>
-              <span className="cp-cyber-title">{payload?.headerTitle || "COMM_LINK"}</span>
+              <span className="cp-cyber-title">电话</span>
             </div>
             <div className="cp-cyber-subtitle">{subtitle}</div>
           </div>
@@ -270,8 +270,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
         </div>
         
         <div className="cp-cyber-status-bar">
-          <span className="cp-cyber-mini-text">[ SYS.OP : 0xFV ]</span>
-          <span className="cp-cyber-mini-text">LAT 35.41°N // LON 139.46°E</span>
+          <span className="cp-cyber-mini-text">电话</span>
         </div>
       </header>
 
@@ -334,7 +333,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         <div className="cp-phone-call-meta">
                           <div className="cp-phone-call-top">
                             <strong>{item.name}</strong>
-                            <time><span className="cp-cyber-deco">[T]</span> {formatChatUiTime(item.createdAt)}</time>
+                            <time>{formatChatUiTime(item.createdAt)}</time>
                           </div>
                           <div className={`cp-phone-call-mid ${getDirectionClass(item.direction)}`}>
                             {getDirectionIcon(item.direction)}
@@ -344,7 +343,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                               <em>{item.durationLabel}</em>
                             )}
                           </div>
-                          <p><span className="cp-cyber-deco">LOG:</span> {getPhoneListPlainText(item.summary)}</p>
+                          <p>{getPhoneListPlainText(item.summary)}</p>
                         </div>
                       </button>
 
@@ -352,12 +351,10 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         <div className="cp-accordion-inner">
                           <div className="cp-phone-memo">
                             <span className="cp-memo-tape"></span>
-                            <span className="cp-memo-title">// TRANSCRIPT_LOG</span>
                             <p className="cp-memo-body"><CheckPhoneBilingualText text={item.summary} tone="phone" /></p>
                           </div>
                           <div className="cp-phone-memo cp-phone-memo--thought">
                             <span className="cp-memo-tape cp-memo-tape--thought"></span>
-                            <span className="cp-memo-title">// INNER_RESONANCE</span>
                             <p className="cp-memo-body cp-memo-body--italic"><CheckPhoneBilingualText text={item.innerThought} tone="phone" /></p>
                           </div>
                         </div>
@@ -385,11 +382,11 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                             <time>{latestCallByName.has(item.name) ? <><span className="cp-cyber-deco">[T]</span> {formatChatUiTime(latestCallByName.get(item.name) || "")}</> : ""}</time>
                           </div>
                           <div className="cp-phone-contact-tags">
-                            <span className="cp-cyber-deco">TAG //</span>
+
                             <span>{item.tagLabel}</span>
                             <em>{item.accentLabel}</em>
                           </div>
-                          <p><span className="cp-cyber-deco">MEMO:</span> {getPhoneListPlainText(item.note)}</p>
+                          <p>{getPhoneListPlainText(item.note)}</p>
                         </div>
                       </button>
                       
@@ -397,7 +394,6 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         <div className="cp-accordion-inner">
                           <div className="cp-phone-memo cp-phone-memo--contact">
                             <span className="cp-memo-tape"></span>
-                            <span className="cp-memo-title">// DIRECTIVE_NOTE</span>
                             <p className="cp-memo-body cp-memo-body--italic"><CheckPhoneBilingualText text={item.note} tone="phone" /></p>
                           </div>
                         </div>
@@ -415,26 +411,27 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                     <div key={item.id} className={`cp-accordion-wrapper ${isExpanded ? "is-expanded" : ""}`}>
                       <button
                         type="button"
-                        className={`cp-phone-voicemail-card ${isExpanded ? "is-active" : ""}`}
+                        className={`cp-phone-call-card cp-phone-voicemail-card ${isExpanded ? "is-active" : ""}`}
                         onClick={() => setSelectedVoicemailId(isExpanded ? null : item.id)}
                       >
-                        <div className="cp-phone-call-top">
-                          <strong>{item.name}</strong>
-                          <time><span className="cp-cyber-deco">[T]</span> {formatChatUiTime(item.createdAt)}</time>
+                        <div className="cp-phone-avatar">{getContactInitial(item.name)}</div>
+                        <div className="cp-phone-call-meta">
+                          <div className="cp-phone-call-top">
+                            <strong>{item.name}</strong>
+                            <time>{formatChatUiTime(item.createdAt)}</time>
+                          </div>
+                          <div className="cp-phone-call-mid">
+                            <Voicemail size={12} strokeWidth={2.2} className="cp-call-flow-icon" />
+                            <em>{item.durationLabel}</em>
+                          </div>
+                          <p>{buildVoicemailPreview(item.transcript)}</p>
                         </div>
-                        <div className="cp-phone-call-mid">
-                          <span className="cp-cyber-deco">V-MAIL //</span>
-                          <span>留存</span>
-                          <em>{item.durationLabel}</em>
-                        </div>
-                        <p><span className="cp-cyber-deco">SCRIPT:</span> {buildVoicemailPreview(item.transcript)}</p>
                       </button>
 
                       <div className="cp-accordion-content">
                         <div className="cp-accordion-inner">
                           <div className="cp-phone-memo">
                             <span className="cp-memo-tape"></span>
-                            <span className="cp-memo-title">// VOICEMAIL_TRANSCRIPT</span>
                             <p className="cp-memo-body"><CheckPhoneBilingualText text={item.transcript} tone="phone" /></p>
                           </div>
                         </div>

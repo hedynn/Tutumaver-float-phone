@@ -13,8 +13,8 @@ import {
   MessageCircleMore,
   RefreshCw,
   Users,
-  Aperture,
-  UserCircle,
+  Grid2X2,
+  UserRound,
   Trash2,
   Search,
   MoreHorizontal,
@@ -81,14 +81,14 @@ const CHAT_TABS: Array<{ id: ChatTabId; label: string; title: string; descriptio
     label: "Moments",
     title: "Moments",
     description: "Public traces from the day.",
-    icon: Aperture,
+    icon: Grid2X2,
   },
   {
     id: "contacts",
     label: "Contacts",
     title: "Contacts",
     description: "Names and nearby orbits.",
-    icon: UserCircle,
+    icon: UserRound,
   },
 ];
 const CHECKPHONE_STICKER_RE = /\[表情包[：:]([^\]]+)\]/g;
@@ -186,15 +186,11 @@ function getMergedBubbleRadius(): string {
 }
 
 function getSoftBubbleFill(outgoing: boolean): string {
-  return outgoing
-    ? "linear-gradient(145deg, rgba(235, 230, 255, 0.78), rgba(220, 212, 255, 0.78))"
-    : "rgba(255, 255, 255, 0.74)";
+  return outgoing ? "#95EC69" : "#ffffff";
 }
 
-function getSoftBubbleGlow(outgoing: boolean): string {
-  return outgoing
-    ? "0 0 12px 2px rgba(220, 212, 255, 0.28), 0 8px 20px rgba(70, 76, 112, 0.025)"
-    : "0 0 12px 2px rgba(255, 255, 255, 0.38), 0 8px 20px rgba(70, 76, 112, 0.025)";
+function getSoftBubbleGlow(_outgoing: boolean): string {
+  return "0 2px 6px rgba(0, 0, 0, 0.025)";
 }
 
 function parseCheckPhoneTimeRank(timeLabel: string): number {
@@ -611,9 +607,9 @@ function CheckPhoneBubbleAvatar({
         height: "38px",
         borderRadius: "50%",
         background: outgoing
-          ? "linear-gradient(145deg, #9a78ff, #7452e9)"
-          : "linear-gradient(145deg, #ece7ff, #f9f6ff)",
-        color: outgoing ? "#fff" : "#7b57e8",
+          ? "linear-gradient(145deg, #fee500, #e5c900)"
+          : "linear-gradient(145deg, #fff7c2, #fffbe5)",
+        color: outgoing ? "#fff" : "#332d00",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -859,13 +855,13 @@ export function CheckPhoneChatPage({
     <div
       className="cp-chat-module"
       style={{
-        background:
-          "radial-gradient(circle at 18% 8%, rgba(255,255,255,0.99) 0, rgba(255,255,255,0) 34%), radial-gradient(circle at 86% 22%, rgba(139,104,255,0.04) 0, rgba(139,104,255,0) 36%), linear-gradient(180deg, #fdfdff 0%, #fbfbff 46%, #f9f9fd 100%)",
-        fontFamily: "'Avenir Next', 'Helvetica Neue', sans-serif",
-        color: "#20243a",
+        background: "#f5f5f7",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif",
+        color: "#1c1c1e",
       }}
     >
       <header
+        className={`cp-chat-ios-header ${activeConversation || activeGroup ? "is-thread-header" : "is-home-header"}`}
         style={{
           display: "flex",
           alignItems: "center",
@@ -889,13 +885,14 @@ export function CheckPhoneChatPage({
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: "#20243a",
+                  color: "#222222",
                   boxShadow: "0 8px 20px rgba(64, 69, 102, 0.05)",
                 }}
               >
                 <ChevronLeft size={19} strokeWidth={2.5} />
               </button>
             <div
+              className="cp-kakao-header-center"
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -922,12 +919,12 @@ export function CheckPhoneChatPage({
                       height: "40px",
                       borderRadius: activeGroup ? "15px" : "50%",
                       background: activeConversation?.pinned
-                        ? "linear-gradient(145deg, #d9d0ff, #f1edff)"
-                        : "linear-gradient(145deg, #ece7ff, #f9f6ff)",
+                        ? "linear-gradient(145deg, #fff2a8, #fff9d6)"
+                        : "linear-gradient(145deg, #fff7c2, #fffbe5)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      color: "#7b57e8",
+                      color: "#332d00",
                       fontSize: "calc(15px*var(--app-text-scale,1))",
                       fontWeight: 600,
                       flexShrink: 0,
@@ -981,7 +978,7 @@ export function CheckPhoneChatPage({
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: "#20243a",
+                  color: "#222222",
                   border: "1px solid rgba(159, 164, 188, 0.18)",
                   boxShadow: "0 8px 20px rgba(64, 69, 102, 0.05)",
                 }}
@@ -1005,7 +1002,7 @@ export function CheckPhoneChatPage({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "#20243a",
+                    color: "#222222",
                     boxShadow: "0 8px 20px rgba(64, 69, 102, 0.05)",
                   }}
                 >
@@ -1021,7 +1018,7 @@ export function CheckPhoneChatPage({
                     height: "40px",
                     borderRadius: "50%",
                     border: "none",
-                    background: "linear-gradient(145deg, #9a78ff, #7452e9)",
+                    background: "linear-gradient(145deg, #fee500, #e5c900)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -1047,7 +1044,7 @@ export function CheckPhoneChatPage({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "#8a63f2",
+                    color: "#332d00",
                     border: "1px solid rgba(159, 164, 188, 0.18)",
                     boxShadow: "0 8px 20px rgba(64, 69, 102, 0.05)",
                   }}
@@ -1102,6 +1099,7 @@ export function CheckPhoneChatPage({
               }}
             >
                 <div
+                  className="cp-kakao-home-heading"
                   style={{
                     padding: "8px 26px 18px",
                     background: "transparent",
@@ -1119,7 +1117,7 @@ export function CheckPhoneChatPage({
                     <strong
                       style={{
                         fontSize: "calc(38px*var(--app-text-scale,1))",
-                        color: "#20243a",
+                        color: "#222222",
                         letterSpacing: "-0.035em",
                         fontWeight: 600,
                         fontStyle: "italic",
@@ -1128,18 +1126,6 @@ export function CheckPhoneChatPage({
                     >
                       {homeTitle}
                     </strong>
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        width: "8px",
-                        height: "8px",
-                        borderRadius: "50%",
-                        background: "#9a78ff",
-                        boxShadow: "0 0 0 4px rgba(154, 120, 255, 0.12)",
-                        marginTop: "6px",
-                        flexShrink: 0,
-                      }}
-                    />
                   </div>
                   <p
                     style={{
@@ -1161,6 +1147,7 @@ export function CheckPhoneChatPage({
 
                 {(selectedTab === "conversations" || selectedTab === "groups") ? (
                   <div
+                    className="cp-kakao-search"
                     style={{
                       height: "44px",
                       margin: "14px 18px 22px",
@@ -1184,6 +1171,7 @@ export function CheckPhoneChatPage({
 
               {selectedTab === "conversations" && (
                 <div
+                    className="cp-kakao-conversation-list"
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -1197,6 +1185,7 @@ export function CheckPhoneChatPage({
                     <button
                       key={item.id}
                       type="button"
+                      className="cp-kakao-conversation-card"
                       onClick={() => setSelectedConversationId(item.id)}
                         style={{
                           background: item.pinned ? "rgba(246, 244, 255, 0.92)" : "rgba(255, 255, 255, 0.86)",
@@ -1211,16 +1200,17 @@ export function CheckPhoneChatPage({
                         }}
                       >
                       <div
+                        className="cp-kakao-avatar"
                         style={{
                             width: "58px",
                             height: "58px",
                             borderRadius: "50%",
-                            background: item.pinned ? "linear-gradient(145deg, #d9d0ff, #f1edff)" : "linear-gradient(145deg, #efebff, #faf8ff)",
+                            background: item.pinned ? "linear-gradient(145deg, #fff2a8, #fff9d6)" : "linear-gradient(145deg, #fff5b3, #faf8ff)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
                             fontSize: "calc(18px*var(--app-text-scale,1))",
-                            color: "#7b57e8",
+                            color: "#332d00",
                             fontWeight: "600",
                             flexShrink: 0,
                           }}
@@ -1228,6 +1218,7 @@ export function CheckPhoneChatPage({
                         {getInitial(conversationName)}
                       </div>
                       <div
+                        className="cp-kakao-conversation-copy"
                         style={{
                           flex: 1,
                           display: "flex",
@@ -1237,6 +1228,7 @@ export function CheckPhoneChatPage({
                         }}
                       >
                         <div
+                          className="cp-kakao-conversation-topline"
                           style={{
                             display: "flex",
                             justifyContent: "space-between",
@@ -1258,7 +1250,7 @@ export function CheckPhoneChatPage({
                             <strong
                               style={{
                                   fontSize: "calc(14px*var(--app-text-scale,1))",
-                                  color: "#20243a",
+                                  color: "#222222",
                                   fontWeight: 600,
                                 flex: "1 1 auto",
                                 minWidth: 0,
@@ -1275,8 +1267,8 @@ export function CheckPhoneChatPage({
                             {item.pinned ? (
                               <span
                                 style={{
-                                    background: "rgba(154, 120, 255, 0.16)",
-                                    color: "#7b57e8",
+                                    background: "rgba(0, 0, 0, 0.06)",
+                                    color: "#332d00",
                                   fontSize: "calc(9px*var(--app-text-scale,1))",
                                   padding: "2px 6px",
                                   borderRadius: "8px",
@@ -1315,6 +1307,7 @@ export function CheckPhoneChatPage({
                           </time>
                         </div>
                         <p
+                          className="cp-kakao-conversation-preview"
                           style={{
                             margin: 0,
                               fontSize: "calc(11px*var(--app-text-scale,1))",
@@ -1339,6 +1332,7 @@ export function CheckPhoneChatPage({
 
               {selectedTab === "groups" && (
                 <div
+                    className="cp-kakao-groups-list"
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -1350,6 +1344,7 @@ export function CheckPhoneChatPage({
                     <button
                       key={item.id}
                       type="button"
+                      className="cp-kakao-group-card"
                       onClick={() => setSelectedGroupId(item.id)}
                         style={{
                           background: "rgba(255, 255, 255, 0.86)",
@@ -1364,15 +1359,16 @@ export function CheckPhoneChatPage({
                         }}
                     >
                       <div
+                        className="cp-kakao-group-avatar"
                         style={{
                             width: "62px",
                             height: "62px",
                             borderRadius: "50%",
-                            background: "linear-gradient(145deg, #efebff, #fbf9ff)",
+                            background: "linear-gradient(145deg, #fff5b3, #fffbe5)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                            color: "#7b57e8",
+                            color: "#332d00",
                           flexShrink: 0,
                         }}
                       >
@@ -1400,7 +1396,7 @@ export function CheckPhoneChatPage({
                           <strong
                             style={{
                                 fontSize: "calc(14px*var(--app-text-scale,1))",
-                                color: "#20243a",
+                                color: "#222222",
                                 fontWeight: 600,
                               flex: "1 1 auto",
                               minWidth: 0,
@@ -1457,7 +1453,7 @@ export function CheckPhoneChatPage({
                               width: "4px",
                               height: "4px",
                               borderRadius: "50%",
-                                background: "#9a78ff",
+                                background: "#fee500",
                             }}
                           />
                           <span
@@ -1478,6 +1474,7 @@ export function CheckPhoneChatPage({
 
               {selectedTab === "moments" && (
                   <div
+                    className="cp-kakao-moments-list"
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -1488,6 +1485,7 @@ export function CheckPhoneChatPage({
                   {sortedMomentsFeed.map((item) => (
                     <article
                       key={item.id}
+                      className="cp-kakao-moment-card"
                         style={{
                           background: "rgba(255, 255, 255, 0.86)",
                           padding: "18px 18px 20px",
@@ -1511,12 +1509,12 @@ export function CheckPhoneChatPage({
                               width: "44px",
                               height: "44px",
                               borderRadius: "50%",
-                              background: "linear-gradient(145deg, #e7ddff, #f7f2ff)",
+                              background: "linear-gradient(145deg, #fff2a8, #fffbe5)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
                               fontSize: "calc(14px*var(--app-text-scale,1))",
-                              color: "#7b57e8",
+                              color: "#332d00",
                               fontWeight: "600",
                           }}
                         >
@@ -1532,7 +1530,7 @@ export function CheckPhoneChatPage({
                           <strong
                             style={{
                                 fontSize: "calc(14px*var(--app-text-scale,1))",
-                                color: "#20243a",
+                                color: "#222222",
                                 fontWeight: 600,
                             }}
                           >
@@ -1601,7 +1599,7 @@ export function CheckPhoneChatPage({
                               alignItems: "center",
                               gap: "11px",
                               marginLeft: "auto",
-                              color: "rgba(130, 100, 235, 0.72)",
+                              color: "rgba(34, 34, 34, 0.72)",
                               fontSize: "calc(13px*var(--app-text-scale,1))",
                               fontWeight: 500,
                               lineHeight: 1,
@@ -1629,7 +1627,7 @@ export function CheckPhoneChatPage({
                               style={{
                                 width: "1px",
                                 height: "12px",
-                                background: "rgba(130, 100, 235, 0.20)",
+                                background: "rgba(0, 0, 0, 0.08)",
                               }}
                             />
                             <span
@@ -1643,7 +1641,7 @@ export function CheckPhoneChatPage({
                             >
                               <MessageCircleMore
                                 size={19}
-                                fill="rgba(130, 100, 235, 0.72)"
+                                fill="rgba(34, 34, 34, 0.72)"
                                 color="#fff"
                                 strokeWidth={2.5}
                                 style={{ display: "block", flexShrink: 0, transform: "translateY(-1px)" }}
@@ -1673,7 +1671,7 @@ export function CheckPhoneChatPage({
                                 lineHeight: 1.5,
                               }}
                             >
-                                <strong style={{ fontWeight: 600, color: "#7b57e8" }}>
+                                <strong style={{ fontWeight: 600, color: "#332d00" }}>
                                 {comment.authorLabel}
                               </strong>
                               {comment.replyToLabel ? (
@@ -1689,7 +1687,7 @@ export function CheckPhoneChatPage({
                                 <strong
                                   style={{
                                       fontWeight: 600,
-                                      color: "#7b57e8",
+                                      color: "#332d00",
                                     marginRight: "4px",
                                   }}
                                 >
@@ -1708,6 +1706,7 @@ export function CheckPhoneChatPage({
 
               {selectedTab === "contacts" && (
                   <div
+                    className="cp-kakao-contacts-list"
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -1716,6 +1715,7 @@ export function CheckPhoneChatPage({
                     }}
                   >
                   <div
+                    className="cp-kakao-contacts-search"
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -1737,6 +1737,7 @@ export function CheckPhoneChatPage({
                   {payload.contacts.map((item) => (
                     <article
                       key={item.id}
+                      className="cp-kakao-contact-card"
                         style={{
                           background: "rgba(255, 255, 255, 0.86)",
                           padding: "15px 18px",
@@ -1755,12 +1756,12 @@ export function CheckPhoneChatPage({
                             width: "52px",
                             height: "52px",
                             borderRadius: "50%",
-                            background: "linear-gradient(145deg, #e7ddff, #f7f2ff)",
+                            background: "linear-gradient(145deg, #fff2a8, #fffbe5)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
                             fontSize: "calc(16px*var(--app-text-scale,1))",
-                            color: "#7b57e8",
+                            color: "#332d00",
                             fontWeight: "600",
                           flexShrink: 0,
                         }}
@@ -1788,7 +1789,7 @@ export function CheckPhoneChatPage({
                           <strong
                             style={{
                                 fontSize: "calc(14px*var(--app-text-scale,1))",
-                                color: "#20243a",
+                                color: "#222222",
                                 fontWeight: 600,
                               whiteSpace: "normal",
                               overflowWrap: "anywhere",
@@ -1817,7 +1818,7 @@ export function CheckPhoneChatPage({
                                   width: "3px",
                                   height: "3px",
                                   borderRadius: "50%",
-                                    background: "#9a78ff",
+                                    background: "#fee500",
                                 }}
                               />
                               <span
@@ -1854,6 +1855,7 @@ export function CheckPhoneChatPage({
             </div>
 
               <nav
+                className="cp-kakao-tabbar"
                 style={{
                   background: "rgba(255, 255, 255, 0.84)",
                   backdropFilter: "blur(18px)",
@@ -1874,6 +1876,7 @@ export function CheckPhoneChatPage({
                     key={tab.id}
                     type="button"
                     onClick={() => setSelectedTab(tab.id)}
+                    data-active={active ? "true" : "false"}
                     style={{
                       background: "transparent",
                       border: "none",
@@ -1881,7 +1884,7 @@ export function CheckPhoneChatPage({
                       flexDirection: "column",
                       alignItems: "center",
                       gap: "6px",
-                        color: active ? "#7b57e8" : "rgba(62, 67, 95, 0.45)",
+                        color: active ? "#332d00" : "rgba(62, 67, 95, 0.45)",
                         padding: "0 16px",
                       }}
                   >
@@ -1889,7 +1892,7 @@ export function CheckPhoneChatPage({
                       <Icon
                           size={24}
                           strokeWidth={active ? 2.5 : 1.7}
-                          color={active ? "#7b57e8" : "rgba(62, 67, 95, 0.45)"}
+                          color={active ? "#332d00" : "rgba(62, 67, 95, 0.45)"}
                         />
                     </div>
                     <span
@@ -1910,18 +1913,18 @@ export function CheckPhoneChatPage({
 
         {payload && activeConversation && (
           <div
+            className="cp-kakao-thread-view"
             style={{
               position: "absolute",
               inset: 0,
               zIndex: 20,
-              background:
-                "radial-gradient(circle at 18% 8%, rgba(255,255,255,0.99) 0, rgba(255,255,255,0) 34%), radial-gradient(circle at 86% 22%, rgba(139,104,255,0.04) 0, rgba(139,104,255,0) 36%), linear-gradient(180deg, #fdfdff 0%, #fbfbff 46%, #f9f9fd 100%)",
+              background: "#f5f5f7",
               display: "flex",
               flexDirection: "column",
             }}
           >
             <div
-              className="cp-scroll-guard"
+              className="cp-scroll-guard cp-kakao-thread-scroll"
               style={{
                 flex: 1,
                 minHeight: 0,
@@ -1955,6 +1958,7 @@ export function CheckPhoneChatPage({
                   return (
                     <div
                       key={message.id}
+                      className={`cp-kakao-message-row ${outgoing ? "is-outgoing" : "is-incoming"}`}
                       style={{
                         display: "flex",
                         flexDirection: "column",
@@ -1980,25 +1984,26 @@ export function CheckPhoneChatPage({
                           reserveSpace={!outgoing}
                         />
                         <div
+                          className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}`}
                           style={{
                             position: "relative",
                             isolation: "isolate",
                             overflow: "visible",
                             background: "transparent",
                             color: imageStickerOnly
-                              ? "#20243a"
+                              ? "#222222"
                               : stickerOnly
                                 ? outgoing
                                   ? "rgba(62, 67, 95, 0.58)"
                                   : "rgba(62, 67, 95, 0.56)"
                                 : outgoing
-                                  ? "#20243a"
-                                  : "#20243a",
+                                  ? "#ffffff"
+                                  : "#222222",
                             padding: imageStickerOnly ? 0 : "8px 13px",
                             borderRadius: getMergedBubbleRadius(),
                             fontSize: "calc(13px*var(--app-text-scale,1))",
                             lineHeight: 1.55,
-                            border: imageStickerOnly ? "none" : "1px solid rgba(154, 120, 255, 0.16)",
+                            border: imageStickerOnly ? "none" : "1px solid rgba(0, 0, 0, 0.045)",
                             boxSizing: "border-box",
                             boxShadow: imageStickerOnly ? "none" : getSoftBubbleGlow(outgoing),
                             wordBreak: "break-word",
@@ -2052,18 +2057,18 @@ export function CheckPhoneChatPage({
 
         {payload && activeGroup && (
           <div
+            className="cp-kakao-thread-view cp-kakao-group-view"
             style={{
               position: "absolute",
               inset: 0,
               zIndex: 20,
-              background:
-                "radial-gradient(circle at 18% 8%, rgba(255,255,255,0.99) 0, rgba(255,255,255,0) 34%), radial-gradient(circle at 86% 22%, rgba(139,104,255,0.04) 0, rgba(139,104,255,0) 36%), linear-gradient(180deg, #fdfdff 0%, #fbfbff 46%, #f9f9fd 100%)",
+              background: "#f5f5f7",
               display: "flex",
               flexDirection: "column",
             }}
           >
             <div
-              className="cp-scroll-guard"
+              className="cp-scroll-guard cp-kakao-thread-scroll"
               style={{
                 flex: 1,
                 minHeight: 0,
@@ -2098,6 +2103,7 @@ export function CheckPhoneChatPage({
                   return (
                     <div
                       key={message.id}
+                      className={`cp-kakao-message-row ${outgoing ? "is-outgoing" : "is-incoming"}`}
                       style={{
                         display: "flex",
                         flexDirection: "column",
@@ -2123,25 +2129,26 @@ export function CheckPhoneChatPage({
                           reserveSpace={!outgoing}
                         />
                         <div
+                          className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}`}
                           style={{
                             position: "relative",
                             isolation: "isolate",
                             overflow: "visible",
                             background: "transparent",
                             color: imageStickerOnly
-                              ? "#20243a"
+                              ? "#222222"
                               : stickerOnly
                                 ? outgoing
                                   ? "rgba(62, 67, 95, 0.58)"
                                   : "rgba(62, 67, 95, 0.56)"
                                 : outgoing
-                                  ? "#20243a"
-                                  : "#20243a",
+                                  ? "#ffffff"
+                                  : "#222222",
                             padding: imageStickerOnly ? 0 : "8px 13px",
                             borderRadius: getMergedBubbleRadius(),
                             fontSize: "calc(13px*var(--app-text-scale,1))",
                             lineHeight: 1.55,
-                            border: imageStickerOnly ? "none" : "1px solid rgba(154, 120, 255, 0.16)",
+                            border: imageStickerOnly ? "none" : "1px solid rgba(0, 0, 0, 0.045)",
                             boxSizing: "border-box",
                             boxShadow: imageStickerOnly ? "none" : getSoftBubbleGlow(outgoing),
                             wordBreak: "break-word",
@@ -2185,7 +2192,7 @@ export function CheckPhoneChatPage({
                           }}
                         >
                             {speakerLabel ? (
-                              <span style={{ color: "#7b57e8", fontWeight: 600 }}>
+                              <span style={{ color: "#332d00", fontWeight: 600 }}>
                                 {speakerLabel}
                               </span>
                             ) : null}

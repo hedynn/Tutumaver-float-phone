@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, CreditCard, Plus, RefreshCw, Settings2 } from "lucide-react";
 import { CHARACTERS_UPDATED_EVENT, loadCharacters } from "@/lib/character-storage";
 import {WalletFixedRuleEditor} from "./wallet-fixed-rule-editor";
@@ -26,6 +26,8 @@ const newCreditNumber = () => `**** **** **** ${String(Math.floor(Math.random() 
 export function WalletPanel({ onBack, ownerId, ownerName, readOnly = false, onRefresh, refreshLoading = false }: Props) {
   const [wallet, setWallet] = useState<WalletState>(() => loadWalletState(ownerId));
   const cardStripRef = useRef<HTMLDivElement>(null);
+  const mainScrollRef = useRef<HTMLElement>(null);
+  const pendingFilterScrollTop = useRef<number | null>(null);
   const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
   const [showAll, setShowAll] = useState(false);
   const [activeCard, setActiveCard] = useState<"debit" | "credit">("debit");
@@ -51,6 +53,19 @@ export function WalletPanel({ onBack, ownerId, ownerName, readOnly = false, onRe
   const [busy, setBusy] = useState(false);
   const [suggestion, setSuggestion] = useState<{currency: WalletCurrency; amount: number; explanation: string} | null>(null);
   const [error, setError] = useState("");
+  function changeBillFilter(next: "all" | "income" | "expense") {
+    const scroller = mainScrollRef.current;
+    pendingFilterScrollTop.current = scroller ? scroller.scrollTop : null;
+    setFilter(next);
+    setShowAll(false);
+  }
+  useLayoutEffect(() => {
+    const top = pendingFilterScrollTop.current;
+    if (top === null) return;
+    const scroller = mainScrollRef.current;
+    if (scroller) scroller.scrollTop = top;
+    pendingFilterScrollTop.current = null;
+  }, [filter]);
   useEffect(() => {
     setWallet(settleWalletFixedRules(ownerId)); setActiveCard("debit");
     const sync = () => setWallet(loadWalletState(ownerId));
@@ -117,7 +132,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, readOnly = false, onRe
   }
   const isCredit = activeCard === "credit" && wallet.creditEnabled;
   const card = wallet.cards[0];
-  return <div className="wallet-page-root" style={{ background: "var(--wallet-page, #fbfaf9)", color: "var(--wallet-text, #151515)", height: "100%", position: "relative", display: "flex", flexDirection: "column", fontFamily: "var(--app-font-family, system-ui)", fontSize: scaled(12) }}>
+  return <div className="wallet-page-root" style={{ background: "var(--wallet-page, #fbfaf9)", color: "var(--wallet-text, #151515)", height: "100%", minHeight: 0, position: "relative", display: "flex", flexDirection: "column", fontFamily: "var(--app-font-family, system-ui)", fontSize: scaled(12) }}>
     <style>{`.wallet-page-root .ui-input { font-size: calc(12px * var(--app-text-scale, 1)); padding: 8px 11px; border-radius: 12px; } .wallet-page-root button { font-family: inherit; }`}</style>
     <header style={{ flexShrink: 0, zIndex: 10, display: "flex", justifyContent: "space-between", alignItems: "center", padding: "calc(env(safe-area-inset-top, 0px) + 34px) 22px 10px", background: "var(--wallet-page, #fbfaf9)" }}>
       <button type="button" onClick={onBack} aria-label="返回" style={circle}><ChevronLeft size={19}/></button>
@@ -126,7 +141,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, readOnly = false, onRe
         {!readOnly && <button type="button" onClick={() => setSettingsOpen(true)} aria-label="钱包设置" style={circle}><Settings2 size={18}/></button>}
       </div>
     </header>
-    <main style={{ overflowY: "auto", flex: 1, padding: "14px 22px calc(env(safe-area-inset-bottom, 0px) + 34px)" }}>
+    <main ref={mainScrollRef} style={{ overflowY: "auto", overflowAnchor: "none", overscrollBehaviorY: "contain", minHeight: 0, flex: 1, padding: "14px 22px calc(env(safe-area-inset-bottom, 0px) + 34px)" }}>
       <div style={{ margin: "18px 0 28px" }}><span style={{ color: "var(--wallet-muted, #999)", letterSpacing: 3, fontSize: scaled(10), fontWeight: 700 }}>PAY · WALLET</span><h1 style={{ fontSize: scaled(22), margin: "8px 0 5px" }}>{ownerName || "我的"}资产</h1><div style={{ color: "var(--wallet-secondary, #777)", fontSize: scaled(11) }}>总资产 · {wallet.displayCurrency} · 参考汇率</div><strong style={{ display: "block", fontSize: scaled(34), letterSpacing: -1, lineHeight: 1.25, marginTop: 4 }}>{formatCurrencyAmount(getWalletAssetEstimate(wallet), wallet.displayCurrency)}</strong></div>
       <section><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 13 }}><h2 style={{ fontSize: scaled(18), margin: 0 }}>我的卡片</h2>{!wallet.creditEnabled && !readOnly && <button onClick={() => { update({ creditEnabled: true, creditMaskedNumber: wallet.creditMaskedNumber || newCreditNumber() }); setActiveCard("credit"); requestAnimationFrame(() => cardStripRef.current?.scrollTo({ left: cardStripRef.current.scrollWidth, behavior: "smooth" })); }} type="button" aria-label="开通信用卡" style={{ ...circle, height: 32, width: 32 }}><Plus size={18}/></button>}</div>
         <div ref={cardStripRef} style={{ display: "flex", overflowX: wallet.creditEnabled ? "auto" : "hidden", scrollSnapType: "x mandatory", gap: 12, marginRight: -22, paddingRight: 22 }} onScroll={event => { if (wallet.creditEnabled) setActiveCard(event.currentTarget.scrollLeft > event.currentTarget.clientWidth / 2 ? "credit" : "debit"); }}>
@@ -143,7 +158,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, readOnly = false, onRe
         </div>
         {!readOnly && !isCredit && <div style={{ display: "flex", gap: 10, marginTop: 14 }}>{(["in","out"] as const).map(value => <button key={value} type="button" onClick={() => { setDirection(value); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setError(""); }} style={{ ...button, flex: 1, background: "var(--wallet-surface, white)", color: "var(--wallet-action, #111)", border: "1px solid var(--wallet-border, #eee)" }}>银行卡{value === "in" ? "入账" : "支出"}</button>)}</div>}
       </section>
-      <section style={{ marginTop: 34 }}><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 13 }}><h2 style={{ margin: 0, fontSize: scaled(18), flexShrink: 0 }}>最近账单</h2><div style={{ display: "flex", alignItems: "center", gap: 7 }}><div style={{ display: "flex", gap: 1, background: "var(--wallet-surface, #fff)", border: "1px solid var(--wallet-border, #eee)", borderRadius: 20, padding: 2, whiteSpace: "nowrap" }}>{(["all","expense","income"] as const).map((value,i) => <button type="button" key={value} onClick={() => { setFilter(value); setShowAll(false); }} style={{ background: filter === value ? "#ededed" : "transparent", color: filter === value ? "#333" : "#777", border: 0, borderRadius: 16, padding: "5px 8px", fontSize: scaled(10), fontWeight: filter === value ? 700 : 500 }}>{["全部","支出","收入"][i]}</button>)}</div>{!ownerId && <button type="button" disabled={busy} aria-label="刷新我的生活流水" onClick={refresh} style={{ ...circle, height: 32, width: 32, flexShrink: 0 }}><RefreshCw size={15} className={busy ? "cp-spin" : ""}/></button>}</div></div>
+      <section style={{ marginTop: 34 }}><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 13 }}><h2 style={{ margin: 0, fontSize: scaled(18), flexShrink: 0 }}>最近账单</h2><div style={{ display: "flex", alignItems: "center", gap: 7 }}><div style={{ display: "flex", gap: 1, background: "var(--wallet-surface, #fff)", border: "1px solid var(--wallet-border, #eee)", borderRadius: 20, padding: 2, whiteSpace: "nowrap" }}>{(["all","expense","income"] as const).map((value,i) => <button type="button" key={value} onClick={() => changeBillFilter(value)} style={{ background: filter === value ? "#ededed" : "transparent", color: filter === value ? "#333" : "#777", border: 0, borderRadius: 16, padding: "5px 8px", fontSize: scaled(10), fontWeight: filter === value ? 700 : 500 }}>{["全部","支出","收入"][i]}</button>)}</div>{!ownerId && <button type="button" disabled={busy} aria-label="刷新我的生活流水" onClick={refresh} style={{ ...circle, height: 32, width: 32, flexShrink: 0 }}><RefreshCw size={15} className={busy ? "cp-spin" : ""}/></button>}</div></div>
         <div style={{ background: "var(--wallet-surface, #fff)", border: "1px solid var(--wallet-border, #eee)", borderRadius: 22, overflow: "hidden" }}>{recent.length ? recent.map(tx => { const income = tx.credit ? tx.amount < 0 : tx.amount >= 0; const isFx=tx.kind==="currency_exchange"; const value = formatCurrencyAmount(Math.abs(tx.amount), tx.currency || "CNY"); return <button key={tx.id} type="button" onClick={() => setSelected(tx)} style={{ display: "flex", width: "100%", alignItems: "center", gap: 12, padding: 14, background: "var(--wallet-surface, #fff)", border: 0, borderBottom: "1px solid var(--wallet-border, #f5f5f5)", textAlign: "left" }}><span style={{ background: "var(--wallet-soft, #f6f6f6)", padding: 8, borderRadius: 12 }}>{income ? <ArrowDownLeft size={17}/> : <ArrowUpRight size={17}/>}</span><span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontSize: scaled(11.5) }}>{tx.title}</strong><small style={{ display: "block", color: "var(--wallet-muted, #999)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 3, fontSize: scaled(10.5) }}>{new Date(tx.createdAt).toLocaleString("zh-CN")} · {tx.detail}</small></span><strong style={{ color: isFx ? "#e39823" : income ? "var(--wallet-income, #218b64)" : "var(--wallet-expense, #d45150)", fontSize: scaled(12), whiteSpace: "nowrap" }}>{isFx ? `${value} → ${formatCurrencyAmount(tx.exchangeToAmount||0,tx.exchangeToCurrency||wallet.primaryCurrency)}` : <>{income ? tx.credit ? "-" : "+" : tx.credit ? "+" : "-"}{value}</>}</strong></button>; }) : <div style={{ color: "var(--wallet-muted, #999)", textAlign: "center", padding: 36 }}>暂无流水</div>}</div>
         {!showAll && all.length > 10 && <button type="button" onClick={() => setShowAll(true)} style={{ border: 0, background: "transparent", color: "var(--wallet-secondary, #777)", display: "block", margin: "16px auto" }}>查看更多（剩余 {all.length - 10} 条）</button>}{showAll && all.length > 10 && <button type="button" onClick={() => setShowAll(false)} style={{ border: 0, background: "transparent", color: "var(--wallet-secondary, #777)", display: "block", margin: "16px auto" }}>收起</button>}
       </section>{error && <p role="status" style={{ color: "var(--wallet-expense, #b34a35)", fontSize: 12 }}>{error}</p>}

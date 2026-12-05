@@ -1,0 +1,17 @@
+Tutuma 1.9.4 — Call Visual + Apple Books Reading Patch v12
+
+Call visual updates in v12
+- Voice-call settings now use concise groups aligned with the video-call naming: 高清背景、人物信息卡、通话气泡、输入栏与消息弹窗、通话按钮与弹窗.
+- Added voice-call switches for 隐藏悬浮通话状态 and 隐藏通话提示. They hide the shared DesktopShell floating return pill and voice-call failure/error notices; disabling either switch restores the corresponding elements.
+- Fixed voice playback button background opacity so speechOpacity is applied to the actual speaker-button background.
+- Fixed role-bubble targeting to use the real .call-speech-row[data-role="assistant"] marker. Assistant and user bubbles now use their own independent background, text, border, opacity, and radius settings.
+- Removed the duplicate legacy generic bubble controls from the visible voice settings. Legacy stored fields remain normalized for preset compatibility but are no longer exposed as duplicate controls.
+- Verified that every editable voice background color has a corresponding opacity control, including wallpaper/overlay, cards, both speech bubbles, playback button, input, control buttons, and dialogs.
+
+Reading
+- Reading files are unchanged from v11. The Apple Books v1.4.1 appearance-panel styling and pure-white selection behavior remain as delivered in v11.
+
+Scope
+- Complete merged patch for Tutuma 1.9.4. Apply the included files as a set; do not mix files from earlier patch versions.
+- v12 changes only the call settings component, call appearance logic, voice-call stylesheet, and patch notes. No reading files or general chat layout styles were changed in v12.
+- Static TypeScript syntax and CSS parsing checks plus ZIP integrity checks were run. No full Next.js production build or iOS device test was run.

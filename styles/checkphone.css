@@ -298,7 +298,7 @@
 
 /* Subtle edge glow on left and right */
 .cp-roster-page::before {
-  content: '' !important;
+  content: "" !important;
   position: absolute !important;
   inset: 0 !important;
   box-shadow:
@@ -444,7 +444,7 @@
 /* Corner L-shaped brackets */
 .cp-roster-avatar-hud::before,
 .cp-roster-avatar-hud::after {
-  content: '';
+  content: "";
   position: absolute;
   width: 8px;
   height: 8px;
@@ -965,7 +965,7 @@
 
 .cp-screen-empty::before,
 .cp-screen-loading::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   box-shadow:
@@ -983,7 +983,7 @@
 }
 
 .cp-empty-circle::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: -6px;
   border-radius: 50%;
@@ -1036,7 +1036,7 @@
 }
 
 .cp-loading-line::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
@@ -1201,7 +1201,7 @@
 
 /* Record label paper */
 .cp-w-music-disc::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 50%;
   left: 50%;
@@ -1215,7 +1215,7 @@
 
 /* Inner spindle hole */
 .cp-w-music-disc::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 50%;
   left: 50%;
@@ -1244,7 +1244,7 @@
 }
 
 .cp-w-tone-arm::before {
-  content: '';
+  content: "";
   position: absolute;
   top: -6px;
   left: -5.5px;
@@ -1257,7 +1257,7 @@
 }
 
 .cp-w-tone-arm::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: -6px;
   left: -3px;
@@ -2046,14 +2046,14 @@
   inset: 0;
   z-index: 50;
   border-radius: var(--screen-radius);
-  background: #0d0e12 url('/images/checkphone-korean-snow-bg.png') center/cover no-repeat;
+  background: #0d0e12 url("/images/checkphone-korean-snow-bg.png") center/cover no-repeat;
   color: #e5e7eb;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", "Pretendard", sans-serif;
   overflow: hidden;
 }
 
 .cp-messages-module::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
@@ -2210,7 +2210,7 @@
 }
 
 .cp-message-thread-card::before {
-  content: '❄';
+  content: "❄";
   position: absolute;
   top: 0;
   left: 50%;
@@ -2373,7 +2373,7 @@
 }
 
 .cp-message-detail-pill::after {
-  content: '';
+  content: "";
   display: block;
   width: 1px;
   height: 10px;
@@ -2424,7 +2424,7 @@
 }
 
 .cp-message-bubble::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -2460,7 +2460,7 @@
 }
 
 .cp-message-bubble::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
@@ -2539,19 +2539,7 @@
 }
 
 /* ----------------- BROWSER SUB-APP (Receipt Folded Paper) ----------------- */
-.cp-browser-module {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  position: absolute;
-  inset: 0;
-  z-index: 50;
-  border-radius: var(--screen-radius);
-  background: #fdfdfc;
-  color: #111;
-  overflow: hidden;
-}
+
 
 .cp-browser-aurora-bg {
   display: none;
@@ -2610,7 +2598,7 @@
   position: relative;
 }
 .cp-dymo-tape::before, .cp-dymo-tape::after {
-  content: ''; position: absolute; width: 4px; height: 100%; top: 0; background: #222;
+  content: ""; position: absolute; width: 4px; height: 100%; top: 0; background: #222;
 }
 .cp-dymo-tape::before { left: -4px; border-left: 1px dashed rgba(255,255,255,0.15); }
 .cp-dymo-tape::after { right: -4px; border-right: 1px dashed rgba(255,255,255,0.15); }
@@ -2628,7 +2616,7 @@
 }
 /* The straight dashed line traversing the middle */
 .cp-browser-tabs-folder::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 0;
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 0;
   border-top: 1.5px dashed #b0b0b8; z-index: 0; transform: translateY(-50%);
 }
 .cp-folder-tab {
@@ -2815,14 +2803,14 @@
   inset: 0;
   z-index: 50;
   border-radius: var(--screen-radius);
-  background: #0d0e12 url('/images/checkphone-korean-snow-bg.png') center/cover no-repeat;
+  background: #0d0e12 url("/images/checkphone-korean-snow-bg.png") center/cover no-repeat;
   color: #e5e7eb;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", "Pretendard", sans-serif;
   overflow: hidden;
 }
 
 .cp-phone-module::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
@@ -3148,7 +3136,7 @@
 }
 
 .cp-accordion-wrapper::before {
-  content: '❄';
+  content: "❄";
   position: absolute;
   top: 0;
   left: 50%;
@@ -3209,7 +3197,7 @@
 .cp-phone-call-card::after,
 .cp-phone-contact-card::after,
 .cp-phone-voicemail-card::after {
-  content: '+';
+  content: "+";
   position: absolute;
   bottom: 8px;
   right: 12px;
@@ -3560,7 +3548,7 @@
 }
 
 .cp-phone-tab.is-active::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: -2px;
   left: 50%;
@@ -6012,7 +6000,7 @@
 }
 
 .cp-xhs-header-title.is-active::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: -7px;
   left: 50%;
@@ -9100,7 +9088,7 @@
   100% { transform: translate(4%, -3%) rotate(8deg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media  (prefers-reduced-motion: reduce) {
   .cp-music-module::before { animation: none; }
 }
 
@@ -9263,7 +9251,7 @@
   to { transform: translateX(-50%) translate3d(3px, -7px, 0) scale(1); }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media  (prefers-reduced-motion: reduce) {
   .cp-music-inner-float,
   .cp-music-inner-float span {
     animation: none;
@@ -9480,7 +9468,7 @@
   to { transform: translate(-50%, -50%) rotate(360deg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media  (prefers-reduced-motion: reduce) {
   .cp-music-now-vinyl,
   .cp-music-now-vinyl--detail { animation: none; }
 }
@@ -10989,7 +10977,7 @@
 }
 
 /* ----------------- MOBILE RESPONSIVE ----------------- */
-@media (max-width: 768px) {
+@media  (max-width: 768px) {
   .cp-roster-view {
     padding: 40px 20px;
   }
@@ -11095,7 +11083,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media  (prefers-reduced-motion: reduce) {
   .cp-shopping-cart-toast {
     animation: none;
   }
@@ -14883,7 +14871,7 @@
 }
 
 .cp-takeout-tab.is-active::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: -2px;
   left: 50%;
@@ -14917,16 +14905,14 @@
 }
 
 .cp-takeout-order-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
+  column-gap: 14px;
+  width: 100%;
 }
 
-.cp-takeout-order-shop {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.cp-takeout-order-shop { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
 .cp-takeout-order-icon {
   width: 28px;
@@ -14947,14 +14933,24 @@
 }
 
 .cp-takeout-order-status {
-  font-size: calc(13px*var(--app-text-scale,1));
+  justify-self: end;
+  min-width: max-content;
+  margin: 0;
+  padding-left: 12px;
+  padding-right: 2px;
   color: #666;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .cp-takeout-order-content {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  column-gap: 16px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding-left: 36px;
 }
 
@@ -14969,18 +14965,24 @@
 }
 
 .cp-takeout-order-price {
-  font-size: calc(14px*var(--app-text-scale,1));
-  font-weight: 600;
-  color: #333;
+  justify-self: end;
+  margin-left: auto;
+  padding-left: 12px;
+  padding-right: 2px;
+  text-align: right;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .cp-takeout-order-footer {
-  display: flex;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  padding-left: 36px;
+  column-gap: 16px;
+  width: 100%;
+  min-width: 0;
 }
+
 
 .cp-takeout-order-time {
   font-size: calc(11px*var(--app-text-scale,1));
@@ -14988,9 +14990,21 @@
 }
 
 .cp-takeout-order-actions {
+  justify-self: end;
   display: flex;
-  gap: 8px;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 0 auto;
+  padding-left: 20px;
+  padding-right: 2px;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
+
+.cp-takeout-order-actions .cp-takeout-btn { flex: 0 0 auto; white-space: nowrap; }
 
 .cp-takeout-btn {
   padding: 6px 12px;
@@ -19475,7 +19489,7 @@
 }
 
 .cp-message-thread-meta::before {
-  content: 'TAG //';
+  content: "TAG //";
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: calc(8.5px*var(--app-text-scale,1));
   color: #8d8d8a;
@@ -19495,7 +19509,7 @@
 }
 
 .cp-message-thread-card::after {
-  content: '+';
+  content: "+";
   position: absolute;
   bottom: 8px;
   right: 12px;
@@ -20115,7 +20129,7 @@
 .cp-shopping-settings-scrim[data-closing="true"] .cp-shopping-settings-drawer { animation: cp-shopping-settings-out 210ms ease-in both; }
 @keyframes cp-shopping-settings-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
 @keyframes cp-shopping-settings-undim { from { background: rgba(16, 22, 28, .35); } to { background: rgba(16, 22, 28, 0); } }
-@media (prefers-reduced-motion: reduce) {
+@media  (prefers-reduced-motion: reduce) {
   .cp-shopping-settings-scrim, .cp-shopping-settings-drawer { animation: none; }
 }
 .cp-apps-character{width:100%;display:flex;justify-content:space-between;align-items:center;padding:16px 0;background:none;color:inherit;border:0;border-bottom:1px solid #ffffff15;text-align:left}.cp-apps-character small{opacity:.5}.cp-apps-modes{display:flex;gap:8px;margin:18px 0}.cp-apps-modes button,.cp-apps-grid button,.cp-apps-confirm{color:#ccc;border:1px solid #ffffff24;background:#ffffff05;border-radius:8px;padding:10px 12px;font-size:13px}.cp-apps-modes button[data-active=true],.cp-apps-grid button[data-active=true]{color:#fff;border-color:#ffffff70;background:#ffffff15}.cp-apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 22px}.cp-apps-grid button:disabled{opacity:.3}.cp-apps-confirm{width:100%;background:#ffffff16}.cp-apps-confirm:disabled{opacity:.3}
@@ -20162,3 +20176,1394 @@
 /* LAB 015: full-page continuity. */
 
 [data-phone-appearance="night"] .cp-shopping-module{--shop-bg:#242424;--shop-card:#2c2c2c;--shop-surface:#353535;--shop-border:#424242;--shop-tint:#3a3a3a}
+
+
+/* Check Phone Safari history/bookmarks page.
+   BrowserApp owns the shared bottom toolbar; these rules style only its role-phone content. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* v5 refinements: blend the status-area into the page and keep one reliable scroller. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]),
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-ordinary {
+  background: #f2f2f7 !important;
+  color: #1c1c1e;
+}
+
+
+
+
+
+
+
+
+
+
+
+/* ----------------- CHECKPHONE NOTES: refined iOS Notes reading surface ----------------- */
+.cp-notes-native {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: #1c1c1e;
+  background: #f2f2f7;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+}
+.cp-notes-native-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+}
+.cp-notes-native-toolbar {
+  min-height: 52px;
+  padding: calc(var(--cp-appbar-safe-top, 0px) + 1px) 14px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #f2f2f7;
+}
+.cp-notes-back,
+.cp-notes-toolbar-actions button {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: #d49b18;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cp-notes-back svg { flex: 0 0 auto; }
+.cp-notes-back:active,
+.cp-notes-toolbar-actions button:active { background: rgba(212, 155, 24, .09); }
+.cp-notes-toolbar-actions { display: flex; align-items: center; gap: 8px; }
+.cp-notes-toolbar-actions button { color: #d49b18; }
+.cp-notes-toolbar-actions button svg { width: 21px; height: 21px; stroke-width: 2; }
+.cp-notes-toolbar-actions button:disabled { opacity: .35; }
+.cp-notes-native-heading { padding: 20px 22px 14px; }
+.cp-notes-native-heading h1 {
+  margin: 0;
+  color: #1c1c1e;
+  font-size: calc(32px * var(--app-text-scale, 1));
+  line-height: 1.13;
+  letter-spacing: -.04em;
+  font-weight: 700;
+}
+.cp-notes-native-count { margin-top: 6px; color: #8e8e93; font-size: calc(12px * var(--app-text-scale, 1)); }
+.cp-notes-native-search {
+  height: 36px;
+  margin: 0 16px 17px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 10px;
+  background: #e3e3e8;
+  color: #8e8e93;
+}
+.cp-notes-native-search input {
+  width: 100%; min-width: 0; height: 100%; padding: 0;
+  border: 0; outline: 0; background: transparent; color: #1c1c1e;
+  font: inherit; font-size: calc(15px * var(--app-text-scale, 1));
+}
+.cp-notes-native-search input::placeholder { color: #8e8e93; opacity: 1; }
+.cp-notes-native-list {
+  margin: 0 16px;
+  overflow: hidden;
+  border-radius: 11px;
+  background: #fff;
+}
+.cp-notes-native-row {
+  position: relative;
+  width: 100%; min-height: 82px;
+  padding: 12px 13px 11px 15px;
+  display: flex; align-items: center; gap: 8px;
+  border: 0; border-bottom: 1px solid #e5e5ea;
+  background: #fff; color: #1c1c1e; text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.cp-notes-native-row:last-child { border-bottom: 0; }
+.cp-notes-row-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cp-notes-row-copy > strong {
+  overflow: hidden; color: #1c1c1e; font-size: calc(16px * var(--app-text-scale, 1));
+  line-height: 1.25; font-weight: 650; white-space: nowrap; text-overflow: ellipsis;
+}
+.cp-notes-row-preview {
+  display: -webkit-box; overflow: hidden; color: #8e8e93;
+  font-size: calc(13px * var(--app-text-scale, 1)); line-height: 1.35;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.cp-notes-row-meta { overflow: hidden; color: #aeaeb2; font-size: calc(11px * var(--app-text-scale, 1)); white-space: nowrap; text-overflow: ellipsis; }
+.cp-notes-row-pin { flex: 0 0 auto; color: #d49b18; }
+.cp-notes-row-chevron { flex: 0 0 auto; color: #c7c7cc; transform: rotate(180deg); }
+.cp-notes-native-loading { padding: 2px 18px 12px; color: #8e8e93; text-align: center; font-size: calc(12px * var(--app-text-scale, 1)); }
+.cp-notes-native-empty { min-height: 130px; padding: 34px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: #8e8e93; text-align: center; font-size: calc(13px * var(--app-text-scale, 1)); }
+.cp-notes-native-empty strong { color: #636366; font-size: calc(15px * var(--app-text-scale, 1)); font-weight: 600; }
+.cp-notes-native-error { margin: 14px 16px 0; }
+.cp-notes-native[data-view="detail"],
+.cp-notes-native[data-view="detail"] .cp-notes-native-scroll,
+.cp-notes-native[data-view="detail"] .cp-notes-native-toolbar { background: #fff; }
+.cp-notes-native-detail { padding: 13px 22px 48px; background: #fff; }
+.cp-notes-detail-date {
+  margin: 0 0 13px;
+  color: #8e8e93;
+  text-align: center;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  line-height: 1.35;
+  font-weight: 400;
+}
+.cp-notes-native-detail h1 {
+  margin: 0 0 12px; color: #1c1c1e;
+  font-size: calc(28px * var(--app-text-scale, 1)); line-height: 1.2;
+  letter-spacing: -.03em; font-weight: 700; overflow-wrap: anywhere;
+}
+.cp-notes-detail-body {
+  color: #1c1c1e;
+  font-size: calc(17px * var(--app-text-scale, 1));
+  line-height: 1.48;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cp-notes-detail-image-note {
+  margin-top: 21px;
+  padding: 0 1px;
+  color: #8e8e93;
+  font-size: calc(14px * var(--app-text-scale, 1));
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cp-notes-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 17px; }
+.cp-notes-detail-pinned,
+.cp-notes-detail-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 25px;
+  color: #9a741a;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  line-height: 1.3;
+}
+.cp-notes-detail-tag { color: #8e8e93; }
+@media  (prefers-reduced-motion: reduce) { .cp-notes-native * { scroll-behavior: auto !important; } }
+
+
+/* Safari reading flow: searchable index, timestamp footer, and a separate article view. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* The note's modified time belongs after its contents, like a quiet footer. */
+.cp-notes-detail-date {
+  margin: 25px 0 0;
+  color: #aeaeb2;
+  text-align: right;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  line-height: 1.4;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Focused corrections from the latest device review. */
+.cp-notes-detail-date {
+  margin: -3px 0 22px;
+  color: #aeaeb2;
+  text-align: left;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  line-height: 1.4;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Check Phone Safari: visual baseline follows the original Tutuma-checkphone-safari.zip.
+   Only the role-phone ordinary page is targeted; the shared BrowserApp site remains untouched. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module {
+  display:flex; flex-direction:column; width:100%; height:100%; min-height:0; overflow:hidden;
+  background:#f2f2f7; color:#1c1c1e;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-content {
+  flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+  padding:24px 16px 28px; background:#f2f2f7;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-heading {
+  display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin:0 2px 20px;
+  padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-heading::before,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-heading::after { content:none!important; display:none!important; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-heading h1 {
+  margin:0; color:#1c1c1e; font-size:32px; line-height:1.12; font-weight:750; letter-spacing:-1px;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-heading-actions { display:flex; align-items:center; gap:8px; padding-bottom:2px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-icon-button {
+  display:grid; place-items:center; width:34px; height:34px; padding:0; border:0; border-radius:50%; background:#e5e5ea; color:#3478f6;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-icon-button:disabled { opacity:.38; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-clear { color:#8e8e93; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-segmented {
+  display:grid; grid-template-columns:1fr 1fr; gap:3px; padding:3px; margin:0 0 18px; border-radius:10px; background:#e3e3e8;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-segmented button {
+  display:flex; align-items:center; justify-content:center; gap:7px; min-height:34px; padding:6px 10px;
+  border:0; border-radius:8px; background:transparent; color:#636366;
+  font:500 13px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-segmented button.active { background:#fff; color:#1c1c1e; box-shadow:0 1px 3px #00000018; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-search {
+  display:flex; align-items:center; gap:8px; min-height:38px; margin:0 0 16px; padding:0 11px;
+  border:0; border-radius:10px; background:#e5e5ea; color:#8e8e93;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-search input {
+  flex:1; width:100%; min-width:0; padding:8px 0; border:0; outline:0; background:transparent; color:#1c1c1e;
+  font:400 14px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-search input::placeholder { color:#8e8e93; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-search button { display:grid; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:50%; background:#c7c7cc; color:#fff; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-loading,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-state { display:flex; align-items:center; justify-content:center; gap:8px; padding:18px 8px; color:#8e8e93; font-size:13px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-list-caption { margin:0 4px 9px; color:#8e8e93; font-size:12px; line-height:1.3; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row { display:block; overflow:hidden; margin:0; border:0; border-bottom:1px solid #e5e5ea; background:#fff; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row:first-of-type { border-radius:13px 13px 0 0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row:last-of-type { border-bottom:0; border-radius:0 0 13px 13px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row:only-of-type { border-radius:13px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-main {
+  display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:start; gap:11px; width:100%; min-width:0;
+  padding:14px 13px; border:0; background:#fff; color:#1c1c1e; text-align:left; cursor:pointer;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-favicon { display:grid; place-items:center; width:32px; height:32px; margin-top:1px; border-radius:9px; background:#f0f0f5; color:#7b8798; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-bookmark-favicon { color:#3478f6; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-copy { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; text-align:left; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-title { display:block; width:100%; color:#1c1c1e; font-size:15px; line-height:1.35; font-weight:600; overflow-wrap:anywhere; text-align:left; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-url { display:block; max-width:100%; overflow:hidden; color:#8e8e93; font-size:11px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet { display:none!important; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-time { display:block; margin-top:5px; color:#8e8e93; font-family:inherit; font-size:10px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-meta { display:flex; align-items:center; align-self:center; color:#c7c7cc; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-details { display:flex; flex-direction:column; gap:12px; padding:0 15px 15px 58px; background:#fff; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-details p { display:flex; flex-direction:column; gap:4px; margin:0; color:#3a3a3c; font-size:12px; line-height:1.6; text-align:left; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-details b { color:#8e8e93; font-size:10px; font-weight:600; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-empty { display:flex; flex-direction:column; align-items:center; gap:9px; padding:48px 18px; color:#8e8e93; text-align:center; font-size:13px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-empty strong { color:#3a3a3c; font-size:16px; font-weight:600; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-empty-list { padding:22px 14px; border-radius:12px; background:#fff; color:#8e8e93; text-align:center; font-size:13px; }
+
+/* Website view: no sticky faux toolbar or white overlay; content begins naturally below the browser chrome. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content { background:#fff!important; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content { padding:0 0 28px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page { min-height:100%; padding:6px 22px 42px; background:#fff; color:#1c1c1e; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-heading { margin:0 0 22px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 { margin:0; color:#1c1c1e; font-size:22px; line-height:1.34; letter-spacing:-.025em; font-weight:700; overflow-wrap:anywhere; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body { margin:0; color:#262629; font-size:15px; line-height:1.72; letter-spacing:0; font-weight:400; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body p { margin:0 0 1.05em; text-align:justify; text-justify:inter-ideograph; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body p:last-child { margin-bottom:0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-notes { display:grid; gap:10px; margin:30px 0 0; padding-top:15px; border-top:1px solid #e8e8ed; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note { margin:0; padding:0; border:0; background:transparent; color:#77777f; font-size:12px; line-height:1.7; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-thought { border:0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-label { display:inline; margin:0 7px 0 0; color:#92929a; font-size:11px; line-height:inherit; font-weight:500; letter-spacing:0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note p { display:inline; margin:0; color:#77777f; font-size:12px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
+/* Keep the Safari back control icon-only; its action is routed to history while an article is open. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-bottom .hb-tools > button small { display:none; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-bottom .hb-tools > button:first-child { width:28px; justify-content:flex-start; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual-original,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual-translation { white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
+
+
+/* Adaptive simulated website themes. Classification is conservative; unknown pages stay neutral. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page {
+  --site-accent:#315b80; --site-tint:#edf3f8; --site-ink:#203246;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] { --site-accent:#ad6944; --site-tint:#fff5ec; --site-ink:#493225; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] { --site-accent:#4c4c54; --site-tint:#f2f2f5; --site-ink:#29292f; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] { --site-accent:#6557a5; --site-tint:#f4f1fb; --site-ink:#302b49; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] { --site-accent:#347c78; --site-tint:#edf7f5; --site-ink:#234542; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] { --site-accent:#77777f; --site-tint:#f5f5f7; --site-ink:#29292d; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner {
+  position:relative; display:flex; align-items:center; gap:12px; min-height:76px; margin:0 -22px 23px; padding:0 22px; overflow:hidden;
+  background:var(--site-tint); color:var(--site-accent);
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner span { position:relative; z-index:1; font-size:10px; line-height:1; font-weight:700; letter-spacing:1.8px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner i {
+  position:absolute; right:-18px; top:-42px; width:150px; height:150px; border:1px solid color-mix(in srgb,var(--site-accent) 24%,transparent); border-radius:50%;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner i::after { content:""; position:absolute; inset:17px; border:1px solid color-mix(in srgb,var(--site-accent) 18%,transparent); border-radius:50%; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner { min-height:38px; margin-bottom:20px; background:transparent; border-bottom:1px solid #ededf0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner i { display:none; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner span { color:#99999f; letter-spacing:1.3px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-article-heading h1,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] .cp-safari-article-heading h1,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-article-heading h1,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-article-heading h1,
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] .cp-safari-article-heading h1 { color:var(--site-ink); }
+/* Extra context is editorial metadata, not a set of boxed widgets. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-notes { display:grid; gap:15px; margin:34px 0 0; padding:16px 0 0; border-top:1px solid #ececf0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note { display:block; margin:0; padding:0; border:0!important; background:transparent!important; color:#626269; font-size:13px; line-height:1.65; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-label { display:block; margin:0 0 4px; color:#a0a0a7; font-size:10px; line-height:1.3; font-weight:600; letter-spacing:.08em; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note p { display:block; margin:0; color:#626269; font-size:13px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
+
+
+/* Refined article mastheads: stronger editorial hierarchy without inventing page content. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page { padding-top:0; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner { min-height:58px; margin-bottom:20px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-heading { margin:0 0 24px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-kicker {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 11px; color:var(--site-accent);
+  font-size:9px; line-height:1.35; font-weight:700; letter-spacing:.13em; text-transform:uppercase;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-kicker span:last-child {
+  min-width:0; overflow:hidden; color:#a0a0a7; font-size:9px; font-weight:500; letter-spacing:.025em; text-overflow:ellipsis; white-space:nowrap;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 { font-size:24px; line-height:1.38; letter-spacing:-.035em; }
+
+/* Editorial: quiet masthead and a strong typographic title. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-site-banner {
+  min-height:48px; background:#fff; border-bottom:1px solid #e7e7eb; color:#8e929a;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-site-banner i { display:none; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-article-kicker { color:#8e929a; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] h1 { color:#202126; font-size:25px; }
+
+/* Community/video: the pale masthead becomes a recognizable platform-like header. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner {
+  min-height:82px; margin-bottom:24px; background:#f0f0f3; color:#4e4e57;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner i {
+  right:4px; top:-47px; width:178px; height:178px; border-width:1.5px;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner i::after { inset:18px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-article-kicker { color:#55555e; }
+
+/* Commerce: warm paper tone with a restrained top rule rather than a generic card. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] .cp-safari-site-banner {
+  min-height:52px; background:#fbf4ed; border-bottom:1px solid #f0e5dc;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] .cp-safari-site-banner i { right:12px; top:-72px; width:150px; height:150px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] h1 { color:#493225; }
+
+/* Technology: compact documentation-style masthead and a precise accent edge. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-site-banner {
+  min-height:54px; background:#f4f1fb; border-left:3px solid #7668b3;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-site-banner i { right:18px; top:-83px; width:145px; height:145px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-article-kicker { letter-spacing:.09em; }
+
+/* Travel: airy destination-style header with a softer green field. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] .cp-safari-site-banner {
+  min-height:88px; background:#edf6f3; color:#347c78;
+}
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] .cp-safari-site-banner i { right:-4px; top:-57px; width:176px; height:176px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] h1 { color:#234542; }
+
+/* Neutral remains deliberately plain when the classifier has little evidence. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner { min-height:42px; margin-bottom:18px; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-article-kicker { color:#92929a; }
+
+/* ---------------- CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
+/* Assets: raise only the check-phone WalletPanel controls and remove their button plates. */
+.cp-checkphone-assets-wallet .wallet-page-root > header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
+  padding-bottom: 0 !important;
+}
+.cp-checkphone-assets-wallet .wallet-page-root > header > button,
+.cp-checkphone-assets-wallet .wallet-page-root > header > div > button {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.cp-checkphone-assets-wallet .wallet-page-root > header > button:active,
+.cp-checkphone-assets-wallet .wallet-page-root > header > div > button:active {
+  background: transparent !important;
+  opacity: .55;
+}
+
+/* Phone: native iOS Phone visual language, retaining the existing three working tabs. */
+.cp-phone-module {
+  background: #f2f2f7 !important;
+  color: #111 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif !important;
+}
+.cp-phone-module::before { display: none !important; }
+.cp-phone-cyber-header {
+  background: rgba(242, 242, 247, .96) !important;
+  border-bottom: 1px solid #dedee3 !important;
+  box-shadow: none !important;
+  backdrop-filter: saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+}
+.cp-phone-cyber-header--compact {
+  min-height: 44px;
+  padding: calc(var(--cp-appbar-safe-top, 48px) + 1px) 16px 7px !important;
+  display: grid !important;
+  grid-template-columns: 42px minmax(0, 1fr) 76px;
+  gap: 8px;
+}
+.cp-phone-cyber-header .cp-cyber-header-left { justify-content: flex-start; }
+.cp-phone-cyber-header .cp-cyber-title-stack { min-width: 0; align-items: center; text-align: center; gap: 1px; }
+.cp-phone-cyber-header .cp-cyber-title-row { justify-content: center; }
+.cp-phone-cyber-header .cp-cyber-blink,
+.cp-phone-cyber-header .cp-cyber-status-bar { display: none !important; }
+.cp-phone-cyber-header .cp-cyber-title {
+  color: #171719 !important;
+  font-size: calc(17px * var(--app-text-scale, 1)) !important;
+  font-weight: 650 !important;
+  letter-spacing: -.25px !important;
+  text-shadow: none !important;
+}
+.cp-phone-cyber-header .cp-cyber-subtitle {
+  color: #8a8a90 !important;
+  font-size: calc(10px * var(--app-text-scale, 1)) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+.cp-phone-cyber-header .cp-cyber-header-right { justify-content: flex-end; }
+.cp-phone-cyber-header .cp-cyber-actions { display: flex; align-items: center; gap: 12px; }
+.cp-phone-cyber-header .cp-cyber-btn {
+  width: 30px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #007aff !important;
+  box-shadow: none !important;
+}
+.cp-phone-cyber-header .cp-cyber-btn:active { background: rgba(0,122,255,.1) !important; }
+.cp-phone-body { min-height: 0; flex: 1; background: #f2f2f7 !important; }
+.cp-phone-scroll {
+  padding: 10px 16px calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  gap: 12px !important;
+}
+.cp-phone-scroll .cp-app-searchbar {
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #e3e3e8 !important;
+  color: #8e8e93 !important;
+  box-shadow: none !important;
+  justify-content: flex-start !important;
+}
+.cp-phone-scroll .cp-app-searchbar-input {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  color: #1c1c1e !important;
+  font-size: calc(13px * var(--app-text-scale, 1)) !important;
+}
+.cp-phone-scroll .cp-app-searchbar-input::placeholder { color: #8e8e93 !important; }
+.cp-phone-list { gap: 0 !important; overflow: hidden; border-radius: 12px; background: #fff; }
+.cp-phone-list .cp-accordion-wrapper {
+  border: 0 !important;
+  border-bottom: 1px solid #e7e7eb !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+.cp-phone-list .cp-accordion-wrapper:last-child { border-bottom: 0 !important; }
+.cp-phone-list .cp-accordion-wrapper::before { display: none !important; }
+.cp-phone-list .cp-phone-call-card,
+.cp-phone-list .cp-phone-contact-card {
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 12px !important;
+  grid-template-columns: 42px minmax(0, 1fr) !important;
+  gap: 11px !important;
+  background: #fff !important;
+  transform: none !important;
+}
+.cp-phone-list .cp-phone-call-card::after,
+.cp-phone-list .cp-phone-contact-card::after,
+.cp-phone-list .cp-phone-voicemail-card::after { display: none !important; }
+.cp-phone-avatar {
+  width: 40px !important;
+  height: 40px !important;
+  display: grid !important;
+  place-items: center !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: #d9d9de !important;
+  color: #fff !important;
+  font-size: calc(16px * var(--app-text-scale, 1)) !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+.cp-phone-call-meta,
+.cp-phone-contact-meta { min-width: 0; }
+.cp-phone-call-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cp-phone-call-top strong { color: #111 !important; font-size: calc(14px * var(--app-text-scale, 1)) !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+.cp-phone-call-top time { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; white-space: nowrap; }
+.cp-phone-call-mid { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
+.cp-phone-call-mid span,
+.cp-phone-contact-tags span,
+.cp-phone-contact-tags em,
+.cp-phone-call-mid em { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; font-style: normal; }
+.cp-phone-call-mid.is-missed span,
+.cp-phone-call-mid.is-missed .cp-call-flow-icon { color: #ff3b30 !important; }
+.cp-call-flow-icon { color: #34a853 !important; }
+.cp-phone-call-card p,
+.cp-phone-contact-card p,
+.cp-phone-voicemail-card p {
+  margin: 4px 0 0 !important;
+  color: #8e8e93 !important;
+  font-size: calc(11px * var(--app-text-scale, 1)) !important;
+  line-height: 1.35 !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cp-phone-list .cp-accordion-wrapper.is-expanded { background: #fff !important; }
+.cp-phone-list .cp-accordion-wrapper.is-expanded .cp-accordion-inner { border-top: 1px solid #e7e7eb !important; padding: 12px 14px !important; }
+.cp-phone-memo,
+.cp-phone-memo--thought,
+.cp-phone-memo--contact {
+  padding: 10px 12px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #f2f2f7 !important;
+}
+.cp-phone-memo .cp-memo-tape { display: none !important; }
+.cp-phone-memo .cp-memo-title { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; letter-spacing: 0 !important; }
+.cp-phone-memo .cp-memo-body { color: #222 !important; font-size: calc(12px * var(--app-text-scale, 1)) !important; line-height: 1.55 !important; }
+.cp-phone-tabbar {
+  position: relative !important;
+  display: flex !important;
+  justify-content: space-around !important;
+  gap: 0 !important;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  background: rgba(249, 249, 249, .96) !important;
+  border-top: 1px solid #d8d8dd !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+}
+.cp-phone-tab {
+  min-width: 0 !important;
+  min-height: 42px !important;
+  flex: 1 1 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 3px !important;
+  color: #8e8e93 !important;
+  font-size: calc(9px * var(--app-text-scale, 1)) !important;
+  background: transparent !important;
+}
+.cp-phone-tab svg { width: 19px; height: 19px; }
+.cp-phone-tab.is-active { color: #007aff !important; }
+.cp-phone-tab.is-active::after { display: none !important; }
+
+/* Messages: iOS Messages conversation list and iMessage bubble treatment. */
+.cp-messages-module {
+  background: #fff !important;
+  color: #111 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif !important;
+}
+.cp-messages-module::before { display: none !important; }
+.cp-messages-module .cp-phone-cyber-header {
+  background: rgba(249, 249, 249, .96) !important;
+  border-bottom: 1px solid #e5e5ea !important;
+  box-shadow: none !important;
+  backdrop-filter: saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+}
+.cp-messages-module .cp-phone-cyber-header--compact {
+  min-height: 44px;
+  padding: calc(var(--cp-appbar-safe-top, 48px) + 1px) 14px 7px !important;
+  display: grid !important;
+  grid-template-columns: 42px minmax(0, 1fr) 76px;
+  gap: 8px;
+}
+.cp-messages-module .cp-cyber-title-stack { min-width: 0; align-items: center; text-align: center; gap: 1px; }
+.cp-messages-module .cp-cyber-title-row { justify-content: center; }
+.cp-messages-module .cp-cyber-blink,
+.cp-messages-module .cp-cyber-status-bar { display: none !important; }
+.cp-messages-module .cp-cyber-title {
+  color: #111 !important;
+  font-size: calc(17px * var(--app-text-scale, 1)) !important;
+  font-weight: 650 !important;
+  letter-spacing: -.2px !important;
+  text-shadow: none !important;
+}
+.cp-messages-module .cp-cyber-subtitle { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; letter-spacing: 0 !important; text-transform: none !important; }
+.cp-messages-module .cp-cyber-btn {
+  width: 30px !important;
+  height: 32px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #007aff !important;
+  box-shadow: none !important;
+}
+.cp-messages-module .cp-cyber-btn:active { background: rgba(0,122,255,.1) !important; }
+.cp-messages-body { padding: 10px 0 28px !important; background: #fff !important; }
+.cp-messages-body > .cp-app-searchbar {
+  margin: 0 16px 10px !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: #f1f1f5 !important;
+  color: #8e8e93 !important;
+  box-shadow: none !important;
+  justify-content: flex-start !important;
+}
+.cp-messages-body > .cp-app-searchbar .cp-app-searchbar-input {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  color: #111 !important;
+  font-size: calc(13px * var(--app-text-scale, 1)) !important;
+}
+.cp-messages-body > .cp-app-searchbar .cp-app-searchbar-input::placeholder { color: #8e8e93 !important; }
+.cp-messages-thread-list { gap: 0 !important; padding: 0 0 20px !important; background: #fff !important; }
+.cp-message-thread-card {
+  position: relative !important;
+  width: 100%;
+  min-height: 76px;
+  display: grid !important;
+  grid-template-columns: 46px minmax(0, 1fr) 12px !important;
+  align-items: center !important;
+  gap: 11px !important;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #e7e7eb !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  text-align: left !important;
+}
+.cp-message-thread-avatar {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #d8d8de;
+  color: #fff;
+  font-size: calc(16px * var(--app-text-scale, 1));
+  font-weight: 500;
+}
+.cp-message-thread-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cp-message-thread-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cp-message-thread-sender { color: #111 !important; font-size: calc(14px * var(--app-text-scale, 1)) !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+.cp-message-thread-time { color: #8e8e93 !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; white-space: nowrap; }
+.cp-message-thread-meta { display: flex; align-items: center; gap: 6px; }
+.cp-message-thread-meta::before { display: none !important; }
+.cp-message-thread-kind,
+.cp-message-thread-muted { display: none !important; }
+.cp-message-thread-unread { color: #007aff !important; font-size: calc(9px * var(--app-text-scale, 1)) !important; }
+.cp-message-thread-preview { margin: 0 !important; color: #8e8e93 !important; font-size: calc(11px * var(--app-text-scale, 1)) !important; line-height: 1.35 !important; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.cp-message-thread-arrow { display: block !important; color: #c7c7cc !important; width: 13px; height: 13px; }
+.cp-message-thread-card::after { display: none !important; }
+.cp-message-detail-view { gap: 12px !important; padding: 10px 14px calc(28px + env(safe-area-inset-bottom, 0px)) !important; background: #fff !important; }
+.cp-message-detail-threadhead {
+  width: auto !important;
+  max-width: 100%;
+  margin: 0 auto 10px !important;
+  padding: 4px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.cp-message-detail-pill { display: none !important; }
+.cp-message-detail-stamp { color: #8e8e93 !important; font-family: inherit !important; font-size: calc(10px * var(--app-text-scale, 1)) !important; letter-spacing: 0 !important; }
+.cp-message-bubbles { gap: 12px !important; }
+.cp-message-bubble-row { gap: 3px !important; }
+.cp-message-bubble {
+  max-width: 82% !important;
+  padding: 8px 12px !important;
+  border-radius: 18px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.cp-message-bubble--incoming {
+  background: #e9e9eb !important;
+  border: 0 !important;
+  color: #111 !important;
+  border-bottom-left-radius: 5px !important;
+}
+.cp-message-bubble--outgoing {
+  background: #007aff !important;
+  border: 0 !important;
+  color: #fff !important;
+  border-bottom-right-radius: 5px !important;
+}
+.cp-message-bubble--incoming p { color: #111 !important; }
+.cp-message-bubble--outgoing p { color: #fff !important; }
+.cp-message-bubble .cp-bilingual--messages .cp-bilingual-translation { font-size: .9em !important; }
+.cp-message-time { color: #8e8e93 !important; font-size: calc(9px * var(--app-text-scale, 1)) !important; }
+.cp-messages-module .cp-empty-copy { color: #111 !important; }
+.cp-messages-module .cp-empty-copy span { color: #8e8e93 !important; }
+
+/* Shopping: keep the add control pinned to the card's right edge. */
+.cp-shopping-module .cp-shopping-scroll > section > div[style*="grid-template-columns"] > button > div:last-child {
+  width: 100% !important;
+  justify-content: flex-end !important;
+}
+.cp-shopping-module .cp-shopping-scroll > section > div[style*="grid-template-columns"] > button > div:last-child > div {
+  flex: 0 0 24px !important;
+  margin-left: auto !important;
+}
+/* ---------------- END CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
+.cp-phone-cyber-header .cp-cyber-btn--danger,
+.cp-messages-module .cp-cyber-btn--danger { color: #ff3b30 !important; }
+
+/* Final iOS refinements: scoped to CheckPhone apps only. */
+.cp-checkphone-assets-wallet .wallet-page-root > header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 22px) !important;
+  padding-bottom: 8px !important;
+  background: transparent !important;
+}
+.cp-checkphone-assets-wallet .wallet-page-root > main {
+  padding-top: 24px !important;
+  scroll-behavior: auto;
+  overflow-anchor: none;
+}
+
+/* Messages: native-like blue iMessage outgoing bubbles. */
+.cp-messages-module .cp-message-bubble--outgoing {
+  background: #0a84ff !important;
+  color: #fff !important;
+  border: 0 !important;
+  border-bottom-right-radius: 5px !important;
+}
+.cp-messages-module .cp-message-bubble--outgoing p,
+.cp-messages-module .cp-message-bubble--outgoing * { color: #fff !important; }
+
+/* Phone: remove the glass-card treatment around the Recents list and make
+   expanded summaries read as part of the selected row. */
+.cp-phone-module {
+  background: #f2f2f7 !important;
+  color: #111 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif !important;
+}
+.cp-phone-module::before { display: none !important; }
+.cp-phone-module .cp-phone-cyber-header {
+  background: rgba(249,249,249,.96) !important;
+  border-bottom: 1px solid #e5e5ea !important;
+  box-shadow: none !important;
+  backdrop-filter: saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(18px) !important;
+}
+.cp-phone-module .cp-phone-cyber-header--compact {
+  display: grid !important;
+  grid-template-columns: 44px minmax(0,1fr) 76px !important;
+  gap: 8px !important;
+  padding: calc(var(--cp-appbar-safe-top, 48px) + 2px) 14px 8px !important;
+}
+.cp-phone-module .cp-cyber-title-stack { min-width:0 !important; text-align:center !important; align-items:center !important; }
+.cp-phone-module .cp-cyber-title { color:#111 !important; font: 650 calc(17px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:-.2px !important; text-shadow:none !important; }
+.cp-phone-module .cp-cyber-subtitle { color:#8e8e93 !important; font: 400 calc(10px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+.cp-phone-module .cp-cyber-blink,
+.cp-phone-module .cp-cyber-status-bar { display:none !important; }
+.cp-phone-module .cp-cyber-btn { color:#007aff !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+.cp-phone-module .cp-phone-scroll { background:#f2f2f7 !important; padding:12px 0 calc(80px + env(safe-area-inset-bottom,0px)) !important; }
+.cp-phone-module .cp-phone-list,
+.cp-phone-module .cp-phone-detail-list { gap:0 !important; padding:0 16px !important; }
+.cp-phone-module .cp-phone-list { overflow:visible !important; border-radius:0 !important; background:transparent !important; }
+.cp-phone-module .cp-accordion-wrapper {
+  border:0 !important;
+  border-bottom:1px solid #e5e5ea !important;
+  border-radius:0 !important;
+  background:#fff !important;
+  box-shadow:none !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+  animation:none !important;
+}
+.cp-phone-module .cp-accordion-wrapper:first-child,
+.cp-phone-module .cp-accordion-wrapper:last-child { border-radius:0 !important; }
+.cp-phone-module .cp-accordion-wrapper:last-child { border-bottom:0 !important; }
+.cp-phone-module .cp-accordion-wrapper::before,
+.cp-phone-module .cp-accordion-wrapper::after { display:none !important; }
+.cp-phone-module .cp-phone-call-card,
+.cp-phone-module .cp-phone-contact-card,
+.cp-phone-module .cp-phone-voicemail-card {
+  background:#fff !important;
+  color:#111 !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+.cp-phone-module .cp-phone-call-meta strong,
+.cp-phone-module .cp-phone-contact-meta strong,
+.cp-phone-module .cp-phone-call-top strong { color:#111 !important; }
+.cp-phone-module .cp-phone-call-meta p,
+.cp-phone-module .cp-phone-contact-meta p { color:#8e8e93 !important; }
+.cp-phone-module .cp-cyber-deco { display:none !important; }
+.cp-phone-module .cp-accordion-content { background:#f2f2f7 !important; }
+.cp-phone-module .cp-accordion-inner { padding:10px 14px 14px !important; gap:5px !important; }
+.cp-phone-module .cp-phone-memo,
+.cp-phone-module .cp-phone-memo--thought,
+.cp-phone-module .cp-phone-memo--contact {
+  margin:0 !important;
+  padding:4px 0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  transform:none !important;
+}
+.cp-phone-module .cp-memo-tape { display:none !important; }
+.cp-phone-module .cp-memo-title { color:#8e8e93 !important; font:600 10px -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:.02em !important; }
+.cp-phone-module .cp-memo-body { color:#222 !important; font:400 13px/1.55 -apple-system,BlinkMacSystemFont,sans-serif !important; }
+.cp-phone-module .cp-phone-searchbar,
+.cp-phone-module .cp-app-searchbar { width:auto !important; min-height:36px !important; margin:0 16px 12px !important; border-radius:10px !important; background:#e5e5ea !important; }
+
+/* Chat app: mirror the real Chat room's compact iOS header. */
+.cp-chat-module .cp-chat-ios-header {
+  min-height:54px !important;
+  box-sizing:border-box !important;
+  padding:calc(var(--cp-appbar-safe-top, 0px) + 2px) 14px 9px !important;
+  gap:10px !important;
+  background:rgba(255,255,255,.94) !important;
+  border-bottom:1px solid rgba(60,60,67,.12) !important;
+  box-shadow:none !important;
+  backdrop-filter:saturate(180%) blur(18px) !important;
+  -webkit-backdrop-filter:saturate(180%) blur(18px) !important;
+}
+.cp-chat-module .cp-chat-ios-header button {
+  width:38px !important;
+  height:38px !important;
+  min-width:38px !important;
+  flex:0 0 38px !important;
+  border:0 !important;
+  border-radius:50% !important;
+  background:#f2f2f7 !important;
+  color:#007aff !important;
+  box-shadow:none !important;
+}
+.cp-chat-module .cp-chat-ios-header strong { color:#1c1c1e !important; font-size:calc(16px * var(--app-text-scale,1)) !important; font-weight:650 !important; letter-spacing:-.2px !important; }
+.cp-chat-module .cp-chat-ios-header > div { min-width:0 !important; }
+
+
+/* Browser history: summary sits between the URL and the timestamp. */
+.cp-browser-item-info { gap: 5px !important; }
+.cp-browser-item-snippet {
+  display: -webkit-box !important;
+  max-height: calc(2 * 1.45em);
+  overflow: hidden !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  text-overflow: ellipsis;
+  line-height: 1.45 !important;
+  margin-top: 0 !important;
+}
+.cp-browser-item-snippet .cp-bilingual,
+.cp-browser-item-snippet .cp-bilingual-original,
+.cp-browser-item-snippet .cp-bilingual-translation {
+  display: inline !important;
+  white-space: normal !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.cp-browser-item-date { align-self: flex-start; margin-top: 1px; }
+
+/* Check Phone unlock: remove the blue focus ring from the password field. */
+.cp-access-overlay input[type="password"] {
+  outline: none !important;
+  box-shadow: none !important;
+  -webkit-appearance: none;
+  appearance: none;
+  accent-color: #a6a6a6;
+  border-color: #3a3a3c !important;
+}
+.cp-access-overlay input[type="password"]:focus,
+.cp-access-overlay input[type="password"]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: #5a5a5e !important;
+}
+
+/* Phone search: use the full available row width. */
+.cp-phone-module .cp-phone-scroll > .cp-app-searchbar {
+  display: flex !important;
+  width: calc(100% - 32px) !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  margin: 0 16px 12px !important;
+}
+
+/* iOS Notes: yellow is the accent, while the paper stays pure white. */
+.cp-notes-native { background: #f2f2f7 !important; color: #1c1c1e !important; font-family: -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif !important; }
+.cp-notes-native-toolbar { background: #f2f2f7 !important; }
+.cp-notes-native-heading h1 { color: #1c1c1e !important; }
+.cp-notes-back, .cp-notes-toolbar-actions button { color: #d6a21d !important; }
+.cp-notes-toolbar-actions button:active { background: rgba(255,204,0,.14) !important; }
+.cp-notes-native-list { background: #fff !important; }
+.cp-notes-native-row { background: #fff !important; }
+.cp-notes-row-pin, .cp-notes-detail-pinned { color: #d6a21d !important; }
+.cp-notes-row-meta { display:flex; align-items:center; gap:8px; }
+.cp-notes-row-time { color:#aeaeb2 !important; }
+.cp-notes-row-tag { color:#d6a21d !important; }
+.cp-notes-detail-tag { color: #9a741a !important; background: rgba(255,204,0,.16); border-radius: 5px; padding: 3px 7px; }
+.cp-notes-detail-actions { display:flex; align-items:center; gap:18px; color:#d6a21d; }
+.cp-notes-detail-actions span { width:36px; height:36px; display:grid; place-items:center; }
+.cp-notes-detail-actions svg { width:21px; height:21px; stroke-width:1.8; }
+.cp-notes-detail-bottom { flex:0 0 auto; display:flex; align-items:center; justify-content:space-around; min-height:52px; padding:0 18px calc(env(safe-area-inset-bottom,0px) + 4px); background:#f2f2f7; border-top:1px solid #e5e5ea; color:#d6a21d; }
+.cp-notes-detail-bottom span { width:42px; height:42px; display:grid; place-items:center; }
+.cp-notes-detail-bottom svg { width:20px; height:20px; stroke-width:1.8; }
+.cp-notes-native[data-view="detail"] .cp-notes-native-toolbar { background:#fff !important; }
+.cp-notes-native[data-view="detail"] .cp-notes-detail-bottom { background:#fff !important; }
+
+
+/* CheckPhone-only corrective pass: keep phone navigation in the page flex flow. */
+.cp-phone-module .cp-phone-body { display:flex !important; flex:1 1 auto !important; min-height:0 !important; }
+.cp-phone-module .cp-phone-scroll { flex:1 1 auto !important; min-height:0 !important; }
+.cp-phone-module .cp-phone-tabbar { position:relative !important; inset:auto !important; flex:0 0 auto !important; margin-top:auto !important; width:100% !important; box-sizing:border-box !important; }
+
+/* Messages header follows the Phone app's taller iOS header proportions. */
+.cp-messages-module .cp-messages-ios-header { flex:0 0 auto !important; min-height:0 !important; padding-bottom:0 !important; }
+.cp-messages-module .cp-messages-ios-header .cp-phone-cyber-header--compact {
+  min-height:64px !important; box-sizing:border-box !important;
+  display:grid !important; grid-template-columns:44px minmax(0,1fr) 76px !important;
+  align-items:center !important; gap:8px !important;
+  padding:calc(var(--cp-appbar-safe-top, 48px) + 2px) 14px 12px !important;
+}
+.cp-messages-module .cp-messages-ios-header .cp-cyber-title-stack { min-width:0 !important; padding:0 6px !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-title { font:650 calc(17px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:-.2px !important; text-transform:none !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-subtitle { font:400 calc(11px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-status-bar { display:none !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-btn { width:38px !important; height:38px !important; border-radius:50% !important; }
+
+/* Wallet scroll correction is deliberately confined to CheckPhone's wrapper. */
+.cp-checkphone-assets-wallet .wallet-page-root > main { overflow-anchor:none !important; scroll-behavior:auto !important; }
+
+/* Notes: pure white paper, yellow typography and yellow SVG strokes throughout. */
+.cp-notes-native svg { color:#d6a21d !important; stroke:#d6a21d !important; }
+.cp-notes-native .cp-notes-row-tag,
+.cp-notes-native .cp-notes-detail-tag { color:#d6a21d !important; background:transparent !important; border:0 !important; padding:0 !important; font-weight:600 !important; }
+.cp-notes-native .cp-notes-detail-bottom { border-top:0 !important; box-shadow:none !important; background:#fff !important; }
+.cp-notes-native .cp-notes-detail-bottom span { color:#d6a21d !important; }
+.cp-notes-native .cp-notes-detail-actions { color:#d6a21d !important; }
+.cp-notes-native .cp-notes-detail-actions span { color:#d6a21d !important; }
+.cp-notes-native .cp-notes-back { color:#d6a21d !important; }
+
+/* Takeout list only: retain the original typography while keeping right alignment. */
+.cp-takeout-order-status { font-size:calc(13px * var(--app-text-scale,1)) !important; }
+.cp-takeout-order-price { font-size:calc(14px * var(--app-text-scale,1)) !important; font-weight:600 !important; color:#333 !important; }
+.cp-takeout-order-actions .cp-takeout-btn { font-size:calc(12px * var(--app-text-scale,1)) !important; }
+
+/* ================= CheckPhone focused corrections (v9) ================= */
+
+/* Safari typography: return to the earlier, quieter scale. */
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 { font-size:22px !important; line-height:1.34 !important; letter-spacing:-.025em !important; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] h1 { font-size:22px !important; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body { font-size:14px !important; line-height:1.68 !important; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-title { font-size:14px !important; line-height:1.34 !important; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet { display:-webkit-box !important; max-width:100%; margin-top:4px; color:#626269; font-size:11px !important; line-height:1.4 !important; overflow:hidden; text-overflow:ellipsis; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet * { display:inline !important; white-space:normal !important; }
+
+/* Phone and Messages headers: symmetric side columns center titles horizontally only.
+   Their original vertical flow/padding is retained. */
+.cp-phone-module .cp-phone-cyber-header--compact,
+.cp-messages-module .cp-messages-ios-header .cp-phone-cyber-header--compact {
+  display:grid !important;
+  grid-template-columns:84px minmax(0,1fr) 84px !important;
+  align-items:center !important;
+}
+.cp-phone-module .cp-cyber-title-stack,
+.cp-messages-module .cp-messages-ios-header .cp-cyber-title-stack {
+  position:static !important; inset:auto !important; transform:none !important;
+  grid-column:2 !important; grid-row:1 !important;
+  width:auto !important; max-width:100% !important; min-width:0 !important;
+  margin:0 !important; padding:0 4px !important;
+  align-self:center !important; justify-self:stretch !important;
+  text-align:center !important; align-items:center !important; justify-content:center !important;
+}
+.cp-phone-module .cp-cyber-header-left,
+.cp-messages-module .cp-messages-ios-header .cp-cyber-header-left { grid-column:1 !important; grid-row:1 !important; justify-self:start !important; }
+.cp-phone-module .cp-cyber-header-right,
+.cp-messages-module .cp-messages-ios-header .cp-cyber-header-right { grid-column:3 !important; grid-row:1 !important; justify-self:end !important; }
+.cp-phone-module .cp-cyber-title-row,
+.cp-messages-module .cp-messages-ios-header .cp-cyber-title-row { justify-content:center !important; width:100% !important; }
+.cp-messages-module .cp-messages-ios-header .cp-phone-cyber-header--compact { min-height:64px !important; padding-bottom:12px !important; }
+.cp-phone-module .cp-cyber-btn:active,
+.cp-messages-module .cp-cyber-btn:active { background:transparent !important; opacity:.72 !important; }
+.cp-phone-module .cp-cyber-btn,
+.cp-messages-module .cp-cyber-btn { -webkit-tap-highlight-color:transparent !important; }
+
+/* Phone Recents: a continuous iOS-style call log, not separate floating cards. */
+.cp-phone-module .cp-phone-scroll { background:#fff !important; padding:10px 0 calc(80px + env(safe-area-inset-bottom,0px)) !important; }
+.cp-phone-module .cp-phone-scroll > .cp-app-searchbar { margin:0 18px 12px !important; }
+.cp-phone-module .cp-phone-list,
+.cp-phone-module .cp-phone-detail-list { display:flex !important; flex-direction:column !important; gap:0 !important; padding:0 !important; margin:0 !important; border:0 !important; border-radius:0 !important; background:#fff !important; overflow:visible !important; }
+.cp-phone-module .cp-accordion-wrapper { width:100% !important; margin:0 !important; border:0 !important; border-radius:0 !important; background:#fff !important; box-shadow:none !important; }
+.cp-phone-module .cp-phone-list .cp-accordion-wrapper:not(:last-child) .cp-phone-call-card::after { content:"" !important; display:block !important; position:absolute !important; left:74px !important; right:0 !important; bottom:0 !important; height:1px !important; background:#e5e5ea !important; }
+.cp-phone-module .cp-phone-call-card { position:relative !important; }
+.cp-phone-module .cp-phone-call-card,
+.cp-phone-module .cp-phone-contact-card { width:100% !important; min-height:70px !important; padding:12px 20px !important; grid-template-columns:42px minmax(0,1fr) !important; gap:12px !important; background:#fff !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; transform:none !important; }
+.cp-phone-module .cp-phone-avatar { width:40px !important; height:40px !important; border-radius:50% !important; background:#e5e5ea !important; color:#636366 !important; border:0 !important; box-shadow:none !important; }
+.cp-phone-module .cp-phone-call-top strong { color:#1c1c1e !important; font-size:15px !important; font-weight:600 !important; letter-spacing:0 !important; }
+.cp-phone-module .cp-phone-call-top time { color:#8e8e93 !important; font-size:11px !important; letter-spacing:0 !important; }
+.cp-phone-module .cp-phone-call-mid { margin-top:3px !important; gap:5px !important; }
+.cp-phone-module .cp-phone-call-mid span,
+.cp-phone-module .cp-phone-call-mid em { color:#8e8e93 !important; font-size:11px !important; }
+.cp-phone-module .cp-phone-call-card p { margin-top:4px !important; color:#8e8e93 !important; font-size:12px !important; line-height:1.4 !important; }
+.cp-phone-module .cp-phone-call-card::after,
+.cp-phone-module .cp-phone-contact-card::after,
+.cp-phone-module .cp-phone-voicemail-card::after { display:none !important; }
+.cp-phone-module .cp-accordion-content { background:#fff !important; }
+.cp-phone-module .cp-accordion-inner { margin:0 !important; padding:10px 20px 14px 74px !important; border-top:1px solid #e5e5ea !important; background:#fff !important; }
+.cp-phone-module .cp-phone-memo,
+.cp-phone-module .cp-phone-memo--thought,
+.cp-phone-module .cp-phone-memo--contact { padding:4px 0 !important; background:transparent !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; }
+.cp-phone-module .cp-memo-title { color:#8e8e93 !important; font-size:10px !important; }
+.cp-phone-module .cp-memo-body { color:#3a3a3c !important; font-size:13px !important; line-height:1.55 !important; }
+
+/* Messages: restore the title's original vertical placement and add the requested inset. */
+.cp-messages-module .cp-app-searchbar { width:auto !important; margin:0 24px 12px !important; box-sizing:border-box !important; }
+.cp-messages-module .cp-messages-thread-list { padding:0 24px 20px !important; }
+.cp-messages-module .cp-message-thread-card { padding:12px 8px !important; }
+.cp-messages-module .cp-message-thread-sender { font-size:15px !important; }
+.cp-messages-module .cp-message-thread-preview { font-size:12px !important; line-height:1.4 !important; -webkit-line-clamp:2 !important; line-clamp:2 !important; }
+.cp-messages-module .cp-message-thread-time { font-size:11px !important; }
+.cp-messages-module .cp-app-searchbar-input { font-size:14px !important; }
+.cp-messages-module .cp-message-detail-stamp { font-size:11px !important; }
+.cp-messages-module .cp-message-time { font-size:10px !important; }
+.cp-messages-module .cp-message-detail-view { padding-left:24px !important; padding-right:24px !important; }
+.cp-messages-module .cp-message-bubble { max-width:88% !important; font-size:14px !important; }
+.cp-messages-module .cp-cyber-btn:active { background:transparent !important; opacity:.72 !important; }
+
+/* KakaoTalk: remove purple, keep the header in its original vertical flow, and style all four tabs. */
+.cp-chat-module { background:#f7f7f7 !important; color:#222 !important; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif !important; }
+.cp-chat-module .cp-chat-ios-header { position:relative !important; min-height:54px !important; box-sizing:border-box !important; padding:calc(var(--cp-appbar-safe-top,0px) + 2px) 14px 9px !important; background:#fff !important; border:0 !important; box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+.cp-chat-module .cp-chat-ios-header.is-home-header { display:flex !important; align-items:center !important; justify-content:space-between !important; }
+.cp-chat-module .cp-chat-ios-header.is-thread-header { display:grid !important; grid-template-columns:48px minmax(0,1fr) 48px !important; align-items:center !important; }
+.cp-chat-module .cp-kakao-header-center { position:static !important; inset:auto !important; transform:none !important; grid-column:2 !important; grid-row:1 !important; width:auto !important; max-width:100% !important; min-width:0 !important; justify-self:stretch !important; align-self:center !important; }
+.cp-chat-module .cp-chat-ios-header.is-thread-header > button:first-child { grid-column:1 !important; grid-row:1 !important; justify-self:start !important; }
+.cp-chat-module .cp-chat-ios-header.is-thread-header > button:last-child { grid-column:3 !important; grid-row:1 !important; justify-self:end !important; }
+.cp-chat-module .cp-chat-ios-header button { -webkit-tap-highlight-color:transparent !important; }
+.cp-chat-module .cp-chat-ios-header button:active { background:transparent !important; opacity:.72 !important; }
+.cp-chat-module .cp-kakao-home-heading { padding:14px 22px 8px !important; }
+.cp-chat-module .cp-kakao-home-heading strong { color:#222 !important; }
+.cp-chat-module .cp-kakao-home-heading span[aria-hidden="true"] { display:none !important; }
+.cp-chat-module .cp-kakao-search,
+.cp-chat-module .cp-kakao-contacts-search { height:42px !important; margin:12px 22px 14px !important; padding:0 14px !important; border:0 !important; border-radius:12px !important; background:#fff !important; box-shadow:0 1px 3px rgba(0,0,0,.05) !important; color:#999 !important; }
+.cp-chat-module .cp-kakao-conversation-list,
+.cp-chat-module .cp-kakao-groups-list,
+.cp-chat-module .cp-kakao-moments-list,
+.cp-chat-module .cp-kakao-contacts-list { display:flex !important; flex-direction:column !important; gap:0 !important; padding:0 18px 12px !important; }
+.cp-chat-module .cp-kakao-conversation-card,
+.cp-chat-module .cp-kakao-group-card,
+.cp-chat-module .cp-kakao-contact-card { width:100% !important; min-width:0 !important; min-height:76px !important; margin:0 !important; padding:12px 4px !important; display:flex !important; align-items:center !important; gap:13px !important; border:0 !important; border-bottom:1px solid #e9e9e9 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; text-align:left !important; }
+.cp-chat-module .cp-kakao-moment-card { width:100% !important; margin:0 !important; padding:16px 4px !important; display:flex !important; flex-direction:column !important; gap:10px !important; border:0 !important; border-bottom:1px solid #e9e9e9 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; }
+.cp-chat-module .cp-kakao-avatar,
+.cp-chat-module .cp-kakao-group-avatar { width:50px !important; height:50px !important; border-radius:17px !important; background:#fee500 !important; color:#332d00 !important; box-shadow:none !important; border:0 !important; flex:0 0 50px !important; }
+.cp-chat-module .cp-kakao-contact-card > div:first-child { width:50px !important; height:50px !important; border-radius:17px !important; background:#fee500 !important; color:#332d00 !important; box-shadow:none !important; flex:0 0 50px !important; }
+.cp-chat-module .cp-kakao-conversation-copy { min-width:0 !important; flex:1 1 auto !important; gap:3px !important; }
+.cp-chat-module .cp-kakao-conversation-topline strong,
+.cp-chat-module .cp-kakao-group-card strong,
+.cp-chat-module .cp-kakao-contact-card strong { color:#222 !important; font-size:14px !important; font-weight:650 !important; }
+.cp-chat-module .cp-kakao-conversation-preview,
+.cp-chat-module .cp-kakao-group-card p,
+.cp-chat-module .cp-kakao-contact-card p { color:#888 !important; font-size:11px !important; line-height:1.4 !important; }
+.cp-chat-module .cp-kakao-group-card time,
+.cp-chat-module .cp-kakao-group-card span,
+.cp-chat-module .cp-kakao-contact-card span { color:#999 !important; }
+.cp-chat-module .cp-kakao-moments-list article img { display:block !important; max-width:100% !important; height:auto !important; object-fit:cover !important; border:0 !important; border-radius:12px !important; }
+.cp-chat-module .cp-kakao-tabbar { min-height:58px !important; padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px)) !important; background:#fff !important; border:0 !important; box-shadow:none !important; }
+.cp-chat-module .cp-kakao-tabbar button { color:#999 !important; -webkit-tap-highlight-color:transparent !important; }
+.cp-chat-module .cp-kakao-tabbar button[data-active="true"] { color:#222 !important; }
+.cp-chat-module .cp-kakao-tabbar svg { width:22px !important; height:22px !important; stroke-width:1.9 !important; color:inherit !important; }
+.cp-chat-module .cp-kakao-thread-view,
+.cp-chat-module .cp-kakao-thread-scroll { background:#abc1d1 !important; }
+.cp-chat-module .cp-kakao-thread-scroll { padding:16px 14px calc(12px + env(safe-area-inset-bottom,0px)) !important; gap:12px !important; }
+.cp-chat-module .cp-kakao-message-row { width:fit-content !important; max-width:100% !important; min-width:0 !important; flex:0 1 auto !important; }
+.cp-chat-module .cp-kakao-message-row > div { min-width:0 !important; max-width:100% !important; }
+.cp-chat-module .cp-kakao-message-bubble { min-width:0 !important; max-width:100% !important; flex:0 1 auto !important; overflow:hidden !important; box-sizing:border-box !important; }
+.cp-chat-module .cp-kakao-message-row.is-incoming .cp-kakao-message-bubble { max-width:calc(100% - 46px) !important; }
+.cp-chat-module .cp-kakao-message-row.is-outgoing .cp-kakao-message-bubble { max-width:100% !important; }
+.cp-chat-module .cp-kakao-message-bubble img { display:block !important; width:auto !important; max-width:100% !important; height:auto !important; max-height:220px !important; object-fit:contain !important; }
+.cp-chat-module .cp-kakao-message-bubble > span:not([aria-hidden="true"]) { min-width:0 !important; max-width:100% !important; overflow-wrap:anywhere !important; }
+.cp-chat-module .cp-kakao-message-bubble.is-incoming { background:#fff !important; color:#222 !important; border:0 !important; border-radius:13px 13px 13px 4px !important; box-shadow:0 1px 2px rgba(0,0,0,.07) !important; }
+.cp-chat-module .cp-kakao-message-bubble.is-outgoing { background:#fee500 !important; color:#222 !important; border:0 !important; border-radius:13px 13px 4px 13px !important; box-shadow:0 1px 2px rgba(0,0,0,.07) !important; }
+.cp-chat-module .cp-kakao-message-bubble.is-outgoing * { color:#222 !important; }
+.cp-chat-module .cp-kakao-message-bubble > span[aria-hidden="true"] { display:none !important; }
+.cp-chat-module .cp-kakao-thread-view .cp-play-compose { background:#fff !important; border-top:1px solid #e9e9e9 !important; box-shadow:none !important; }
+.cp-chat-module .cp-kakao-thread-view .cp-play-compose input { border:1px solid #e3e3e3 !important; background:#f7f7f7 !important; color:#222 !important; }
+.cp-chat-module .cp-kakao-thread-view .cp-play-compose form button { background:#fee500 !important; color:#332d00 !important; }
+
+/* ================= End CheckPhone focused corrections (v9) ================= */
+
+/* CheckPhone phone refinements: unify voicemail rows and truncate previews cleanly. */
+.cp-phone-module .cp-phone-voicemail-card {
+  display:grid !important;
+  grid-template-columns:42px minmax(0,1fr) !important;
+  align-items:center !important;
+  gap:12px !important;
+  width:100% !important;
+  min-height:70px !important;
+  padding:12px 20px !important;
+  flex-direction:initial !important;
+  background:#fff !important;
+  border:0 !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  transform:none !important;
+}
+.cp-phone-module .cp-phone-voicemail-card .cp-phone-call-meta { min-width:0 !important; display:flex !important; flex-direction:column !important; gap:2px !important; }
+.cp-phone-module .cp-phone-voicemail-card .cp-phone-avatar { grid-column:1 !important; }
+.cp-phone-module .cp-phone-voicemail-card .cp-phone-call-meta { grid-column:2 !important; }
+.cp-phone-module .cp-phone-list .cp-accordion-wrapper:not(:last-child) .cp-phone-voicemail-card::after {
+  content:"" !important; display:block !important; position:absolute !important;
+  left:74px !important; right:0 !important; bottom:0 !important; height:1px !important; background:#e5e5ea !important;
+}
+.cp-phone-module .cp-phone-call-card p,
+.cp-phone-module .cp-phone-contact-card p,
+.cp-phone-module .cp-phone-voicemail-card p {
+  display:-webkit-box !important;
+  -webkit-box-orient:vertical !important;
+  -webkit-line-clamp:2 !important;
+  line-clamp:2 !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+  white-space:normal !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  overflow-wrap:anywhere !important;
+}
+.cp-messages-module .cp-message-thread-preview {
+  display:-webkit-box !important;
+  -webkit-box-orient:vertical !important;
+  -webkit-line-clamp:2 !important;
+  line-clamp:2 !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+  white-space:normal !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  overflow-wrap:anywhere !important;
+}
+
+/* CheckPhone Music: Apple Music-inspired light library and Now Playing surfaces. */
+.cp-music-module {
+  --cp-music-bg-start:0 0% 98%;
+  --cp-music-bg-mid:0 0% 97%;
+  --cp-music-bg-end:0 0% 96%;
+  --cp-music-ink:0 0% 100%;
+  --cp-music-panel:0 0% 100%;
+  --cp-music-panel-soft:0 0% 100%;
+  --cp-music-cover-muted:0 0% 90%;
+  --cp-music-violet:350 85% 58%;
+  --cp-music-purple:350 85% 58%;
+  --cp-music-pink:350 85% 58%;
+  --cp-music-soft-violet:0 0% 42%;
+  --cp-music-lavender:0 0% 48%;
+  --cp-music-text-violet:0 0% 15%;
+  --cp-music-soft-pink:0 0% 40%;
+  color:#1c1c1e !important;
+  background:#f5f5f7 !important;
+}
+.cp-music-module::before { display:none !important; content:none !important; }
+.cp-music-module .cp-music-appbar {
+  background:rgba(245,245,247,.92) !important;
+  border:0 !important;
+  box-shadow:none !important;
+  backdrop-filter:blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(160%) !important;
+}
+.cp-music-module .cp-music-header-title { color:#1c1c1e !important; letter-spacing:-.02em !important; }
+.cp-music-module .cp-music-header-subtitle { color:#8e8e93 !important; }
+.cp-music-module .cp-float-back,
+.cp-music-module .cp-float-refresh,
+.cp-music-module .cp-float-clear {
+  color:#fa2d48 !important;
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}
+.cp-music-module .cp-music-scroll { padding-top:max(104px,calc(env(safe-area-inset-top,48px) + 58px)) !important; }
+.cp-music-module .cp-music-now-card,
+.cp-music-module .cp-music-playlist-card,
+.cp-music-module .cp-music-profile-card,
+.cp-music-module .cp-music-track-detail-card {
+  color:#1c1c1e !important;
+  background:#fff !important;
+  border:1px solid rgba(60,60,67,.08) !important;
+  border-radius:18px !important;
+  box-shadow:0 2px 10px rgba(0,0,0,.045) !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}
+.cp-music-module .cp-music-now-card::before { display:none !important; }
+.cp-music-module .cp-music-now-meta h3,
+.cp-music-module .cp-music-track-detail-card h3,
+.cp-music-module .cp-music-playlist-hero-meta h3,
+.cp-music-module .cp-music-playlist-body strong,
+.cp-music-module .cp-music-track-top strong,
+.cp-music-module .cp-music-profile-name { color:#1c1c1e !important; }
+.cp-music-module .cp-music-now-meta span,
+.cp-music-module .cp-music-track-meta span,
+.cp-music-module .cp-music-playlist-body span,
+.cp-music-module .cp-music-playlist-hero-meta span,
+.cp-music-module .cp-music-detail-artist,
+.cp-music-module .cp-music-profile-card p,
+.cp-music-module .cp-music-track-detail-card p { color:#8e8e93 !important; }
+.cp-music-module .cp-music-section-head h3 { color:#1c1c1e !important; font-size:19px !important; letter-spacing:-.02em !important; }
+.cp-music-module .cp-music-section-head span { color:#8e8e93 !important; }
+.cp-music-module .cp-music-track-list { background:#fff !important; border-radius:16px !important; padding:0 12px !important; }
+.cp-music-module .cp-music-track-row { color:#1c1c1e !important; background:#fff !important; }
+.cp-music-module .cp-music-track-row + .cp-music-track-row::after { background:#e5e5ea !important; }
+.cp-music-module .cp-music-track-side time,
+.cp-music-module .cp-music-track-side { color:#8e8e93 !important; }
+.cp-music-module .cp-music-liked { color:#8e8e93 !important; }
+.cp-music-module .cp-music-liked.is-liked,
+.cp-music-module .cp-music-now-heart { color:#fa2d48 !important; }
+.cp-music-module .cp-music-playlist-count { color:#6e6e73 !important; background:rgba(242,242,247,.92) !important; }
+.cp-music-module .cp-music-playlist-save { color:#8e8e93 !important; background:rgba(255,255,255,.9) !important; }
+.cp-music-module .cp-music-playlist-save.is-saved { color:#fa2d48 !important; }
+.cp-music-module .cp-music-profile-avatar { color:#fff !important; background:#fa2d48 !important; box-shadow:none !important; }
+.cp-music-module .cp-music-tabbar {
+  background:rgba(250,250,252,.92) !important;
+  border-top:1px solid rgba(60,60,67,.12) !important;
+  box-shadow:none !important;
+  backdrop-filter:blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(160%) !important;
+}
+.cp-music-module .cp-music-tab-glow { display:none !important; }
+.cp-music-module .cp-music-tab { color:#8e8e93 !important; border-radius:0 !important; }
+.cp-music-module .cp-music-tab.is-active { color:#fa2d48 !important; }
+.cp-music-module .cp-music-status,
+.cp-music-module .cp-music-hint { color:#8e8e93 !important; }
+.cp-music-module .cp-music-inner-float {
+  color:#1c1c1e !important;
+  background:rgba(255,255,255,.52) !important;
+  border:1px solid rgba(60,60,67,.10) !important;
+  border-radius:16px !important;
+  box-shadow:0 3px 12px rgba(0,0,0,.07) !important;
+  backdrop-filter:blur(12px) saturate(140%) !important;
+  -webkit-backdrop-filter:blur(12px) saturate(140%) !important;
+  filter:none !important;
+  text-shadow:none !important;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif !important;
+  font-weight:500 !important;
+  letter-spacing:0 !important;
+}
+.cp-music-module .cp-music-inner-float--silver,
+.cp-music-module .cp-music-inner-float--mist { color:#1c1c1e !important; }
+.cp-music-module .cp-music-inner-float span { color:inherit !important; text-shadow:none !important; }
+.cp-music-module .cp-music-now-visual .cp-music-cover--large {
+  width:116px !important;
+  height:116px !important;
+  border-radius:14px !important;
+  box-shadow:0 8px 18px rgba(0,0,0,.12) !important;
+}
+.cp-music-module .cp-music-now-visual .cp-music-cover-ring { display:none !important; }
+.cp-music-module .cp-music-cover--obsidian { background:linear-gradient(145deg,#232323 0%,#5a5a5a 48%,#111 100%) !important; }
+.cp-music-module .cp-music-cover--graphite { background:linear-gradient(145deg,#f7a8a8 0%,#e84d66 52%,#8d183b 100%) !important; }
+.cp-music-module .cp-music-cover--silver { background:linear-gradient(145deg,#d6e8f8 0%,#7fa8d5 50%,#354e7a 100%) !important; }
+.cp-music-module .cp-music-cover--mist { background:linear-gradient(145deg,#f7dfc4 0%,#d6a77b 50%,#825b43 100%) !important; }
+.cp-music-module .cp-music-cover-icon { color:rgba(255,255,255,.94) !important; filter:drop-shadow(0 2px 4px rgba(0,0,0,.18)) !important; }
+.cp-music-module .cp-music-now-meta p,
+.cp-music-module .cp-music-playlist-body p,
+.cp-music-module .cp-music-playlist-hero-meta p,
+.cp-music-module .cp-music-track-meta p { color:#6e6e73 !important; }
+.cp-music-module .cp-music-player-progress { background:#d1d1d6 !important; }
+.cp-music-module .cp-music-player-progress span { background:#fa2d48 !important; box-shadow:none !important; }
+.cp-music-module .cp-music-player-controls span {
+  color:#1c1c1e !important;
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+.cp-music-module .cp-music-player-controls .cp-music-player-play {
+  color:#fff !important;
+  background:#fa2d48 !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+.cp-music-module .cp-music-profile-stats span,
+.cp-music-module .cp-music-profile-stats i { color:#8e8e93 !important; }
+.cp-music-module .cp-music-profile-stats strong { color:#1c1c1e !important; }
+.cp-music-module .cp-music-detail-kicker,
+.cp-music-module .cp-music-now-kicker { color:#fa2d48 !important; }
+.cp-music-module .cp-music-playlist-hero { background:#fff !important; border:1px solid rgba(60,60,67,.08) !important; box-shadow:0 2px 10px rgba(0,0,0,.045) !important; }
+.cp-music-module .cp-music-playlist-hero .cp-music-cover--large { border-radius:14px !important; }
+.cp-music-module .cp-music-cover { border:0 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }

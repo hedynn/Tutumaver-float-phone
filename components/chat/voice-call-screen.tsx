@@ -450,7 +450,7 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
         setCallState("ENDED"); generationRef.current?.abort();
         pushChatMessage({ sessionId: session.id, role: "user", content: initiator === "character" ? "[我拒绝了语音通话]" : "[我取消了语音通话]" }); onEnd();
     };
-    return <div className="absolute inset-0 z-[100] overflow-hidden voicecall-dark voicecall-cards" data-call-visual={callVisual.enabled?"voice":undefined} style={callVisual.enabled?{...keyboardOffsetStyle,...callVisual.style}:bgImageResolved ? { ...keyboardOffsetStyle, background: `url(${bgImageResolved}) center/cover no-repeat` } : keyboardOffsetStyle}>
+    return <div className="absolute inset-0 z-[100] overflow-hidden voicecall-dark voicecall-cards" data-call-visual={callVisual.enabled?"voice":undefined} data-hide-call-toasts={callVisual.hideCallToasts || undefined} style={callVisual.enabled?{...keyboardOffsetStyle,...callVisual.style}:bgImageResolved ? { ...keyboardOffsetStyle, background: `url(${bgImageResolved}) center/cover no-repeat` } : keyboardOffsetStyle}>
         {callVisual.enabled&&bgImageResolved&&<div className="chat-call-visual-background" aria-hidden="true" style={{backgroundImage:`url(${bgImageResolved})`}}/>}
         <>
         {favoriteLine && <VoiceFavoriteDialog key={favoriteLine.id} draft={{kind:"call",sourceKey:`${session.id}:voice:${favoriteLine.id}`,text:originalCallSpeech(favoriteLine.text),characterId:session.contactId,role:favoriteLine.role,getAudio:async()=>subtitleAudioCacheRef.current.get(favoriteLine.id)}} onClose={()=>setFavoriteLine(null)}/> }

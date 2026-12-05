@@ -1,7 +1,7 @@
 'use client';
 import {batchReportOf,formatBatchReport} from '@/lib/generation-batch-result';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {Search,RefreshCw,SlidersHorizontal,Languages,Heart,ChevronLeft,ChevronRight,ChevronDown,X,Lock,Share,BookOpen,Copy,Play,Volume2,Maximize,Globe,Trash2} from 'lucide-react';
+import {Search,RefreshCw,SlidersHorizontal,Languages,Heart,ChevronLeft,ChevronRight,ChevronDown,X,Lock,Share,BookOpen,Copy,Play,Volume2,Maximize,Globe,Trash2,Clock} from 'lucide-react';
 import {useAppBack} from '@/lib/back-navigation';
 import {loadBrowserCollection,saveBrowserCollection,deleteBrowserVideo,toggleBrowserFavorite,markBrowserOpened,generateBrowserVideos,updateBrowserPreferences,BROWSER_UPDATED,BrowserGenerationError,type BrowserVideo,type BrowserPreferences,type Pairing} from '@/lib/browser-collection';
 import {activeReverse,reversePageIntent} from '@/lib/reverse-phone-state';
@@ -11,20 +11,30 @@ import {ChatSharePicker} from '@/components/chat/chat-share-picker';
 import {shareBrowserVideoToChat} from '@/lib/browser-video-share';
 import {readThemeProfile,getThemeAssetDataUrl} from '@/lib/theme-storage';
 import {useSnapshotNavigation} from '@/lib/shared-snapshot-navigation';
-export function BrowserApp({owner='user',onClose,ordinary}:{owner?:string;onClose:()=>void;ordinary?:ReactNode}){
+type OrdinaryBrowserToolbar = {
+ address?: string;
+ onBack: () => void;
+ onRefresh: () => void;
+ refreshDisabled?: boolean;
+ onHistory: () => void;
+ onBookmarks: () => void;
+};
+
+export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owner?:string;onClose:()=>void;ordinary?:ReactNode;ordinaryToolbar?:OrdinaryBrowserToolbar}){
  const isRole=owner!=='user';
  const [shareOpen,setShareOpen]=useState(false),[shareNotice,setShareNotice]=useState('');const sharing=useRef(false);
  useSnapshotNavigation('browser',target=>{const current=loadBrowserCollection('user');const video=[...current.items,...current.favorites].find(v=>v.id===target.id);if(!video){setShareNotice('原视频已删除，已发送的快照仍可查看');return;}setData(current);setDetail(video);setPage(1);},owner==='user');
  async function shareTo(target:string){if(!detail||sharing.current)return;sharing.current=true;setShareNotice('');try{const skin=!isRole?readThemeProfile().iconSkins.browser:undefined;const icon=isRole?'/checkphone-browser-icon.svg':skin?await getThemeAssetDataUrl(skin):undefined;shareBrowserVideoToChat(detail,target,owner,icon||undefined);setShareOpen(false);setShareNotice('已分享到 Chat');}catch(e){setShareNotice(e instanceof Error?e.message:'分享失败');}finally{sharing.current=false;}}
  const [detailSource,setDetailSource]=useState<'items'|'favorites'>('items');
  const [page,setPage]=useState(0),[data,setData]=useState(()=>loadBrowserCollection(owner)),[query,setQuery]=useState(''),[results,setResults]=useState(false),[showHistory,setShowHistory]=useState(false),[detail,setDetail]=useState<BrowserVideo|null>(null),[translated,setTranslated]=useState<Set<string>>(new Set()),[prefs,setPrefs]=useState<BrowserPreferences|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[favoriteLimit,setFavoriteLimit]=useState(5),[normalTab,setNormalTab]=useState('history');
+ const toolbar=page===0?ordinaryToolbar:undefined;
  const [batchNotice,setBatchNotice]=useState('');
  const [errorDetail,setErrorDetail]=useState(''),[showErrorDetail,setShowErrorDetail]=useState(false);
  const scroller=useRef<HTMLDivElement>(null),scrollPos=useRef(0),gesture=useRef<{x:number;y:number}|null>(null),controller=useRef<AbortController|null>(null),requestOwner=useRef(owner);
  useEffect(()=>{requestOwner.current=owner;setData(loadBrowserCollection(owner));setDetail(null);setPage(0);setTranslated(new Set());},[owner]);
  useEffect(()=>{const navigate=(e:Event)=>{const d=(e as CustomEvent).detail;if(d?.app!=='browser'||owner!=='user')return;setPage(d.view==='list'?0:1);const s=loadBrowserCollection(owner);setData(s);if(d.view==='video'){setDetail([...s.items,...s.favorites].find(v=>v.id===(d.browserId||d.bookId))||null)}else setDetail(null)};window.addEventListener('rabbit-reverse-page',navigate);if(reversePageIntent())navigate(new CustomEvent('rabbit-reverse-page',{detail:reversePageIntent()}));return()=>window.removeEventListener('rabbit-reverse-page',navigate)},[owner]);
  useEffect(()=>{const fn=()=>setData(loadBrowserCollection(owner));window.addEventListener(BROWSER_UPDATED,fn);return()=>{window.removeEventListener(BROWSER_UPDATED,fn);controller.current?.abort()}},[owner]);
- const back=()=>{if(prefs)setPrefs(null);else if(detail){setDetail(null);requestAnimationFrame(()=>{if(scroller.current)scroller.current.scrollTop=scrollPos.current})}else onClose()};useAppBack(back,()=>true,23);
+ const back=()=>{if(prefs)setPrefs(null);else if(detail){setDetail(null);requestAnimationFrame(()=>{if(scroller.current)scroller.current.scrollTop=scrollPos.current})}else if(toolbar)toolbar.onBack();else onClose()};useAppBack(back,()=>true,23);
  const translate=(id:string)=>setTranslated(s=>{const n=new Set(s);n.has(id)?n.delete(id):n.add(id);return n});
  const tr=(id:string)=><button className={`hb-translate ${translated.has(id)?'active':''}`} onClick={e=>{e.stopPropagation();translate(id)}} aria-label={translated.has(id)?'恢复原文':'翻译成中文'} aria-pressed={translated.has(id)}><Languages size={16}/></button>;
  const title=(v:BrowserVideo)=>translated.has(v.id)?v.titleZh:v.title;
@@ -51,7 +61,11 @@ export function BrowserApp({owner='user',onClose,ordinary}:{owner?:string;onClos
  {!isRole&&!!data.items.length&&<button className="hb-more" disabled={busy} onClick={()=>void generate(results?query.trim():'',true)}>Load more <ChevronDown size={13}/></button>}
  <div className="hb-section"><h2>Favorites</h2><small>{data.favorites.length} saved</small></div><div className="hb-favorites">{data.favorites.slice(0,favoriteLimit).map(v=><article key={v.id} role="button" tabIndex={0} onClick={()=>open(v,'favorites')} onKeyDown={e=>{if(e.target===e.currentTarget&&e.key==='Enter')open(v,'favorites')}}>{cover(v)}<div className="hb-title"><h3>{title(v)}</h3>{tr(v.id)}</div><p className="hb-author">{v.author}</p></article>)}</div>{!data.favorites.length&&<div className="hb-empty">Keep the ones you love.<br/>Tap ♡ to save a video here.</div>}{data.favorites.length>favoriteLimit&&<button className="hb-more" onClick={()=>setFavoriteLimit(n=>n+5)}>Show more favorites <ChevronRight size={13}/></button>}
  </>}<p className="hb-footnote">P■■■HUB · YOUR PRIVATE COLLECTION</p></div></>}
- <footer className="hb-bottom"><div className="hb-page-dots" aria-label="浏览器分页"><button aria-label="浏览器第一页" aria-current={page===0?'page':undefined} onClick={()=>{setPage(0);setDetail(null)}}/><button aria-label="浏览器第二页" aria-current={page===1?'page':undefined} onClick={()=>setPage(1)}/></div><div className="hb-url"><span>ᴀA</span><span><Lock size={10}/>{page===0?'browser.home':'p-hub.example'}</span><RefreshCw size={15}/></div><div className="hb-tools"><button aria-label="返回桌面" onClick={onClose}><ChevronLeft size={21}/><small>Desktop</small></button><ChevronRight size={21}/><Share size={20}/><BookOpen size={20}/><Copy size={19}/></div></footer>
+ <footer className="hb-bottom"><div className="hb-page-dots" aria-label="浏览器分页"><button aria-label="浏览器第一页" aria-current={page===0?'page':undefined} onClick={()=>{setPage(0);setDetail(null)}}/><button aria-label="浏览器第二页" aria-current={page===1?'page':undefined} onClick={()=>setPage(1)}/></div><div className="hb-url"><span>ᴀA</span><span><Lock size={10}/><span className="hb-address">{page===0?toolbar?.address||'browser.home':'p-hub.example'}</span></span>{toolbar?<button type="button" aria-label="刷新浏览记录" disabled={toolbar.refreshDisabled} onClick={toolbar.onRefresh}><RefreshCw size={15}/></button>:<RefreshCw size={15}/>}</div>
+ <div className="hb-tools">
+   <button aria-label={toolbar?.address?'返回浏览记录':toolbar?'返回查手机':'返回桌面'} onClick={toolbar?.onBack||onClose}><ChevronLeft size={21}/><small>Desktop</small></button>
+   {toolbar?<><button type="button" aria-label="历史记录" onClick={toolbar.onHistory}><Clock size={20}/></button><button type="button" aria-label="收藏夹" onClick={toolbar.onBookmarks}><BookOpen size={20}/></button></>:<><ChevronRight size={21}/><Share size={20}/><BookOpen size={20}/><Copy size={19}/></>}
+ </div></footer>
  {batchNotice&&<AppDialog title="本批生成结果" onClose={()=>setBatchNotice('')}>{batchNotice}</AppDialog>}{shareNotice&&<p className="hb-share-notice" role="status">{shareNotice}</p>}{shareOpen&&<ChatSharePicker title="分享视频到 Chat" onClose={()=>setShareOpen(false)} onSelect={target=>void shareTo(target)}/>}
  {prefs&&<div className="hb-modal" onClick={e=>{if(e.target===e.currentTarget)setPrefs(null)}}><section role="dialog" aria-modal="true" aria-label="Preferences"><header><h2>Preferences</h2><button aria-label="Close preferences" onClick={()=>setPrefs(null)}><X size={20}/></button></header><p>A little more you. Choose what appears in your feed.</p>{(['include','exclude'] as const).map(kind=><div key={kind}><label>{kind==='include'?'CONTENT PAIRINGS':'NOT INTERESTED'}<small>{kind==='include'?'Optional · Choose any':'Always excluded'}</small></label><div className="hb-chips">{(['BG','BL','GL'] as Pairing[]).map((p,i)=><button key={p} aria-pressed={prefs[kind].includes(p)} onClick={()=>choose(kind,p)}>{['M / F','M / M','F / F'][i]} <small>{p}</small></button>)}</div></div>)}<label htmlFor="hb-prompt">CUSTOM PROMPT <small>Optional</small></label><textarea id="hb-prompt" rows={7} value={prefs.prompt} onChange={e=>setPrefs({...prefs,prompt:e.target.value})} placeholder="Style, tone, themes, or other instructions…"/><p>Custom prompt syncs across your browser and all characters. Pairing preferences stay separate.</p><button className="hb-primary" onClick={()=>{updateBrowserPreferences(owner,prefs);setPrefs(null)}}>Save preferences</button></section></div>}
  </div>

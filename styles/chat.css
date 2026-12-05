@@ -8712,11 +8712,11 @@
 [data-call-visual="video"] :is(.gcall-video-tile,.gcall-video-tile-self) .chat-call-visual-background{filter:blur(var(--cv-bg-blur));}
 
 /* 088: same production call surfaces in a measured, inert local preview. */
-.call-visual-preview{position:sticky;top:0;z-index:25;background:var(--c-page-body-bg);padding:8px 12px;border-bottom:1px solid var(--c-card-border);}
+.call-visual-preview{position:relative;z-index:1;display:block;width:100%;min-width:0;background:var(--c-page-body-bg);padding:8px 12px;border-bottom:1px solid var(--c-card-border);}
 .call-visual-preview-head{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:calc(12px * var(--app-text-scale,1));color:var(--c-text-title);}
-.call-visual-preview-head select{margin-left:auto;min-width:0;max-width:55%;background:var(--c-input);color:var(--c-text-title);border-radius:7px;padding:3px 6px;font:inherit;}
-.call-visual-preview-viewport{position:relative;height:clamp(260px,46dvh,400px);overflow:hidden;background:var(--c-input);border-radius:12px;}
-.call-visual-preview-frame{position:absolute;left:50%;top:50%;transform-origin:center;overflow:hidden;border-radius:18px;pointer-events:none;}
+.call-visual-preview-head select{margin-left:auto;min-width:0;max-width:55%;background:var(--c-input);color:var(--c-text-title);border-radius:7px;padding:3px 6px;}
+.call-visual-preview-viewport{position:relative;display:block;width:100%;height:clamp(260px,46dvh,400px);min-height:260px;overflow:hidden;background:var(--c-input);border-radius:12px;}
+.call-visual-preview-frame{position:absolute;left:50%;top:50%;z-index:1;transform-origin:center;overflow:hidden;border-radius:18px;pointer-events:none;}
 .call-visual-preview-note{margin:5px 0 0;text-align:center;font-size:calc(10px * var(--app-text-scale,1));color:var(--c-icon);}
 
 /* Folded Chat call records: speech follows ordinary Chat skins; actions stay centered. */
@@ -8742,3 +8742,72 @@
 .sticker-sharing-choice input[type="checkbox"] { appearance:none; -webkit-appearance:none; width:16px; height:16px; flex:0 0 16px; border:1.5px solid var(--c-text); border-radius:50%; display:inline-grid; place-content:center; margin:0; padding:0; background:transparent; }
 .sticker-sharing-choice input:checked { background:var(--c-text); }
 .sticker-sharing-choice input:checked::before { content:""; width:7px; height:4px; border:solid var(--c-card,#fff); border-width:0 0 2px 2px; transform:translateY(-1px) rotate(-45deg); }
+
+/* Call appearance hierarchy: subsection titles 13px regular; option rows and values 12px regular. */
+.call-visual-editor .call-visual-extra > .call-visual-subsection > button .menu-label {
+  font-size: calc(13px * var(--app-text-scale, 1)) !important;
+  font-weight: 400 !important;
+}
+.call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-label,
+.call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-desc,
+.call-visual-editor .call-visual-extra > .call-visual-subsection > :not(button) .menu-right select.ui-input {
+  font-size: calc(12px * var(--app-text-scale, 1)) !important;
+  font-weight: 400 !important;
+}
+
+/* Preset manager uses the same native menu-item row as its sibling settings.
+   The fragment in JSX removes the extra section box/gutter instead of compensating
+   with a custom left offset. Expanded controls remain unboxed. */
+.call-visual-editor .call-visual-preset-panel{
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  width:100%;
+  min-width:0;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+/* Keep the native horizontal alignment, but restore the compact vertical rhythm. */
+.call-visual-editor .call-visual-preset-panel > .menu-item{
+  min-height:0;
+  padding-block:5px !important;
+}
+.call-visual-preset-reset{display:block;width:100%;min-height:38px;padding:7px 12px;border-radius:9px;white-space:nowrap;text-align:center;}
+.call-visual-preset-reset-row{display:block;}
+
+.call-visual-preset-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;}
+.call-visual-preset-heading .menu-label-group{min-width:0;}
+
+.call-visual-editor .call-visual-preset{width:min(52%,220px);min-height:38px;padding:7px 30px 7px 10px;border-radius:9px;}
+.call-visual-preset-save{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;}
+.call-visual-preset-save .ui-input{width:100%;min-width:0;min-height:40px;padding:8px 11px;border-radius:9px;}
+.call-visual-preset-save .ui-btn,.call-visual-preset-manage .ui-btn,.call-visual-preset-io .ui-btn{min-height:38px;padding:7px 12px;border-radius:9px;white-space:nowrap;}
+.call-visual-preset-manage,.call-visual-preset-io{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;}
+.call-visual-preset-manage{padding-top:0;border-top:0;}
+.call-visual-preset-manage .danger{color:var(--c-danger,var(--c-text-secondary));}
+.call-visual-preset-io{justify-content:flex-start;}
+.call-visual-preset-io .ui-btn{flex:1 1 0;}
+
+
+
+@media(max-width:380px){.call-visual-preset-heading{align-items:flex-start;flex-direction:column}.call-visual-editor .call-visual-preset{width:100%;max-width:none}.call-visual-preset-save{grid-template-columns:minmax(0,1fr) auto}.call-visual-preset-save .ui-btn{padding-inline:9px}}
+
+
+/* Remove focus rings and selection outlines without changing normal control borders or states. */
+.call-visual-editor :is(button, input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="switch"]):focus,
+.call-visual-editor :is(button, input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="switch"]):focus-visible,
+.call-visual-editor :is(button, input, select, textarea, [role="button"], [role="radio"], [role="checkbox"], [role="switch"]):active {
+  outline: 0 !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+.call-visual-editor :is(button, input, select, textarea)::selection { background: transparent !important; }
+.call-visual-editor :is(button, input, select, textarea):focus,
+.call-visual-editor :is(button, input, select, textarea):focus-visible { border-color: inherit !important; }
+
+/* v14: keep parent category headings at Preview scale; reduce only subordinate controls. */
