@@ -59,7 +59,7 @@ const OWNER_FEATURES: MascotFeatureKnowledgeRecord = {
             title: "查手机批量生成与新内容提醒",
             location: "查手机 → 右上角批量生成",
             facts: [
-                "一次可选择 1 到 4 个 APP，只调用一次文本 API，并把结果分别保存到对应 APP。",
+                "可任选当前角色桌面上的 APP，也可以全部选中。系统分批生成，并把结果分别保存到对应 APP。",
                 "本轮生成出新内容的 APP 图标右上角会显示红点，进入该 APP 后清除。",
             ],
         },

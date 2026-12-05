@@ -1272,8 +1272,8 @@ async function buildCheckPhoneAppMessages(
     messages.push({
       role: "system",
       content: [
-        `本轮要一次生成 ${batchAppIds.length} 个查手机应用：${batchAppIds.map((id) => `${id}（${CHECKPHONE_APP_SPECS[id].label}）`).join("、")}。`,
-        "上文已经给出每个应用各自的输出契约。请依次完成全部应用；每段内部严格沿用该应用原契约，不要互相混合。",
+        `这次请求只生成以下 ${batchAppIds.length} 个查手机应用：${batchAppIds.map((id) => `${id}（${CHECKPHONE_APP_SPECS[id].label}）`).join("、")}。`,
+        "按上面的顺序为每个应用输出一个完整分区。遵守各应用的字段、格式和必填要求。各分区沿用同一角色与时间线，内容仅写入对应应用。",
         "必须使用以下纯文本边界包裹每个应用，边界之外不要输出任何文字，也不要使用 Markdown 代码块：",
         ...batchAppIds.flatMap((id) => [
           `<<<APP:${id}>>>`,
@@ -8348,23 +8348,40 @@ function parseCheckPhoneBatchAppOutput(
 }
 
 /**
- * One request generates up to four app payloads. Each app keeps its existing
- * prompt contract and parser; only the network/model round trip is shared.
+ * Process every selected app in small requests to keep model outputs within budget.
+ * Browser context stays isolated from the other apps' world books.
  */
 export async function generateCheckPhoneAppBatch(
   characterId: string,
   requestedAppIds: CheckPhoneAppId[],
 ): Promise<{ items: CheckPhoneBatchItem[]; error?: string; debugRawOutput?: string }> {
-  const appIds = uniqueAppIds(requestedAppIds).slice(0, 4);
+  const appIds = uniqueAppIds(requestedAppIds);
   if (appIds.length === 0) return { items: [], error: "请至少选择一个应用" };
-  // Separate the two world-book audiences instead of sending a mixed prompt.
-  if (appIds.includes("browser") && appIds.length > 1) {
-    const groups = [appIds.filter(id => id !== "browser"), ["browser"] as CheckPhoneAppId[]];
-    const results = await Promise.all(groups.map(ids => generateCheckPhoneAppBatch(characterId, ids)));
-    return { items: results.flatMap(result => result.items), error: results.map(result => result.error).filter(Boolean).join("；") || undefined };
+
+  const regularAppIds = appIds.filter((id) => id !== "browser");
+  const groups: CheckPhoneAppId[][] = [];
+  const appsPerRequest = 4;
+  for (let offset = 0; offset < regularAppIds.length; offset += appsPerRequest) {
+    groups.push(regularAppIds.slice(offset, offset + appsPerRequest));
   }
+  if (appIds.includes("browser")) groups.push(["browser"]);
 
+  if (groups.length === 1) return generateCheckPhoneAppGroup(characterId, groups[0]);
 
+  const items: CheckPhoneBatchItem[] = [];
+  const errors = new Set<string>();
+  for (const group of groups) {
+    const result = await generateCheckPhoneAppGroup(characterId, group);
+    items.push(...result.items);
+    if (result.error) errors.add(result.error);
+  }
+  return { items, error: [...errors].join("；") || undefined };
+}
+
+async function generateCheckPhoneAppGroup(
+  characterId: string,
+  appIds: CheckPhoneAppId[],
+): Promise<{ items: CheckPhoneBatchItem[]; error?: string; debugRawOutput?: string }> {
   const { apiConfig, preset, worldBooks, regexes } = resolveCheckPhoneConfigs(characterId);
   if (!apiConfig) return { items: [], error: "未找到可用的 API 配置" };
 

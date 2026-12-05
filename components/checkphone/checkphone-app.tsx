@@ -71,12 +71,14 @@ import { CheckPhoneXiaohongshuPage } from "@/components/checkphone/checkphone-xi
 import { CheckPhoneYoutubePage } from "@/components/checkphone/checkphone-youtube-page";
 import { publishCharacterTwitterFromCheckPhone } from "@/lib/twitter-checkphone-bridge";
 import { loadTwitterState, twitterAccountEnabled } from "@/lib/twitter-storage";
+import { refreshWalletLiving } from "@/lib/wallet-life-generation";
 import { CheckPhoneXPage } from "@/components/checkphone/checkphone-x-page";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import {
   CHECKPHONE_APP_SPECS,
   CHECKPHONE_OPTIONAL_POOL_APP_IDS,
+  CHECKPHONE_TOP_APP_COUNT,
   isCheckPhoneAppId,
   type CheckPhoneAppId,
   type CheckPhoneManifest,
@@ -603,25 +605,25 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
     }));
   }
 
+  const topApps = sanitizeCheckPhoneAppIds(manifest?.topAppIds).slice(0, CHECKPHONE_TOP_APP_COUNT);
+  const dockApps = sanitizeCheckPhoneAppIds(manifest?.dockAppIds);
+  const desktopAppIds = [...new Set([...topApps, ...dockApps])];
+  const selectedBatchAppIds = desktopAppIds.filter((id) => batchAppIds.includes(id));
+
   function toggleBatchApp(appId: CheckPhoneAppId) {
     setBatchStatus(null);
-    setBatchAppIds((current) => {
-      if (current.includes(appId)) return current.filter((id) => id !== appId);
-      if (current.length >= 4) {
-        setBatchStatus({ success: false, message: "一次最多选择 4 个应用。" });
-        return current;
-      }
-      return [...current, appId];
-    });
+    setBatchAppIds((current) => current.includes(appId)
+      ? current.filter((id) => id !== appId)
+      : [...current, appId]);
   }
 
   async function handleBatchGenerate() {
-    if (!activeCharacter || batchLoading || batchAppIds.length === 0) {
-      if (batchAppIds.length === 0) setBatchStatus({ success: false, message: "请至少选择一个应用。" });
+    if (!activeCharacter || batchLoading || selectedBatchAppIds.length === 0) {
+      if (selectedBatchAppIds.length === 0) setBatchStatus({ success: false, message: "请至少选择一个应用。" });
       return;
     }
     const characterId = activeCharacter.id;
-    const snapshotAppIds = batchAppIds.filter((id) => id !== "x");
+    const snapshotAppIds = selectedBatchAppIds.filter((id) => id !== "x" && id !== "assets");
     setBatchLoading(true);
     setBatchStatus(null);
     const updated: CheckPhoneAppId[] = [];
@@ -661,7 +663,17 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
         }
       }
 
-      if (batchAppIds.includes("x")) {
+      if (selectedBatchAppIds.includes("assets")) {
+        try {
+          const result = await refreshWalletLiving(characterId);
+          updated.push("assets");
+          if (result.skipped) errors.push(`资产：${result.skipped} 条流水因余额不足未入账`);
+        } catch (error) {
+          errors.push(`资产：${error instanceof Error ? error.message : "流水生成失败"}`);
+        }
+      }
+
+      if (selectedBatchAppIds.includes("x")) {
         try {
           const state = loadTwitterState();
           const accountId = [characterId, `${characterId}:alt`].find((id) => twitterAccountEnabled(state, id));
@@ -676,7 +688,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
       if (updated.length) updateUnreadApps(characterId, (current) => [...current, ...updated]);
       setBatchStatus({
         success: errors.length === 0,
-        message: [`已更新 ${updated.length}/${batchAppIds.length} 个应用。`, ...errors].join(" "),
+        message: [`已更新 ${updated.length}/${selectedBatchAppIds.length} 个应用。`, ...errors].join(" "),
       });
     } finally {
       setBatchLoading(false);
@@ -716,8 +728,6 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
     setConfirmClearOpen(false);
   }
 
-  const topApps = sanitizeCheckPhoneAppIds(manifest?.topAppIds);
-  const dockApps = sanitizeCheckPhoneAppIds(manifest?.dockAppIds);
   const unreadAppIds = activeCharId ? unreadAppIdsByCharacter[activeCharId] || [] : [];
   const selectedAppSpec = selectedAppId && isCheckPhoneAppId(selectedAppId) ? CHECKPHONE_APP_SPECS[selectedAppId] : null;
 
@@ -1024,7 +1034,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
                         </div>
 
                         {/* Top Apps (slice 8 to 12) -> Game Library, Music, Xiaohongshu, Reading */}
-                        {topApps.slice(8, 12).map((appId) => {
+                        {topApps.slice(8).map((appId) => {
                           const spec = CHECKPHONE_APP_SPECS[appId];
                           return (
                             <button key={appId} type="button" className="cp-app-btn" onClick={() => openApp(appId)}>
@@ -1072,21 +1082,22 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
           {batchOpen && manifest && (
             <ContentDialog
               title="批量生成手机内容"
-              confirmLabel={batchLoading ? "生成中…" : `生成所选（${batchAppIds.length}/4）`}
+              confirmLabel={batchLoading ? "生成中…" : `生成所选（${selectedBatchAppIds.length}）`}
               cancelLabel="取消"
               onCancel={() => { if (!batchLoading) setBatchOpen(false); }}
               onConfirm={handleBatchGenerate}
             >
               <div className="flex flex-col gap-3">
-                <p className="menu-desc">每次选择 1–4 个应用。浏览器使用独立配置，X 会通过角色已启用的共享账号发布一条新动态。</p>
+                <p className="menu-desc">可任选当前角色桌面上的应用，也可以全部选中。浏览器按独立配置生成，资产生成角色账本流水。选中 X 时，会通过角色已启用的共享账号发布一条动态。</p>
                 <div className="grid max-h-[48vh] grid-cols-2 gap-2 overflow-y-auto pr-1">
-                  {[...new Set([...sanitizeCheckPhoneAppIds(manifest.allAppIds), ...CHECKPHONE_EMBEDDED_APP_IDS])].map((appId) => {
+                  {desktopAppIds.map((appId) => {
                     const selected = batchAppIds.includes(appId);
                     return (
                       <button
                         key={appId}
                         type="button"
                         className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left transition ${selected ? "border-black bg-black text-white" : "border-black/10 bg-black/[0.03] text-black"}`}
+                        aria-pressed={selected}
                         onClick={() => toggleBatchApp(appId)}
                         disabled={batchLoading}
                       >

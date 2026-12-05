@@ -585,72 +585,15 @@ function CheckPhoneBubbleAvatar({
 }
 
 function CheckPhoneChatComposer() {
-  const iconStyle = {
-    width: "32px",
-    height: "32px",
-    borderRadius: "50%",
-    background: "rgba(255, 255, 255, 0.86)",
-    color: "rgba(62, 67, 95, 0.56)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    border: "1px solid rgba(255, 255, 255, 0.76)",
-    boxShadow: "0 6px 14px rgba(70, 76, 112, 0.025)",
-  };
-
   return (
-    <div
-      style={{
-        padding: "10px 14px calc(10px + env(safe-area-inset-bottom, 0px))",
-        background: "rgba(255, 255, 255, 0.78)",
-        backdropFilter: "blur(18px)",
-        borderTop: "1px solid rgba(166, 171, 197, 0.14)",
-        flexShrink: 0,
-        display: "flex",
-        alignItems: "center",
-        gap: "8px",
-        position: "relative",
-        zIndex: 1,
-      }}
-    >
-      <div style={iconStyle} aria-hidden="true">
-        <Plus size={18} strokeWidth={2.2} />
+    <div className="cp-kakao-group-composer">
+      <Plus size={19} strokeWidth={2} aria-hidden="true" />
+      <div className="cp-kakao-group-composer-field">
+        <span>Type a message...</span>
+        <Smile size={18} strokeWidth={2} aria-hidden="true" />
       </div>
-      <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          background: "#f2f3f4",
-          height: "36px",
-          borderRadius: "18px",
-          padding: "0 12px 0 15px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "10px",
-          color: "rgba(62, 67, 95, 0.42)",
-          fontSize: "calc(12px*var(--app-text-scale,1))",
-          border: "1px solid #e4e5e7",
-        }}
-      >
-        <span
-          style={{
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          Type a message...
-        </span>
-        <Smile size={17} strokeWidth={2} style={{ flexShrink: 0 }} />
-      </div>
-      <div style={iconStyle} aria-hidden="true">
-        <Mic size={17} strokeWidth={2.2} />
-      </div>
-      <div style={iconStyle} aria-hidden="true">
-        <MoreHorizontal size={18} strokeWidth={2.2} />
-      </div>
+      <Mic size={18} strokeWidth={2} aria-hidden="true" />
+      <MoreHorizontal size={19} strokeWidth={2} aria-hidden="true" />
     </div>
   );
 }

@@ -35,7 +35,6 @@ const STEAM_TABS: Array<{ id: SteamTabId; label: string }> = [
   { id: "library", label: "游戏库" },
 ];
 
-const GAME_LIBRARY_ACCENTS = ["#f5a25b", "#e96b8f", "#5b9eff", "#5fd4a4", "#ef6c5b", "#a584ff"];
 
 function formatSteamRelativeTime(iso: string): string {
   const value = new Date(iso);
@@ -90,11 +89,6 @@ function getTabEntries(payload: CheckPhoneSteamPayload | null, tab: SteamTabId):
 function formatGameLibraryHeaderTitle(title: string | undefined): string {
   const trimmed = title?.trim();
   return !trimmed || trimmed === "Steam" ? "游戏库" : trimmed;
-}
-
-function getEntryAccent(entry: SteamEntry, index: number): string {
-  const seed = entry.title.length + entry.genre.length + index;
-  return GAME_LIBRARY_ACCENTS[seed % GAME_LIBRARY_ACCENTS.length];
 }
 
 function getEntryProgress(entry: SteamEntry): number {
@@ -235,7 +229,6 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
     () => allEntries.find((item) => item.id === selectedEntryId) ?? null,
     [allEntries, selectedEntryId],
   );
-  const activeEntryIndex = activeEntry ? allEntries.findIndex((item) => item.id === activeEntry.id) : -1;
   const totalOwnedCount = payload ? payload.recentlyPlayed.length + payload.library.length : 0;
   const totalHours = payload
     ? [...payload.recentlyPlayed, ...payload.library].reduce((sum, item) => sum + item.totalHours, 0)
@@ -348,11 +341,10 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
               </div>
             ) : (
               <div className="cp-steam-list">
-                {currentEntries.map((entry, index) => {
+                {currentEntries.map((entry) => {
                   const progress = entry.section === "wishlist" ? null : getEntryProgress(entry);
                   const subMetric = getEntrySubMetric(entry);
                   const cardStyle = {
-                    "--entry-accent": getEntryAccent(entry, index),
                     "--entry-progress": `${progress ?? 0}%`,
                   } as CSSProperties;
                   return (
@@ -365,7 +357,6 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
                     >
                       <div className="cp-steam-card-cover" aria-hidden="true">
                         <span className="cp-steam-card-icon">{entry.icon}</span>
-                        <span className="cp-steam-card-sheen" />
                       </div>
                       <div className="cp-steam-card-main">
                         <div className="cp-steam-card-head">
@@ -408,7 +399,6 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
             <div
               className="cp-steam-detail-card"
               style={{
-                "--entry-accent": getEntryAccent(activeEntry, Math.max(0, activeEntryIndex)),
                 "--entry-progress": `${getEntryProgress(activeEntry)}%`,
               } as CSSProperties}
             >
