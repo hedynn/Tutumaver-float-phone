@@ -151,6 +151,8 @@ export type CheckPhoneChatBubble = {
   timeLabel: string;
   direction: "incoming" | "outgoing";
   authorLabel?: string;
+  kind?: "notice";
+  senderId?: string;
 };
 
 export type CheckPhoneChatConversation = {
@@ -185,6 +187,7 @@ export type CheckPhoneChatMomentComment = {
 
 export type CheckPhoneChatMomentItem = {
   id: string;
+  authorId?: string;
   authorLabel: string;
   authorAccent: string;
   timeLabel: string;

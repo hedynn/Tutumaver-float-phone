@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   Heart,
   MessageCircle,
-  MessageCircleMore,
   RefreshCw,
   Users,
   Grid2X2,
@@ -48,8 +47,10 @@ import {
   savePhoneSnapshot,
 } from "@/lib/checkphone-storage";
 import { splitBilingualText } from "@/lib/bilingual-text";
-import { resolveUserIdentity } from "@/lib/settings-storage";
-import { loadChatSessions } from "@/lib/chat-storage";
+import { resolveUserIdentity, USER_IDENTITIES_UPDATED_EVENT } from "@/lib/settings-storage";
+import { loadCharacters, CHARACTERS_UPDATED_EVENT } from "@/lib/character-storage";
+import { resolveChatCharacterAvatar, CHAT_CHARACTER_PROFILES_UPDATED_EVENT } from "@/lib/chat-profile-storage";
+import { CHAT_APP_SETTINGS_UPDATED_EVENT, loadChatSessions, resolveChatUserAvatar } from "@/lib/chat-storage";
 
 type CheckPhoneChatPageProps = {
   character: Character;
@@ -125,6 +126,15 @@ function isCheckPhoneStickerOnly(text: string): boolean {
 }
 
 
+function isCheckPhoneNotice(message: CheckPhoneChatBubble): boolean {
+  return message.kind === "notice" ||
+    /^[【\[]?(?:拍了拍你|[^。？！\n]{1,30}拍了拍[^。？！\n]{1,30}|[^。？！\n]{1,24}撤回了一条消息)[】\]]?$/u.test(message.text.trim());
+}
+
+function CheckPhoneNotice({ message }: { message: CheckPhoneChatBubble }) {
+  return <div className="cp-kakao-notice">{getChatListPlainText(message.text).replace(/^[【\[]|[】\]]$/g, "")}</div>;
+}
+
 function formatCheckPhonePreviewText(text: string): string {
   return text.replace(CHECKPHONE_STICKER_RE, (_, label: string) => `[${label.trim() || "表情包"}]`);
 }
@@ -165,8 +175,8 @@ function isSameBubbleSender(
   current: CheckPhoneChatBubble,
   adjacent: CheckPhoneChatBubble | undefined,
 ): boolean {
-  if (!adjacent || current.direction !== adjacent.direction) return false;
-  if ((current.authorLabel ?? "") !== (adjacent.authorLabel ?? "")) return false;
+  if (!adjacent || current.direction !== adjacent.direction || isCheckPhoneNotice(adjacent)) return false;
+  if ((current.senderId ?? current.authorLabel ?? "") !== (adjacent.senderId ?? adjacent.authorLabel ?? "")) return false;
 
   const currentTime = parseCheckPhoneTimeRank(current.timeLabel);
   const adjacentTime = parseCheckPhoneTimeRank(adjacent.timeLabel);
@@ -407,33 +417,12 @@ function CheckPhoneSticker({
   }, [cacheKey, characterId, normalizedLabel, resolvedUrl]);
 
   if (resolvedUrl) {
-    return (
-      <img
-        src={resolvedUrl}
-        alt={normalizedLabel || "表情包"}
-        style={{
-          width: "92px",
-          height: "92px",
-          objectFit: "contain",
-          display: "block",
-        }}
-      />
-    );
+    return <img className="cp-kakao-sticker-image" src={resolvedUrl} alt={normalizedLabel || "表情包"} />;
   }
 
   const builtIn = normalizedLabel ? findStickerByName(normalizedLabel) : undefined;
   if (builtIn?.emoji) {
-    return (
-      <span
-        style={{
-          display: "inline-block",
-          fontSize: "calc(42px*var(--app-text-scale,1))",
-          lineHeight: 1,
-        }}
-      >
-        {builtIn.emoji}
-      </span>
-    );
+    return <span className="cp-kakao-sticker-emoji">{builtIn.emoji}</span>;
   }
 
   return <span>{`[${normalizedLabel || "表情包"}]`}</span>;
@@ -524,53 +513,47 @@ function CheckPhoneMomentMedia({
   if (!resolvedPhotoUrl && !mediaDescription) return null;
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "8px",
-        margin: "0 0 16px",
-        alignItems: "flex-start",
-      }}
-    >
+    <figure className="cp-kakao-moment-media">
       {resolvedPhotoUrl ? (
-        <img
-          src={resolvedPhotoUrl}
-          alt={mediaDescription}
-          style={{
-            maxWidth: "100%",
-            maxHeight: "220px",
-            objectFit: "scale-down",
-            borderRadius: "12px",
-            border: "1px solid #f0f0f0",
-            background: "#f8f8f8",
-          }}
-        />
-      ) : null}
-      {mediaDescription ? (
-        <div
-          style={{
-            width: "100%",
-            fontSize: "calc(12px*var(--app-text-scale,1))",
-            lineHeight: 1.55,
-            color: "#616167",
-            whiteSpace: "pre-wrap",
-            textAlign: "start",
-          }}
-        >
+        <>
+          <img src={resolvedPhotoUrl} alt={mediaDescription || "动态配图"}
+            onError={() => setResolvedPhotoUrl(null)} loading="lazy" />
+          {mediaDescription && <figcaption><CheckPhoneBilingualText text={mediaDescription} tone="chat" /></figcaption>}
+        </>
+      ) : (
+        <div className="cp-kakao-moment-text-photo">
           <CheckPhoneBilingualText text={mediaDescription} tone="chat" />
         </div>
-      ) : null}
-    </div>
+      )}
+    </figure>
   );
+}
+
+function CheckPhoneAvatarImage({ source, label }: { source?: string | null; label: string }) {
+  const [image, setImage] = useState<{ source: string; url: string } | null>(null);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  useEffect(() => {
+    if (!source?.startsWith("asset://")) return;
+    let active = true;
+    void getChatImageFromIndexedDB(source.slice(8)).then((url) => {
+      if (active && url) setImage({ source, url });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [source]);
+  const url = source?.startsWith("asset://") ? (image?.source === source ? image.url : null) : source;
+  return url && url !== failedSource
+    ? <img className="cp-kakao-avatar-image" src={url} alt="" onError={() => setFailedSource(url)} />
+    : getInitial(label);
 }
 
 function CheckPhoneBubbleAvatar({
   label,
+  source,
   visible,
   reserveSpace = true,
 }: {
   label: string;
+  source?: string | null;
   visible: boolean;
   reserveSpace?: boolean;
 }) {
@@ -578,6 +561,8 @@ function CheckPhoneBubbleAvatar({
 
   return (
     <div
+      className="cp-kakao-bubble-avatar"
+      aria-hidden="true"
       style={{
         width: "38px",
         height: "38px",
@@ -594,7 +579,7 @@ function CheckPhoneBubbleAvatar({
         boxShadow: visible ? "0 6px 14px rgba(82, 88, 123, 0.05)" : "none",
       }}
     >
-      {label}
+      {visible && <CheckPhoneAvatarImage source={source} label={label} />}
     </div>
   );
 }
@@ -766,23 +751,47 @@ export function CheckPhoneChatPage({
   }
 
   const payload = snapshot?.payload ? projectCheckPhoneChat(character.id, snapshot.payload) : hasPlayChats(character.id) ? projectCheckPhoneChat(character.id,{headerTitle:"聊天",headerSubtitle:"",conversations:[],groups:[],momentsFeed:[],contacts:[]}) : null;
-  const [characterRemarkRevision, setCharacterRemarkRevision] = useState(0);
+  const [profileRevision, setProfileRevision] = useState(0);
   useEffect(() => {
-    const handleRemarkUpdated = (event: Event) => {
-      const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
-      if (!detail?.sessionId) return;
-      const directSession = loadChatSessions().find(item => item.id === detail.sessionId && !item.isGroup && item.contactId === character.id);
-      if (directSession) setCharacterRemarkRevision(value => value + 1);
+    const refresh = () => setProfileRevision((value) => value + 1);
+    const events = [
+      "chat-character-remark-updated",
+      "settings-bindings-updated",
+      USER_IDENTITIES_UPDATED_EVENT,
+      CHAT_CHARACTER_PROFILES_UPDATED_EVENT,
+      CHAT_APP_SETTINGS_UPDATED_EVENT,
+      CHARACTERS_UPDATED_EVENT,
+    ];
+    events.forEach((event) => window.addEventListener(event, refresh));
+    return () => events.forEach((event) => window.removeEventListener(event, refresh));
+  }, []);
+  const { people, phoneOwnerAvatar, userAvatar, checkPhoneUserDisplayName } = useMemo(() => {
+    const people = loadCharacters();
+    const liveCharacter = people.find((item) => item.id === character.id) ?? character;
+    const directSession = loadChatSessions().find((item) => !item.isGroup && item.contactId === character.id);
+    const identity = resolveUserIdentity(character.id, "checkphone");
+    return {
+      people,
+      phoneOwnerAvatar: resolveChatCharacterAvatar(liveCharacter),
+      userAvatar: resolveChatUserAvatar(directSession, identity?.avatarUrl),
+      checkPhoneUserDisplayName: directSession?.characterRemarkForUser?.trim() || identity?.name?.trim() || "用户",
     };
-    window.addEventListener("chat-character-remark-updated", handleRemarkUpdated);
-    return () => window.removeEventListener("chat-character-remark-updated", handleRemarkUpdated);
-  }, [character.id]);
-  const checkPhoneUserDisplayName = useMemo(() => {
-    const characterRemark = loadChatSessions()
-      .find(item => !item.isGroup && item.contactId === character.id)
-      ?.characterRemarkForUser?.trim();
-    return characterRemark || resolveUserIdentity(character.id, "checkphone")?.name?.trim() || "用户";
-  }, [character.id, characterRemarkRevision]);
+  }, [character, profileRevision]);
+  const avatarByName = (name: string) => {
+    const target = name.trim().normalize("NFKC");
+    const matches = people.filter((person) => person.name.trim().normalize("NFKC") === target);
+    if (matches.length === 1) return resolveChatCharacterAvatar(matches[0]);
+    return target && target === checkPhoneUserDisplayName ? userAvatar : null;
+  };
+  const avatarForIdentity = (id: string | undefined, label: string) => {
+    if (id === "user") return userAvatar;
+    return id ? resolveChatCharacterAvatar(people.find((person) => person.id === id)) : avatarByName(label);
+  };
+  const avatarForMessage = (message: CheckPhoneChatBubble, partner: string, realDirect = false) => {
+    if (message.direction === "outgoing") return phoneOwnerAvatar;
+    if (realDirect) return userAvatar;
+    return avatarForIdentity(message.senderId, message.authorLabel || partner);
+  };
   const getConversationDisplayName = (item: CheckPhoneChatConversation | null | undefined): string => {
     if (!item) return "";
     return isRealDirectConversation(item) ? checkPhoneUserDisplayName : item.name;
@@ -892,11 +901,12 @@ export function CheckPhoneChatPage({
                     gap: "8px",
                   }}
                 >
+                  {activeGroup && (
                   <div
                     style={{
                       width: "40px",
                       height: "40px",
-                      borderRadius: activeGroup ? "15px" : "50%",
+                      borderRadius: "15px",
                       background: "#fff",
                       display: "flex",
                       alignItems: "center",
@@ -907,12 +917,9 @@ export function CheckPhoneChatPage({
                       flexShrink: 0,
                     }}
                   >
-                    {activeGroup ? (
-                      <Users size={19} strokeWidth={1.7} />
-                    ) : (
-                      getInitial(activeConversationDisplayName)
-                    )}
+                    <Users size={19} strokeWidth={1.7} />
                   </div>
+                  )}
                   <strong
                     style={{
                       minWidth: 0,
@@ -1175,7 +1182,7 @@ export function CheckPhoneChatPage({
                             flexShrink: 0,
                           }}
                       >
-                        {getInitial(conversationName)}
+                        <CheckPhoneAvatarImage source={isRealDirectConversation(item) ? userAvatar : avatarByName(conversationName)} label={conversationName} />
                       </div>
                       <div
                         className="cp-kakao-conversation-copy"
@@ -1433,229 +1440,29 @@ export function CheckPhoneChatPage({
               )}
 
               {selectedTab === "moments" && (
-                  <div
-                    className="cp-kakao-moments-list"
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "18px",
-                      padding: "16px 18px",
-                    }}
-                  >
+                <div className="cp-kakao-moments-list">
                   {sortedMomentsFeed.map((item) => (
-                    <article
-                      key={item.id}
-                      className="cp-kakao-moment-card"
-                        style={{
-                          background: "rgba(255, 255, 255, 0.86)",
-                          padding: "18px 18px 20px",
-                          borderRadius: "16px",
-                          border: "1px solid rgba(255, 255, 255, 0.78)",
-                          boxShadow: "0 10px 24px rgba(70, 76, 112, 0.04)",
-                          display: "flex",
-                          flexDirection: "column",
-                        }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "12px",
-                          marginBottom: "16px",
-                        }}
-                      >
-                        <div
-                          style={{
-                              width: "44px",
-                              height: "44px",
-                              borderRadius: "50%",
-                              background: "#fff",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                              fontSize: "calc(14px*var(--app-text-scale,1))",
-                              color: "#171717",
-                              fontWeight: "600",
-                          }}
-                        >
-                          {getInitial(item.authorLabel)}
-                        </div>
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            flex: 1,
-                          }}
-                        >
-                          <strong
-                            style={{
-                                fontSize: "calc(14px*var(--app-text-scale,1))",
-                                color: "#222222",
-                                fontWeight: 600,
-                            }}
-                          >
-                            {item.authorLabel}
-                          </strong>
-                          <time
-                            style={{
-                                fontSize: "calc(10px*var(--app-text-scale,1))",
-                                color: "rgba(62, 67, 95, 0.48)",
-                                marginTop: "2px",
-                            }}
-                          >
-                            {formatCheckPhoneDisplayTime(item.timeLabel)}
-                            </time>
-                          </div>
-                          <div
-                            aria-hidden="true"
-                            style={{
-                              color: "rgba(62, 67, 95, 0.36)",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              flexShrink: 0,
-                              transform: "translateY(-14px)",
-                            }}
-                          >
-                            <MoreHorizontal size={22} strokeWidth={2.2} />
-                          </div>
-                        </div>
-                        <p
-                          style={{
-                            margin: "2px 0 18px",
-                            fontSize: "calc(13px*var(--app-text-scale,1))",
-                            color: "#353a54",
-                            lineHeight: 1.75,
-                            letterSpacing: "0.01em",
-                          }}
-                      >
-                        <CheckPhoneBilingualText text={item.body} tone="chat" />
-                      </p>
+                    <article key={item.id} className="cp-kakao-moment-card">
+                      <header className="cp-kakao-moment-byline">
+                        <span className="cp-kakao-moment-avatar"><CheckPhoneAvatarImage source={avatarForIdentity(item.authorId, item.authorLabel)} label={item.authorLabel} /></span>
+                        <strong>{item.authorLabel}</strong>
+                        <time>{formatCheckPhoneDisplayTime(item.timeLabel)}</time>
+                      </header>
                       <CheckPhoneMomentMedia item={item} />
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "16px",
-                          marginBottom: "16px",
-                        }}
-                      >
-                        {item.mediaLabel && !getMomentMediaDescription(item) && (
-                          <span
-                            style={{
-                              fontSize: "calc(10px*var(--app-text-scale,1))",
-                              color: "#666",
-                              background: "#f9f9f9",
-                              padding: "4px 8px",
-                              borderRadius: "4px",
-                            }}
-                          >
-                            {item.mediaLabel}
-                          </span>
-                        )}
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "11px",
-                              marginLeft: "auto",
-                              color: "rgba(34, 34, 34, 0.72)",
-                              fontSize: "calc(13px*var(--app-text-scale,1))",
-                              fontWeight: 500,
-                              lineHeight: 1,
-                            }}
-                          >
-                            <span
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                gap: "6px",
-                                height: "18px",
-                              }}
-                            >
-                              <Heart
-                                size={18}
-                                fill="currentColor"
-                                strokeWidth={0}
-                                style={{ display: "block", flexShrink: 0, transform: "translateY(-1px)" }}
-                              />
-                              {formatMomentCountLabel(item.likeCountLabel)}
-                            </span>
-                            <span
-                              aria-hidden="true"
-                              style={{
-                                width: "1px",
-                                height: "12px",
-                                background: "rgba(0, 0, 0, 0.08)",
-                              }}
-                            />
-                            <span
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                gap: "6px",
-                                height: "18px",
-                              }}
-                            >
-                              <MessageCircleMore
-                                size={19}
-                                fill="rgba(34, 34, 34, 0.72)"
-                                color="#fff"
-                                strokeWidth={2.5}
-                                style={{ display: "block", flexShrink: 0, transform: "translateY(-1px)" }}
-                              />
-                              {formatMomentCountLabel(item.commentCountLabel)}
-                            </span>
-                          </div>
+                      <div className="cp-kakao-moment-engagement">
+                        <span aria-label={`${formatMomentCountLabel(item.likeCountLabel)} 个赞`}><Heart size={17} aria-hidden="true" />{formatMomentCountLabel(item.likeCountLabel)}</span>
+                        <span aria-label={`${formatMomentCountLabel(item.commentCountLabel)} 条评论`}><MessageCircle size={17} aria-hidden="true" />{formatMomentCountLabel(item.commentCountLabel)}</span>
                       </div>
+                      {item.body && <p className="cp-kakao-moment-copy"><strong>{item.authorLabel}</strong> <CheckPhoneBilingualText text={item.body} tone="chat" /></p>}
                       {item.comments.length > 0 && (
-                        <div
-                          style={{
-                              padding: "10px 0 0",
-                              borderTop: "1px solid #e7e7e7",
-                              display: "flex",
-                            flexDirection: "column",
-                            gap: "8px",
-                          }}
-                        >
+                        <ul className="cp-kakao-moment-comments">
                           {item.comments.map((comment) => (
-                            <div
-                              key={comment.id}
-                              style={{
-                                fontSize: "calc(11px*var(--app-text-scale,1))",
-                                color: "#333",
-                                lineHeight: 1.5,
-                              }}
-                            >
-                                <strong style={{ fontWeight: 600, color: "#332d00" }}>
-                                {comment.authorLabel}
-                              </strong>
-                              {comment.replyToLabel ? (
-                                <span
-                                  style={{ color: "#999", margin: "0 4px" }}
-                                >
-                                  to
-                                </span>
-                              ) : (
-                                <span style={{ margin: "0 4px" }}>:</span>
-                              )}
-                              {comment.replyToLabel ? (
-                                <strong
-                                  style={{
-                                      fontWeight: 600,
-                                      color: "#171717",
-                                    marginRight: "4px",
-                                  }}
-                                >
-                                  {comment.replyToLabel}:
-                                </strong>
-                              ) : null}
-                              <span><CheckPhoneBilingualText text={comment.text} tone="chat" variant="inline" /></span>
-                            </div>
+                            <li key={comment.id}>
+                              <strong>{comment.authorLabel}</strong>{comment.replyToLabel && <> 回复 <strong>{comment.replyToLabel}</strong></>}{" "}
+                              <CheckPhoneBilingualText text={comment.text} tone="chat" variant="inline" />
+                            </li>
                           ))}
-                        </div>
+                        </ul>
                       )}
                     </article>
                   ))}
@@ -1703,8 +1510,9 @@ export function CheckPhoneChatPage({
                             fontWeight: "600",
                           flexShrink: 0,
                         }}
+                        className="cp-kakao-contact-avatar"
                       >
-                        {getInitial(item.name)}
+                        <CheckPhoneAvatarImage source={avatarByName(item.name)} label={item.name} />
                       </div>
                       <div
                         style={{
@@ -1882,6 +1690,8 @@ export function CheckPhoneChatPage({
                 }}
               >
                 {activeConversation.messages.map((message, index, messages) => {
+                  if (isCheckPhoneNotice(message)) return <CheckPhoneNotice key={message.id} message={message} />;
+                  const avatar = avatarForMessage(message, activeConversationDisplayName, isRealDirectConversation(activeConversation));
                   const stickerOnly = isCheckPhoneStickerOnly(message.text);
                   const outgoing = message.direction === "outgoing";
                   const groupedWithPrevious = isSameBubbleSender(
@@ -1916,8 +1726,9 @@ export function CheckPhoneChatPage({
                       >
                         <CheckPhoneBubbleAvatar
                           label={outgoing ? "我" : getInitial(activeConversationDisplayName)}
-                          visible={!outgoing && !groupedWithPrevious}
-                          reserveSpace={!outgoing}
+                          source={avatar}
+                          visible={(!outgoing || !!avatar) && !groupedWithPrevious}
+                          reserveSpace={!outgoing || !!avatar}
                         />
                         <div className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}${stickerOnly ? " is-sticker" : ""}`}>
                           <span style={{ position: "relative", zIndex: 1, display: "block" }}>
@@ -1984,6 +1795,8 @@ export function CheckPhoneChatPage({
                 }}
               >
                 {activeGroup.messages.map((message, index, messages) => {
+                  if (isCheckPhoneNotice(message)) return <CheckPhoneNotice key={message.id} message={message} />;
+                  const avatar = avatarForMessage(message, activeGroup.name);
                   const stickerOnly = isCheckPhoneStickerOnly(message.text);
                   const outgoing = message.direction === "outgoing";
                   const speakerLabel = outgoing ? "我" : message.authorLabel;
@@ -2019,8 +1832,9 @@ export function CheckPhoneChatPage({
                       >
                         <CheckPhoneBubbleAvatar
                           label={outgoing ? "我" : getInitial(message.authorLabel || activeGroup.name)}
-                          visible={!outgoing && !groupedWithPrevious}
-                          reserveSpace={!outgoing}
+                          source={avatar}
+                          visible={(!outgoing || !!avatar) && !groupedWithPrevious}
+                          reserveSpace={!outgoing || !!avatar}
                         />
                         <div className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}${stickerOnly ? " is-sticker" : ""}`}>
                           <span style={{ position: "relative", zIndex: 1, display: "block" }}>

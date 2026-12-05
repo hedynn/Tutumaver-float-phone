@@ -14,6 +14,7 @@ import type {
   CheckPhoneSnapshot,
   CheckPhoneVoicemail,
 } from "@/lib/checkphone-config";
+import { splitBilingualText } from "@/lib/bilingual-text";
 import { formatChatUiTime } from "@/lib/chat-time";
 import { generateCheckPhonePhone } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
@@ -66,6 +67,11 @@ function getDirectionIcon(direction: CheckPhoneCallDirection) {
 function getContactInitial(name: string): string {
   const trimmed = name.trim();
   return trimmed ? trimmed.slice(0, 1).toUpperCase() : "?";
+}
+
+function PhonePreview({ text }: { text: string }) {
+  const preview = (splitBilingualText(text)?.original ?? text).replace(/\s+/g, " ").trim();
+  return preview ? <p className="cp-phone-row-preview" aria-hidden="true">{preview}</p> : null;
 }
 
 function PhoneDetail({ label, text, thought = false }: { label: string; text: string; thought?: boolean }) {
@@ -338,6 +344,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                               <em>{item.durationLabel}</em>
                             )}
                           </div>
+                          <PhonePreview text={item.summary} />
                         </div>
                       </button>
 
@@ -374,6 +381,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                             <span>{item.tagLabel}</span>
                             <em>{item.accentLabel}</em>
                           </div>
+                          <PhonePreview text={item.note} />
                         </div>
                       </button>
                       
@@ -409,6 +417,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                             <Voicemail size={12} strokeWidth={2.2} className="cp-call-flow-icon" />
                             <em>{item.durationLabel}</em>
                           </div>
+                          <PhonePreview text={item.transcript} />
                         </div>
                       </button>
 

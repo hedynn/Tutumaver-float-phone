@@ -140,9 +140,8 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
   }
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [visibleCount, setVisibleCount] = useState(10);
   const [showBlocked, setShowBlocked] = useState(false);
-  useEffect(() => { setVisibleCount(10); setShowBlocked(false); }, [character.id, searchQuery]);
+  useEffect(() => { setShowBlocked(false); }, [character.id, searchQuery]);
   const [smsRevision, setSmsRevision] = useState(0);
   useEffect(() => { const changed = () => setSmsRevision(v => v + 1); window.addEventListener(SMS_EVENT, changed); window.addEventListener(COMMUNICATIONS_UPDATED_EVENT, changed); return () => { window.removeEventListener(SMS_EVENT, changed); window.removeEventListener(COMMUNICATIONS_UPDATED_EVENT, changed); }; }, []);
 
@@ -159,8 +158,6 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
     );
   }, [allThreads, searchQuery]);
   const display = useMemo(() => checkPhoneSmsDisplay(threads), [threads]);
-  const hasMoreThreads = visibleCount < display.normal.length;
-  const shownThreads = display.normal.slice(0, visibleCount);
   const selectedThread = useMemo(
     () => threads.find((thread) => thread.id === selectedThreadId) ?? null,
     [threads, selectedThreadId],
@@ -265,7 +262,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
 
         {payload && !selectedThread && (
           <div className="cp-messages-thread-list">
-            {[...shownThreads, ...(!hasMoreThreads && showBlocked ? display.blocked : [])].map((thread) => (
+            {[...display.normal, ...(showBlocked ? display.blocked : [])].map((thread) => (
               <button
                 key={thread.id}
                 type="button"
@@ -291,8 +288,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
                 <ChevronRight size={16} strokeWidth={2.2} className="cp-message-thread-arrow" />
               </button>
             ))}
-            {hasMoreThreads && <button type="button" className="cp-message-thread-card" onClick={() => setVisibleCount(count => count + 10)}>查看更多</button>}
-            {!hasMoreThreads && display.blocked.length > 0 && (
+            {display.blocked.length > 0 && (
               <button type="button" className="cp-message-thread-card" aria-expanded={showBlocked} onClick={() => setShowBlocked(value => !value)}>
                 {showBlocked ? "收起已拦截的虚拟号码" : `已拦截的虚拟号码（${display.blocked.length}）`}
               </button>

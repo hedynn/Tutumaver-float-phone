@@ -36,53 +36,38 @@ const READING_TITLES: Record<ReadingTabId, string> = {
   notes: "读书笔记",
 };
 
-function getCoverLayout(id: string) {
-  const hash = Array.from(id).reduce((total, char) => total + char.charCodeAt(0), 0);
-  return `layout-${(hash % 4) + 1}`;
-}
+const BOOK_STATUS: Record<CheckPhoneReadingBook["status"], string> = {
+  reading: "在读",
+  finished: "已读完",
+  wishlist: "想读",
+  paused: "暂停",
+};
 
-function ReadingCover({
-  book,
-  large = false,
-}: {
-  book: CheckPhoneReadingBook;
-  large?: boolean;
-}) {
-  const layout = getCoverLayout(book.id);
+function ReadingCover({ book }: { book: CheckPhoneReadingBook }) {
   return (
-    <div className={`cp-reading-cover cp-reading-cover--${book.tone} cp-reading-cover--${layout} ${large ? "cp-reading-cover--large" : ""}`}>
-      <span className="cp-reading-cover-author">{book.author}</span>
-      <strong className="cp-reading-cover-title">{book.title}</strong>
-      <span className={`cp-reading-cover-icon ${large ? "cp-reading-cover-icon--large" : ""}`}>{book.coverIcon}</span>
+    <div className={`cp-reader-cover cp-reader-cover--${book.tone}`} aria-hidden="true">
+      <span>{book.author}</span>
+      <strong>{book.title}</strong>
+      <span className="cp-reader-cover-mark">{book.coverIcon}</span>
     </div>
   );
 }
 
-function ReadingBookCard({
-  book,
-  onOpen,
-  shelf = false,
-}: {
-  book: CheckPhoneReadingBook;
-  onOpen: () => void;
-  shelf?: boolean;
-}) {
+function ReadingBookCard({ book, onOpen }: { book: CheckPhoneReadingBook; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      className={`cp-reading-book-card ${shelf ? "cp-reading-book-card--shelf" : ""}`}
-      aria-label={book.title}
-      onClick={onOpen}
-    >
+    <button type="button" className="cp-reader-library-item" onClick={onOpen}>
       <ReadingCover book={book} />
-      <div className="cp-reading-book-body">
-        <strong>{book.title}</strong>
-        <span>{book.author}</span>
-        {!shelf && <p>{book.summary}</p>}
-        <em>{book.progressLabel}</em>
-      </div>
+      <strong>{book.title}</strong>
+      <span>{book.author}</span>
+      <span className="cp-reader-book-progress">{book.progressLabel || BOOK_STATUS[book.status]}</span>
     </button>
   );
+}
+
+function bookProgress(label: string): number | null {
+  const match = label.match(/(\d+(?:\.\d+)?)\s*[%％]/);
+  if (!match) return null;
+  return Math.min(100, Number(match[1]));
 }
 
 export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPageProps) {
@@ -197,18 +182,21 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
     [activeBook, payload],
   );
 
+  const [featuredBook, ...otherCurrentBooks] = payload?.currentBooks ?? [];
+  const featuredProgress = featuredBook ? bookProgress(featuredBook.progressLabel) : null;
+
   const backAction = activeBook
     ? () => setSelectedBookId(null)
     : onBack;
 
   return (
-    <div className="cp-reading-module">
+    <div className="cp-reading-module cp-reader-library">
       <header className="cp-reading-appbar">
-        <button type="button" className="cp-float-back" onClick={backAction} aria-label="Back">
+        <button type="button" className="cp-float-back" onClick={backAction} aria-label="返回">
           <ChevronLeft size={22} strokeWidth={2.5} />
         </button>
         <div className="cp-appbar-actions">
-          <button type="button" className="cp-float-refresh" onClick={handleRefresh} disabled={loading} aria-label="Refresh">
+          <button type="button" className="cp-float-refresh" onClick={handleRefresh} disabled={loading} aria-label="刷新书库">
             <RefreshCw size={18} strokeWidth={2.5} className={loading ? "cp-spin" : ""} />
           </button>
           <button
@@ -216,7 +204,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
             className="cp-float-clear"
             onClick={() => setConfirmClearOpen(true)}
             disabled={loading || !snapshot}
-            aria-label="Clear reading snapshot"
+            aria-label="清空书库"
           >
             <Trash2 size={17} strokeWidth={2.25} />
           </button>
@@ -253,28 +241,45 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
 
         {payload && (
           <>
-            <div key={selectedTab} className="cp-reading-scroll">
-              <div className="cp-reading-header-stack">
-                <h1 className="cp-reading-header-title">{READING_TITLES[selectedTab]}</h1>
-              </div>
+            <div key={selectedTab} className="cp-reading-scroll cp-reader-page">
+              <h1 className="cp-reader-page-title">{READING_TITLES[selectedTab]}</h1>
 
               {selectedTab === "current" && (
-                <section className="cp-reading-stage">
-                  <div className="cp-reading-profile-card">
-                    <p><CheckPhoneBilingualText text={payload.profile.status || payload.profile.summary || "最近的阅读痕迹"} tone="reading" /></p>
-                    <time>{[character.name, payload.profile.updatedLabel].filter(Boolean).join(" · ")}</time>
-                  </div>
-                  <h2 className="cp-reading-section-head">正在读</h2>
-                  <div className="cp-reading-book-stack">
-                    {payload.currentBooks.map((book) => (
-                      <ReadingBookCard key={book.id} book={book} shelf onOpen={() => setSelectedBookId(book.id)} />
-                    ))}
-                  </div>
-                </section>
+                <>
+                  {featuredBook && (
+                    <button className="cp-reader-featured" type="button" onClick={() => setSelectedBookId(featuredBook.id)}>
+                      <ReadingCover book={featuredBook} />
+                      <div className="cp-reader-featured-info">
+                        <strong>{featuredBook.title}</strong>
+                        <span>{featuredBook.author}</span>
+                        {featuredBook.summary && <p>{featuredBook.summary}</p>}
+                        {featuredProgress !== null && <progress max={100} value={featuredProgress} aria-label="阅读进度" />}
+                        <span className="cp-reader-book-progress">{featuredBook.progressLabel || BOOK_STATUS[featuredBook.status]}</span>
+                      </div>
+                    </button>
+                  )}
+                  {otherCurrentBooks.length > 0 && (
+                    <section className="cp-reader-current">
+                      <h2>其他在读</h2>
+                      <div className="cp-reader-shelf">
+                        {otherCurrentBooks.map((book) => <ReadingBookCard key={book.id} book={book} onOpen={() => setSelectedBookId(book.id)} />)}
+                      </div>
+                    </section>
+                  )}
+                  {(payload.profile.status || payload.profile.summary) && (
+                    <aside className="cp-reader-journal">
+                      <h2>阅读手记</h2>
+                      <p><CheckPhoneBilingualText text={payload.profile.status || payload.profile.summary || ""} tone="reading" /></p>
+                      <span>{[character.name, payload.profile.updatedLabel].filter(Boolean).join(" · ")}</span>
+                    </aside>
+                  )}
+                  {!featuredBook && <p className="cp-reader-empty">暂无在读书籍</p>}
+                </>
               )}
 
               {selectedTab === "highlights" && (
                 <section className="cp-reading-list">
+                  {!payload.highlights.length && <p className="cp-reader-empty">暂无书摘</p>}
                   {payload.highlights.map((item) => {
                     const book = allBooks.find((entry) => entry.id === item.bookId);
                     return (
@@ -295,15 +300,17 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
               )}
 
               {selectedTab === "library" && (
-                <section className="cp-reading-library-grid">
+                <section className="cp-reader-shelf">
+                  {!payload.libraryBooks.length && <p className="cp-reader-empty">书架里暂无书籍</p>}
                   {payload.libraryBooks.map((book) => (
-                    <ReadingBookCard key={book.id} book={book} shelf onOpen={() => setSelectedBookId(book.id)} />
+                    <ReadingBookCard key={book.id} book={book} onOpen={() => setSelectedBookId(book.id)} />
                   ))}
                 </section>
               )}
 
               {selectedTab === "notes" && (
                 <section className="cp-reading-list">
+                  {!payload.notes.length && <p className="cp-reader-empty">暂无笔记</p>}
                   {payload.notes.map((item) => {
                     const book = allBooks.find((entry) => entry.id === item.bookId);
                     return (
@@ -363,26 +370,31 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
               type="button"
               className="cp-reading-book-modal-close"
               onClick={() => setSelectedBookId(null)}
-              aria-label="Close book details"
+              aria-label="关闭图书详情"
             >
               ×
             </button>
             <div className="cp-reading-book-modal-scroll">
               <div className="cp-reading-book-modal-head">
-                <ReadingCover book={activeBook} large />
+                <ReadingCover book={activeBook} />
                 <div className="cp-reading-book-modal-title">
                   <span>{activeBook.author}</span>
                   <h3><CheckPhoneBilingualText text={activeBook.title} tone="reading" /></h3>
                   <div className="cp-reading-meta-row cp-reading-book-modal-meta">
                     <span>{activeBook.progressLabel}</span>
-                    <em>{activeBook.status}</em>
+                    <em>{BOOK_STATUS[activeBook.status]}</em>
                   </div>
                 </div>
               </div>
               <div className="cp-reading-tag-row">
                 {activeBook.tags.map((tag) => <em key={tag}>#{tag}</em>)}
               </div>
-              <p className="cp-reading-detail-body"><CheckPhoneBilingualText text={activeBook.summary} tone="reading" /></p>
+              {activeBook.summary && (
+                <section className="cp-reader-book-about">
+                  <h4>图书简介</h4>
+                  <p className="cp-reading-detail-body"><CheckPhoneBilingualText text={activeBook.summary} tone="reading" /></p>
+                </section>
+              )}
               {(activeBookHighlights.length > 0 || activeBookNotes.length > 0) && (
                 <div className="cp-reading-related cp-reading-book-modal-related">
                   {activeBookHighlights.length > 0 && (

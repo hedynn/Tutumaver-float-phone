@@ -937,11 +937,29 @@ function normalizeEntityName(value: string | undefined): string {
   return (value ?? "").trim().toLowerCase();
 }
 
+function isCheckPhoneChatNotice(message: ChatMessage): boolean {
+  if (message.isRetracted) return true;
+  switch (message.mediaType) {
+    case "poke":
+    case "group_admin_notice":
+    case "music_notify":
+    case "accept_red_packet":
+    case "decline_red_packet":
+    case "accept_transfer":
+    case "decline_transfer":
+    case "accept_payment_request":
+    case "decline_payment_request":
+      return true;
+    default:
+      return false;
+  }
+}
+
 function normalizeVisibleChatMessages(messages: ChatMessage[]): ChatMessage[] {
   return messages.filter((msg) => {
     if (msg.mediaType === "tool_call" || msg.mediaType === "tool_result" || msg.mediaType === "memory_write_request" || msg.mediaType === "tool_notice") return false;
     if (msg.origin === "reading_discuss" || msg.mediaType === "reading_discuss") return false;
-    if (msg.role === "system") return false;
+    if (msg.role === "system" && !isCheckPhoneChatNotice(msg)) return false;
     const preview = getChatMessagePreview(msg).trim();
     return !!preview;
   });
@@ -980,6 +998,8 @@ function extractDirectConversation(
         text: getCheckPhoneRealChatText(msg),
         timeLabel: formatChatUiTime(msg.createdAt),
         direction: msg.role === "user" ? "incoming" : "outgoing",
+        kind: isCheckPhoneChatNotice(msg) ? "notice" : undefined,
+        senderId: msg.role === "user" ? "user" : characterId,
       })),
     },
   ];
@@ -1020,6 +1040,8 @@ function extractRealGroups(
             text: getCheckPhoneRealChatText(msg),
             timeLabel: formatChatUiTime(msg.createdAt),
             direction: outgoing ? "outgoing" : "incoming",
+            kind: isCheckPhoneChatNotice(msg) ? "notice" : undefined,
+            senderId: msg.role === "user" ? "user" : msg.senderCharacterId || (outgoing ? characterId : undefined),
           };
         }),
       };
@@ -1041,6 +1063,7 @@ function extractRealMoments(characterId: string, userName: string): CheckPhoneCh
     const authorLabel = resolveCheckPhoneDisplayName(post.authorType, post.authorId, undefined, userName, characterId);
     return {
       id: `real_moment_${post.id}`,
+      authorId: post.authorType === "user" ? "user" : post.authorId,
       authorLabel,
       authorAccent:
         post.authorType === "user"

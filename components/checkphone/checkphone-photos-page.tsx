@@ -255,15 +255,12 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                           {cover ? <PhotoPreviewIcon icon={cover.previewIcon} /> : null}
                         </div>
                         <div className="cp-photo-album-meta">
-                          <div>
-                            <span className="cp-photo-album-eyebrow">{album.updatedLabel}</span>
-                            <h4><CheckPhoneBilingualText text={album.title} tone="photos" /></h4>
-                            <p><CheckPhoneBilingualText text={album.moodLabel} tone="photos" /></p>
+                          <div className="cp-photo-album-facts">
+                            <span>{album.updatedLabel}</span>
+                            <span>共{album.count}</span>
                           </div>
-                          <div className="cp-photo-album-side">
-                            <span>共</span>
-                            <b>{album.count}</b>
-                          </div>
+                          <h4><CheckPhoneBilingualText text={album.title} tone="photos" /></h4>
+                          <p><CheckPhoneBilingualText text={album.moodLabel} tone="photos" /></p>
                         </div>
                       </button>
                     );

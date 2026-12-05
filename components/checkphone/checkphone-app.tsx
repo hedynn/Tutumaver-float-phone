@@ -69,6 +69,8 @@ import { CheckPhoneTakeoutPage } from "@/components/checkphone/checkphone-takeou
 import { CheckPhoneWeiboPage } from "@/components/checkphone/checkphone-weibo-page";
 import { CheckPhoneXiaohongshuPage } from "@/components/checkphone/checkphone-xiaohongshu-page";
 import { CheckPhoneYoutubePage } from "@/components/checkphone/checkphone-youtube-page";
+import { publishCharacterTwitterFromCheckPhone } from "@/lib/twitter-checkphone-bridge";
+import { loadTwitterState, twitterAccountEnabled } from "@/lib/twitter-storage";
 import { CheckPhoneXPage } from "@/components/checkphone/checkphone-x-page";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
@@ -78,7 +80,6 @@ import {
   isCheckPhoneAppId,
   type CheckPhoneAppId,
   type CheckPhoneManifest,
-  type CheckPhoneSnapshot,
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneAppBatch, generateCheckPhoneManifest } from "@/lib/checkphone-engine";
 import {
@@ -615,48 +616,71 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   }
 
   async function handleBatchGenerate() {
-    if (batchAppIds.includes("x")) {
-      setBatchStatus({ success: false, message: "X 已使用共享账号数据，请进入查手机 X，点原有刷新图标选择同步或让 TA 发帖。" });
-      return;
-    }
-    if (!activeCharId || batchLoading || batchAppIds.length === 0) {
+    if (!activeCharacter || batchLoading || batchAppIds.length === 0) {
       if (batchAppIds.length === 0) setBatchStatus({ success: false, message: "请至少选择一个应用。" });
       return;
     }
+    const characterId = activeCharacter.id;
+    const snapshotAppIds = batchAppIds.filter((id) => id !== "x");
     setBatchLoading(true);
     setBatchStatus(null);
-    const previousSnapshots = await Promise.all(batchAppIds.map((appId) => loadPhoneSnapshot(activeCharId, appId)));
-    const result = await generateCheckPhoneAppBatch(activeCharId, batchAppIds);
-    const now = new Date().toISOString();
-    let savedCount = 0;
-    for (const item of result.items) {
-      if (!item.payload) continue;
-      const previous = previousSnapshots.find((snapshot) => snapshot?.appId === item.appId);
-      const snapshot: CheckPhoneSnapshot = {
-        id: `${activeCharId}:${item.appId}`,
-        characterId: activeCharId,
-        appId: item.appId,
-        generatedAt: previous?.generatedAt ?? now,
-        updatedAt: now,
-        summary: item.summary,
-        payload: item.payload,
-      };
-      await savePhoneSnapshot(snapshot);
-      savedCount += 1;
+    const updated: CheckPhoneAppId[] = [];
+    const errors: string[] = [];
+
+    try {
+      if (snapshotAppIds.length) {
+        try {
+          const previousSnapshots = await Promise.all(snapshotAppIds.map((id) => loadPhoneSnapshot(characterId, id)));
+          const result = await generateCheckPhoneAppBatch(characterId, snapshotAppIds);
+          const now = new Date().toISOString();
+          for (const id of snapshotAppIds) {
+            const item = result.items.find((entry) => entry.appId === id);
+            if (!item?.payload) {
+              if (item?.error || !result.error) errors.push(item?.error || `${CHECKPHONE_APP_SPECS[id].label}未返回可用内容`);
+              continue;
+            }
+            const previous = previousSnapshots.find((snapshot) => snapshot?.appId === id);
+            try {
+              await savePhoneSnapshot({
+                id: `${characterId}:${id}`,
+                characterId,
+                appId: id,
+                generatedAt: previous?.generatedAt ?? now,
+                updatedAt: now,
+                summary: item.summary,
+                payload: item.payload,
+              });
+              updated.push(id);
+            } catch {
+              errors.push(`${CHECKPHONE_APP_SPECS[id].label}保存失败`);
+            }
+          }
+          if (result.error) errors.push(result.error);
+        } catch (error) {
+          errors.push(error instanceof Error ? error.message : "批量生成失败");
+        }
+      }
+
+      if (batchAppIds.includes("x")) {
+        try {
+          const state = loadTwitterState();
+          const accountId = [characterId, `${characterId}:alt`].find((id) => twitterAccountEnabled(state, id));
+          if (!accountId) throw new Error("请先启用角色的 X 账号");
+          await publishCharacterTwitterFromCheckPhone(activeCharacter, accountId);
+          updated.push("x");
+        } catch (error) {
+          errors.push(`X：${error instanceof Error ? error.message : "发帖失败"}`);
+        }
+      }
+
+      if (updated.length) updateUnreadApps(characterId, (current) => [...current, ...updated]);
+      setBatchStatus({
+        success: errors.length === 0,
+        message: [`已更新 ${updated.length}/${batchAppIds.length} 个应用。`, ...errors].join(" "),
+      });
+    } finally {
+      setBatchLoading(false);
     }
-    const generatedAppIds = result.items.filter((item) => item.payload).map((item) => item.appId);
-    if (generatedAppIds.length > 0) {
-      updateUnreadApps(activeCharId, (current) => [...current, ...generatedAppIds]);
-    }
-    const failures = result.items.filter((item) => !item.payload).map((item) => CHECKPHONE_APP_SPECS[item.appId].label);
-    if (result.error) {
-      setBatchStatus({ success: false, message: result.error });
-    } else if (failures.length > 0) {
-      setBatchStatus({ success: savedCount > 0, message: `已更新 ${savedCount} 个；${failures.join("、")}返回格式未通过校验，可单独重试。` });
-    } else {
-      setBatchStatus({ success: true, message: `已用一次 API 调用更新 ${savedCount} 个应用。` });
-    }
-    setBatchLoading(false);
   }
 
   const handleBack = () => {
@@ -701,7 +725,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   if (activeCharacter) {
     return (
       <div className="cp-fullscreen-simulator">
-        <div className={`cp-fullscreen-inner ${!manifest ? "is-empty" : ""}`}>
+        <div className={`cp-fullscreen-inner${!manifest ? " is-empty" : ""}${isEmbeddedAppOpen ? " has-embedded-app" : ""}`}>
           {/* Floating Controls overhauled for real status bar */}
           {!isEmbeddedAppOpen && (
             <div className="cp-floating-controls">
@@ -1054,9 +1078,9 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
               onConfirm={handleBatchGenerate}
             >
               <div className="flex flex-col gap-3">
-                <p className="menu-desc">选择 1–4 个应用，只调用一次 API 并分别保存结果。选择越多，模型输出越长。</p>
+                <p className="menu-desc">每次选择 1–4 个应用。浏览器使用独立配置，X 会通过角色已启用的共享账号发布一条新动态。</p>
                 <div className="grid max-h-[48vh] grid-cols-2 gap-2 overflow-y-auto pr-1">
-                  {sanitizeCheckPhoneAppIds(manifest.allAppIds).filter(appId => appId !== "x").map((appId) => {
+                  {[...new Set([...sanitizeCheckPhoneAppIds(manifest.allAppIds), ...CHECKPHONE_EMBEDDED_APP_IDS])].map((appId) => {
                     const selected = batchAppIds.includes(appId);
                     return (
                       <button
