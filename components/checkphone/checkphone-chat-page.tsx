@@ -892,6 +892,7 @@ export function CheckPhoneChatPage({
                 <ChevronLeft size={19} strokeWidth={2.5} />
               </button>
             <div
+              className="cp-kakao-header-center"
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -1098,6 +1099,7 @@ export function CheckPhoneChatPage({
               }}
             >
                 <div
+                  className="cp-kakao-home-heading"
                   style={{
                     padding: "8px 26px 18px",
                     background: "transparent",
@@ -1157,6 +1159,7 @@ export function CheckPhoneChatPage({
 
                 {(selectedTab === "conversations" || selectedTab === "groups") ? (
                   <div
+                    className="cp-kakao-search"
                     style={{
                       height: "44px",
                       margin: "14px 18px 22px",
@@ -1180,6 +1183,7 @@ export function CheckPhoneChatPage({
 
               {selectedTab === "conversations" && (
                 <div
+                    className="cp-kakao-conversation-list"
                     style={{
                       display: "flex",
                       flexDirection: "column",
@@ -1193,6 +1197,7 @@ export function CheckPhoneChatPage({
                     <button
                       key={item.id}
                       type="button"
+                      className="cp-kakao-conversation-card"
                       onClick={() => setSelectedConversationId(item.id)}
                         style={{
                           background: item.pinned ? "rgba(246, 244, 255, 0.92)" : "rgba(255, 255, 255, 0.86)",
@@ -1207,6 +1212,7 @@ export function CheckPhoneChatPage({
                         }}
                       >
                       <div
+                        className="cp-kakao-avatar"
                         style={{
                             width: "58px",
                             height: "58px",
@@ -1224,6 +1230,7 @@ export function CheckPhoneChatPage({
                         {getInitial(conversationName)}
                       </div>
                       <div
+                        className="cp-kakao-conversation-copy"
                         style={{
                           flex: 1,
                           display: "flex",
@@ -1233,6 +1240,7 @@ export function CheckPhoneChatPage({
                         }}
                       >
                         <div
+                          className="cp-kakao-conversation-topline"
                           style={{
                             display: "flex",
                             justifyContent: "space-between",
@@ -1311,6 +1319,7 @@ export function CheckPhoneChatPage({
                           </time>
                         </div>
                         <p
+                          className="cp-kakao-conversation-preview"
                           style={{
                             margin: 0,
                               fontSize: "calc(11px*var(--app-text-scale,1))",
@@ -1850,6 +1859,7 @@ export function CheckPhoneChatPage({
             </div>
 
               <nav
+                className="cp-kakao-tabbar"
                 style={{
                   background: "rgba(255, 255, 255, 0.84)",
                   backdropFilter: "blur(18px)",
@@ -1906,6 +1916,7 @@ export function CheckPhoneChatPage({
 
         {payload && activeConversation && (
           <div
+            className="cp-kakao-thread-view"
             style={{
               position: "absolute",
               inset: 0,
@@ -1916,7 +1927,7 @@ export function CheckPhoneChatPage({
             }}
           >
             <div
-              className="cp-scroll-guard"
+              className="cp-scroll-guard cp-kakao-thread-scroll"
               style={{
                 flex: 1,
                 minHeight: 0,
@@ -1950,6 +1961,7 @@ export function CheckPhoneChatPage({
                   return (
                     <div
                       key={message.id}
+                      className={`cp-kakao-message-row ${outgoing ? "is-outgoing" : "is-incoming"}`}
                       style={{
                         display: "flex",
                         flexDirection: "column",
@@ -1975,6 +1987,7 @@ export function CheckPhoneChatPage({
                           reserveSpace={!outgoing}
                         />
                         <div
+                          className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}`}
                           style={{
                             position: "relative",
                             isolation: "isolate",
@@ -2047,6 +2060,7 @@ export function CheckPhoneChatPage({
 
         {payload && activeGroup && (
           <div
+            className="cp-kakao-thread-view cp-kakao-group-view"
             style={{
               position: "absolute",
               inset: 0,
@@ -2057,7 +2071,7 @@ export function CheckPhoneChatPage({
             }}
           >
             <div
-              className="cp-scroll-guard"
+              className="cp-scroll-guard cp-kakao-thread-scroll"
               style={{
                 flex: 1,
                 minHeight: 0,
@@ -2092,6 +2106,7 @@ export function CheckPhoneChatPage({
                   return (
                     <div
                       key={message.id}
+                      className={`cp-kakao-message-row ${outgoing ? "is-outgoing" : "is-incoming"}`}
                       style={{
                         display: "flex",
                         flexDirection: "column",
@@ -2117,6 +2132,7 @@ export function CheckPhoneChatPage({
                           reserveSpace={!outgoing}
                         />
                         <div
+                          className={`cp-kakao-message-bubble ${outgoing ? "is-outgoing" : "is-incoming"}`}
                           style={{
                             position: "relative",
                             isolation: "isolate",

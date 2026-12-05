@@ -344,7 +344,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
                   <div className="cp-takeout-order-shop">
                     <div className="cp-takeout-order-icon">{order.icon}</div>
                     <strong><CheckPhoneBilingualText text={order.shopName} tone="takeout" /></strong>
-                    <span style={{ fontSize: 'calc(13px*var(--app-text-scale,1))', color: '#999', marginLeft: '2px' }}>&gt;</span>
+
                   </div>
                   <span className="cp-takeout-order-status">{order.status}</span>
                 </div>
@@ -397,7 +397,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
               <div className="cp-takeout-detail-card">
                 <div className="cp-takeout-detail-shop">
                   <div className="cp-takeout-order-icon" style={{ width: 24, height: 24, fontSize: "calc(14px*var(--app-text-scale,1))" }}>{activeOrder.icon}</div>
-                  <h3><CheckPhoneBilingualText text={activeOrder.shopName} tone="takeout" /> <span style={{ color: '#ccc', fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 'normal', marginLeft: 4 }}>&gt;</span></h3>
+                  <h3><CheckPhoneBilingualText text={activeOrder.shopName} tone="takeout" /></h3>
                 </div>
 
                 <div>
