@@ -8,7 +8,15 @@ type Coverage = {auto: Map<string, Set<string>>; manual: Map<string, Set<string>
 function coverage(entries: readonly MemoryEntry[]): Coverage {
     const result: Coverage = {auto:new Map(),manual:new Map()};
     const completeGroups=new Map<string,{parts:Set<number>;total:number;raw:unknown;entry:MemoryEntry}>();
-    for(const entry of entries){const c=entry.metadata?.splitCoverage as {group:string;part:number;total:number;rawCoverage:unknown}|undefined;if(!c||entry.metadata?.sourceRevoked)continue;const g=completeGroups.get(c.group)||{parts:new Set<number>(),total:c.total,raw:c.rawCoverage,entry};g.parts.add(c.part);completeGroups.set(c.group,g);}
+    for(const entry of entries){
+        if(entry.metadata?.sourceRevoked)continue;
+        const records=[entry.metadata?.splitCoverage,...(Array.isArray(entry.metadata?.splitCoverages)?entry.metadata.splitCoverages:[])] as ({group:string;part:number;total:number;rawCoverage:unknown;manualSelection?:boolean}|undefined)[];
+        for(const c of records){if(!c||typeof c.group!=="string"||!Number.isInteger(c.part)||!Number.isInteger(c.total)||c.part<0||c.part>=c.total)continue;
+          const manual=c.manualSelection??!!entry.metadata?.manualSelection,key=JSON.stringify([c.group,manual,c.total,c.rawCoverage]);
+          const g=completeGroups.get(key)||{parts:new Set<number>(),total:c.total,raw:c.rawCoverage,entry:{...entry,metadata:{...entry.metadata,manualSelection:manual}}};
+          g.parts.add(c.part);completeGroups.set(key,g);
+        }
+    }
     const covered:MemoryEntry[]=[...entries,...[...completeGroups.values()].filter(g=>g.parts.size===g.total).map(g=>({...g.entry,metadata:{...g.entry.metadata,rawCoverage:g.raw}}))];
     for (const entry of covered) {
         if (entry.type !== "long_term" || entry.metadata?.sourceRevoked) continue;

@@ -1,6 +1,7 @@
 "use client";
 
 import { initializeShellLayout, isMobileShell } from "@/lib/mobile-shell";
+import { installRangeThumbDrag } from "@/lib/range-thumb-drag";
 import {isAndroidApp} from "@/lib/android-runtime";
 import { ensureBuiltinAppleFont } from "@/lib/builtin-apple-font";
 import { useEffect, useState } from "react";
@@ -222,6 +223,7 @@ async function prepareDesktopThemeForFirstPaint(): Promise<PreparedDesktopTheme>
 }
 
 export function MainApp() {
+  useEffect(() => installRangeThumbDrag(), []);
   const [preparedDesktopTheme, setPreparedDesktopTheme] = useState<PreparedDesktopTheme | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [preparedPhoneLock, setPreparedPhoneLock] = useState<PreparedPhoneLock | null>(null);
@@ -347,3 +349,4 @@ export function MainApp() {
     </AccountGate>
   );
 }
+

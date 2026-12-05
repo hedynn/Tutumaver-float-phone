@@ -1923,3 +1923,13 @@ details[open]>.glass-material-summary .glass-material-chevron{transform:rotate(1
 .glass-material-reset{background:var(--c-input,#f2f3f5);color:var(--c-text-title,#222)}
 .glass-material-save{background:var(--c-icon-active,#5b8fb9);color:var(--c-header-bg,#fff);border-color:transparent!important}
 .glass-material-action svg{flex:none}
+
+
+/* Native ranges require a thumb drag; vertical gestures remain page scrolling. */
+input[type="range"]{touch-action:pan-y}
+/* Explicit wallpaper samples avoid nested backdrop-root/WebView sampling failures. */
+.theme-glass-preview .theme-glass-surface{position:relative!important;overflow:hidden!important;isolation:isolate;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.theme-glass-preview .theme-glass-surface::before{display:none!important}
+.theme-glass-preview .theme-glass-surface::after{content:"";display:block;position:absolute;inset:0;z-index:1;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,#ffffff1a,#ffffff05),var(--widget-glass-fill);backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:inset 0 0 0 var(--widget-glass-edge,1px) rgb(255 255 255 / var(--widget-glass-highlight,.25))}
+.theme-glass-preview .theme-glass-surface>:not(.theme-glass-sampled-wall){position:relative;z-index:2}
+.theme-glass-preview .theme-glass-surface>.theme-glass-sampled-wall{position:absolute!important;display:block;pointer-events:none;z-index:0;inset:auto!important;margin:0;max-width:none;max-height:none;border-radius:0;background-repeat:no-repeat;filter:blur(calc(var(--theme-preview-wall-blur,0px) + var(--widget-glass-blur,22px))) saturate(var(--widget-glass-saturation,160%))!important}

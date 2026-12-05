@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Brain, Filter, MoreHorizontal } from "lucide-react";
+import { Brain, Filter, MoreHorizontal, ListChecks } from "lucide-react";
 import { MemoryBankPage } from "./memory/memory-bank-page";
 import { loadCharacters } from "@/lib/character-storage";
 import { PageShell } from "./ui/page-shell";
@@ -29,14 +29,15 @@ export function PhoneResourcesApp({ onClose, onNotice, initialPage }: { onClose:
     const [memoryCharId, setMemoryCharId] = useState<string>("");
     const [memoryCharName, setMemoryCharName] = useState<string>("");
     const [memoryFilterOpen, setMemoryFilterOpen] = useState(false);
-    const [memoryFilterState, setMemoryFilterState] = useState({ visible: false, activeCount: 0 });
+    const [memoryMergeOpen,setMemoryMergeOpen]=useState(false);
+    const [memoryFilterState, setMemoryFilterState] = useState({ visible: false, activeCount: 0, mergeVisible:false });
 
     const handleMemoryFilterOpenChange = useCallback((open: boolean) => {
         setMemoryFilterOpen(open);
     }, []);
 
-    const handleMemoryFilterStateChange = useCallback((state: { visible: boolean; activeCount: number }) => {
-        setMemoryFilterState(state);
+    const handleMemoryFilterStateChange = useCallback((state: { visible: boolean; activeCount: number; mergeVisible?:boolean }) => {
+        setMemoryFilterState({...state,mergeVisible:!!state.mergeVisible});
     }, []);
 
     useEffect(() => {
@@ -44,6 +45,7 @@ export function PhoneResourcesApp({ onClose, onNotice, initialPage }: { onClose:
     }, [initialPage]);
 
     const handleBack = () => {
+        if(memoryMergeOpen){setMemoryMergeOpen(false);return;}
         setMemoryFilterOpen(false);
         if (currentPage === "memory") {
             if (memoryView === "settings") {
@@ -88,6 +90,7 @@ export function PhoneResourcesApp({ onClose, onNotice, initialPage }: { onClose:
             className={currentPage === "memory" && memoryView === "detail" ? "mem-detail" : undefined}
             rightAction={showSettingsIcon ? (
                 <div className="memory-header-actions">
+                    {memoryView==="detail"&&memoryFilterState.mergeVisible&&<button onClick={()=>setMemoryMergeOpen(true)} className="page-back-btn memory-header-filter-btn" type="button" aria-label="合并记忆" title="合并记忆"><ListChecks size={20} strokeWidth={1.6}/></button>}
                     {showMemoryFilterIcon ? (
                         <button
                             onClick={() => setMemoryFilterOpen(true)}
@@ -103,7 +106,7 @@ export function PhoneResourcesApp({ onClose, onNotice, initialPage }: { onClose:
                         </button>
                     ) : null}
                     <button
-                        onClick={() => { setMemoryFilterOpen(false); setPrevMemoryView(memoryView); setMemoryView("settings"); }}
+                        onClick={() => { setMemoryFilterOpen(false); setMemoryMergeOpen(false); setPrevMemoryView(memoryView); setMemoryView("settings"); }}
                         className="page-back-btn"
                         type="button"
                         aria-label="更多"
@@ -147,6 +150,8 @@ export function PhoneResourcesApp({ onClose, onNotice, initialPage }: { onClose:
                         filterOpen={memoryFilterOpen}
                         onFilterOpenChange={handleMemoryFilterOpenChange}
                         onFilterStateChange={handleMemoryFilterStateChange}
+                        mergeOpen={memoryMergeOpen}
+                        onMergeOpenChange={setMemoryMergeOpen}
                     />
                 )}
             </div>

@@ -203,10 +203,25 @@ function isThemeSection(value: string): value is ThemeSection {
 }
 
 function ThemeGlassPreview({draft,night}:{draft:ThemeProfile;night:boolean}){
+ const previewRef=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  const root=previewRef.current;if(!root)return;
+  const update=()=>{
+   const box=root.getBoundingClientRect();if(!box.width||!root.offsetWidth)return;
+   const scale=box.width/root.offsetWidth;
+   root.querySelectorAll<HTMLElement>(".theme-glass-sampled-wall").forEach(layer=>{
+    const surface=layer.parentElement!.getBoundingClientRect();
+    Object.assign(layer.style,{width:`${root.offsetWidth}px`,height:`${root.offsetHeight}px`,left:`${(box.left-surface.left)/scale}px`,top:`${(box.top-surface.top)/scale}px`});
+   });
+  };
+  update();const observer=new ResizeObserver(update);observer.observe(root);
+  root.querySelectorAll(".theme-glass-surface").forEach(surface=>observer.observe(surface));
+  return()=>observer.disconnect();
+ },[]);
  const [url,setUrl]=useState<string|null>(null);
  useEffect(()=>{let alive=true;setUrl(null);const id=draft.wallpaperAssetId;if(id)void getThemeAssetMap([id]).then(map=>{if(alive)setUrl(map[id]||null)}).catch(()=>{});return()=>{alive=false}},[draft.wallpaperAssetId]);
  const vars:Record<string,string>={
-  "--widget-glass-tint":"20%","--widget-glass-blur":"22px","--widget-glass-saturation":"160%","--widget-glass-highlight":".25","--widget-glass-edge":"1px",
+  "--theme-preview-wall-blur":`${draft.wallpaperBlur||0}px`,"--widget-glass-tint":"20%","--widget-glass-blur":"22px","--widget-glass-saturation":"160%","--widget-glass-highlight":".25","--widget-glass-edge":"1px",
   "--c-home-card":night?"rgba(24,26,32,.75)":"rgba(255,255,255,.01)",
   "--c-home-text":night?"rgba(255,255,255,.92)":"rgba(0,0,0,.65)",
   "--c-home-border":night?"rgba(255,255,255,.12)":"rgba(0,0,0,.06)",
@@ -223,14 +238,15 @@ function ThemeGlassPreview({draft,night}:{draft:ThemeProfile;night:boolean}){
  }:{backgroundImage:"radial-gradient(circle at 15% 20%,#f5ae81 0 12%,transparent 40%),radial-gradient(circle at 80% 15%,#8e72bd 0 16%,transparent 44%),repeating-linear-gradient(125deg,#429ba5 0 18px,#a8d6be 18px 36px,#e9bf9a 36px 54px)"})};
  vars["--widget-glass-fill"]=glassMaterialFill(draft.cssOverrides,night)||"color-mix(in srgb,var(--c-home-card) var(--widget-glass-tint,20%),transparent)";
  for(const key of ["--widget-glass-tint","--widget-glass-blur","--widget-glass-saturation","--widget-glass-highlight","--widget-glass-edge","--c-home-card","--c-home-text","--c-home-pink","--c-home-border","--c-desktop-icon","--desktop-shadow-strength"])if(draft.cssOverrides[key])vars[key]=draft.cssOverrides[key];
- return <div className="theme-glass-preview" style={vars as CSSProperties}>
+ const sampleWall=<span aria-hidden="true" className="theme-glass-sampled-wall" style={previewWallpaper}/>;
+ return <div ref={previewRef} className="theme-glass-preview" style={vars as CSSProperties}>
    <div className="theme-glass-preview-wall" style={previewWallpaper}/>
    <div className="theme-glass-preview-row">
-    <div className="widget-glass"><div className="theme-glass-sample-card"><span className="theme-glass-sample-cover"><svg viewBox="0 0 32 32" width="24" height="24" fill="currentColor"><path d="M11 8.5 25 5v15.5a4.5 4.5 0 1 1-2.5-3.6V11l-9 2.25V24a4.5 4.5 0 1 1-2.5-3.6Z"/></svg></span><span><strong>小组件</strong><small>玻璃材质</small><i/></span></div></div>
-    <div className="theme-glass-sample-icon"><div className="icon-glyph-box"><AppWindow size={22}/></div><small>图标</small></div>
-    <div className="theme-glass-sample-icon"><div className="icon-glyph-box theme-glass-sample-folder">{[0,1,2,3].map(i=><i className="folder-mini" key={i}/>)}</div><small>文件夹</small></div>
+    <div className="widget-glass"><div className="theme-glass-sample-card theme-glass-surface"><span className="theme-glass-sample-cover"><svg viewBox="0 0 32 32" width="24" height="24" fill="currentColor"><path d="M11 8.5 25 5v15.5a4.5 4.5 0 1 1-2.5-3.6V11l-9 2.25V24a4.5 4.5 0 1 1-2.5-3.6Z"/></svg></span><span><strong>小组件</strong><small>玻璃材质</small><i/></span>{sampleWall}</div></div>
+    <div className="theme-glass-sample-icon"><div className="icon-glyph-box theme-glass-surface"><AppWindow size={22}/>{sampleWall}</div><small>图标</small></div>
+    <div className="theme-glass-sample-icon"><div className="icon-glyph-box theme-glass-sample-folder theme-glass-surface">{[0,1,2,3].map(i=><i className="folder-mini" key={i}/>)}{sampleWall}</div><small>文件夹</small></div>
    </div>
-   <div className="dock theme-glass-sample-dock">{[0,1,2,3].map(i=><span className="icon-glyph-box" key={i}><span className="theme-glass-sample-dot"/></span>)}</div>
+   <div className="dock theme-glass-sample-dock theme-glass-surface">{[0,1,2,3].map(i=><span className="icon-glyph-box" key={i}><span className="theme-glass-sample-dot"/></span>)}{sampleWall}</div>
    {!url&&<small className="theme-glass-preview-note">{draft.wallpaperAssetId?"壁纸读取中或暂不可用，当前使用示意背景":"未设置壁纸，当前使用示意背景"}</small>}
  </div>;
 }
@@ -2209,4 +2225,5 @@ function WidgetManagerPage({
     </div>
   );
 }
+
 

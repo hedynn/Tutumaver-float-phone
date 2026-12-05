@@ -17,6 +17,34 @@ function load(name){if(cache[name])return cache[name];const mod={exports:{}};cac
  await storage.saveMemoryEntry({...split[0],content:'edited'});assert.equal((await storage.loadMemoryEntries('split')).length,split.length);
  const coreParts=parts.splitMemoryEntry({...entry,type:'core',content:'核'.repeat(11000)});assert.equal(coreParts.length,3);assert(coreParts.every(e=>e.content.length<=5000));
  const segmented={...entry,content:'一'.repeat(4000)+'\n\n'+'二'.repeat(4000),metadata:{summarySegments:[{content:'一'.repeat(4000),entryKeys:['a']},{content:'二'.repeat(4000),entryKeys:['b']}]}};assert.equal(parts.splitMemoryEntry(segmented).map(p=>p.content).join(''),segmented.content);
+
+ // Regression: the old segment-per-card algorithm produced 30 tiny cards for ~8000 characters.
+ const texts=Array.from({length:30},(_,i)=>('事件'+String(i).padStart(2,'0')+'：'+ '甲'.repeat(260)));
+ const original=texts.join('\n\n');
+ const segments=texts.map((content,i)=>({content,sourceKeys:['event:'+i],entryKeys:['key:'+i],rawCoverage:{['raw:'+i]:'v1'},occurredFrom:'2026-11-01',occurredTo:'2026-11-01'}));
+ const long={...entry,id:'pack',characterId:'merge-test',content:original,metadata:{summaryBatchId:'batch',summarySegments:segments}};
+ const packed=parts.splitMemoryEntry(long);
+ assert.equal(packed.length,3);assert.equal(packed.map(e=>e.content).join(''),original);assert(packed.every(e=>e.content.length<=3000));
+ assert.deepEqual(packed.flatMap(e=>e.metadata.summarySegments.flatMap(s=>s.sourceKeys)),segments.flatMap(s=>s.sourceKeys));
+ assert(packed.every(e=>parts.joinMemorySegments(e.metadata.summarySegments)===e.content));
+ let h=2166136261;for(let i=0;i<original.length;i++)h=Math.imul(h^original.charCodeAt(i),16777619);const hash=(h>>>0).toString(36);
+ const fragments=segments.map((s,i)=>{const content=s.content+(i<29?'\n\n':'');return {...long,id:i?'pack__split_'+hash+'_'+(i+1):'pack',content,metadata:{...long.metadata,splitParentId:'pack',splitPart:i,splitTotal:30,summarySegments:[{...s,content}],rawCoverage:s.rawCoverage,summarizedEntryKeys:s.entryKeys}}});
+ assert.equal(parts.detectMemoryMergeGroups(fragments).length,1);
+ assert.equal(parts.detectMemoryMergeGroups(fragments.slice(1)).length,0);
+ assert.equal(parts.detectMemoryMergeGroups([{...fragments[0],content:'changed'},...fragments.slice(1)]).length,0);
+ const merged=parts.planMemoryMerge([...fragments].reverse());assert.equal(merged.length,3);assert.equal(merged.map(e=>e.content).join(''),original);
+ for(const e of fragments)await storage.saveMemoryEntry(e);
+ await storage.saveMemoryEntry({...long,id:'merge-core',type:'core',content:'core',metadata:{sourceLongTermIds:fragments.map(e=>e.id)}});
+ const beforeMerge=storage.getCoreMemoryCounter('merge-test');
+ await assert.rejects(storage.mergeLongTermMemoryGroups('merge-test',[[{...fragments[0],content:'stale'},...fragments.slice(1)]],true));
+ assert.equal((await storage.loadMemoryEntriesByType('merge-test','long_term')).length,30);
+ const storedMerge=await storage.mergeLongTermMemoryGroups('merge-test',[fragments],true);
+ assert.equal(storedMerge.length,3);assert.equal((await storage.loadMemoryEntriesByType('merge-test','long_term')).map(e=>e.content).join(''),original);
+ assert.deepEqual((await storage.loadMemoryEntriesByType('merge-test','core'))[0].metadata.sourceLongTermIds,storedMerge.map(e=>e.id));
+ assert.equal(storage.getCoreMemoryCounter('merge-test'),beforeMerge);
+ const early={...entry,id:'early',content:'早',metadata:{occurredFrom:'2026-11-01'}},late={...entry,id:'late',content:'晚',metadata:{occurredFrom:'2026-11-02'}};
+ assert.equal(parts.planMemoryMerge([late,early])[0].content,'早\n\n晚');
+ console.log('PASS memory merge: 30 fragments to three, exact text and sources, stale preview, core references and chronology.');
  // Initialize upgraded users without sweeping old history.
  await summary.maybeRunSummarization('legacy','角色');assert.equal(calls,0);assert(runtime.memoryRunState('legacy').historyPending);
  const start='2026-12-01T00:00:00.000Z';runtime.updateMemoryRunState('a',{baseline:start});
