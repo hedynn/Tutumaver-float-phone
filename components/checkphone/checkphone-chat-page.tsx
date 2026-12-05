@@ -186,15 +186,11 @@ function getMergedBubbleRadius(): string {
 }
 
 function getSoftBubbleFill(outgoing: boolean): string {
-  return outgoing
-    ? "linear-gradient(145deg, rgba(235, 230, 255, 0.78), rgba(220, 212, 255, 0.78))"
-    : "rgba(255, 255, 255, 0.74)";
+  return outgoing ? "#95EC69" : "#ffffff";
 }
 
-function getSoftBubbleGlow(outgoing: boolean): string {
-  return outgoing
-    ? "0 0 12px 2px rgba(220, 212, 255, 0.28), 0 8px 20px rgba(70, 76, 112, 0.025)"
-    : "0 0 12px 2px rgba(255, 255, 255, 0.38), 0 8px 20px rgba(70, 76, 112, 0.025)";
+function getSoftBubbleGlow(_outgoing: boolean): string {
+  return "0 2px 6px rgba(0, 0, 0, 0.025)";
 }
 
 function parseCheckPhoneTimeRank(timeLabel: string): number {
@@ -859,10 +855,9 @@ export function CheckPhoneChatPage({
     <div
       className="cp-chat-module"
       style={{
-        background:
-          "radial-gradient(circle at 18% 8%, rgba(255,255,255,0.99) 0, rgba(255,255,255,0) 34%), radial-gradient(circle at 86% 22%, rgba(139,104,255,0.04) 0, rgba(139,104,255,0) 36%), linear-gradient(180deg, #fdfdff 0%, #fbfbff 46%, #f9f9fd 100%)",
-        fontFamily: "'Avenir Next', 'Helvetica Neue', sans-serif",
-        color: "#20243a",
+        background: "#f5f5f7",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif",
+        color: "#1c1c1e",
       }}
     >
       <header
@@ -1915,8 +1910,7 @@ export function CheckPhoneChatPage({
               position: "absolute",
               inset: 0,
               zIndex: 20,
-              background:
-                "radial-gradient(circle at 18% 8%, rgba(255,255,255,0.99) 0, rgba(255,255,255,0) 34%), radial-gradient(circle at 86% 22%, rgba(139,104,255,0.04) 0, rgba(139,104,255,0) 36%), linear-gradient(180deg, #fdfdff 0%, #fbfbff 46%, #f9f9fd 100%)",
+              background: "#f5f5f7",
               display: "flex",
               flexDirection: "column",
             }}
@@ -1993,13 +1987,13 @@ export function CheckPhoneChatPage({
                                   ? "rgba(62, 67, 95, 0.58)"
                                   : "rgba(62, 67, 95, 0.56)"
                                 : outgoing
-                                  ? "#20243a"
+                                  ? "#ffffff"
                                   : "#20243a",
                             padding: imageStickerOnly ? 0 : "8px 13px",
                             borderRadius: getMergedBubbleRadius(),
                             fontSize: "calc(13px*var(--app-text-scale,1))",
                             lineHeight: 1.55,
-                            border: imageStickerOnly ? "none" : "1px solid rgba(154, 120, 255, 0.16)",
+                            border: imageStickerOnly ? "none" : "1px solid rgba(0, 0, 0, 0.045)",
                             boxSizing: "border-box",
                             boxShadow: imageStickerOnly ? "none" : getSoftBubbleGlow(outgoing),
                             wordBreak: "break-word",
@@ -2057,8 +2051,7 @@ export function CheckPhoneChatPage({
               position: "absolute",
               inset: 0,
               zIndex: 20,
-              background:
-                "radial-gradient(circle at 18% 8%, rgba(255,255,255,0.99) 0, rgba(255,255,255,0) 34%), radial-gradient(circle at 86% 22%, rgba(139,104,255,0.04) 0, rgba(139,104,255,0) 36%), linear-gradient(180deg, #fdfdff 0%, #fbfbff 46%, #f9f9fd 100%)",
+              background: "#f5f5f7",
               display: "flex",
               flexDirection: "column",
             }}
@@ -2136,13 +2129,13 @@ export function CheckPhoneChatPage({
                                   ? "rgba(62, 67, 95, 0.58)"
                                   : "rgba(62, 67, 95, 0.56)"
                                 : outgoing
-                                  ? "#20243a"
+                                  ? "#ffffff"
                                   : "#20243a",
                             padding: imageStickerOnly ? 0 : "8px 13px",
                             borderRadius: getMergedBubbleRadius(),
                             fontSize: "calc(13px*var(--app-text-scale,1))",
                             lineHeight: 1.55,
-                            border: imageStickerOnly ? "none" : "1px solid rgba(154, 120, 255, 0.16)",
+                            border: imageStickerOnly ? "none" : "1px solid rgba(0, 0, 0, 0.045)",
                             boxSizing: "border-box",
                             boxShadow: imageStickerOnly ? "none" : getSoftBubbleGlow(outgoing),
                             wordBreak: "break-word",
