@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { ChevronLeft, RefreshCw, Trash2, Search, Share2, MoreHorizontal, Check, Paperclip, PencilLine, Pin } from "lucide-react";
+import { ChevronLeft, RefreshCw, Trash2, Search, Share2, MoreHorizontal, ListChecks, Paperclip, PenTool, SquarePen } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { ConfirmDialog } from "@/components/ui";
@@ -203,10 +203,10 @@ export function CheckPhoneNotesPage({
 
       {selectedNote && (
         <footer className="cp-notes-detail-bottom" aria-label="备忘录工具栏">
-          <span title="清单"><Check /></span>
+          <span title="清单"><ListChecks /></span>
           <span title="附件"><Paperclip /></span>
-          <span title="标记"><Pin /></span>
-          <span title="新建备忘录"><PencilLine /></span>
+          <span title="标记"><PenTool /></span>
+          <span title="新建备忘录"><SquarePen /></span>
         </footer>
       )}
       {confirmClearOpen && (

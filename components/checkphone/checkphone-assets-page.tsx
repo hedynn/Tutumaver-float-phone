@@ -17,5 +17,12 @@ export function CheckPhoneAssetsPage({ character, onBack }: { character: Charact
     } catch (cause) { setError(cause instanceof Error ? cause.message : "刷新失败"); }
     finally { setLoading(false); }
   }
-  return <div className="cp-checkphone-assets-wallet" style={{ height: "100%", position: "relative" }}><WalletPanel ownerId={character.id} ownerName={character.name} readOnly onBack={onBack} onRefresh={refresh} refreshLoading={loading} preserveFilterScroll/></div>;
+  return (
+    <div
+      className="cp-checkphone-assets-wallet"
+      style={{ height: "100%", position: "relative" }}
+    >
+      <WalletPanel ownerId={character.id} ownerName={character.name} readOnly onBack={onBack} onRefresh={refresh} refreshLoading={loading}/>
+    </div>
+  );
 }

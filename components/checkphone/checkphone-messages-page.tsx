@@ -168,7 +168,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
 
   return (
     <div className="cp-messages-module">
-      <header className="cp-phone-cyber-header">
+      <header className="cp-phone-cyber-header cp-messages-ios-header">
         <div className="cp-phone-cyber-header--compact">
           <div className="cp-cyber-header-left">
             <button
