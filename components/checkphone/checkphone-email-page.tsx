@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, Paperclip, RefreshCw, Star, Trash2, Menu, Edit2, Mail, Video, Archive, MoreVertical, ChevronDown, CornerUpLeft, CornerUpRight, Smile } from "lucide-react";
@@ -235,7 +236,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
                       style={{ animationDelay: `${index * 0.03}s` }}
                     >
                       <div className="cp-email-item-avatar" style={avatarStyle}>
-                        {email.senderName.charAt(0).toUpperCase()}
+                        <CheckPhoneAvatarImage label={email.senderName} fallback={email.senderName.charAt(0).toUpperCase()} />
                       </div>
                       <div className="cp-email-item-content">
                         <div className="cp-email-item-header">
@@ -311,7 +312,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
 
             <div className="cp-email-detail-sender-row">
               <div className="cp-email-item-avatar" style={{ background: getAvatarColor(activeEmail.senderName), color: "#fff" }}>
-                {activeEmail.senderName.charAt(0).toUpperCase()}
+                <CheckPhoneAvatarImage label={activeEmail.senderName} fallback={activeEmail.senderName.charAt(0).toUpperCase()} />
               </div>
               <div className="cp-email-detail-sender-info">
                 <div className="cp-email-sender-name-line">

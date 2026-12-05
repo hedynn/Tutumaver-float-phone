@@ -53,7 +53,7 @@ export function projectCharacterTwitter(character: Character, state: TwitterStat
       const post = state.posts.find(item => item.id === action.targetPostId);
       if (!post) return [];
       const author = post.authorId === "user" ? state.profile : state.accounts[post.authorId] || state.characterProfiles[post.authorId];
-      return [{ id: action.id, authorName: author?.name || "用户", authorHandle: author?.handle || "user", body: body(post), imageRef: post.imageRef || post.imageRefs?.[0], mediaDescription: post.imageDescription, createdAt: new Date(action.createdAt).toISOString(), ...metrics(post, state), likeReason: "" }];
+      return [{ id: action.id, authorId: post.authorId, avatarUrl: author?.avatarUrl, authorName: author?.name || "用户", authorHandle: author?.handle || "user", body: body(post), imageRef: post.imageRef || post.imageRefs?.[0], mediaDescription: post.imageDescription, createdAt: new Date(action.createdAt).toISOString(), ...metrics(post, state), likeReason: "" }];
     });
   return { headerTitle: "X", headerSubtitle: "账号动态", profile: account, posts, replies, media: [], likes };
 }
@@ -110,4 +110,42 @@ export async function publishCharacterTwitterFromCheckPhone(character: Character
   recordPreparedPhotoUse(photoLibraryId, alternate?"twitter_alt":"twitter_main", character.id, id, accountId);
   saveTwitterState({ ...latest, accounts, posts: [...latest.posts, post, ...replyPosts] });
   return id;
+}
+
+
+/** Apply the X section of the shared Check Phone completion without requesting more AI content. */
+export function prepareCheckPhoneTwitterBatch(character: Character) {
+  const state = loadTwitterState();
+  const accountId = [character.id, `${character.id}:alt`].find(id => twitterAccountEnabled(state, id));
+  if (!accountId) throw new Error("请先启用角色的 X 账号");
+  const account = state.accounts[accountId] || state.characterProfiles[accountId];
+  const alternate = accountId.endsWith(":alt");
+  const prompt = [
+    '输出一个 JSON 对象 {"original":"一条新动态正文","translated":"中文译文或空字符串"}。只写文字正文。',
+    alternate
+      ? `使用副号的公开资料：${account?.name || "副账号"}，${account?.identity || ""}，${account?.bio || ""}。只写与这些公开信息相符的日常动态，禁止披露角色的主号、真实身份、关系、私密记忆或其他分区的内容。`
+      : "以当前角色在 X 上发一条自然的新动态，使用适合公开发布的内容。",
+  ].join("\n");
+  return {
+    prompt,
+    apply(section: string) {
+      const draft = JSON.parse(section) as { original?: string; translated?: string };
+      const original = typeof draft?.original === "string" ? draft.original.trim() : "";
+      if (!original) throw new Error("X 动态正文为空");
+      const latest = loadTwitterState();
+      const current = latest.accounts[accountId] || latest.characterProfiles[accountId];
+      if (!twitterAccountEnabled(latest, accountId) || JSON.stringify(current) !== JSON.stringify(account)) {
+        throw new Error("生成期间 X 账号发生变化，请重试");
+      }
+      const id = createTwitterId();
+      const post: TwitterPost = {
+        id, authorId: accountId, original,
+        translated: typeof draft.translated === "string" ? draft.translated.trim() : "",
+        createdAt: Date.now(),
+        engagement: engagement(id, current?.followers || 0, 0),
+        commentsGenerated: false,
+      };
+      saveTwitterState({ ...latest, posts: [...latest.posts, post] });
+    },
+  };
 }

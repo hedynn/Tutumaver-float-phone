@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {
   useEffect,
   useMemo,
@@ -957,7 +958,7 @@ export function CheckPhoneDouyinPage({
                     border: "2px solid #fff",
                   }}
                 >
-                  {payload.profile.name.slice(0, 1)}
+                  <CheckPhoneAvatarImage label={payload.profile.name} personId={character.id} />
                 </div>
                 <div
                   style={{
@@ -1386,7 +1387,7 @@ export function CheckPhoneDouyinPage({
                       className={`cp-douyin-sheet-comment${isReply ? " cp-douyin-sheet-comment--reply" : ""}`}
                     >
                       <div className={`cp-douyin-sheet-avatar cp-douyin-sheet-avatar--${(index % 4) + 1}`}>
-                        {commentAuthor.slice(0, 1)}
+                        <CheckPhoneAvatarImage label={commentAuthor} />
                       </div>
                       <div className="cp-douyin-sheet-comment-main">
                         <strong>

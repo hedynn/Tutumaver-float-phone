@@ -73,6 +73,7 @@ export type CheckPhoneMessageBubble = {
 
 export type CheckPhoneMessageThread = {
   id: string;
+  avatarPersonId?: string;
   sender: string;
   preview: string;
   timeLabel: string;
@@ -768,6 +769,8 @@ export type CheckPhoneXMedia = {
 
 export type CheckPhoneXLike = {
   id: string;
+  authorId?: string;
+  avatarUrl?: string;
   authorName: string;
   authorHandle: string;
   body: string;

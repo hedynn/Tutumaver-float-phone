@@ -66,11 +66,14 @@ function matchesFixedEntry(e:Entry,w:WalletState):boolean{
  const text=`${e.title} ${e.detail} ${e.category}`.replace(/\s/g,'').toLowerCase();
  return(w.fixedRules||[]).some(r=>r.enabled&&r.currency===e.currency&&((r.kind==='income')===(e.direction==='income'))&&(text.includes(r.title.replace(/\s/g,'').toLowerCase())||(e.amount===r.amount&&/工资|薪|信托|月供|房租|还款|固定/.test(text))||(r.kind==='income'&&/工资|月薪|信托|固定收入/.test(text))||(r.kind==='debt'&&/月供|还款/.test(text))));
 }
-async function requestLiving(t:WalletTarget,w:WalletState,start:number,now:number,fresh:boolean):Promise<Entry[]>{
- const p=person(t),{api,preset}=apiFor(t),context=fresh?{chats:[],schedules:[]}:financialContext(t,w,start,now);
+function livingPrompt(t:WalletTarget,w:WalletState,start:number,now:number,fresh:boolean){
+ const p=person(t),context=fresh?{chats:[],schedules:[]}:financialContext(t,w,start,now);
  const fixed=(w.fixedRules||[]).filter(r=>r.enabled).map(r=>`${r.title}，${r.kind}，${r.amount} ${r.currency}，每月${r.day==='last'?'月底':r.day+'日'}`).join('；');
- const prompt=`为虚构手机账户生成自然生活流水。只返回0到${Math.min(10,Math.max(1,Math.ceil((now-start)/86400000)*2))}项JSON数组，允许空数组。每项 direction(income或expense),currency(ISO),amount(正数),title(中文),detail(中文),category(中文),createdAt(ISO),account(debit或credit)。\n唯一当前人设：${p.text}\n经济情况：${w.wealthLevel||'按当前人设推断'}；收入来源：${w.incomeSources||'按当前人设推断，不凭空发工资'}。当前设定优先，不继承其他AU的职业、资产、车型、债务或消费。${fresh?'这是新账本初始化，没有旧账或其他APP历史可供继承。':''}\n${fixed?`固定收支由程序独立结算：${fixed}。这些来源及其同义描述绝不可再次生成；不要生成补发工资、固定信托、月供或固定项目的替代流水。只补充其他有明确生活依据的收支。`:'没有固定规则，可根据当前收入来源自然生成有依据的收入及支出，不要凭空发工资。'}\n时间范围：(${new Date(start).toISOString()},${new Date(now).toISOString()}]，首次最多一周，后续只补此区间，不要凑数。默认币种${w.primaryCurrency}，常用${(w.commonCurrencies||[]).join('、')}。现有各币余额：${WALLET_CURRENCIES.map(c=>`${c} ${getWalletCurrencyBalance(w,c)}`).join('；')}，不得生成付不起的支出。收入需要可靠人设依据。\n本账本允许的近期聊天：${context.chats.join('；')||'无'}；日程：${context.schedules.join('；')||'无'}。真实转账、红包、订单和平台收益另有账务，不要复刻或补单。商家、城市和消费水平符合所在地和新经济条件。${w.creditEnabled?'已开通信用卡，可有合理credit支出。':'未开通信用卡，全部debit。'}`;
- const raw=await sendLLMRequest(api,preset,[{role:'system',content:prompt},{role:'user',content:'给出这个账户的新流水JSON数组。'}],[],{characterName:p.character?.name,userName:p.identity?.name},{skipOutputRegex:true,appId:'wallet_living'});
+ return `为虚构手机账户生成自然生活流水。生成 0 到${Math.min(10,Math.max(1,Math.ceil((now-start)/86400000)*2))}条流水，允许空数组。每项 direction(income或expense),currency(ISO),amount(正数),title(中文),detail(中文),category(中文),createdAt(ISO),account(debit或credit)。\n唯一当前人设：${p.text}\n经济情况：${w.wealthLevel||'按当前人设推断'}；收入来源：${w.incomeSources||'按当前人设推断，不凭空发工资'}。当前设定优先，不继承其他AU的职业、资产、车型、债务或消费。${fresh?'这是新账本初始化，没有旧账或其他APP历史可供继承。':''}\n${fixed?`固定收支由程序独立结算：${fixed}。这些来源及其同义描述绝不可再次生成；不要生成补发工资、固定信托、月供或固定项目的替代流水。只补充其他有明确生活依据的收支。`:'没有固定规则，可根据当前收入来源自然生成有依据的收入及支出，不要凭空发工资。'}\n时间范围：(${new Date(start).toISOString()},${new Date(now).toISOString()}]，首次最多一周，后续只补此区间，不要凑数。默认币种${w.primaryCurrency}，常用${(w.commonCurrencies||[]).join('、')}。现有各币余额：${WALLET_CURRENCIES.map(c=>`${c} ${getWalletCurrencyBalance(w,c)}`).join('；')}，不得生成付不起的支出。收入需要可靠人设依据。\n本账本允许的近期聊天：${context.chats.join('；')||'无'}；日程：${context.schedules.join('；')||'无'}。真实转账、红包、订单和平台收益另有账务，不要复刻或补单。商家、城市和消费水平符合所在地和新经济条件。${w.creditEnabled?'已开通信用卡，可有合理credit支出。':'未开通信用卡，全部debit。'}`;
+}
+async function requestLiving(t:WalletTarget,w:WalletState,start:number,now:number,fresh:boolean):Promise<Entry[]>{
+ const p=person(t),{api,preset}=apiFor(t);
+ const raw=await sendLLMRequest(api,preset,[{role:'system',content:livingPrompt(t,w,start,now,fresh)},{role:'user',content:'给出这个账户的新流水JSON数组。'}],[],{characterName:p.character?.name,userName:p.identity?.name},{skipOutputRegex:true,appId:'wallet_living'});
  return parseEntries(raw,start,now).filter(e=>!matchesFixedEntry(e,w));
 }
 async function baseProposal(t:WalletTarget,w:WalletState,blind:boolean){
@@ -109,6 +112,49 @@ export async function refreshWalletLiving(ownerId?:string):Promise<{count:number
   saveWalletState({...settleFixedWalletDraft(applied.state,now,roundWalletMoney),lastLivingRefreshAt:new Date(now).toISOString()},t.ownerId,t.userIdentityId);return{count:applied.count,skipped:applied.skipped};
  }finally{running.delete(key);}
 }
+/** Prepare a wallet section for a shared completion, then apply it against the same ledger revision. */
+export function prepareCheckPhoneWalletBatch(ownerId: string) {
+  const target = captureWalletTarget(ownerId);
+  if (running.has(targetKey(target))) throw Error("该账户正在生成，请稍后重试。");
+  const original = read(target);
+  const snapshot = JSON.stringify(original);
+  const persona = person(target).text;
+  const now = Date.now();
+  const last = Date.parse(original.lastLivingRefreshAt ?? "");
+  const start = Number.isFinite(last) && last <= now ? last : now - 7 * 86400000;
+  const fresh = !original.roleAssetsInitialized && !walletHasMeaningfulHistory(original);
+  const prompt = [
+    livingPrompt(target, original, start, now, fresh),
+    "这个分区输出单个 JSON 对象，流水数组写在 entries 字段。",
+    fresh
+      ? `另给出 baseAmount 字段，按当前人设用 ${original.primaryCurrency} 建议非负的初始储蓄金额。流水支出可使用这笔初始储蓄。初始金额不另计为流水。`
+      : "沿用现在的余额，不写 baseAmount。",
+    now - start < 60000 ? "最近刚生成过，entries 返回空数组。" : "",
+  ].filter(Boolean).join("\n");
+  return {
+    prompt,
+    apply(section: string) {
+      if (running.has(targetKey(target))) throw Error("该账户正在生成，请稍后重试。");
+      assertUnchanged(target, snapshot, persona);
+      const result = JSON.parse(section) as { baseAmount?: number; entries?: unknown[] };
+      if (!result || !Array.isArray(result.entries)) throw Error("流水格式有误");
+      let draft: WalletState = { ...original, roleAssetsInitialized: true };
+      if (fresh) {
+        const amount = result.baseAmount;
+        if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || amount > 1e9) throw Error("初始储蓄金额无效");
+        const currency = original.primaryCurrency;
+        const balance = roundWalletMoney(amount, currency);
+        draft = { ...draft, balance: currency === "CNY" ? balance : 0, currencyBalances: currency === "CNY" ? {} : { [currency]: balance }, transactions: [] };
+      }
+      draft = settleFixedWalletDraft(draft, now, roundWalletMoney);
+      const entries = now - start < 60000 ? [] : parseEntries(JSON.stringify(result.entries), start, now).filter(entry => !matchesFixedEntry(entry, draft));
+      const applied = applyLiving(draft, entries, now);
+      saveWalletState({ ...settleFixedWalletDraft(applied.state, now, roundWalletMoney), lastLivingRefreshAt: now - start < 60000 ? original.lastLivingRefreshAt : new Date(now).toISOString() }, ownerId);
+      return applied.skipped ? `资产：${applied.skipped} 条流水因余额不足未入账` : undefined;
+    },
+  };
+}
+
 export async function resetWalletAccount(t:WalletTarget):Promise<WalletState>{
  const key=targetKey(t);if(running.has(key))throw Error('该账户正在生成，请稍后重试。');running.add(key);
  try{

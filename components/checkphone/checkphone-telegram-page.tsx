@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import {
@@ -277,7 +278,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
             <span>{getThreadKindLabel(activeThread)}</span>
           </div>
           <div className={`cp-telegram-chat-avatar cp-telegram-avatar--${activeThread.kind}`}>
-            {activeThread.kind === "saved" ? <Bookmark size={24} fill="currentColor" /> : getThreadAvatarLabel(activeThread)}
+            {activeThread.kind === "saved" ? <Bookmark size={24} fill="currentColor" /> : <CheckPhoneAvatarImage label={activeThread.title} fallback={getThreadAvatarLabel(activeThread)} />}
           </div>
         </header>
       )}
@@ -330,7 +331,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
                     onClick={() => setSelectedThreadId(thread.id)}
                   >
                     <div className={`cp-telegram-thread-avatar cp-telegram-thread-avatar--${thread.kind}`}>
-                      {thread.kind === "saved" ? <Bookmark size={25} fill="currentColor" /> : getThreadAvatarLabel(thread)}
+                      {thread.kind === "saved" ? <Bookmark size={25} fill="currentColor" /> : <CheckPhoneAvatarImage label={thread.title} fallback={getThreadAvatarLabel(thread)} />}
                       {thread.online ? <i /> : null}
                     </div>
                     <div className="cp-telegram-thread-main">

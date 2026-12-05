@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import {
@@ -258,7 +259,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
           <>
             <section className="cp-instagram-profile-card">
               <div className="cp-instagram-profile-top">
-                <div className="cp-instagram-profile-avatar">{getInstagramInitial(payload.profile.name)}</div>
+                <div className="cp-instagram-profile-avatar"><CheckPhoneAvatarImage label={payload.profile.name} personId={character.id} fallback={getInstagramInitial(payload.profile.name)} /></div>
                 <div className="cp-instagram-profile-stats">
                   <div><strong>{posts.length}</strong><span>posts</span></div>
                   <div><strong>{formatCount(payload.profile.followerCount)}</strong><span>followers</span></div>
@@ -305,7 +306,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
             {feedPosts.map((post) => (
               <article key={post.id} className="cp-instagram-feed-post">
                 <div className="cp-instagram-post-head">
-                  <div className="cp-instagram-post-avatar">{getInstagramInitial(payload.profile.name)}</div>
+                  <div className="cp-instagram-post-avatar"><CheckPhoneAvatarImage label={payload.profile.name} personId={character.id} fallback={getInstagramInitial(payload.profile.name)} /></div>
                   <div className="cp-instagram-post-author">
                     <strong>
                       {payload.profile.name}
@@ -354,7 +355,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
             <div className="cp-instagram-comment-list">
               {commentSheetPost.comments.map((comment) => (
                 <div key={comment.id} className="cp-instagram-comment">
-                  <div className="cp-instagram-comment-avatar">{getInstagramInitial(comment.authorName)}</div>
+                  <div className="cp-instagram-comment-avatar"><CheckPhoneAvatarImage label={comment.authorName} fallback={getInstagramInitial(comment.authorName)} /></div>
                   <div className="cp-instagram-comment-main">
                     <div className="cp-instagram-comment-heading">
                       <strong>{comment.authorName}</strong>
@@ -376,7 +377,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
               <span>❤️</span><span>🙌</span><span>🔥</span><span>👏</span><span>🥹</span><span>😍</span><span>😂</span>
             </div>
             <div className="cp-instagram-comment-input">
-              <div className="cp-instagram-comment-input-avatar">{getInstagramInitial(payload?.profile.name || "")}</div>
+              <div className="cp-instagram-comment-input-avatar"><CheckPhoneAvatarImage label={payload?.profile.name || character.name} personId={character.id} /></div>
               <span>Add a comment for {commentSheetPost ? payload?.profile.name : "Instagram"}</span>
               <b>GIF</b>
             </div>

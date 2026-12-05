@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState, type UIEvent } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import {
@@ -385,7 +386,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
 
             <header className="cp-reddit-hero">
               <section className="cp-reddit-profile">
-                <div className="cp-reddit-avatar">{avatarInitial}</div>
+                <div className="cp-reddit-avatar"><CheckPhoneAvatarImage label={displayName} personId={character.id} fallback={avatarInitial} /></div>
                 <div className="cp-reddit-name-row">
                   <h2>{displayName}</h2>
                   <button type="button" className="cp-reddit-edit-button">Edit</button>

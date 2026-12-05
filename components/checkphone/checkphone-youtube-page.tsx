@@ -1,4 +1,5 @@
 "use client";
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {YtbVideoShelf,YtbVideoHub,useYtbVideos} from '@/components/ytb/ytb-videos';
 import {saveYtbState} from '@/lib/ytb-storage';
 import {resolveUserIdentity} from '@/lib/settings-storage';
@@ -384,7 +385,7 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
             <Eraser size={20} strokeWidth={2} />
           </button>
           <span className="cp-youtube-avatar-button" aria-label="YouTube profile avatar">
-            {payload?.profile?.avatar?<img src={payload.profile.avatar} alt="" style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:"50%"}}/>:avatarInitial}
+            <CheckPhoneAvatarImage label={payload?.profile?.name ?? character.name} personId={character.id} fallbackSource={payload?.profile?.avatar} fallback={avatarInitial} />
           </span>
         </div>
       </header>

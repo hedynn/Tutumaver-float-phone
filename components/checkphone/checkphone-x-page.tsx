@@ -33,6 +33,7 @@ import type {
 import { clearPhoneSnapshot, loadPhoneSnapshot } from "@/lib/checkphone-storage";
 import { getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { twitterAccountEnabled, TWITTER_UPDATED_EVENT, loadTwitterState } from "@/lib/twitter-storage";
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { projectCharacterTwitter, publishCharacterTwitterFromCheckPhone } from "@/lib/twitter-checkphone-bridge";
 
 type CheckPhoneXPageProps = {
@@ -315,7 +316,13 @@ export function CheckPhoneXPage({ character, onBack }: CheckPhoneXPageProps) {
 
   const payload = useMemo(() => accountIds.length ? projectCharacterTwitter(character, nativeState, accountId) : null, [character, nativeState, accountId]);
   const currentEntries = useMemo(() => getEntries(payload, selectedTab), [payload, selectedTab]);
-  const profileInitial = payload ? getInitial(payload.profile.name) : "X";
+  const profileAvatar = payload && <CheckPhoneAvatarImage
+    label={payload.profile.name}
+    personId={accountId === character.id ? character.id : undefined}
+    source={accountId.endsWith(":alt") ? payload.profile.avatarUrl ?? null : undefined}
+    fallbackSource={payload.profile.avatarUrl}
+    fallback={getInitial(payload.profile.name)}
+  />;
   const joinedAtLabel = payload ? getJoinLabel(payload.profile.joinedAt) : "";
   const displayHandle = payload ? getXDisplayHandle(payload.profile.handle, payload.profile.name, character.name) : "";
 
@@ -395,7 +402,7 @@ export function CheckPhoneXPage({ character, onBack }: CheckPhoneXPageProps) {
 
               <div className="cp-x-profile-panel">
                 <div className="cp-x-avatar-row">
-                  <div className="cp-x-profile-avatar" role="button" tabIndex={0} aria-label="长按切换账号" onPointerDown={e=>{holdStart.current={x:e.clientX,y:e.clientY};cancelHold();hold.current=setTimeout(()=>setAccountMenu(true),500);}} onPointerMove={e=>{if(Math.hypot(e.clientX-holdStart.current.x,e.clientY-holdStart.current.y)>10)cancelHold();}} onPointerUp={cancelHold} onPointerCancel={cancelHold} onPointerLeave={cancelHold} onContextMenu={e=>{e.preventDefault();cancelHold();setAccountMenu(true);}} onKeyDown={e=>{if(e.key==="Enter")setAccountMenu(true);}}>{payload.profile.avatarUrl ? <XImage imageRef={payload.profile.avatarUrl} /> : profileInitial}</div>
+                  <div className="cp-x-profile-avatar" role="button" tabIndex={0} aria-label="长按切换账号" onPointerDown={e=>{holdStart.current={x:e.clientX,y:e.clientY};cancelHold();hold.current=setTimeout(()=>setAccountMenu(true),500);}} onPointerMove={e=>{if(Math.hypot(e.clientX-holdStart.current.x,e.clientY-holdStart.current.y)>10)cancelHold();}} onPointerUp={cancelHold} onPointerCancel={cancelHold} onPointerLeave={cancelHold} onContextMenu={e=>{e.preventDefault();cancelHold();setAccountMenu(true);}} onKeyDown={e=>{if(e.key==="Enter")setAccountMenu(true);}}>{profileAvatar}</div>
                 </div>
                 <div className="cp-x-profile-main">
                   <h3>{payload.profile.name}</h3>
@@ -460,7 +467,7 @@ export function CheckPhoneXPage({ character, onBack }: CheckPhoneXPageProps) {
                     }}
                     aria-expanded={isExpanded}
                   >
-                    <div className="cp-x-tweet-avatar">{entry.section === "likes" ? getInitial(entry.authorName) : payload.profile.avatarUrl ? <XImage imageRef={payload.profile.avatarUrl} /> : profileInitial}</div>
+                    <div className="cp-x-tweet-avatar">{entry.section === "likes" ? <CheckPhoneAvatarImage label={entry.authorName} personId={entry.authorId} fallbackSource={entry.avatarUrl} source={entry.authorId?.endsWith(":alt") ? entry.avatarUrl ?? null : undefined} /> : profileAvatar}</div>
                     <div className="cp-x-tweet-main">
                       <div className="cp-x-tweet-head">
                         <strong>{entry.section === "likes" ? entry.authorName : payload.profile.name}</strong>

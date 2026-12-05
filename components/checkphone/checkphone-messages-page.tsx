@@ -1,4 +1,5 @@
 "use client";
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
 
 import { useEffect, useMemo, useState } from "react";
@@ -270,7 +271,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
                 onClick={() => setSelectedThreadId(thread.id)}
               >
                 <div className={`cp-message-thread-dot cp-message-thread-dot--${thread.kind}`} />
-                <div className="cp-message-thread-avatar" aria-hidden="true">{getMessagesListPlainText(thread.sender).trim().slice(0, 1) || "?"}</div>
+                <div className="cp-message-thread-avatar" aria-hidden="true"><CheckPhoneAvatarImage label={getMessagesListPlainText(thread.sender)} personId={thread.avatarPersonId} /></div>
                 <div className="cp-message-thread-main">
                   <div className="cp-message-thread-topline">
                     <span className="cp-message-thread-sender">{getMessagesListPlainText(thread.sender)}</span>

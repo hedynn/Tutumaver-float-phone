@@ -8884,12 +8884,12 @@
 }
 
 .cp-reading-tag-row em {
-  font-size: calc(11px*var(--app-text-scale,1));
+  font-size: calc(11px * var(--app-text-scale, 1));
   font-style: normal;
-  color: #6f642f;
-  padding: 6px 10px;
+  color: #625c50;
+  padding: 2px 8px;
+  border: 1px solid #ded8cb;
   border-radius: 999px;
-  background: #fff1a8;
 }
 
 .cp-reading-detail-body {
@@ -8912,11 +8912,17 @@
 }
 
 .cp-reading-related-card {
-  border-radius: 16px;
-  padding: 14px 15px;
-  background: #fff;
-  border: 1px solid #f9f9f9;
-  box-shadow: 0 8px 20px rgba(60, 45, 20, 0.045);
+  padding: 8px 0 10px;
+}
+.cp-reading-related-card + .cp-reading-related-card {
+  border-top: 1px solid #e5dfd3;
+}
+.cp-reading-module .cp-reading-book-modal-related .cp-reading-section-head {
+  margin-block: 8px 0;
+  color: #665e50;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  font-weight: 650;
+  letter-spacing: 0;
 }
 
 .cp-reading-related-card strong {
@@ -15759,13 +15765,6 @@
   gap: 8px;
 }
 
-.cp-steam-stats div {
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(222, 222, 226, 0.04);
-  box-shadow: inset 0 0 0 1px rgba(222, 222, 226, 0.05);
-}
-
 .cp-steam-stats strong {
   display: block;
   font-size: calc(17px*var(--app-text-scale,1));
@@ -19618,10 +19617,6 @@
   top: calc(var(--cp-appbar-safe-top, 48px) + var(--cp-appbar-row-height, 42px)) !important;
 }
 
-.cp-steam-body {
-  padding-top: calc(var(--cp-appbar-safe-top, 48px) + var(--cp-appbar-row-height, 42px) + 16px) !important;
-}
-
 .cp-email-search-bar {
   height: 40px !important;
 }
@@ -20955,33 +20950,6 @@
 .cp-phone-module .cp-phone-searchbar,
 .cp-phone-module .cp-app-searchbar { width:auto !important; min-height:36px !important; margin:0 16px 12px !important; border-radius:10px !important; background:#e5e5ea !important; }
 
-/* Chat app: mirror the real Chat room's compact iOS header. */
-.cp-chat-module .cp-chat-ios-header {
-  min-height:54px !important;
-  box-sizing:border-box !important;
-  padding:calc(var(--cp-appbar-safe-top, 0px) + 2px) 14px 9px !important;
-  gap:10px !important;
-  background:rgba(255,255,255,.94) !important;
-  border-bottom:1px solid rgba(60,60,67,.12) !important;
-  box-shadow:none !important;
-  backdrop-filter:saturate(180%) blur(18px) !important;
-  -webkit-backdrop-filter:saturate(180%) blur(18px) !important;
-}
-.cp-chat-module .cp-chat-ios-header button {
-  width:38px !important;
-  height:38px !important;
-  min-width:38px !important;
-  flex:0 0 38px !important;
-  border:0 !important;
-  border-radius:50% !important;
-  background:#f2f2f7 !important;
-  color:#007aff !important;
-  box-shadow:none !important;
-}
-.cp-chat-module .cp-chat-ios-header strong { color:#1c1c1e !important; font-size:calc(16px * var(--app-text-scale,1)) !important; font-weight:650 !important; letter-spacing:-.2px !important; }
-.cp-chat-module .cp-chat-ios-header > div { min-width:0 !important; }
-
-
 /* Browser history: summary sits between the URL and the timestamp. */
 .cp-browser-item-info { gap: 5px !important; }
 .cp-browser-item-snippet {
@@ -21046,7 +21014,7 @@
 .cp-notes-detail-actions { display:flex; align-items:center; gap:18px; color:#d6a21d; }
 .cp-notes-detail-actions span { width:36px; height:36px; display:grid; place-items:center; }
 .cp-notes-detail-actions svg { width:21px; height:21px; stroke-width:1.8; }
-.cp-notes-detail-bottom { flex:0 0 auto; display:flex; align-items:center; justify-content:space-around; min-height:52px; padding:0 18px calc(env(safe-area-inset-bottom,0px) + 4px); background:#f2f2f7; border-top:1px solid #e5e5ea; color:#d6a21d; }
+.cp-notes-detail-bottom { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; min-height:52px; padding:0 14px calc(env(safe-area-inset-bottom,0px) + 4px); background:#f2f2f7; border-top:1px solid #e5e5ea; color:#d6a21d; }
 .cp-notes-detail-bottom span { width:42px; height:42px; display:grid; place-items:center; }
 .cp-notes-detail-bottom svg { width:24px; height:24px; stroke-width:1.8; }
 .cp-notes-native[data-view="detail"] .cp-notes-native-toolbar { background:#fff !important; }
@@ -21067,8 +21035,12 @@
   padding:calc(var(--cp-appbar-safe-top, 48px) + 2px) 14px 12px !important;
 }
 .cp-messages-module .cp-messages-ios-header .cp-cyber-title-stack { min-width:0 !important; padding:0 6px !important; }
-.cp-messages-module .cp-messages-ios-header .cp-cyber-title { font:650 calc(17px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:-.2px !important; text-transform:none !important; }
-.cp-messages-module .cp-messages-ios-header .cp-cyber-subtitle { font:400 calc(11px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-title,
+.cp-photos-module .cp-unified-title,
+.cp-chat-module .cp-chat-ios-header.is-home-header .cp-chat-list-title { font:650 calc(17px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:-.2px !important; text-transform:none !important; }
+.cp-messages-module .cp-messages-ios-header .cp-cyber-subtitle,
+.cp-photos-module .cp-unified-subtitle,
+.cp-chat-module .cp-chat-ios-header.is-home-header .cp-chat-list-subtitle { font:400 calc(11px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
 .cp-messages-module .cp-messages-ios-header .cp-cyber-status-bar { display:none !important; }
 .cp-messages-module .cp-messages-ios-header .cp-cyber-btn { width:38px !important; height:38px !important; border-radius:50% !important; }
 
@@ -21173,17 +21145,13 @@
 
 /* KakaoTalk: remove purple, keep the header in its original vertical flow, and style all four tabs. */
 .cp-chat-module { background:#f7f7f7 !important; color:#222 !important; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif !important; }
-.cp-chat-module .cp-chat-ios-header { position:relative !important; min-height:54px !important; box-sizing:border-box !important; padding:calc(var(--cp-appbar-safe-top,0px) + 2px) 14px 9px !important; background:#fff !important; border:0 !important; box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
-.cp-chat-module .cp-chat-ios-header.is-home-header { display:flex !important; align-items:center !important; justify-content:space-between !important; }
+.cp-chat-module .cp-chat-ios-header { position:relative !important; flex-shrink:0; min-height:54px !important; box-sizing:border-box !important; padding:calc(var(--cp-appbar-safe-top,0px) + 2px) 14px 9px !important; background:#fff !important; border:0 !important; box-shadow:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
 .cp-chat-module .cp-chat-ios-header.is-thread-header { display:grid !important; grid-template-columns:48px minmax(0,1fr) 48px !important; align-items:center !important; }
 .cp-chat-module .cp-kakao-header-center { position:static !important; inset:auto !important; transform:none !important; grid-column:2 !important; grid-row:1 !important; width:auto !important; max-width:100% !important; min-width:0 !important; justify-self:stretch !important; align-self:center !important; }
 .cp-chat-module .cp-chat-ios-header.is-thread-header > button:first-child { grid-column:1 !important; grid-row:1 !important; justify-self:start !important; }
-.cp-chat-module .cp-chat-ios-header.is-thread-header > button:last-child { grid-column:3 !important; grid-row:1 !important; justify-self:end !important; }
+.cp-chat-module .cp-chat-ios-header.is-thread-header .cp-chat-thread-more { grid-column:3 !important; grid-row:1 !important; justify-self:end !important; }
 .cp-chat-module .cp-chat-ios-header button { -webkit-tap-highlight-color:transparent !important; }
 .cp-chat-module .cp-chat-ios-header button:active { background:transparent !important; opacity:.72 !important; }
-.cp-chat-module .cp-kakao-home-heading { padding:14px 22px 8px !important; }
-.cp-chat-module .cp-kakao-home-heading strong { color:#222 !important; }
-.cp-chat-module .cp-kakao-home-heading span[aria-hidden="true"] { display:none !important; }
 .cp-chat-module .cp-kakao-search,
 .cp-chat-module .cp-kakao-contacts-search { height:42px !important; margin:12px 22px 14px !important; padding:0 14px !important; border:0 !important; border-radius:12px !important; background:#fff !important; box-shadow:0 1px 3px rgba(0,0,0,.05) !important; color:#999 !important; }
 .cp-chat-module .cp-kakao-conversation-list,
@@ -21210,7 +21178,7 @@
 .cp-chat-module .cp-kakao-moments-list article img { display:block !important; max-width:100% !important; height:auto !important; object-fit:cover !important; border:0 !important; border-radius:12px !important; }
 .cp-chat-module .cp-kakao-tabbar { min-height:58px !important; padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px)) !important; background:#fff !important; border:0 !important; box-shadow:none !important; }
 .cp-chat-module .cp-kakao-tabbar button { color:#999 !important; -webkit-tap-highlight-color:transparent !important; }
-.cp-chat-module .cp-kakao-tabbar button[data-active="true"] { color:#222 !important; }
+.cp-chat-module .cp-kakao-tabbar button[data-active="true"] { color:#007aff !important; }
 .cp-chat-module .cp-kakao-tabbar svg { width:22px !important; height:22px !important; stroke-width:1.9 !important; color:inherit !important; }
 .cp-chat-module .cp-kakao-thread-view,
 .cp-chat-module .cp-kakao-thread-scroll { background:#abc1d1 !important; }
@@ -21445,13 +21413,6 @@
   white-space: pre-wrap;
 }
 
-.cp-chat-module .cp-chat-ios-header.is-home-header,
-.cp-chat-module .cp-chat-ios-header button {
-  background: transparent !important;
-}
-.cp-chat-module .cp-kakao-home-heading strong {
-  font-style: normal;
-}
 .cp-chat-module .cp-kakao-search {
   display: flex;
   align-items: center;
@@ -21618,9 +21579,6 @@
   background: transparent !important;
   box-shadow: none !important;
   color: var(--cp-photos-accent) !important;
-}
-.cp-photos-module .cp-unified-blink {
-  display: none;
 }
 .cp-photos-module .cp-photos-scroll {
   gap: 10px;
@@ -21912,18 +21870,13 @@
   align-items: center;
   font-size: calc(11px * var(--app-text-scale, 1));
 }
-.cp-kakao-moment-copy {
-  margin: 2px 0 4px;
-  color: #242426;
-  overflow-wrap: anywhere;
-  font-size: calc(15px * var(--app-text-scale, 1));
-  line-height: 1.55;
-}
-.cp-kakao-moment-comments {
+.cp-kakao-moment-copy, .cp-kakao-moment-comments {
   margin: 0;
   overflow-wrap: anywhere;
   font-size: calc(12px * var(--app-text-scale, 1));
   line-height: 1.5;
+}
+.cp-kakao-moment-comments {
   display: grid;
   gap: 5px;
   padding: 8px 0 0;
@@ -21941,9 +21894,9 @@
   align-items: center;
   gap: 12px;
   padding: 13px 16px calc(13px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid #eee5c8;
-  background: #fffaf0;
-  color: #554622;
+  border-top: 1px solid #e9e9ec;
+  background: #fff;
+  color: #333337;
 }
 .cp-kakao-group-composer-field {
   display: flex;
@@ -21954,14 +21907,14 @@
   min-width: 0;
   min-height: 46px;
   padding: 0 14px;
-  border: 1px solid #ebdfb0;
+  border: 1px solid #dadade;
   border-radius: 23px;
   background: #fff;
   font-size: calc(13px * var(--app-text-scale, 1));
 }
 .cp-kakao-group-composer-field span {
   overflow: hidden;
-  color: #776b50;
+  color: #6f6f76;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -21972,12 +21925,14 @@
 .cp-photos-module { --cp-photos-accent: #007aff; }
 .cp-photos-module .cp-browser-unified-compact {
   display: grid !important;
-  grid-template-columns: minmax(68px, 1fr) minmax(0, 2.4fr) minmax(68px, 1fr);
-  gap: 4px;
+  grid-template-columns: 84px minmax(0, 1fr) 84px;
+  gap: 8px;
+  padding-block: calc(var(--cp-appbar-safe-top, 48px) + 5px) 6px !important;
 }
 .cp-photos-module .cp-unified-title-stack {
+  gap: 1px;
+  padding-inline: 4px;
   grid-column: 2;
-  padding-inline: 0;
   text-align: center;
 }
 .cp-photos-module .cp-unified-header-right { justify-content: end; }
@@ -22154,7 +22109,7 @@
 }
 .cp-reader-library-item > strong { font-size: calc(11px * var(--app-text-scale, 1)); }
 .cp-reader-library-item > span { color: #686459; font-size: calc(9.5px * var(--app-text-scale, 1)); }
-.cp-reader-library :is(.cp-reading-highlight-card,.cp-reading-note-card,.cp-reading-related-card) {
+.cp-reader-library :is(.cp-reading-highlight-card,.cp-reading-note-card) {
   background: #fffefa;
   border: 1px solid #e7e2d7;
   border-inline-start: 3px solid #c5baa2;
@@ -22175,4 +22130,148 @@
 .cp-reader-library .cp-reading-tabbar {
   border-top-color: #e1ddd2;
   background: #faf9f5;
+}
+
+/* Check Phone navigation icons keep their hit areas without individual fills. */
+:is(.cp-fullscreen-simulator, .cp-roster-page) :is(
+  .cp-floating-controls,
+  .page-header,
+  header,
+  .cp-x-profile-nav,
+  .cp-reddit-profile-nav,
+  .cp-safari-heading-actions,
+  [class*="topbar"],
+  [class*="appbar"]
+) button:has(svg),
+.cp-fullscreen-simulator :is(.cp-reading-book-modal-close, .cp-telegram-chat-appbar .cp-telegram-chat-avatar:has(> svg)) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+:is(.cp-fullscreen-simulator, .cp-roster-page) :is(
+  .cp-floating-controls,
+  .page-header,
+  header,
+  .cp-x-profile-nav,
+  .cp-reddit-profile-nav,
+  .cp-safari-heading-actions,
+  [class*="topbar"],
+  [class*="appbar"]
+) button:has(svg)::before,
+:is(.cp-fullscreen-simulator, .cp-roster-page) :is(
+  .cp-floating-controls,
+  .page-header,
+  header,
+  .cp-x-profile-nav,
+  .cp-reddit-profile-nav,
+  .cp-safari-heading-actions,
+  [class*="topbar"],
+  [class*="appbar"]
+) button:has(svg)::after {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.cp-roster-page .cp-access-overlay[aria-label="解锁角色手机"] :is(p, section > button, header strong) {
+  font-size: calc(16px * var(--app-text-scale, 1));
+}
+.cp-roster-page .cp-access-overlay[aria-label="解锁角色手机"] input[type="password"] {
+  font-size: calc(20px * var(--app-text-scale, 1));
+}
+.cp-roster-page .cp-access-overlay[aria-label="解锁角色手机"] header button {
+  background: transparent;
+  border-color: transparent;
+}
+.modal-dialog.cp-batch-dialog .modal-footer .ui-btn {
+  box-sizing: border-box;
+  flex: 0 1 112px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.modal-dialog.cp-batch-dialog .modal-footer { justify-content: center; }
+.cp-chat-module .cp-chat-ios-header.is-home-header {
+  display: grid !important;
+  grid-template-columns: 80px minmax(0, 1fr) 80px;
+  gap: 6px;
+  padding-block: calc(var(--cp-appbar-safe-top, 48px) + 5px) 6px !important;
+  background: #fff !important;
+}
+.cp-chat-module .cp-kakao-header-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.cp-chat-module .cp-kakao-header-center strong {
+  font-size: calc(16px * var(--app-text-scale, 1));
+  color: #1c1c1e;
+  font-weight: 650;
+  letter-spacing: -.2px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cp-chat-module .cp-kakao-header-center svg { flex-shrink: 0; }
+.cp-chat-list-heading {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  text-align: center;
+}
+.cp-chat-list-subtitle {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #8e8e93;
+}
+.cp-chat-header-actions {
+  display: flex;
+  justify-content: end;
+}
+.cp-chat-module .cp-chat-ios-header .cp-chat-header-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  color: #007aff !important;
+}
+.cp-chat-module .cp-kakao-tabbar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex-shrink: 0;
+}
+.cp-chat-module .cp-kakao-tabbar button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: calc(11px * var(--app-text-scale, 1));
+  font-weight: 500;
+}
+.cp-chat-module .cp-kakao-tabbar button[data-active="true"] {
+  font-weight: 700;
+}
+.cp-photos-module .cp-unified-title {
+  color: #111;
+}
+.cp-photos-module .cp-unified-subtitle {
+  color: #8e8e93;
+}
+.cp-checkphone-avatar-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
 }

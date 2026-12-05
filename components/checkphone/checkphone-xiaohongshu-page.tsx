@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent, type UIEvent, type WheelEvent } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronDown, ChevronLeft, CirclePlus, Eraser, Heart, House, Mars, MessageCircleMore, Mic, MoreHorizontal, RotateCcw, Settings, Smile, Plus, Search, Share } from "lucide-react";
@@ -295,7 +296,7 @@ function XiaohongshuCommentList({ comments }: { comments: CheckPhoneXiaohongshuN
         const replyTargetName = replyDepth > 0 ? getCommentReplyTargetName(comments, comment) : "";
         return (
           <div key={comment.id} className={`cp-xhs-comment-card cp-xhs-comment-card--depth-${visualReplyDepth}`}>
-            <div className="cp-xhs-comment-avatar">{comment.authorName.slice(0, 1)}</div>
+            <div className="cp-xhs-comment-avatar"><CheckPhoneAvatarImage label={comment.authorName} /></div>
             <div className="cp-xhs-comment-content">
               <strong>
                 {comment.authorName}
@@ -343,7 +344,7 @@ function XiaohongshuNoteCard({
         <p><CheckPhoneBilingualText text={note.body} tone="xiaohongshu" /></p>
         <div className="cp-xhs-note-foot">
           <div className="cp-xhs-note-author">
-            <div className="cp-xhs-note-author-avatar">{note.authorName.slice(0, 1)}</div>
+            <div className="cp-xhs-note-author-avatar"><CheckPhoneAvatarImage label={note.authorName} /></div>
             <span>{note.authorName}</span>
           </div>
           <em className={note.liked ? "is-liked" : ""}>
@@ -798,7 +799,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
 
           <section className="cp-xhs-video-meta">
             <div className="cp-xhs-video-author-row">
-              <div className="cp-xhs-video-author-avatar">{note.authorName.slice(0, 1)}</div>
+              <div className="cp-xhs-video-author-avatar"><CheckPhoneAvatarImage label={note.authorName} /></div>
               <strong>{note.authorName}</strong>
               <button type="button">关注</button>
               <time>{makeXiaohongshuNoteTimeLabel(note).replace(/^发布于\s*/, "")}</time>
@@ -992,7 +993,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                           onClick={() => handleThreadOpen(thread)}
                         >
                           <div className={`cp-xhs-thread-avatar cp-xhs-thread-avatar--tone-${(index % 6) + 1}`}>
-                            {thread.type === "group" ? "群" : thread.name.slice(0, 1)}
+                            {thread.type === "group" ? "群" : <CheckPhoneAvatarImage label={thread.name} />}
                           </div>
                           <div className="cp-xhs-thread-meta">
                             <div className="cp-xhs-thread-text">
@@ -1021,7 +1022,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                     <div className="cp-xhs-profile-cover" aria-hidden="true" />
                     <div className="cp-xhs-profile-main">
                       <div className="cp-xhs-profile-avatar-wrap">
-                        <div className="cp-xhs-profile-avatar">{payload.profile.name.slice(0, 1)}</div>
+                        <div className="cp-xhs-profile-avatar"><CheckPhoneAvatarImage label={payload.profile.name} personId={character.id} /></div>
                         <span>+</span>
                       </div>
                       <div className="cp-xhs-profile-meta">
@@ -1184,7 +1185,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                 <ChevronLeft size={24} strokeWidth={2.5} />
               </button>
               <div className="cp-xhs-detail-author-info">
-                <div className="cp-xhs-detail-avatar">{activeNote.authorName.slice(0, 1)}</div>
+                <div className="cp-xhs-detail-avatar"><CheckPhoneAvatarImage label={activeNote.authorName} /></div>
                 <span className="cp-xhs-detail-name">{activeNote.authorName}</span>
               </div>
               <button className="cp-xhs-detail-follow">关注</button>
@@ -1243,7 +1244,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                 <ChevronLeft size={28} strokeWidth={2.4} />
               </button>
               <div className="cp-xhs-thread-title-block">
-                <div className="cp-xhs-thread-avatar cp-xhs-thread-avatar--header">{activeThread.type === "group" ? "群" : activeThread.name.slice(0, 1)}</div>
+                <div className="cp-xhs-thread-avatar cp-xhs-thread-avatar--header">{activeThread.type === "group" ? "群" : <CheckPhoneAvatarImage label={activeThread.name} />}</div>
                 <strong>{activeThread.name}</strong>
               </div>
               <button type="button" className="cp-xhs-thread-nav-button" aria-label="More">
@@ -1269,13 +1270,13 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                       {showTime ? <time className="cp-xhs-chat-time">{message.timeLabel}</time> : null}
                       <div className={`cp-xhs-chat-row ${outgoing ? "is-outgoing" : "is-incoming"}`}>
                         {!outgoing ? (
-                          <div className="cp-xhs-chat-avatar">{activeThread.type === "group" ? message.authorName.slice(0, 1) : activeThread.name.slice(0, 1)}</div>
+                          <div className="cp-xhs-chat-avatar"><CheckPhoneAvatarImage label={activeThread.type === "group" ? message.authorName : activeThread.name} /></div>
                         ) : null}
                         <div className="cp-xhs-chat-content">
                           {activeThread.type === "group" && !outgoing ? <span className="cp-xhs-chat-author">{message.authorName}</span> : null}
                           <p><CheckPhoneBilingualText text={message.text} tone="xiaohongshu" variant="inline" /></p>
                         </div>
-                        {outgoing ? <div className="cp-xhs-chat-avatar cp-xhs-chat-avatar--me">{payload.profile.name.slice(0, 1)}</div> : null}
+                        {outgoing ? <div className="cp-xhs-chat-avatar cp-xhs-chat-avatar--me"><CheckPhoneAvatarImage label={payload.profile.name} personId={character.id} /></div> : null}
                       </div>
                     </div>
                   );

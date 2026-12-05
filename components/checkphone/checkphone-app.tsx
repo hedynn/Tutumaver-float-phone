@@ -69,10 +69,11 @@ import { CheckPhoneTakeoutPage } from "@/components/checkphone/checkphone-takeou
 import { CheckPhoneWeiboPage } from "@/components/checkphone/checkphone-weibo-page";
 import { CheckPhoneXiaohongshuPage } from "@/components/checkphone/checkphone-xiaohongshu-page";
 import { CheckPhoneYoutubePage } from "@/components/checkphone/checkphone-youtube-page";
-import { publishCharacterTwitterFromCheckPhone } from "@/lib/twitter-checkphone-bridge";
-import { loadTwitterState, twitterAccountEnabled } from "@/lib/twitter-storage";
-import { refreshWalletLiving } from "@/lib/wallet-life-generation";
+import { prepareCheckPhoneTwitterBatch } from "@/lib/twitter-checkphone-bridge";
+import { prepareCheckPhoneWalletBatch } from "@/lib/wallet-life-generation";
 import { CheckPhoneXPage } from "@/components/checkphone/checkphone-x-page";
+import { CheckPhoneAvatarImage, CheckPhoneAvatarProvider } from "./checkphone-avatar";
+import { resolveChatCharacterAvatar } from "@/lib/chat-profile-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import {
@@ -394,6 +395,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchAppIds, setBatchAppIds] = useState<CheckPhoneAppId[]>([]);
   const [batchLoading, setBatchLoading] = useState(false);
+  const batchRunning = useRef(false);
   const [batchStatus, setBatchStatus] = useState<{ success: boolean; message: string } | null>(null);
   const [unreadAppIdsByCharacter, setUnreadAppIdsByCharacter] = useState<Record<string, CheckPhoneAppId[]>>({});
   const [promptEditorOpen, setPromptEditorOpen] = useState(false);
@@ -618,31 +620,52 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   }
 
   async function handleBatchGenerate() {
-    if (!activeCharacter || batchLoading || selectedBatchAppIds.length === 0) {
-      if (selectedBatchAppIds.length === 0) setBatchStatus({ success: false, message: "请至少选择一个应用。" });
-      return;
-    }
-    const characterId = activeCharacter.id;
-    const snapshotAppIds = selectedBatchAppIds.filter((id) => id !== "x" && id !== "assets");
+    if (!activeCharacter || batchRunning.current || selectedBatchAppIds.length === 0) return;
+    batchRunning.current = true;
     setBatchLoading(true);
     setBatchStatus(null);
+
+    const characterId = activeCharacter.id;
     const updated: CheckPhoneAppId[] = [];
     const errors: string[] = [];
-
     try {
-      if (snapshotAppIds.length) {
+      const nativeSections = new Map<CheckPhoneAppId, {
+        prompt: string;
+        apply: (section: string) => string | void;
+      }>();
+      const runnable: CheckPhoneAppId[] = [];
+      for (const id of selectedBatchAppIds) {
         try {
-          const previousSnapshots = await Promise.all(snapshotAppIds.map((id) => loadPhoneSnapshot(characterId, id)));
-          const result = await generateCheckPhoneAppBatch(characterId, snapshotAppIds);
-          const now = new Date().toISOString();
-          for (const id of snapshotAppIds) {
-            const item = result.items.find((entry) => entry.appId === id);
-            if (!item?.payload) {
-              if (item?.error || !result.error) errors.push(item?.error || `${CHECKPHONE_APP_SPECS[id].label}未返回可用内容`);
-              continue;
-            }
-            const previous = previousSnapshots.find((snapshot) => snapshot?.appId === id);
-            try {
+          if (id === "assets") nativeSections.set(id, prepareCheckPhoneWalletBatch(characterId));
+          if (id === "x") nativeSections.set(id, prepareCheckPhoneTwitterBatch(activeCharacter));
+          runnable.push(id);
+        } catch (error) {
+          errors.push(`${CHECKPHONE_APP_SPECS[id].label}：${error instanceof Error ? error.message : "无法生成"}`);
+        }
+      }
+
+      if (runnable.length > 0) {
+        const result = await generateCheckPhoneAppBatch(
+          characterId,
+          runnable,
+          Object.fromEntries([...nativeSections].map(([id, section]) => [id, section.prompt])),
+        );
+        if (result.error) errors.push(result.error);
+        const now = new Date().toISOString();
+        for (const item of result.items) {
+          const id = item.appId;
+          if (item.payload === null) {
+            errors.push(item.error || `${CHECKPHONE_APP_SPECS[id].label}未返回可用内容`);
+            continue;
+          }
+          try {
+            const native = nativeSections.get(id);
+            if (native) {
+              if (typeof item.payload !== "string") throw new Error("返回格式有误");
+              const warning = native.apply(item.payload);
+              if (warning) errors.push(warning);
+            } else {
+              const previous = await loadPhoneSnapshot(characterId, id);
               await savePhoneSnapshot({
                 id: `${characterId}:${id}`,
                 characterId,
@@ -652,47 +675,24 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
                 summary: item.summary,
                 payload: item.payload,
               });
-              updated.push(id);
-            } catch {
-              errors.push(`${CHECKPHONE_APP_SPECS[id].label}保存失败`);
             }
+            updated.push(id);
+          } catch (error) {
+            errors.push(`${CHECKPHONE_APP_SPECS[id].label}：${error instanceof Error ? error.message : "保存失败"}`);
           }
-          if (result.error) errors.push(result.error);
-        } catch (error) {
-          errors.push(error instanceof Error ? error.message : "批量生成失败");
         }
       }
-
-      if (selectedBatchAppIds.includes("assets")) {
-        try {
-          const result = await refreshWalletLiving(characterId);
-          updated.push("assets");
-          if (result.skipped) errors.push(`资产：${result.skipped} 条流水因余额不足未入账`);
-        } catch (error) {
-          errors.push(`资产：${error instanceof Error ? error.message : "流水生成失败"}`);
-        }
-      }
-
-      if (selectedBatchAppIds.includes("x")) {
-        try {
-          const state = loadTwitterState();
-          const accountId = [characterId, `${characterId}:alt`].find((id) => twitterAccountEnabled(state, id));
-          if (!accountId) throw new Error("请先启用角色的 X 账号");
-          await publishCharacterTwitterFromCheckPhone(activeCharacter, accountId);
-          updated.push("x");
-        } catch (error) {
-          errors.push(`X：${error instanceof Error ? error.message : "发帖失败"}`);
-        }
-      }
-
-      if (updated.length) updateUnreadApps(characterId, (current) => [...current, ...updated]);
-      setBatchStatus({
-        success: errors.length === 0,
-        message: [`已更新 ${updated.length}/${selectedBatchAppIds.length} 个应用。`, ...errors].join(" "),
-      });
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : "批量生成失败");
     } finally {
+      batchRunning.current = false;
       setBatchLoading(false);
     }
+    if (updated.length) updateUnreadApps(characterId, (current) => [...current, ...updated]);
+    setBatchStatus({
+      success: errors.length === 0,
+      message: [`已更新 ${updated.length}/${selectedBatchAppIds.length} 个应用。`, ...errors].join(" "),
+    });
   }
 
   const handleBack = () => {
@@ -861,7 +861,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
           {manifest && (
              <>
               {activeEmbeddedAppView ? (
-                activeEmbeddedAppView
+                <CheckPhoneAvatarProvider character={activeCharacter}>{activeEmbeddedAppView}</CheckPhoneAvatarProvider>
               ) : (
                 <div className="cp-desktop-view">
                   <div 
@@ -1082,13 +1082,15 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
           {batchOpen && manifest && (
             <ContentDialog
               title="批量生成手机内容"
+              className="cp-batch-dialog"
+              confirmDisabled={batchLoading || selectedBatchAppIds.length === 0}
               confirmLabel={batchLoading ? "生成中…" : `生成所选（${selectedBatchAppIds.length}）`}
               cancelLabel="取消"
               onCancel={() => { if (!batchLoading) setBatchOpen(false); }}
               onConfirm={handleBatchGenerate}
             >
               <div className="flex flex-col gap-3">
-                <p className="menu-desc">可任选当前角色桌面上的应用，也可以全部选中。浏览器按独立配置生成，资产生成角色账本流水。选中 X 时，会通过角色已启用的共享账号发布一条动态。</p>
+                <p className="menu-desc">可任选当前角色桌面上的应用。所选应用共用一次生成请求，资产写入角色账本，X 通过已启用的角色账号发布一条文字动态。</p>
                 <div className="grid max-h-[48vh] grid-cols-2 gap-2 overflow-y-auto pr-1">
                   {desktopAppIds.map((appId) => {
                     const selected = batchAppIds.includes(appId);
@@ -1274,11 +1276,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
                 >
                   <div className="cp-roster-avatar-hud">
                     <div className="cp-roster-avatar">
-                       {character.avatar ? (
-                         <img src={character.avatar} alt="" />
-                       ) : (
-                         <div className="cp-roster-fallback-inner"><span /></div>
-                       )}
+                       <CheckPhoneAvatarImage source={resolveChatCharacterAvatar(character)} label={character.name} />
                     </div>
                   </div>
 

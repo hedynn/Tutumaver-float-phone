@@ -160,7 +160,6 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
 
           <div className="cp-unified-title-stack">
             <div className="cp-unified-title-row">
-              <i className="cp-unified-blink"></i>
               <span className="cp-unified-title">{payload?.headerTitle || "相册"}</span>
             </div>
             <div className="cp-unified-subtitle">{subtitle}</div>

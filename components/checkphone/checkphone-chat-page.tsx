@@ -4,7 +4,7 @@ import {PhonePlayComposer} from "./checkphone-play-composer";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
 import { projectCheckPhoneChat } from "@/lib/checkphone-engine";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import {
   ChevronLeft,
@@ -46,11 +46,8 @@ import {
   loadPhoneSnapshot,
   savePhoneSnapshot,
 } from "@/lib/checkphone-storage";
+import { CheckPhoneAvatarImage, useCheckPhoneAvatars } from "./checkphone-avatar";
 import { splitBilingualText } from "@/lib/bilingual-text";
-import { resolveUserIdentity, USER_IDENTITIES_UPDATED_EVENT } from "@/lib/settings-storage";
-import { loadCharacters, CHARACTERS_UPDATED_EVENT } from "@/lib/character-storage";
-import { resolveChatCharacterAvatar, CHAT_CHARACTER_PROFILES_UPDATED_EVENT } from "@/lib/chat-profile-storage";
-import { CHAT_APP_SETTINGS_UPDATED_EVENT, loadChatSessions, resolveChatUserAvatar } from "@/lib/chat-storage";
 
 type CheckPhoneChatPageProps = {
   character: Character;
@@ -152,6 +149,11 @@ function getConversationPreview(item: CheckPhoneChatConversation): string {
 function getGroupPreview(item: CheckPhoneChatGroup): string {
   const lastMessage = item.messages[item.messages.length - 1];
   return getChatListPlainText(lastMessage?.text?.trim() || item.preview);
+}
+
+function formatCheckPhoneGroupActivityLabel(activityLabel: string): string {
+  const relativeTime = formatCheckPhoneRelativeTime(activityLabel);
+  return relativeTime ? `最近活跃 ${relativeTime}` : "最近活跃";
 }
 
 function formatGroupMemberCountLabel(label: string): string {
@@ -322,11 +324,6 @@ function formatCheckPhoneRelativeTime(timeLabel: string): string {
   const dayDiff = Math.max(1, Math.round((todayStart - activeDayStart) / dayMs));
 
   return dayDiff === 1 ? "昨天" : `${dayDiff}天前`;
-}
-
-function formatCheckPhoneGroupActivityLabel(activityLabel: string): string {
-  const relativeTime = formatCheckPhoneRelativeTime(activityLabel);
-  return relativeTime ? `最近活跃 ${relativeTime}` : "最近活跃";
 }
 
 function formatCheckPhoneDisplayDate(dateLabel: string): string {
@@ -529,23 +526,6 @@ function CheckPhoneMomentMedia({
   );
 }
 
-function CheckPhoneAvatarImage({ source, label }: { source?: string | null; label: string }) {
-  const [image, setImage] = useState<{ source: string; url: string } | null>(null);
-  const [failedSource, setFailedSource] = useState<string | null>(null);
-  useEffect(() => {
-    if (!source?.startsWith("asset://")) return;
-    let active = true;
-    void getChatImageFromIndexedDB(source.slice(8)).then((url) => {
-      if (active && url) setImage({ source, url });
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [source]);
-  const url = source?.startsWith("asset://") ? (image?.source === source ? image.url : null) : source;
-  return url && url !== failedSource
-    ? <img className="cp-kakao-avatar-image" src={url} alt="" onError={() => setFailedSource(url)} />
-    : getInitial(label);
-}
-
 function CheckPhoneBubbleAvatar({
   label,
   source,
@@ -579,7 +559,7 @@ function CheckPhoneBubbleAvatar({
         boxShadow: visible ? "0 6px 14px rgba(82, 88, 123, 0.05)" : "none",
       }}
     >
-      {visible && <CheckPhoneAvatarImage source={source} label={label} />}
+      {visible && <CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={source} label={label} />}
     </div>
   );
 }
@@ -694,42 +674,9 @@ export function CheckPhoneChatPage({
   }
 
   const payload = snapshot?.payload ? projectCheckPhoneChat(character.id, snapshot.payload) : hasPlayChats(character.id) ? projectCheckPhoneChat(character.id,{headerTitle:"聊天",headerSubtitle:"",conversations:[],groups:[],momentsFeed:[],contacts:[]}) : null;
-  const [profileRevision, setProfileRevision] = useState(0);
-  useEffect(() => {
-    const refresh = () => setProfileRevision((value) => value + 1);
-    const events = [
-      "chat-character-remark-updated",
-      "settings-bindings-updated",
-      USER_IDENTITIES_UPDATED_EVENT,
-      CHAT_CHARACTER_PROFILES_UPDATED_EVENT,
-      CHAT_APP_SETTINGS_UPDATED_EVENT,
-      CHARACTERS_UPDATED_EVENT,
-    ];
-    events.forEach((event) => window.addEventListener(event, refresh));
-    return () => events.forEach((event) => window.removeEventListener(event, refresh));
-  }, []);
-  const { people, phoneOwnerAvatar, userAvatar, checkPhoneUserDisplayName } = useMemo(() => {
-    const people = loadCharacters();
-    const liveCharacter = people.find((item) => item.id === character.id) ?? character;
-    const directSession = loadChatSessions().find((item) => !item.isGroup && item.contactId === character.id);
-    const identity = resolveUserIdentity(character.id, "checkphone");
-    return {
-      people,
-      phoneOwnerAvatar: resolveChatCharacterAvatar(liveCharacter),
-      userAvatar: resolveChatUserAvatar(directSession, identity?.avatarUrl),
-      checkPhoneUserDisplayName: directSession?.characterRemarkForUser?.trim() || identity?.name?.trim() || "用户",
-    };
-  }, [character, profileRevision]);
-  const avatarByName = (name: string) => {
-    const target = name.trim().normalize("NFKC");
-    const matches = people.filter((person) => person.name.trim().normalize("NFKC") === target);
-    if (matches.length === 1) return resolveChatCharacterAvatar(matches[0]);
-    return target && target === checkPhoneUserDisplayName ? userAvatar : null;
-  };
-  const avatarForIdentity = (id: string | undefined, label: string) => {
-    if (id === "user") return userAvatar;
-    return id ? resolveChatCharacterAvatar(people.find((person) => person.id === id)) : avatarByName(label);
-  };
+  const { findAvatar, phoneOwnerAvatar, userAvatar, checkPhoneUserDisplayName } = useCheckPhoneAvatars(character);
+  const avatarByName = (name: string) => findAvatar(name);
+  const avatarForIdentity = (id: string | undefined, label: string) => findAvatar(label, id);
   const avatarForMessage = (message: CheckPhoneChatBubble, partner: string, realDirect = false) => {
     if (message.direction === "outgoing") return phoneOwnerAvatar;
     if (realDirect) return userAvatar;
@@ -764,9 +711,25 @@ export function CheckPhoneChatPage({
   );
   const activeConversationDisplayName = getConversationDisplayName(activeConversation);
 
-  const subtitle = activeGroup
-    ? formatCheckPhoneGroupActivityLabel(activeGroup.activityLabel)
-    : payload?.headerSubtitle || "会话、群聊与朋友圈";
+  const directThreadScroll = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const scroller = directThreadScroll.current;
+    const content = scroller?.firstElementChild;
+    if (!scroller || !content || !selectedConversationId) return;
+    const scrollToLatest = () => { scroller.scrollTop = scroller.scrollHeight; };
+    scrollToLatest();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scrollToLatest);
+    observer?.observe(content);
+    observer?.observe(scroller);
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    const stopFollowing = () => observer?.disconnect();
+    events.forEach(event => scroller.addEventListener(event, stopFollowing, { once: true, passive: true }));
+    return () => {
+      observer?.disconnect();
+      events.forEach(event => scroller.removeEventListener(event, stopFollowing));
+    };
+  }, [selectedConversationId]);
+
   const homeTitle =
     CHAT_TABS.find((tab) => tab.id === selectedTab)?.title ?? "Chats";
   const homeDescription =
@@ -791,193 +754,37 @@ export function CheckPhoneChatPage({
         color: "#1c1c1e",
       }}
     >
-      <header
-        className={`cp-chat-ios-header ${activeConversation || activeGroup ? "is-thread-header" : "is-home-header"}`}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "var(--cp-appbar-safe-top) 22px 18px",
-          background: "transparent",
-          flexShrink: 0,
-        }}
-      >
+      <header className={`cp-chat-ios-header ${activeConversation || activeGroup ? "is-thread-header" : "is-home-header"}`}>
+        <button type="button" className="cp-chat-header-icon" onClick={backAction} aria-label="Back">
+          <ChevronLeft size={19} strokeWidth={2.5} />
+        </button>
         {activeConversation || activeGroup ? (
           <>
-            <button
-              type="button"
-              onClick={backAction}
-                style={{
-                  width: "40px",
-                  height: "40px",
-                  borderRadius: "50%",
-                  border: "1px solid rgba(159, 164, 188, 0.18)",
-                  background: "rgba(255, 255, 255, 0.82)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#222222",
-                  boxShadow: "0 8px 20px rgba(64, 69, 102, 0.05)",
-                }}
-              >
-                <ChevronLeft size={19} strokeWidth={2.5} />
-              </button>
-            <div
-              className="cp-kakao-header-center"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                overflow: "hidden",
-              }}
-            >
-              {activeConversation || activeGroup ? (
-                <div
-                  style={{
-                    maxWidth: "100%",
-                    minWidth: 0,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "8px",
-                  }}
-                >
-                  {activeGroup && (
-                  <div
-                    style={{
-                      width: "40px",
-                      height: "40px",
-                      borderRadius: "15px",
-                      background: "#fff",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: "#171717",
-                      fontSize: "calc(15px*var(--app-text-scale,1))",
-                      fontWeight: 600,
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Users size={19} strokeWidth={1.7} />
-                  </div>
-                  )}
-                  <strong
-                    style={{
-                      minWidth: 0,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                      fontSize: "calc(15px*var(--app-text-scale,1))",
-                      fontWeight: 500,
-                      color: "#111",
-                      letterSpacing: "-0.02em",
-                    }}
-                  >
-                    {activeGroup
-                      ? `${activeGroup.name}（${formatGroupMemberCountLabel(activeGroup.memberCountLabel)}）`
-                      : activeConversationDisplayName}
-                  </strong>
-                </div>
-              ) : (
-                <strong
-                  style={{
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                    fontSize: "calc(16px*var(--app-text-scale,1))",
-                    color: "#111",
-                    letterSpacing: "-0.02em",
-                  }}
-                >
-                  {subtitle}
-                </strong>
-              )}
+            <div className="cp-kakao-header-center">
+              {activeGroup && <Users size={19} strokeWidth={1.7} aria-hidden="true" />}
+              <strong>
+                {activeGroup
+                  ? `${activeGroup.name}（${formatGroupMemberCountLabel(activeGroup.memberCountLabel)}）`
+                  : activeConversationDisplayName}
+              </strong>
             </div>
-            <button
-              type="button"
-                style={{
-                  width: "40px",
-                  height: "40px",
-                  borderRadius: "50%",
-                  background: "rgba(255, 255, 255, 0.82)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#222222",
-                  border: "1px solid rgba(159, 164, 188, 0.18)",
-                  boxShadow: "0 8px 20px rgba(64, 69, 102, 0.05)",
-                }}
-              >
+            <span className="cp-chat-header-icon cp-chat-thread-more" aria-hidden="true">
               <MoreHorizontal size={20} strokeWidth={2} />
-            </button>
+            </span>
           </>
         ) : (
           <>
-              <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-                <button
-                type="button"
-                onClick={onBack}
-                aria-label="Back"
-                  style={{
-                    width: "40px",
-                    height: "40px",
-                    borderRadius: "50%",
-                    border: "1px solid rgba(159, 164, 188, 0.18)",
-                    background: "rgba(255, 255, 255, 0.82)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#222222",
-                    boxShadow: "0 8px 20px rgba(64, 69, 102, 0.05)",
-                  }}
-                >
-                  <ChevronLeft size={19} strokeWidth={2.5} />
-                </button>
-              </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <button
-                type="button"
-                onClick={handleRefresh}
-                  style={{
-                    width: "40px",
-                    height: "40px",
-                    borderRadius: "50%",
-                    border: "none",
-                    background: "linear-gradient(145deg, #fee500, #e5c900)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#fff",
-                    boxShadow: "0 10px 22px rgba(116, 82, 233, 0.16)",
-                  }}
-                >
-                  <RefreshCw
-                    size={17}
-                    strokeWidth={2.2}
-                  className={loading ? "cp-spin" : ""}
-                />
+            <div className="cp-chat-list-heading">
+              <strong className="cp-chat-list-title">{homeTitle}</strong>
+              <span className="cp-chat-list-subtitle">{homeDescription}</span>
+            </div>
+            <div className="cp-chat-header-actions">
+              <button type="button" className="cp-chat-header-icon" onClick={handleRefresh} aria-label="刷新聊天">
+                <RefreshCw size={17} strokeWidth={2.2} className={loading ? "cp-spin" : ""} />
               </button>
-              <button
-                type="button"
-                onClick={() => setConfirmClearOpen(true)}
-                aria-label="Clear chat snapshot"
-                  style={{
-                    width: "40px",
-                    height: "40px",
-                    borderRadius: "50%",
-                    background: "rgba(255, 255, 255, 0.82)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#171717",
-                    border: "1px solid rgba(159, 164, 188, 0.18)",
-                    boxShadow: "0 8px 20px rgba(64, 69, 102, 0.05)",
-                  }}
-                >
-                  <Trash2 size={17} strokeWidth={2.1} />
-                </button>
+              <button type="button" className="cp-chat-header-icon" onClick={() => setConfirmClearOpen(true)} aria-label="Clear chat snapshot">
+                <Trash2 size={17} strokeWidth={2.1} />
+              </button>
             </div>
           </>
         )}
@@ -1025,52 +832,6 @@ export function CheckPhoneChatPage({
                 flexDirection: "column",
               }}
             >
-                <div
-                  className="cp-kakao-home-heading"
-                  style={{
-                    padding: "8px 26px 18px",
-                    background: "transparent",
-                    flexShrink: 0,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: "8px",
-                      minWidth: 0,
-                    }}
-                  >
-                    <strong
-                      style={{
-                        fontSize: "calc(38px*var(--app-text-scale,1))",
-                        color: "#222222",
-                        letterSpacing: "-0.035em",
-                        fontWeight: 600,
-                        lineHeight: 1.05,
-                      }}
-                    >
-                      {homeTitle}
-                    </strong>
-                  </div>
-                  <p
-                    style={{
-                      margin: "12px 0 0",
-                      maxWidth: "100%",
-                      fontSize: "calc(11px*var(--app-text-scale,1))",
-                      lineHeight: 1.45,
-                      letterSpacing: "0.04em",
-                      textTransform: "uppercase",
-                      color: "rgba(62, 67, 95, 0.42)",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  {homeDescription}
-                </p>
-              </div>
-
               {selectedTab !== "moments" && (
                 <label className="cp-kakao-search">
                   <Search size={16} strokeWidth={2.1} aria-hidden="true" />
@@ -1125,7 +886,7 @@ export function CheckPhoneChatPage({
                             flexShrink: 0,
                           }}
                       >
-                        <CheckPhoneAvatarImage source={isRealDirectConversation(item) ? userAvatar : avatarByName(conversationName)} label={conversationName} />
+                        <CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={isRealDirectConversation(item) ? userAvatar : avatarByName(conversationName)} label={conversationName} />
                       </div>
                       <div
                         className="cp-kakao-conversation-copy"
@@ -1387,7 +1148,7 @@ export function CheckPhoneChatPage({
                   {sortedMomentsFeed.map((item) => (
                     <article key={item.id} className="cp-kakao-moment-card">
                       <header className="cp-kakao-moment-byline">
-                        <span className="cp-kakao-moment-avatar"><CheckPhoneAvatarImage source={avatarForIdentity(item.authorId, item.authorLabel)} label={item.authorLabel} /></span>
+                        <span className="cp-kakao-moment-avatar"><CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={avatarForIdentity(item.authorId, item.authorLabel)} label={item.authorLabel} /></span>
                         <strong>{item.authorLabel}</strong>
                         <time>{formatCheckPhoneDisplayTime(item.timeLabel)}</time>
                       </header>
@@ -1455,7 +1216,7 @@ export function CheckPhoneChatPage({
                         }}
                         className="cp-kakao-contact-avatar"
                       >
-                        <CheckPhoneAvatarImage source={avatarByName(item.name)} label={item.name} />
+                        <CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={avatarByName(item.name)} label={item.name} />
                       </div>
                       <div
                         style={{
@@ -1543,59 +1304,19 @@ export function CheckPhoneChatPage({
               )}
             </div>
 
-              <nav
-                className="cp-kakao-tabbar"
-                style={{
-                  background: "rgba(255, 255, 255, 0.84)",
-                  backdropFilter: "blur(18px)",
-                  flexShrink: 0,
-                  display: "flex",
-                  justifyContent: "space-around",
-                  padding: "18px 0 calc(16px + env(safe-area-inset-bottom, 0px))",
-                  borderTop: "1px solid rgba(166, 171, 197, 0.18)",
-                  boxShadow: "0 -18px 36px rgba(82, 88, 123, 0.05)",
-                  zIndex: 10,
-                }}
-            >
-              {CHAT_TABS.map((tab) => {
-                const Icon = tab.icon;
-                const active = selectedTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => { setSelectedTab(tab.id); setSearchQuery(""); }}
-                    data-active={active ? "true" : "false"}
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: "6px",
-                        color: active ? "#332d00" : "rgba(62, 67, 95, 0.45)",
-                        padding: "0 16px",
-                      }}
-                  >
-                    <div style={{ position: "relative" }}>
-                      <Icon
-                          size={24}
-                          strokeWidth={active ? 2.5 : 1.7}
-                          color={active ? "#332d00" : "rgba(62, 67, 95, 0.45)"}
-                        />
-                    </div>
-                    <span
-                      style={{
-                          fontSize: "calc(11px*var(--app-text-scale,1))",
-                          fontWeight: active ? 700 : 500,
-                        letterSpacing: "0.02em",
-                      }}
-                    >
-                      {tab.label}
-                    </span>
-                  </button>
-                );
-              })}
+            <nav className="cp-kakao-tabbar" aria-label="聊天分区">
+              {CHAT_TABS.map(({ id, icon: Icon, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={selectedTab === id}
+                  data-active={selectedTab === id}
+                  onClick={() => { setSelectedTab(id); setSearchQuery(""); }}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
             </nav>
           </>
         )}
@@ -1613,6 +1334,7 @@ export function CheckPhoneChatPage({
             }}
           >
             <div
+              ref={directThreadScroll}
               className="cp-scroll-guard cp-kakao-thread-scroll"
               style={{
                 flex: 1,

@@ -1213,7 +1213,7 @@ async function buildCheckPhoneAppMessages(
   preset: PresetConfig | null,
   worldBooks: WorldBookConfig[],
   regexes: RegexConfig[],
-  options?: { snapshotSummary?: string; lastRefreshAt?: string; batchAppIds?: CheckPhoneAppId[] },
+  options?: { snapshotSummary?: string; lastRefreshAt?: string; batchAppIds?: CheckPhoneAppId[]; batchInstructions?: Partial<Record<CheckPhoneAppId, string>> },
 ): Promise<LLMMessage[]> {
   const character = loadCharacters().find((item) => item.id === characterId);
   if (!character) throw new Error("角色不存在");
@@ -1226,7 +1226,8 @@ async function buildCheckPhoneAppMessages(
     worldBooks = (slot.worldBookIds || []).map(id => books.find(book => book.id === id)).filter((book): book is WorldBookConfig => !!book);
   }
   const settings = loadCheckPhoneSettings();
-  const memConfig = loadMemoryConfig();
+  const memorySettings = loadMemoryConfig();
+  const memConfig = options?.batchAppIds ? { ...memorySettings, vectorRecallEnabled: false } : memorySettings;
   const { recentBlocks, wbActivationContext, unifiedRecentItems } = prepareShortTermContext(characterId, "checkphone", {
     userName: userIdentity?.name ?? "用户",
     history: [],
@@ -1268,16 +1269,16 @@ async function buildCheckPhoneAppMessages(
     ),
   });
   if(batchAppIds.includes("youtube"))messages.push({role:"system",content:ytbCheckPhonePrompt(characterId)});
-  if (batchAppIds.length > 1) {
+  if (options?.batchAppIds) {
     messages.push({
       role: "system",
       content: [
         `这次请求只生成以下 ${batchAppIds.length} 个查手机应用：${batchAppIds.map((id) => `${id}（${CHECKPHONE_APP_SPECS[id].label}）`).join("、")}。`,
         "按上面的顺序为每个应用输出一个完整分区。遵守各应用的字段、格式和必填要求。各分区沿用同一角色与时间线，内容仅写入对应应用。",
-        "必须使用以下纯文本边界包裹每个应用，边界之外不要输出任何文字，也不要使用 Markdown 代码块：",
+        "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。应用较多时优先保证全部分区完整，各区只写少量新内容，避免截断：",
         ...batchAppIds.flatMap((id) => [
           `<<<APP:${id}>>>`,
-          "（这里放该应用原契约要求的完整输出）",
+          options.batchInstructions?.[id] ?? "（这里放该应用原契约要求的完整输出）",
           "<<<END_APP>>>",
         ]),
       ].join("\n"),
@@ -8347,41 +8348,15 @@ function parseCheckPhoneBatchAppOutput(
     : { appId, payload: null, summary: "", error: `无法解析${CHECKPHONE_APP_SPECS[appId].label}内容` };
 }
 
-/**
- * Process every selected app in small requests to keep model outputs within budget.
- * Browser context stays isolated from the other apps' world books.
- */
+/** One completion covers every selected app, including apps with native storage. */
 export async function generateCheckPhoneAppBatch(
   characterId: string,
   requestedAppIds: CheckPhoneAppId[],
+  batchInstructions: Partial<Record<CheckPhoneAppId, string>> = {},
 ): Promise<{ items: CheckPhoneBatchItem[]; error?: string; debugRawOutput?: string }> {
   const appIds = uniqueAppIds(requestedAppIds);
   if (appIds.length === 0) return { items: [], error: "请至少选择一个应用" };
 
-  const regularAppIds = appIds.filter((id) => id !== "browser");
-  const groups: CheckPhoneAppId[][] = [];
-  const appsPerRequest = 4;
-  for (let offset = 0; offset < regularAppIds.length; offset += appsPerRequest) {
-    groups.push(regularAppIds.slice(offset, offset + appsPerRequest));
-  }
-  if (appIds.includes("browser")) groups.push(["browser"]);
-
-  if (groups.length === 1) return generateCheckPhoneAppGroup(characterId, groups[0]);
-
-  const items: CheckPhoneBatchItem[] = [];
-  const errors = new Set<string>();
-  for (const group of groups) {
-    const result = await generateCheckPhoneAppGroup(characterId, group);
-    items.push(...result.items);
-    if (result.error) errors.add(result.error);
-  }
-  return { items, error: [...errors].join("；") || undefined };
-}
-
-async function generateCheckPhoneAppGroup(
-  characterId: string,
-  appIds: CheckPhoneAppId[],
-): Promise<{ items: CheckPhoneBatchItem[]; error?: string; debugRawOutput?: string }> {
   const { apiConfig, preset, worldBooks, regexes } = resolveCheckPhoneConfigs(characterId);
   if (!apiConfig) return { items: [], error: "未找到可用的 API 配置" };
 
@@ -8393,10 +8368,12 @@ async function generateCheckPhoneAppGroup(
         : "")
       .filter(Boolean)
       .join("\n\n");
-    const messages = await buildCheckPhoneAppMessages(characterId, appIds[0], preset, worldBooks, regexes, {
+    const promptAppId = appIds.find((id) => id !== "browser") ?? appIds[0];
+    const messages = await buildCheckPhoneAppMessages(characterId, promptAppId, preset, worldBooks, regexes, {
       snapshotSummary,
       lastRefreshAt: snapshots.map((snapshot) => snapshot?.updatedAt || "").filter(Boolean).sort().at(-1) || "",
       batchAppIds: appIds,
+      batchInstructions,
     });
     const characterName = loadCharacters().find((item) => item.id === characterId)?.name ?? "";
     const rawOutput = await sendLLMRequest(
@@ -8409,24 +8386,24 @@ async function generateCheckPhoneAppGroup(
     );
     if (!rawOutput?.trim()) return { items: [], error: "LLM 返回为空", debugRawOutput: rawOutput ?? "" };
 
-    if (appIds.length === 1) {
-      return {
-        items: [parseCheckPhoneBatchAppOutput(appIds[0], rawOutput, characterId, characterName)],
-        debugRawOutput: rawOutput,
-      };
-    }
-
     const sections = new Map<CheckPhoneAppId, string>();
-    const sectionPattern = /<<<APP:([a-z]+)>>>([\s\S]*?)<<<END_APP>>>/gi;
+    const sectionPattern = /<<<APP:([a-z]+)>>>((?:(?!<<<APP:|<<<END_APP>>>)[\s\S])*)<<<END_APP>>>/gi;
     for (const match of rawOutput.matchAll(sectionPattern)) {
       const candidate = match[1].toLowerCase();
-      if (isCheckPhoneAppId(candidate) && appIds.includes(candidate)) sections.set(candidate, match[2].trim());
+      if (isCheckPhoneAppId(candidate) && appIds.includes(candidate) && !sections.has(candidate)) {
+        sections.set(candidate, match[2].trim());
+      }
     }
     const items = appIds.map((appId): CheckPhoneBatchItem => {
       const section = sections.get(appId);
-      return section
-        ? parseCheckPhoneBatchAppOutput(appId, section, characterId, characterName)
-        : { appId, payload: null, summary: "", error: `返回中缺少${CHECKPHONE_APP_SPECS[appId].label}分区` };
+      if (!section) return { appId, payload: null, summary: "", error: `返回中缺少${CHECKPHONE_APP_SPECS[appId].label}分区` };
+      try {
+        return batchInstructions[appId]
+          ? { appId, payload: section, summary: "" }
+          : parseCheckPhoneBatchAppOutput(appId, section, characterId, characterName);
+      } catch {
+        return { appId, payload: null, summary: "", error: `无法解析${CHECKPHONE_APP_SPECS[appId].label}内容` };
+      }
     });
     return { items, debugRawOutput: rawOutput };
   } catch (error) {

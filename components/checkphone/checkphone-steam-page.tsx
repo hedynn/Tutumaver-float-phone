@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, RefreshCw, Trash2 } from "lucide-react";
@@ -292,7 +293,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
             <section className="cp-steam-profile-card">
               <div className="cp-steam-profile-main">
                 <div className="cp-steam-avatar-shell" aria-hidden="true">
-                  <div className="cp-steam-profile-avatar">{payload.profile.name.slice(0, 1) || "S"}</div>
+                  <div className="cp-steam-profile-avatar"><CheckPhoneAvatarImage label={payload.profile.name} personId={character.id} fallback="S" /></div>
                   <span className="cp-steam-profile-status-dot" />
                 </div>
                 <div className="cp-steam-profile-copy">

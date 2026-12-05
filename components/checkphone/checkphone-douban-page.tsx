@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import {
@@ -297,7 +298,7 @@ export function CheckPhoneDoubanPage({ character, onBack }: CheckPhoneDoubanPage
             <div className="cp-douban-scroll">
               <section className="cp-douban-profile-panel">
                 <div className="cp-douban-profile-row">
-                  <div className="cp-douban-avatar">{getInitial(profile.name)}</div>
+                  <div className="cp-douban-avatar"><CheckPhoneAvatarImage label={profile.name} personId={character.id} fallback={getInitial(profile.name)} /></div>
                   <div className="cp-douban-profile-copy">
                     <h2>{profile.name}</h2>
                     <p>

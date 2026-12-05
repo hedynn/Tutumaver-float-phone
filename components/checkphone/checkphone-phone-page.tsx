@@ -1,4 +1,5 @@
 "use client";
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
 
 import { useEffect, useMemo, useState } from "react";
@@ -330,7 +331,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         aria-expanded={isExpanded}
                         onClick={() => setSelectedCallId(isExpanded ? null : item.id)}
                       >
-                        <div className="cp-phone-avatar">{getContactInitial(item.name)}</div>
+                        <div className="cp-phone-avatar"><CheckPhoneAvatarImage label={item.name} personId={item.id.startsWith("native:") ? "user" : undefined} fallback={getContactInitial(item.name)} /></div>
                         <div className="cp-phone-call-meta">
                           <div className="cp-phone-call-top">
                             <strong>{item.name}</strong>
@@ -371,7 +372,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         aria-expanded={isExpanded}
                         onClick={() => setSelectedContactId(isExpanded ? null : item.id)}
                       >
-                        <div className="cp-phone-avatar">{getContactInitial(item.name)}</div>
+                        <div className="cp-phone-avatar"><CheckPhoneAvatarImage label={item.name} fallback={getContactInitial(item.name)} /></div>
                         <div className="cp-phone-contact-meta">
                           <div className="cp-phone-call-top">
                             <strong>{item.name}</strong>
@@ -407,7 +408,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         aria-expanded={isExpanded}
                         onClick={() => setSelectedVoicemailId(isExpanded ? null : item.id)}
                       >
-                        <div className="cp-phone-avatar">{getContactInitial(item.name)}</div>
+                        <div className="cp-phone-avatar"><CheckPhoneAvatarImage label={item.name} fallback={getContactInitial(item.name)} /></div>
                         <div className="cp-phone-call-meta">
                           <div className="cp-phone-call-top">
                             <strong>{item.name}</strong>

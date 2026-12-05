@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import {
   Bell,
@@ -1281,7 +1282,7 @@ export function CheckPhoneWeiboPage({
                           flex: "0 0 62px",
                         }}
                       >
-                        {payload.profile.name.slice(0, 1)}
+                        <CheckPhoneAvatarImage label={payload.profile.name} personId={character.id} />
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div
@@ -1666,9 +1667,6 @@ export function CheckPhoneWeiboPage({
                     index === 0 ||
                     message.timeLabel !==
                       activeThread.messages[index - 1]?.timeLabel;
-                  const avatarLabel = (
-                    isOutgoing ? character.name : message.authorName
-                  ).slice(0, 1);
 
                   return (
                     <div key={message.id} style={{ display: "contents" }}>
@@ -1710,7 +1708,7 @@ export function CheckPhoneWeiboPage({
                               fontWeight: 600,
                             }}
                           >
-                            {avatarLabel}
+                            <CheckPhoneAvatarImage label={isOutgoing ? character.name : message.authorName} personId={isOutgoing ? character.id : undefined} />
                           </div>
                         )}
 	                        <div
@@ -1769,7 +1767,7 @@ export function CheckPhoneWeiboPage({
                               fontWeight: 600,
                             }}
                           >
-                            {avatarLabel}
+                            <CheckPhoneAvatarImage label={isOutgoing ? character.name : message.authorName} personId={isOutgoing ? character.id : undefined} />
                           </div>
                         )}
                       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { Bookmark, ChevronLeft, Clock3, Heart, House, Music2, RefreshCw, Trash2, UserRound, Disc3, Pause, Shuffle, SkipBack, SkipForward, ListMusic } from "lucide-react";
@@ -541,7 +542,7 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
                 <section className="cp-music-profile">
                   <div className="cp-music-profile-card">
                     <div className="cp-music-profile-avatar" aria-hidden="true">
-                      {character.name.trim().slice(0, 1) || "M"}
+                      <CheckPhoneAvatarImage label={character.name} personId={character.id} fallback="M" />
                     </div>
                     {payload.profile.nickname ? <strong className="cp-music-profile-name">{payload.profile.nickname}</strong> : null}
                     <p><CheckPhoneBilingualText text={payload.profile.listeningMood} tone="music" /></p>
