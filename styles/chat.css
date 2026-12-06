@@ -643,18 +643,14 @@
 
 /* The keyboard covers the home-indicator area while typing. */
 @supports (-webkit-touch-callout: none) {
-  .chat-app .chat-input-bar:has(textarea:focus) {
+  .chat-app .chat-input-bar:has(textarea:focus):where(:not(.chat-room-wrapper[data-offline-mode] > *)) {
     padding-bottom: 8px;
   }
 
-  .chat-app .chat-room-wrapper[data-offline-mode] > .chat-input-bar[data-ui="input"]:not([data-ii-kkt-ready="true"]):has(textarea:focus) {
-    padding-bottom: 2px;
-  }
-
-  @layer ii-kkt-room-palette {
-    .chat-app .chat-room-wrapper[data-offline-mode] > .chat-input-bar.chat-room-main-pane[data-ui="input"][data-ii-kkt-ready="true"]:has(textarea:focus) {
-      bottom: 7px !important;
-    }
+  .chat-app .chat-room-wrapper[data-offline-mode] > .chat-input-bar:focus-within {
+    --chat-composer-focus-clearance: 32px;
+    transform: translateY(calc(-1 * var(--chat-composer-focus-clearance))) !important;
+    transition: transform .2s ease;
   }
 }
 

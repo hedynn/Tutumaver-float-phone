@@ -1419,7 +1419,7 @@ html[data-force-mobile] .splash-shell-wrap .phone-frame {
 
 /* Keep the mobile app in document flow on iOS, as in Float's shell. */
 @supports (-webkit-touch-callout: none) {
-  .app-root:has(> [data-main-shell]) {
+  .app-root:has(> [data-main-shell]):not(:has(.chat-app .chat-room-wrapper[data-offline-mode] > .chat-input-bar:focus-within)) {
     position: static;
     width: 100%;
     height: 100lvh;

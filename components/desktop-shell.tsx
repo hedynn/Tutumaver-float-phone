@@ -970,8 +970,8 @@ function getKeyboardTargetRect(element: HTMLElement): KeyboardTargetRect {
 
 function useMobileKeyboardLift() {
   useEffect(() => {
-    // Float lets iOS position focused fields with its native keyboard.
-    if (typeof window === "undefined" || isIOSBrowser()) return;
+    if (typeof window === "undefined") return;
+    const ios = isIOSBrowser();
 
     const root = document.documentElement;
     const mobileMq = window.matchMedia(MOBILE_SHELL_MQ);
@@ -1010,6 +1010,11 @@ function useMobileKeyboardLift() {
       const focusInBar = activeBar?.contains(document.activeElement) ? activeBar : null;
       const barWithControls = pointerBar ?? focusInBar;
       const activeEditable = element && document.activeElement === element ? element : null;
+      if (ios && !(activeEditable ?? barWithControls)?.closest(".chat-app .chat-room-wrapper[data-offline-mode] > .chat-input-bar")) {
+        applyLift(0);
+        trackBar(null);
+        return;
+      }
       const layoutHeight = Math.max(window.innerHeight, root.clientHeight);
       if (window.innerWidth !== layoutWidth || (!activeEditable && !barWithControls)) {
         layoutWidth = window.innerWidth;
