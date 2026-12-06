@@ -536,7 +536,7 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
           ? t("댓글 불러오는 중…", "正在加载评论…")
           : t("댓글 더 보기", "查看更多评论")}</button>}
       </main>
-      <form className={styles.commentComposer} onSubmit={sendComment}>
+      <form data-keyboard-bar className={styles.commentComposer} onSubmit={sendComment}>
         <input value={commentText} onChange={e => setCommentText(e.target.value)} placeholder={state.translationEnabled ? t("댓글을 입력하세요…", "写下评论…中文或韩文都可以") : t("중국어로 댓글을 입력하세요…", "写下评论…关闭翻译时请直接输入中文")} />
         <button type="submit" disabled={commentBusy || moreCommentsPostId !== null || !commentText.trim()} aria-label="发送评论"><Send size={19} /></button>
       </form>

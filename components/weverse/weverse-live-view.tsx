@@ -342,7 +342,7 @@ export function WeverseLiveView({ isUserHost, isUserGuest, artistViewer, onLiveA
       </div> : null}
 
       <div className={styles.liveBottomPanel}>
-        {live.status === "live" ? <div className={`${styles.liveComposer}${isUserHost ? ` ${styles.liveArtistComposer}` : ""}`}>
+        {live.status === "live" ? <div data-keyboard-bar className={`${styles.liveComposer}${isUserHost ? ` ${styles.liveArtistComposer}` : ""}`}>
           {isUserHost && <button type="button" onClick={()=>setHostKind(k=>k==="speech"?"action":"speech")}>{hostKind==="speech"?"语":"动"}</button>}
           <input
             value={draft}

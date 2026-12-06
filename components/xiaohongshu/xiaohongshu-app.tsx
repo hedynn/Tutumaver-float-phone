@@ -2553,7 +2553,7 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
               </div>
             </div>
 
-            <div className="cp-xhs-thread-composer">
+            <div data-keyboard-bar className="cp-xhs-thread-composer">
               {dmEmojiOpen ? (
                 <div className="xhs-dm-emoji-panel">
                   {XHS_DM_EMOJIS.map(emoji => (
@@ -2659,7 +2659,7 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
                       {busy === "more-comments" ? "加载中" : "加载更多评论"}
                     </button>
                   </div>
-                  <div className={`xhs-video-comment-composer ${commentComposerExpanded ? "is-expanded" : ""}`}>
+                  <div data-keyboard-bar className={`xhs-video-comment-composer ${commentComposerExpanded ? "is-expanded" : ""}`}>
                     {replyTarget && replyTarget.noteId === selectedNote.id ? (
                       <div className="xhs-reply-target">
                         <span>回复 {replyTarget.authorName}</span>
@@ -2776,7 +2776,7 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
                 </div>
               </div>
             </article>
-            <div className={`cp-xhs-detail-bottom-bar xhs-detail-bottom-bar ${commentComposerExpanded ? "is-expanded" : ""}`}>
+            <div data-keyboard-bar className={`cp-xhs-detail-bottom-bar xhs-detail-bottom-bar ${commentComposerExpanded ? "is-expanded" : ""}`}>
               <div className="xhs-detail-comment-stack">
                 {replyTarget && replyTarget.noteId === selectedNote.id ? (
                   <div className="xhs-reply-target xhs-detail-reply-target">

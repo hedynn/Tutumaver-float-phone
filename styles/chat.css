@@ -7,7 +7,7 @@
   --kkt-avatar-radius: 26%;
   --ctx-menu-bg: #2c2c2c;
   --page-header-content-height: 54px;
-  --chat-tabbar-content-height: 68px;
+  --chat-tabbar-content-height: var(--phone-tab-bar-content-height);
   --chat-tabbar-safe-bottom: env(safe-area-inset-bottom, 0px);
   --chat-tabbar-height: calc(var(--chat-tabbar-content-height) + var(--chat-tabbar-safe-bottom));
 }
@@ -7711,9 +7711,6 @@
 .moments-photo-delete-actions button:last-child{background:#b84545;color:#fff}
 
 /* KKT-inspired Chat tabs and list pages. Kept separate from the chat-room CSS. */
-.chat-app {
-  --chat-tabbar-content-height: 62px;
-}
 .chat-app .chat-tab-bar {
   background: #f7f7f7;
   border-top: 1px solid #e9e9e9;

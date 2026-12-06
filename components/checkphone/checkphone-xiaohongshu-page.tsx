@@ -1284,7 +1284,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
               </div>
             </div>
 
-            <div className="cp-xhs-thread-composer">
+            <div data-keyboard-bar className="cp-xhs-thread-composer">
               <div className="cp-xhs-thread-quick-replies" aria-hidden="true">
                 {["hello", "谢谢宝", "嗯", "在干嘛", "喜欢"].map((item) => <span key={item}>{item}</span>)}
               </div>

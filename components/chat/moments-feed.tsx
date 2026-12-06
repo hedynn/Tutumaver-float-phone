@@ -447,6 +447,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
                         onClick={closeComposer}
                     />
                     <div
+                        data-keyboard-bar
                         className="feed-comment-modal-dialog"
                         data-ui="modal-dialog"
                         role="dialog"

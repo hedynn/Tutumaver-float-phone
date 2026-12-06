@@ -1143,7 +1143,7 @@ export function PhoneQaApp({ onClose, onNotice }: PhoneQaAppProps) {
         )}
       </div>
 
-      <footer className="qa-composer-wrap">
+      <footer data-keyboard-bar className="qa-composer-wrap">
         <div className={`qa-composer ${snapshot.isGenerating ? "is-generating" : ""}`}>
           {pendingImages.length > 0 && (
             <div className="qa-attach-strip">

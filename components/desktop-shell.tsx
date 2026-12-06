@@ -977,10 +977,14 @@ function useMobileCaretKeyboardLift() {
     let focusedElement: HTMLElement | null = null;
     let raf = 0;
     let currentLift = 0;
+    let activeBar: HTMLElement | null = null;
+    let barLift = 0;
+    let layoutWidth = window.innerWidth;
+    let restingHeight = Math.max(window.innerHeight, root.clientHeight);
 
     const applyLift = (nextLift: number) => {
       const rounded = Math.max(0, Math.round(nextLift));
-      if (Math.abs(rounded - currentLift) < 2) return;
+      if (rounded === currentLift) return;
       currentLift = rounded;
       if (rounded > 0) {
         root.style.setProperty("--mobile-keyboard-lift", `${rounded}px`);
@@ -989,29 +993,68 @@ function useMobileCaretKeyboardLift() {
       }
     };
 
+    const barObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => requestUpdate());
+    const applyBarLift = (bar: HTMLElement | null, lift = 0) => {
+      const rounded = Math.max(0, Math.ceil(lift));
+      if (activeBar === bar && barLift === rounded) return;
+      if (activeBar !== bar) {
+        activeBar?.style.removeProperty("--mobile-input-bar-position");
+        barObserver?.disconnect();
+        if (bar) barObserver?.observe(bar);
+      }
+      activeBar = bar;
+      barLift = rounded;
+      if (bar && rounded > 0) {
+        bar.style.setProperty("--mobile-input-bar-position", `0px -${rounded}px`);
+      } else {
+        bar?.style.removeProperty("--mobile-input-bar-position");
+      }
+      document.dispatchEvent(new Event("mobile-input-bar-lift"));
+    };
+
     const update = () => {
       raf = 0;
       const element = focusedElement;
-      if (!element || document.activeElement !== element || !(mobileMq.matches || root.hasAttribute("data-force-mobile")) || !viewport) {
+      const layoutHeight = Math.max(window.innerHeight, root.clientHeight);
+      if (window.innerWidth !== layoutWidth || !element) {
+        layoutWidth = window.innerWidth;
+        restingHeight = layoutHeight;
+      }
+      if (!element || document.activeElement !== element || !(mobileMq.matches || root.hasAttribute("data-force-mobile")) || !viewport || Math.abs(viewport.scale - 1) > 0.05 ||
+        element.closest(".city-editor, .ti-overlay, .call-keyboard-shift, .voicecall-cards")) {
         applyLift(0);
+        applyBarLift(null);
         return;
       }
 
-      if (element.closest(".city-editor, .ti-overlay")) {
-        applyLift(0);
-        return;
-      }
+      // offsetTop can grow while iOS pans to a field. Use height to detect
+      // the keyboard and offsetTop only to locate its upper edge.
       const keyboardTop = viewport.offsetTop + viewport.height;
-      const keyboardInset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      const targetRect = getKeyboardTargetRect(element);
-      const gap = 36;
-
-      if (keyboardInset < 80) {
+      const keyboardHeight = Math.max(restingHeight, layoutHeight) - viewport.height;
+      if (keyboardHeight < 80) {
         applyLift(0);
+        applyBarLift(null);
         return;
       }
 
       const shell = element.closest(".phone-shell-wrap");
+      const bar = element.closest<HTMLElement>('[data-keyboard-bar], [data-ui="input"]');
+      if (bar) {
+        applyLift(0);
+        const zoom = shell ? parseCssPixels(getComputedStyle(shell).getPropertyValue("--shell-zoom"), 1) : 1;
+        const rect = bar.getBoundingClientRect();
+        const translatedY = parseCssPixels(getComputedStyle(bar).translate.split(/\s+/)[1] ?? "", 0) * zoom;
+        const naturalBottom = rect.bottom - translatedY;
+        const visibleTop = viewport.offsetTop;
+        const needed = naturalBottom + 32 - keyboardTop;
+        const available = rect.top - translatedY - visibleTop;
+        applyBarLift(bar, Math.min(needed, available) / zoom);
+        return;
+      }
+
+      applyBarLift(null);
+      const targetRect = getKeyboardTargetRect(element);
+      const gap = 36;
       if (!shell) {
         applyLift(0);
         if (targetRect.bottom + gap > keyboardTop) {
@@ -1021,7 +1064,7 @@ function useMobileCaretKeyboardLift() {
       }
       const naturalBottom = targetRect.bottom + currentLift;
       const neededLift = Math.max(0, naturalBottom + gap - keyboardTop);
-      applyLift(Math.min(keyboardInset, neededLift));
+      applyLift(Math.min(keyboardHeight, neededLift));
     };
 
     const requestUpdate = () => {
@@ -1039,6 +1082,7 @@ function useMobileCaretKeyboardLift() {
     const handleFocusOut = () => {
       focusedElement = null;
       applyLift(0);
+      applyBarLift(null);
     };
 
     const handleCaretMove = () => {
@@ -1046,7 +1090,7 @@ function useMobileCaretKeyboardLift() {
     };
 
     const handleViewportChange = () => {
-      if (focusedElement) requestUpdate();
+      requestUpdate();
     };
 
     document.addEventListener("focusin", handleFocusIn);
@@ -1054,6 +1098,7 @@ function useMobileCaretKeyboardLift() {
     document.addEventListener("click", handleCaretMove, true);
     document.addEventListener("keyup", handleCaretMove, true);
     document.addEventListener("input", handleCaretMove, true);
+    window.addEventListener("resize", handleViewportChange);
     viewport?.addEventListener("resize", handleViewportChange);
     viewport?.addEventListener("scroll", handleViewportChange);
 
@@ -1064,9 +1109,11 @@ function useMobileCaretKeyboardLift() {
       document.removeEventListener("click", handleCaretMove, true);
       document.removeEventListener("keyup", handleCaretMove, true);
       document.removeEventListener("input", handleCaretMove, true);
+      window.removeEventListener("resize", handleViewportChange);
       viewport?.removeEventListener("resize", handleViewportChange);
       viewport?.removeEventListener("scroll", handleViewportChange);
       root.style.removeProperty("--mobile-keyboard-lift");
+      applyBarLift(null);
     };
   }, []);
 }

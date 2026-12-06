@@ -378,7 +378,7 @@ const StoryComposer = memo(function StoryComposer({
   };
 
   return (
-    <div className="story-composer" data-quick-input={quickInputEnabled ? "true" : undefined}>
+    <div data-keyboard-bar className="story-composer" data-quick-input={quickInputEnabled ? "true" : undefined}>
       {quickInputEnabled && quickPanelOpen && quickInputOptions.length > 0 ? (
         <div className="story-quick-panel" role="toolbar" aria-label="快捷输入面板">
           {quickInputOptions.map((option, index) => (
@@ -2202,7 +2202,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
               )) : <p className="story-mini-phone-empty">{activeGroup && !floatingChatSession ? "若没有群聊建议先建一个群聊" : "还没有线上聊天记录"}</p>}
               {floatingChatGenerating ? <div className="story-mini-phone-typing"><i /><i /><i /></div> : null}
             </div>
-            <div className="story-mini-phone-composer">
+            <div data-keyboard-bar className="story-mini-phone-composer">
               <textarea
                 rows={1}
                 value={floatingChatDraft}

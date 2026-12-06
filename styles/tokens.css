@@ -1,4 +1,6 @@
 :root {
+  --phone-tab-bar-content-height: 59px;
+  --phone-tab-bar-height: calc(var(--phone-tab-bar-content-height) + env(safe-area-inset-bottom, 0px));
   /* ═══════════════════════════════════════════
      Flat Color System — 40 hex, zero derivation
      All colors user-editable via theme panel

@@ -413,7 +413,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
                 );
               })}
             </div>
-            <div className="cp-telegram-composer" aria-label="Message composer">
+            <div data-keyboard-bar className="cp-telegram-composer" aria-label="Message composer">
               <button type="button" aria-label="Attach">
                 <Paperclip size={28} strokeWidth={1.45} />
               </button>
