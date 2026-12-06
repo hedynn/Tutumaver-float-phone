@@ -647,10 +647,13 @@
     padding-bottom: 8px;
   }
 
+  .chat-app .chat-room-wrapper[data-offline-mode] > .chat-input-bar[data-ui="input"]:not([data-ii-kkt-ready="true"]):has(textarea:focus) {
+    padding-bottom: 2px;
+  }
+
   @layer ii-kkt-room-palette {
-    .chat-app .chat-room-wrapper > .chat-input-bar.chat-room-main-pane[data-ui="input"][data-ii-kkt-ready="true"]:has(textarea:focus) {
-      bottom: 0 !important;
-      padding-bottom: 14px !important;
+    .chat-app .chat-room-wrapper[data-offline-mode] > .chat-input-bar.chat-room-main-pane[data-ui="input"][data-ii-kkt-ready="true"]:has(textarea:focus) {
+      bottom: 7px !important;
     }
   }
 }
