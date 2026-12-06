@@ -8418,8 +8418,6 @@
 }
 
 .cp-reading-profile-card::after,
-.cp-reading-highlight-card::after,
-.cp-reading-note-card::after,
 .cp-reading-detail-card::after {
   content: "";
   position: absolute;
@@ -8739,21 +8737,19 @@
 }
 
 .cp-reading-list {
-  gap: 12px;
+  gap: 0;
 }
 
 .cp-reading-highlight-card,
 .cp-reading-note-card {
-  position: relative;
   width: 100%;
-  border: none;
-  border-radius: 16px;
-  padding: 16px;
-  background: #fff;
-  border: 1px solid #f9f9f9;
-  box-shadow: 0 10px 30px rgba(60, 45, 20, 0.075);
-  text-align: left;
-  color: inherit;
+  padding-block: 14px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.cp-reading-list article + article {
+  border-block-start: 1px solid #e3ded4;
 }
 
 .cp-reading-highlight-card strong,
@@ -21036,11 +21032,9 @@
 }
 .cp-messages-module .cp-messages-ios-header .cp-cyber-title-stack { min-width:0 !important; padding:0 6px !important; }
 .cp-messages-module .cp-messages-ios-header .cp-cyber-title,
-.cp-photos-module .cp-unified-title,
-.cp-chat-module .cp-chat-ios-header.is-home-header .cp-chat-list-title { font:650 calc(17px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:-.2px !important; text-transform:none !important; }
+.cp-photos-module .cp-unified-title { font:650 calc(17px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:-.2px !important; text-transform:none !important; }
 .cp-messages-module .cp-messages-ios-header .cp-cyber-subtitle,
-.cp-photos-module .cp-unified-subtitle,
-.cp-chat-module .cp-chat-ios-header.is-home-header .cp-chat-list-subtitle { font:400 calc(11px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+.cp-photos-module .cp-unified-subtitle { font:400 calc(11px * var(--app-text-scale,1)) -apple-system,BlinkMacSystemFont,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
 .cp-messages-module .cp-messages-ios-header .cp-cyber-status-bar { display:none !important; }
 .cp-messages-module .cp-messages-ios-header .cp-cyber-btn { width:38px !important; height:38px !important; border-radius:50% !important; }
 
@@ -21524,7 +21518,7 @@
   color: #62534a;
   font-style: normal;
 }
-.cp-reading-module :is(.cp-reading-profile-card,.cp-reading-book-card,.cp-reading-highlight-card,.cp-reading-note-card)::after,
+.cp-reading-module :is(.cp-reading-profile-card,.cp-reading-book-card)::after,
 .cp-reading-module .cp-reading-book-card::before {
   display: none;
 }
@@ -22109,13 +22103,6 @@
 }
 .cp-reader-library-item > strong { font-size: calc(11px * var(--app-text-scale, 1)); }
 .cp-reader-library-item > span { color: #686459; font-size: calc(9.5px * var(--app-text-scale, 1)); }
-.cp-reader-library :is(.cp-reading-highlight-card,.cp-reading-note-card) {
-  background: #fffefa;
-  border: 1px solid #e7e2d7;
-  border-inline-start: 3px solid #c5baa2;
-  border-radius: 6px;
-  box-shadow: none;
-}
 .cp-reader-library :is(.cp-reading-highlight-card strong,.cp-reading-detail-body,.cp-reading-related-card p) {
   font-family: "Songti SC", "Noto Serif CJK SC", Georgia, serif;
 }
@@ -22193,9 +22180,9 @@
 }
 .modal-dialog.cp-batch-dialog .modal-footer { justify-content: center; }
 .cp-chat-module .cp-chat-ios-header.is-home-header {
-  display: grid !important;
-  grid-template-columns: 80px minmax(0, 1fr) 80px;
-  gap: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding-block: calc(var(--cp-appbar-safe-top, 48px) + 5px) 6px !important;
   background: #fff !important;
 }
@@ -22218,17 +22205,25 @@
 .cp-chat-module .cp-kakao-header-center svg { flex-shrink: 0; }
 .cp-chat-list-heading {
   display: grid;
-  justify-items: center;
-  gap: 1px;
-  min-width: 0;
-  text-align: center;
+  flex: 0 0 auto;
+  gap: 12px;
+  padding: 0 22px 8px;
+}
+.cp-chat-list-title {
+  margin: 0;
+  font-size: calc(38px * var(--app-text-scale, 1));
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
 }
 .cp-chat-list-subtitle {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #8e8e93;
+  margin: 0;
+  color: #777780;
+  font-size: calc(11px * var(--app-text-scale, 1));
+  line-height: 1.45;
+  letter-spacing: .04em;
+  text-transform: uppercase;
 }
 .cp-chat-header-actions {
   display: flex;

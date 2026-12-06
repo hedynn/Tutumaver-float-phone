@@ -773,20 +773,14 @@ export function CheckPhoneChatPage({
             </span>
           </>
         ) : (
-          <>
-            <div className="cp-chat-list-heading">
-              <strong className="cp-chat-list-title">{homeTitle}</strong>
-              <span className="cp-chat-list-subtitle">{homeDescription}</span>
-            </div>
-            <div className="cp-chat-header-actions">
-              <button type="button" className="cp-chat-header-icon" onClick={handleRefresh} aria-label="刷新聊天">
-                <RefreshCw size={17} strokeWidth={2.2} className={loading ? "cp-spin" : ""} />
-              </button>
-              <button type="button" className="cp-chat-header-icon" onClick={() => setConfirmClearOpen(true)} aria-label="Clear chat snapshot">
-                <Trash2 size={17} strokeWidth={2.1} />
-              </button>
-            </div>
-          </>
+          <div className="cp-chat-header-actions">
+            <button type="button" className="cp-chat-header-icon" onClick={handleRefresh} aria-label="刷新聊天">
+              <RefreshCw size={17} strokeWidth={2.2} className={loading ? "cp-spin" : ""} />
+            </button>
+            <button type="button" className="cp-chat-header-icon" onClick={() => setConfirmClearOpen(true)} aria-label="Clear chat snapshot">
+              <Trash2 size={17} strokeWidth={2.1} />
+            </button>
+          </div>
         )}
       </header>
 
@@ -821,6 +815,7 @@ export function CheckPhoneChatPage({
         {payload && !activeConversation && !activeGroup && (
           <>
             <div
+              key={selectedTab}
               className="cp-scroll-guard"
               style={{
                 flex: "1 1 auto",
@@ -832,6 +827,11 @@ export function CheckPhoneChatPage({
                 flexDirection: "column",
               }}
             >
+              <div className="cp-chat-list-heading">
+                <h1 className="cp-chat-list-title">{homeTitle}</h1>
+                <p className="cp-chat-list-subtitle">{homeDescription}</p>
+              </div>
+
               {selectedTab !== "moments" && (
                 <label className="cp-kakao-search">
                   <Search size={16} strokeWidth={2.1} aria-hidden="true" />
