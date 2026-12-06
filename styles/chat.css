@@ -648,8 +648,9 @@
   }
 
   @layer ii-kkt-room-palette {
-    .chat-app .chat-room-wrapper[data-ios-character-keyboard] > .chat-input-bar.chat-room-main-pane[data-ui="input"]:has(textarea:focus) {
-      bottom: var(--ios-character-composer-bottom) !important;
+    .chat-app .chat-room-wrapper > .chat-input-bar.chat-room-main-pane[data-ui="input"][data-ii-kkt-ready="true"]:has(textarea:focus) {
+      bottom: 0 !important;
+      padding-bottom: 14px !important;
     }
   }
 }

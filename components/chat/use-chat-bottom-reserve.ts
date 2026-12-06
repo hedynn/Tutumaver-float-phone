@@ -2,11 +2,7 @@
 
 import { useLayoutEffect, type RefObject } from "react";
 
-import { isIOSBrowser } from "@/lib/download-utils";
-
 const CHAT_BOTTOM_RESERVE_CSS_VAR = "--chat-bottom-reserve";
-const IOS_COMPOSER_BOTTOM_CSS_VAR = "--ios-character-composer-bottom";
-const IOS_COMPOSER_KEYBOARD_GAP = 8;
 const STICK_TO_BOTTOM_THRESHOLD = 120;
 
 function findBottomOverlay(wrapper: HTMLElement): HTMLElement | null {
@@ -28,7 +24,6 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
         const wrapper = wrapperRef.current;
         if (!wrapper) return;
 
-        const viewport = wrapper.hasAttribute("data-offline-mode") && isIOSBrowser() ? window.visualViewport : null;
         let frame = 0;
         let bottomScrollFrame = 0;
         let observer: ResizeObserver | null = null;
@@ -45,21 +40,6 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
         const measure = () => {
             frame = 0;
             const overlay = findBottomOverlay(wrapper);
-            const keyboardOpen = viewport && viewport.scale === 1
-                && document.documentElement.clientHeight - viewport.height > 100;
-            const field = document.activeElement;
-            const composerBottom = keyboardOpen && overlay?.dataset.ui === "input"
-                && field instanceof HTMLTextAreaElement && overlay.contains(field)
-                ? Math.round(wrapper.getBoundingClientRect().bottom - viewport.offsetTop - viewport.height)
-                    + IOS_COMPOSER_KEYBOARD_GAP
-                : null;
-            wrapper.toggleAttribute("data-ios-character-keyboard", composerBottom !== null);
-            if (composerBottom === null) {
-                wrapper.style.removeProperty(IOS_COMPOSER_BOTTOM_CSS_VAR);
-            } else {
-                wrapper.style.setProperty(IOS_COMPOSER_BOTTOM_CSS_VAR, `${composerBottom}px`);
-            }
-
             if (!overlay) {
                 wrapper.style.removeProperty(CHAT_BOTTOM_RESERVE_CSS_VAR);
                 return;
@@ -70,7 +50,7 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
                 ? el.scrollHeight - el.scrollTop - el.clientHeight < STICK_TO_BOTTOM_THRESHOLD
                 : false;
             const focusClearance = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--chat-composer-focus-clearance")) || 0;
-            const height = overlay.offsetHeight + (composerBottom === null ? focusClearance : Math.max(0, composerBottom));
+            const height = overlay.offsetHeight + focusClearance;
 
             if (height > 0) {
                 wrapper.style.setProperty(CHAT_BOTTOM_RESERVE_CSS_VAR, `${height}px`);
@@ -103,8 +83,6 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
             if (frame) window.cancelAnimationFrame(frame);
             if (bottomScrollFrame) window.cancelAnimationFrame(bottomScrollFrame);
             observer?.disconnect();
-            wrapper.removeAttribute("data-ios-character-keyboard");
-            wrapper.style.removeProperty(IOS_COMPOSER_BOTTOM_CSS_VAR);
             window.removeEventListener("resize", requestMeasure);
             wrapper.removeEventListener("focusin", requestMeasure);
             wrapper.removeEventListener("focusout", requestMeasure);
