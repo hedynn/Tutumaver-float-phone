@@ -439,14 +439,14 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                         type="button"
                         className="chat-profile-wallet-card mx-4 mb-4 rounded-2xl overflow-hidden text-left relative min-h-[132px] p-5 flex flex-col justify-between"
                         onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowWalletPanel(true); }}
-                        style={{ background: "#fff", border: "1px solid #ededed", color: "#171717" }}
+                        style={{ background: "var(--wallet-page, #fbfaf9)", border: "1px solid #ededed", color: "#171717" }}
                     >
-                        <div className="relative flex items-start justify-between gap-4">
-                            <div>
-                                <div className="ts-11 font-semibold opacity-70 tracking-[0.18em] uppercase">Real Balance</div>
-                                <div className="ts-30 font-semibold mt-2" style={{ fontFamily: "Georgia, serif" }}>{walletSummary.totalLabel}</div>
+                        <div className="w-full">
+                            <div className="flex items-baseline justify-between gap-3">
+                                <span className="ts-11 font-semibold opacity-70 tracking-[0.18em] uppercase">Real Balance</span>
+                                <span className="ts-11 font-semibold opacity-70 text-right shrink-0">{walletSummary.cardCount}张银行卡</span>
                             </div>
-                            <span className="ts-11 font-semibold opacity-70 tracking-[0.18em] shrink-0">{walletSummary.cardCount}张银行卡</span>
+                            <div className="ts-30 font-semibold mt-2" style={{ fontFamily: "Georgia, serif" }}>{walletSummary.totalLabel}</div>
                         </div>
                         <span className="ts-12 opacity-75">余额管理 · 银行卡与流水</span>
                     </button>
