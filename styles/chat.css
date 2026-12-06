@@ -641,7 +641,14 @@
   -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
 
-/* Leave the focused composer in its normal position on iOS. */
+/* Keep the measured bar height stable while bringing the controls closer to the iOS keyboard. */
+@supports (-webkit-touch-callout: none) {
+  .chat-app .chat-input-bar:has(textarea:focus) {
+    padding-top: calc(8px + max(8px, env(safe-area-inset-bottom, 0px)) - 2px);
+    padding-bottom: 2px;
+  }
+}
+
 @supports not (-webkit-touch-callout: none) {
   @media (hover: none) and (pointer: coarse) {
     .chat-app .chat-input-bar:focus-within {
