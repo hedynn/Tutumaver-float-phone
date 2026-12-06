@@ -1243,7 +1243,6 @@
        让它约等于真实状态栏高度即可铺满。0 = 不上移（iOS 等能全屏的浏览器保持 0）。
        drop/lift 是用户校准/JS 实测的物理像素，除以 zoom 抵消壳内再放大。 */
     margin-top: calc(-1 * var(--status-bar-drop, 0px) / var(--shell-zoom, 1));
-    transform: translate3d(0, calc(-1 * var(--mobile-keyboard-lift, 0px) / var(--shell-zoom, 1)), 0);
     will-change: transform;
   }
 
@@ -1431,7 +1430,9 @@ html[data-force-mobile] .splash-shell-wrap .phone-frame {
   /* --shell-zoom 仅在大屏触摸档被写入，桌面/手机缺省 1，本块对它们零变化 */
   zoom: var(--shell-zoom, 1);
   margin-top: calc(-1 * var(--status-bar-drop, 0px) / var(--shell-zoom, 1));
-  transform: translate3d(0, calc(-1 * var(--mobile-keyboard-lift, 0px) / var(--shell-zoom, 1)), 0);
+  position: relative;
+  top: calc(-1 * var(--mobile-keyboard-lift, 0px) / var(--shell-zoom, 1));
+  transform: translateZ(0);
   will-change: transform;
 }
 
@@ -1510,9 +1511,9 @@ html[data-zoom-fallback] .phone-shell-wrap {
   /* zoom 会连同自身 margin 一起放大，所以原规则把 drop 预先除以 zoom；
      transform 不放大 margin，这里直接用物理像素。 */
   margin-top: calc(-1 * var(--status-bar-drop, 0px));
-  /* scale 在外、translate 在里：键盘抬升量（物理像素）先除以 zoom 再被
-     scale 乘回来，视觉位移与 zoom 路径完全一致。 */
-  transform: scale(var(--shell-zoom, 1)) translate3d(0, calc(-1 * var(--mobile-keyboard-lift, 0px) / var(--shell-zoom, 1)), 0);
+  /* transform 缩放不影响布局坐标，直接应用键盘抬升的物理像素。 */
+  top: calc(-1 * var(--mobile-keyboard-lift, 0px));
+  transform: scale(var(--shell-zoom, 1));
   transform-origin: top left;
 }
 
