@@ -780,6 +780,17 @@
   box-shadow: 0 -14px 28px rgba(24, 28, 36, 0.1);
 }
 
+@supports (-webkit-touch-callout: none) {
+  .xhs-detail-bottom-bar.is-expanded:focus-within,
+  .xhs-video-comment-composer.is-expanded:focus-within {
+    padding-bottom: 8px;
+  }
+
+  .xhs-detail-bottom-bar.is-expanded:focus-within {
+    min-height: 166px;
+  }
+}
+
 .xhs-message-toolbar {
   display: flex;
   align-items: center;
