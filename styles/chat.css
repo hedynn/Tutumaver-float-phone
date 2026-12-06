@@ -641,7 +641,13 @@
   -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
 
-/* Leave the focused composer in its normal position on iOS. */
+/* On iOS, trim the focused composer’s bottom padding while Safari positions it. */
+@supports (-webkit-touch-callout: none) {
+  .chat-app .chat-input-bar:has(textarea:focus) {
+    padding-bottom: max(4px, calc(env(safe-area-inset-bottom, 0px) - 8px));
+  }
+}
+
 @supports not (-webkit-touch-callout: none) {
   @media (hover: none) and (pointer: coarse) {
     .chat-app .chat-input-bar:focus-within {
