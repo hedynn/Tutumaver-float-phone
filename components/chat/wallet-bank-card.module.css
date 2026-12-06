@@ -1,3 +1,42 @@
+.strip {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  overflow-x: hidden;
+}
+
+.strip[data-carousel="true"] {
+  margin-inline: -22px;
+  padding-inline: 7%;
+  scroll-padding-inline: 7%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.strip::-webkit-scrollbar {
+  display: none;
+}
+
+.strip[data-carousel="true"] .card {
+  flex-basis: 100%;
+  transition: transform 0.4s, opacity 0.4s;
+}
+
+.strip[data-active-card="debit"] .card[data-card-kind="credit"],
+.strip[data-carousel="true"][data-active-card="credit"] .card[data-card-kind="debit"] {
+  opacity: 0.5;
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip[data-carousel="true"] .card {
+    transition: none;
+  }
+}
+
 .card {
   --metal: linear-gradient(127deg, #dedad1 2%, #c9c6bd 43%, #9a9993 76%, #72736e);
   --glint: #ffffff3b;
@@ -22,7 +61,8 @@
   overflow: hidden;
   border: 1px solid var(--card-border);
   border-radius: 13px;
-  scroll-snap-align: start;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
   color: var(--card-ink);
   background:
     radial-gradient(ellipse at 14% 2%, var(--glint), transparent 63%),

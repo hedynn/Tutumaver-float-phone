@@ -12,6 +12,7 @@ import { refreshWalletLiving, suggestWalletBase } from "@/lib/wallet-life-genera
 import { WALLET_CURRENCIES, WALLET_UPDATED_EVENT, formatCurrencyAmount, getWalletAssetEstimate, getWalletCurrencyBalance, getWalletVisibleCurrencies, convertWalletCurrency, exchangeWalletAmount, loadWalletState, recordWalletManual, repayWalletCredit, saveWalletState, setWalletCurrencyBalance } from "@/lib/wallet-storage";
 import { walletBankCardNames, walletBankForCurrencyChange } from "@/lib/wallet-bank-labels";
 import { WalletBankCard } from "./wallet-bank-card";
+import cardStyles from "./wallet-bank-card.module.css";
 import type { WalletCurrency, WalletState, WalletTransaction } from "@/lib/wallet-types";
 
 type Props = { onBack: () => void; ownerId?: string; ownerName?: string; cardholderName?: string; readOnly?: boolean; onRefresh?: () => Promise<void> | void; refreshLoading?: boolean };
@@ -54,6 +55,32 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
   const [busy, setBusy] = useState(false);
   const [suggestion, setSuggestion] = useState<{currency: WalletCurrency; amount: number; explanation: string} | null>(null);
   const [error, setError] = useState("");
+  useEffect(() => {
+    const strip = cardStripRef.current;
+    if (!strip || !wallet.creditEnabled) return;
+
+    let frame: number | undefined;
+    const onScroll = () => {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        const [debit, credit] = Array.from(strip.children) as HTMLElement[];
+        if (!debit || !credit) return;
+
+        const midpoint = (debit.offsetLeft + debit.offsetWidth / 2 +
+          credit.offsetLeft + credit.offsetWidth / 2) / 2;
+        const next = strip.scrollLeft + strip.clientWidth / 2 >= midpoint ? "credit" : "debit";
+        setActiveCard(current => current === next ? current : next);
+      });
+    };
+
+    strip.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      strip.removeEventListener("scroll", onScroll);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [wallet.creditEnabled]);
+
   function changeBillFilter(next: "all" | "income" | "expense") {
     const scroller = mainScrollRef.current;
     pendingFilterScrollTop.current = scroller ? scroller.scrollTop : null;
@@ -146,7 +173,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
     <main ref={mainScrollRef} style={{ overflowY: "auto", overflowAnchor: "none", overscrollBehaviorY: "contain", minHeight: 0, flex: 1, padding: "var(--phone-compact-appbar-content-gap) 22px calc(env(safe-area-inset-bottom, 0px) + 34px)" }}>
       <div style={{ marginBottom: 28 }}><span style={{ display: "block", color: "var(--wallet-muted, #999)", letterSpacing: 3, fontSize: scaled(10), fontWeight: 700 }}>PAY · WALLET</span><h1 style={{ fontSize: scaled(22), margin: "8px 0 5px" }}>{ownerName || "我的"}资产</h1><div style={{ color: "var(--wallet-secondary, #777)", fontSize: scaled(11) }}>总资产 · {wallet.displayCurrency} · 参考汇率</div><strong style={{ display: "block", fontSize: scaled(34), letterSpacing: -1, lineHeight: 1.25, marginTop: 4 }}>{formatCurrencyAmount(getWalletAssetEstimate(wallet), wallet.displayCurrency)}</strong></div>
       <section><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 13 }}><h2 style={{ fontSize: scaled(18), margin: 0 }}>我的卡片</h2>{!wallet.creditEnabled && !readOnly && <button onClick={() => { update({ creditEnabled: true, creditMaskedNumber: wallet.creditMaskedNumber || newCreditNumber() }); setActiveCard("credit"); requestAnimationFrame(() => cardStripRef.current?.scrollTo({ left: cardStripRef.current.scrollWidth, behavior: "smooth" })); }} type="button" aria-label="开通信用卡" style={{ ...circle, height: 32, width: 32 }}><Plus size={18}/></button>}</div>
-        <div ref={cardStripRef} style={{ display: "flex", overflowX: wallet.creditEnabled ? "auto" : "hidden", scrollSnapType: "x mandatory", gap: 12, marginRight: -22, paddingRight: 22 }} onScroll={event => { if (wallet.creditEnabled) setActiveCard(event.currentTarget.scrollLeft > event.currentTarget.clientWidth / 2 ? "credit" : "debit"); }}>
+        <div ref={cardStripRef} className={cardStyles.strip} data-carousel={wallet.creditEnabled} data-active-card={activeCard} aria-label="银行卡">
           {(wallet.creditEnabled ? (["debit", "credit"] as const) : (["debit"] as const)).map(kind => (
             <WalletBankCard
               key={kind}
