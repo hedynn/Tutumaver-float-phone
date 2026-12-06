@@ -1943,3 +1943,9 @@ input[type="range"]{touch-action:pan-y}
     transition: translate .2s ease;
   }
 }
+
+[data-keyboard-sheet][style*="--mobile-input-sheet-height"] {
+  max-height: var(--mobile-input-sheet-height) !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

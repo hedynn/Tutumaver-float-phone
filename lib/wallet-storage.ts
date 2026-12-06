@@ -1,3 +1,4 @@
+import { DEFAULT_WALLET_BANKS, localWalletBankName } from "./wallet-bank-labels";
 import {normalizeWalletFixedRules} from "./wallet-fixed-rules";
 import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration } from "./kv-db";
 import { loadBindingConfig, loadUserIdentities, resolveUserIdentity } from "./settings-storage";
@@ -181,7 +182,7 @@ function createDefaultWalletCard(now = new Date().toISOString()): WalletCard {
   return {
     id: DEFAULT_WALLET_BANK_CARD_ID,
     title: "储蓄卡",
-    bankLabel: "中国银行",
+    bankLabel: DEFAULT_WALLET_BANKS.CNY,
     maskedNumber: `**** **** **** ${String(Math.floor(Math.random() * 10000)).padStart(4, "0")}`,
     cardStyle: "graphite",
     balance: 0,
@@ -271,7 +272,7 @@ function normalizeWalletState(state: WalletState): WalletState {
     processedReferences: state.processedReferences || {},
     blockedMessageIds: Array.isArray(state.blockedMessageIds) ? state.blockedMessageIds.filter(id=>typeof id==='string') : [],
     balance: cnyTotal,
-    cards: [{ ...debitCard, bankLabel: debitCard.bankLabel === "CHAT WALLET" ? (({ CNY: "中国银行", KRW: "新韩银行", JPY: "三菱UFJ银行", USD: "Chase", EUR: "BNP Paribas", HKD: "汇丰银行", TWD: "中国信托", AUD: "Commonwealth Bank" } as Record<string, string>)[state.primaryCurrency] || "当地银行") : debitCard.bankLabel, isDefault: true, balance: 0, title: "储蓄卡" }],
+    cards: [{ ...debitCard, bankLabel: localWalletBankName(debitCard.bankLabel, walletCurrency(state.primaryCurrency)), isDefault: true, balance: 0, title: "储蓄卡" }],
     transactions: state.transactions.map(normalizeTransaction).filter((tx): tx is WalletTransaction => !!tx).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
     defaultCardId,
     updatedAt: state.updatedAt || now,
@@ -365,7 +366,7 @@ export function loadWalletState(ownerId?: string, userIdentityId?: string): Wall
     const raw = kvGet(walletKey(ownerId, userIdentityId));
     if (!raw) {
       const next = createDefaultWalletState();
-      if (ownerId) { next.balance = 0; next.transactions = []; next.primaryCurrency = "KRW"; next.displayCurrency = "KRW"; next.cards[0].bankLabel = "新韩银行"; }
+      if (ownerId) { next.balance = 0; next.transactions = []; next.primaryCurrency = "KRW"; next.displayCurrency = "KRW"; next.cards[0].bankLabel = DEFAULT_WALLET_BANKS.KRW; }
       return saveWalletState(next, ownerId, userIdentityId);
     }
     const parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -374,7 +375,7 @@ export function loadWalletState(ownerId?: string, userIdentityId?: string): Wall
     return next;
   } catch {
     const next = createDefaultWalletState();
-    if (ownerId) { next.balance = 0; next.transactions = []; next.primaryCurrency = "KRW"; next.displayCurrency = "KRW"; next.cards[0].bankLabel = "新韩银行"; }
+    if (ownerId) { next.balance = 0; next.transactions = []; next.primaryCurrency = "KRW"; next.displayCurrency = "KRW"; next.cards[0].bankLabel = DEFAULT_WALLET_BANKS.KRW; }
     return saveWalletState(next, ownerId, userIdentityId);
   }
 }

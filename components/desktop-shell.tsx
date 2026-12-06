@@ -978,6 +978,7 @@ function useMobileCaretKeyboardLift() {
     let raf = 0;
     let currentLift = 0;
     let activeBar: HTMLElement | null = null;
+    let pointerBar: HTMLElement | null = null;
     let barLift = 0;
     let layoutWidth = window.innerWidth;
     let restingHeight = Math.max(window.innerHeight, root.clientHeight);
@@ -999,6 +1000,7 @@ function useMobileCaretKeyboardLift() {
       if (activeBar === bar && barLift === rounded) return;
       if (activeBar !== bar) {
         activeBar?.style.removeProperty("--mobile-input-bar-position");
+        activeBar?.style.removeProperty("--mobile-input-sheet-height");
         barObserver?.disconnect();
         if (bar) barObserver?.observe(bar);
       }
@@ -1015,13 +1017,16 @@ function useMobileCaretKeyboardLift() {
     const update = () => {
       raf = 0;
       const element = focusedElement;
+      const focusInBar = activeBar?.contains(document.activeElement) ? activeBar : null;
+      const barWithControls = pointerBar ?? focusInBar;
+      const activeEditable = element && document.activeElement === element ? element : null;
       const layoutHeight = Math.max(window.innerHeight, root.clientHeight);
-      if (window.innerWidth !== layoutWidth || !element) {
+      if (window.innerWidth !== layoutWidth || (!activeEditable && !barWithControls)) {
         layoutWidth = window.innerWidth;
         restingHeight = layoutHeight;
       }
-      if (!element || document.activeElement !== element || !(mobileMq.matches || root.hasAttribute("data-force-mobile")) || !viewport || Math.abs(viewport.scale - 1) > 0.05 ||
-        element.closest(".city-editor, .ti-overlay, .call-keyboard-shift, .voicecall-cards")) {
+      if ((!activeEditable && !barWithControls) || !(mobileMq.matches || root.hasAttribute("data-force-mobile")) || !viewport || Math.abs(viewport.scale - 1) > 0.05 ||
+        activeEditable?.closest(".city-editor, .ti-overlay, .call-keyboard-shift, .voicecall-cards")) {
         applyLift(0);
         applyBarLift(null);
         return;
@@ -1037,11 +1042,15 @@ function useMobileCaretKeyboardLift() {
         return;
       }
 
-      const shell = element.closest(".phone-shell-wrap");
-      const bar = element.closest<HTMLElement>('[data-keyboard-bar], [data-ui="input"]');
+      const bar = activeEditable?.closest<HTMLElement>('[data-keyboard-bar], [data-ui="input"]') ?? barWithControls;
       if (bar) {
         applyLift(0);
+        const shell = bar.closest(".phone-shell-wrap");
         const zoom = shell ? parseCssPixels(getComputedStyle(shell).getPropertyValue("--shell-zoom"), 1) : 1;
+        if (bar.hasAttribute("data-keyboard-sheet")) {
+          const height = Math.floor(Math.max(0, viewport.height - 48) / zoom);
+          bar.style.setProperty("--mobile-input-sheet-height", `${height}px`);
+        }
         const rect = bar.getBoundingClientRect();
         const translatedY = parseCssPixels(getComputedStyle(bar).translate.split(/\s+/)[1] ?? "", 0) * zoom;
         const naturalBottom = rect.bottom - translatedY;
@@ -1053,12 +1062,14 @@ function useMobileCaretKeyboardLift() {
       }
 
       applyBarLift(null);
-      const targetRect = getKeyboardTargetRect(element);
+      if (!activeEditable) return;
+      const shell = activeEditable.closest(".phone-shell-wrap");
+      const targetRect = getKeyboardTargetRect(activeEditable);
       const gap = 36;
       if (!shell) {
         applyLift(0);
         if (targetRect.bottom + gap > keyboardTop) {
-          element.scrollIntoView({ block: "center", inline: "nearest" });
+          activeEditable.scrollIntoView({ block: "center", inline: "nearest" });
         }
         return;
       }
@@ -1074,15 +1085,23 @@ function useMobileCaretKeyboardLift() {
 
     const handleFocusIn = (event: FocusEvent) => {
       const target = event.target;
-      if (!isKeyboardEditableElement(target)) return;
-      focusedElement = target;
+      focusedElement = isKeyboardEditableElement(target) ? target : null;
       requestUpdate();
     };
 
     const handleFocusOut = () => {
       focusedElement = null;
-      applyLift(0);
-      applyBarLift(null);
+      requestUpdate();
+    };
+
+    // Keep a lifted send/confirm control under the finger until the tap has
+    // finished, even when Safari blurs the text field on pointerdown.
+    const handlePointerDown = (event: PointerEvent) => {
+      pointerBar = event.target instanceof Node && activeBar?.contains(event.target) ? activeBar : null;
+    };
+    const handlePointerEnd = () => {
+      pointerBar = null;
+      requestUpdate();
     };
 
     const handleCaretMove = () => {
@@ -1095,6 +1114,9 @@ function useMobileCaretKeyboardLift() {
 
     document.addEventListener("focusin", handleFocusIn);
     document.addEventListener("focusout", handleFocusOut);
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    window.addEventListener("pointerup", handlePointerEnd, true);
+    window.addEventListener("pointercancel", handlePointerEnd, true);
     document.addEventListener("click", handleCaretMove, true);
     document.addEventListener("keyup", handleCaretMove, true);
     document.addEventListener("input", handleCaretMove, true);
@@ -1106,6 +1128,9 @@ function useMobileCaretKeyboardLift() {
       if (raf) window.cancelAnimationFrame(raf);
       document.removeEventListener("focusin", handleFocusIn);
       document.removeEventListener("focusout", handleFocusOut);
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      window.removeEventListener("pointerup", handlePointerEnd, true);
+      window.removeEventListener("pointercancel", handlePointerEnd, true);
       document.removeEventListener("click", handleCaretMove, true);
       document.removeEventListener("keyup", handleCaretMove, true);
       document.removeEventListener("input", handleCaretMove, true);

@@ -5,8 +5,10 @@ let targetId='',resetCalls=[];const storage={WALLET_CURRENCIES:['CNY','KRW'],WAL
 const life={settleWalletFixedRules:()=>wallet,refreshWalletLiving:async()=>({count:0,skipped:0}),suggestWalletBase:async()=>({amount:100,currency:'CNY'}),captureWalletTarget:ownerId=>ownerId?{ownerId}:{userIdentityId:'user-one'},resetWalletAccount:async t=>{resetCalls.push(t);return wallet;}};
 const editor=load('components/chat/wallet-fixed-rule-editor.tsx',{'@/lib/wallet-fixed-rules':rules,'@/lib/wallet-storage':storage,'./wallet-tools.module.css':css});
 const reset=load('components/chat/wallet-reset-control.tsx',{'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-tools.module.css':css});
-const role=load('components/chat/wallet-role-setup.tsx',{'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-fixed-rule-editor':editor});
-const panel=load('components/chat/wallet-panel.tsx',{'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'@/lib/character-storage':{CHARACTERS_UPDATED_EVENT:'chars',loadCharacters:()=>[{id:'a',name:'角色A'}]},'@/lib/ytb-runtime':{withdrawYtbIncome(){}},'./wallet-role-setup':role,'./wallet-fixed-rule-editor':editor,'./wallet-reset-control':reset});
+const banks=load('lib/wallet-bank-labels.ts',{});
+const bankCard=load('components/chat/wallet-bank-card.tsx',{'./wallet-bank-card.module.css':css});
+const role=load('components/chat/wallet-role-setup.tsx',{'@/lib/wallet-bank-labels':banks,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-fixed-rule-editor':editor});
+const panel=load('components/chat/wallet-panel.tsx',{'@/lib/wallet-bank-labels':banks,'./wallet-bank-card':bankCard,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'@/lib/character-storage':{CHARACTERS_UPDATED_EVENT:'chars',loadCharacters:()=>[{id:'a',name:'角色A'}]},'@/lib/ytb-runtime':{withdrawYtbIncome(){}},'./wallet-role-setup':role,'./wallet-fixed-rule-editor':editor,'./wallet-reset-control':reset});
 const app=createRoot(document.getElementById('root'));const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text);const click=el=>React.act(()=>el.click());
 (async()=>{
  React.act(()=>app.render(React.createElement(panel.WalletPanel,{onBack(){}})));click(document.querySelector('[aria-label="钱包设置"]'));

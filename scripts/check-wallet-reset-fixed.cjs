@@ -4,7 +4,7 @@ const rules=load('lib/wallet-fixed-rules.ts');let active='u1';const identities=[
 const settings={loadBindingConfig:()=>({globalDefaults:{userIdentityId:active}}),loadUserIdentities:()=>identities,resolveUserIdentity:id=>identities.find(u=>u.id===(id==='a'?'u1':id==='b'?'u2':active)),loadApiConfigs:()=>[{id:'api'}],loadPresets:()=>[],resolveBinding:()=>({apiConfigId:'api'})};
 const memory=new Map(),kv={kvGet:k=>memory.get(k)||null,kvSet:(k,v)=>memory.set(k,v),kvRemove:k=>memory.delete(k),registerDynamicPrefix(){},registerKvMigration(){}};
 global.window={dispatchEvent(){}};global.CustomEvent=class{constructor(t,o){this.type=t;this.detail=o?.detail;}};
-const storage=load('lib/wallet-storage.ts',{'./wallet-fixed-rules':rules,'./kv-db':kv,'./settings-storage':settings});
+const storage=load('lib/wallet-storage.ts',{'./wallet-bank-labels':load('lib/wallet-bank-labels.ts'),'./wallet-fixed-rules':rules,'./kv-db':kv,'./settings-storage':settings});
 const empty=()=>({...storage.createDefaultWalletState(),balance:0,transactions:[],roleAssetsInitialized:true});
 const income=(patch={})=>({id:'trust',title:'父亲信托',kind:'income',currency:'CNY',amount:20000,day:15,startMonth:'2026-01',enabled:true,...patch});
 const at=(y,m,d)=>new Date(y,m-1,d,12).getTime();

@@ -1,5 +1,6 @@
 "use client";
 
+import { walletBankForCurrencyChange } from "@/lib/wallet-bank-labels";
 import { useEffect, useState } from "react";
 import {WalletFixedRuleEditor} from "./wallet-fixed-rule-editor";
 import {settleWalletFixedRules} from "@/lib/wallet-life-generation";
@@ -8,7 +9,6 @@ import { WALLET_CURRENCIES, WALLET_UPDATED_EVENT, loadWalletState, saveWalletSta
 import type { WalletCurrency, WalletState } from "@/lib/wallet-types";
 
 const names: Record<WalletCurrency, string> = { CNY: "人民币", KRW: "韩元", JPY: "日元", USD: "美元", EUR: "欧元", HKD: "港币", TWD: "新台币", AUD: "澳元" };
-const banks: Record<WalletCurrency, string> = { CNY: "中国银行", KRW: "新韩银行", JPY: "三菱UFJ银行", USD: "Chase", EUR: "BNP Paribas", HKD: "汇丰银行", TWD: "中国信托", AUD: "Commonwealth Bank" };
 const size = (value: number) => `calc(${value}px * var(--app-text-scale, 1))`;
 const labelStyle: React.CSSProperties = { display: "grid", gap: 5, marginBottom: 13, fontSize: size(11.5), color: "var(--wallet-secondary, #555)" };
 const actionStyle: React.CSSProperties = { width: "100%", border: 0, borderRadius: 12, padding: "10px 14px", background: "var(--wallet-action, #111)", color: "var(--wallet-action-ink, #fff)", fontSize: size(12), fontWeight: 600 };
@@ -45,7 +45,7 @@ export function WalletRoleSetup({ ownerId, ownerName }: { ownerId: string; owner
   return <section className="wallet-role-setup" style={{ fontSize: size(12), lineHeight: 1.45 }}>
     <p style={{ margin: "0 0 15px", color: "var(--wallet-secondary, #888)", fontSize: size(11.5) }}>设置 {ownerName} 的用币习惯，然后盲刷资产。这里只展示财务配置，不展示实际余额和流水。</p>
     <label style={labelStyle}>默认结算币种
-      <select className="ui-input" value={wallet.primaryCurrency} onChange={event => { const currency = event.target.value as WalletCurrency; update({ primaryCurrency: currency, commonCurrencies: wallet.commonCurrencies?.filter(item => item !== currency), cards: wallet.cards.map(card => Object.values(banks).includes(card.bankLabel) ? { ...card, bankLabel: banks[currency] } : card) }); }}>
+      <select className="ui-input" value={wallet.primaryCurrency} onChange={event => { const currency = event.target.value as WalletCurrency; update({ primaryCurrency: currency, commonCurrencies: wallet.commonCurrencies?.filter(item => item !== currency), cards: wallet.cards.map(card => ({ ...card, bankLabel: walletBankForCurrencyChange(card.bankLabel, wallet.primaryCurrency, currency) })) }); }}>
         {WALLET_CURRENCIES.map(currency => <option key={currency} value={currency}>{names[currency]} · {currency}</option>)}
       </select>
     </label>
