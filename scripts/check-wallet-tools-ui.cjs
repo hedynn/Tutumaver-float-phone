@@ -8,7 +8,7 @@ const reset=load('components/chat/wallet-reset-control.tsx',{'@/lib/wallet-life-
 const banks=load('lib/wallet-bank-labels.ts',{});
 const bankCard=load('components/chat/wallet-bank-card.tsx',{'./wallet-bank-card.module.css':css});
 const role=load('components/chat/wallet-role-setup.tsx',{'@/lib/wallet-bank-labels':banks,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-fixed-rule-editor':editor});
-const panel=load('components/chat/wallet-panel.tsx',{'@/lib/wallet-bank-labels':banks,'./wallet-bank-card':bankCard,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'@/lib/character-storage':{CHARACTERS_UPDATED_EVENT:'chars',loadCharacters:()=>[{id:'a',name:'角色A'}]},'@/lib/ytb-runtime':{withdrawYtbIncome(){}},'./wallet-role-setup':role,'./wallet-fixed-rule-editor':editor,'./wallet-reset-control':reset});
+const panel=load('components/chat/wallet-panel.tsx',{'@/lib/wallet-bank-labels':banks,'./wallet-bank-card':bankCard,'./wallet-bank-card.module.css':css,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'@/lib/character-storage':{CHARACTERS_UPDATED_EVENT:'chars',loadCharacters:()=>[{id:'a',name:'角色A'}]},'@/lib/ytb-runtime':{withdrawYtbIncome(){}},'./wallet-role-setup':role,'./wallet-fixed-rule-editor':editor,'./wallet-reset-control':reset});
 const app=createRoot(document.getElementById('root'));const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text);const click=el=>React.act(()=>el.click());
 (async()=>{
  React.act(()=>app.render(React.createElement(panel.WalletPanel,{onBack(){}})));click(document.querySelector('[aria-label="钱包设置"]'));

@@ -31,7 +31,6 @@
 .chat-app[data-chat-theme="dark"] .kkt-chats-page .chat-list-tab{color:#a3a8b0!important;border-color:#3b4048!important;}
 .chat-app[data-chat-theme="dark"] .kkt-chats-page .chat-list-tab.active{color:#191b1e!important;background:#dbdde1!important;}
 .chat-app[data-chat-theme="dark"] .chat-profile-wallet-card{background:#252c35!important;color:#dbdde1!important;border-color:#343c47!important;box-shadow:none!important;}
-.chat-app[data-chat-theme="dark"] .chat-profile-wallet-card [style*="color"]{color:#b8c9df!important;}
 
 .chat-appearance-dialog{width:100%;max-width:280px;overflow:hidden;background:var(--c-panel,#fff);color:var(--c-text-title,#30343e);border-radius:16px;box-shadow:0 12px 45px #0003;}
 .chat-appearance-dialog h2{font-size:16px;margin:0;padding:26px 20px;text-align:center;font-weight:600;}
