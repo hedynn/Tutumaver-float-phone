@@ -26,6 +26,7 @@ import { Component, memo, useCallback, useEffect, useInsertionEffect, useLayoutE
 
 import { updateStatusBarTone } from "@/lib/bg-tone";
 import { MOBILE_SHELL_MQ } from "@/lib/mobile-shell";
+import { isIOSBrowser } from "@/lib/download-utils";
 import { startDiaryEntryTimerService, stopDiaryEntryTimerService } from "@/lib/diary-entry-timer-service";
 import { startFollowUpService, stopFollowUpService } from "@/lib/follow-up-service";
 import { startMomentsService, stopMomentsService } from "@/lib/moments-engine";
@@ -969,7 +970,8 @@ function getKeyboardTargetRect(element: HTMLElement): KeyboardTargetRect {
 
 function useMobileKeyboardLift() {
   useEffect(() => {
-    if (typeof window === "undefined" || typeof document === "undefined") return;
+    // Float lets iOS position focused fields with its native keyboard.
+    if (typeof window === "undefined" || isIOSBrowser()) return;
 
     const root = document.documentElement;
     const mobileMq = window.matchMedia(MOBILE_SHELL_MQ);

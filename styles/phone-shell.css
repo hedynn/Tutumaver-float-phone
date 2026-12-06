@@ -1417,6 +1417,15 @@ html[data-force-mobile] .splash-shell-wrap .phone-frame {
   background: var(--c-page-body-bg);
 }
 
+/* Keep the mobile app in document flow on iOS, as in Float's shell. */
+@supports (-webkit-touch-callout: none) {
+  .app-root:has(> [data-main-shell]) {
+    position: static;
+    width: 100%;
+    height: 100lvh;
+  }
+}
+
 .phone-shell-wrap {
   --phone-case-padding: 0px;
   --phone-case-border-size: 0px;
