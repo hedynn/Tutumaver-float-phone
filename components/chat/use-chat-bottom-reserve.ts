@@ -49,7 +49,8 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
             const wasNearBottom = el
                 ? el.scrollHeight - el.scrollTop - el.clientHeight < STICK_TO_BOTTOM_THRESHOLD
                 : false;
-            const height = overlay.offsetHeight;
+            const focusClearance = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--chat-composer-focus-clearance")) || 0;
+            const height = overlay.offsetHeight + focusClearance;
 
             if (height > 0) {
                 wrapper.style.setProperty(CHAT_BOTTOM_RESERVE_CSS_VAR, `${height}px`);
@@ -73,6 +74,8 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
 
         measure();
         window.addEventListener("resize", requestMeasure);
+        wrapper.addEventListener("focusin", requestMeasure);
+        wrapper.addEventListener("focusout", requestMeasure);
         window.visualViewport?.addEventListener("resize", requestMeasure);
         window.visualViewport?.addEventListener("scroll", requestMeasure);
 
@@ -81,6 +84,8 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
             if (bottomScrollFrame) window.cancelAnimationFrame(bottomScrollFrame);
             observer?.disconnect();
             window.removeEventListener("resize", requestMeasure);
+            wrapper.removeEventListener("focusin", requestMeasure);
+            wrapper.removeEventListener("focusout", requestMeasure);
             window.visualViewport?.removeEventListener("resize", requestMeasure);
             window.visualViewport?.removeEventListener("scroll", requestMeasure);
         };

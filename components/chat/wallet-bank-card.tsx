@@ -1,25 +1,50 @@
+import { Landmark, Wifi } from "lucide-react";
 import styles from "./wallet-bank-card.module.css";
 
-export function WalletBankCard({ kind, bank, number, currency }: {
+export function WalletBankCard({ kind, bank, localBank, holder, account, number, currency }: {
   kind: "debit" | "credit";
   bank: string;
+  localBank?: string;
+  holder?: string;
+  account?: string;
   number: string;
   currency: string;
 }) {
   const tail = number.match(/\d{4}\s*$/)?.[0].trim();
+  const isCredit = kind === "credit";
+  const cardType = isCredit ? "信用卡" : "储蓄卡";
+
   return (
     <article className={styles.card} data-card-kind={kind}>
       <div className={styles.heading}>
-        <strong>{bank}</strong>
-        <span>{kind === "credit" ? "信用卡" : "储蓄卡"}</span>
+        <div className={styles.issuer}>
+          <span className={styles.issuerMark} aria-hidden="true"><Landmark size={19} strokeWidth={1.5} /></span>
+          <div className={styles.issuerNames}>
+            <strong>{bank}</strong>
+            {localBank && <span>{localBank}</span>}
+          </div>
+        </div>
+        <span className={styles.cardType}>{cardType}</span>
       </div>
-      <div className={styles.chip} aria-hidden="true"><i /></div>
+      <div className={styles.hardware} aria-hidden="true">
+        <span className={styles.chip} />
+        <Wifi className={styles.contactless} size={21} strokeWidth={1.65} />
+      </div>
       <div className={styles.number} aria-label={tail ? `尾号 ${tail}` : "卡号已隐藏"}>
-        <span aria-hidden="true">••••　••••　••••　{tail ?? "••••"}</span>
+        <span aria-hidden="true">••••</span>
+        <span aria-hidden="true">••••</span>
+        <span aria-hidden="true">••••</span>
+        <span aria-hidden="true">{tail ?? "••••"}</span>
       </div>
       <div className={styles.details}>
-        <span>{kind === "credit" ? "按币种还款" : "默认结算"}</span>
-        <strong>{currency}</strong>
+        <div className={styles.holder}>
+          <span>{holder ? "CARDHOLDER" : "ACCOUNT"}</span>
+          <strong>{holder || account || cardType}</strong>
+        </div>
+        <div className={styles.settlement}>
+          <span>{isCredit ? "按币种还款" : "默认结算"}</span>
+          <strong>{currency}</strong>
+        </div>
       </div>
     </article>
   );

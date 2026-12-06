@@ -10,11 +10,11 @@ import { WalletRoleSetup } from "./wallet-role-setup";
 import { withdrawYtbIncome } from "@/lib/ytb-runtime";
 import { refreshWalletLiving, suggestWalletBase } from "@/lib/wallet-life-generation";
 import { WALLET_CURRENCIES, WALLET_UPDATED_EVENT, formatCurrencyAmount, getWalletAssetEstimate, getWalletCurrencyBalance, getWalletVisibleCurrencies, convertWalletCurrency, exchangeWalletAmount, loadWalletState, recordWalletManual, repayWalletCredit, saveWalletState, setWalletCurrencyBalance } from "@/lib/wallet-storage";
-import { localWalletBankName, walletBankForCurrencyChange } from "@/lib/wallet-bank-labels";
+import { walletBankCardNames, walletBankForCurrencyChange } from "@/lib/wallet-bank-labels";
 import { WalletBankCard } from "./wallet-bank-card";
 import type { WalletCurrency, WalletState, WalletTransaction } from "@/lib/wallet-types";
 
-type Props = { onBack: () => void; ownerId?: string; ownerName?: string; readOnly?: boolean; onRefresh?: () => Promise<void> | void; refreshLoading?: boolean };
+type Props = { onBack: () => void; ownerId?: string; ownerName?: string; cardholderName?: string; readOnly?: boolean; onRefresh?: () => Promise<void> | void; refreshLoading?: boolean };
 const scaled = (size: number) => `calc(${size}px * var(--app-text-scale, 1))`;
 const names: Record<WalletCurrency, string> = { CNY: "人民币", KRW: "韩元", JPY: "日元", USD: "美元", EUR: "欧元", HKD: "港币", TWD: "新台币", AUD: "澳元" };
 const symbols: Record<WalletCurrency, string> = { CNY: "¥", KRW: "₩", JPY: "¥", USD: "$", EUR: "€", HKD: "HK$", TWD: "NT$", AUD: "A$" };
@@ -24,7 +24,7 @@ const field: React.CSSProperties = { display: "grid", gap: 6, marginBottom: 13, 
 const inputClass = "ui-input";
 const newCreditNumber = () => `**** **** **** ${String(Math.floor(Math.random() * 10000)).padStart(4, "0")}`;
 
-export function WalletPanel({ onBack, ownerId, ownerName, readOnly = false, onRefresh, refreshLoading = false }: Props) {
+export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOnly = false, onRefresh, refreshLoading = false }: Props) {
   const [wallet, setWallet] = useState<WalletState>(() => loadWalletState(ownerId));
   const cardStripRef = useRef<HTMLDivElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
@@ -133,6 +133,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, readOnly = false, onRe
   }
   const isCredit = activeCard === "credit" && wallet.creditEnabled;
   const card = wallet.cards[0];
+  const bank = walletBankCardNames(card?.bankLabel, wallet.primaryCurrency);
   return <div className="wallet-page-root" style={{ background: "var(--wallet-page, #fbfaf9)", color: "var(--wallet-text, #151515)", height: "100%", minHeight: 0, position: "relative", display: "flex", flexDirection: "column", fontFamily: "var(--app-font-family, system-ui)", fontSize: scaled(12) }}>
     <style>{`.wallet-page-root .ui-input { font-size: calc(12px * var(--app-text-scale, 1)); padding: 8px 11px; border-radius: 12px; } .wallet-page-root button { font-family: inherit; }`}</style>
     <header className="wallet-page-header">
@@ -150,7 +151,10 @@ export function WalletPanel({ onBack, ownerId, ownerName, readOnly = false, onRe
             <WalletBankCard
               key={kind}
               kind={kind}
-              bank={localWalletBankName(card?.bankLabel, wallet.primaryCurrency)}
+              bank={bank.title}
+              localBank={bank.subtitle}
+              holder={cardholderName ?? ownerName}
+              account={kind === "debit" ? card?.title : undefined}
               number={(kind === "credit" ? wallet.creditMaskedNumber : card?.maskedNumber) ?? ""}
               currency={wallet.primaryCurrency}
             />
