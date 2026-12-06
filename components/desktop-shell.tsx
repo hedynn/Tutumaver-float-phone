@@ -993,9 +993,12 @@ function useMobileKeyboardLift() {
       }
     };
 
+    const barObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => requestUpdate());
     const trackBar = (bar: HTMLElement | null) => {
       if (activeBar === bar) return;
       activeBar?.style.removeProperty("--mobile-input-sheet-height");
+      barObserver?.disconnect();
+      if (bar) barObserver?.observe(bar);
       activeBar = bar;
     };
 
@@ -1010,38 +1013,41 @@ function useMobileKeyboardLift() {
         layoutWidth = window.innerWidth;
         restingHeight = layoutHeight;
       }
-      if ((!activeEditable && !barWithControls) || !(mobileMq.matches || root.hasAttribute("data-force-mobile")) || Math.abs((viewport?.scale ?? 1) - 1) > 0.05 ||
+      if ((!activeEditable && !barWithControls) || !(mobileMq.matches || root.hasAttribute("data-force-mobile")) || !viewport || Math.abs(viewport.scale - 1) > 0.05 ||
         activeEditable?.closest(".city-editor, .ti-overlay, .call-keyboard-shift, .voicecall-cards")) {
         applyLift(0);
         trackBar(null);
         return;
       }
 
-      const visibleHeight = viewport?.height ?? layoutHeight;
-      const visibleBottom = (viewport?.offsetTop ?? 0) + visibleHeight;
-      const keyboardHeight = Math.max(restingHeight, layoutHeight) - visibleHeight;
+      // offsetTop can grow while iOS pans to a field. Use height to detect
+      // the keyboard and offsetTop only to locate its upper edge.
+      const keyboardTop = viewport.offsetTop + viewport.height;
+      const keyboardHeight = Math.max(restingHeight, layoutHeight) - viewport.height;
+      if (keyboardHeight < 80) {
+        applyLift(0);
+        trackBar(null);
+        return;
+      }
+
       const bar = activeEditable?.closest<HTMLElement>('[data-keyboard-bar], [data-ui="input"]') ?? barWithControls;
       const shell = (bar ?? activeEditable)?.closest(".phone-shell-wrap");
       trackBar(shell ? bar : null);
 
       if (bar && shell) {
-        const zoom = parseCssPixels(getComputedStyle(shell).getPropertyValue("--shell-zoom"), 1);
-        const sheet = bar.hasAttribute("data-keyboard-sheet");
-        if (sheet && keyboardHeight >= 80) {
-          bar.style.setProperty("--mobile-input-sheet-height", `${Math.floor(Math.max(0, visibleHeight - 16) / zoom)}px`);
-        } else if (sheet) {
-          bar.style.removeProperty("--mobile-input-sheet-height");
+        if (bar.hasAttribute("data-keyboard-sheet")) {
+          const zoom = parseCssPixels(getComputedStyle(shell).getPropertyValue("--shell-zoom"), 1);
+          const height = Math.floor(Math.max(0, viewport.height - 16) / zoom);
+          bar.style.setProperty("--mobile-input-sheet-height", `${height}px`);
         }
-
-        // Apply the accessory-row clearance from focus, including before
-        // iOS emits a viewport resize. Move the shell once in layout space.
-        const clearance = sheet ? 0 : 32 * zoom;
+        // Keep the composer attached to the page. The shell's bottom includes
+        // its safe area and any space beneath the composer.
         const naturalBottom = shell.getBoundingClientRect().bottom + currentLift;
-        applyLift(naturalBottom - visibleBottom + clearance);
+        applyLift(naturalBottom - keyboardTop);
         return;
       }
 
-      if (!activeEditable || keyboardHeight < 80) {
+      if (!activeEditable) {
         applyLift(0);
         return;
       }
@@ -1049,25 +1055,25 @@ function useMobileKeyboardLift() {
       const gap = 36;
       if (!shell) {
         applyLift(0);
-        if (targetRect.bottom + gap > visibleBottom) {
+        if (targetRect.bottom + gap > keyboardTop) {
           activeEditable.scrollIntoView({ block: "center", inline: "nearest" });
         }
         return;
       }
       const naturalBottom = targetRect.bottom + currentLift;
-      const neededLift = Math.max(0, naturalBottom + gap - visibleBottom);
+      const neededLift = Math.max(0, naturalBottom + gap - keyboardTop);
       applyLift(Math.min(keyboardHeight, neededLift));
     };
 
     const requestUpdate = () => {
-      if (!raf) raf = window.requestAnimationFrame(update);
+      if (raf) window.cancelAnimationFrame(raf);
+      raf = window.requestAnimationFrame(update);
     };
 
     const handleFocusIn = (event: FocusEvent) => {
       const target = event.target;
       focusedElement = isKeyboardEditableElement(target) ? target : null;
-      if (raf) window.cancelAnimationFrame(raf);
-      update();
+      requestUpdate();
     };
 
     const handleFocusOut = () => {
