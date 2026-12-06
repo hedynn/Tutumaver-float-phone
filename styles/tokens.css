@@ -218,6 +218,7 @@
      标题行贴着手机状态栏底边；刘海机按系统安全区增大。 */
   --page-header-safe-top: var(--phone-titlebar-safe-top);
   --page-header-content-height: 42px;
+  --phone-compact-appbar-content-gap: 17px;
 
   /* ── 全局 UI 控制变量 ── */
   --ui-radius: 10px;

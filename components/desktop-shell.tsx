@@ -967,7 +967,7 @@ function getKeyboardTargetRect(element: HTMLElement): KeyboardTargetRect {
   };
 }
 
-function useMobileCaretKeyboardLift() {
+function useMobileKeyboardLift() {
   useEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return;
 
@@ -979,7 +979,6 @@ function useMobileCaretKeyboardLift() {
     let currentLift = 0;
     let activeBar: HTMLElement | null = null;
     let pointerBar: HTMLElement | null = null;
-    let barLift = 0;
     let layoutWidth = window.innerWidth;
     let restingHeight = Math.max(window.innerHeight, root.clientHeight);
 
@@ -995,23 +994,12 @@ function useMobileCaretKeyboardLift() {
     };
 
     const barObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => requestUpdate());
-    const applyBarLift = (bar: HTMLElement | null, lift = 0) => {
-      const rounded = Math.max(0, Math.ceil(lift));
-      if (activeBar === bar && barLift === rounded) return;
-      if (activeBar !== bar) {
-        activeBar?.style.removeProperty("--mobile-input-bar-position");
-        activeBar?.style.removeProperty("--mobile-input-sheet-height");
-        barObserver?.disconnect();
-        if (bar) barObserver?.observe(bar);
-      }
+    const trackBar = (bar: HTMLElement | null) => {
+      if (activeBar === bar) return;
+      activeBar?.style.removeProperty("--mobile-input-sheet-height");
+      barObserver?.disconnect();
+      if (bar) barObserver?.observe(bar);
       activeBar = bar;
-      barLift = rounded;
-      if (bar && rounded > 0) {
-        bar.style.setProperty("--mobile-input-bar-position", `0px -${rounded}px`);
-      } else {
-        bar?.style.removeProperty("--mobile-input-bar-position");
-      }
-      document.dispatchEvent(new Event("mobile-input-bar-lift"));
     };
 
     const update = () => {
@@ -1028,7 +1016,7 @@ function useMobileCaretKeyboardLift() {
       if ((!activeEditable && !barWithControls) || !(mobileMq.matches || root.hasAttribute("data-force-mobile")) || !viewport || Math.abs(viewport.scale - 1) > 0.05 ||
         activeEditable?.closest(".city-editor, .ti-overlay, .call-keyboard-shift, .voicecall-cards")) {
         applyLift(0);
-        applyBarLift(null);
+        trackBar(null);
         return;
       }
 
@@ -1038,32 +1026,31 @@ function useMobileCaretKeyboardLift() {
       const keyboardHeight = Math.max(restingHeight, layoutHeight) - viewport.height;
       if (keyboardHeight < 80) {
         applyLift(0);
-        applyBarLift(null);
+        trackBar(null);
         return;
       }
 
       const bar = activeEditable?.closest<HTMLElement>('[data-keyboard-bar], [data-ui="input"]') ?? barWithControls;
-      if (bar) {
-        applyLift(0);
-        const shell = bar.closest(".phone-shell-wrap");
-        const zoom = shell ? parseCssPixels(getComputedStyle(shell).getPropertyValue("--shell-zoom"), 1) : 1;
+      const shell = (bar ?? activeEditable)?.closest(".phone-shell-wrap");
+      trackBar(shell ? bar : null);
+
+      if (bar && shell) {
         if (bar.hasAttribute("data-keyboard-sheet")) {
-          const height = Math.floor(Math.max(0, viewport.height - 48) / zoom);
+          const zoom = parseCssPixels(getComputedStyle(shell).getPropertyValue("--shell-zoom"), 1);
+          const height = Math.floor(Math.max(0, viewport.height - 16) / zoom);
           bar.style.setProperty("--mobile-input-sheet-height", `${height}px`);
         }
-        const rect = bar.getBoundingClientRect();
-        const translatedY = parseCssPixels(getComputedStyle(bar).translate.split(/\s+/)[1] ?? "", 0) * zoom;
-        const naturalBottom = rect.bottom - translatedY;
-        const visibleTop = viewport.offsetTop;
-        const needed = naturalBottom + 32 - keyboardTop;
-        const available = rect.top - translatedY - visibleTop;
-        applyBarLift(bar, Math.min(needed, available) / zoom);
+        // Keep the composer attached to the page. The shell's bottom includes
+        // its safe area and any space beneath the composer.
+        const naturalBottom = shell.getBoundingClientRect().bottom + currentLift;
+        applyLift(naturalBottom - keyboardTop);
         return;
       }
 
-      applyBarLift(null);
-      if (!activeEditable) return;
-      const shell = activeEditable.closest(".phone-shell-wrap");
+      if (!activeEditable) {
+        applyLift(0);
+        return;
+      }
       const targetRect = getKeyboardTargetRect(activeEditable);
       const gap = 36;
       if (!shell) {
@@ -1138,7 +1125,7 @@ function useMobileCaretKeyboardLift() {
       viewport?.removeEventListener("resize", handleViewportChange);
       viewport?.removeEventListener("scroll", handleViewportChange);
       root.style.removeProperty("--mobile-keyboard-lift");
-      applyBarLift(null);
+      trackBar(null);
     };
   }, []);
 }
@@ -1183,7 +1170,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   const handleMusicOverlayControllerChange = useCallback((controller: MusicOverlayController | null) => {
     musicOverlayControllerRef.current = controller;
   }, []);
-  useMobileCaretKeyboardLift();
+  useMobileKeyboardLift();
   const [startupLocked,setStartupLocked] = useState(() => initialLockEnabled ?? loadPhoneLock().enabled);
   const [lockStartsAsleep, setLockStartsAsleep] = useState(false);
   const [lockWallpaper, setLockWallpaper] = useState(initialLockWallpaper);

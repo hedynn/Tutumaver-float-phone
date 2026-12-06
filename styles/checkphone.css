@@ -20491,23 +20491,6 @@
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-article-kicker { color:#92929a; }
 
 /* ---------------- CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
-/* Assets: raise only the check-phone WalletPanel controls and remove their button plates. */
-.cp-checkphone-assets-wallet .wallet-page-root > header {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
-  padding-bottom: 0 !important;
-}
-.cp-checkphone-assets-wallet .wallet-page-root > header > button,
-.cp-checkphone-assets-wallet .wallet-page-root > header > div > button {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-.cp-checkphone-assets-wallet .wallet-page-root > header > button:active,
-.cp-checkphone-assets-wallet .wallet-page-root > header > div > button:active {
-  background: transparent !important;
-  opacity: .55;
-}
-
 /* Phone: native iOS Phone visual language, retaining the existing three working tabs. */
 .cp-phone-module {
   background: #f2f2f7 !important;
@@ -20845,17 +20828,6 @@
 /* ---------------- END CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
 .cp-phone-cyber-header .cp-cyber-btn--danger,
 .cp-messages-module .cp-cyber-btn--danger { color: #ff3b30 !important; }
-
-/* Final iOS refinements: scoped to CheckPhone apps only. */
-.cp-checkphone-assets-wallet .wallet-page-root > header {
-  box-sizing: border-box;
-  background: transparent !important;
-}
-.cp-checkphone-assets-wallet .wallet-page-root > main {
-  padding-top: 24px !important;
-  scroll-behavior: auto;
-  overflow-anchor: none;
-}
 
 /* Messages: native-like blue iMessage outgoing bubbles. */
 .cp-messages-module .cp-message-bubble--outgoing {
@@ -21702,8 +21674,7 @@
 }
 .cp-phone-module .cp-phone-cyber-header--compact,
 .cp-messages-module .cp-messages-ios-header .cp-phone-cyber-header--compact,
-.cp-steam-module .cp-steam-appbar,
-.cp-checkphone-assets-wallet .wallet-page-root > header {
+.cp-steam-module .cp-steam-appbar {
   height: calc(var(--cp-appbar-safe-top, 48px) + var(--cp-appbar-row-height, 50px)) !important;
   padding-block: calc(var(--cp-appbar-safe-top, 48px) + 5px) 6px !important;
 }
@@ -21713,8 +21684,34 @@
   overscroll-behavior-y: none;
 }
 .cp-messages-module .cp-messages-body {
-  padding-top: 17px !important;
+  padding-top: var(--phone-compact-appbar-content-gap) !important;
 }
+.wallet-page-header {
+  --wallet-header-top: var(--cp-appbar-safe-top, var(--page-header-safe-top, 48px));
+  --wallet-header-row: var(--cp-appbar-row-height, calc(var(--page-header-content-height, 42px) + 8px));
+  box-sizing: border-box;
+  height: calc(var(--wallet-header-top) + var(--wallet-header-row) + 1px);
+  min-height: 65px;
+  flex: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(var(--wallet-header-top) + 5px) 22px 7px;
+  background: transparent;
+}
+.wallet-page-header button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: inherit;
+}
+.wallet-page-header button:active { opacity: .55; }
 .cp-phone-module .cp-phone-list {
   flex: 0 0 auto;
 }
