@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, type RefObject } from "react";
+import { isIOSBrowser } from "@/lib/download-utils";
 
 const CHAT_BOTTOM_RESERVE_CSS_VAR = "--chat-bottom-reserve";
 const STICK_TO_BOTTOM_THRESHOLD = 120;
@@ -24,6 +25,8 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
         const wrapper = wrapperRef.current;
         if (!wrapper) return;
 
+        const nativeKeyboard = isIOSBrowser();
+        const viewport = nativeKeyboard ? null : window.visualViewport;
         let frame = 0;
         let bottomScrollFrame = 0;
         let observer: ResizeObserver | null = null;
@@ -45,15 +48,18 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
                 return;
             }
 
+            const focusClearance = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--chat-composer-focus-clearance")) || 0;
+            const height = overlay.offsetHeight + focusClearance;
+            const reserve = height > 0 ? `${height}px` : "";
+            if (nativeKeyboard && wrapper.style.getPropertyValue(CHAT_BOTTOM_RESERVE_CSS_VAR) === reserve) return;
+
             const el = scrollRef.current;
             const wasNearBottom = el
                 ? el.scrollHeight - el.scrollTop - el.clientHeight < STICK_TO_BOTTOM_THRESHOLD
                 : false;
-            const focusClearance = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--chat-composer-focus-clearance")) || 0;
-            const height = overlay.offsetHeight + focusClearance;
 
-            if (height > 0) {
-                wrapper.style.setProperty(CHAT_BOTTOM_RESERVE_CSS_VAR, `${height}px`);
+            if (reserve) {
+                wrapper.style.setProperty(CHAT_BOTTOM_RESERVE_CSS_VAR, reserve);
             } else {
                 wrapper.style.removeProperty(CHAT_BOTTOM_RESERVE_CSS_VAR);
             }
@@ -76,8 +82,8 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
         window.addEventListener("resize", requestMeasure);
         wrapper.addEventListener("focusin", requestMeasure);
         wrapper.addEventListener("focusout", requestMeasure);
-        window.visualViewport?.addEventListener("resize", requestMeasure);
-        window.visualViewport?.addEventListener("scroll", requestMeasure);
+        viewport?.addEventListener("resize", requestMeasure);
+        viewport?.addEventListener("scroll", requestMeasure);
 
         return () => {
             if (frame) window.cancelAnimationFrame(frame);
@@ -86,8 +92,8 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
             window.removeEventListener("resize", requestMeasure);
             wrapper.removeEventListener("focusin", requestMeasure);
             wrapper.removeEventListener("focusout", requestMeasure);
-            window.visualViewport?.removeEventListener("resize", requestMeasure);
-            window.visualViewport?.removeEventListener("scroll", requestMeasure);
+            viewport?.removeEventListener("resize", requestMeasure);
+            viewport?.removeEventListener("scroll", requestMeasure);
         };
     }, [wrapperRef, scrollRef, refreshKey]);
 }
