@@ -59,6 +59,7 @@ import {
     Puzzle,
     Keyboard,
     Vibrate,
+    Wallet,
     Radio,
     RotateCcw,
     Moon,
@@ -363,47 +364,48 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 .user-profile-page-root .page-title {
                     display: none;
                 }
+                .chat-profile-overview {
+                    overflow: hidden;
+                    border-radius: 20px;
+                    background: var(--c-panel);
+                }
                 .chat-profile-identity {
                     display: grid;
-                    grid-template-columns: clamp(68px, 21vw, 84px) minmax(0, 1fr);
-                    align-items: center;
-                    gap: clamp(13px, 4.5vw, 20px);
-                    padding: 15px 24px 21px;
+                    justify-items: center;
+                    gap: 10px;
+                    padding: 22px 18px 18px;
+                    text-align: center;
                 }
                 .chat-profile-avatar {
                     display: grid;
                     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
                     place-items: center;
-                    width: 100%;
-                    aspect-ratio: 1;
+                    width: 78px;
+                    height: 78px;
+                    padding: 3px;
                     overflow: hidden;
-                    border: 2px solid var(--c-panel);
+                    border: 1px solid color-mix(in srgb, var(--c-text-title) 20%, var(--c-panel));
                     border-radius: 50%;
-                    background: var(--c-card);
-                    box-shadow: 0 2px 8px rgb(0 0 0 / 5%);
+                    background: var(--c-panel);
+                    color: var(--c-icon);
                 }
                 .chat-profile-avatar img {
                     width: 100%;
                     height: 100%;
+                    border-radius: inherit;
                     object-fit: cover;
-                }
-                .chat-profile-name-row {
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: baseline;
-                    justify-content: space-between;
-                    gap: 4px 10px;
                 }
                 .chat-profile-name {
                     margin: 0;
+                    line-height: 1.2;
                     overflow-wrap: anywhere;
                 }
                 .chat-profile-status {
                     display: inline-flex;
                     align-items: center;
                     gap: 5px;
+                    margin-top: 5px;
                     color: var(--c-text);
-                    white-space: nowrap;
                 }
                 .chat-profile-status::before {
                     content: "";
@@ -416,7 +418,8 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     display: grid;
                     grid-template-columns: repeat(3, minmax(0, 1fr));
                     gap: 8px;
-                    margin: 0;
+                    width: 100%;
+                    margin: 4px 0 0;
                     color: var(--c-text);
                 }
                 .chat-profile-stats > div {
@@ -433,95 +436,94 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 }
                 .chat-profile-wallet-card {
                     display: grid;
-                    gap: 8px;
-                    padding: 15px 18px;
-                    border: 1px solid var(--wallet-border, #ebe8e4);
+                    grid-template-columns: auto minmax(0, 1fr) auto auto;
+                    align-items: center;
+                    gap: 9px;
+                    width: 100%;
+                    min-height: 59px;
+                    padding: 10px 15px;
+                    border-top: 1px solid var(--wallet-border, #ebe8e4);
                     background: var(--wallet-page, #fbfaf9);
                     color: var(--c-text-title);
+                    text-align: left;
                 }
-                .chat-profile-wallet-card > div {
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: center;
-                    justify-content: space-between;
-                    gap: 4px 10px;
+                .chat-profile-wallet-title {
+                    display: grid;
+                    gap: 3px;
+                    min-width: 0;
                 }
-                .chat-profile-wallet-kicker {
-                    letter-spacing: .08em;
-                    text-transform: uppercase;
+                .chat-profile-wallet-label,
+                .chat-profile-wallet-count {
+                    color: var(--c-text);
                 }
                 .chat-profile-wallet-amount {
-                    font-size: calc(25px * var(--app-text-scale, 1));
                     line-height: 1.2;
                     font-variant-numeric: tabular-nums;
+                    overflow-wrap: anywhere;
+                }
+                .chat-profile-wallet-count {
+                    max-width: 7em;
+                    text-align: right;
                     overflow-wrap: anywhere;
                 }
             `}</style>
             <PageShell title="" onBack={onClose} className={`user-profile-page-root ${className || ""}`}>
                 <div className="relative z-[1] w-full max-w-2xl mx-auto flex flex-col pb-8">
 
-                    {/* User Info & Stats Block */}
-                    <div className="chat-profile-identity">
-                        {/* Avatar */}
-                        <div className="relative shrink-0">
-                            <button
-                                type="button"
-                                className="chat-profile-avatar active:scale-[0.97] transition-transform"
-                                onClick={() => profileAvatarInputRef.current?.click()}
-                                aria-label="更换用户资料头像"
-                                title="点击更换用户资料头像"
-                            >
-                                {displayedUserAvatar ? (
-                                    <img src={displayedUserAvatar} alt="" />
-                                ) : (
-                                    <User size={32} color="var(--c-icon)" aria-hidden="true" />
-                                )}
-                            </button>
-                            <input
-                                ref={profileAvatarInputRef}
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={event => {
-                                    const file = event.target.files?.[0];
-                                    event.target.value = "";
-                                    void handleProfileAvatarChange(file);
-                                }}
-                            />
-                        </div>
+                    <section className="chat-profile-overview mx-4 mb-4" aria-labelledby="chat-profile-name">
+                        <div className="chat-profile-identity">
+                            <div>
+                                <button
+                                    type="button"
+                                    className="chat-profile-avatar active:scale-[0.97] transition-transform"
+                                    onClick={() => profileAvatarInputRef.current?.click()}
+                                    aria-label="更换用户资料头像"
+                                >
+                                    {displayedUserAvatar ? (
+                                        <img src={displayedUserAvatar} alt="" />
+                                    ) : (
+                                        <User size={32} aria-hidden="true" />
+                                    )}
+                                </button>
+                                <input
+                                    ref={profileAvatarInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={event => {
+                                        const file = event.target.files?.[0];
+                                        event.target.value = "";
+                                        void handleProfileAvatarChange(file);
+                                    }}
+                                />
+                            </div>
 
-                        {/* Info & Stats */}
-                        <div className="flex min-w-0 flex-col gap-3">
-                            <div className="chat-profile-name-row">
-                                <h1 className="chat-profile-name ts-20 font-bold text-[var(--c-text-title)] leading-tight">{identity?.name || "未设置身份"}</h1>
-                                <span className="chat-profile-status ts-11">手机在线</span>
+                            <div>
+                                <h1 id="chat-profile-name" className="chat-profile-name ts-24 font-bold text-[var(--c-text-title)]">{identity?.name || "未设置身份"}</h1>
+                                <span className="chat-profile-status ts-12">手机在线</span>
                             </div>
 
                             <dl className="chat-profile-stats ts-12">
-                                <div><dt>Chatting</dt><dd className="ts-16 font-semibold">{userStats.chats}</dd></div>
-                                <div><dt>Moments</dt><dd className="ts-16 font-semibold">{userStats.moments}</dd></div>
-                                <div><dt>Visitors</dt><dd className="ts-16 font-semibold">{userStats.visitors}</dd></div>
+                                <div><dt>Chatting</dt><dd className="ts-18 font-semibold">{userStats.chats}</dd></div>
+                                <div><dt>Moments</dt><dd className="ts-18 font-semibold">{userStats.moments}</dd></div>
+                                <div><dt>Visitors</dt><dd className="ts-18 font-semibold">{userStats.visitors}</dd></div>
                             </dl>
                         </div>
-                    </div>
 
-
-
-                    <button
-                        type="button"
-                        className="chat-profile-wallet-card mx-4 mb-4 rounded-2xl text-left"
-                        onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowWalletPanel(true); }}
-                    >
-                        <div className="ts-11 text-[var(--c-text)]">
-                            <span className="chat-profile-wallet-kicker font-semibold">Real Balance</span>
-                            <span>{walletSummary.cardCount} 张银行卡</span>
-                        </div>
-                        <strong className="chat-profile-wallet-amount font-semibold">{walletSummary.totalLabel}</strong>
-                        <div className="ts-12 text-[var(--c-text)]">
-                            <span>余额管理 · 银行卡与流水</span>
+                        <button
+                            type="button"
+                            className="chat-profile-wallet-card"
+                            onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowWalletPanel(true); }}
+                        >
+                            <Wallet size={17} strokeWidth={1.65} aria-hidden="true" />
+                            <span className="chat-profile-wallet-title">
+                                <span className="chat-profile-wallet-label ts-12">钱包余额</span>
+                                <strong className="chat-profile-wallet-amount ts-18 font-semibold">{walletSummary.totalLabel}</strong>
+                            </span>
+                            <span className="chat-profile-wallet-count ts-12">{walletSummary.cardCount} 张银行卡</span>
                             <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
-                        </div>
-                    </button>
+                        </button>
+                    </section>
 
                     {/* Quick Features Row */}
                     <div className="mx-4 mb-4 bg-[var(--c-card)] rounded-2xl flex items-center justify-between p-4 px-6"
