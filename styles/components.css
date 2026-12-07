@@ -2976,8 +2976,9 @@
 }
 
 .data-import-selection-actions > .ui-btn {
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: 28px;
+  padding: 3px 12px;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
