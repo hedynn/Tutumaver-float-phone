@@ -100,7 +100,7 @@ type BgInlineStyle = { backgroundImage: string; backgroundSize: "cover"; backgro
 function buildBgStyle(image: string, dimPct: number, boost: number): BgInlineStyle {
     const a = Math.min(.96, .76 + Math.max(0, dimPct / 100) * .18 + boost);
     return {
-        backgroundImage: `linear-gradient(rgba(242, 246, 247, ${a}), rgba(242, 246, 247, ${a})), url("${image}")`,
+        backgroundImage: `linear-gradient(rgba(255, 255, 255, ${a}), rgba(255, 255, 255, ${a})), url("${image}")`,
         backgroundSize: "cover",
         backgroundPosition: "center",
     };

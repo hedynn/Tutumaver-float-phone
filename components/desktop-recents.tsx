@@ -4,40 +4,61 @@ import {X,PanelsTopLeft} from "lucide-react";
 export type RecentPreview={node:HTMLElement;transitionNode?:HTMLElement;width:number;height:number;scrolls:Array<{node:HTMLElement;top:number;left:number}>;frame?:{left:number;top:number;width:number;height:number}};
 export type RecentApp={id:string;preview?:RecentPreview;};
 const OMIT=new Set(["IFRAME","VIDEO","AUDIO","OBJECT","EMBED","SCRIPT","CANVAS","NOSCRIPT","TEMPLATE","LINK","STYLE"]);
+// Freeze the visual and layout properties needed by a thumbnail, without copying
+// live effects that sample pixels outside the app card.
+const SNAPSHOT_PROPS = `
+ display position top right bottom left width height min-width min-height max-width max-height
+ box-sizing margin padding overflow-x overflow-y visibility z-index direction
+ flex flex-flow align-items align-content align-self justify-items justify-content justify-self
+ grid-template-columns grid-template-rows grid-auto-flow grid-column grid-row gap order
+ background-color background-image background-size background-position background-repeat
+ border border-radius box-shadow color opacity outline
+ font-family font-size font-weight font-style line-height letter-spacing text-align
+ text-transform text-decoration text-overflow text-shadow white-space word-break overflow-wrap
+ object-fit object-position transform transform-origin vertical-align aspect-ratio
+ fill fill-opacity stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray
+ -webkit-line-clamp -webkit-box-orient
+`.trim().split(/\s+/);
+
+function snapshotStyle(style: CSSStyleDeclaration) {
+ return SNAPSHOT_PROPS.map(property => {
+  const value=style.getPropertyValue(property);
+  return value?`${property}:${value}!important;`:"";
+ }).join("");
+}
+
 /** A bounded, inert visual copy, never a second mounted application. */
-export function captureRecentPreview(shell:HTMLElement,desktop=false):RecentPreview|undefined{
- const workspace=desktop?shell:shell.querySelector<HTMLElement>(".phone-workspace");
+export function captureRecentPreview(shell:HTMLElement):RecentPreview|undefined{
+ const workspace=shell.querySelector<HTMLElement>(".phone-workspace");
  if(!workspace||!workspace.offsetWidth||!workspace.offsetHeight)return;
  const bounds=workspace.getBoundingClientRect();
  let count=0;const scrolls:RecentPreview["scrolls"]=[];
  function copy(source:Node):Node|null{
   if(source.nodeType===3)return source.cloneNode(false);
   if(!(source instanceof Element))return null;
-  if(++count>(desktop?1200:900))throw Error("preview limit");
+  if(++count>900)throw Error("preview limit");
   const st=getComputedStyle(source);
   if(st.display==="none"||st.visibility==="hidden")return null;
   if(source.matches("[role=dialog],.modal-overlay,[data-ui=multi-select],.chat-multi-select-check,.desktop-home-bar,.desktop-recents"))return null;
-  if(desktop&&source.parentElement===shell&&!source.matches(".phone-wallpaper,.phone-workspace,.dock"))return null;
-  const rect=source.getBoundingClientRect();
   if(OMIT.has(source.tagName)||source instanceof HTMLInputElement||source instanceof HTMLTextAreaElement){
    const placeholder=document.createElement("div");placeholder.style.cssText=`width:${(source as HTMLElement).offsetWidth||0}px;height:${(source as HTMLElement).offsetHeight||0}px;background:rgba(127,127,127,.12);border-radius:${st.borderRadius};flex:none`;return placeholder;
   }
   const clone=source.cloneNode(false) as HTMLElement;
   for(const attr of Array.from(clone.attributes))if(/^on/i.test(attr.name)||["id","autofocus","contenteditable","href","srcdoc","tabindex"].includes(attr.name))clone.removeAttribute(attr.name);
-  let css="";for(const prop of Array.from(st)){if(prop.startsWith("--"))continue;const v=st.getPropertyValue(prop);css+=prop+":"+v+"!important;";}
   clone.setAttribute("data-recent-frozen","");
-  clone.setAttribute("style",css+";animation:none!important;transition:none!important;pointer-events:none!important;");
+  clone.setAttribute("style",snapshotStyle(st)+"animation:none!important;transition:none!important;pointer-events:none!important;");
   if(source instanceof HTMLImageElement){clone.removeAttribute("srcset");clone.setAttribute("src",source.currentSrc||source.src);clone.setAttribute("loading","eager");clone.removeAttribute("sizes");}
   for(const pseudo of ["::before","::after"]){
    const ps=getComputedStyle(source,pseudo);
    if(!ps.content||["none","normal"].includes(ps.content)||!(clone instanceof HTMLElement))continue;
-   const span=document.createElement("span");let pcss="";for(const prop of Array.from(ps)){const v=ps.getPropertyValue(prop);if(!prop.startsWith("--"))pcss+=prop+":"+v+"!important;";}span.style.cssText=pcss;
+   const span=document.createElement("span");span.style.cssText=snapshotStyle(ps);
    if(/^["']/.test(ps.content))span.textContent=ps.content.slice(1,-1);
    if(pseudo==="::before")clone.prepend(span);else clone.append(span);
   }
+  const scrollsVertically=source instanceof HTMLElement&&["auto","scroll"].includes(st.overflowY)&&source.scrollHeight>source.clientHeight+20;
   for(const child of Array.from(source.childNodes)){
    // Retain layout placeholders for offscreen list rows instead of copying their content.
-   if(child instanceof HTMLElement&&source instanceof HTMLElement&&source.scrollHeight>source.clientHeight+20&&["auto","scroll"].includes(st.overflowY)){
+   if(child instanceof HTMLElement&&scrollsVertically){
     const r=child.getBoundingClientRect();
     if(r.bottom<bounds.top-100||r.top>bounds.bottom+100){const p=document.createElement("div");p.style.cssText=`height:${child.offsetHeight}px;flex:none`;clone.append(p);continue;}
    }
@@ -62,7 +83,7 @@ function Preview({preview}:{preview:RecentPreview}){
  },[preview]);
  return <div ref={ref} className="recent-preview" aria-hidden="true"/>;
 }
-export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onOpen,onRemove,onClear,onClose,renderIcon,label}:{apps:RecentApp[];background?:RecentPreview;backgroundStyle?:CSSProperties;openingAppId?:string;onOpen:(app:RecentApp)=>void;onRemove:(id:string)=>void;onClear:()=>void;onClose:()=>void;renderIcon:(id:string)=>ReactNode;label:(id:string)=>string}){
+export function DesktopRecents({apps,backgroundStyle,openingAppId,onOpen,onRemove,onClear,onClose,renderIcon,label}:{apps:RecentApp[];backgroundStyle?:CSSProperties;openingAppId?:string;onOpen:(app:RecentApp)=>void;onRemove:(id:string)=>void;onClear:()=>void;onClose:()=>void;renderIcon:(id:string)=>ReactNode;label:(id:string)=>string}){
  const gesture=useRef<{id:string;x:number;y:number;pointer:number;vertical:boolean|null}|null>(null);
  const [drag,setDrag]=useState<string|null>(null);
  const dragOffset=useRef(0),releaseOffset=useRef(0);
@@ -72,11 +93,34 @@ export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onO
 
  useLayoutEffect(()=>{
   const track=strip.current;
-  if(!track||!restoreApp.current)return;
-  const card=Array.from(track.querySelectorAll<HTMLElement>(".recent-slot"))
-   .find(slot=>slot.dataset.recentId===restoreApp.current);
+  if(!track)return;
+  const slots=Array.from(track.querySelectorAll<HTMLElement>(".recent-slot"));
+  const card=slots.find(slot=>slot.dataset.recentId===restoreApp.current);
   restoreApp.current=null;
   if(card)track.scrollLeft=card.offsetLeft+(card.offsetWidth-track.clientWidth)/2;
+
+  let centers:number[]=[];
+  let centered=-1;
+  const updateDepth=()=>{
+   const viewportCenter=track.scrollLeft+track.clientWidth/2;
+   const next=centers.reduce((best,center,index)=>
+    best<0||Math.abs(center-viewportCenter)<Math.abs(centers[best]-viewportCenter)?index:best,-1);
+   if(next===centered)return;
+   centered=next;
+   slots.forEach((slot,index)=>{
+    slot.style.zIndex=String(slots.length-Math.abs(index-centered));
+    slot.toggleAttribute("data-front",index===centered);
+   });
+  };
+  const measure=()=>{
+   centers=slots.map(slot=>slot.offsetLeft+slot.offsetWidth/2);
+   updateDepth();
+  };
+  measure();
+  track.addEventListener("scroll",updateDepth,{passive:true});
+  const observer=new ResizeObserver(measure);
+  observer.observe(track);
+  return()=>{track.removeEventListener("scroll",updateDepth);observer.disconnect();};
  },[appOrder]);
  const [flying,setFlying]=useState<string|null>(null);
  const [ghost,setGhost]=useState<{node:HTMLElement;left:number;top:number;width:number;height:number}|null>(null);
@@ -164,7 +208,7 @@ export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onO
   setDrag(id);
  }
  return <div ref={overlay} className="desktop-recents" aria-label="多任务后台" onClick={e=>{if(e.target===e.currentTarget)closeRecents();}}>
- <div className="recent-desktop-backdrop" aria-hidden="true"><div className="recent-desktop-wallpaper" style={backgroundStyle}/>{background&&<Preview preview={background}/>}</div>
+ <div className="recent-desktop-backdrop" aria-hidden="true"><div className="recent-desktop-wallpaper" style={backgroundStyle}/></div>
  <div ref={strip} className="recent-strip" onClick={e=>{if(e.target===e.currentTarget)closeRecents();}}>
  {apps.map(app=>(
   <div className="recent-slot" key={app.id} data-recent-id={app.id}>

@@ -375,135 +375,6 @@
     transition: transform 0.2s, box-shadow 0.2s;
 }
 
-/* Sparrow Silhouettes on Now Playing Bar */
-.music-birds {
-    position: absolute;
-    top: -14px;
-    right: 24px;
-    width: 60px;
-    height: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    pointer-events: none;
-    z-index: 5;
-}
-
-.music-bird {
-    width: auto;
-    height: 14px;
-    object-fit: contain;
-    opacity: 0.85;
-    filter: drop-shadow(0 2px 4px var(--c-music-overlay));
-}
-
-.bird-1 {
-    height: 13px;
-    transform: scaleX(-1);
-    animation: bird-hop-1 6s infinite alternate ease-in-out;
-}
-
-.bird-2 {
-    height: 11px;
-    margin-bottom: 2px;
-    animation: bird-hop-2 7s infinite alternate ease-in-out;
-}
-
-.bird-3 {
-    height: 14px;
-    animation: bird-hop-3 5.5s infinite alternate ease-in-out;
-}
-
-.bird-4 {
-    height: 12px;
-    transform: scaleX(-1);
-    animation: bird-hop-4 8s infinite alternate ease-in-out;
-}
-
-@keyframes bird-hop-1 {
-
-    0%,
-    20% {
-        transform: scaleX(-1) rotate(5deg) translateY(0);
-    }
-
-    22%,
-    24% {
-        transform: scaleX(-1) rotate(0deg) translateY(-6px);
-    }
-
-    26%,
-    80% {
-        transform: scaleX(-1) rotate(15deg) translateY(0);
-    }
-
-    82%,
-    84% {
-        transform: scaleX(-1) rotate(0deg) translateY(-4px);
-    }
-
-    86%,
-    100% {
-        transform: scaleX(-1) rotate(5deg) translateY(0);
-    }
-}
-
-@keyframes bird-hop-2 {
-
-    0%,
-    30% {
-        transform: rotate(0deg) translateY(0);
-    }
-
-    32%,
-    35% {
-        transform: rotate(-5deg) translateY(-4px);
-    }
-
-    37%,
-    70% {
-        transform: rotate(10deg) translateY(0);
-    }
-
-    72%,
-    75% {
-        transform: rotate(-2deg) translateY(-4px);
-    }
-
-    77%,
-    100% {
-        transform: rotate(0deg) translateY(0);
-    }
-}
-
-@keyframes bird-hop-3 {
-
-    0%,
-    40% {
-        transform: rotate(-10deg) translateY(0);
-    }
-
-    45%,
-    50% {
-        transform: rotate(-20deg) translateY(-8px);
-    }
-
-    55%,
-    90% {
-        transform: rotate(5deg) translateY(0);
-    }
-
-    92%,
-    94% {
-        transform: rotate(0deg) translateY(-4px);
-    }
-
-    96%,
-    100% {
-        transform: rotate(-10deg) translateY(0);
-    }
-}
-
 .music-now-bar:active {
     transform: scale(0.97);
     box-shadow: 0 8px 24px var(--c-music-accent-dim);
@@ -1328,7 +1199,6 @@
 
 /* Stagger delay utility for song list items */
 .music-song {
-    animation: music-fade-in 0.4s var(--ease-out) both;
 }
 
 
@@ -2496,44 +2366,9 @@
     filter: drop-shadow(0 0 6px rgba(255, 84, 104, 0.5));
 }
 
-/* Content clears the bottom bar + capsule player.
-   iOS WebKit 不把滚动容器自身的 padding-bottom 计入可滚动区域（记忆库
-   memory-detail-scroll 修过同款问题），改用容器末尾 ::after 占位块 */
-.music-discovery::after,
-.music-list::after {
-    content: "";
-    flex: 0 0 96px;
-}
-
-.music-playlist-detail::after {
-    content: "";
-    display: block;
-    height: 96px;
-}
-
-/* 正在播放胶囊条在场时（root 挂 data-nowbar），让位加到底栏+胶囊条全量 */
-.music-app[data-nowbar] .music-discovery::after,
-.music-app[data-nowbar] .music-list::after {
-    flex-basis: 175px;
-}
-
-.music-app[data-nowbar] .music-playlist-detail::after {
-    height: 175px;
-}
-
-/* 嵌套复用的列表（歌单详情内层、我的页分区内）不占位 */
-.music-playlist-detail .music-list::after,
-.music-list-compact::after {
-    content: none;
-}
-
-.music-playlists {
-    padding-bottom: 210px;
-}
-
-.music-now-bar {
-    bottom: 92px;
-}
+.music-discovery::after, .music-list::after { content: ""; }
+.music-playlist-detail::after { content: ""; display: block; }
+.music-playlist-detail .music-list::after, .music-list-compact::after { content: none; }
 
 /* ── Home: greeting + search pill ── */
 .music-greet {
@@ -2577,90 +2412,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-/* ── Home: daily recommendation hero card ── */
-.music-daily-card {
-    position: relative;
-    height: 128px;
-    border-radius: 18px;
-    overflow: hidden;
-    cursor: pointer;
-    background: linear-gradient(120deg, #2a3468, #4a3a7d 55%, #7a3d5e);
-    flex-shrink: 0;
-}
-
-.music-daily-bg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: blur(18px) saturate(130%);
-    transform: scale(1.3);
-}
-
-.music-daily-mask {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(8, 9, 14, 0.15), rgba(8, 9, 14, 0.68));
-}
-
-.music-daily-inner {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-.music-daily-date {
-    font-size: calc(9.9px*var(--app-text-scale,1));
-    letter-spacing: 0.12em;
-    color: rgba(255, 255, 255, 0.85);
-    font-weight: 600;
-}
-
-.music-daily-title {
-    font-size: calc(16.2px*var(--app-text-scale,1));
-    font-weight: 700;
-    color: #fff;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
-}
-
-.music-daily-sub {
-    font-size: calc(10.8px*var(--app-text-scale,1));
-    color: rgba(255, 255, 255, 0.75);
-    margin-top: 2px;
-    max-width: 250px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.music-daily-play {
-    position: absolute;
-    right: 14px;
-    bottom: 12px;
-    z-index: 3;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    border: none;
-    background: rgba(255, 255, 255, 0.92);
-    color: #1b1d2c;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
-    transition: transform 0.15s;
-}
-
-.music-daily-play:active {
-    transform: scale(0.9);
 }
 
 /* ── Home: playlist rail ── */
@@ -4216,7 +3967,6 @@
    ═══════════════════════════════════════════════════════ */
 
 .music-tabbar {
-    height: calc(74px + env(safe-area-inset-bottom, 0px));
     padding: 10px 8px 0;
     align-items: flex-start;
     box-sizing: border-box;
@@ -4257,22 +4007,6 @@
     height: 40px;
     border: 2px solid rgba(255, 255, 255, 0.1);
     box-shadow: none;
-}
-
-.music-birds {
-    top: -13px;
-    right: 20px;
-}
-
-/* Content clearance for the docked stack (tabbar 74 + bar 56 + breathing room)
-   滚动容器（list/discovery/playlist-detail）的让位由 ::after 占位块承担，
-   这里再叠 padding 会双份留白 */
-.music-playlists {
-    padding-bottom: 96px;
-}
-
-.music-app[data-nowbar] .music-playlists {
-    padding-bottom: 175px;
 }
 
 /* Floating action buttons sit above the docked bottom stack */
@@ -5062,8 +4796,6 @@
 
 .music-source-tabs{flex-wrap:nowrap;gap:5px;overflow-x:auto}.music-source-tabs button{padding:7px 8px;flex:none}
 
-/* QQ shares the current Music layout; only its source action uses green. */
-.music-settings-btn-primary[data-source=qq],.music-settings-btn-primary[data-source=qq]:active:not(:disabled){background:#169b62;border-color:#169b62;box-shadow:none}
 .music-source-notice{position:absolute;z-index:125;top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:80%;box-sizing:border-box;padding:12px 18px;border-radius:12px;background:var(--c-music-surface-solid,#29292d);color:var(--c-music-text,#fff);box-shadow:0 4px 24px #0003;font-size:calc(12px * var(--app-text-scale,1));line-height:1.6;text-align:center;overflow-wrap:anywhere;pointer-events:none}.music-qq-status{text-align:center;line-height:1.6}.music-qq-duration{flex:none;margin-left:12px;color:var(--c-music-text-secondary);font-size:calc(10.8px * var(--app-text-scale,1));white-space:nowrap}.music-qq-section{display:flex;align-items:center;gap:10px;padding:14px 20px;font-size:calc(13px * var(--app-text-scale,1))}.music-qq-section small{margin-left:auto;color:var(--c-music-text-secondary);font-size:.8em}.music-qq-mine .music-mine-cover-card{display:grid;place-items:center}.music-qq-mine .music-mine-cover-card>svg{opacity:.45}.music-qq-mine .music-mine-pl-cover{display:grid;place-items:center}.music-qq-mine .music-qq-back{display:inline-flex;align-items:center;gap:8px;width:auto;min-height:36px;padding:6px 0;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;color:inherit;margin:0 0 14px}.music-qq-mine .music-pl-hero-cover{display:grid;place-items:center}.music-qq-mine .music-list{padding-top:0}
 
 /* LAB: flat settings buttons and direct avatar editing. */

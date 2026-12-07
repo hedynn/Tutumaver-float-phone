@@ -1,0 +1,27 @@
+/* Existing bottom navigation bars share the inspection Phone bar's height.
+   Floating bars already sit above the safe area, so only docked bars include it. */
+.phone-shell :is(
+  .cp-phone-tabbar, .chat-tab-bar, .music-tabbar, .city-bottom, .nn-nav,
+  .nf-bottom, .photos-tabbar, .app-market-tabbar, .cp-kakao-tabbar,
+  .cp-photo-library-nav, .cp-xhs-tabbar, .cp-reading-tabbar, .cp-music-tabbar,
+  .cp-weibo-tabbar, .cp-email-bottom-nav, .cp-douban-bottom-nav,
+  .cp-telegram-bottom-nav, .cp-youtube-bottom-nav, .cp-x-bottom-nav,
+  .cp-reddit-bottom-nav, .cp-notes-detail-bottom, [data-phone-nav="docked"]
+) {
+  box-sizing: border-box !important;
+  height: var(--phone-tab-bar-height) !important;
+  min-height: var(--phone-tab-bar-height) !important;
+  max-height: var(--phone-tab-bar-height) !important;
+  flex-shrink: 0 !important;
+  align-items: center !important;
+  padding-block: 0 env(safe-area-inset-bottom, 0px) !important;
+}
+.phone-shell :is([data-phone-nav="floating"], .game-bottom-tabs, .note-wall-tabbar) {
+  box-sizing: border-box !important;
+  height: var(--phone-tab-bar-content-height) !important;
+  min-height: var(--phone-tab-bar-content-height) !important;
+  max-height: var(--phone-tab-bar-content-height) !important;
+  flex-shrink: 0 !important;
+  align-items: center !important;
+  padding-block: 0 !important;
+}

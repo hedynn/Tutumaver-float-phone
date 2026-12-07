@@ -737,7 +737,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     </PullRefresh>
 
     {tab === "home" && <button className={styles.fab} onClick={() => { setComposeCommunityId(null); openComposer(); }} aria-label="发帖">＋</button>}
-    <nav className={styles.nav}>
+    <nav data-phone-nav="docked" className={styles.nav}>
       {([["home", Home, "主页"], ["explore", Search, "搜索"], ["notices", Bell, "通知"], ["messages", MessageCircle, "私信"]] as const).map(([key, Icon, label]) => <button key={key} className={tab === key ? styles.navActive : ""} onClick={() => { setTab(key); setThreadId(null); setProfileId(null); setConversationId(null); }} aria-label={label}><Icon size={23} fill={tab === key && key !== "explore" ? "currentColor" : "none"} />{key === "notices" && visibleNotices.some(n => !n.read) && <span className={styles.navDot} />}</button>)}
     </nav>
 

@@ -2626,7 +2626,7 @@ ${error instanceof Error ? error.message : "请重试"}`);
       {renderTopbar()}
       <main className={`${styles.main} ${immersiveRoute ? styles.mainImmersive : ""}`}>{renderContent()}</main>
 
-      {route.type === "root" ? <nav className={styles.dock} aria-label="Weverse 导航">
+      {route.type === "root" ? <nav data-phone-nav="floating" className={styles.dock} aria-label="Weverse 导航">
         <button type="button" className={tab === "feed" ? styles.activeDock : ""} onClick={() => goRoot("feed")}>
           <span className={styles.dockSelection}><span className={styles.dockWeverseIcon}><img className={styles.dockWeverseOutline} src="/weverse-home-outline.png" alt="" /><span className={styles.dockWeverseSelected}><img src="/weverse-home-glyph-white.png" alt="" /></span></span></span><small>主页</small>
         </button>
