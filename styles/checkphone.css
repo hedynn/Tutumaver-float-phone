@@ -919,11 +919,6 @@
   outline: none;
 }
 
-.cp-prompt-modal textarea:focus {
-  border-color: rgba(0, 82, 204, 0.35);
-  box-shadow: 0 0 0 3px rgba(0, 82, 204, 0.1);
-}
-
 .cp-prompt-modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -19646,12 +19641,7 @@
   accent-color: #a6a6a6;
   border-color: #3a3a3c !important;
 }
-.cp-access-overlay input[type="password"]:focus,
-.cp-access-overlay input[type="password"]:focus-visible {
-  outline: none !important;
-  box-shadow: none !important;
-  border-color: #5a5a5e !important;
-}
+
 
 /* Phone search: use the full available row width. */
 .cp-phone-module .cp-phone-scroll > .cp-app-searchbar {
@@ -20451,15 +20441,6 @@
   outline: none !important;
   box-shadow: none !important;
 }
-.cp-chat-module .cp-kakao-search input::selection {
-  background: transparent;
-  color: inherit;
-}
-.cp-phone-module .cp-app-searchbar-input::selection,
-.cp-messages-module .cp-app-searchbar-input::selection {
-  background: #dedee2;
-  color: #202024;
-}
 .cp-chat-module :is(.cp-kakao-avatar,.cp-kakao-bubble-avatar,.cp-kakao-contact-avatar,.cp-kakao-moment-avatar) {
   overflow: hidden;
 }
@@ -20969,4 +20950,52 @@
   height: 100%;
   border-radius: inherit;
   object-fit: cover;
+}
+
+/* Text fields in Check Phone keep their resting appearance while editing. */
+:is(.cp-fullscreen-simulator, .cp-access-overlay) :is(
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  textarea,
+  select,
+  [contenteditable="true"]
+) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(.cp-fullscreen-simulator, .cp-access-overlay) :is(
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  textarea,
+  select,
+  [contenteditable="true"]
+):is(:focus, :focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+}
+
+.cp-fullscreen-simulator :is(.ui-input, .ui-textarea):focus {
+  border-color: var(--c-input-border);
+}
+
+:is(.cp-fullscreen-simulator, .cp-access-overlay) :is(input, textarea, [contenteditable="true"])::selection {
+  background: transparent;
+  color: inherit;
+}
+
+.cp-chat-module .cp-kakao-thread-scroll {
+  overflow-anchor: none;
+}
+
+.cp-thread-load-older {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: #666;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  margin-bottom: 12px;
 }

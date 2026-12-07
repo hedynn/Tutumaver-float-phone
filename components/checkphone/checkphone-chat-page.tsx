@@ -3,11 +3,13 @@ import {hasPlayChats} from "@/lib/checkphone-play";
 import {PhonePlayComposer} from "./checkphone-play-composer";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
 import { projectCheckPhoneChat } from "@/lib/checkphone-engine";
+import { CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT } from "@/lib/chat-storage";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import {
   ChevronLeft,
+  ChevronUp,
   Heart,
   MessageCircle,
   RefreshCw,
@@ -584,8 +586,25 @@ export function CheckPhoneChatPage({
 }: CheckPhoneChatPageProps) {
   const [snapshot, setSnapshot] =
     useState<CheckPhoneSnapshot<CheckPhoneChatPayload> | null>(null);
-  const [, updateCommunications] = useState(0);
-  useEffect(() => { const changed = () => updateCommunications(v => v + 1); const events = [COMMUNICATIONS_UPDATED_EVENT,"chat-message-pushed","chat-messages-deleted","chat-messages-updated"]; events.forEach(e => window.addEventListener(e,changed)); return () => events.forEach(e => window.removeEventListener(e,changed)); }, []);
+  const [dataRevision, setDataRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setDataRevision(value => value + 1);
+    const events = [
+      COMMUNICATIONS_UPDATED_EVENT,
+      "chat-message-pushed",
+      "chat-messages-deleted",
+      "chat-messages-updated",
+      "chat-sessions-updated",
+      "phone-reconcile-updated",
+      "moments-updated",
+      "characters-updated",
+      "character-worlds-updated",
+      "user-identities-updated",
+      "settings-bindings-updated",
+    ];
+    events.forEach(event => window.addEventListener(event, refresh));
+    return () => events.forEach(event => window.removeEventListener(event, refresh));
+  }, []);
   const [selectedTab, setSelectedTab] = useState<ChatTabId>("conversations");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedConversationId, setSelectedConversationId] = useState<
@@ -673,7 +692,20 @@ export function CheckPhoneChatPage({
     setConfirmClearOpen(false);
   }
 
-  const payload = snapshot?.payload ? projectCheckPhoneChat(character.id, snapshot.payload) : hasPlayChats(character.id) ? projectCheckPhoneChat(character.id,{headerTitle:"聊天",headerSubtitle:"",conversations:[],groups:[],momentsFeed:[],contacts:[]}) : null;
+  const includeMoments = selectedTab === "moments";
+  const payload = useMemo(() => {
+    if (!loaded) return null;
+    const cached = snapshot?.payload;
+    if (!cached && !hasPlayChats(character.id)) return null;
+    return projectCheckPhoneChat(character.id, cached ?? {
+      headerTitle: "聊天",
+      headerSubtitle: "",
+      conversations: [],
+      groups: [],
+      momentsFeed: [],
+      contacts: [],
+    }, includeMoments);
+  }, [character.id, dataRevision, includeMoments, loaded, snapshot?.payload]);
   const { findAvatar, phoneOwnerAvatar, userAvatar, checkPhoneUserDisplayName } = useCheckPhoneAvatars(character);
   const avatarByName = (name: string) => findAvatar(name);
   const avatarForIdentity = (id: string | undefined, label: string) => findAvatar(label, id);
@@ -712,6 +744,30 @@ export function CheckPhoneChatPage({
   const activeConversationDisplayName = getConversationDisplayName(activeConversation);
 
   const directThreadScroll = useRef<HTMLDivElement>(null);
+  const olderMessageScroll = useRef<{ top: number; height: number } | null>(null);
+  const [visibleMessageCount, setVisibleMessageCount] = useState(CHAT_INITIAL_VISIBLE_MESSAGE_COUNT);
+  const isUserThread = !!activeConversation && isRealDirectConversation(activeConversation);
+  const visibleMessages = useMemo(() => {
+    const messages = activeConversation?.messages ?? [];
+    return isUserThread ? messages.slice(-visibleMessageCount) : messages;
+  }, [activeConversation, isUserThread, visibleMessageCount]);
+  const hasOlderMessages = isUserThread && (activeConversation?.messages.length ?? 0) > visibleMessageCount;
+
+  function loadOlderMessages() {
+    const scroller = directThreadScroll.current;
+    if (!scroller || !hasOlderMessages || olderMessageScroll.current) return;
+    olderMessageScroll.current = { top: scroller.scrollTop, height: scroller.scrollHeight };
+    setVisibleMessageCount(count => count + CHAT_LOAD_MORE_MESSAGE_COUNT);
+  }
+
+  useLayoutEffect(() => {
+    const anchor = olderMessageScroll.current;
+    const scroller = directThreadScroll.current;
+    if (!anchor || !scroller) return;
+    scroller.scrollTop = anchor.top + scroller.scrollHeight - anchor.height;
+    olderMessageScroll.current = null;
+  }, [visibleMessageCount]);
+
   useLayoutEffect(() => {
     const scroller = directThreadScroll.current;
     const content = scroller?.firstElementChild;
@@ -857,7 +913,11 @@ export function CheckPhoneChatPage({
                       key={item.id}
                       type="button"
                       className="cp-kakao-conversation-card"
-                      onClick={() => setSelectedConversationId(item.id)}
+                      onClick={() => {
+                        olderMessageScroll.current = null;
+                        setVisibleMessageCount(CHAT_INITIAL_VISIBLE_MESSAGE_COUNT);
+                        setSelectedConversationId(item.id);
+                      }}
                         style={{
                           background: item.pinned ? "rgba(246, 244, 255, 0.92)" : "rgba(255, 255, 255, 0.86)",
                           borderRadius: "24px",
@@ -1354,7 +1414,13 @@ export function CheckPhoneChatPage({
                   gap: 0,
                 }}
               >
-                {activeConversation.messages.map((message, index, messages) => {
+                {hasOlderMessages && (
+                  <button type="button" className="cp-thread-load-older" onClick={loadOlderMessages}>
+                    <span>查看更多消息</span>
+                    <ChevronUp size={16} aria-hidden="true" />
+                  </button>
+                )}
+                {visibleMessages.map((message, index, messages) => {
                   if (isCheckPhoneNotice(message)) return <CheckPhoneNotice key={message.id} message={message} />;
                   const avatar = avatarForMessage(message, activeConversationDisplayName, isRealDirectConversation(activeConversation));
                   const stickerOnly = isCheckPhoneStickerOnly(message.text);

@@ -1095,13 +1095,13 @@ function extractRealMoments(characterId: string, userName: string): CheckPhoneCh
   });
 }
 
-function buildRealCheckPhoneChatPayload(characterId: string): CheckPhoneChatPayload {
+function buildRealCheckPhoneChatPayload(characterId: string, includeMoments = true): CheckPhoneChatPayload {
   const sessions = loadChatSessions();
   const userName = resolveUserIdentity(characterId, "checkphone")?.name ?? "用户";
   const directSession = sessions.find((session) => !session.isGroup && session.contactId === characterId);
   const conversations = extractDirectConversation(directSession, characterId, userName);
   const groups = extractRealGroups(sessions, characterId, userName);
-  const momentsFeed = extractRealMoments(characterId, userName);
+  const momentsFeed = includeMoments ? extractRealMoments(characterId, userName) : [];
   return {
     headerTitle: "聊天",
     headerSubtitle: "真实互动与补充内容",
@@ -8420,8 +8420,10 @@ export async function generateCheckPhoneAppBatch(
   }
 }
 
-export function projectCheckPhoneChat(characterId: string, cached: CheckPhoneChatPayload): CheckPhoneChatPayload {
-  return projectReconciliations(characterId, projectPlayChats(characterId, mergeChatPayload(buildRealCheckPhoneChatPayload(characterId), cached, characterId)));
+export function projectCheckPhoneChat(characterId: string, cached: CheckPhoneChatPayload, includeMoments = true): CheckPhoneChatPayload {
+  const realPayload = buildRealCheckPhoneChatPayload(characterId, includeMoments);
+  const supplemental = includeMoments ? cached : { ...cached, momentsFeed: [] };
+  return projectReconciliations(characterId, projectPlayChats(characterId, mergeChatPayload(realPayload, supplemental, characterId)));
 }
 
 /** Interactive phone replies read the recipient character's full prompt context. */
