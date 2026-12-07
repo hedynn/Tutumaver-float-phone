@@ -109,7 +109,7 @@ export function StickerManager({ onBack }: { onBack: () => void }) {
                                 type="button"
                                 aria-label={`删除表情包组 ${pack.name}`}
                                 onClick={() => setDeletingPackId(pack.id)}
-                                className="absolute top-2 right-2 w-7 h-7 bg-white/60 dark:bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center text-[var(--c-danger)] opacity-100 transition-opacity z-10 shadow-sm"
+                                className="absolute top-2 right-2 w-7 h-7 bg-transparent rounded-full flex items-center justify-center text-[var(--c-danger)] z-10"
                             ><Trash2 size={14} /></button>
                         </div>
                         );
@@ -307,7 +307,7 @@ const StickerCard = memo(function StickerCard({
                     type="button"
                     aria-label={`删除表情 ${sticker.name}`}
                     onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(true); }}
-                    className="absolute top-1.5 right-1.5 w-6 h-6 bg-white/60 dark:bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center text-[var(--c-danger)] opacity-100 transition-opacity z-10 shadow-sm"
+                    className="absolute top-1.5 right-1.5 w-6 h-6 bg-transparent rounded-full flex items-center justify-center text-[var(--c-danger)] z-10"
                 ><Trash2 size={12} /></button>
             </div>
             <div className="w-full px-1">

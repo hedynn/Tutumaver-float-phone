@@ -619,6 +619,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     color: var(--c-text);
                     opacity: .7;
                 }
+                .chat-profile-shortcuts button > svg,
                 .chat-profile-settings-row > svg {
                     color: var(--c-icon);
                     opacity: .7;
