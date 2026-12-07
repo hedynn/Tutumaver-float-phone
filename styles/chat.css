@@ -5,6 +5,7 @@
 .chat-app {
   background: transparent;
   --kkt-avatar-radius: 26%;
+  --kkt-list-background: #f7f7f7;
   --ctx-menu-bg: #2c2c2c;
   --page-header-content-height: 54px;
   --chat-tabbar-content-height: var(--phone-tab-bar-content-height);
@@ -7770,11 +7771,11 @@
 
 .chat-app .kkt-list-page,
 .chat-app .kkt-list-page > .page-body {
-  background: #f7f7f7;
+  background: var(--kkt-list-background);
   color: #343b43;
 }
 .chat-app .kkt-list-page > .page-header {
-  background: #f7f7f7;
+  background: var(--kkt-list-background);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
