@@ -77,14 +77,6 @@
     display: flex;
     flex-direction: column;
     background-color: var(--c-music-bg);
-    /* Very soft light green/white base */
-    background-image:
-        url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.06'/%3E%3C/svg%3E"),
-        radial-gradient(circle at 10% 10%, var(--c-music-bg-mint) 0%, transparent 60%),
-        radial-gradient(circle at 90% 10%, var(--c-music-bg-cream) 0%, transparent 60%),
-        radial-gradient(circle at 85% 85%, var(--c-music-bg-lime) 0%, transparent 65%),
-        radial-gradient(circle at 10% 90%, var(--c-music-bg-mint-dim) 0%, transparent 60%),
-        radial-gradient(circle at 50% 50%, var(--c-music-bg-center) 0%, transparent 70%);
     color: var(--c-music-text);
     overflow: hidden;
 }
@@ -357,27 +349,11 @@
 
 .music-now-bar {
     position: absolute;
-    bottom: 32px;
-    left: 20px;
-    right: 20px;
-    height: 64px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 0 16px;
-    background: var(--c-music-surface);
-    backdrop-filter: blur(28px) saturate(150%);
-    -webkit-backdrop-filter: blur(28px) saturate(150%);
-    border: 1px solid var(--c-music-surface-solid);
-    box-shadow: 0 12px 32px var(--c-music-accent-dim);
-    border-radius: 32px;
+    gap: 11px;
+    padding: 0 14px;
     cursor: pointer;
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.music-now-bar:active {
-    transform: scale(0.97);
-    box-shadow: 0 8px 24px var(--c-music-accent-dim);
 }
 
 .music-now-bar-cover {
@@ -3918,21 +3894,6 @@
     gap: 10px;
 }
 
-/* Three action buttons fill the row edge-to-edge */
-.music-playlist-detail .music-playlist-detail-header .music-playlist-play-all {
-    flex: 1.35;
-    justify-content: center;
-    height: 42px;
-    padding: 0 10px;
-}
-
-.music-playlist-detail .music-playlist-detail-header .music-pl-chip {
-    flex: 1;
-    justify-content: center;
-    height: 42px;
-    padding: 0 10px;
-}
-
 /* Nested track list: drop the double gutter so row bg aligns with the hero */
 .music-playlist-detail .music-list {
     flex: none;
@@ -3978,28 +3939,6 @@
 
 .music-tabbar-item {
     padding: 0;
-}
-
-/* Mini player: full-width bar docked flush on top of the tab bar */
-.music-now-bar {
-    left: 0;
-    right: 0;
-    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-    height: 56px;
-    border-radius: 0;
-    background: rgba(20, 23, 36, 0.82);
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
-    border: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: none;
-    padding: 0 14px;
-    gap: 11px;
-}
-
-.music-now-bar:active {
-    transform: none;
-    box-shadow: none;
 }
 
 .music-now-bar-cover {
@@ -4134,13 +4073,6 @@
     border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-.music-now-bar {
-    background: rgba(12, 13, 18, 0.4);
-    backdrop-filter: blur(28px) saturate(160%);
-    -webkit-backdrop-filter: blur(28px) saturate(160%);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-
 /* 评论输入栏与悬浮按钮同样自适应 */
 .mcmt-input-bar {
     background: rgba(12, 13, 18, 0.5);
@@ -4264,44 +4196,6 @@
     border-bottom-color: rgba(0, 0, 0, 0.25);
 }
 
-/* 播放条与Tab栏之间不再有分割线，视觉上为同一整块玻璃 */
-.music-now-bar + .music-tabbar {
-    border-top: none;
-}
-
-/* ═══════════════════════════════════════════════════════
-   底部区域合并为单块玻璃：一个容器做一次模糊，彻底消除接缝
-   ═══════════════════════════════════════════════════════ */
-
-.music-bottom-dock {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
-    background: rgba(12, 13, 18, 0.4);
-    backdrop-filter: blur(28px) saturate(160%);
-    -webkit-backdrop-filter: blur(28px) saturate(160%);
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.music-bottom-dock .music-now-bar {
-    position: static;
-    background: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    border: none;
-    box-shadow: none;
-}
-
-.music-bottom-dock .music-tabbar {
-    position: static;
-    background: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    border: none;
-}
-
 /* 播放页背景模式选择胶囊 */
 .music-bg-modes {
     display: flex;
@@ -4363,10 +4257,6 @@
 
 .mcmt-page {
     background-image: radial-gradient(360px 240px at 80% -10%, rgba(160, 162, 172, 0.09), transparent 70%);
-}
-
-.music-bottom-dock {
-    background: rgba(14, 14, 16, 0.4);
 }
 
 /* 去掉页面背景的胶片噪点纹理，保留纯净渐变（播放页不受影响） */

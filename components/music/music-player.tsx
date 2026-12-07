@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {useAppBack} from "@/lib/back-navigation";
 import {openMusicEnabled} from "@/lib/openmusic-service";
 import {alignMusicLyrics} from "@/lib/music-lyrics";
-import {MusicSourceBadge} from "./music-sources";
+import {MusicSourceBadge,MusicToast} from "./music-sources";
 import { useMusicPlayer, type PlayMode } from "@/lib/music-context";
 import { scrollElementWithinContainer } from "@/lib/dom-scroll";
 import { kvGet, kvSet } from "@/lib/kv-db";
@@ -354,18 +354,7 @@ export default function MusicPlayer() {
 
     return (
         <div className={`music-player mp-lumen${listening ? " mp-is-together" : ""}`} style={ambientVars}>
-            {musicToast && (
-                <div className="music-toast-overlay">
-                    <div className="music-toast-chip">
-                        {musicToast === "加载音乐中..." ? (
-                            <span className="ui-loading-toast-content">
-                                <span className="ui-loading-spinner" />
-                                <span>{musicToast}</span>
-                            </span>
-                        ) : musicToast}
-                    </div>
-                </div>
-            )}
+            <MusicToast message={musicToast} />
 
             {/* Ambient flowing background tinted by cover colors (hidden on custom bg) */}
             <div className="mp-ambient" aria-hidden="true">

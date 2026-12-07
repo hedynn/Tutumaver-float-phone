@@ -4,7 +4,7 @@ import {getMusicControlBridge} from "@/lib/music-control-bridge";
 
 import {loadOpenMusicConfig,saveOpenMusicConfig,openMusicEnabled,openMusicProfile,openMusicRequest,openMusicLibrary} from "@/lib/openmusic-service";
 import {loadQQMusicConfig,MUSIC_SOURCE_UPDATED,qqTracks,qqPlaylistSongs,searchQQMusic} from "@/lib/qq-music-service";
-import {PhoneMusicCollection,MusicTrackRows,MusicSourceDialog,MusicSourceSwitch,MusicSourceBadge,MusicSearchIcon,MusicSearchEmpty,QQMusicSearch,QQMusicSettings,QQMusicMine,useMusicSource,MusicDisplaySettings,useMusicDisplayProfile} from "./music-sources";
+import {MusicToast,PhoneMusicCollection,MusicTrackRows,MusicSourceDialog,MusicSourceSwitch,MusicSourceBadge,MusicSearchIcon,MusicSearchEmpty,QQMusicSearch,QQMusicSettings,QQMusicMine,useMusicSource,MusicDisplaySettings,useMusicDisplayProfile} from "./music-sources";
 import {RefreshCw,ListMusic} from "lucide-react";
 import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
 import {
@@ -281,18 +281,7 @@ export default function MusicApp({ onClose }: Props) {
     return (
         <div className="music-app" data-music-detail={!showNavigation || undefined} style={appBgStyle(bgCfg)} {...(player.currentTrack ? { "data-nowbar": "" } : {})}>
             {customCss && <SessionCustomCSS css={customCss} scope=".music-app" />}
-            {musicToast && (
-                <div className="music-toast-overlay">
-                    <div className="music-toast-chip">
-                        {musicToast === "加载音乐中..." ? (
-                            <span className="ui-loading-toast-content">
-                                <span className="ui-loading-spinner" />
-                                <span>{musicToast}</span>
-                            </span>
-                        ) : musicToast}
-                    </div>
-                </div>
-            )}
+            <MusicToast message={musicToast} />
 
             {/* Header */}
             <div className="music-header">
@@ -401,7 +390,7 @@ export default function MusicApp({ onClose }: Props) {
                         className="music-fab-add"
                         onClick={() => setShowCssEditor(true)}
                         title="自定义样式"
-                        style={{ bottom: player.currentTrack ? "calc(202px + env(safe-area-inset-bottom, 0px))" : "calc(146px + env(safe-area-inset-bottom, 0px))" }}
+                        data-customize
                     >
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z" />
@@ -412,7 +401,6 @@ export default function MusicApp({ onClose }: Props) {
                         className="music-fab-add"
                         onClick={() => fileInputRef.current?.click()}
                         title="添加本地音乐"
-                        style={{ bottom: player.currentTrack ? "calc(146px + env(safe-area-inset-bottom, 0px))" : "calc(90px + env(safe-area-inset-bottom, 0px))" }}
                     >
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                             <line x1="12" y1="5" x2="12" y2="19" />
@@ -422,7 +410,6 @@ export default function MusicApp({ onClose }: Props) {
                 </>
             )}
 
-            {(showNavigation || player.currentTrack) && <div className="music-bottom-dock">
             {player.currentTrack && (
                 <div className="music-now-bar" onClick={player.openFullPlayer}>
                     <div className="music-now-bar-cover" {...(player.isPlaying ? { "data-playing": "" } : {})}>
@@ -482,7 +469,6 @@ export default function MusicApp({ onClose }: Props) {
                     <span>本地</span>
                 </button>
             </nav>}
-            </div>}
 
             {/* Settings Modal */}
             {showSettings && (

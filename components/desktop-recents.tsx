@@ -1,7 +1,7 @@
 "use client";
-import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from "react";
+import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type ReactNode} from "react";
 import {X,PanelsTopLeft} from "lucide-react";
-export type RecentPreview={node:HTMLElement;transitionNode?:HTMLElement;width:number;height:number;scrolls:Array<{node:HTMLElement;top:number;left:number}>;frame?:{left:number;top:number;width:number;height:number}};
+export type RecentPreview={node:HTMLElement;width:number;scrolls:Array<{node:HTMLElement;top:number;left:number}>};
 export type RecentApp={id:string;preview?:RecentPreview;};
 const OMIT=new Set(["IFRAME","VIDEO","AUDIO","OBJECT","EMBED","SCRIPT","CANVAS","NOSCRIPT","TEMPLATE","LINK","STYLE"]);
 // Freeze the visual and layout properties needed by a thumbnail, without copying
@@ -67,7 +67,7 @@ export function captureRecentPreview(shell:HTMLElement):RecentPreview|undefined{
   if(source instanceof HTMLElement&&(source.scrollTop||source.scrollLeft))scrolls.push({node:clone,top:source.scrollTop,left:source.scrollLeft});
   return clone;
  }
- try{const node=copy(workspace) as HTMLElement;if(!node)return;for(const [prop,value] of Object.entries({margin:"0",position:"relative",width:workspace.offsetWidth+"px",height:workspace.offsetHeight+"px",overflow:"hidden",transform:"none",flex:"none"}))node.style.setProperty(prop,value,"important");const screen=shell.getBoundingClientRect();return{node,width:workspace.offsetWidth,height:workspace.offsetHeight,scrolls,frame:{left:(bounds.left-screen.left)/screen.width,top:(bounds.top-screen.top)/screen.height,width:bounds.width/screen.width,height:bounds.height/screen.height}};}catch{return undefined;}
+ try{const node=copy(workspace) as HTMLElement;if(!node)return;for(const [prop,value] of Object.entries({margin:"0",position:"relative",width:workspace.offsetWidth+"px",height:workspace.offsetHeight+"px",overflow:"hidden",transform:"none",flex:"none"}))node.style.setProperty(prop,value,"important");return{node,width:workspace.offsetWidth,scrolls};}catch{return undefined;}
 }
 function Preview({preview}:{preview:RecentPreview}){
  const ref=useRef<HTMLDivElement>(null);
@@ -83,178 +83,149 @@ function Preview({preview}:{preview:RecentPreview}){
  },[preview]);
  return <div ref={ref} className="recent-preview" aria-hidden="true"/>;
 }
-export function DesktopRecents({apps,backgroundStyle,openingAppId,onOpen,onRemove,onClear,onClose,renderIcon,label}:{apps:RecentApp[];backgroundStyle?:CSSProperties;openingAppId?:string;onOpen:(app:RecentApp)=>void;onRemove:(id:string)=>void;onClear:()=>void;onClose:()=>void;renderIcon:(id:string)=>ReactNode;label:(id:string)=>string}){
- const gesture=useRef<{id:string;x:number;y:number;pointer:number;vertical:boolean|null}|null>(null);
- const [drag,setDrag]=useState<string|null>(null);
- const dragOffset=useRef(0),releaseOffset=useRef(0);
- const strip=useRef<HTMLDivElement>(null);
- const restoreApp=useRef<string|null>(null);
+type RecentGesture = {
+ pointer: number;
+ x: number;
+ y: number;
+ scale: number;
+ step: number;
+ index: number;
+ axis: "horizontal" | "vertical" | null;
+};
+
+export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClear,onClose,renderIcon,label}:{
+ apps:RecentApp[];
+ backgroundStyle?:CSSProperties;
+ onOpen:(app:RecentApp)=>void;
+ onRemove:(id:string)=>void;
+ onClear:()=>void;
+ onClose:()=>void;
+ renderIcon:(id:string)=>ReactNode;
+ label:(id:string)=>string;
+}){
+ const stage=useRef<HTMLDivElement>(null);
+ const slots=useRef<HTMLElement[]>([]);
+ const focusedId=useRef<string|undefined>(undefined);
+ const index=useRef(0);
+ const gesture=useRef<RecentGesture|null>(null);
+ const dismissal=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const appOrder=apps.map(app=>app.id).join("\0");
 
- useLayoutEffect(()=>{
-  const track=strip.current;
-  if(!track)return;
-  const slots=Array.from(track.querySelectorAll<HTMLElement>(".recent-slot"));
-  const card=slots.find(slot=>slot.dataset.recentId===restoreApp.current);
-  restoreApp.current=null;
-  if(card)track.scrollLeft=card.offsetLeft+(card.offsetWidth-track.clientWidth)/2;
-
-  let centers:number[]=[];
-  let centered=-1;
-  const updateDepth=()=>{
-   const viewportCenter=track.scrollLeft+track.clientWidth/2;
-   const next=centers.reduce((best,center,index)=>
-    best<0||Math.abs(center-viewportCenter)<Math.abs(centers[best]-viewportCenter)?index:best,-1);
-   if(next===centered)return;
-   centered=next;
-   slots.forEach((slot,index)=>{
-    slot.style.zIndex=String(slots.length-Math.abs(index-centered));
-    slot.toggleAttribute("data-front",index===centered);
-   });
-  };
-  const measure=()=>{
-   centers=slots.map(slot=>slot.offsetLeft+slot.offsetWidth/2);
-   updateDepth();
-  };
-  measure();
-  track.addEventListener("scroll",updateDepth,{passive:true});
-  const observer=new ResizeObserver(measure);
-  observer.observe(track);
-  return()=>{track.removeEventListener("scroll",updateDepth);observer.disconnect();};
- },[appOrder]);
- const [flying,setFlying]=useState<string|null>(null);
- const [ghost,setGhost]=useState<{node:HTMLElement;left:number;top:number;width:number;height:number}|null>(null);
- const ghostHost=useRef<HTMLDivElement>(null),overlay=useRef<HTMLDivElement>(null);
- const transitionCleanup=useRef<(()=>void)|null>(null);
- function runTransition(app:RecentApp,expand:boolean,done?:()=>void){
-  const root=overlay.current;
-  if(!root||transitionCleanup.current||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return false;
-  const card=Array.from(root.querySelectorAll<HTMLElement>(".recent-slot")).find(el=>el.dataset.recentId===app.id);
-  const shot=card?.querySelector<HTMLElement>(".recent-shot");
-  if(!shot||!app.preview||typeof shot.animate!=="function")return false;
-  const r=shot.getBoundingClientRect(),b=root.getBoundingClientRect();
-  if(!r.width||!r.height||!b.width||!b.height)return false;
-  const scale=root.offsetWidth/b.width||1;
-  const left=(r.left-b.left)*scale,top=(r.top-b.top)*scale,width=r.width*scale,height=r.height*scale;
-  const frame=app.preview.frame||{left:0,top:0,width:1,height:1};
-  const full=`translate3d(${frame.left*root.offsetWidth-left}px,${frame.top*root.offsetHeight-top}px,0) scale(${frame.width*root.offsetWidth/width},${frame.height*root.offsetHeight/height})`;
-  // Reuse the inert transition copy for shrinking and expanding this preview.
-  // Image URLs and frozen visual properties remain intact.
-  const fresh=!app.preview.transitionNode;
-  const node=app.preview.transitionNode||(shot.cloneNode(true) as HTMLElement);
-  app.preview.transitionNode=node;
-  const scrolls:Array<{node:HTMLElement;top:number;left:number}>=[];
-  if(fresh){const originals=Array.from(shot.querySelectorAll<HTMLElement>("*"));const copies=node.querySelectorAll<HTMLElement>("*");originals.forEach((el,index)=>{if(el.scrollTop||el.scrollLeft)scrolls.push({node:copies[index],top:el.scrollTop,left:el.scrollLeft});});}
-  const frozen=node.querySelector<HTMLElement>(".recent-preview>[data-recent-frozen]");
-  frozen?.style.setProperty("transform",`scale(${width/app.preview.width})`,"important");
-  node.classList.add("recent-transition-ghost");
-  node.style.cssText=`position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${height}px;margin:0;transform-origin:top left;z-index:4;pointer-events:none;visibility:visible;`;
-  root.append(node);for(const s of scrolls){s.node.scrollTop=s.top;s.node.scrollLeft=s.left;}shot.style.opacity="0";root.classList.add("recent-transitioning");
-  const atCard={transform:"none",borderRadius:getComputedStyle(shot).borderRadius};
-  const atFull={transform:full,borderRadius:"0px"};
-  const animation=node.animate(expand?[atCard,atFull]:[atFull,atCard],{
-   duration:expand?250:290,easing:"cubic-bezier(.19,.72,.28,1)",fill:"forwards",
+ function paint(position:number,front:number){
+  slots.current.forEach((slot,slotIndex)=>{
+   slot.style.setProperty("--recent-distance",String(position-slotIndex));
+   const depth=Math.abs(slotIndex-front);
+   slot.style.zIndex=String(slots.current.length-depth);
+   slot.toggleAttribute("data-front",depth===0);
   });
-  const cleanup=()=>{animation.onfinish=null;animation.cancel();node.remove();shot.style.opacity="";root.classList.remove("recent-transitioning");transitionCleanup.current=null;};
-  transitionCleanup.current=cleanup;
-  animation.onfinish=()=>{cleanup();done?.();};
-  return true;
  }
- const selectApp=(app:RecentApp)=>{if(transitionCleanup.current)return;if(!runTransition(app,true,()=>onOpen(app)))onOpen(app);};
- const closeRecents=()=>{if(transitionCleanup.current)return;const app=apps.find(item=>item.id===openingAppId);if(!app||!runTransition(app,true,onClose))onClose();};
- useLayoutEffect(()=>{const app=apps.find(item=>item.id===openingAppId);if(app)runTransition(app,false);return()=>transitionCleanup.current?.();},[openingAppId]);
- const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
- function moveGhost(y:number){
-  dragOffset.current=y;
-  if(ghostHost.current)ghostHost.current.style.transform=`translateY(${y}px)`;
+
+ function focus(next:number){
+  index.current=Math.max(0,Math.min(slots.current.length-1,next));
+  focusedId.current=slots.current[index.current]?.dataset.recentId;
+  paint(index.current,index.current);
  }
- function finishDrag(id:string,dismiss:boolean){
-  releaseOffset.current=dismiss?-(overlay.current?.offsetHeight||900)-200:0;
-  setFlying(id);
-  timer.current=setTimeout(()=>{
-   if(dismiss){
-    const track=strip.current;
-    if(track){
-     const slots=Array.from(track.querySelectorAll<HTMLElement>(".recent-slot"));
-     const center=track.scrollLeft+track.clientWidth/2;
-     const remaining=slots.filter(slot=>slot.dataset.recentId!==id);
-     const distance=(slot:HTMLElement)=>Math.abs(slot.offsetLeft+slot.offsetWidth/2-center);
-     remaining.sort((a,b)=>distance(a)-distance(b));
-     restoreApp.current=remaining[0]?.dataset.recentId??null;
-    }
-    onRemove(id);
+
+ useLayoutEffect(()=>{
+  slots.current=Array.from(stage.current?.querySelectorAll<HTMLElement>(".recent-slot")??[]);
+  const saved=slots.current.findIndex(slot=>slot.dataset.recentId===focusedId.current);
+  focus(saved<0?index.current:saved);
+ },[appOrder]);
+ useEffect(()=>()=>clearTimeout(dismissal.current),[]);
+
+ function start(event:ReactPointerEvent<HTMLDivElement>){
+  if(event.button!==0||gesture.current||dismissal.current)return;
+  const target=event.currentTarget;
+  const width=target.clientWidth;
+  if(!width)return;
+  event.stopPropagation();
+  const card=(event.target as Element).closest<HTMLElement>(".recent-slot");
+  gesture.current={
+   pointer:event.pointerId,x:event.clientX,y:event.clientY,
+   scale:width/target.getBoundingClientRect().width||1,
+   step:Math.max(44,Math.min(76,width*.17)),
+   index:card?slots.current.indexOf(card):-1,axis:null,
+  };
+  target.setPointerCapture(event.pointerId);
+ }
+
+ function move(event:ReactPointerEvent<HTMLDivElement>){
+  const drag=gesture.current;
+  if(!drag||drag.pointer!==event.pointerId)return;
+  event.stopPropagation();
+  const x=(event.clientX-drag.x)*drag.scale;
+  const y=(event.clientY-drag.y)*drag.scale;
+  if(!drag.axis&&Math.hypot(x,y)>7){
+   drag.axis=y<0&&Math.abs(y)>Math.abs(x)? "vertical":"horizontal";
+   event.currentTarget.dataset.dragging="";
+  }
+  if(drag.axis==="horizontal"){
+   const position=index.current+x/drag.step;
+   const bounded=Math.max(0,Math.min(slots.current.length-1,position));
+   paint(bounded+(position-bounded)*.19,Math.round(bounded));
+  }else if(drag.axis==="vertical"&&drag.index>=0){
+   const card=slots.current[drag.index];
+   card.dataset.lifting="";
+   card.style.setProperty("--recent-lift",`${Math.min(0,y)}px`);
+  }
+ }
+
+ function finish(event:ReactPointerEvent<HTMLDivElement>,cancelled=false){
+  const drag=gesture.current;
+  if(!drag||drag.pointer!==event.pointerId)return;
+  event.stopPropagation();
+  gesture.current=null;
+  delete event.currentTarget.dataset.dragging;
+  const x=(event.clientX-drag.x)*drag.scale;
+  const y=(event.clientY-drag.y)*drag.scale;
+  if(drag.axis==="horizontal"){
+   const delta=cancelled||Math.abs(x)<24?0:Math.sign(x)*Math.max(1,Math.round(Math.abs(x)/drag.step));
+   focus(index.current+delta);
+  }else if(drag.axis==="vertical"&&drag.index>=0){
+   const card=slots.current[drag.index];
+   if(!cancelled&&y < -64){
+    const id=card.dataset.recentId;
+    const next=index.current===drag.index?(slots.current[drag.index+1]??slots.current[drag.index-1]):slots.current[index.current];
+    card.style.setProperty("--recent-lift",`-${event.currentTarget.clientHeight+140}px`);
+    dismissal.current=setTimeout(()=>{
+     dismissal.current=undefined;
+     focusedId.current=next?.dataset.recentId;
+     if(id)onRemove(id);
+    },window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?0:230);
+   }else{
+    delete card.dataset.lifting;
+    card.style.removeProperty("--recent-lift");
    }
-   setGhost(null);setDrag(null);setFlying(null);
-  },240);
+  }else if(!cancelled&&!drag.axis){
+   const app=apps[drag.index];
+   if(app)onOpen(app);else onClose();
+  }
  }
- useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current)},[]);
- useLayoutEffect(()=>{
-  if(!ghost||!ghostHost.current)return;
-  ghostHost.current.replaceChildren(ghost.node);
-  moveGhost(dragOffset.current);
- },[ghost]);
- useLayoutEffect(()=>{
-  if(flying)moveGhost(releaseOffset.current);
- },[flying]);
- function beginGhost(button:HTMLElement,id:string){
-  const card=button.closest<HTMLElement>(".recent-card"),root=overlay.current;
-  if(!card||!root)return;
-  const r=card.getBoundingClientRect(),b=root.getBoundingClientRect(),scale=root.offsetWidth/b.width||1;
-  const node=card.cloneNode(true) as HTMLElement;
-  node.style.cssText="width:100%;height:100%;margin:0;transform:none;transition:none;opacity:1;animation:none;pointer-events:none;";
-  node.querySelectorAll("button").forEach(el=>el.setAttribute("tabindex","-1"));
-  setGhost({node,left:(r.left-b.left)*scale,top:(r.top-b.top)*scale,width:r.width*scale,height:r.height*scale});
-  dragOffset.current=0;
-  setDrag(id);
- }
- return <div ref={overlay} className="desktop-recents" aria-label="多任务后台" onClick={e=>{if(e.target===e.currentTarget)closeRecents();}}>
- <div className="recent-desktop-backdrop" aria-hidden="true"><div className="recent-desktop-wallpaper" style={backgroundStyle}/></div>
- <div ref={strip} className="recent-strip" onClick={e=>{if(e.target===e.currentTarget)closeRecents();}}>
- {apps.map(app=>(
-  <div className="recent-slot" key={app.id} data-recent-id={app.id}>
-   {/* Hide the frozen subtree as one layer while its drag copy moves. */}
-   <div className="recent-card" style={drag===app.id?{opacity:0,animation:"none",pointerEvents:"none"}:undefined}>
-    <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
-    <button type="button" className="recent-shot" aria-label={`打开${label(app.id)}`}
-      onClick={e=>{if(e.detail===0)selectApp(app);}}
-      onPointerDown={e=>{
-       if(e.button!==0||flying||transitionCleanup.current)return;
-       gesture.current={id:app.id,x:e.clientX,y:e.clientY,pointer:e.pointerId,vertical:null};
-      }}
-      onPointerMove={e=>{
-       const g=gesture.current;
-       if(!g||g.id!==app.id||g.pointer!==e.pointerId)return;
-       const dx=e.clientX-g.x,dy=e.clientY-g.y;
-       if(g.vertical===null&&Math.hypot(dx,dy)>9){
-        g.vertical=dy<0&&Math.abs(dy)>Math.abs(dx);
-        if(g.vertical){
-         e.currentTarget.setPointerCapture(e.pointerId);
-         beginGhost(e.currentTarget,app.id);
-        }
-       }
-       if(g.vertical)moveGhost(Math.min(0,dy));
-      }}
-      onPointerCancel={e=>{
-       if(gesture.current?.pointer!==e.pointerId)return;
-       gesture.current=null;setDrag(null);setGhost(null);
-      }}
-      onPointerUp={e=>{
-       const g=gesture.current;
-       if(!g||g.id!==app.id||g.pointer!==e.pointerId)return;
-       gesture.current=null;
-       if(g.vertical)finishDrag(app.id,e.clientY-g.y < -65);
-       else if(g.vertical===null)selectApp(app);
-      }}>
-     {app.preview?<Preview preview={app.preview}/>:<div className="recent-placeholder">{renderIcon(app.id)}<span>{label(app.id)}</span></div>}
-    </button>
-   </div>
+
+ return <div className="desktop-recents" aria-label="多任务后台" onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+  <div className="recent-desktop-backdrop" aria-hidden="true"><div className="recent-desktop-wallpaper" style={{...backgroundStyle,filter:undefined}}/></div>
+  <div ref={stage} className="recent-strip" tabIndex={0} aria-label="左右滑动切换后台应用"
+   onPointerDown={start} onPointerMove={move} onPointerUp={e=>finish(e)}
+   onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)}
+   onKeyDown={e=>{
+    if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
+    e.preventDefault();
+    focus(index.current+(e.key==="ArrowLeft"?1:-1));
+   }}>
+   {apps.map(app=>(
+    <div className="recent-slot" key={app.id} data-recent-id={app.id}>
+     <div className="recent-card">
+      <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
+      <button type="button" className="recent-shot" aria-label={`打开${label(app.id)}`}
+       onClick={e=>{if(e.detail===0&&!dismissal.current)onOpen(app);}}>
+       {app.preview?<Preview preview={app.preview}/>:<div className="recent-placeholder">{renderIcon(app.id)}<span>{label(app.id)}</span></div>}
+      </button>
+     </div>
+    </div>
+   ))}
+   {!apps.length&&<div className="recent-empty"><PanelsTopLeft size={28}/><span>暂无后台应用</span></div>}
   </div>
- ))}
- {!apps.length&&<div className="recent-empty"><PanelsTopLeft size={28}/><span>暂无后台应用</span></div>}
- </div>
- {ghost&&<div ref={ghostHost} aria-hidden="true" className="recent-drag-ghost"
-   data-releasing={flying?true:undefined} style={{left:ghost.left,top:ghost.top,width:ghost.width,height:ghost.height}}/>}
- <button type="button" className="recent-clear" aria-label="清除全部后台" onClick={onClear}><X size={22}/></button>
+  <button type="button" className="recent-clear" aria-label="清除全部后台" onClick={onClear}><X size={22}/></button>
  </div>;
 }
 

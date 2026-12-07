@@ -1841,20 +1841,25 @@ html[data-zoom-fallback] .phone-shell-wrap {
 
 /* LAB recent apps: use the existing desktop glass palette and preserve Dock geometry. */
 .desktop-recents-entry{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:22px;padding:0 10px;border:1px solid rgba(255,255,255,.19);border-radius:999px;background:var(--c-home-glass);color:var(--c-home-text,#fff);font:inherit;font-size:calc(11px * var(--app-text-scale,1));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 #ffffff20;text-shadow:0 1px 3px #0004;touch-action:manipulation;}
-.desktop-recents{position:absolute;inset:0;z-index:452;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent;overflow:hidden;padding-bottom:58px;container-type:size;}
+.desktop-recents{position:absolute;inset:0;z-index:452;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#e4e7eb;overflow:hidden;padding-bottom:58px;container-type:size;isolation:isolate;}
 .recent-strip{
-  display:flex;direction:rtl;width:100%;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;
-  padding:18px max(15%,calc((100% - min(69cqh,600px) * var(--phone-preview-ratio)) / 2));
-  scroll-snap-type:x mandatory;scrollbar-width:none;align-items:center;touch-action:pan-x;overscroll-behavior-x:contain;
+  position:relative;display:grid;place-items:center;width:100%;flex:1;min-height:0;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
 }
-.recent-strip::-webkit-scrollbar{display:none}
-.recent-slot{position:relative;flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always;pointer-events:none;}
-.recent-slot+.recent-slot{margin-inline-start:-74%;}
+.recent-slot{
+  --recent-step:clamp(44px,17cqw,76px);
+  position:absolute;left:50%;width:min(70%,calc(min(69cqh,600px) * var(--phone-preview-ratio)));
+  transform:translate3d(calc(-50% + var(--recent-distance,0) * var(--recent-step)),var(--recent-lift,0px),0);
+  transition:transform .23s cubic-bezier(.2,.72,.25,1);
+  isolation:isolate;
+}
+.recent-strip[data-dragging] .recent-slot{transition:none;}
+.recent-slot[data-lifting]{z-index:12!important;}
 .recent-slot:not([data-front]) .recent-title{visibility:hidden;}
-.recent-card{direction:ltr;display:flex;flex-direction:column;gap:9px;pointer-events:auto;}
+.recent-card{display:flex;flex-direction:column;gap:9px;}
 .recent-title{display:flex;gap:8px;align-items:center;margin-inline:8px;color:#fff;font-size:calc(14px * var(--app-text-scale,1));font-weight:600;text-shadow:0 1px 4px #0008;}
 .recent-title .recent-icon{width:26px!important;height:26px!important;min-width:26px!important;border-radius:8px!important;margin:0!important;}
-.recent-shot{position:relative;display:block;overflow:hidden;width:100%;aspect-ratio:var(--phone-preview-ratio);border-radius:25px;border:0;background:#fff;padding:0;box-shadow:0 8px 25px #0003;isolation:isolate;text-align:left;touch-action:pan-x;}
+.recent-shot{position:relative;display:block;overflow:hidden;width:100%;aspect-ratio:var(--phone-preview-ratio);border-radius:25px;border:0;background:#fff;padding:0;box-shadow:0 8px 25px #0003;isolation:isolate;text-align:left;touch-action:none;}
 .recent-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:paint;}
 .recent-placeholder,.recent-empty{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;height:100%;color:var(--c-text,#555);font-size:calc(13px * var(--app-text-scale,1));}
 .recent-empty{width:100%;min-height:180px;color:#fff;text-shadow:0 1px 4px #0006;}
@@ -1870,25 +1875,17 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .desktop-home-bar[data-pressed=true]>span{opacity:.85;}
 .phone-shell[data-recents-enabled=true] .desktop-home-bar:focus-visible{outline:1px solid currentColor;}
 .recent-clear{position:absolute;bottom:calc(35px + max(8px,env(safe-area-inset-bottom,0px)));left:50%;transform:translateX(-50%);}
-.recent-drag-ghost{position:absolute;z-index:3;pointer-events:none;will-change:transform;}
-.recent-drag-ghost[data-releasing=true]{transition:transform .24s cubic-bezier(.2,.7,.3,1);}
-
-/* Only the wallpaper is behind the cards. */
-.recent-desktop-backdrop{position:absolute;inset:0;pointer-events:none;background:#e4e7eb;filter:blur(20px);transform:scale(1.08);overflow:hidden;}
-.recent-desktop-wallpaper{position:absolute;inset:0;background-size:cover;background-position:center;}
+/* The backdrop is opaque before the wallpaper is painted, including at screen edges. */
+.recent-desktop-backdrop{position:absolute;inset:0;pointer-events:none;background:#e4e7eb;overflow:hidden;contain:paint;}
+.recent-desktop-wallpaper{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(20px);}
 .desktop-recents::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0002,#0005);pointer-events:none;}
-.desktop-recents>.recent-strip,.desktop-recents>.recent-clear{position:relative;z-index:2;}
-.desktop-recents>.recent-clear{position:absolute;}
-.recent-transitioning .recent-strip,.recent-transitioning .recent-card,.recent-transitioning .recent-clear{pointer-events:none;}
-.recent-transition-ghost{will-change:transform;contain:layout paint;}
-@media(prefers-reduced-motion:reduce){.recent-drag-ghost[data-releasing=true]{transition:none;}}
+.desktop-recents>.recent-strip,.desktop-recents>.recent-clear{z-index:2;}
+@media(prefers-reduced-motion:reduce){.recent-slot{transition:none;}}
 
 .recent-preview [data-recent-frozen]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 
 /* Pseudo-elements are frozen into explicit spans; do not generate them twice. */
 .recent-preview [data-recent-frozen]::before,.recent-preview [data-recent-frozen]::after{content:none!important;display:none!important;}
-
-.recent-desktop-backdrop{contain:strict;will-change:transform;}
 
 /* LAB 012: nested glass keeps highlights but does not blur the same backdrop again. */
 :is(.phone-shell[data-icon-effect="glass"],.theme-glass-preview) .folder-mini,.phone-shell[data-icon-effect="glass"] .folder-app .icon-glyph-box{background:linear-gradient(135deg,#ffffff0a,#ffffff05);box-shadow:inset 0 0 0 var(--widget-glass-edge,1px) #ffffff18;backdrop-filter:none;-webkit-backdrop-filter:none}
