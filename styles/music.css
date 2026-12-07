@@ -4354,8 +4354,7 @@
     padding: 11px 0;
     font-size: calc(11.7px*var(--app-text-scale,1));
     color: var(--c-music-text);
-    background: var(--c-music-surface-solid);
-    backdrop-filter: blur(8px);
+    background: var(--c-music-surface);
     cursor: pointer;
 }
 
@@ -4364,7 +4363,7 @@
 }
 
 .music-mine-chips button:active {
-    background: var(--c-music-glass-dim);
+    background: var(--c-music-surface-solid);
 }
 
 .music-mine-covers {

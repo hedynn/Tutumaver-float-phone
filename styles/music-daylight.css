@@ -26,8 +26,6 @@
     background-image: none;
 }
 
-.music-app:not([data-music-detail]) { background-color: #f2f6f7; }
-
 .music-app .music-header-action { color: var(--c-music-text); }
 .music-app .music-header-title { font-weight: 650; }
 .music-app .music-greet { gap: 4px; }
@@ -329,3 +327,23 @@
 .music-daily-heading time span { font-size: calc(15px * var(--app-text-scale, 1)); }
 .music-daily-meta { color: var(--c-music-accent); font-size: calc(11px * var(--app-text-scale, 1)); }
 .music-app .music-daily-detail .music-song-cover { width: 40px; height: 40px; display: grid; place-items: center; }
+
+.music-playlist-track-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 26px 0;
+    color: var(--c-music-accent);
+    font-size: calc(12px * var(--app-text-scale, 1));
+}
+
+.music-playlist-track-state > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .music-playlist-track-state .music-spin { animation: none; }
+}

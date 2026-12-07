@@ -408,15 +408,26 @@ export async function getUserPlaylists(): Promise<NeteasePlaylist[]> {
 }
 
 /** Fetch tracks in a playlist */
-export async function getPlaylistTracks(playlistId: number): Promise<NeteaseSearchResult[]> {
-    if(openMusicEnabled()){try{return openMusicSongs(await openMusicRequest('netease','playlist',playlistId),'netease').map(fromOpenMusicSong);}catch{return [];}}
-    const base = neteaseBase();
-    if (!base) return [];
+export async function getPlaylistTracks(
+    playlistId: number,
+    { signal, throwOnError = false }: { signal?: AbortSignal; throwOnError?: boolean } = {},
+): Promise<NeteaseSearchResult[]> {
     try {
-        const resp = await fetch(withNeteaseParams(`${base}/playlist/track/all?id=${playlistId}&timestamp=${Date.now()}`));
+        if (openMusicEnabled()) {
+            const data = await openMusicRequest("netease", "playlist", playlistId, {}, { signal });
+            return openMusicSongs(data, "netease").map(fromOpenMusicSong);
+        }
+        const base = neteaseBase();
+        if (!base) throw new Error("音乐服务未配置");
+        const resp = await fetch(withNeteaseParams(`${base}/playlist/track/all?id=${playlistId}&timestamp=${Date.now()}`), { signal });
+        if (!resp.ok) throw new Error("歌单请求失败");
         const data = await resp.json();
-        return (data?.songs || []).map(mapSongToSearchResult);
-    } catch { return []; }
+        if (!Array.isArray(data?.songs) || (data.code != null && data.code !== 200)) throw new Error("歌曲列表不可用");
+        return data.songs.map(mapSongToSearchResult);
+    } catch (error) {
+        if (throwOnError) throw error;
+        return [];
+    }
 }
 
 export async function getDailyRecommendSongs(): Promise<NeteaseSearchResult[]> {

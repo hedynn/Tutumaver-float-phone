@@ -5,7 +5,7 @@ import {getMusicControlBridge} from "@/lib/music-control-bridge";
 import {loadOpenMusicConfig,saveOpenMusicConfig,openMusicEnabled,openMusicProfile,openMusicRequest,openMusicLibrary} from "@/lib/openmusic-service";
 import {loadQQMusicConfig,MUSIC_SOURCE_UPDATED,qqTracks,qqPlaylistSongs,searchQQMusic} from "@/lib/qq-music-service";
 import {MusicToast,PhoneMusicCollection,MusicTrackRows,MusicSourceDialog,MusicSourceSwitch,MusicSourceBadge,MusicSearchIcon,MusicSearchEmpty,QQMusicSearch,QQMusicSettings,QQMusicMine,useMusicSource,MusicDisplaySettings,useMusicDisplayProfile} from "./music-sources";
-import {RefreshCw,ListMusic} from "lucide-react";
+import {LoaderCircle,RefreshCw,ListMusic} from "lucide-react";
 import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
 import {
     loadAllTracks, saveTrack, deleteTrack,
@@ -322,7 +322,7 @@ export default function MusicApp({ onClose }: Props) {
                 />
             ) : activePlaylist ? (
                 <PlaylistsTab
-                    key={serviceRevision}
+                    key={`${serviceRevision}:${activePlaylist.id}`}
                     player={player}
                     formatTime={formatTime}
                     onPlayNetease={handlePlayNetease}
@@ -896,6 +896,7 @@ function MineTab({ player, formatTime, onPlayNetease, onPlayAll, activePlaylist,
     if (activePlaylist) {
         return (
             <PlaylistsTab
+                key={activePlaylist.id}
                 player={player}
                 formatTime={formatTime}
                 onPlayNetease={onPlayNetease}
@@ -1405,8 +1406,14 @@ function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlay
     loading: boolean;
     onToast: (text: string) => void;
 }) {
-    const [tracks, setTracks] = useState<NeteaseSearchResult[]>([]);
-    const [loadingTracks, setLoadingTracks] = useState(false);
+    const playlistId = activePlaylist?.id;
+    const cacheKey = `music-playlist-tracks-${playlistId}`;
+    const [tracks, setTracks] = useState(() => {
+        const cached = readMusicCache<NeteaseSearchResult[]>(cacheKey, []);
+        return Array.isArray(cached) ? cached : [];
+    });
+    const [tracksStatus, setTracksStatus] = useState<"loading" | "ready" | "error">("loading");
+    const [attempt, setAttempt] = useState(0);
     const [detail, setDetail] = useState<NeteasePlaylistDetail | null>(null);
     const [isSubscribed, setIsSubscribed] = useState(false);
     const [subDelta, setSubDelta] = useState(0);
@@ -1452,33 +1459,28 @@ function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlay
         }
     };
 
-    // Clear tracks when navigating back to playlist list
     useEffect(() => {
-        if (!activePlaylist) {
-            setTracks([]);
-            return;
-        }
-
-        setTracks([]);
+        if (playlistId === undefined) return;
         let cancelled = false;
-        const cacheKey = `music-playlist-tracks-${activePlaylist.id}`;
-        try {
-            const cached = openMusicEnabled()?null:kvGet(cacheKey);
-            if (cached) { setTracks(JSON.parse(cached)); setLoadingTracks(false); }
-            else { setLoadingTracks(true); }
-        } catch { setLoadingTracks(true); }
+        const request = new AbortController();
+        const timeout = window.setTimeout(() => request.abort(), 15000);
+        setTracksStatus("loading");
 
-        getPlaylistTracks(activePlaylist.id).then((nextTracks) => {
+        void getPlaylistTracks(playlistId, { signal: request.signal, throwOnError: true }).then(nextTracks => {
             if (cancelled) return;
             setTracks(nextTracks);
-            setLoadingTracks(false);
-            if (!openMusicEnabled() && nextTracks.length > 0) kvSet(cacheKey, JSON.stringify(nextTracks));
+            setTracksStatus("ready");
+            writeMusicCache(cacheKey, nextTracks);
         }).catch(() => {
-            if (!cancelled) setLoadingTracks(false);
-        });
+            if (!cancelled) setTracksStatus("error");
+        }).finally(() => window.clearTimeout(timeout));
 
-        return () => { cancelled = true; };
-    }, [activePlaylist]);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timeout);
+            request.abort();
+        };
+    }, [playlistId, cacheKey, attempt]);
 
     const openPlaylist = async (pl: NeteasePlaylist) => {
         setActivePlaylist(pl);
@@ -1513,13 +1515,11 @@ function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlay
                     <div className="music-pl-hero-desc">{detail.description}</div>
                 )}
                 <div className="music-playlist-detail-header">
-                    {tracks.length > 0 && (
-                        <button className="music-playlist-play-all" onClick={() => onPlayAll(tracks)}>
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                            <span>播放全部</span>
-                            <i>{tracks.length}首</i>
-                        </button>
-                    )}
+                    <button className="music-playlist-play-all" disabled={!tracks.length} onClick={() => onPlayAll(tracks)}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                        <span>播放全部</span>
+                        <i>{tracksStatus === "ready" || tracks.length ? tracks.length : (detail?.trackCount ?? activePlaylist.trackCount)}首</i>
+                    </button>
                     {!openMusicEnabled()&&<button
                         className="music-pl-chip"
                         {...(isSubscribed ? { "data-on": "" } : {})}
@@ -1535,9 +1535,7 @@ function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlay
                         {detail?.commentCount ? formatMusicCount(detail.commentCount) : "评论"}
                     </button>
                 </div>
-                {loadingTracks ? (
-                    <div className="music-empty"><div className="music-empty-text">加载中...</div></div>
-                ) : (
+                {tracks.length > 0 ? (
                     <div className="music-list">
                         {tracks.map((r, idx) => {
                             const isCurrent = player.currentTrack?.id === `netease_${r.id}`;
@@ -1556,6 +1554,14 @@ function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlay
                             </div>
                             );
                         })}
+                    </div>
+                ) : (
+                    <div className="music-playlist-track-state">
+                        <span role="status">
+                            {tracksStatus === "loading" && <LoaderCircle size={16} className="music-spin" aria-hidden="true" />}
+                            {tracksStatus === "loading" ? "正在加载歌曲" : tracksStatus === "error" ? "歌曲加载失败" : "歌单暂无歌曲"}
+                        </span>
+                        {tracksStatus === "error" && <button type="button" className="music-pl-chip" onClick={() => setAttempt(value => value + 1)}>重试</button>}
                     </div>
                 )}
 
