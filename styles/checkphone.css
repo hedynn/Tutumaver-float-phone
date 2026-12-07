@@ -3793,10 +3793,58 @@
   line-height: 1.5;
 }
 
-.cp-shopping-product-action {
+.cp-shopping-category-tab {
+  flex: 0 0 auto;
+  min-height: 36px;
+  border: 1px solid var(--shop-border);
+  border-radius: 18px;
+  background: var(--shop-card);
+  color: var(--shop-sub);
+  padding: 0 14px;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 3px 10px rgba(0,0,0,.018);
+  cursor: pointer;
+}
+
+.cp-shopping-category-tab[aria-selected="true"] {
+  border: 0;
+  background: var(--shop-accent);
+  color: var(--shop-on-accent);
+  font-weight: 700;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--shop-accent) 22%, transparent);
+}
+
+.cp-shopping-category-match {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cp-shopping-category-match .cp-shopping-category-choice {
+  padding: 5px 8px;
+}
+
+.cp-shopping-category-match-hint {
+  margin: 12px 0 0;
+  color: var(--shop-sub);
+  font-size: calc(11px * var(--app-text-scale, 1));
+  line-height: 1.5;
+}
+
+.cp-shopping-product-actions {
   position: absolute;
   top: 12px;
+  right: 12px;
   z-index: 2;
+  display: flex;
+}
+
+.cp-shopping-product-action {
   display: grid;
   width: 30px;
   height: 30px;

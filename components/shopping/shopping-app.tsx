@@ -1409,18 +1409,20 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
           cursor: "pointer",
         }}
       >
-        <button type="button" className="cp-shopping-product-action" aria-label="加入现有分类"
-          onClick={event => { event.stopPropagation(); setCategorizing(item); }} style={{ right: 84 }}>
-          <Plus size={16} />
-        </button>
-        <button type="button" className="cp-shopping-product-action" aria-label={isSaved ? "取消收藏" : "收藏"}
-          aria-pressed={isSaved} onClick={event => { event.stopPropagation(); toggleSave(item); }} style={{ right: 48 }}>
-          <Heart size={15} fill={isSaved ? "currentColor" : "none"} />
-        </button>
-        <button type="button" className="cp-shopping-product-action" aria-label="删除这件商品"
-          onClick={event => { event.stopPropagation(); setConfirmCatalogDelete(item); }} style={{ right: 12 }}>
-          <Trash2 size={14} />
-        </button>
+        <div className="cp-shopping-product-actions">
+          <button type="button" className="cp-shopping-product-action" aria-label="加入现有分类"
+            onClick={event => { event.stopPropagation(); setCategorizing(item); }}>
+            <Plus size={16} />
+          </button>
+          <button type="button" className="cp-shopping-product-action" aria-label={isSaved ? "取消收藏" : "收藏"}
+            aria-pressed={isSaved} onClick={event => { event.stopPropagation(); toggleSave(item); }}>
+            <Heart size={15} fill={isSaved ? "currentColor" : "none"} />
+          </button>
+          <button type="button" className="cp-shopping-product-action" aria-label="删除这件商品"
+            onClick={event => { event.stopPropagation(); setConfirmCatalogDelete(item); }}>
+            <Trash2 size={14} />
+          </button>
+        </div>
         <div style={{ width: "100%", height: compact ? "92px" : "120px", background: "var(--shop-surface)", borderRadius: "12px", marginBottom: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: compact ? "30px" : "34px" }}>
           {/(?:https?:\/\/|www\.)/i.test(item.previewIcon || "") ? (item.mode === "food" ? "🥡" : "🛍️") : item.previewIcon || (item.mode === "food" ? "🥡" : "🛍️")}
         </div>
@@ -1546,29 +1548,14 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
                         role="tab"
                         aria-selected={active}
                         onClick={() => selectedTab === "food" ? setFoodCategoryId(category.id) : setSelectedCategoryId(category.id)}
-                        style={{
-                          flex: "0 0 auto",
-                          minHeight: "36px",
-                          border: active ? "none" : "1px solid var(--shop-border)",
-                          borderRadius: "18px",
-                          background: active ? "var(--shop-accent)" : "var(--shop-card)",
-                          color: active ? "var(--shop-on-accent)" : "var(--shop-sub)",
-                          padding: "0 14px",
-                          fontSize: "calc(12px*var(--app-text-scale,1))",
-                          fontWeight: active ? 700 : 600,
-                          whiteSpace: "nowrap",
-                          maxWidth: category.id === "search" ? "136px" : undefined,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          boxShadow: active ? "0 8px 18px color-mix(in srgb, var(--shop-accent) 22%, transparent)" : "0 3px 10px rgba(0,0,0,0.018)",
-                          cursor: "pointer",
-                        }}
+                        className="cp-shopping-category-tab"
+                        style={category.id === "search" ? { maxWidth: 136 } : undefined}
                       >
                         {category.title}
                       </button>
                     );
                   })}
-                  <button type="button" onClick={() => { setEditingCategoryId(null); setCategoryName(""); setCategoryPrompt(""); setCategoryMatch("store"); setCategoryEditorOpen(true); }} style={{ flex: "0 0 auto", border: "1px dashed var(--shop-accent)", background: "var(--shop-card)", color: "var(--shop-accent)", borderRadius: 18, padding: "0 13px", fontSize: 12 }}>＋ 自定义</button>
+                  <button type="button" className="cp-shopping-category-tab" onClick={() => { setEditingCategoryId(null); setCategoryName(""); setCategoryPrompt(""); setCategoryMatch("store"); setCategoryEditorOpen(true); }}>＋ 自定义</button>
                   {state.customCategories.find(category => category.mode === currentMode && category.id === (selectedTab === "food" ? foodCategoryId : selectedCategoryId)) && <button type="button" onClick={() => { const category = state.customCategories.find(item => item.id === (selectedTab === "food" ? foodCategoryId : selectedCategoryId)); if (!category) return; setEditingCategoryId(category.id); setCategoryName(category.title); setCategoryPrompt(category.generationPrompt || ""); setCategoryMatch(category.match); setCategoryEditorOpen(true); }} style={{ flex: "0 0 auto", border: "1px solid var(--shop-border)", background: "var(--shop-card)", color: "#666", borderRadius: 18, padding: "0 12px", fontSize: 12 }}>编辑此分类</button>}
                 </div>
               </div>
@@ -2472,8 +2459,15 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
       {categoryEditorOpen && <div className="cp-shopping-translation-overlay" role="presentation" onClick={() => setCategoryEditorOpen(false)} style={{ zIndex: 101 }}><div className="cp-shopping-translation-sheet" role="dialog" aria-modal="true" aria-label="自定义分类" onClick={event => event.stopPropagation()}>
         <div className="cp-shopping-translation-head"><span>{editingCategoryId ? "编辑分类" : "添加分类"}</span></div>
         <input className="ui-input" aria-label="分类名称" placeholder="例如 APPLE、星巴克、丝芙兰" value={categoryName} onChange={event => setCategoryName(event.target.value)} maxLength={32} />
-        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>{(["store", "brand", "type"] as const).map(match => <button type="button" key={match} onClick={() => setCategoryMatch(match)} style={{ flex: 1, padding: 10, borderRadius: 12, background: categoryMatch === match ? "var(--shop-tint)" : "var(--shop-card)", border: categoryMatch === match ? "1px solid var(--shop-accent)" : "1px solid var(--shop-border)", fontSize: 12 }}>{match === "store" ? "店铺" : match === "brand" ? "品牌" : "品类"}</button>)}</div>
-        <p style={{ fontSize: 11, color: "var(--shop-sub)" }}>已有商品和以后新生成的商品，符合此店铺／品牌／品类的会自动出现在入口里。</p>
+        <div className="cp-shopping-category-match" role="group" aria-label="匹配方式">
+          {(["store", "brand", "type"] as const).map(match => (
+            <button type="button" className="cp-shopping-category-choice" key={match}
+              aria-pressed={categoryMatch === match} onClick={() => setCategoryMatch(match)}>
+              {match === "store" ? "店铺" : match === "brand" ? "品牌" : "品类"}
+            </button>
+          ))}
+        </div>
+        <p className="cp-shopping-category-match-hint">已有商品和以后新生成的商品，符合此店铺／品牌／品类的会自动出现在入口里。</p>
         <label style={{display:"grid",gap:6,fontSize:12,margin:"12px 0"}}>生成提示词（可选）<textarea className="ui-input" rows={3} value={categoryPrompt} onChange={e=>setCategoryPrompt(e.target.value)} placeholder="例如：偏爱的店铺、品牌、明星周边或商品类型" /></label>
         <button type="button" onClick={saveCustomCategory} disabled={!categoryName.trim()} style={{ width: "100%", padding: "8px 12px", fontSize: 12, minHeight: 34, border: 0, borderRadius: 10, color: "var(--shop-on-accent)", background: "var(--shop-accent)" }}>保存分类</button>
         {editingCategoryId && <button type="button" onClick={() => deleteCustomCategory(editingCategoryId)} style={{ width: "100%", padding: "8px 12px", fontSize: 12, minHeight: 34, border: 0, background: "transparent", color: "#dc2626", marginTop: 6 }}>删除这个分类（保留商品）</button>}

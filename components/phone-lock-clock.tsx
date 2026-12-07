@@ -1,8 +1,10 @@
 'use client';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { formatPhoneLockDate, lockClockFont, lockClockWeight, type PhoneLockConfig } from '@/lib/phone-lock';
 
 export function PhoneLockClock({ clock, config }: { clock: Date | null; config: PhoneLockConfig }) {
+  const glassId = 'lock-clock-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const tint = config.clockTint || '#fff';
   const opacity = Math.min(1, Math.max(.2, config.clockOpacity ?? 1));
   const size = Math.min(135, Math.max(65, config.clockSize ?? 100));
   const stretch = Math.min(450, Math.max(100, Number(config.clockStretch) || 100));
@@ -59,8 +61,20 @@ export function PhoneLockClock({ clock, config }: { clock: Date | null; config: 
       <time aria-label={clockText} style={{ width: `min(${size}%,calc(100% + 36px))`, opacity }}>
         <svg viewBox={`${-bounds.width / 2} ${bounds.top} ${bounds.width} ${bounds.height}`}
           preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id={`${glassId}-fill`} x2="30%" y2="100%">
+              <stop stopColor={tint} stopOpacity=".38" />
+              <stop offset=".53" stopColor={tint} stopOpacity=".13" />
+              <stop offset="1" stopColor={tint} stopOpacity=".28" />
+            </linearGradient>
+            <linearGradient id={`${glassId}-edge`} x2="30%" y2="100%">
+              <stop stopColor={tint} stopOpacity=".50" />
+              <stop offset=".55" stopColor={tint} stopOpacity=".15" />
+              <stop offset="1" stopColor={tint} stopOpacity=".38" />
+            </linearGradient>
+          </defs>
           <text ref={glyphs} x="0" y="142" textAnchor="middle" fontWeight={weight}
-            fill={config.clockTint || '#fff'}>{clockText}</text>
+            fill={`url(#${glassId}-fill)`} stroke={`url(#${glassId}-edge)`} strokeWidth=".65">{clockText}</text>
         </svg>
       </time>
     </div>
