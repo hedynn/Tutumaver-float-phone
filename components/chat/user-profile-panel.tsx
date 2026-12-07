@@ -41,7 +41,7 @@ import { armIdleReconnectBailout, armTimedWakeBailout, cancelBailoutKey, cancelB
 import { loadTimedWakeSchedules, makeTimedWakeId, removeTimedWakeSchedule, saveTimedWakeSchedule, type TimedWakeSchedule } from "@/lib/timed-wake-storage";
 import { IDLE_RECONNECT_MAX_CONSECUTIVE, loadIdleReconnectRules, removeIdleReconnectRule, upsertIdleReconnectRule, type IdleReconnectRule } from "@/lib/idle-reconnect-storage";
 import { addChatContact, createOrGetSession } from "@/lib/chat-storage";
-import { kvGet, kvSet, kvRemove } from "@/lib/kv-db";
+import { kvGet, kvSet, kvSetAsync, kvRemove } from "@/lib/kv-db";
 import { formatCurrencyAmount, getWalletAssetEstimate, loadWalletState, WALLET_UPDATED_EVENT } from "@/lib/wallet-storage";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
 import {
@@ -53,6 +53,7 @@ import {
     Clock,
     FileCode2,
     Heart,
+    ImagePlus,
     MessageSquare,
     MessageSquareDashed,
     Palette,
@@ -80,6 +81,8 @@ type UserProfilePanelProps = {
     onClose: () => void;
     className?: string;
 };
+
+const PROFILE_BACKGROUND_KEY = "chat-profile-background-v1";
 
 const profileSettingsIconStyle = (color: string): CSSProperties => ({
     "--icon-color": color,
@@ -179,6 +182,9 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
     const [showGlobalChatInfo, setShowGlobalChatInfo] = useState(false);
     const displayedUserAvatar = useChatUserAvatar();
     const profileAvatarInputRef = useRef<HTMLInputElement>(null);
+    const profileBackgroundInputRef = useRef<HTMLInputElement>(null);
+    const [profileBackground, setProfileBackground] = useState(() => kvGet(PROFILE_BACKGROUND_KEY) || "");
+    const [backgroundUpdating, setBackgroundUpdating] = useState(false);
     const [enterToSendEnabled, setEnterToSendEnabled] = useState(false);
     const [callVibrationEnabled, setCallVibrationEnabled] = useState(true);
     const [userStats, setUserStats] = useState({ chats: 0, moments: 0, visitors: 1234 });
@@ -249,6 +255,20 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
             window.alert("头像读取失败，请换一张图片后重试");
         }
     };
+
+    async function updateProfileBackground(file?: File) {
+        setBackgroundUpdating(true);
+        try {
+            const url = file ? await fileToUserAvatarDataUrl(file, 1280) : "";
+            await kvSetAsync(PROFILE_BACKGROUND_KEY, url);
+            setProfileBackground(url);
+        } catch (error) {
+            console.error("更新主页背景失败", error);
+            window.alert(file ? "无法设置背景，请换一张图片后重试" : "无法清空背景，请重试");
+        } finally {
+            setBackgroundUpdating(false);
+        }
+    }
 
     useEffect(() => {
         const syncWallet = () => {
@@ -372,11 +392,76 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     background: var(--c-panel);
                 }
                 .chat-profile-identity {
+                    position: relative;
+                    isolation: isolate;
                     display: grid;
                     justify-items: center;
                     gap: 10px;
                     padding: 22px 18px 18px;
                     text-align: center;
+                }
+                .chat-profile-background-picker {
+                    position: absolute;
+                    inset: 0;
+                    z-index: -1;
+                    width: 100%;
+                    padding: 0;
+                    border: 0;
+                    background: transparent;
+                    color: var(--c-text);
+                    cursor: pointer;
+                }
+                .chat-profile-background-picker img,
+                .chat-profile-identity[data-has-background] .chat-profile-background-picker::after {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    pointer-events: none;
+                }
+                .chat-profile-background-picker img {
+                    object-fit: cover;
+                }
+                .chat-profile-identity[data-has-background] .chat-profile-background-picker::after {
+                    content: "";
+                    background: linear-gradient(180deg, rgb(18 22 29 / 18%), rgb(18 22 29 / 58%) 55%, rgb(18 22 29 / 74%));
+                }
+                .chat-profile-background-icon,
+                .chat-profile-background-clear {
+                    position: absolute;
+                    top: 8px;
+                    z-index: 1;
+                    display: grid;
+                    place-items: center;
+                    min-width: 40px;
+                    min-height: 36px;
+                }
+                .chat-profile-background-icon {
+                    left: 8px;
+                }
+                .chat-profile-background-clear {
+                    right: 8px;
+                    padding: 4px 8px;
+                    border: 0;
+                    background: transparent;
+                    cursor: pointer;
+                }
+                .chat-profile-identity[data-has-background] :is(.chat-profile-background-icon, .chat-profile-background-clear) {
+                    border-radius: 9px;
+                    background: rgb(18 22 29 / 62%);
+                    color: #fff;
+                }
+                .chat-profile-background-picker:focus-visible,
+                .chat-profile-background-clear:focus-visible {
+                    outline: 2px solid currentColor;
+                    outline-offset: -3px;
+                }
+                .chat-profile-identity > .chat-profile-name-block,
+                .chat-profile-identity > .chat-profile-stats {
+                    pointer-events: none;
+                }
+                .chat-profile-identity[data-has-background] :is(.chat-profile-name, .chat-profile-status, .chat-profile-stats, .chat-profile-stats dd) {
+                    color: #fff;
                 }
                 .chat-profile-avatar {
                     display: grid;
@@ -526,7 +611,41 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 <div className="relative z-[1] w-full max-w-2xl mx-auto flex flex-col pb-8">
 
                     <section className="chat-profile-overview mx-4 mb-4" aria-labelledby="chat-profile-name">
-                        <div className="chat-profile-identity">
+                        <div className="chat-profile-identity" data-has-background={profileBackground ? "" : undefined}>
+                            <button
+                                type="button"
+                                className="chat-profile-background-picker"
+                                aria-label={profileBackground ? "更换主页背景" : "设置主页背景"}
+                                onClick={() => profileBackgroundInputRef.current?.click()}
+                                disabled={backgroundUpdating}
+                            >
+                                {profileBackground && <img src={profileBackground} alt="" />}
+                                <span className="chat-profile-background-icon">
+                                    <ImagePlus size={17} strokeWidth={1.65} aria-hidden="true" />
+                                </span>
+                            </button>
+                            <input
+                                ref={profileBackgroundInputRef}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={event => {
+                                    const file = event.target.files?.[0];
+                                    event.target.value = "";
+                                    if (file) void updateProfileBackground(file);
+                                }}
+                            />
+                            {profileBackground && (
+                                <button
+                                    type="button"
+                                    className="chat-profile-background-clear ts-12"
+                                    aria-label="清空主页背景"
+                                    onClick={() => void updateProfileBackground()}
+                                    disabled={backgroundUpdating}
+                                >
+                                    清空
+                                </button>
+                            )}
                             <div>
                                 <button
                                     type="button"
@@ -553,7 +672,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                                 />
                             </div>
 
-                            <div>
+                            <div className="chat-profile-name-block">
                                 <h1 id="chat-profile-name" className="chat-profile-name ts-24 font-bold text-[var(--c-text-title)]">{identity?.name || "未设置身份"}</h1>
                                 <span className="chat-profile-status ts-12">手机在线</span>
                             </div>

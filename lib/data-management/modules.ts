@@ -200,6 +200,7 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_theme_profile_v1",
           "css-schemes-v1",
           "chat-app-custom-css",
+          "chat-profile-background-v1",
           "music-custom-css",
           "calendar-custom-css",
           "moments_cover_asset_v1",
