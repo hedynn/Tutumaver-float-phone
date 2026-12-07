@@ -728,14 +728,15 @@ export function DataManagement({ onNotice }: DataManagementProps) {
               </span>
             </div>
           </div>
-          <div className="data-menu-actions">
+          <div className="data-menu-actions data-media-cleanup-actions">
             <button
               type="button"
               className={`ui-btn ui-btn-primary ${busy === "媒体清理中" ? "is-busy" : ""}`}
               onClick={() => setConfirmRequest({ type: "media-maintenance" })}
               disabled={Boolean(busy)}
             >
-              {busy === "媒体清理中" ? <><Loader2 size={16} className="animate-spin" /> 执行中…</> : <><Archive size={16} /> 立即执行</>}
+              {busy === "媒体清理中" ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}
+              <span>{busy === "媒体清理中" ? "执行中…" : "立即执行"}</span>
             </button>
             <button
               type="button"
@@ -743,7 +744,8 @@ export function DataManagement({ onNotice }: DataManagementProps) {
               onClick={() => setConfirmRequest({ type: "orphan-theme" })}
               disabled={Boolean(busy)}
             >
-              {busy === "孤儿素材清理中" ? <><Loader2 size={16} className="animate-spin" /> 清理中…</> : <><Trash2 size={16} /> 清理未引用主题素材</>}
+              {busy === "孤儿素材清理中" ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}
+              <span>{busy === "孤儿素材清理中" ? "清理中…" : "清理未引用主题素材"}</span>
             </button>
           </div>
         </div>
@@ -1104,10 +1106,12 @@ export function DataManagement({ onNotice }: DataManagementProps) {
                 {pendingImport.manifest.mediaExcluded ? " · 不含图片" : ""}
                 {pendingImport.manifest.dynamicImageDays ? ` · 动态图片最近${pendingImport.manifest.dynamicImageDays}天` : ""}
               </p>
-              <div className="data-inline-actions" style={{ marginBottom: 10 }}>
-                <span className="menu-desc" style={{ marginRight: "auto" }}>选择要导入的模块（{selectedImportModules.length} / {pendingImportItems.length}）</span>
-                <button type="button" className="ui-btn ui-btn-outline py-1 px-3 ts-12" onClick={() => setSelectedImportModules(pendingImportItems.map((item) => item.id))}>全选</button>
-                <button type="button" className="ui-btn ui-btn-outline py-1 px-3 ts-12" onClick={() => setSelectedImportModules([])}>清空</button>
+              <div className="data-import-selection">
+                <span className="menu-desc">选择要导入的模块（{selectedImportModules.length} / {pendingImportItems.length}）</span>
+                <div className="data-import-selection-actions">
+                  <button type="button" className="ui-btn ui-btn-outline" onClick={() => setSelectedImportModules(pendingImportItems.map((item) => item.id))}>全选</button>
+                  <button type="button" className="ui-btn ui-btn-outline" onClick={() => setSelectedImportModules([])}>清空</button>
+                </div>
               </div>
               <div className="data-chip-panel">
                 <ModuleChipSelector
