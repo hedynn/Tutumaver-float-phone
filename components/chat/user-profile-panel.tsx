@@ -343,19 +343,27 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
         <>
             <style>{`
                 .user-profile-page-root {
-                    --profile-surface: var(--c-header-bg, #fff);
-                    --profile-line: color-mix(in srgb, var(--c-text-title) 12%, transparent);
-                    --profile-secondary: color-mix(in srgb, var(--c-text-title) 70%, var(--profile-surface));
-                    background: var(--profile-surface);
+                    --profile-page: #f7f7f7;
+                    --profile-panel: var(--c-header-bg, #fff);
+                    --profile-line: color-mix(in srgb, var(--c-text-title) 8%, transparent);
+                    --profile-secondary: color-mix(in srgb, var(--c-text-title) 69%, var(--profile-panel));
+                    background: var(--profile-page);
+                }
+                .chat-app[data-chat-theme="dark"] .user-profile-page-root {
+                    --profile-page: var(--c-page-body-bg);
+                    --profile-panel: var(--c-card);
                 }
                 .user-profile-page-root > .page-header {
                     position: relative;
-                    background: var(--profile-surface);
-                    border-bottom: 1px solid var(--profile-line);
+                    background: var(--profile-page);
                     backdrop-filter: none;
                     -webkit-backdrop-filter: none;
                 }
+                .user-profile-page-root .page-header-content {
+                    padding-inline: 8px 14px;
+                }
                 .user-profile-page-root .page-title {
+                    text-align: left;
                     font-weight: 650;
                     letter-spacing: normal;
                 }
@@ -364,17 +372,28 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     background: transparent;
                 }
                 .chat-profile-content {
+                    display: grid;
+                    gap: 12px;
                     width: 100%;
                     max-width: 520px;
                     margin-inline: auto;
-                    padding: 22px 16px 24px;
+                    padding: 7px 14px 22px;
                     color: var(--c-text-title);
+                }
+                .chat-profile-overview,
+                .chat-profile-settings-group {
+                    border-radius: 14px;
+                    background: var(--profile-panel);
+                }
+                .chat-profile-overview {
+                    padding: 14px 12px 2px;
                 }
                 .chat-profile-identity {
                     display: grid;
-                    grid-template-columns: clamp(62px, 20vw, 80px) minmax(0, 1fr);
+                    grid-template-columns: 60px minmax(0, 1fr);
                     align-items: center;
-                    gap: clamp(12px, 4vw, 20px);
+                    gap: 12px;
+                    padding-bottom: 13px;
                 }
                 .chat-profile-avatar {
                     display: grid;
@@ -382,28 +401,20 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     place-items: center;
                     width: 100%;
                     aspect-ratio: 1;
-                    padding: 3px;
-                    border: 1px solid var(--profile-line);
-                    border-radius: 50%;
-                    background: var(--profile-surface);
+                    padding: 0;
+                    border: 0;
+                    border-radius: var(--kkt-avatar-radius, 26%);
+                    overflow: hidden;
+                    background: var(--c-input);
                     color: var(--profile-secondary);
                     cursor: pointer;
                 }
                 .chat-profile-avatar img {
                     width: 100%;
                     height: 100%;
-                    min-height: 0;
-                    border-radius: inherit;
                     object-fit: cover;
                 }
-                .chat-profile-name-row {
-                    display: flex;
-                    align-items: baseline;
-                    flex-wrap: wrap;
-                    gap: 3px 9px;
-                }
                 .chat-profile-name {
-                    min-width: 0;
                     margin: 0;
                     font-weight: 700;
                     line-height: 1.2;
@@ -413,8 +424,8 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     display: inline-flex;
                     align-items: center;
                     gap: 5px;
+                    margin-top: 3px;
                     color: var(--profile-secondary);
-                    white-space: nowrap;
                 }
                 .chat-profile-status::before {
                     content: "";
@@ -424,93 +435,98 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     background: var(--c-success);
                 }
                 .chat-profile-stats {
-                    display: grid;
-                    grid-template-columns: repeat(3, minmax(0, 1fr));
-                    gap: 5px;
-                    margin: 10px 0 0;
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: baseline;
+                    gap: 3px 15px;
+                    margin: 7px 0 0;
                 }
                 .chat-profile-stats > div {
                     display: flex;
-                    flex-direction: column-reverse;
-                    gap: 2px;
+                    align-items: baseline;
+                    gap: 4px;
                     min-width: 0;
                 }
-                .chat-profile-stats dt {
+                .chat-profile-stats dt,
+                .chat-profile-wallet-label {
                     color: var(--profile-secondary);
-                    overflow-wrap: anywhere;
                 }
                 .chat-profile-stats dd {
                     margin: 0;
                     font-variant-numeric: tabular-nums;
                     overflow-wrap: anywhere;
                 }
-                .chat-profile-wallet-card {
-                    display: flex;
-                    align-items: center;
-                    gap: 11px;
-                    width: 100%;
-                    margin-top: 20px;
-                    padding: 11px 12px;
-                    border: 1px solid var(--profile-line);
-                    border-radius: 10px;
-                    background: var(--wallet-page, #fbfaf9);
-                    color: inherit;
-                    text-align: left;
-                }
-                .chat-profile-wallet-copy {
-                    display: grid;
-                    gap: 2px;
-                    flex: 1;
-                    min-width: 0;
-                }
-                .chat-profile-wallet-copy strong {
-                    font-variant-numeric: tabular-nums;
-                    overflow-wrap: anywhere;
-                }
-                .chat-profile-wallet-meta {
-                    display: flex;
-                    align-items: center;
-                    gap: 5px;
-                    flex: 0 0 auto;
-                    color: var(--profile-secondary);
-                }
                 .chat-profile-shortcuts {
                     display: grid;
                     grid-template-columns: repeat(3, minmax(0, 1fr));
-                    border-block: 1px solid var(--profile-line);
-                    margin-top: 17px;
+                    border-top: 1px solid var(--profile-line);
                 }
                 .chat-profile-shortcuts button {
                     display: flex;
                     flex-direction: column;
                     align-items: center;
                     justify-content: center;
-                    gap: 6px;
-                    padding: 11px 3px;
+                    gap: 5px;
+                    min-height: 59px;
+                    padding: 8px 2px;
                     color: inherit;
                     overflow-wrap: anywhere;
                 }
-                .chat-profile-settings-group + .chat-profile-settings-group {
-                    border-top: 1px solid var(--profile-line);
-                    margin-top: 6px;
-                    padding-top: 6px;
+                .chat-profile-wallet-card {
+                    display: grid;
+                    grid-template-columns: minmax(0, 1fr) auto;
+                    align-items: start;
+                    gap: 8px;
+                    width: 100%;
+                    padding: 12px 14px;
+                    border: 1px solid var(--wallet-border, #ebe7e2);
+                    border-radius: 14px;
+                    background: var(--wallet-page, #fbfaf9);
+                    color: inherit;
+                    text-align: left;
+                }
+                .chat-profile-wallet-copy {
+                    display: grid;
+                    gap: 4px;
+                    min-width: 0;
+                }
+                .chat-profile-wallet-copy strong {
+                    line-height: 1.2;
+                    font-variant-numeric: tabular-nums;
+                    overflow-wrap: anywhere;
+                }
+                .chat-profile-wallet-label,
+                .chat-profile-wallet-meta {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .chat-profile-wallet-meta {
+                    color: var(--profile-secondary);
+                }
+                .chat-profile-settings-group {
+                    padding-inline: 12px;
                 }
                 .chat-profile-settings-row {
+                    position: relative;
                     display: flex;
                     align-items: center;
                     gap: 11px;
                     width: 100%;
-                    min-height: 52px;
-                    padding: 8px 2px;
+                    min-height: 54px;
+                    padding: 8px 0;
                 }
-                .chat-profile-settings-row + .chat-profile-settings-row {
+                .chat-profile-settings-row + .chat-profile-settings-row::before {
+                    content: "";
+                    position: absolute;
+                    inset: 0 0 auto 29px;
                     border-top: 1px solid var(--profile-line);
                 }
-                .chat-profile-settings-row > svg {
+                .chat-profile-content svg {
                     flex-shrink: 0;
                 }
                 .chat-profile-settings-row > svg:last-child,
-                .chat-profile-settings-row .chat-profile-description {
+                .chat-profile-description {
                     color: var(--profile-secondary);
                 }
                 .chat-profile-description {
@@ -523,43 +539,57 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
             `}</style>
             <PageShell title="个人主页" onBack={onClose} className={`user-profile-page-root ${className || ""}`}>
                 <div className="chat-profile-content">
-                    <div className="chat-profile-identity">
-                        <div>
-                            <button
-                                type="button"
-                                className="chat-profile-avatar"
-                                onClick={() => profileAvatarInputRef.current?.click()}
-                                aria-label="更换用户资料头像"
-                            >
-                                {displayedUserAvatar ? (
-                                    <img src={displayedUserAvatar} alt="" />
-                                ) : (
-                                    <User size={30} strokeWidth={1.5} aria-hidden="true" />
-                                )}
-                            </button>
-                            <input
-                                ref={profileAvatarInputRef}
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={event => {
-                                    const file = event.target.files?.[0];
-                                    event.target.value = "";
-                                    void handleProfileAvatarChange(file);
-                                }}
-                            />
-                        </div>
-
-                        <div>
-                            <div className="chat-profile-name-row">
-                                <h1 className="chat-profile-name ts-20">{identity?.name || "未设置身份"}</h1>
-                                <span className="chat-profile-status ts-11">手机在线</span>
+                    <div className="chat-profile-overview">
+                        <div className="chat-profile-identity">
+                            <div>
+                                <button
+                                    type="button"
+                                    className="chat-profile-avatar"
+                                    onClick={() => profileAvatarInputRef.current?.click()}
+                                    aria-label="更换用户资料头像"
+                                >
+                                    {displayedUserAvatar ? (
+                                        <img src={displayedUserAvatar} alt="" />
+                                    ) : (
+                                        <User size={30} strokeWidth={1.5} aria-hidden="true" />
+                                    )}
+                                </button>
+                                <input
+                                    ref={profileAvatarInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={event => {
+                                        const file = event.target.files?.[0];
+                                        event.target.value = "";
+                                        void handleProfileAvatarChange(file);
+                                    }}
+                                />
                             </div>
-                            <dl className="chat-profile-stats">
-                                <div><dt className="ts-11">Chatting</dt><dd className="ts-16 font-semibold">{userStats.chats}</dd></div>
-                                <div><dt className="ts-11">Moments</dt><dd className="ts-16 font-semibold">{userStats.moments}</dd></div>
-                                <div><dt className="ts-11">Visitors</dt><dd className="ts-16 font-semibold">{userStats.visitors}</dd></div>
-                            </dl>
+
+                            <div>
+                                <h1 className="chat-profile-name ts-20">{identity?.name || "未设置身份"}</h1>
+                                <span className="chat-profile-status ts-12">手机在线</span>
+                                <dl className="chat-profile-stats">
+                                    <div><dt className="ts-12">聊天</dt><dd className="ts-13 font-semibold">{userStats.chats}</dd></div>
+                                    <div><dt className="ts-12">动态</dt><dd className="ts-13 font-semibold">{userStats.moments}</dd></div>
+                                    <div><dt className="ts-12">访客</dt><dd className="ts-13 font-semibold">{userStats.visitors}</dd></div>
+                                </dl>
+                            </div>
+                        </div>
+                        <div className="chat-profile-shortcuts">
+                            <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowMomentsSettings(true); }}>
+                                <Radio size={21} strokeWidth={1.65} aria-hidden="true" />
+                                <span className="ts-12 font-medium">朋友圈互动</span>
+                            </button>
+                            <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowStickerManager(true); }}>
+                                <Sticker size={21} strokeWidth={1.65} aria-hidden="true" />
+                                <span className="ts-12 font-medium">表情包仓储</span>
+                            </button>
+                            <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowCSSEditor(true); }}>
+                                <Palette size={21} strokeWidth={1.65} aria-hidden="true" />
+                                <span className="ts-12 font-medium">外观 CSS</span>
+                            </button>
                         </div>
                     </div>
 
@@ -568,31 +598,18 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                         className="chat-profile-wallet-card"
                         onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowWalletPanel(true); }}
                     >
-                        <Wallet className="shrink-0" size={19} strokeWidth={1.65} aria-hidden="true" />
                         <span className="chat-profile-wallet-copy">
-                            <span className="ts-11">钱包余额</span>
-                            <strong className="ts-18 font-semibold">{walletSummary.totalLabel}</strong>
+                            <span className="chat-profile-wallet-label ts-12">
+                                <Wallet size={15} strokeWidth={1.65} aria-hidden="true" />
+                                钱包余额
+                            </span>
+                            <strong className="ts-24 font-semibold">{walletSummary.totalLabel}</strong>
                         </span>
-                        <span className="chat-profile-wallet-meta ts-11">
+                        <span className="chat-profile-wallet-meta ts-12">
                             {walletSummary.cardCount} 张银行卡
                             <ChevronRight size={15} strokeWidth={1.65} aria-hidden="true" />
                         </span>
                     </button>
-
-                    <div className="chat-profile-shortcuts">
-                        <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowMomentsSettings(true); }}>
-                            <Radio size={21} strokeWidth={1.65} aria-hidden="true" />
-                            <span className="ts-12 font-medium">朋友圈互动</span>
-                        </button>
-                        <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowStickerManager(true); }}>
-                            <Sticker size={21} strokeWidth={1.65} aria-hidden="true" />
-                            <span className="ts-12 font-medium">表情包仓储</span>
-                        </button>
-                        <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowCSSEditor(true); }}>
-                            <Palette size={21} strokeWidth={1.65} aria-hidden="true" />
-                            <span className="ts-12 font-medium">外观 CSS</span>
-                        </button>
-                    </div>
 
                     {/* 主动消息 */}
                     <div className="chat-profile-settings-group">
@@ -600,7 +617,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <Send size={18} strokeWidth={1.65} aria-hidden="true"/>
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
                                 <span className="ts-14 font-semibold text-[var(--c-text-title)]">追发规则与延迟控制</span>
-                                <span className="chat-profile-description ts-11">设定角色的主动回复频率与时间间隔</span>
+                                <span className="chat-profile-description ts-12">设定角色的主动回复频率与时间间隔</span>
                             </div>
                             <ChevronRight size={15} strokeWidth={1.65} aria-hidden="true" />
                         </button>
@@ -608,7 +625,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <Satellite size={18} strokeWidth={1.65} aria-hidden="true"/>
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
                                 <span className="ts-14 font-semibold text-[var(--c-text-title)]">离线推送与定时消息</span>
-                                <span className="chat-profile-description ts-11">关掉后台也能收到推送、安静时段、定时主动消息</span>
+                                <span className="chat-profile-description ts-12">关掉后台也能收到推送、安静时段、定时主动消息</span>
                             </div>
                             <ChevronRight size={15} strokeWidth={1.65} aria-hidden="true" />
                         </button>
@@ -616,7 +633,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <SlidersHorizontal size={18} strokeWidth={1.65} aria-hidden="true"/>
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
                                 <span className="ts-14 font-semibold text-[var(--c-text-title)]">全局聊天信息</span>
-                                <span className="chat-profile-description ts-11">私聊默认头像、状态栏、背景、CSS 与最近图片</span>
+                                <span className="chat-profile-description ts-12">私聊默认头像、状态栏、背景、CSS 与最近图片</span>
                             </div>
                             <ChevronRight size={15} strokeWidth={1.65} aria-hidden="true" />
                         </button>
@@ -628,7 +645,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <Keyboard size={18} strokeWidth={1.65} aria-hidden="true"/>
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
                                 <span className="ts-14 font-semibold text-[var(--c-text-title)]">回车发送</span>
-                                <span className="chat-profile-description ts-11">开启后 Enter 发送，Shift+Enter 换行</span>
+                                <span className="chat-profile-description ts-12">开启后 Enter 发送，Shift+Enter 换行</span>
                             </div>
                             <Toggle checked={enterToSendEnabled} onChange={handleEnterToSendToggle} />
                         </div>
@@ -637,7 +654,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <Vibrate size={18} strokeWidth={1.65} aria-hidden="true"/>
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
                                 <span className="ts-14 font-semibold text-[var(--c-text-title)]">语音/视频来电振动</span>
-                                <span className="chat-profile-description ts-11">角色来电等待接听时手机振动（iOS 网页不支持振动）</span>
+                                <span className="chat-profile-description ts-12">角色来电等待接听时手机振动（iOS 网页不支持振动）</span>
                             </div>
                             <Toggle checked={callVibrationEnabled} onChange={handleCallVibrationToggle} />
                         </div>
@@ -646,7 +663,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <Bell size={18} strokeWidth={1.65} aria-hidden="true"/>
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
                                 <span className="ts-14 font-semibold text-[var(--c-text-title)]">后台通知</span>
-                                <span className="chat-profile-description ts-11">{notifHint || "允许后台新消息显示系统通知"}</span>
+                                <span className="chat-profile-description ts-12">{notifHint || "允许后台新消息显示系统通知"}</span>
                             </div>
                             <Toggle checked={notifEnabled} disabled={notifChecking} onChange={handleNotificationToggle} />
                         </div>
@@ -658,7 +675,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <Puzzle size={18} strokeWidth={1.65} aria-hidden="true"/>
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
                                 <span className="ts-14 font-semibold text-[var(--c-text-title)]">扩展插件</span>
-                                <span className="chat-profile-description ts-11">JS 插件拦截聊天管线、注入提示词、自由渲染界面</span>
+                                <span className="chat-profile-description ts-12">JS 插件拦截聊天管线、注入提示词、自由渲染界面</span>
                             </div>
                             <ChevronRight size={15} strokeWidth={1.65} aria-hidden="true" />
                         </button>
@@ -667,7 +684,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <FileCode2 size={18} strokeWidth={1.65} aria-hidden="true"/>
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
                                 <span className="ts-14 font-semibold text-[var(--c-text-title)]">底层调用大模型日志</span>
-                                <span className="chat-profile-description ts-11">查看网络通信中大模型的原始数据流</span>
+                                <span className="chat-profile-description ts-12">查看网络通信中大模型的原始数据流</span>
                             </div>
                             <ChevronRight size={15} strokeWidth={1.65} aria-hidden="true" />
                         </button>
