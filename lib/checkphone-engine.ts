@@ -1239,6 +1239,8 @@ async function buildCheckPhoneAppMessages(
   ]);
 
   const batchAppIds = options?.batchAppIds?.length ? options.batchAppIds : [appId];
+  const snapshotSummary = options?.snapshotSummary ?? "";
+  const sharedSnapshotSummary = batchAppIds.length > 1 ? snapshotSummary : "";
   const appTags = [
     "checkphone",
     ...batchAppIds.map((targetId) => getCheckPhonePromptTags(targetId)[1]),
@@ -1261,7 +1263,9 @@ async function buildCheckPhoneAppMessages(
     unifiedRecentItems,
     phoneAppId: appId,
     phoneAppLabel: batchAppIds.map((targetId) => CHECKPHONE_APP_SPECS[targetId].label).join("、"),
-    phoneSnapshotSummary: options?.snapshotSummary ?? "",
+    phoneSnapshotSummary: sharedSnapshotSummary
+      ? "见本次请求的「批量旧快照」中本应用的条目。如无对应条目，视为本应用没有旧快照。"
+      : snapshotSummary,
     phoneLastRefreshAt: options?.lastRefreshAt ?? "",
     checkPhoneBilingualInstruction: buildCheckPhoneBilingualInstruction(
       settings.bilingualTranslationEnabled,
@@ -1275,6 +1279,10 @@ async function buildCheckPhoneAppMessages(
       content: [
         `这次请求只生成以下 ${batchAppIds.length} 个查手机应用：${batchAppIds.map((id) => `${id}（${CHECKPHONE_APP_SPECS[id].label}）`).join("、")}。`,
         "按上面的顺序为每个应用输出一个完整分区。遵守各应用的字段、格式和必填要求。各分区沿用同一角色与时间线，内容仅写入对应应用。",
+        ...(sharedSnapshotSummary ? [
+          "【批量旧快照】每个应用只使用标有自己名称的旧快照。没有对应条目的应用按首次生成处理。",
+          sharedSnapshotSummary,
+        ] : []),
         "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。应用较多时优先保证全部分区完整，各区只写少量新内容，避免截断：",
         ...batchAppIds.flatMap((id) => [
           `<<<APP:${id}>>>`,
