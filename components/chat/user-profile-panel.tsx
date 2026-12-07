@@ -615,9 +615,16 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     min-width: 0;
                     overflow-wrap: anywhere;
                 }
-                .chat-profile-settings-desc,
-                .chat-profile-settings-row > svg:last-child {
+                .chat-profile-settings-desc {
                     color: var(--c-text);
+                    opacity: .7;
+                }
+                .chat-profile-settings-row > svg {
+                    color: var(--c-icon);
+                    opacity: .7;
+                }
+                .chat-profile-settings-row > svg:last-child {
+                    opacity: .5;
                 }
                 .chat-profile-shortcuts button:focus-visible,
                 button.chat-profile-settings-row:focus-visible {
