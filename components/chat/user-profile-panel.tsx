@@ -363,26 +363,118 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 .user-profile-page-root .page-title {
                     display: none;
                 }
+                .chat-profile-identity {
+                    display: grid;
+                    grid-template-columns: clamp(68px, 21vw, 84px) minmax(0, 1fr);
+                    align-items: center;
+                    gap: clamp(13px, 4.5vw, 20px);
+                    padding: 15px 24px 21px;
+                }
+                .chat-profile-avatar {
+                    display: grid;
+                    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+                    place-items: center;
+                    width: 100%;
+                    aspect-ratio: 1;
+                    overflow: hidden;
+                    border: 2px solid var(--c-panel);
+                    border-radius: 50%;
+                    background: var(--c-card);
+                    box-shadow: 0 2px 8px rgb(0 0 0 / 5%);
+                }
+                .chat-profile-avatar img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                }
+                .chat-profile-name-row {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: baseline;
+                    justify-content: space-between;
+                    gap: 4px 10px;
+                }
+                .chat-profile-name {
+                    margin: 0;
+                    overflow-wrap: anywhere;
+                }
+                .chat-profile-status {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    color: var(--c-text);
+                    white-space: nowrap;
+                }
+                .chat-profile-status::before {
+                    content: "";
+                    width: 5px;
+                    height: 5px;
+                    border-radius: 50%;
+                    background: var(--c-action-blue, #80a9df);
+                }
+                .chat-profile-stats {
+                    display: grid;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 8px;
+                    margin: 0;
+                    color: var(--c-text);
+                }
+                .chat-profile-stats > div {
+                    display: flex;
+                    flex-direction: column-reverse;
+                    gap: 2px;
+                    min-width: 0;
+                    overflow-wrap: anywhere;
+                }
+                .chat-profile-stats dd {
+                    margin: 0;
+                    color: var(--c-text-title);
+                    font-variant-numeric: tabular-nums;
+                }
+                .chat-profile-wallet-card {
+                    display: grid;
+                    gap: 8px;
+                    padding: 15px 18px;
+                    border: 1px solid var(--wallet-border, #ebe8e4);
+                    background: var(--wallet-page, #fbfaf9);
+                    color: var(--c-text-title);
+                }
+                .chat-profile-wallet-card > div {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 4px 10px;
+                }
+                .chat-profile-wallet-kicker {
+                    letter-spacing: .08em;
+                    text-transform: uppercase;
+                }
+                .chat-profile-wallet-amount {
+                    font-size: calc(25px * var(--app-text-scale, 1));
+                    line-height: 1.2;
+                    font-variant-numeric: tabular-nums;
+                    overflow-wrap: anywhere;
+                }
             `}</style>
             <PageShell title="" onBack={onClose} className={`user-profile-page-root ${className || ""}`}>
                 <div className="relative z-[1] w-full max-w-2xl mx-auto flex flex-col pb-8">
 
                     {/* User Info & Stats Block */}
-                    <div className="flex items-center gap-5 px-6 pt-2 pb-4">
+                    <div className="chat-profile-identity">
                         {/* Avatar */}
                         <div className="relative shrink-0">
                             <button
                                 type="button"
-                                className="w-[84px] h-[84px] rounded-full overflow-hidden bg-[var(--c-card)] border-2 border-white/50 shadow-sm flex items-center justify-center relative active:scale-[0.97] transition-transform"
-                                style={{ boxShadow: "0 4px 20px rgba(0,0,0,0.06)" }}
+                                className="chat-profile-avatar active:scale-[0.97] transition-transform"
                                 onClick={() => profileAvatarInputRef.current?.click()}
                                 aria-label="更换用户资料头像"
                                 title="点击更换用户资料头像"
                             >
                                 {displayedUserAvatar ? (
-                                    <img src={displayedUserAvatar} alt="User Avatar" className="w-full h-full object-cover" />
+                                    <img src={displayedUserAvatar} alt="" />
                                 ) : (
-                                    <User size={38} color="var(--c-icon)" />
+                                    <User size={32} color="var(--c-icon)" aria-hidden="true" />
                                 )}
                             </button>
                             <input
@@ -399,24 +491,17 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                         </div>
 
                         {/* Info & Stats */}
-                        <div className="flex flex-col flex-1 justify-center gap-2">
-                            {/* Top Row: Name and Identity Badge */}
-                            <div className="flex items-center justify-between w-full mb-0.5">
-                                <div className="ts-22 font-bold text-[var(--c-text-title)] leading-none truncate">{identity?.name || "未设置身份"}</div>
-                                <div className="flex items-center gap-1.5 ts-11 font-medium bg-black/5 dark:bg-white/10 px-2 py-0.5 rounded-full shrink-0 text-[var(--c-text)] opacity-80">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 inline-block" />
-                                    手机在线
-                                </div>
+                        <div className="flex min-w-0 flex-col gap-3">
+                            <div className="chat-profile-name-row">
+                                <h1 className="chat-profile-name ts-20 font-bold text-[var(--c-text-title)] leading-tight">{identity?.name || "未设置身份"}</h1>
+                                <span className="chat-profile-status ts-11">手机在线</span>
                             </div>
 
-                            {/* Data Stats inline */}
-                            <div className="flex items-center justify-between w-full ts-12 text-[var(--c-text-title)] font-medium mt-0.5">
-                                <span className="opacity-80">Chatting <span className="font-bold opacity-100">{userStats.chats}</span></span>
-                                <span className="opacity-20 text-[calc(10px*var(--app-text-scale,1))] transform scale-y-125">|</span>
-                                <span className="opacity-80">Moments <span className="font-bold opacity-100">{userStats.moments}</span></span>
-                                <span className="opacity-20 text-[calc(10px*var(--app-text-scale,1))] transform scale-y-125">|</span>
-                                <span className="opacity-80">Visitors <span className="font-bold opacity-100">{userStats.visitors}</span></span>
-                            </div>
+                            <dl className="chat-profile-stats ts-12">
+                                <div><dt>Chatting</dt><dd className="ts-16 font-semibold">{userStats.chats}</dd></div>
+                                <div><dt>Moments</dt><dd className="ts-16 font-semibold">{userStats.moments}</dd></div>
+                                <div><dt>Visitors</dt><dd className="ts-16 font-semibold">{userStats.visitors}</dd></div>
+                            </dl>
                         </div>
                     </div>
 
@@ -424,18 +509,18 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
 
                     <button
                         type="button"
-                        className="chat-profile-wallet-card mx-4 mb-4 rounded-2xl overflow-hidden text-left relative min-h-[132px] p-5 flex flex-col justify-between"
+                        className="chat-profile-wallet-card mx-4 mb-4 rounded-2xl text-left"
                         onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowWalletPanel(true); }}
-                        style={{ background: "var(--wallet-page, #fbfaf9)", border: "1px solid #ededed", color: "#171717" }}
                     >
-                        <div className="w-full">
-                            <div className="flex items-baseline justify-between gap-3">
-                                <span className="ts-11 font-semibold opacity-70 tracking-[0.18em] uppercase">Real Balance</span>
-                                <span className="ts-11 font-semibold opacity-70 text-right shrink-0">{walletSummary.cardCount}张银行卡</span>
-                            </div>
-                            <div className="ts-30 font-semibold mt-2" style={{ fontFamily: "Georgia, serif" }}>{walletSummary.totalLabel}</div>
+                        <div className="ts-11 text-[var(--c-text)]">
+                            <span className="chat-profile-wallet-kicker font-semibold">Real Balance</span>
+                            <span>{walletSummary.cardCount} 张银行卡</span>
                         </div>
-                        <span className="ts-12 opacity-75">余额管理 · 银行卡与流水</span>
+                        <strong className="chat-profile-wallet-amount font-semibold">{walletSummary.totalLabel}</strong>
+                        <div className="ts-12 text-[var(--c-text)]">
+                            <span>余额管理 · 银行卡与流水</span>
+                            <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
+                        </div>
                     </button>
 
                     {/* Quick Features Row */}
