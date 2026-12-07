@@ -3763,6 +3763,55 @@
   cursor: pointer;
 }
 
+.cp-shopping-category-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cp-shopping-category-choice {
+  max-width: 100%;
+  border: 1px solid var(--shop-border);
+  border-radius: 14px;
+  padding: 9px 11px;
+  background: var(--shop-card);
+  color: var(--shop-ink);
+  font-size: calc(12px * var(--app-text-scale, 1));
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.cp-shopping-category-choice[aria-pressed="true"] {
+  border-color: var(--shop-accent);
+  background: var(--shop-tint);
+}
+
+.cp-shopping-category-hint {
+  margin: 0 0 12px;
+  color: var(--shop-sub);
+  font-size: calc(12px * var(--app-text-scale, 1));
+  line-height: 1.5;
+}
+
+.cp-shopping-product-action {
+  position: absolute;
+  top: 12px;
+  z-index: 2;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--shop-sub);
+  box-shadow: none;
+}
+
+.cp-shopping-product-action[aria-pressed="true"] {
+  color: var(--shop-ink);
+}
+
 .cp-shopping-translation-original,
 .cp-shopping-translation-text {
   margin: 0;
@@ -18652,8 +18701,6 @@
 .cp-shopping-settings-group > button > span { color: #a6a7ad; }
 .cp-shopping-settings-group > button > span { display: flex; align-items: center; gap: 5px; font-size: calc(10px * var(--app-text-scale, 1)); }
 .cp-shopping-settings-danger > button { color: #d52d33; }
-.cp-shopping-settings-drawer-footer { padding-top: 9px; }
-.cp-shopping-settings-drawer-footer > button,
 .cp-shopping-settings-add-address {
   width: 100%;
   min-height: 38px;
@@ -18703,7 +18750,7 @@
 }
 .cp-shopping-module :is(.cp-shopping-product-card,.cp-shopping-order-card,.cp-shopping-cart-card,.cp-shopping-detail-card,.cp-shopping-order-hero,.cp-shopping-stat-pill,.cp-shopping-settings-group,.cp-shopping-settings-spend,.cp-shopping-settings-add-address,.cp-shopping-translation-sheet,.cp-shopping-error-card){background:var(--shop-card);border-color:var(--shop-border);color:var(--shop-ink)}
 .cp-shopping-module :is(.cp-shopping-appbar,.cp-shopping-tabbar,.cp-shopping-settings-drawer){background:var(--shop-bg);color:var(--shop-ink)}
-.cp-shopping-module :is(.cp-shopping-thumb,.cp-shopping-searchbar,.cp-shopping-settings-prompt-head,.cp-shopping-settings-prompt-textarea,.cp-shopping-settings-drawer-head button,.cp-shopping-settings-drawer-footer>button){background:var(--shop-surface);color:var(--shop-ink);border-color:var(--shop-border)}
+.cp-shopping-module :is(.cp-shopping-thumb,.cp-shopping-searchbar,.cp-shopping-settings-prompt-head,.cp-shopping-settings-prompt-textarea,.cp-shopping-settings-drawer-head button){background:var(--shop-surface);color:var(--shop-ink);border-color:var(--shop-border)}
 .cp-shopping-module :is(.cp-shopping-card-title-line,.cp-shopping-card-title-original,.cp-shopping-header-title,.cp-shopping-product-meta strong,.cp-shopping-order-top strong,.cp-shopping-section-head h3,.cp-shopping-detail-card h3,.cp-shopping-order-hero h3,.cp-shopping-translation-original,.cp-shopping-translation-head span,.cp-shopping-settings-group>button){color:var(--shop-ink)}
 .cp-shopping-module :is(.cp-shopping-card-title-translate,.cp-shopping-header-subtitle,.cp-shopping-status,.cp-shopping-hint,.cp-shopping-product-meta p,.cp-shopping-order-card p,.cp-shopping-cart-meta p,.cp-shopping-detail-card p,.cp-shopping-order-hero p,.cp-shopping-detail-merchant,.cp-shopping-detail-quantity,.cp-shopping-settings-spend span,.cp-shopping-settings-spend small,.cp-shopping-settings-address span,.cp-shopping-settings-addresses>p,.cp-shopping-translation-text,.cp-shopping-tab){color:var(--shop-sub)}
 .cp-shopping-module :is(.cp-shopping-product-meta span,.cp-shopping-cart-bottom em,.cp-shopping-order-top b,.cp-shopping-detail-price,.cp-shopping-tab.is-active,.cp-shopping-product-meta em,.cp-shopping-detail-kicker){color:var(--shop-accent)}

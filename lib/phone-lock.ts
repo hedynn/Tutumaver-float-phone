@@ -49,9 +49,9 @@ export function formatPhoneLockDate(date: Date, config?: PhoneLockConfig) {
     return label;
 }
 
-/** One local iOS-style clock face; legacy font selections remain readable but are ignored. */
+/** Prefer the platform's rounded clock face and fall back to the bundled font. */
 export function lockClockFont(_font?:PhoneLockConfig["clockFont"]):string {
- return 'PhoneClockVariable,system-ui,sans-serif';
+ return 'ui-rounded,-apple-system,BlinkMacSystemFont,PhoneClockVariable,system-ui,sans-serif';
 }
 export function lockClockWeight(config:Pick<PhoneLockConfig,"clockWeight">):number {
  return config.clockWeight??600;

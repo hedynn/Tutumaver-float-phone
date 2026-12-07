@@ -1,4 +1,5 @@
 :root {
+  --phone-preview-ratio: 393 / 852;
   --phone-tab-bar-content-height: 59px;
   --phone-tab-bar-height: calc(var(--phone-tab-bar-content-height) + env(safe-area-inset-bottom, 0px));
   /* ═══════════════════════════════════════════

@@ -1409,34 +1409,18 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
           cursor: "pointer",
         }}
       >
-        <button type="button" aria-label="加入现有分类" onClick={e=>{e.stopPropagation();setCategorizing(item);}} style={{position:"absolute",right:84,top:12,zIndex:3,border:0,borderRadius:"50%",width:30,height:30,background:"var(--shop-card)",color:"var(--shop-ink)",display:"grid",placeItems:"center"}}><Plus size={16}/></button>
-        <button
-          type="button"
-          aria-label={isSaved ? "取消收藏" : "收藏"}
-          onClick={(event) => {
-            event.stopPropagation();
-            toggleSave(item);
-          }}
-          style={{
-            position: "absolute",
-            top: "12px",
-            right: "48px",
-            zIndex: 2,
-            background: isSaved ? "var(--shop-accent)" : "var(--shop-card)",
-            border: "1px solid var(--shop-border)",
-            borderRadius: "50%",
-            width: "30px",
-            height: "30px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: isSaved ? "var(--shop-on-accent)" : "var(--shop-sub)",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
-          }}
-        >
+        <button type="button" className="cp-shopping-product-action" aria-label="加入现有分类"
+          onClick={event => { event.stopPropagation(); setCategorizing(item); }} style={{ right: 84 }}>
+          <Plus size={16} />
+        </button>
+        <button type="button" className="cp-shopping-product-action" aria-label={isSaved ? "取消收藏" : "收藏"}
+          aria-pressed={isSaved} onClick={event => { event.stopPropagation(); toggleSave(item); }} style={{ right: 48 }}>
           <Heart size={15} fill={isSaved ? "currentColor" : "none"} />
         </button>
-        <button type="button" aria-label="删除这件商品" onClick={event => { event.stopPropagation(); setConfirmCatalogDelete(item); }} style={{ position: "absolute", top: 12, right: 12, width: 30, height: 30, borderRadius: "50%", border: "1px solid var(--shop-border)", color: "var(--shop-sub)", background: "var(--shop-card)", zIndex: 2, padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }}><Trash2 size={14} /></button>
+        <button type="button" className="cp-shopping-product-action" aria-label="删除这件商品"
+          onClick={event => { event.stopPropagation(); setConfirmCatalogDelete(item); }} style={{ right: 12 }}>
+          <Trash2 size={14} />
+        </button>
         <div style={{ width: "100%", height: compact ? "92px" : "120px", background: "var(--shop-surface)", borderRadius: "12px", marginBottom: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: compact ? "30px" : "34px" }}>
           {/(?:https?:\/\/|www\.)/i.test(item.previewIcon || "") ? (item.mode === "food" ? "🥡" : "🛍️") : item.previewIcon || (item.mode === "food" ? "🥡" : "🛍️")}
         </div>
@@ -2316,7 +2300,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
       )}
 
       {shipGift && <div className="cp-shopping-translation-overlay" role="presentation" onClick={() => setShipGift(null)}><div className="cp-shopping-translation-sheet" role="dialog" aria-label="寄送我的物品" style={{ maxHeight: "82vh" }} onClick={event => event.stopPropagation()}>
-        <div className="cp-shopping-translation-head"><span>转送 · {shipGift.productName}</span><button type="button" onClick={() => setShipGift(null)}>关闭</button></div>
+        <div className="cp-shopping-translation-head"><span>转送 · {shipGift.productName}</span></div>
         <div style={{ display: "grid", gap: 12, fontSize: 12 }}>
           <label>收礼人<select className="ui-input" value={recipientId} onChange={event => { setRecipientId(event.target.value); setRecipientAddressId(""); }}><option value="">请选择角色</option>{loadCharacters().map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
           <label>我的发件地址<select className="ui-input" value={deliveryFrom?.id || ""} onChange={event => setSenderAddressId(event.target.value)}><option value="">请选择</option>{shopperAddresses.map(a => <option key={a.id} value={a.id}>{shoppingAddressLabel(a)}</option>)}</select></label>
@@ -2332,7 +2316,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
       </div></div>}
 
       {addressOpen && <div className="cp-shopping-translation-overlay" role="presentation" onClick={() => setAddressOpen(false)} style={{ zIndex: 110 }}><div className="cp-shopping-translation-sheet" role="dialog" aria-label={editingAddressId ? "编辑地址" : "新增地址"} style={{ maxHeight: "82vh" }} onClick={event => event.stopPropagation()}>
-        <div className="cp-shopping-translation-head"><span>{editingAddressId ? "编辑" : "新增"}{addressOwnerId ? "角色" : "我的"}地址</span><button type="button" onClick={() => setAddressOpen(false)}>关闭</button></div>
+        <div className="cp-shopping-translation-head"><span>{editingAddressId ? "编辑" : "新增"}{addressOwnerId ? "角色" : "我的"}地址</span></div>
         <div style={{ display: "grid", gap: 9 }}>{(["name", "phone", "country", "city", "street"] as const).map((key, i) => <label key={key} style={{ fontSize: 12 }}>{["收件人", "电话", "国家或地区", "城市", "详细地址"][i]}<input className="ui-input" value={addressDraft[key]} onChange={event => setAddressDraft(current => ({ ...current, [key]: event.target.value }))} /></label>)}
         {paymentError && <span style={{ color: "#c22", fontSize: 12 }}>{paymentError}</span>}
         <button type="button" onClick={saveAddress} style={{ border: 0, background: "var(--shop-ink)", color: "var(--shop-on-accent)", padding: 13, borderRadius: 14 }}>保存地址</button></div>
@@ -2447,16 +2431,46 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
       {confirmCatalogDelete && <ConfirmDialog title="删除这件商品？" message="会从商品目录移除；购物车和已有订单保留。以后刷新也会避开这件商品。" variant="danger" confirmLabel="删除" cancelLabel="取消" onConfirm={() => deleteCatalogProduct(confirmCatalogDelete)} onCancel={() => setConfirmCatalogDelete(null)} />}
       {cancelOrderCandidate && <ConfirmDialog title="取消订单并退款？" message="送达前可取消；本订单关联的通知卡片会一并移除。" variant="danger" confirmLabel="确认取消" cancelLabel="返回" onConfirm={() => cancelPendingOrder(cancelOrderCandidate)} onCancel={() => setCancelOrderCandidate(null)} />}
 
-      {refreshPickerOpen && <div className="cp-shopping-translation-overlay" role="presentation" onClick={() => setRefreshPickerOpen(false)} style={{ zIndex: 100 }}><div className="cp-shopping-translation-sheet" role="dialog" aria-modal="true" aria-label="选择刷新分类" onClick={event => event.stopPropagation()} style={{ maxHeight: "74vh", overflowY: "auto" }}>
-        <div className="cp-shopping-translation-head"><span>选择刷新分类</span><button type="button" onClick={() => setRefreshPickerOpen(false)}>关闭</button></div>
-        <p style={{ fontSize: 12, color: "var(--shop-sub)" }}>可以选一类或多类；每类生成约 4～6 件，已有商品会保留并去重。</p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{currentDefinitions.map(category => <button type="button" key={category.id} onClick={() => setSelectedRefreshIds(current => current.includes(category.id) ? current.filter(id => id !== category.id) : [...current, category.id])} style={{ border: selectedRefreshIds.includes(category.id) ? "1px solid var(--shop-accent)" : "1px solid var(--shop-border)", background: selectedRefreshIds.includes(category.id) ? "var(--shop-tint)" : "var(--shop-card)", borderRadius: 14, padding: "9px 11px", fontSize: 12 }}>{selectedRefreshIds.includes(category.id) ? "✓ " : ""}{category.title}</button>)}</div>
-        <button type="button" disabled={!selectedRefreshIds.length || loading} onClick={() => void handleRefresh(selectedRefreshIds, currentMode)} style={{ width: "100%", border: 0, borderRadius: 14, background: "var(--shop-accent)", color: "var(--shop-on-accent)", padding: 12, marginTop: 18, opacity: selectedRefreshIds.length ? 1 : .5 }}>刷新选中的 {selectedRefreshIds.length} 类</button>
-      </div></div>}
+      {refreshPickerOpen && (
+        <div className="cp-shopping-translation-overlay" role="presentation" onClick={() => setRefreshPickerOpen(false)} style={{ zIndex: 100 }}>
+          <div className="cp-shopping-translation-sheet" role="dialog" aria-modal="true" aria-label="选择刷新分类"
+            onClick={event => event.stopPropagation()} style={{ maxHeight: "74vh" }}>
+            <div className="cp-shopping-translation-head"><span>选择刷新分类</span></div>
+            <p className="cp-shopping-category-hint">可以选一类或多类。每类生成约 4～6 件，已有商品会保留并去重。</p>
+            <div className="cp-shopping-category-choices">
+              {currentDefinitions.map(category => (
+                <button type="button" className="cp-shopping-category-choice" key={category.id}
+                  aria-pressed={selectedRefreshIds.includes(category.id)}
+                  onClick={() => setSelectedRefreshIds(current => current.includes(category.id)
+                    ? current.filter(id => id !== category.id) : [...current, category.id])}>
+                  {category.title}
+                </button>
+              ))}
+            </div>
+            <button type="button" disabled={!selectedRefreshIds.length || loading}
+              onClick={() => void handleRefresh(selectedRefreshIds, currentMode)}
+              style={{ width: "100%", border: 0, borderRadius: 14, background: "var(--shop-accent)", color: "var(--shop-on-accent)", padding: 12, marginTop: 18, opacity: selectedRefreshIds.length ? 1 : .5 }}>
+              刷新选中的 {selectedRefreshIds.length} 类
+            </button>
+          </div>
+        </div>
+      )}
 
-      {categorizing&&<div className="cp-shopping-translation-overlay" style={{zIndex:120}} onClick={()=>setCategorizing(null)}><div className="cp-shopping-translation-sheet" onClick={e=>e.stopPropagation()}><div className="cp-shopping-translation-head"><span>加入现有分类</span><button onClick={()=>setCategorizing(null)}>关闭</button></div>{catalogCategoryDefinitions(categorizing.mode||"shop",categorizing.regionId||state.region,state.customCategories).map(c=><button key={c.id} onClick={()=>addToCategory(categorizing,c.id)} style={{padding:12,margin:5,borderRadius:12,border:"1px solid var(--shop-border)",background:"var(--shop-card)"}}>{c.title}</button>)}</div></div>}
+      {categorizing && (
+        <div className="cp-shopping-translation-overlay" role="presentation" style={{ zIndex: 120 }} onClick={() => setCategorizing(null)}>
+          <div className="cp-shopping-translation-sheet" role="dialog" aria-modal="true" aria-label="加入现有分类" onClick={event => event.stopPropagation()}>
+            <div className="cp-shopping-translation-head"><span>加入现有分类</span></div>
+            <div className="cp-shopping-category-choices">
+              {catalogCategoryDefinitions(categorizing.mode || "shop", categorizing.regionId || state.region, state.customCategories).map(category => (
+                <button type="button" className="cp-shopping-category-choice" key={category.id}
+                  onClick={() => addToCategory(categorizing, category.id)}>{category.title}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {categoryEditorOpen && <div className="cp-shopping-translation-overlay" role="presentation" onClick={() => setCategoryEditorOpen(false)} style={{ zIndex: 101 }}><div className="cp-shopping-translation-sheet" role="dialog" aria-modal="true" aria-label="自定义分类" onClick={event => event.stopPropagation()}>
-        <div className="cp-shopping-translation-head"><span>{editingCategoryId ? "编辑分类" : "添加分类"}</span><button type="button" onClick={() => setCategoryEditorOpen(false)}>关闭</button></div>
+        <div className="cp-shopping-translation-head"><span>{editingCategoryId ? "编辑分类" : "添加分类"}</span></div>
         <input className="ui-input" aria-label="分类名称" placeholder="例如 APPLE、星巴克、丝芙兰" value={categoryName} onChange={event => setCategoryName(event.target.value)} maxLength={32} />
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>{(["store", "brand", "type"] as const).map(match => <button type="button" key={match} onClick={() => setCategoryMatch(match)} style={{ flex: 1, padding: 10, borderRadius: 12, background: categoryMatch === match ? "var(--shop-tint)" : "var(--shop-card)", border: categoryMatch === match ? "1px solid var(--shop-accent)" : "1px solid var(--shop-border)", fontSize: 12 }}>{match === "store" ? "店铺" : match === "brand" ? "品牌" : "品类"}</button>)}</div>
         <p style={{ fontSize: 11, color: "var(--shop-sub)" }}>已有商品和以后新生成的商品，符合此店铺／品牌／品类的会自动出现在入口里。</p>
@@ -2466,7 +2480,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
       </div></div>}
 
       {regionEditorOpen && <div className="cp-shopping-translation-overlay" role="presentation" onClick={() => setRegionEditorOpen(false)} style={{ zIndex: 110 }}><div className="cp-shopping-translation-sheet" role="dialog" aria-modal="true" aria-label="管理购物地区与币种" onClick={event => event.stopPropagation()} style={{ maxHeight: "78vh", overflowY: "auto" }}>
-        <div className="cp-shopping-translation-head"><span>管理购物地区</span><button type="button" onClick={() => setRegionEditorOpen(false)}>关闭</button></div>
+        <div className="cp-shopping-translation-head"><span>管理购物地区</span></div>
         <p style={{ fontSize: 12, color: "var(--shop-sub)" }}>勾选后可在商城、外卖顶栏切换；保留各地区已生成的商品。</p>
         <div style={{ display: "grid", gap: 8 }}>{state.regions.map(item => <label key={item.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: 10, border: "1px solid var(--shop-border)", borderRadius: 12, fontSize: 12 }}><input type="checkbox" checked={item.enabled} disabled={item.enabled && state.regions.filter(entry => entry.enabled).length === 1} onChange={() => toggleShoppingRegion(item.id)} /><strong>{item.id}</strong><span style={{ flex: 1 }}>{item.country}</span><span style={{ color: "var(--shop-sub)" }}>{item.currency}</span></label>)}</div>
         {getCustomWalletCurrencies().length > 0 && <div style={{ marginTop: 14, display: "grid", gap: 8 }}><strong style={{ fontSize: 12 }}>自定义币种参考汇率</strong>{getCustomWalletCurrencies().map(item => <div key={item.code} style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 11 }}><span>{item.code} · 1 单位折合人民币</span><input aria-label={`${item.code} 参考汇率`} type="number" min="0.000001" step="any" style={{ width: 75, padding: 6, border: "1px solid var(--shop-border)", borderRadius: 8 }} value={currencyRateDrafts[item.code] ?? String(item.rate)} onChange={event => setCurrencyRateDrafts(current => ({ ...current, [item.code]: event.target.value }))} /><button type="button" onClick={() => { const rate = Number(currencyRateDrafts[item.code] ?? item.rate); if (!registerCustomWalletCurrency(item.code, rate, item.symbol)) { setRegionError("参考汇率必须大于 0。"); return; } setRegionError("已更新参考汇率。"); setState(current => ({ ...current })); }} style={{ padding: 6, border: 0, borderRadius: 7, background: "var(--shop-surface)" }}>保存</button></div>)}</div>}
@@ -2506,12 +2520,11 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
               <button className="cp-shopping-settings-add-address" type="button" onClick={() => { setDrawerOpen(false); setAddressOwnerId(""); setAddressDraft({ name: "", phone: "", country: currentRegion.country, city: "", street: "" }); setEditingAddressId(null); setAddressOpen(true); }}>添加地址</button>
             </>}
           </div>
-          <div className="cp-shopping-settings-drawer-footer"><button type="button" onClick={closeSettingsDrawer}>关闭</button></div>
         </aside>
       </div>}
 
       {foodCheckoutOpen && <div className="cp-shopping-translation-overlay" role="presentation" onClick={() => setFoodCheckoutOpen(false)} style={{ zIndex: 102 }}><div className="cp-shopping-translation-sheet cp-shopping-checkout-sheet" role="dialog" aria-modal="true" aria-label="外卖结算" onClick={event => event.stopPropagation()} style={{ maxHeight: "80vh", overflowY: "auto" }}>
-        <div className="cp-shopping-translation-head"><span>外卖结算 · {formatCurrencyAmount(foodPayable, foodCurrency)}</span><button type="button" onClick={() => setFoodCheckoutOpen(false)}>关闭</button></div>
+        <div className="cp-shopping-translation-head"><span>外卖结算 · {formatCurrencyAmount(foodPayable, foodCurrency)}</span></div>
         <label style={{ display: "grid", gap: 5, fontSize: 12 }}>送给谁<select className="ui-input" value={recipientId} onChange={event => { setRecipientId(event.target.value); setRecipientAddressId(""); }}><option value="">送给自己</option>{loadCharacters().map(character => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>
         <label style={{ display: "grid", gap: 5, fontSize: 12, marginTop: 12 }}>收餐地址<select className="ui-input" value={recipientId ? currentRecipientAddress?.id || "" : deliveryFrom?.id || ""} onChange={event => recipientId ? setRecipientAddressId(event.target.value) : setSenderAddressId(event.target.value)}><option value="">请选择地址</option>{(recipientId ? recipientAddresses : shopperAddresses).map(address => <option value={address.id} key={address.id}>{shoppingAddressLabel(address)}</option>)}</select></label>
         <button type="button" onClick={() => { setAddressOwnerId(recipientId); setAddressDraft({ name: ownerName || "", phone: "", country: currentRegion.country, city: "", street: "" }); setEditingAddressId(null); setAddressOpen(true); }} style={{ border: 0, padding: 10, marginTop: 9, background: "var(--shop-tint)", borderRadius: 10, color: "var(--shop-ink)" }}>＋ 添加收餐地址</button>

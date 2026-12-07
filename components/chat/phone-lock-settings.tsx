@@ -20,7 +20,7 @@ function LockClockPreview({config}:{config:PhoneLockConfig}){
 export function PhoneLockSettings({standalone=false}:{standalone?:boolean}={}){
  const [c,setC]=useState(loadPhoneLock),[pin,setPin]=useState(''),[confirm,setConfirm]=useState(''),[notice,setNotice]=useState(''),[editingPin,setEditingPin]=useState(false);
  const patch=(value:Partial<PhoneLockConfig>)=>{const next={...loadPhoneLock(),...value};savePhoneLock(next);setC(next)};
- const sliders=[{key:"clockSize",label:"时间大小",min:65,max:135,step:1,initial:100,unit:"%"},{key:"clockStretch",label:"纵向拉伸",min:100,max:450,step:1,initial:100,unit:"%"},{key:"clockOffsetY",label:"上下位置",min:-20,max:120,step:1,initial:0,unit:"px"},{key:"clockOpacity",label:"不透明度",min:.2,max:1.8,step:.01,initial:1,unit:"%"}] as const;
+ const sliders=[{key:"clockSize",label:"时间大小",min:65,max:135,step:1,initial:100,unit:"%"},{key:"clockStretch",label:"纵向拉伸",min:100,max:450,step:1,initial:100,unit:"%"},{key:"clockOffsetY",label:"上下位置",min:-20,max:120,step:1,initial:0,unit:"px"},{key:"clockOpacity",label:"不透明度",min:.2,max:1,step:.01,initial:1,unit:"%"}] as const;
  return <div className="lock-settings-page" data-standalone={standalone}>
   <LockClockPreview config={c}/>
   <section><div className="lock-style-heading">锁屏壁纸</div><div className="lock-style-group">
@@ -30,7 +30,7 @@ export function PhoneLockSettings({standalone=false}:{standalone?:boolean}={}){
   </div></section>
   <section><div className="lock-style-heading"><span>时间样式</span><button type="button" onClick={()=>patch({clockStretch:100,clockOffsetY:0})}>恢复拉伸与位置</button></div><div className="lock-style-group">
   <div className="lock-style-row"><span className="lock-style-copy">跟随全局字体<small>仅时间数字，关闭时使用默认锁屏字体</small></span><Toggle checked={!!c.clockFollowGlobalFont} onChange={v=>patch({clockFollowGlobalFont:v})}/></div>
-  {sliders.map(item=><div className="lock-style-row lock-style-slider" key={item.key}><div className="lock-clock-slider-label"><span>{item.label}</span><output>{Math.round((c[item.key]??item.initial)*(item.key==="clockOpacity"?100:1))}{item.unit}</output><span/></div><input className="ui-slider" type="range" aria-label={item.label} min={item.min} max={item.max} step={item.step} value={c[item.key]??item.initial} onChange={e=>patch({[item.key]:Number(e.target.value)})}/></div>)}
+  {sliders.map(item=><div className="lock-style-row lock-style-slider" key={item.key}><div className="lock-clock-slider-label"><span>{item.label}</span><output>{Math.round(Math.min(item.max,c[item.key]??item.initial)*(item.key==="clockOpacity"?100:1))}{item.unit}</output><span/></div><input className="ui-slider" type="range" aria-label={item.label} min={item.min} max={item.max} step={item.step} value={Math.min(item.max,c[item.key]??item.initial)} onChange={e=>patch({[item.key]:Number(e.target.value)})}/></div>)}
   <div className="lock-style-row"><span>时间字重</span><select aria-label="时间字重" value={c.clockWeight??600} onChange={e=>patch({clockWeight:Number(e.target.value) as PhoneLockConfig["clockWeight"]})}><option value="300">细体</option><option value="400">常规</option><option value="600">半粗</option><option value="800">粗体</option></select></div>
   <div className="lock-style-row"><span>时间颜色</span><input aria-label="时间颜色" type="color" value={c.clockTint||"#ffffff"} onChange={e=>patch({clockTint:e.target.value})}/></div>
   </div></section>

@@ -715,7 +715,7 @@
 }
 
 .icon-label {
-  font-size: calc(10.8px*var(--app-text-scale,1));
+  font-size: calc(11.3px*var(--app-text-scale,1));
   font-weight: 500;
   text-align: center;
   color: var(--c-home-label);
@@ -1843,12 +1843,12 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .desktop-recents-entry{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:22px;padding:0 10px;border:1px solid rgba(255,255,255,.19);border-radius:999px;background:var(--c-home-glass);color:var(--c-home-text,#fff);font:inherit;font-size:calc(11px * var(--app-text-scale,1));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 #ffffff20;text-shadow:0 1px 3px #0004;touch-action:manipulation;}
 .desktop-recents{position:absolute;inset:0;z-index:450;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:transparent;overflow:hidden;}
 @keyframes recent-appear{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
-.recent-strip{display:flex;width:100%;box-sizing:border-box;gap:16px;overflow-x:auto;overflow-y:hidden;padding:18px 18%;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:center;touch-action:pan-x;}
+.recent-strip{display:flex;width:100%;box-sizing:border-box;gap:16px;overflow-x:auto;overflow-y:hidden;padding:18px max(18%,calc((100% - min(65dvh,560px) * var(--phone-preview-ratio)) / 2));scroll-snap-type:x mandatory;scrollbar-width:none;align-items:center;touch-action:pan-x;}
 .recent-strip::-webkit-scrollbar{display:none}
 .recent-card{flex:0 0 100%;min-width:0;scroll-snap-align:center;display:flex;flex-direction:column;gap:8px;transition:transform .2s,opacity .2s;}
 .recent-title{display:flex;gap:8px;align-items:center;color:#fff;font-size:calc(13px * var(--app-text-scale,1));text-shadow:0 1px 4px #0008;}
 .recent-title .recent-icon{width:26px!important;height:26px!important;min-width:26px!important;border-radius:8px!important;margin:0!important;}
-.recent-shot{position:relative;display:block;overflow:hidden;width:100%;height:min(52dvh,430px);border-radius:22px;border:1px solid #ffffff30;background:var(--c-bg,#eee);padding:0;box-shadow:none;text-align:left;touch-action:pan-x;}
+.recent-shot{position:relative;display:block;overflow:hidden;width:100%;aspect-ratio:var(--phone-preview-ratio);border-radius:22px;border:1px solid #ffffff30;background:var(--c-bg,#eee);padding:0;box-shadow:none;text-align:left;touch-action:pan-x;}
 .recent-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
 .recent-placeholder,.recent-empty{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;height:100%;color:var(--c-text,#555);font-size:calc(13px * var(--app-text-scale,1));}
 .recent-empty{width:100%;min-height:180px;color:#fff;text-shadow:0 1px 4px #0006;}
@@ -1885,7 +1885,7 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .recent-preview [data-recent-frozen]::before,.recent-preview [data-recent-frozen]::after{content:none!important;display:none!important;}
 
 /* Keep offscreen cards intact while allowing the renderer to skip their painting. */
-.desktop-recents .recent-shot{content-visibility:auto;contain-intrinsic-size:auto 430px;}
+.desktop-recents .recent-shot{content-visibility:auto;}
 .desktop-recents .recent-transition-ghost{content-visibility:visible;}
 .recent-desktop-backdrop{contain:strict;will-change:transform;}
 

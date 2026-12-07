@@ -95,8 +95,8 @@ html body .phone-lock-clock svg text{font-family:var(--lock-clock-family,PhoneAp
 
 /* Build18-016: crop the SVG to the measured glyph bounds; height grows from its top. */
 .phone-lock-clock[data-clock-custom=true]{margin-top:clamp(-20px,var(--lock-clock-offset,0px),min(120px,15cqh))}
-.phone-lock-clock[data-clock-custom=true] time{margin-top:5px;aspect-ratio:var(--lock-clock-ratio);max-height:clamp(70px,calc(76cqh - max(0px,var(--lock-clock-offset,0px))),580px)}
-.phone-lock-clock[data-clock-custom=true] svg{display:block;width:100%;height:100%;max-height:none!important;overflow:visible;filter:drop-shadow(0 2px 2px #0003)}
+.phone-lock-clock[data-clock-custom=true] time{position:relative;left:50%;transform:translateX(-50%);margin:8px 0 0;aspect-ratio:var(--lock-clock-ratio);max-height:clamp(70px,calc(76cqh - max(0px,var(--lock-clock-offset,0px))),580px)}
+.phone-lock-clock[data-clock-custom=true] svg{display:block;width:100%;height:100%;max-height:none!important;overflow:visible;filter:none}
 .phone-lock[data-stage=awake]:has(.lock-music-wrap) .phone-lock-clock[data-clock-custom=true] time{max-height:clamp(65px,calc(100cqh - 240px - max(0px,var(--lock-clock-offset,0px))),470px)}
 @container(max-height:570px){.phone-lock-clock[data-clock-custom=true] time{max-height:clamp(65px,calc(72cqh - max(0px,var(--lock-clock-offset,0px))),360px)}.phone-lock[data-stage=awake]:has(.lock-music-wrap) .phone-lock-clock[data-clock-custom=true] time{max-height:clamp(55px,calc(100cqh - 200px - max(0px,var(--lock-clock-offset,0px))),300px)}}
 .lock-settings-page{padding:12px 18px 28px;min-height:0;overflow:auto;flex:1;display:flex;flex-direction:column;gap:18px;color:var(--c-text-title);font-size:calc(14px*var(--app-text-scale,1))}
@@ -122,7 +122,7 @@ html body .phone-lock-clock svg text{font-family:var(--lock-clock-family,PhoneAp
 .lock-preview-modes{display:flex;margin:0 auto 10px;padding:3px;background:var(--c-input);border-radius:10px;width:fit-content}
 .lock-preview-modes button{border:0;border-radius:8px;padding:6px 15px;background:transparent;color:var(--c-text);font-size:calc(12px*var(--app-text-scale,1))}
 .lock-preview-modes button[aria-pressed=true]{background:var(--c-panel);color:var(--c-text-title);box-shadow:0 1px 3px #0001}
-.lock-clock-preview{container-type:size;position:relative;width:min(100%,238px);aspect-ratio:390/800;height:auto;min-height:0;margin:auto;padding:25px 12px 14px;box-sizing:border-box;border-radius:23px;border:1px solid var(--c-card-border)}
+.lock-clock-preview{container-type:size;position:relative;width:min(100%,238px);aspect-ratio:var(--phone-preview-ratio);height:auto;min-height:0;margin:auto;padding:25px 12px 14px;box-sizing:border-box;border-radius:23px;border:1px solid var(--c-card-border)}
 .lock-clock-preview .phone-lock-clock{margin-inline:auto}
 .lock-clock-preview .phone-lock-clock .phone-lock-date{font-size:10px!important;min-height:14px}
 .lock-clock-preview .phone-lock-clock[data-clock-custom=true]{margin-top:clamp(-12px,calc(var(--lock-clock-offset,0px)*.61),15cqh)}

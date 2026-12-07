@@ -513,8 +513,8 @@ export function PhoneThemeApp({
                         const next={...draft,cssOverrides:{...draft.cssOverrides,"--phone-appearance":item.key}};
                         onDraftChange(next);void onApply(next);
                       }}>
-                        <span className="relative w-full max-w-[66px] h-[86px] rounded-xl overflow-hidden border" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)",background:item.key==="system"?"linear-gradient(90deg,#f3f3f7 50%,#202126 50%)":item.key==="night"?"#202126":"#f3f3f7"}}>
-                          {[0,1,2].map(i=><span key={i} className="absolute left-[12%] right-[12%] h-[17px] rounded-md" style={{top:12+i*23,background:item.key==="system"?"linear-gradient(90deg,#fff 50%,#383940 50%)":item.key==="night"?"#383940":"#fff"}}/>)}
+                        <span className="relative w-full max-w-[58px] rounded-xl overflow-hidden border" style={{aspectRatio:"var(--phone-preview-ratio)",borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)",background:item.key==="system"?"linear-gradient(90deg,#f3f3f7 50%,#202126 50%)":item.key==="night"?"#202126":"#f3f3f7"}}>
+                          {[0,1,2].map(i=><span key={i} className="absolute left-[12%] right-[12%] h-[16%] rounded-md" style={{top:`${19+i*23}%`,background:item.key==="system"?"linear-gradient(90deg,#fff 50%,#383940 50%)":item.key==="night"?"#383940":"#fff"}}/>)}
                         </span>
                         <span>{item.label}</span>
                         <span aria-hidden="true" className="w-4 h-4 rounded-full border flex items-center justify-center" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)"}}>{selected&&<span className="w-2 h-2 rounded-full bg-[var(--c-icon-active)]"/>}</span>
