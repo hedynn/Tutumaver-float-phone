@@ -1840,25 +1840,18 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .desktop-icon-size-control .menu-desc { min-width:38px; text-align:right; white-space:nowrap; }
 
 /* LAB recent apps: use the existing desktop glass palette and preserve Dock geometry. */
+/* The opaque switcher covers these layers. Keep the live app mounted without painting it. */
+.phone-shell[data-recents-open] > :is(.phone-workspace,.phone-wallpaper,.dock){visibility:hidden;content-visibility:hidden;}
 .desktop-recents{position:absolute;inset:0;z-index:452;background:#e4e7eb;overflow:hidden;container-type:size;isolation:isolate;}
 .recent-strip{
   position:absolute;inset:0 0 52px;display:grid;place-items:center;z-index:2;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
 }
 .recent-slot{
-  --recent-card-width:min(70cqw,calc(min(69cqh,600px) * var(--phone-preview-ratio)));
-  --recent-offset:calc(var(--recent-position,0) - var(--recent-index));
-  --recent-ahead:max(0,var(--recent-offset));
-  --recent-behind:max(0,-1 * var(--recent-offset));
-  position:absolute;left:50%;width:var(--recent-card-width);
-  transform:
-    translate3d(
-      calc(-50% + var(--recent-ahead) * (var(--recent-card-width) + 14px) - var(--recent-behind) * 16cqw),
-      calc(var(--recent-lift,0px) + min(22px,var(--recent-behind) * 11px)),0
-    )
-    scale(max(.82,1 - var(--recent-behind) * .075));
+  position:absolute;left:50%;width:min(70cqw,calc(min(69cqh,600px) * var(--phone-preview-ratio)));
 }
-.recent-strip:not([data-dragging]) .recent-slot[data-lifting]{transition:transform .23s cubic-bezier(.2,.72,.25,1);}
+.recent-strip:not([data-dragging]) .recent-slot[data-lifting] > .recent-card{transition:transform .23s cubic-bezier(.2,.72,.25,1);}
+.recent-slot[data-lifting]{transition:transform .23s cubic-bezier(.2,.72,.25,1);}
 .recent-slot[data-lifting]{z-index:12!important;}
 .recent-slot:not([data-front]) .recent-title{visibility:hidden;}
 .recent-card{display:flex;flex-direction:column;gap:9px;}
@@ -1880,7 +1873,7 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .recent-desktop-backdrop{position:absolute;inset:0;pointer-events:none;background:#e4e7eb;overflow:hidden;contain:paint;}
 .recent-desktop-wallpaper{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(20px);}
 .desktop-recents::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0002,#0005);pointer-events:none;}
-@media(prefers-reduced-motion:reduce){.recent-strip:not([data-dragging]) .recent-slot[data-lifting]{transition:none;}}
+@media(prefers-reduced-motion:reduce){.recent-strip:not([data-dragging]) .recent-slot[data-lifting] > .recent-card{transition:none;}}
 
 .recent-preview [data-recent-frozen]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 

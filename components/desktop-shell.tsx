@@ -4631,6 +4631,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
               className={activeApp ? "phone-shell app-open-shell" : "phone-shell"}
               data-ui="phone-screen"
               data-active-app={activeApp || ""}
+              data-recents-open={showRecents&&draftTheme.showDesktopRecents===true?true:undefined}
               data-recents-enabled={draftTheme.showDesktopRecents===true?"true":"false"}
               data-app={activeApp || ""}
               data-shadows={Number(renderTheme.cssOverrides["--desktop-global-shadow"] ?? (renderTheme.enableGlobalShadows ? "0.5" : "0")) > 0 ? "on" : "off"}

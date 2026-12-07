@@ -31,22 +31,36 @@ export function captureRecentPreview(shell:HTMLElement):RecentPreview|undefined{
  const workspace=shell.querySelector<HTMLElement>(".phone-workspace");
  if(!workspace||!workspace.offsetWidth||!workspace.offsetHeight)return;
  const bounds=workspace.getBoundingClientRect();
- let count=0;const scrolls:RecentPreview["scrolls"]=[];
+ let count=0;
+ let images=0;
+ const scrolls:RecentPreview["scrolls"]=[];
+ function intersects(bounds:DOMRect,rect:DOMRect){
+  return rect.width>0&&rect.height>0&&rect.right>bounds.left&&rect.left<bounds.right&&rect.bottom>bounds.top&&rect.top<bounds.bottom;
+ }
  function copy(source:Node):Node|null{
   if(source.nodeType===3)return source.cloneNode(false);
   if(!(source instanceof Element))return null;
-  if(++count>900)throw Error("preview limit");
+  if(source.matches("source,[role=dialog],.modal-overlay,[data-ui=multi-select],.chat-multi-select-check,.desktop-home-bar,.desktop-recents"))return null;
   const st=getComputedStyle(source);
   if(st.display==="none"||st.visibility==="hidden")return null;
-  if(source.matches("[role=dialog],.modal-overlay,[data-ui=multi-select],.chat-multi-select-check,.desktop-home-bar,.desktop-recents"))return null;
+  if(++count>900)throw Error("preview limit");
   if(OMIT.has(source.tagName)||source instanceof HTMLInputElement||source instanceof HTMLTextAreaElement){
    const placeholder=document.createElement("div");placeholder.style.cssText=`width:${(source as HTMLElement).offsetWidth||0}px;height:${(source as HTMLElement).offsetHeight||0}px;background:rgba(127,127,127,.12);border-radius:${st.borderRadius};flex:none`;return placeholder;
   }
-  const clone=source.cloneNode(false) as HTMLElement;
+  const isImage=source instanceof HTMLImageElement;
+  const imageURL=isImage&&source.complete&&source.naturalWidth>0&&images<24&&intersects(bounds,source.getBoundingClientRect())?(source.currentSrc||source.src):"";
+  // A preview should never initiate a request for an off-screen or unloaded photo.
+  const clone=isImage?document.createElement(imageURL?"img":"span"):source.cloneNode(false) as HTMLElement;
   for(const attr of Array.from(clone.attributes))if(/^on/i.test(attr.name)||["id","autofocus","contenteditable","href","srcdoc","tabindex"].includes(attr.name))clone.removeAttribute(attr.name);
   clone.setAttribute("data-recent-frozen","");
   clone.setAttribute("style",snapshotStyle(st)+"animation:none!important;transition:none!important;pointer-events:none!important;");
-  if(source instanceof HTMLImageElement){clone.removeAttribute("srcset");clone.setAttribute("src",source.currentSrc||source.src);clone.setAttribute("loading","eager");clone.removeAttribute("sizes");}
+  if(imageURL){
+   images++;
+   clone.setAttribute("decoding","async");
+   clone.setAttribute("src",imageURL);
+  }else if(isImage&&st.display==="inline"){
+   clone.style.setProperty("display","inline-block","important");
+  }
   for(const pseudo of ["::before","::after"]){
    const ps=getComputedStyle(source,pseudo);
    if(!ps.content||["none","normal"].includes(ps.content)||!(clone instanceof HTMLElement))continue;
@@ -129,6 +143,9 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
  const index=useRef(0);
  const position=useRef(0);
  const frame=useRef(0);
+ const pendingPosition=useRef(0);
+ const frontSlot=useRef<HTMLElement|undefined>(undefined);
+ const geometry=useRef({width:0,card:0});
  const gesture=useRef<RecentGesture|null>(null);
  const dismissal=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const appOrder=apps.map(app=>app.id).join("\0");
@@ -139,9 +156,30 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
 
  function paint(next:number){
   position.current=next;
-  stage.current?.style.setProperty("--recent-position",String(next));
-  const front=Math.round(clamp(next));
-  slots.current.forEach((slot,slotIndex)=>slot.toggleAttribute("data-front",slotIndex===front));
+  const {width,card}=geometry.current;
+  slots.current.forEach((slot,slotIndex)=>{
+   const distance=next-slotIndex;
+   const behind=Math.max(0,-distance);
+   const x=Math.max(0,distance)*(card+14)-behind*width*.16;
+   const y=Math.min(22,behind*11);
+   const scale=Math.max(.82,1-behind*.075);
+   slot.style.transform=`translate3d(calc(-50% + ${x}px),${y}px,0) scale(${scale})`;
+  });
+  const front=slots.current[Math.round(clamp(next))];
+  if(front!==frontSlot.current){
+   frontSlot.current?.removeAttribute("data-front");
+   front?.setAttribute("data-front","");
+   frontSlot.current=front;
+  }
+ }
+
+ function queueDrag(next:number){
+  pendingPosition.current=next;
+  if(frame.current)return;
+  frame.current=window.requestAnimationFrame(()=>{
+   frame.current=0;
+   paint(pendingPosition.current);
+  });
  }
 
  function stopAnimation(){
@@ -170,9 +208,24 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
  }
 
  useLayoutEffect(()=>{
-  slots.current=Array.from(stage.current?.querySelectorAll<HTMLElement>(".recent-slot")??[]);
-  const saved=slots.current.findIndex(slot=>slot.dataset.recentId===focusedId.current);
+  const strip=stage.current;
+  if(!strip)return;
+  const cards=Array.from(strip.querySelectorAll<HTMLElement>(".recent-slot"));
+  slots.current=cards;
+  const resize=()=>{
+   const width=strip.clientWidth;
+   const card=cards[0]?.offsetWidth??0;
+   if(width===geometry.current.width&&card===geometry.current.card)return;
+   geometry.current={width,card};
+   paint(position.current);
+  };
+  resize();
+  const saved=cards.findIndex(slot=>slot.dataset.recentId===focusedId.current);
   focus(saved<0?index.current:saved);
+  const observer=new ResizeObserver(resize);
+  observer.observe(strip);
+  if(cards[0])observer.observe(cards[0]);
+  return()=>observer.disconnect();
  },[appOrder]);
  useEffect(()=>()=>{stopAnimation();clearTimeout(dismissal.current);},[]);
 
@@ -212,11 +265,12 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
    }
    const next=drag.origin+x/drag.step;
    const bounded=clamp(next);
-   paint(bounded+(next-bounded)*.19);
+   queueDrag(bounded+(next-bounded)*.19);
   }else if(drag.axis==="vertical"&&drag.index>=0){
-   const card=slots.current[drag.index];
-   card.dataset.lifting="";
-   card.style.setProperty("--recent-lift",`${Math.min(0,y)}px`);
+   const slot=slots.current[drag.index];
+   const card=slot.firstElementChild as HTMLElement;
+   slot.dataset.lifting="";
+   card.style.transform=`translate3d(0,${Math.min(0,y)}px,0)`;
   }
  }
 
@@ -236,19 +290,20 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
    const delta=Math.sign(travel)*Math.floor(Math.abs(travel)+.58);
    focus(base+(cancelled?0:delta),true);
   }else if(drag.axis==="vertical"&&drag.index>=0){
-   const card=slots.current[drag.index];
+   const slot=slots.current[drag.index];
+   const card=slot.firstElementChild as HTMLElement;
    if(!cancelled&&y < -64){
-    const id=card.dataset.recentId;
+    const id=slot.dataset.recentId;
     const next=index.current===drag.index?(slots.current[drag.index+1]??slots.current[drag.index-1]):slots.current[index.current];
-    card.style.setProperty("--recent-lift",`-${event.currentTarget.clientHeight+140}px`);
+    card.style.transform=`translate3d(0,-${event.currentTarget.clientHeight+140}px,0)`;
     dismissal.current=setTimeout(()=>{
      dismissal.current=undefined;
      focusedId.current=next?.dataset.recentId;
      if(id)onRemove(id);
     },window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?0:230);
    }else{
-    card.style.removeProperty("--recent-lift");
-    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches||y>=0)delete card.dataset.lifting;
+    card.style.transform="";
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches||y>=0)delete slot.dataset.lifting;
    }
    focus(Math.round(position.current),true);
   }else if(!cancelled&&!drag.axis){
@@ -271,8 +326,8 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
     focus(index.current+(e.key==="ArrowLeft"?1:-1),true);
    }}>
    {apps.map((app,slotIndex)=>(
-    <div className="recent-slot" key={app.id} data-recent-id={app.id} style={{"--recent-index":slotIndex,zIndex:apps.length-slotIndex} as CSSProperties}
-     onTransitionEnd={e=>{if(e.target===e.currentTarget&&!dismissal.current)delete e.currentTarget.dataset.lifting;}}>
+    <div className="recent-slot" key={app.id} data-recent-id={app.id} style={{zIndex:apps.length-slotIndex}}
+     onTransitionEnd={e=>{if(e.propertyName==="transform"&&e.target===e.currentTarget.firstElementChild&&!dismissal.current)delete e.currentTarget.dataset.lifting;}}>
      <div className="recent-card">
       <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
       <button type="button" className="recent-shot" aria-label={`打开${label(app.id)}`}
