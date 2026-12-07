@@ -53,6 +53,7 @@ import {
     Clock,
     FileCode2,
     Heart,
+    Images,
     MessageSquare,
     MessageSquareDashed,
     Palette,
@@ -422,38 +423,53 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 }
                 .chat-profile-background-menu {
                     position: fixed;
-                    inset: 0;
-                    width: min(220px, calc(100% - 32px));
-                    margin: auto;
+                    inset: clamp(12px, var(--profile-menu-top, 50dvh), calc(100dvh - 132px - env(safe-area-inset-bottom, 0px))) 0 auto;
+                    width: min(248px, calc(100% - 40px));
+                    max-height: calc(100dvh - 24px);
+                    margin: 0 auto;
                     padding: 0;
-                    border: 1px solid color-mix(in srgb, var(--c-text-title) 10%, transparent);
-                    border-radius: 13px;
-                    background: var(--c-panel);
-                    color: var(--c-text-title);
-                    box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+                    border: 0;
+                    border-radius: 14px;
+                    background: rgb(248 248 250 / 88%);
+                    -webkit-backdrop-filter: blur(22px);
+                    backdrop-filter: blur(22px);
+                    color: #25272b;
+                    box-shadow: 0 8px 30px rgb(0 0 0 / 14%);
+                }
+                .chat-app[data-chat-theme="dark"] .chat-profile-background-menu {
+                    background: rgb(42 43 48 / 90%);
+                    color: #f3f3f5;
                 }
                 .chat-profile-background-menu::backdrop {
                     background: transparent;
                 }
                 .chat-profile-background-menu button {
-                    display: block;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 10px;
                     width: 100%;
-                    min-height: 44px;
-                    padding: 8px 14px;
+                    min-height: 49px;
+                    padding: 10px 15px;
                     border: 0;
                     background: transparent;
                     color: inherit;
+                    font-size: calc(15px * var(--app-text-scale, 1));
+                    line-height: 1.35;
                     text-align: left;
                     cursor: pointer;
                 }
                 .chat-profile-background-menu button + button {
-                    border-top: 1px solid color-mix(in srgb, var(--c-text-title) 9%, transparent);
-                    color: var(--c-text);
+                    border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
                 }
-                .chat-profile-background-picker:focus-visible,
-                .chat-profile-background-menu button:focus-visible {
-                    outline: 2px solid currentColor;
-                    outline-offset: -3px;
+                .chat-profile-background-menu svg {
+                    flex: none;
+                }
+                .chat-profile-background-picker,
+                .chat-profile-background-menu,
+                .chat-profile-background-menu button {
+                    outline: none;
+                    -webkit-tap-highlight-color: transparent;
                 }
                 .chat-profile-identity > .chat-profile-name-block,
                 .chat-profile-identity > .chat-profile-stats {
@@ -617,9 +633,17 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                                 className="chat-profile-background-picker"
                                 aria-label={profileBackground ? "更换主页背景" : "设置主页背景"}
                                 aria-haspopup={profileBackground ? "dialog" : undefined}
-                                onClick={() => {
-                                    if (profileBackground) profileBackgroundMenuRef.current?.showModal();
-                                    else profileBackgroundInputRef.current?.click();
+                                onClick={event => {
+                                    if (!profileBackground) {
+                                        profileBackgroundInputRef.current?.click();
+                                        return;
+                                    }
+                                    const menu = profileBackgroundMenuRef.current;
+                                    if (!menu) return;
+                                    const trigger = event.currentTarget.getBoundingClientRect();
+                                    const top = event.detail ? event.clientY + 10 : trigger.top + trigger.height / 2;
+                                    menu.style.setProperty("--profile-menu-top", `${top}px`);
+                                    menu.showModal();
                                 }}
                                 disabled={backgroundUpdating}
                             >
@@ -645,17 +669,19 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                                 }}
                             >
                                 <div>
-                                    <button type="button" className="ts-14" onClick={() => {
+                                    <button type="button" onClick={() => {
                                         profileBackgroundMenuRef.current?.close();
                                         profileBackgroundInputRef.current?.click();
                                     }}>
-                                        更换图片
+                                        <span>更换图片</span>
+                                        <Images size={19} strokeWidth={1.65} aria-hidden="true" />
                                     </button>
-                                    <button type="button" className="ts-12" onClick={() => {
+                                    <button type="button" onClick={() => {
                                         profileBackgroundMenuRef.current?.close();
                                         void updateProfileBackground();
                                     }}>
-                                        清空当前背景
+                                        <span>清空当前背景</span>
+                                        <Trash2 size={19} strokeWidth={1.65} aria-hidden="true" />
                                     </button>
                                 </div>
                             </dialog>
