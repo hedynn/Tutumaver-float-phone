@@ -1852,11 +1852,10 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .desktop-recents{position:absolute;inset:0;z-index:452;background:#e4e7eb;overflow:hidden;container-type:size;isolation:isolate;}
 .recent-strip {
   --recent-card-width: min(70cqw, calc(min(69cqh, 600px) * var(--phone-preview-ratio)));
+  --recent-snap-step: 64cqw;
   position: absolute;
   inset: 0 0 52px;
   z-index: 2;
-  display: flex;
-  align-items: center;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -1867,21 +1866,37 @@ html[data-zoom-fallback] .phone-shell-wrap {
   -webkit-touch-callout: none;
 }
 .recent-strip::-webkit-scrollbar { display: none; }
-.recent-strip::before,
-.recent-strip::after {
-  content: "";
-  flex: 0 0 calc((100% - var(--recent-card-width)) / 2);
-}
-.recent-slot {
+.recent-track {
   position: relative;
-  flex: 0 0 var(--recent-card-width);
-  scroll-snap-align: center;
+  width: calc(100% + var(--recent-spaces) * var(--recent-snap-step));
+  height: 100%;
+}
+.recent-snap-point {
+  position: absolute;
+  left: calc(var(--recent-index) * var(--recent-snap-step));
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  scroll-snap-align: start;
   scroll-snap-stop: always;
 }
-.recent-slot + .recent-slot { margin-left: calc(var(--recent-card-width) * -.24); }
+.recent-stage {
+  position: sticky;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 100cqw;
+  height: 100%;
+  overflow: clip;
+}
+.recent-slot {
+  position: absolute;
+  left: 50%;
+  width: var(--recent-card-width);
+}
 .recent-slot[data-releasing] > .recent-card { transition: transform .23s cubic-bezier(.2,.72,.25,1); }
 .recent-slot[data-lifting] { z-index: 12 !important; }
-.recent-slot:not([data-front]) .recent-title{visibility:hidden;}
+.recent-slot:not([data-front]):not([data-front] ~ .recent-slot) .recent-title > span:last-child{visibility:hidden;}
 .recent-card{display:flex;flex-direction:column;gap:9px;}
 .recent-title{display:flex;gap:8px;align-items:center;margin-inline:8px;color:#fff;font-size:calc(14px * var(--app-text-scale,1));font-weight:600;text-shadow:0 1px 4px #0008;}
 .recent-title .recent-icon{width:26px!important;height:26px!important;min-width:26px!important;border-radius:8px!important;margin:0!important;}

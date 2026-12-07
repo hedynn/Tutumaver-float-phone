@@ -137,36 +137,62 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
  const frontSlot=useRef<HTMLElement|undefined>(undefined);
  const gesture=useRef<RecentGesture|null>(null);
  const dismissal=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const geometry=useRef({width:0,card:0,step:0});
  const appOrder=apps.map(app=>app.id).join("\0");
 
- function syncFront(){
+ // Scroll snap and momentum run on the rail. The sticky stage only projects the cards.
+ function syncCards(){
   const strip=stage.current;
-  if(!strip||slots.current.length===0)return;
-  const range=strip.scrollWidth-strip.clientWidth;
-  const i=range>0?Math.round(strip.scrollLeft/range*(slots.current.length-1)):0;
-  const front=slots.current[Math.max(0,Math.min(slots.current.length-1,i))];
-  if(front===frontSlot.current&&front.hasAttribute("data-front"))return;
-  frontSlot.current?.removeAttribute("data-front");
-  front.setAttribute("data-front","");
-  frontSlot.current=front;
+  const cards=slots.current;
+  if(!strip||cards.length===0)return;
+  const {width,card,step}=geometry.current;
+  const position=step>0?Math.max(0,Math.min(cards.length-1,strip.scrollLeft/step)):0;
+  const front=cards[Math.round(position)];
+  if(front!==frontSlot.current||!front.hasAttribute("data-front")){
+   frontSlot.current?.removeAttribute("data-front");
+   front.setAttribute("data-front","");
+   frontSlot.current=front;
+  }
+  cards.forEach((slot,i)=>{
+   const distance=i-position;
+   const behind=Math.max(0,-distance);
+   const x=Math.max(0,distance)*card*.78-behind*width*.16;
+   const y=Math.min(22,behind*11);
+   const scale=Math.max(.82,1-behind*.075);
+   slot.style.transform=`translate3d(calc(-50% + ${x}px),${y}px,0) scale(${scale})`;
+  });
  }
 
  function centerSlot(slot:HTMLElement,behavior:ScrollBehavior="instant"){
   const strip=stage.current;
   if(!strip)return;
-  const left=slot.offsetLeft+(slot.offsetWidth-strip.clientWidth)/2;
+  const left=slots.current.indexOf(slot)*geometry.current.step;
   if(behavior==="instant")strip.scrollLeft=left;
   else strip.scrollTo({left,behavior});
-  syncFront();
+  syncCards();
  }
 
  useLayoutEffect(()=>{
   const strip=stage.current;
   if(!strip)return;
   const previous=frontSlot.current?.dataset.recentId;
-  slots.current=Array.from(strip.querySelectorAll<HTMLElement>(".recent-slot"));
-  const front=slots.current.find(slot=>slot.dataset.recentId===previous)??slots.current.at(-1);
-  if(front)centerSlot(front);
+  const cards=Array.from(strip.querySelectorAll<HTMLElement>(".recent-slot"));
+  slots.current=cards;
+  const measure=(preferred?:HTMLElement)=>{
+   const width=strip.clientWidth;
+   const card=cards[0]?.offsetWidth??0;
+   const step=cards.length>1?(strip.scrollWidth-width)/(cards.length-1):0;
+   const old=geometry.current;
+   if(!preferred&&width===old.width&&card===old.card&&step===old.step)return;
+   geometry.current={width,card,step};
+   const front=preferred??frontSlot.current;
+   if(front)centerSlot(front);
+  };
+  measure(cards.find(slot=>slot.dataset.recentId===previous)??cards.at(-1));
+  const observer=new ResizeObserver(()=>measure());
+  observer.observe(strip);
+  if(cards[0])observer.observe(cards[0]);
+  return()=>observer.disconnect();
  },[appOrder]);
  useLayoutEffect(()=>()=>clearTimeout(dismissal.current),[]);
 
@@ -236,7 +262,7 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
  return <div className="desktop-recents" aria-label="多任务后台" onClick={e=>{if(e.target===e.currentTarget){e.stopPropagation();onClose();}}}>
   <div className="recent-desktop-backdrop" aria-hidden="true"><div className="recent-desktop-wallpaper" style={{...backgroundStyle,filter:undefined}}/></div>
   <div ref={stage} className="recent-strip" tabIndex={0} aria-label="左右滑动切换后台应用"
-   onScroll={syncFront} onPointerDown={start} onPointerMove={move} onPointerUp={e=>finish(e)}
+   onScroll={syncCards} onPointerDown={start} onPointerMove={move} onPointerUp={e=>finish(e)}
    onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>{if(e.target===e.currentTarget)finish(e,true);}}
    onKeyDown={e=>{
     if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
@@ -245,22 +271,27 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
     const next=slots.current[i+(e.key==="ArrowLeft"?-1:1)];
     if(next)centerSlot(next,window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth");
    }}>
-   {apps.slice().reverse().map((app,slotIndex)=>(
-    <div className="recent-slot" key={app.id} data-recent-id={app.id} style={{zIndex:slotIndex+1}}
-     onTransitionEnd={e=>{
-      if(e.propertyName!=="transform"||e.target!==e.currentTarget.firstElementChild||dismissal.current)return;
-      delete e.currentTarget.dataset.lifting;
-      delete e.currentTarget.dataset.releasing;
-     }}>
-     <div className="recent-card">
-      <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
-      <button type="button" className="recent-shot phone-screen-thumbnail" aria-label={`打开${label(app.id)}`}
-       onClick={e=>{if(e.detail===0&&!dismissal.current){e.stopPropagation();onOpen(app);}}}>
-       {app.preview?<Preview preview={app.preview}/>:<div className="recent-placeholder">{renderIcon(app.id)}<span>{label(app.id)}</span></div>}
-      </button>
-     </div>
+   <div className="recent-track" style={{"--recent-spaces":Math.max(0,apps.length-1)} as CSSProperties}>
+    {apps.map((app,i)=><span key={app.id} className="recent-snap-point" aria-hidden="true" style={{"--recent-index":i} as CSSProperties}/>)}
+    <div className="recent-stage">
+     {apps.slice().reverse().map((app,slotIndex)=>(
+      <div className="recent-slot" key={app.id} data-recent-id={app.id} style={{zIndex:slotIndex+1}}
+       onTransitionEnd={e=>{
+        if(e.propertyName!=="transform"||e.target!==e.currentTarget.firstElementChild||dismissal.current)return;
+        delete e.currentTarget.dataset.lifting;
+        delete e.currentTarget.dataset.releasing;
+       }}>
+       <div className="recent-card">
+        <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
+        <button type="button" className="recent-shot phone-screen-thumbnail" aria-label={`打开${label(app.id)}`}
+         onClick={e=>{if(e.detail===0&&!dismissal.current){e.stopPropagation();onOpen(app);}}}>
+         {app.preview?<Preview preview={app.preview}/>:<div className="recent-placeholder">{renderIcon(app.id)}<span>{label(app.id)}</span></div>}
+        </button>
+       </div>
+      </div>
+     ))}
     </div>
-   ))}
+   </div>
   </div>
  </div>;
 }
