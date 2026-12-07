@@ -1842,7 +1842,7 @@ html[data-zoom-fallback] .phone-shell-wrap {
 /* Keep the same circular corner radius relative to the width of each phone thumbnail. */
 .phone-screen-thumbnail {
   aspect-ratio: var(--phone-preview-ratio);
-  border-radius: 7% / calc(7% * (var(--phone-preview-ratio)));
+  border-radius: 13.5% / calc(13.5% * (var(--phone-preview-ratio)));
   overflow: hidden;
 }
 
@@ -1850,21 +1850,42 @@ html[data-zoom-fallback] .phone-shell-wrap {
 /* The opaque switcher covers these layers. Keep the live app mounted without painting it. */
 .phone-shell[data-recents-open] > :is(.phone-workspace,.phone-wallpaper,.dock){visibility:hidden;content-visibility:hidden;}
 .desktop-recents{position:absolute;inset:0;z-index:452;background:#e4e7eb;overflow:hidden;container-type:size;isolation:isolate;}
-.recent-strip{
-  position:absolute;inset:0 0 52px;display:grid;place-items:center;z-index:2;
-  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+.recent-strip {
+  --recent-card-width: min(70cqw, calc(min(69cqh, 600px) * var(--phone-preview-ratio)));
+  position: absolute;
+  inset: 0 0 52px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.recent-slot{
-  position:absolute;left:50%;width:min(70cqw,calc(min(69cqh,600px) * var(--phone-preview-ratio)));
+.recent-strip::-webkit-scrollbar { display: none; }
+.recent-strip::before,
+.recent-strip::after {
+  content: "";
+  flex: 0 0 calc((100% - var(--recent-card-width)) / 2);
 }
-.recent-strip:not([data-dragging]) .recent-slot[data-lifting] > .recent-card{transition:transform .23s cubic-bezier(.2,.72,.25,1);}
-.recent-slot[data-lifting]{transition:transform .23s cubic-bezier(.2,.72,.25,1);}
-.recent-slot[data-lifting]{z-index:12!important;}
+.recent-slot {
+  position: relative;
+  flex: 0 0 var(--recent-card-width);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.recent-slot + .recent-slot { margin-left: calc(var(--recent-card-width) * -.24); }
+.recent-slot[data-releasing] > .recent-card { transition: transform .23s cubic-bezier(.2,.72,.25,1); }
+.recent-slot[data-lifting] { z-index: 12 !important; }
 .recent-slot:not([data-front]) .recent-title{visibility:hidden;}
 .recent-card{display:flex;flex-direction:column;gap:9px;}
 .recent-title{display:flex;gap:8px;align-items:center;margin-inline:8px;color:#fff;font-size:calc(14px * var(--app-text-scale,1));font-weight:600;text-shadow:0 1px 4px #0008;}
 .recent-title .recent-icon{width:26px!important;height:26px!important;min-width:26px!important;border-radius:8px!important;margin:0!important;}
-.recent-shot{position:relative;display:block;width:100%;border:0;background:#fff;padding:0;box-shadow:0 8px 25px #0003;isolation:isolate;text-align:left;touch-action:none;}
+.recent-shot{position:relative;display:block;width:100%;border:0;background:#fff;padding:0;box-shadow:0 8px 25px #0003;isolation:isolate;text-align:left;}
 .recent-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:paint;}
 .recent-placeholder{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;height:100%;color:var(--c-text,#555);font-size:calc(13px * var(--app-text-scale,1));}
 
@@ -1880,7 +1901,7 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .recent-desktop-backdrop{position:absolute;inset:0;pointer-events:none;background:#e4e7eb;overflow:hidden;contain:paint;}
 .recent-desktop-wallpaper{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(20px);}
 .desktop-recents::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0002,#0005);pointer-events:none;}
-@media(prefers-reduced-motion:reduce){.recent-strip:not([data-dragging]) .recent-slot[data-lifting] > .recent-card{transition:none;}}
+@media(prefers-reduced-motion:reduce){.recent-slot[data-releasing] > .recent-card{transition:none;}}
 
 .recent-preview [data-recent-frozen]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 

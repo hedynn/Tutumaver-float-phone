@@ -101,12 +101,7 @@ type RecentGesture = {
  x: number;
  y: number;
  scale: number;
- step: number;
- origin: number;
- lastX: number;
- lastTime: number;
- speed: number;
- index: number;
+ slot: HTMLElement | null;
  axis: "horizontal" | "vertical" | null;
 };
 
@@ -139,112 +134,53 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
 }){
  const stage=useRef<HTMLDivElement>(null);
  const slots=useRef<HTMLElement[]>([]);
- const focusedId=useRef<string|undefined>(undefined);
- const index=useRef(0);
- const position=useRef(0);
- const frame=useRef(0);
- const pendingPosition=useRef(0);
  const frontSlot=useRef<HTMLElement|undefined>(undefined);
- const geometry=useRef({width:0,card:0});
  const gesture=useRef<RecentGesture|null>(null);
  const dismissal=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const appOrder=apps.map(app=>app.id).join("\0");
 
- function clamp(next:number){
-  return Math.max(0,Math.min(slots.current.length-1,next));
+ function syncFront(){
+  const strip=stage.current;
+  if(!strip||slots.current.length===0)return;
+  const range=strip.scrollWidth-strip.clientWidth;
+  const i=range>0?Math.round(strip.scrollLeft/range*(slots.current.length-1)):0;
+  const front=slots.current[Math.max(0,Math.min(slots.current.length-1,i))];
+  if(front===frontSlot.current&&front.hasAttribute("data-front"))return;
+  frontSlot.current?.removeAttribute("data-front");
+  front.setAttribute("data-front","");
+  frontSlot.current=front;
  }
 
- function paint(next:number){
-  position.current=next;
-  const {width,card}=geometry.current;
-  slots.current.forEach((slot,slotIndex)=>{
-   const distance=next-slotIndex;
-   const behind=Math.max(0,-distance);
-   // Leave part of each neighboring card underneath throughout the swipe.
-   const x=Math.max(0,distance)*(card*.78)-behind*width*.16;
-   const y=Math.min(22,behind*11);
-   const scale=Math.max(.82,1-behind*.075);
-   slot.style.transform=`translate3d(calc(-50% + ${x}px),${y}px,0) scale(${scale})`;
-  });
-  const front=slots.current[Math.round(clamp(next))];
-  if(front!==frontSlot.current){
-   frontSlot.current?.removeAttribute("data-front");
-   front?.setAttribute("data-front","");
-   frontSlot.current=front;
-  }
- }
-
- function queueDrag(next:number){
-  pendingPosition.current=next;
-  if(frame.current)return;
-  frame.current=window.requestAnimationFrame(()=>{
-   frame.current=0;
-   paint(pendingPosition.current);
-  });
- }
-
- function stopAnimation(){
-  if(frame.current)window.cancelAnimationFrame(frame.current);
-  frame.current=0;
- }
-
- function focus(next:number,animate=false){
-  stopAnimation();
-  const target=clamp(next);
-  const from=position.current;
-  index.current=target;
-  focusedId.current=slots.current[target]?.dataset.recentId;
-  if(!animate||Math.abs(from-target)<.001||window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-   paint(target);
-   return;
-  }
-  const duration=Math.min(300,190+Math.abs(from-target)*85);
-  const started=window.performance.now();
-  function settle(now:number){
-   const progress=Math.min(1,(now-started)/duration);
-   paint(target+(from-target)*(1-progress)**3);
-   frame.current=progress<1?window.requestAnimationFrame(settle):0;
-  }
-  frame.current=window.requestAnimationFrame(settle);
+ function centerSlot(slot:HTMLElement,behavior:ScrollBehavior="instant"){
+  const strip=stage.current;
+  if(!strip)return;
+  const left=slot.offsetLeft+(slot.offsetWidth-strip.clientWidth)/2;
+  if(behavior==="instant")strip.scrollLeft=left;
+  else strip.scrollTo({left,behavior});
+  syncFront();
  }
 
  useLayoutEffect(()=>{
   const strip=stage.current;
   if(!strip)return;
-  const cards=Array.from(strip.querySelectorAll<HTMLElement>(".recent-slot"));
-  slots.current=cards;
-  const resize=()=>{
-   const width=strip.clientWidth;
-   const card=cards[0]?.offsetWidth??0;
-   if(width===geometry.current.width&&card===geometry.current.card)return;
-   geometry.current={width,card};
-   paint(position.current);
-  };
-  resize();
-  const saved=cards.findIndex(slot=>slot.dataset.recentId===focusedId.current);
-  focus(saved<0?index.current:saved);
-  const observer=new ResizeObserver(resize);
-  observer.observe(strip);
-  if(cards[0])observer.observe(cards[0]);
-  return()=>observer.disconnect();
+  const previous=frontSlot.current?.dataset.recentId;
+  slots.current=Array.from(strip.querySelectorAll<HTMLElement>(".recent-slot"));
+  const front=slots.current.find(slot=>slot.dataset.recentId===previous)??slots.current.at(-1);
+  if(front)centerSlot(front);
  },[appOrder]);
- useLayoutEffect(()=>()=>{stopAnimation();clearTimeout(dismissal.current);},[]);
+ useLayoutEffect(()=>()=>clearTimeout(dismissal.current),[]);
 
  function start(event:ReactPointerEvent<HTMLDivElement>){
   if(event.button!==0||gesture.current||dismissal.current)return;
-  const target=event.currentTarget;
-  const width=target.clientWidth;
+  const strip=event.currentTarget;
+  const width=strip.clientWidth;
   if(!width)return;
   event.stopPropagation();
-  stopAnimation();
-  const card=(event.target as Element).closest<HTMLElement>(".recent-slot");
   gesture.current={
    pointer:event.pointerId,x:event.clientX,y:event.clientY,
-   scale:width/target.getBoundingClientRect().width||1,
-   step:width*.64,origin:position.current,lastX:0,lastTime:event.timeStamp,speed:0,
-   index:card?slots.current.indexOf(card):-1,axis:null,
+   scale:width/strip.getBoundingClientRect().width||1,
+   slot:(event.target as Element).closest<HTMLElement>(".recent-slot"),axis:null,
   };
-  target.setPointerCapture(event.pointerId);
  }
 
  function move(event:ReactPointerEvent<HTMLDivElement>){
@@ -254,23 +190,12 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   const x=(event.clientX-drag.x)*drag.scale;
   const y=(event.clientY-drag.y)*drag.scale;
   if(!drag.axis&&Math.hypot(x,y)>7){
-   drag.axis=Math.abs(y)>Math.abs(x)? "vertical":"horizontal";
-   event.currentTarget.dataset.dragging="";
+   drag.axis=Math.abs(y)>Math.abs(x)?"vertical":"horizontal";
+   if(drag.axis==="vertical"&&drag.slot)event.currentTarget.setPointerCapture(event.pointerId);
   }
-  if(drag.axis==="horizontal"){
-   const elapsed=event.timeStamp-drag.lastTime;
-   if(elapsed>=8){
-    drag.speed=.3*drag.speed+.7*(x-drag.lastX)/elapsed;
-    drag.lastX=x;
-    drag.lastTime=event.timeStamp;
-   }
-   const next=drag.origin+x/drag.step;
-   const bounded=clamp(next);
-   queueDrag(bounded+(next-bounded)*.19);
-  }else if(drag.axis==="vertical"&&drag.index>=0){
-   const slot=slots.current[drag.index];
-   const card=slot.firstElementChild as HTMLElement;
-   slot.dataset.lifting="";
+  if(drag.axis==="vertical"&&drag.slot){
+   const card=drag.slot.firstElementChild as HTMLElement;
+   drag.slot.dataset.lifting="";
    card.style.transform=`translate3d(0,${Math.min(0,y)}px,0)`;
   }
  }
@@ -280,55 +205,53 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   if(!drag||drag.pointer!==event.pointerId)return;
   event.stopPropagation();
   gesture.current=null;
-  delete event.currentTarget.dataset.dragging;
-  const x=(event.clientX-drag.x)*drag.scale;
+  const slot=drag.slot;
   const y=(event.clientY-drag.y)*drag.scale;
-  if(drag.axis==="horizontal"){
-   const coast=event.timeStamp-drag.lastTime<85?Math.max(-drag.step*.35,Math.min(drag.step*.35,drag.speed*115)):0;
-   const origin=clamp(drag.origin);
-   const base=Math.round(origin);
-   const travel=(origin-base)+(Math.abs(x)<18?0:(x+coast)/drag.step);
-   const delta=Math.sign(travel)*Math.floor(Math.abs(travel)+.58);
-   focus(base+(cancelled?0:delta),true);
-  }else if(drag.axis==="vertical"&&drag.index>=0){
-   const slot=slots.current[drag.index];
+  if(drag.axis==="vertical"&&slot){
    const card=slot.firstElementChild as HTMLElement;
+   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+   slot.dataset.releasing="";
    if(!cancelled&&y < -64){
     const id=slot.dataset.recentId;
-    const next=index.current===drag.index?(slots.current[drag.index+1]??slots.current[drag.index-1]):slots.current[index.current];
+    const i=slots.current.indexOf(slot);
+    const next=frontSlot.current===slot?(slots.current[i-1]??slots.current[i+1]):frontSlot.current;
     card.style.transform=`translate3d(0,-${event.currentTarget.clientHeight+140}px,0)`;
     dismissal.current=setTimeout(()=>{
      dismissal.current=undefined;
-     focusedId.current=next?.dataset.recentId;
+     frontSlot.current=next;
      if(id)onRemove(id);
-    },window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?0:230);
+    },reduced?0:230);
    }else{
+    const lifted=card.style.transform!=="translate3d(0,0px,0)";
     card.style.transform="";
-    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches||y>=0)delete slot.dataset.lifting;
+    if(reduced||!lifted){delete slot.dataset.lifting;delete slot.dataset.releasing;}
    }
-   focus(Math.round(position.current),true);
-  }else if(!cancelled&&!drag.axis){
+  }else if(!cancelled&&!drag.axis&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<=7){
    consumeReleasedTap();
-   const app=apps[drag.index];
+   const app=apps.find(item=>item.id===slot?.dataset.recentId);
    if(app)onOpen(app);else onClose();
-  }else{
-   focus(Math.round(position.current),true);
   }
  }
 
  return <div className="desktop-recents" aria-label="多任务后台" onClick={e=>{if(e.target===e.currentTarget){e.stopPropagation();onClose();}}}>
   <div className="recent-desktop-backdrop" aria-hidden="true"><div className="recent-desktop-wallpaper" style={{...backgroundStyle,filter:undefined}}/></div>
   <div ref={stage} className="recent-strip" tabIndex={0} aria-label="左右滑动切换后台应用"
-   onPointerDown={start} onPointerMove={move} onPointerUp={e=>finish(e)}
-   onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)}
+   onScroll={syncFront} onPointerDown={start} onPointerMove={move} onPointerUp={e=>finish(e)}
+   onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>{if(e.target===e.currentTarget)finish(e,true);}}
    onKeyDown={e=>{
     if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
     e.preventDefault();
-    focus(index.current+(e.key==="ArrowLeft"?1:-1),true);
+    const i=slots.current.findIndex(slot=>slot===frontSlot.current);
+    const next=slots.current[i+(e.key==="ArrowLeft"?-1:1)];
+    if(next)centerSlot(next,window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth");
    }}>
-   {apps.map((app,slotIndex)=>(
-    <div className="recent-slot" key={app.id} data-recent-id={app.id} style={{zIndex:apps.length-slotIndex}}
-     onTransitionEnd={e=>{if(e.propertyName==="transform"&&e.target===e.currentTarget.firstElementChild&&!dismissal.current)delete e.currentTarget.dataset.lifting;}}>
+   {apps.slice().reverse().map((app,slotIndex)=>(
+    <div className="recent-slot" key={app.id} data-recent-id={app.id} style={{zIndex:slotIndex+1}}
+     onTransitionEnd={e=>{
+      if(e.propertyName!=="transform"||e.target!==e.currentTarget.firstElementChild||dismissal.current)return;
+      delete e.currentTarget.dataset.lifting;
+      delete e.currentTarget.dataset.releasing;
+     }}>
      <div className="recent-card">
       <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
       <button type="button" className="recent-shot phone-screen-thumbnail" aria-label={`打开${label(app.id)}`}

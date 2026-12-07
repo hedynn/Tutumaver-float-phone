@@ -30,8 +30,6 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  const second=document.querySelector('.recent-slot[data-recent-id=music]');
  const shot=first.querySelector('.recent-shot');
  const lift=()=>first.firstElementChild.style.transform;
- const distance=()=>Number(first.style.transform.match(/calc\(-50% \+ (-?[.\d]+)px\)/)[1])/(400*.78);
- const tick=()=>React.act(async()=>new Promise(r=>setTimeout(r,20)));
  const assertSinglePreview=()=>{
   assert.equal(document.querySelectorAll('[data-recent-frozen]').length,2);
   assert.equal(document.querySelector('.recent-slot[data-recent-id=theme]'),first);
@@ -42,17 +40,15 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  assertSinglePreview();
  event(shot,'pointerup',200,270);
  assert.equal(lift(),'');assert.deepEqual(removed,[]);
- event(shot,'pointerdown',200,300);event(shot,'pointermove',338,299);await tick();
- assert(distance()>0);
- event(shot,'pointercancel',338,299);await settle();
- assert.equal(distance(),0);assert(first.hasAttribute('data-front'));
- event(shot,'pointerdown',200,300);event(shot,'pointermove',338,299);await tick();event(shot,'pointerup',338,299);
- await React.act(async()=>new Promise(r=>setTimeout(r,35)));
- const inFlight=Number(distance());
- assert(inFlight>0&&inFlight<1,'release interpolates through the in-flight position');
- event(shot,'pointerdown',200,300);event(shot,'pointermove',216,300);await tick();
- assert(Math.abs(Number(distance())-inFlight-.0625)<.01,'drag resumes from the visible position');
- event(shot,'pointercancel',216,300);await settle();
+ const strip=document.querySelector('.recent-strip');
+ Object.defineProperty(strip,'scrollWidth',{value:600});
+ strip.scrollLeft=300;
+ event(strip,'scroll',0,0);
+ assert(first.hasAttribute('data-front'));
+ strip.scrollLeft=0;
+ event(strip,'scroll',0,0);
+ assert(second.hasAttribute('data-front'));
+ event(shot,'pointerdown',200,300);event(shot,'pointermove',338,299);event(shot,'pointercancel',338,299);
  assert(second.hasAttribute('data-front'));assert.deepEqual(removed,[]);assert.equal(opened,0);
  event(shot,'pointerdown',200,300);event(shot,'pointermove',200,180);event(shot,'pointerup',200,180);
  assertSinglePreview();
@@ -85,6 +81,6 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  const nextApp=document.querySelector('#desktop-app');
  event(nextApp,'pointerdown',200,300);event(nextApp,'pointerup',200,300);event(nextApp,'click',200,300);
  assert.equal(desktopTaps,2,'a second tap works even when the first touch produced no compatibility click');
- console.log('PASS desktop recents: continuous drag, single-card dismiss, and click consumed before returning to desktop.');
+ console.log('PASS desktop recents: native scroll selection, single-card dismiss, and click consumed before returning to desktop.');
  }finally{React.act(()=>root.unmount());dom.window.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
