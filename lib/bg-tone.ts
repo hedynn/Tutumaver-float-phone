@@ -173,6 +173,8 @@ export async function detectElementTone(el: HTMLElement): Promise<"light" | "dar
  * 更具体的（如聊天室）优先于更通用的（如 app 外壳）。
  */
 function findBgElements(shell: HTMLElement, activeApp: string | null): HTMLElement[] {
+  const player = shell.querySelector<HTMLElement>(".music-player:not([data-recent-frozen])");
+  if (player?.getClientRects().length) return [player];
   if (!activeApp) {
     // 主页 → 壁纸
     const wallpaper = shell.querySelector(".phone-wallpaper") as HTMLElement | null;
@@ -181,6 +183,7 @@ function findBgElements(shell: HTMLElement, activeApp: string | null): HTMLEleme
 
   // 按优先级：具体子页面 > app 容器 > workspace 兜底
   const selectors = [
+    ...(activeApp === 'music' ? ['.music-app:not([data-recent-frozen])'] : []),
     '[class*="session-"]',        // 聊天室（z-20，最上层）
     '.qa-app-shell',               // 工坊
     '.reading-app-surface',        // 阅读书架/阅读器（暖黄色背景）

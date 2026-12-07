@@ -4190,6 +4190,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     };
   }, [
     activeApp,
+    notificationMusic?.showFullPlayer,
     renderTheme.wallpaperBlur,
     renderTheme.wallpaperOpacity,
     renderTheme.wallpaperScale,

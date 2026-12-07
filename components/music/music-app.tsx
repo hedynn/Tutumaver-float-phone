@@ -583,33 +583,39 @@ function RecommendTab({ formatTime, onPlayNetease, onPlayAll, onGoSearch, onOpen
                 <div className="music-empty"><div className="music-empty-text">加载推荐中...</div></div>
             ) : (
                 <>
-                    {/* Daily recommendation hero card — opens the daily page */}
+                    <MusicFeatureRail
+                        daily={dailySongs.length ? {
+                            title: "每日推荐",
+                            subtitle: `今天为你选了 ${dailySongs.length} 首`,
+                            cover: dailyCover,
+                            open: () => onOpenDaily(dailySongs),
+                            play: () => onPlayAll(dailySongs),
+                        } : undefined}
+                        playlists={playlists}
+                        onOpenPlaylist={onOpenPlaylist}
+                    />
                     {dailySongs.length > 0 && (
-                        <div className="music-daily-card" onClick={() => onOpenDaily(dailySongs)}>
-                            {dailyCover && <img src={dailyCover} alt="" className="music-daily-bg" />}
-                            <div className="music-daily-mask" />
-                            <div className="music-daily-inner">
-                                <span className="music-daily-date">每日推荐 · {today.getMonth() + 1} / {today.getDate()}</span>
-                                <div>
-                                    <div className="music-daily-title">今天为你选了 {dailySongs.length} 首</div>
-                                    <div className="music-daily-sub">{dailySongs[0]?.name}{dailySongs[0]?.artists ? ` — ${dailySongs[0].artists}` : ""} 等</div>
-                                </div>
+                        <MusicSection title="为你推荐的歌曲">
+                            <div className="music-feature-tracks">
+                                {dailySongs.slice(0, 3).map(song => (
+                                    <button key={song.id} type="button" className="music-feature-track"
+                                        onClick={() => onPlayNetease(song)}>
+                                        <span className="music-feature-track-cover">
+                                            {song.coverUrl ? <img src={song.coverUrl} alt="" /> : <ListMusic size={19} />}
+                                        </span>
+                                        <span className="music-feature-track-text"><strong>{song.name}</strong><small>{song.artists}</small></span>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                                    </button>
+                                ))}
                             </div>
-                            <button
-                                className="music-daily-play"
-                                onClick={(e) => { e.stopPropagation(); onPlayAll(dailySongs); }}
-                                title="播放全部"
-                            >
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                            </button>
-                        </div>
+                        </MusicSection>
                     )}
 
                     {/* Recommended playlists — horizontal rail */}
-                    {playlists.length > 0 && (
+                    {playlists.length > 2 && (
                         <MusicSection title="为你推荐的歌单" action="更多灵感">
                             <div className="music-rail">
-                                {playlists.slice(0, 10).map(pl => (
+                                {playlists.slice(2, 12).map(pl => (
                                     <div key={pl.id} className="music-rail-card" onClick={() => onOpenPlaylist(pl)}>
                                         <div className="music-rail-cover">
                                             <img src={pl.coverUrl} alt="" />
@@ -667,6 +673,40 @@ function RecommendTab({ formatTime, onPlayNetease, onPlayAll, onGoSearch, onOpen
 }
 
 type DiscoveryPlaylist={id:string|number;name:string;coverUrl:string;playCount?:number;kind?:string;updateFrequency?:string;tracks?:{first:string;second:string}[]};
+function MusicFeatureRail<T extends DiscoveryPlaylist>({ daily, playlists, onOpenPlaylist }: {
+    daily?: { title: string; subtitle: string; cover?: string; open: () => void; play: () => void };
+    playlists: T[];
+    onOpenPlaylist: (playlist: T) => void;
+}) {
+    if (!daily && !playlists.length) return null;
+    const entries = [
+        ...(daily ? [{ ...daily, key: "daily" }] : []),
+        ...playlists.slice(0, 2).map(playlist => ({
+            key: `playlist-${playlist.id}`,
+            title: playlist.name,
+            subtitle: "推荐歌单",
+            cover: playlist.coverUrl,
+            open: () => onOpenPlaylist(playlist),
+            play: undefined,
+        })),
+    ];
+    return (
+        <div className="music-feature-rail" aria-label="精选推荐">
+            {entries.map(({ key, title, subtitle, cover, open, play }) => (
+                <div className="music-feature-card" key={key}>
+                    {cover && <img className="music-feature-art" src={cover} alt="" />}
+                    <button type="button" className="music-feature-open" onClick={open}>
+                        <strong>{title}</strong><span>{subtitle}</span>
+                    </button>
+                    {play && <button type="button" className="music-feature-play" aria-label="播放全部推荐" onClick={play}>
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+                    </button>}
+                </div>
+            ))}
+        </div>
+    );
+}
+
 function QQRecommendTab({onPlayAll,onGoSearch,onOpenDaily,onOpenPlaylist,onToast}:{onPlayAll:(rows:MusicTrack[])=>void;onGoSearch:()=>void;onOpenDaily:(rows:MusicTrack[])=>void;onOpenPlaylist:(item:DiscoveryPlaylist)=>void;onToast:(msg:string)=>void}){
  const [dailySongs,setDailySongs]=useState<MusicTrack[]>([]),[playlists,setPlaylists]=useState<DiscoveryPlaylist[]>([]),[hotSearches,setHotSearches]=useState<NeteaseHotSearch[]>([]),[toplists,setToplists]=useState<DiscoveryPlaylist[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{let cancelled=false;const map=(rows:any[]):DiscoveryPlaylist[]=>rows.filter(x=>x.id&&x.name).map(x=>({id:x.id,name:x.name,coverUrl:x.cover||'',playCount:x.playCount,kind:x.kind,updateFrequency:x.updateFrequency,tracks:x.tracks}));async function load(){const results=await Promise.allSettled(['daily','recommend_playlists','hot','charts'].map(type=>openMusicLibrary('tencent',type).then(r=>{if(!Array.isArray(r.items))throw Error("推荐数据格式不正确");return r.items as any[];})));if(cancelled)return;const rows=(n:number)=>{const r=results[n];return r.status==='fulfilled'?r.value:[];};setDailySongs(qqTracks(rows(0)));setPlaylists(map(rows(1)));setHotSearches(rows(2));setToplists(map(rows(3)));if(results.every(r=>r.status==='rejected'))setError("QQ 推荐暂不可用");setLoading(false);}void load();return()=>{cancelled=true;};},[]);
@@ -692,33 +732,23 @@ function QQRecommendTab({onPlayAll,onGoSearch,onOpenDaily,onOpenPlaylist,onToast
                 <div className="music-empty"><div className="music-empty-text">加载推荐中...</div></div>
             ) : (
                 <>
-                    {/* Daily recommendation hero card — opens the daily page */}
-                    {dailySongs.length > 0 && (
-                        <div className="music-daily-card" onClick={() => onOpenDaily(dailySongs)}>
-                            {dailyCover && <img src={dailyCover} alt="" className="music-daily-bg" />}
-                            <div className="music-daily-mask" />
-                            <div className="music-daily-inner">
-                                <span className="music-daily-date">猜你喜欢</span>
-                                <div>
-                                    <div className="music-daily-title">为你选了 {dailySongs.length} 首</div>
-                                    <div className="music-daily-sub">{dailySongs[0]?.title}{dailySongs[0]?.artist ? ` — ${dailySongs[0].artist}` : ""} 等</div>
-                                </div>
-                            </div>
-                            <button
-                                className="music-daily-play"
-                                onClick={(e) => { e.stopPropagation(); onPlayAll(dailySongs); }}
-                                title="播放全部"
-                            >
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                            </button>
-                        </div>
-                    )}
+                    <MusicFeatureRail
+                        daily={dailySongs.length ? {
+                            title: "猜你喜欢",
+                            subtitle: `为你选了 ${dailySongs.length} 首`,
+                            cover: dailyCover,
+                            open: () => onOpenDaily(dailySongs),
+                            play: () => onPlayAll(dailySongs),
+                        } : undefined}
+                        playlists={playlists}
+                        onOpenPlaylist={onOpenPlaylist}
+                    />
 
                     {/* Recommended playlists — horizontal rail */}
-                    {playlists.length > 0 && (
+                    {playlists.length > 2 && (
                         <MusicSection title="为你推荐的歌单" action="更多灵感">
                             <div className="music-rail">
-                                {playlists.slice(0, 10).map(pl => (
+                                {playlists.slice(2, 12).map(pl => (
                                     <div key={pl.id} className="music-rail-card" onClick={() => onOpenPlaylist(pl)}>
                                         <div className="music-rail-cover">
                                             <img src={pl.coverUrl} alt="" />
@@ -1017,7 +1047,7 @@ function MineTab({ player, formatTime, onPlayNetease, onPlayAll, activePlaylist,
             {/* 歌单封面横滑 */}
             {playlists.length > 0 && (
                 <div className="music-mine-covers">
-                    {playlists.slice(0, 10).map(pl => (
+                    {playlists.slice(2, 12).map(pl => (
                         <div key={pl.id} className="music-mine-cover-card" onClick={() => setActivePlaylist(pl)}>
                             {pl.coverUrl && <img src={pl.coverUrl} alt="" />}
                             <span>{pl.name}</span>
@@ -1888,7 +1918,7 @@ function MusicSettingsTab({ onBack, onSaved }: { onBack: () => void; onSaved: ()
                     {bg.image && (
                         <>
                             <div className="music-settings-row" style={{ marginTop: 4 }}>
-                                <span className="music-settings-label">背景暗化 {bg.dim}%</span>
+                                <span className="music-settings-label">背景柔化 {bg.dim}%</span>
                             </div>
                             <input
                                 type="range"
@@ -1940,7 +1970,7 @@ function MusicSettingsTab({ onBack, onSaved }: { onBack: () => void; onSaved: ()
                             {bg.playerImage && (
                                 <>
                                     <div className="music-settings-row" style={{ marginTop: 4 }}>
-                                        <span className="music-settings-label">背景暗化 {bg.playerDim}%</span>
+                                        <span className="music-settings-label">背景柔化 {bg.playerDim}%</span>
                                     </div>
                                     <input
                                         type="range"
@@ -2034,14 +2064,14 @@ function MusicCssEditor({ onClose, onSave }: { onClose: () => void; onSave: (css
                 <div className="music-settings-actions">
                     <CSSSchemeBar target="music" currentCSS={css} onLoad={setCss} btnStyle={{
                       border: "1px solid var(--c-music-surface-solid, rgba(255,255,255,0.12))",
-                      background: "var(--c-music-surface, rgba(255,255,255,0.06))",
-                      color: "var(--c-music-text, #e0d8f0)",
+                      background: "var(--c-music-surface)",
+                      color: "var(--c-music-text)",
                     }} modalVars={{
                       panel: "var(--c-music-bg, #0c0a1a)",
                       border: "var(--c-music-surface-solid, rgba(255,255,255,0.12))",
-                      text: "var(--c-music-text, #e0d8f0)",
+                      text: "var(--c-music-text)",
                       textDim: "var(--c-music-accent, #b49de8)",
-                      input: "var(--c-music-surface, rgba(255,255,255,0.06))",
+                      input: "var(--c-music-surface)",
                       inputBorder: "var(--c-music-surface-solid, rgba(255,255,255,0.12))",
                       accent: "var(--c-music-accent, #b49de8)",
                     }} />

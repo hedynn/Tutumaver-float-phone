@@ -8,10 +8,10 @@ export type MusicPlayerBgMode = "cover" | "follow" | "custom";
 
 export type MusicBgConfig = {
     image: string;          // app pages background: data URL or https URL; "" = default
-    dim: number;            // 0-100, dark overlay strength for app pages
+    dim: number;            // 0-100, light overlay strength for app pages
     playerMode: MusicPlayerBgMode; // player backdrop: cover palette / follow app bg / own image
     playerImage: string;    // player-specific image when playerMode === "custom"
-    playerDim: number;      // 0-100, dark overlay strength for the player image
+    playerDim: number;      // 0-100, light overlay strength for the player image
 };
 
 const MUSIC_BG_KEY = "music-custom-bg-v1";
@@ -98,9 +98,9 @@ export function fileToCompressedDataUrl(file: File, maxDim = 1440, quality = 0.8
 type BgInlineStyle = { backgroundImage: string; backgroundSize: "cover"; backgroundPosition: string };
 
 function buildBgStyle(image: string, dimPct: number, boost: number): BgInlineStyle {
-    const a = Math.max(0, Math.min(0.95, dimPct / 100 + boost));
+    const a = Math.min(.96, .76 + Math.max(0, dimPct / 100) * .18 + boost);
     return {
-        backgroundImage: `linear-gradient(rgba(8, 9, 14, ${a}), rgba(8, 9, 14, ${a})), url("${image}")`,
+        backgroundImage: `linear-gradient(rgba(242, 246, 247, ${a}), rgba(242, 246, 247, ${a})), url("${image}")`,
         backgroundSize: "cover",
         backgroundPosition: "center",
     };
@@ -115,10 +115,10 @@ export function appBgStyle(cfg: MusicBgConfig): BgInlineStyle | undefined {
 /** Background style for the full-screen player, or undefined for the cover-palette default. */
 export function playerBgStyle(cfg: MusicBgConfig): BgInlineStyle | undefined {
     if (cfg.playerMode === "custom" && cfg.playerImage) {
-        return buildBgStyle(cfg.playerImage, cfg.playerDim, 0.08);
+        return buildBgStyle(cfg.playerImage, cfg.playerDim, .02);
     }
     if (cfg.playerMode === "follow" && cfg.image) {
-        return buildBgStyle(cfg.image, cfg.dim, 0.08);
+        return buildBgStyle(cfg.image, cfg.dim, .02);
     }
     return undefined;
 }

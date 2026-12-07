@@ -67,52 +67,16 @@ export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onO
  const [drag,setDrag]=useState<string|null>(null);
  const dragOffset=useRef(0),releaseOffset=useRef(0);
  const strip=useRef<HTMLDivElement>(null);
- const centeredApp=useRef({id:"",index:0});
+ const restoreApp=useRef<string|null>(null);
  const appOrder=apps.map(app=>app.id).join("\0");
 
  useLayoutEffect(()=>{
   const track=strip.current;
-  if(!track)return;
-  const slots=Array.from(track.querySelectorAll<HTMLElement>(".recent-slot"));
-  if(!slots.length)return;
-  const cards=slots.map(slot=>slot.querySelector<HTMLElement>(".recent-card")!);
-  let step=0,frame=0;
-  const paint=()=>{
-   frame=0;
-   const position=step?Math.min(slots.length-1,Math.max(0,-track.scrollLeft/step)):0;
-   const index=Math.round(position);
-   centeredApp.current={id:slots[index].dataset.recentId??"",index};
-   slots.forEach((slot,index)=>{
-    const distance=index-position;
-    const depth=Math.abs(distance);
-    const spread=Math.atan(distance*2)*step*.22;
-    cards[index].style.setProperty("--recent-shift",`${distance*step-spread}px`);
-    cards[index].style.setProperty("--recent-scale",String(1-Math.min(depth,3)*.045));
-    cards[index].style.setProperty("--recent-opacity",String(depth>2.7?0:1-Math.min(depth,2)*.16));
-    cards[index].style.setProperty("--recent-title-opacity",String(Math.max(0,1-depth*1.5)));
-    slot.style.zIndex=String(100-Math.round(depth*25));
-   });
-  };
-  const measure=(initial=false)=>{
-   const first=slots[0];
-   const nextStep=slots.length>1?first.offsetLeft-slots[1].offsetLeft:first.offsetWidth;
-   if(!initial&&nextStep===step)return;
-   step=nextStep;
-   const matching=slots.findIndex(slot=>slot.dataset.recentId===centeredApp.current.id);
-   const index=matching<0?Math.min(centeredApp.current.index,slots.length-1):matching;
-   track.scrollLeft=-index*step;
-   paint();
-  };
-  const onScroll=()=>{if(!frame)frame=requestAnimationFrame(paint);};
-  measure(true);
-  track.addEventListener("scroll",onScroll,{passive:true});
-  const observer=new ResizeObserver(()=>measure());
-  observer.observe(track);
-  return()=>{
-   track.removeEventListener("scroll",onScroll);
-   observer.disconnect();
-   if(frame)cancelAnimationFrame(frame);
-  };
+  if(!track||!restoreApp.current)return;
+  const card=Array.from(track.querySelectorAll<HTMLElement>(".recent-slot"))
+   .find(slot=>slot.dataset.recentId===restoreApp.current);
+  restoreApp.current=null;
+  if(card)track.scrollLeft=card.offsetLeft+(card.offsetWidth-track.clientWidth)/2;
  },[appOrder]);
  const [flying,setFlying]=useState<string|null>(null);
  const [ghost,setGhost]=useState<{node:HTMLElement;left:number;top:number;width:number;height:number}|null>(null);
@@ -129,7 +93,7 @@ export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onO
   const scale=root.offsetWidth/b.width||1;
   const left=(r.left-b.left)*scale,top=(r.top-b.top)*scale,width=r.width*scale,height=r.height*scale;
   const frame=app.preview.frame||{left:0,top:0,width:1,height:1};
-  const full=`translate(${frame.left*root.offsetWidth-left}px,${frame.top*root.offsetHeight-top}px) scale(${frame.width*root.offsetWidth/width},${frame.height*root.offsetHeight/height})`;
+  const full=`translate3d(${frame.left*root.offsetWidth-left}px,${frame.top*root.offsetHeight-top}px,0) scale(${frame.width*root.offsetWidth/width},${frame.height*root.offsetHeight/height})`;
   // Reuse the inert transition copy for shrinking and expanding this preview.
   // Image URLs and frozen visual properties remain intact.
   const fresh=!app.preview.transitionNode;
@@ -142,7 +106,11 @@ export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onO
   node.classList.add("recent-transition-ghost");
   node.style.cssText=`position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${height}px;margin:0;transform-origin:top left;z-index:4;pointer-events:none;visibility:visible;`;
   root.append(node);for(const s of scrolls){s.node.scrollTop=s.top;s.node.scrollLeft=s.left;}shot.style.opacity="0";root.classList.add("recent-transitioning");
-  const animation=node.animate(expand?[{transform:"none"},{transform:full}]:[{transform:full},{transform:"none"}],{duration:260,easing:"cubic-bezier(.2,.75,.25,1)",fill:"forwards"});
+  const atCard={transform:"none",borderRadius:getComputedStyle(shot).borderRadius};
+  const atFull={transform:full,borderRadius:"0px"};
+  const animation=node.animate(expand?[atCard,atFull]:[atFull,atCard],{
+   duration:expand?250:290,easing:"cubic-bezier(.19,.72,.28,1)",fill:"forwards",
+  });
   const cleanup=()=>{animation.onfinish=null;animation.cancel();node.remove();shot.style.opacity="";root.classList.remove("recent-transitioning");transitionCleanup.current=null;};
   transitionCleanup.current=cleanup;
   animation.onfinish=()=>{cleanup();done?.();};
@@ -160,7 +128,18 @@ export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onO
   releaseOffset.current=dismiss?-(overlay.current?.offsetHeight||900)-200:0;
   setFlying(id);
   timer.current=setTimeout(()=>{
-   if(dismiss)onRemove(id);
+   if(dismiss){
+    const track=strip.current;
+    if(track){
+     const slots=Array.from(track.querySelectorAll<HTMLElement>(".recent-slot"));
+     const center=track.scrollLeft+track.clientWidth/2;
+     const remaining=slots.filter(slot=>slot.dataset.recentId!==id);
+     const distance=(slot:HTMLElement)=>Math.abs(slot.offsetLeft+slot.offsetWidth/2-center);
+     remaining.sort((a,b)=>distance(a)-distance(b));
+     restoreApp.current=remaining[0]?.dataset.recentId??null;
+    }
+    onRemove(id);
+   }
    setGhost(null);setDrag(null);setFlying(null);
   },240);
  }

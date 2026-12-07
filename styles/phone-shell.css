@@ -1848,12 +1848,12 @@ html[data-zoom-fallback] .phone-shell-wrap {
   scroll-snap-type:x mandatory;scrollbar-width:none;align-items:center;touch-action:pan-x;overscroll-behavior-x:contain;
 }
 .recent-strip::-webkit-scrollbar{display:none}
-.recent-slot{position:relative;flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always;pointer-events:none;}
-.recent-card{direction:ltr;display:flex;flex-direction:column;gap:9px;pointer-events:auto;transform:translateX(var(--recent-shift,0px)) scale(var(--recent-scale,1));opacity:var(--recent-opacity,1);}
-.recent-title{display:flex;gap:8px;align-items:center;margin-inline:8px;opacity:var(--recent-title-opacity,1);color:#fff;font-size:calc(14px * var(--app-text-scale,1));font-weight:600;text-shadow:0 1px 4px #0008;}
+.recent-slot{position:relative;flex:0 0 100%;min-width:0;scroll-snap-align:center;pointer-events:none;}
+.recent-card{direction:ltr;display:flex;flex-direction:column;gap:9px;pointer-events:auto;}
+.recent-title{display:flex;gap:8px;align-items:center;margin-inline:8px;color:#fff;font-size:calc(14px * var(--app-text-scale,1));font-weight:600;text-shadow:0 1px 4px #0008;}
 .recent-title .recent-icon{width:26px!important;height:26px!important;min-width:26px!important;border-radius:8px!important;margin:0!important;}
 .recent-shot{position:relative;display:block;overflow:hidden;width:100%;aspect-ratio:var(--phone-preview-ratio);border-radius:25px;border:0;background:var(--c-bg,#eee);padding:0;box-shadow:0 8px 25px #0003;text-align:left;touch-action:pan-x;}
-.recent-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+.recent-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:paint;}
 .recent-placeholder,.recent-empty{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;height:100%;color:var(--c-text,#555);font-size:calc(13px * var(--app-text-scale,1));}
 .recent-empty{width:100%;min-height:180px;color:#fff;text-shadow:0 1px 4px #0006;}
 .recent-clear{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:var(--c-home-glass);border:1px solid #ffffff45;color:#fff;box-shadow:inset 0 1px 1px #fff3,0 3px 12px #0002;touch-action:manipulation;}
@@ -1877,8 +1877,6 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .desktop-recents::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0002,#0005);pointer-events:none;animation:recent-background-enter .26s ease-out;}
 .desktop-recents>.recent-strip,.desktop-recents>.recent-clear{position:relative;z-index:2;}
 .desktop-recents>.recent-clear{position:absolute;}
-.desktop-recents .recent-card{animation:recent-card-enter .26s ease-out;}
-@keyframes recent-card-enter{from{opacity:0}to{opacity:var(--recent-opacity,1)}}
 @keyframes recent-background-enter{from{opacity:0}to{opacity:1}}
 .recent-transitioning .recent-strip,.recent-transitioning .recent-card,.recent-transitioning .recent-clear{pointer-events:none;}
 .recent-transition-ghost{will-change:transform;contain:layout paint;}
@@ -1887,9 +1885,6 @@ html[data-zoom-fallback] .phone-shell-wrap {
 /* Pseudo-elements are frozen into explicit spans; do not generate them twice. */
 .recent-preview [data-recent-frozen]::before,.recent-preview [data-recent-frozen]::after{content:none!important;display:none!important;}
 
-/* Keep offscreen cards intact while allowing the renderer to skip their painting. */
-.desktop-recents .recent-shot{content-visibility:auto;}
-.desktop-recents .recent-transition-ghost{content-visibility:visible;}
 .recent-desktop-backdrop{contain:strict;will-change:transform;}
 
 /* LAB 012: nested glass keeps highlights but does not blur the same backdrop again. */
