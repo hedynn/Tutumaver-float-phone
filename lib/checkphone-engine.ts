@@ -69,7 +69,7 @@ import { assemblePromptPayload } from "./llm-prompt-assembler";
 import { formatCoreMemories, formatLongTermMemories } from "./memory-injector";
 import { loadMemoryConfig } from "./memory-storage";
 import { retrieveCoreMemoriesForPrompt, retrieveMemoriesForPrompt } from "./memory-service";
-import { getAllPosts, loadMomentComments } from "./moments-storage";
+import { getAllPosts, loadAllMomentComments } from "./moments-storage";
 import {
   canCharacterSeeMomentPost,
   getVisibleMomentCommentsForCharacter,
@@ -1049,16 +1049,22 @@ function extractRealGroups(
     .filter(Boolean) as CheckPhoneChatPayload["groups"];
 }
 
-function extractRealMoments(characterId: string, userName: string): CheckPhoneChatPayload["momentsFeed"] {
+const CHECKPHONE_MOMENTS_LIMIT = 8;
+
+function extractRealMoments(characterId: string, userName: string, limit?: number): CheckPhoneChatPayload["momentsFeed"] {
   const posts = getAllPosts()
     .filter((post) =>
       (post.authorType === "user" || (post.authorType === "character" && post.authorId === characterId)) &&
       canCharacterSeeMomentPost(post, characterId)
     )
-    .slice()
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, limit);
+  const commentsByPost = new Map(posts.map(post => [post.id, [] as ReturnType<typeof loadAllMomentComments>]));
+  for (const comment of loadAllMomentComments()) commentsByPost.get(comment.postId)?.push(comment);
+
   return posts.map((post) => {
-    const comments = getVisibleMomentCommentsForCharacter(post, characterId, loadMomentComments(post.id));
+    const comments = getVisibleMomentCommentsForCharacter(post, characterId, commentsByPost.get(post.id) ?? [])
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const likes = getVisibleMomentLikesForCharacter(post, characterId, post.likes);
     const authorLabel = resolveCheckPhoneDisplayName(post.authorType, post.authorId, undefined, userName, characterId);
     return {
@@ -1132,6 +1138,30 @@ function formatRealChatSnapshotForPrompt(realPayload: CheckPhoneChatPayload): st
   ].join("\n");
 }
 
+function mergeCheckPhoneMoments(
+  real: CheckPhoneChatPayload["momentsFeed"],
+  supplemental: CheckPhoneChatPayload["momentsFeed"],
+  blockedNames: Set<string>,
+) {
+  const unique = new Map<string, CheckPhoneChatPayload["momentsFeed"][number]>();
+  for (const item of [...real, ...supplemental.filter(item => {
+    const author = normalizeEntityName(item.authorLabel);
+    return !!author && !blockedNames.has(author);
+  })]) {
+    const key = `${item.id}::${item.authorLabel}::${item.body}`;
+    if (!unique.has(key)) unique.set(key, item);
+    if (unique.size === CHECKPHONE_MOMENTS_LIMIT) break;
+  }
+  return [...unique.values()];
+}
+
+export function projectCheckPhoneMoments(characterId: string, cached: CheckPhoneChatPayload["momentsFeed"]) {
+  const userName = resolveUserIdentity(characterId, "checkphone")?.name ?? "用户";
+  const characterName = loadCharacters().find(item => item.id === characterId)?.name ?? "";
+  const blockedNames = new Set([userName, characterName].map(normalizeEntityName).filter(Boolean));
+  return mergeCheckPhoneMoments(extractRealMoments(characterId, userName, CHECKPHONE_MOMENTS_LIMIT), cached, blockedNames);
+}
+
 function mergeChatPayload(
   realPayload: CheckPhoneChatPayload,
   supplemental: Partial<CheckPhoneChatPayload> | null,
@@ -1186,16 +1216,7 @@ function mergeChatPayload(
       }),
       (item) => normalizeEntityName(item.name) || item.id,
     ),
-    momentsFeed: mergeBy(
-      realPayload.momentsFeed,
-      (supplemental?.momentsFeed ?? []).filter(
-        (item) => {
-          const author = normalizeEntityName(item.authorLabel);
-          return !!author && !blockedNpcOnlyNames.has(author);
-        },
-      ),
-      (item) => `${item.id}::${item.authorLabel}::${item.body}`,
-    ).slice(0, 8),
+    momentsFeed: mergeCheckPhoneMoments(realPayload.momentsFeed, supplemental?.momentsFeed ?? [], blockedNpcOnlyNames),
     contacts: mergeBy(
       [],
       (supplemental?.contacts ?? []).filter((item) => {

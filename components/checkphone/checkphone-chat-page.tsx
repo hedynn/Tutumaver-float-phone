@@ -2,7 +2,7 @@
 import {hasPlayChats} from "@/lib/checkphone-play";
 import {PhonePlayComposer} from "./checkphone-play-composer";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
-import { projectCheckPhoneChat } from "@/lib/checkphone-engine";
+import { projectCheckPhoneChat, projectCheckPhoneMoments } from "@/lib/checkphone-engine";
 import { CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT } from "@/lib/chat-storage";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -605,6 +605,7 @@ export function CheckPhoneChatPage({
     events.forEach(event => window.addEventListener(event, refresh));
     return () => events.forEach(event => window.removeEventListener(event, refresh));
   }, []);
+  const [momentsOpened, setMomentsOpened] = useState(false);
   const [selectedTab, setSelectedTab] = useState<ChatTabId>("conversations");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedConversationId, setSelectedConversationId] = useState<
@@ -620,6 +621,7 @@ export function CheckPhoneChatPage({
   useEffect(() => {
     let cancelled = false;
     setLoaded(false);
+    setMomentsOpened(false);
     setError(null);
     setSnapshot(null);
     setDebugRawOutput(null);
@@ -692,7 +694,6 @@ export function CheckPhoneChatPage({
     setConfirmClearOpen(false);
   }
 
-  const includeMoments = selectedTab === "moments";
   const payload = useMemo(() => {
     if (!loaded) return null;
     const cached = snapshot?.payload;
@@ -704,8 +705,8 @@ export function CheckPhoneChatPage({
       groups: [],
       momentsFeed: [],
       contacts: [],
-    }, includeMoments);
-  }, [character.id, dataRevision, includeMoments, loaded, snapshot?.payload]);
+    }, false);
+  }, [character.id, dataRevision, loaded, snapshot?.payload]);
   const { findAvatar, phoneOwnerAvatar, userAvatar, checkPhoneUserDisplayName } = useCheckPhoneAvatars(character);
   const avatarByName = (name: string) => findAvatar(name);
   const avatarForIdentity = (id: string | undefined, label: string) => findAvatar(label, id);
@@ -727,8 +728,10 @@ export function CheckPhoneChatPage({
     [payload],
   );
   const sortedMomentsFeed = useMemo(
-    () => sortCheckPhoneItemsByRecent(payload?.momentsFeed ?? []),
-    [payload],
+    () => momentsOpened && payload
+      ? sortCheckPhoneItemsByRecent(projectCheckPhoneMoments(character.id, snapshot?.payload?.momentsFeed ?? []))
+      : [],
+    [character.id, dataRevision, momentsOpened, payload, snapshot?.payload],
   );
   const activeConversation = useMemo(
     () =>
@@ -1371,7 +1374,7 @@ export function CheckPhoneChatPage({
                   type="button"
                   aria-pressed={selectedTab === id}
                   data-active={selectedTab === id}
-                  onClick={() => { setSelectedTab(id); setSearchQuery(""); }}
+                  onClick={() => { if (id === "moments") setMomentsOpened(true); setSelectedTab(id); setSearchQuery(""); }}
                 >
                   <Icon aria-hidden="true" />
                   <span>{label}</span>
