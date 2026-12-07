@@ -528,12 +528,13 @@ export async function getToplists(): Promise<NeteaseToplist[]> {
     } catch { return []; }
 }
 
-export async function getPlaylistDetail(playlistId: number): Promise<NeteasePlaylistDetail | null> {
+export async function getPlaylistDetail(playlistId: number, signal?: AbortSignal): Promise<NeteasePlaylistDetail | null> {
     if(openMusicEnabled()){return null;}
     const base = neteaseBase();
     if (!base) return null;
     try {
-        const resp = await fetch(withNeteaseParams(`${base}/playlist/detail?id=${playlistId}&timestamp=${Date.now()}`));
+        const resp = await fetch(withNeteaseParams(`${base}/playlist/detail?id=${playlistId}&timestamp=${Date.now()}`), { signal });
+        if (!resp.ok) return null;
         const data = await resp.json();
         const p = data?.playlist;
         if (!p) return null;

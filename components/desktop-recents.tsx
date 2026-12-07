@@ -227,7 +227,7 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   if(cards[0])observer.observe(cards[0]);
   return()=>observer.disconnect();
  },[appOrder]);
- useEffect(()=>()=>{stopAnimation();clearTimeout(dismissal.current);},[]);
+ useLayoutEffect(()=>()=>{stopAnimation();clearTimeout(dismissal.current);},[]);
 
  function start(event:ReactPointerEvent<HTMLDivElement>){
   if(event.button!==0||gesture.current||dismissal.current)return;

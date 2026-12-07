@@ -173,6 +173,8 @@ export async function detectElementTone(el: HTMLElement): Promise<"light" | "dar
  * 更具体的（如聊天室）优先于更通用的（如 app 外壳）。
  */
 function findBgElements(shell: HTMLElement, activeApp: string | null): HTMLElement[] {
+  const recentsWallpaper = shell.querySelector<HTMLElement>(".recent-desktop-wallpaper");
+  if (recentsWallpaper) return [recentsWallpaper];
   const player = shell.querySelector<HTMLElement>(".music-player:not([data-recent-frozen])");
   if (player?.getClientRects().length) return [player];
   if (!activeApp) {
@@ -194,13 +196,16 @@ function findBgElements(shell: HTMLElement, activeApp: string | null): HTMLEleme
     '.phone-app-pane > *',        // 任何 app 最外层容器（改进 fallback）
   ];
 
+  const workspace = shell.querySelector(".phone-workspace") ?? shell;
+  const checked = new Set<HTMLElement>();
   const found: HTMLElement[] = [];
   for (const sel of selectors) {
-    const elements = Array.from(shell.querySelectorAll(sel)) as HTMLElement[];
-    for (const el of elements) {
+    for (const el of workspace.querySelectorAll<HTMLElement>(sel)) {
+      if (checked.has(el)) continue;
+      checked.add(el);
       const style = getComputedStyle(el);
       const visible = style.display !== "none" && style.visibility !== "hidden" && el.getClientRects().length > 0;
-      if (visible && !found.includes(el)) found.push(el);
+      if (visible) found.push(el);
     }
   }
   return found;

@@ -14,19 +14,21 @@ export function PhoneLockClock({ clock, config }: { clock: Date | null; config: 
     : lockClockFont(config.clockFont);
   const weight = lockClockWeight(config);
   const glyphs = useRef<SVGTextElement>(null);
+  const measureContext = useRef<CanvasRenderingContext2D | null>(null);
   const [bounds, setBounds] = useState({ top: 58, height: 87, width: 360 });
   const clockText = clock
     ? `${String(config.hour12 ? clock.getHours() % 12 || 12 : clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`
     : '--:--';
 
   useEffect(() => {
-    let active = true;
+    let frame = 0;
     const measure = () => {
-      if (!active || !glyphs.current) return;
+      frame = 0;
+      if (!glyphs.current?.isConnected) return;
       const box = glyphs.current.getBBox();
       if (box.height <= 0) return;
       const font = getComputedStyle(glyphs.current);
-      const context = document.createElement('canvas').getContext('2d');
+      const context = measureContext.current ??= document.createElement('canvas').getContext('2d');
       if (context) context.font = `${weight} ${font.fontSize} ${font.fontFamily}`;
       const metrics = context?.measureText(clockText);
       const ascent = metrics?.actualBoundingBoxAscent;
@@ -38,15 +40,25 @@ export function PhoneLockClock({ clock, config }: { clock: Date | null; config: 
       setBounds(current => current.top === top && current.height === height && current.width === width
         ? current : { top, height, width });
     };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
     measure();
-    void document.fonts?.ready.then(measure);
-    document.fonts?.addEventListener('loadingdone', measure);
-    const observer = config.clockFollowGlobalFont ? new MutationObserver(measure) : null;
+    document.fonts?.addEventListener('loadingdone', schedule);
+    const observer = config.clockFollowGlobalFont ? new MutationObserver(records => {
+      const isStyle = (node: Node) => node instanceof Element && node.matches('style, link[rel="stylesheet"]');
+      if (records.some(record =>
+        isStyle(record.target)
+        || (record.target.nodeType === Node.TEXT_NODE && record.target.parentElement?.tagName === 'STYLE')
+        || Array.from(record.addedNodes).some(isStyle)
+        || Array.from(record.removedNodes).some(isStyle)
+      )) schedule();
+    }) : null;
     observer?.observe(document.head, { childList: true, subtree: true, characterData: true });
     return () => {
-      active = false;
+      if (frame) cancelAnimationFrame(frame);
       observer?.disconnect();
-      document.fonts?.removeEventListener('loadingdone', measure);
+      document.fonts?.removeEventListener('loadingdone', schedule);
     };
   }, [clockText, family, weight, config.clockFollowGlobalFont]);
 

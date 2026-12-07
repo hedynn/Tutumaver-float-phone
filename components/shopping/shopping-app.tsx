@@ -729,7 +729,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
   }, [selectedTab]);
 
   function selectShoppingTab(tabId: ShoppingTabId) {
-    resetShoppingScroll();
+    if (tabId === selectedTab) resetShoppingScroll();
     setTranslationPreview(null);
     setSelectedTab(tabId);
   }
@@ -1814,7 +1814,6 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
                     type="button"
                     className="cp-shopping-tab"
                     aria-current={active ? "page" : undefined}
-                    onPointerDown={resetShoppingScroll}
                     onClick={() => selectShoppingTab(tab.id)}
                   >
                     <span className="cp-shopping-tab-icon"><Icon size={active ? 20 : 22} strokeWidth={active ? 2.5 : 2} /></span>

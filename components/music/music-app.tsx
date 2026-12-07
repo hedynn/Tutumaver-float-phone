@@ -311,7 +311,7 @@ export default function MusicApp({ onClose }: Props) {
             </div>
 
             {/* Tab content */}
-            <div key={serviceRevision} style={{display:"contents"}}>
+            <div key={serviceRevision} className="music-tab-content">
             {tab==="recommend"&&qqHome&&(qqDetail?<div className="music-playlist-detail"><div className="music-pl-hero"><div className="music-pl-hero-cover">{(qqDetail.coverUrl||qqDetail.tracks[0]?.coverUrl)?<img src={qqDetail.coverUrl||qqDetail.tracks[0]?.coverUrl} alt=""/>:<ListMusic size={30}/>}</div><div className="music-pl-hero-info"><div className="music-pl-hero-name">{qqDetail.name}</div><div className="music-pl-hero-meta"><span>{qqDetail.tracks.length} 首</span><MusicSourceBadge source="qq"/></div></div></div><div className="music-playlist-detail-header"><button className="music-playlist-play-all" disabled={!qqDetail.tracks.length} onClick={()=>playQQList(qqDetail.tracks)}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><span>播放全部</span><i>{qqDetail.tracks.length}首</i></button></div>{qqDetailLoading?<div className="music-empty"><div className="music-empty-text">加载中...</div></div>:qqDetailError?<div className="music-empty"><div className="music-empty-text">{qqDetailError}</div></div>:<MusicTrackRows tracks={qqDetail.tracks} playlist/>}</div>:<QQRecommendTab onOpenDaily={rows=>{setQQDetail({name:"猜你喜欢",coverUrl:rows[0]?.coverUrl,tracks:rows});}} onOpenPlaylist={openQQPlaylist} onPlayAll={playQQList} onGoSearch={()=>setTab("search")} onToast={showMusicToast}/>)}
             {tab === "recommend" && hasNetease && !qqHome && (dailyView ? (
                 <DailySongsPage
@@ -325,12 +325,8 @@ export default function MusicApp({ onClose }: Props) {
                     key={`${serviceRevision}:${activePlaylist.id}`}
                     player={player}
                     formatTime={formatTime}
-                    onPlayNetease={handlePlayNetease}
                     onPlayAll={handlePlayAllNetease}
                     activePlaylist={activePlaylist}
-                    setActivePlaylist={setActivePlaylist}
-                    playlists={playlists}
-                    loading={playlistsLoading}
                     onToast={showMusicToast}
                 />
             ) : (
@@ -899,12 +895,8 @@ function MineTab({ player, formatTime, onPlayNetease, onPlayAll, activePlaylist,
                 key={activePlaylist.id}
                 player={player}
                 formatTime={formatTime}
-                onPlayNetease={onPlayNetease}
                 onPlayAll={onPlayAll}
                 activePlaylist={activePlaylist}
-                setActivePlaylist={setActivePlaylist}
-                playlists={playlists}
-                loading={loading}
                 onToast={onToast}
             />
         );
@@ -1395,18 +1387,14 @@ function OnlineSearchTab({ player, formatTime, onPlayNetease }: {
 }
 
 // ── Playlists Tab ──
-function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlaylist, setActivePlaylist, playlists, loading, onToast }: {
+function PlaylistsTab({ player, formatTime, onPlayAll, activePlaylist, onToast }: {
     player: MusicControlsValue;
     formatTime: (s: number) => string;
-    onPlayNetease: (r: NeteaseSearchResult) => void;
     onPlayAll: (results: NeteaseSearchResult[], selected?: NeteaseSearchResult) => void;
-    activePlaylist: NeteasePlaylist | null;
-    setActivePlaylist: (pl: NeteasePlaylist | null) => void;
-    playlists: NeteasePlaylist[];
-    loading: boolean;
+    activePlaylist: NeteasePlaylist;
     onToast: (text: string) => void;
 }) {
-    const playlistId = activePlaylist?.id;
+    const playlistId = activePlaylist.id;
     const cacheKey = `music-playlist-tracks-${playlistId}`;
     const [tracks, setTracks] = useState(() => {
         const cached = readMusicCache<NeteaseSearchResult[]>(cacheKey, []);
@@ -1420,34 +1408,32 @@ function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlay
     const [subscribing, setSubscribing] = useState(false);
     const [showComments, setShowComments] = useState(false);
 
-    // Fetch rich playlist meta (play count / tags / description)
     useEffect(() => {
-        setShowComments(false);
-        setSubDelta(0);
-        setIsSubscribed(false);
-        if (!activePlaylist) {
-            setDetail(null);
-            return;
-        }
         let cancelled = false;
-        const cacheKey = `music-playlist-detail-${activePlaylist.id}`;
-        const cached = readMusicCache<NeteasePlaylistDetail | null>(cacheKey, null);
+        const request = new AbortController();
+        const timeout = window.setTimeout(() => request.abort(), 15000);
+        const detailKey = `music-playlist-detail-${playlistId}`;
+        const cached = readMusicCache<NeteasePlaylistDetail | null>(detailKey, null);
         if (cached) {
             setDetail(cached);
             setIsSubscribed(!!cached.subscribed);
         }
-        getPlaylistDetail(activePlaylist.id).then(d => {
+        void getPlaylistDetail(playlistId, request.signal).then(d => {
             if (cancelled || !d) return;
             setDetail(d);
             setIsSubscribed(!!d.subscribed);
             setSubDelta(0);
-            writeMusicCache(cacheKey, d);
-        });
-        return () => { cancelled = true; };
-    }, [activePlaylist]);
+            writeMusicCache(detailKey, d);
+        }).finally(() => window.clearTimeout(timeout));
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timeout);
+            request.abort();
+        };
+    }, [playlistId]);
 
     const handleCollect = async () => {
-        if (!activePlaylist || subscribing) return;
+        if (subscribing) return;
         const next = !isSubscribed;
         setSubscribing(true);
         const result = await subscribePlaylist(activePlaylist.id, next);
@@ -1460,7 +1446,6 @@ function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlay
     };
 
     useEffect(() => {
-        if (playlistId === undefined) return;
         let cancelled = false;
         const request = new AbortController();
         const timeout = window.setTimeout(() => request.abort(), 15000);
@@ -1482,135 +1467,100 @@ function PlaylistsTab({ player, formatTime, onPlayNetease, onPlayAll, activePlay
         };
     }, [playlistId, cacheKey, attempt]);
 
-    const openPlaylist = async (pl: NeteasePlaylist) => {
-        setActivePlaylist(pl);
-    };
-
-    // Showing tracks inside a playlist
-    if (activePlaylist) {
-        const playCountText = detail?.playCount ? formatMusicCount(detail.playCount) : "";
-        return (
-            <>
-            <div className="music-playlist-detail">
-                {/* Hero header with rich meta */}
-                <div className="music-pl-hero">
-                    <div className="music-pl-hero-cover">
-                        <img src={detail?.coverUrl || activePlaylist.coverUrl} alt="" />
-                        {playCountText && <span className="music-rail-count">▶ {playCountText}</span>}
-                    </div>
-                    <div className="music-pl-hero-info">
-                        <div className="music-pl-hero-name">{activePlaylist.name}</div>
-                        <div className="music-pl-hero-meta">
-                            {(detail?.creator || activePlaylist.creator) && <span>{detail?.creator || activePlaylist.creator}</span>}
-                            <span>{detail?.trackCount || activePlaylist.trackCount} 首</span>
-                        </div>
-                        {(detail?.tags?.length ?? 0) > 0 && (
-                            <div className="music-pl-hero-tags">
-                                {detail!.tags!.slice(0, 3).map(tag => <span key={tag}>{tag}</span>)}
-                            </div>
-                        )}
-                    </div>
-                </div>
-                {detail?.description && (
-                    <div className="music-pl-hero-desc">{detail.description}</div>
-                )}
-                <div className="music-playlist-detail-header">
-                    <button className="music-playlist-play-all" disabled={!tracks.length} onClick={() => onPlayAll(tracks)}>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                        <span>播放全部</span>
-                        <i>{tracksStatus === "ready" || tracks.length ? tracks.length : (detail?.trackCount ?? activePlaylist.trackCount)}首</i>
-                    </button>
-                    {!openMusicEnabled()&&<button
-                        className="music-pl-chip"
-                        {...(isSubscribed ? { "data-on": "" } : {})}
-                        onClick={handleCollect}
-                        disabled={subscribing}
-                        title={isSubscribed ? "取消收藏" : "收藏歌单"}
-                    >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill={isSubscribed ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z" /></svg>
-                        {detail?.subscribedCount ? formatMusicCount(detail.subscribedCount + subDelta) : (isSubscribed ? "已收藏" : "收藏")}
-                    </button>}
-                    <button className="music-pl-chip" onClick={() => setShowComments(true)} title="查看评论">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 12a8.5 8.5 0 0 1-12.4 7.6L4 21l1.5-4.3A8.5 8.5 0 1 1 21 12z" /></svg>
-                        {detail?.commentCount ? formatMusicCount(detail.commentCount) : "评论"}
-                    </button>
-                </div>
-                {tracks.length > 0 ? (
-                    <div className="music-list">
-                        {tracks.map((r, idx) => {
-                            const isCurrent = player.currentTrack?.id === `netease_${r.id}`;
-                            return (
-                            <div key={r.id} className="music-song" {...(isCurrent ? { "data-playing": "" } : {})} onClick={() => onPlayAll(tracks, r)}>
-                                {isCurrent && player.isPlaying ? (
-                                    <span className="music-song-idx"><span className="music-wave music-queue-wave">{[0, 1, 2].map(i => <span key={i} className="music-wave-bar" style={{ animationDelay: `${i * 0.15}s` }} />)}</span></span>
-                                ) : (
-                                    <span className="music-song-idx">{idx + 1}</span>
-                                )}
-                                <div className="music-song-info">
-                                    <div className="music-song-title">{r.name}</div>
-                                    <div className="music-song-artist">{r.artists}{r.album ? ` · ${r.album}` : ""} <MusicSourceBadge source="netease"/></div>
-                                </div>
-                                <div className="music-song-duration">{formatTime(r.duration / 1000)}</div>
-                            </div>
-                            );
-                        })}
-                    </div>
-                ) : (
-                    <div className="music-playlist-track-state">
-                        <span role="status">
-                            {tracksStatus === "loading" && <LoaderCircle size={16} className="music-spin" aria-hidden="true" />}
-                            {tracksStatus === "loading" ? "正在加载歌曲" : tracksStatus === "error" ? "歌曲加载失败" : "歌单暂无歌曲"}
-                        </span>
-                        {tracksStatus === "error" && <button type="button" className="music-pl-chip" onClick={() => setAttempt(value => value + 1)}>重试</button>}
-                    </div>
-                )}
-
-            </div>
-
-            {/* Playlist comments overlay — outside the scroll container */}
-            {showComments && (
-                <MusicCommentsPage
-                    songId={activePlaylist.id}
-                    resType={2}
-                    title={activePlaylist.name}
-                    artist={detail?.creator || activePlaylist.creator || "歌单"}
-                    coverUrl={detail?.coverUrl || activePlaylist.coverUrl}
-                    onClose={() => setShowComments(false)}
-                />
-            )}
-            </>
-        );
-    }
-
-    // Playlist grid
+    const playCountText = detail?.playCount ? formatMusicCount(detail.playCount) : "";
     return (
-        <div className="music-playlists">
-            {loading ? (
-                <div className="music-empty"><div className="music-empty-text">加载歌单...</div></div>
-            ) : playlists.length === 0 ? (
-                <div className="music-empty">
-                    <div className="music-empty-icon">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round"><rect x="2" y="3" width="20" height="18" rx="2" /><path d="M8 12h8M8 16h5" /></svg>
+        <>
+        <div className="music-playlist-detail">
+            {/* Hero header with rich meta */}
+            <div className="music-pl-hero">
+                <div className="music-pl-hero-cover">
+                    <img src={detail?.coverUrl || activePlaylist.coverUrl} alt="" />
+                    {playCountText && <span className="music-rail-count">▶ {playCountText}</span>}
+                </div>
+                <div className="music-pl-hero-info">
+                    <div className="music-pl-hero-name">{activePlaylist.name}</div>
+                    <div className="music-pl-hero-meta">
+                        {(detail?.creator || activePlaylist.creator) && <span>{detail?.creator || activePlaylist.creator}</span>}
+                        <span>{detail?.trackCount || activePlaylist.trackCount} 首</span>
                     </div>
-                    <div className="music-empty-text">没有歌单</div>
-                    <div className="music-empty-text" style={{ fontSize: "calc(11px*var(--app-text-scale,1))", opacity: 0.5 }}>请先在设置中登录网易云账号</div>
+                    {(detail?.tags?.length ?? 0) > 0 && (
+                        <div className="music-pl-hero-tags">
+                            {detail!.tags!.slice(0, 3).map(tag => <span key={tag}>{tag}</span>)}
+                        </div>
+                    )}
+                </div>
+            </div>
+            {detail?.description && (
+                <div className="music-pl-hero-desc">{detail.description}</div>
+            )}
+            <div className="music-playlist-detail-header">
+                <button className="music-playlist-play-all" disabled={!tracks.length} onClick={() => onPlayAll(tracks)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                    <span>播放全部</span>
+                    <i>{tracksStatus === "ready" || tracks.length ? tracks.length : (detail?.trackCount ?? activePlaylist.trackCount)}首</i>
+                </button>
+                {!openMusicEnabled()&&<button
+                    className="music-pl-chip"
+                    {...(isSubscribed ? { "data-on": "" } : {})}
+                    onClick={handleCollect}
+                    disabled={subscribing}
+                    title={isSubscribed ? "取消收藏" : "收藏歌单"}
+                >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill={isSubscribed ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z" /></svg>
+                    {detail?.subscribedCount ? formatMusicCount(detail.subscribedCount + subDelta) : (isSubscribed ? "已收藏" : "收藏")}
+                </button>}
+                <button className="music-pl-chip" onClick={() => setShowComments(true)} title="查看评论">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 12a8.5 8.5 0 0 1-12.4 7.6L4 21l1.5-4.3A8.5 8.5 0 1 1 21 12z" /></svg>
+                    {detail?.commentCount ? formatMusicCount(detail.commentCount) : "评论"}
+                </button>
+            </div>
+            {tracks.length > 0 ? (
+                <div className="music-list">
+                    {tracks.map((r, idx) => {
+                        const isCurrent = player.currentTrack?.id === `netease_${r.id}`;
+                        return (
+                        <div key={r.id} className="music-song" {...(isCurrent ? { "data-playing": "" } : {})} onClick={() => onPlayAll(tracks, r)}>
+                            {isCurrent && player.isPlaying ? (
+                                <span className="music-song-idx"><span className="music-wave music-queue-wave">{[0, 1, 2].map(i => <span key={i} className="music-wave-bar" style={{ animationDelay: `${i * 0.15}s` }} />)}</span></span>
+                            ) : (
+                                <span className="music-song-idx">{idx + 1}</span>
+                            )}
+                            <div className="music-song-info">
+                                <div className="music-song-title">{r.name}</div>
+                                <div className="music-song-artist">{r.artists}{r.album ? ` · ${r.album}` : ""} <MusicSourceBadge source="netease"/></div>
+                            </div>
+                            <div className="music-song-duration">{formatTime(r.duration / 1000)}</div>
+                        </div>
+                        );
+                    })}
                 </div>
             ) : (
-                <div className="music-playlist-grid">
-                    {playlists.map(pl => (
-                        <div key={pl.id} className="music-playlist-card" onClick={() => openPlaylist(pl)}>
-                            <div className="music-playlist-cover">
-                                <img src={pl.coverUrl} alt="" loading="lazy" />
-                                <span className="music-playlist-count">{pl.trackCount}</span>
-                            </div>
-                            <div className="music-playlist-name">{pl.name}</div>
-                        </div>
-                    ))}
+                <div className="music-playlist-track-state">
+                    <span role="status">
+                        {tracksStatus === "loading" && <LoaderCircle size={16} className="music-spin" aria-hidden="true" />}
+                        {tracksStatus === "loading" ? "正在加载歌曲" : tracksStatus === "error" ? "歌曲加载失败" : "歌单暂无歌曲"}
+                    </span>
+                    {tracksStatus === "error" && <button type="button" className="music-pl-chip" onClick={() => setAttempt(value => value + 1)}>重试</button>}
                 </div>
             )}
+
         </div>
+
+        {/* Playlist comments overlay — outside the scroll container */}
+        {showComments && (
+            <MusicCommentsPage
+                songId={activePlaylist.id}
+                resType={2}
+                title={activePlaylist.name}
+                artist={detail?.creator || activePlaylist.creator || "歌单"}
+                coverUrl={detail?.coverUrl || activePlaylist.coverUrl}
+                onClose={() => setShowComments(false)}
+            />
+        )}
+        </>
     );
 }
+
 
 // ── Settings Tab ──
 function MusicSettingsTab({ onBack, onSaved }: { onBack: () => void; onSaved: () => void }) {

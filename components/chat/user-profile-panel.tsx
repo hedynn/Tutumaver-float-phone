@@ -367,7 +367,8 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 .user-profile-page-root {
                     background: var(--kkt-list-background, #f7f7f7) !important;
                 }
-                .user-profile-page-root .page-header {
+                .user-profile-page-root .moments-clear-header {
+                    pointer-events: none;
                     background: transparent !important;
                     backdrop-filter: none !important;
                     -webkit-backdrop-filter: none !important;
@@ -376,12 +377,22 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 }
                 .user-profile-page-root > .page-body {
                     position: absolute;
-                    top: calc(var(--page-header-safe-top, 48px) + var(--page-header-content-height, 54px));
+                    top: var(--page-header-safe-top, 48px);
                     left: 0;
                     right: 0;
                     bottom: 0;
                     padding-top: 0 !important;
                     background: transparent !important;
+                }
+                .user-profile-page-root .page-back-btn {
+                    pointer-events: auto;
+                    background: transparent !important;
+                    border: 0 !important;
+                    box-shadow: none !important;
+                }
+                .user-profile-page-root:has(.chat-profile-identity[data-has-background]) .page-back-btn {
+                    color: #fff;
+                    filter: drop-shadow(0 1px 2px #0009);
                 }
                 .user-profile-page-root .page-title {
                     display: none;
@@ -399,7 +410,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     display: grid;
                     justify-items: center;
                     gap: 10px;
-                    padding: 22px 18px 18px;
+                    padding: calc(var(--page-header-content-height, 54px) + 22px) 18px 18px;
                     text-align: center;
                 }
                 .chat-profile-background-picker {
@@ -631,7 +642,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     outline-offset: -2px;
                 }
             `}</style>
-            <PageShell title="" onBack={onClose} className={`user-profile-page-root ${className || ""}`}>
+            <PageShell title="" onBack={onClose} clearHeader className={`user-profile-page-root ${className || ""}`}>
                 <div className="relative z-[1] w-full max-w-2xl mx-auto flex flex-col pb-8">
 
                     <section className="chat-profile-overview mx-4 mb-4" aria-labelledby="chat-profile-name">

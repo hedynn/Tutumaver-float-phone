@@ -4172,7 +4172,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     // 监听 workspace 内 DOM 变化（如：进入聊天室、切换子页面）
     // 修复：仅当进入 App 时才监听，防止桌面组件（如时钟秒针更新）疯狂触发画布亮度计算导致严重发烫
     let observer: MutationObserver | null = null;
-    if (activeApp !== null) {
+    if (activeApp !== null && !showRecents) {
       const workspace = shell.querySelector(".phone-workspace");
       if (workspace) {
         observer = new MutationObserver(detect);
@@ -4186,6 +4186,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     };
   }, [
     activeApp,
+    showRecents,
     notificationMusic?.showFullPlayer,
     renderTheme.wallpaperBlur,
     renderTheme.wallpaperOpacity,

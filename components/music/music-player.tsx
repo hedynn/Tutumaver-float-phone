@@ -3,6 +3,7 @@
 // A vinyl mode is kept as a switchable style for nostalgia.
 "use client";
 
+import { Heart, Languages, MessageCircle, Share2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {useAppBack} from "@/lib/back-navigation";
 import {openMusicEnabled} from "@/lib/openmusic-service";
@@ -41,21 +42,6 @@ const PLAY_MODE_ICONS: Record<PlayMode, { svg: string; label: string }> = {
     },
 };
 
-const WAVE_BAR_COUNT = 44;
-
-/** Deterministic waveform heights per track so the bar shape is stable. */
-function waveHeights(seedText: string): number[] {
-    let seed = 0;
-    for (let i = 0; i < seedText.length; i++) seed = (seed * 31 + seedText.charCodeAt(i)) % 100000;
-    const heights: number[] = [];
-    for (let i = 0; i < WAVE_BAR_COUNT; i++) {
-        const v = Math.abs(Math.sin(seed * 0.37 + i * 0.9) * 0.6 + Math.sin(seed * 0.11 + i * 2.3) * 0.4);
-        heights.push(6 + Math.round(v * 16));
-    }
-    return heights;
-}
-
-
 type PlayerStyle = "modern" | "vinyl";
 type BodyView = "cover" | "lyrics";
 
@@ -63,6 +49,7 @@ export default function MusicPlayer() {
     const player = useMusicPlayer();
     useAppBack(player.closeFullPlayer,()=>player.showFullPlayer,28);
     const progressRef = useRef<HTMLDivElement>(null);
+    const scrubPointer = useRef<number | null>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [dragTime, setDragTime] = useState(0);
     const [view, setView] = useState<BodyView>("cover");
@@ -190,33 +177,42 @@ export default function MusicPlayer() {
     }, [neteaseId,qqMid]);
 
     const getTimeFromEvent = useCallback((clientX: number) => {
-        const bar = progressRef.current;
+        const bar = progressRef.current?.firstElementChild;
         if (!bar || !player.duration) return 0;
         const rect = bar.getBoundingClientRect();
+        if (!rect.width) return 0;
         const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
         return ratio * player.duration;
     }, [player.duration]);
 
     const handleProgressDown = useCallback((e: React.PointerEvent) => {
-        e.preventDefault();
+        if (e.button !== 0 || !player.duration || scrubPointer.current !== null) return;
+        scrubPointer.current = e.pointerId;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         const time = getTimeFromEvent(e.clientX);
         setDragTime(time);
         setIsDragging(true);
-    }, [getTimeFromEvent]);
+    }, [getTimeFromEvent, player.duration]);
 
     const handleProgressMove = useCallback((e: React.PointerEvent) => {
-        if (!isDragging) return;
+        if (scrubPointer.current !== e.pointerId) return;
         setDragTime(getTimeFromEvent(e.clientX));
-    }, [isDragging, getTimeFromEvent]);
+    }, [getTimeFromEvent]);
 
     const handleProgressUp = useCallback((e: React.PointerEvent) => {
-        if (!isDragging) return;
+        if (scrubPointer.current !== e.pointerId) return;
+        scrubPointer.current = null;
         const time = getTimeFromEvent(e.clientX);
         setDragTime(time);
         player.seek(time);
         setIsDragging(false);
-    }, [isDragging, getTimeFromEvent, player]);
+    }, [getTimeFromEvent, player]);
+
+    const cancelProgress = (e: React.PointerEvent) => {
+        if (scrubPointer.current !== e.pointerId) return;
+        scrubPointer.current = null;
+        setIsDragging(false);
+    };
 
     const cyclePlayMode = useCallback(() => {
         const modes: PlayMode[] = ["sequence", "repeat-all", "shuffle", "repeat-one"];
@@ -234,36 +230,27 @@ export default function MusicPlayer() {
     }, [showMusicToast]);
 
     // ── Parse LRC lyrics ──
-    const parsedLyrics=useMemo(()=>({current:alignMusicLyrics(player.currentTrack?.lyrics||'',player.currentTrack?.translatedLyrics||'')}),[player.currentTrack?.lyrics,player.currentTrack?.translatedLyrics]);
-    const [showChinese,setShowChinese]=useState(true);
-    const [activeLyricIdx,setActiveLyricIdx]=useState(-1);
-    const lyricsContainerRef=useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        const lyrics = parsedLyrics.current;
-        if (lyrics.length === 0) { setActiveLyricIdx(-1); return; }
-        let idx = -1;
-        for (let i = lyrics.length - 1; i >= 0; i--) {
-            if (player.currentTime >= lyrics[i].time) {
-                idx = i;
-                break;
-            }
-        }
-        setActiveLyricIdx(idx);
-    }, [player.currentTime]);
+    const parsedLyrics = useMemo(
+        () => alignMusicLyrics(player.currentTrack?.lyrics || "", player.currentTrack?.translatedLyrics || ""),
+        [player.currentTrack?.lyrics, player.currentTrack?.translatedLyrics],
+    );
+    const [showChinese, setShowChinese] = useState(true);
+    const lyricsContainerRef = useRef<HTMLDivElement>(null);
+    let low = 0;
+    let high = parsedLyrics.length;
+    while (low < high) {
+        const middle = (low + high) >>> 1;
+        if (parsedLyrics[middle].time <= player.currentTime) low = middle + 1;
+        else high = middle;
+    }
+    const activeLyricIdx = low - 1;
 
     // Auto-scroll lyrics
     useEffect(() => {
         if ((view !== "lyrics" && !listening) || activeLyricIdx < 0 || !lyricsContainerRef.current) return;
         const el = lyricsContainerRef.current.children[activeLyricIdx] as HTMLElement;
         if (el) scrollElementWithinContainer(lyricsContainerRef.current, el, { behavior: "smooth", block: "center" });
-    }, [activeLyricIdx, view, listening?.id]);
-
-    const handleLyricClick = useCallback((idx: number, e: React.MouseEvent) => {
-        e.stopPropagation();
-        const line = parsedLyrics.current[idx];
-        if (line) player.seek(line.time);
-    }, [player]);
+    }, [activeLyricIdx, view, listening?.id, parsedLyrics, showChinese]);
 
     // Cosmetic likes are local to the player; never mutate platform playlists.
     const [visualLikes,setVisualLikes]=useState<Record<string,boolean>>({});
@@ -288,7 +275,6 @@ export default function MusicPlayer() {
     }, [player.currentTrack, isNeteaseTrack, neteaseId, showMusicToast]);
 
     const track = player.currentTrack;
-    const waveBars = useMemo(() => waveHeights(track?.id || "lumen"), [track?.id]);
 
     const getAdjacentTrack = (direction: "prev" | "next") => {
         if (player.queue.length === 0 || !player.currentTrack) return null;
@@ -341,10 +327,23 @@ export default function MusicPlayer() {
 
     if (!track) return null;
 
-    const hasLyrics = parsedLyrics.current.length > 0;
+    const hasLyrics = parsedLyrics.length > 0;
     const modeInfo = PLAY_MODE_ICONS[player.playMode];
-    const activeLyricText = activeLyricIdx >= 0 ? parsedLyrics.current[activeLyricIdx]?.text : "";
+    const activeLyricText = activeLyricIdx >= 0 ? parsedLyrics[activeLyricIdx]?.text : "";
     const customBg = playerBgStyle(bgCfg);
+    const renderLyrics = (emptyText: string) => hasLyrics ? (
+        <div className="mp-lyrics" ref={lyricsContainerRef}>
+            {parsedLyrics.map((line, i) => (
+                <div key={i} className="mp-lyric-line" data-active={i === activeLyricIdx ? "" : undefined}>
+                    <button type="button" onClick={event => { event.stopPropagation(); player.seek(line.time); }}>
+                        {line.text || " "}
+                        {showChinese && line.translation && <small>{line.translation}</small>}
+                    </button>
+                </div>
+            ))}
+        </div>
+    ) : <div className="mp-lyrics mp-lyrics-empty">{emptyText}</div>;
+
     const ambientVars = {
         "--mp-c1": palette[0],
         "--mp-c2": palette[1],
@@ -356,18 +355,7 @@ export default function MusicPlayer() {
         <div className={`music-player mp-lumen${listening ? " mp-is-together" : ""}`} style={ambientVars}>
             <MusicToast message={musicToast} />
 
-            {/* Ambient flowing background tinted by cover colors (hidden on custom bg) */}
-            <div className="mp-ambient" aria-hidden="true">
-                {!customBg && (
-                    <>
-                        <i className="mp-blob mp-blob-1" />
-                        <i className="mp-blob mp-blob-2" />
-                        <i className="mp-blob mp-blob-3" />
-                    </>
-                )}
-                <span className="mp-grain" />
-                <span className="mp-vignette" />
-            </div>
+            {!customBg && <div className="mp-ambient" aria-hidden="true" />}
 
             {/* Header */}
             <div className="mp-top">
@@ -392,8 +380,7 @@ export default function MusicPlayer() {
                 </div>
             </div>
 
-            {/* Body — cover / vinyl / glow lyrics */}
-            <div className="mp-body">
+            <div className="mp-body" onClick={() => { if (!listening && view === "lyrics") setView("cover"); }}>
                 {listening ? (
                     <div className="mp-together-page">
                         <div className="mp-together-heading">
@@ -404,37 +391,11 @@ export default function MusicPlayer() {
                             <strong>与 {listeningName} 一起听</strong>
                             <span>已一起听 {formatListenDuration(listeningNow - listening.startedAt)}</span>
                         </div>
-                        <div className="mp-together-lyrics">
-                            {hasLyrics ? <div className="mp-lyrics" ref={lyricsContainerRef}>
-                                {parsedLyrics.current.map((line, i) => <div key={i} className="mp-lyric-line" {...(i === activeLyricIdx ? { "data-active": "" } : Math.abs(i - activeLyricIdx) === 1 ? { "data-near": "" } : {})} onClick={e => handleLyricClick(i, e)}>{line.text || " "}{showChinese&&line.translation&&<small style={{display:"block",fontSize:".63em",opacity:.65,lineHeight:1.6,marginTop:6}}>{line.translation}</small>}</div>)}
-                            </div> : <div className="mp-lyrics mp-lyrics-empty"><div className="mp-lyric-line" data-active="">一起听，让音乐替我们说话</div></div>}
-                        </div>
+                        <div className="mp-together-lyrics">{renderLyrics("一起听，让音乐替我们说话")}</div>
                         <button className="mp-together-end" onClick={() => endListenSession("user")}>结束一起听</button>
                     </div>
                 ) : view === "lyrics" ? (
-                    <div className="mp-lyrics-wrap" onClick={() => setView("cover")}>
-                        {hasLyrics ? (
-                            <div className="mp-lyrics" ref={lyricsContainerRef}>
-                                {parsedLyrics.current.map((line, i) => {
-                                    const dist = Math.abs(i - activeLyricIdx);
-                                    return (
-                                        <div
-                                            key={i}
-                                            className="mp-lyric-line"
-                                            {...(i === activeLyricIdx ? { "data-active": "" } : dist === 1 ? { "data-near": "" } : {})}
-                                            onClick={(e) => handleLyricClick(i, e)}
-                                        >
-                                            {line.text || " "}{showChinese&&line.translation&&<small style={{display:"block",fontSize:".63em",opacity:.65,lineHeight:1.6,marginTop:6}}>{line.translation}</small>}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        ) : (
-                            <div className="mp-lyrics mp-lyrics-empty">
-                                <div className="mp-lyric-line" data-active="">暂无歌词</div>
-                            </div>
-                        )}
-                    </div>
+                    <div className="mp-lyrics-wrap">{renderLyrics("暂无歌词")}</div>
                 ) : playerStyle === "vinyl" ? (
                     <div className="music-player-vinyl-area" onClick={() => setView("lyrics")}>
                         <div className="music-player-vinyl-glow" />
@@ -486,21 +447,33 @@ export default function MusicPlayer() {
                 )}
             </div>
 
-            {/* Waveform progress */}
             <div className="mp-progress-area">
                 <div
                     ref={progressRef}
-                    className="mp-wave"
+                    className="mp-progress"
+                    role="slider"
+                    aria-label="播放进度"
+                    aria-valuemin={0}
+                    aria-valuemax={player.duration || 0}
+                    aria-valuenow={Math.min(player.duration || 0, Math.max(0, currentTime))}
+                    aria-valuetext={formatTime(currentTime)}
+                    aria-disabled={!player.duration}
+                    tabIndex={player.duration ? 0 : -1}
+                    onKeyDown={event => {
+                        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                        event.preventDefault();
+                        const time = event.key === "Home" ? 0 : event.key === "End" ? player.duration : currentTime + (event.key === "ArrowRight" ? 5 : -5);
+                        player.seek(Math.min(player.duration, Math.max(0, time)));
+                    }}
                     onPointerDown={handleProgressDown}
                     onPointerMove={handleProgressMove}
                     onPointerUp={handleProgressUp}
-                    onPointerCancel={handleProgressUp}
+                    onPointerCancel={cancelProgress}
+                    onLostPointerCapture={cancelProgress}
                 >
-                    {waveBars.map((h, i) => {
-                        const lit = (i + 0.5) / WAVE_BAR_COUNT <= progress;
-                        const head = Math.abs((i + 0.5) / WAVE_BAR_COUNT - progress) < 0.5 / WAVE_BAR_COUNT;
-                        return <i key={i} style={{ height: `${h}px` }} {...(head ? { "data-head": "" } : lit ? { "data-lit": "" } : {})} />;
-                    })}
+                    <span className="mp-progress-track">
+                        <span className="mp-progress-played" style={{width: `${Math.max(0, Math.min(1, progress)) * 100}%`}} />
+                    </span>
                 </div>
                 <div className="mp-times">
                     <span>{formatTime(currentTime)}</span>
@@ -546,39 +519,14 @@ export default function MusicPlayer() {
                 </button>
             </div>
 
-            {/* Social row: like / comments / share */}
-            <div className="mp-social">{track.translatedLyrics&&<button className="mp-social-btn" onClick={()=>setShowChinese(v=>!v)} aria-pressed={showChinese}><span>译</span><span>{showChinese?"双语":"原文"}</span></button>}
-                <button aria-pressed={liked} className="mp-social-btn" {...(liked ? { "data-liked": "" } : {})} onClick={handleLike}>
-                    {liked ? (
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                    ) : (
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                        </svg>
-                    )}
-                    <span>喜欢</span>
-                </button>
-                <button
-                    className="mp-social-btn"
-                    onClick={() => {
-                        if (!isNeteaseTrack&&!qqMid) { showMusicToast(track.source==="qq"?"QQ 音乐接口暂不支持评论":"本地歌曲暂无评论区"); return; }
-                        setShowComments(true);
-                    }}
-                >
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                        <path d="M21 12a8.5 8.5 0 0 1-12.4 7.6L4 21l1.5-4.3A8.5 8.5 0 1 1 21 12z" />
-                    </svg>
-                    <span>评论</span>
-                </button>
-                <button className="mp-social-btn" onClick={openShare}>
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                        <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
-                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                    </svg>
-                    <span>分享</span>
-                </button>
+            <div className="mp-social">
+                {track.translatedLyrics && <button className="mp-social-btn mp-translation-btn" aria-label="显示双语歌词" aria-pressed={showChinese} onClick={() => setShowChinese(value => !value)}><Languages aria-hidden="true" /></button>}
+                <button className="mp-social-btn" aria-label="喜欢" aria-pressed={liked} data-liked={liked ? "" : undefined} onClick={handleLike}><Heart aria-hidden="true" fill={liked ? "currentColor" : "none"} /></button>
+                <button className="mp-social-btn" aria-label="评论" onClick={() => {
+                    if (!isNeteaseTrack && !qqMid) { showMusicToast(track.source === "qq" ? "QQ 音乐接口暂不支持评论" : "本地歌曲暂无评论区"); return; }
+                    setShowComments(true);
+                }}><MessageCircle aria-hidden="true" /></button>
+                <button className="mp-social-btn" aria-label="分享" onClick={openShare}><Share2 aria-hidden="true" /></button>
             </div>
 
             {showShareSheet && <MusicShareSheet track={track} onClose={() => setShowShareSheet(false)} onShared={name => showMusicToast(`已分享给 ${name}`)} />}
@@ -586,11 +534,11 @@ export default function MusicPlayer() {
             {/* Queue drawer */}
             {showQueue && (
                 <div className="music-queue-overlay" onClick={() => setShowQueue(false)}>
-                    <div className="music-queue-drawer" onClick={e => e.stopPropagation()}>
+                    <div className="music-queue-drawer" role="dialog" aria-modal="true" aria-label="播放列表" onClick={e => e.stopPropagation()}>
                         <div className="music-queue-header">
                             <span>播放列表</span>
                             <span className="music-queue-count">{player.queue.length}首</span>
-                            <button className="music-playlist-picker-close" onClick={() => setShowQueue(false)}>
+                            <button className="music-playlist-picker-close" aria-label="关闭播放列表" onClick={() => setShowQueue(false)}>
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                             </button>
                         </div>
