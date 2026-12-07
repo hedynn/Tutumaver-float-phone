@@ -513,7 +513,7 @@ export function PhoneThemeApp({
                         const next={...draft,cssOverrides:{...draft.cssOverrides,"--phone-appearance":item.key}};
                         onDraftChange(next);void onApply(next);
                       }}>
-                        <span className="relative w-full max-w-[58px] rounded-xl overflow-hidden border" style={{aspectRatio:"var(--phone-preview-ratio)",borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)",background:item.key==="system"?"linear-gradient(90deg,#f3f3f7 50%,#202126 50%)":item.key==="night"?"#202126":"#f3f3f7"}}>
+                        <span className="phone-screen-thumbnail relative w-full max-w-[58px] border" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)",background:item.key==="system"?"linear-gradient(90deg,#f3f3f7 50%,#202126 50%)":item.key==="night"?"#202126":"#f3f3f7"}}>
                           {[0,1,2].map(i=><span key={i} className="absolute left-[12%] right-[12%] h-[16%] rounded-md" style={{top:`${19+i*23}%`,background:item.key==="system"?"linear-gradient(90deg,#fff 50%,#383940 50%)":item.key==="night"?"#383940":"#fff"}}/>)}
                         </span>
                         <span>{item.label}</span>

@@ -331,7 +331,7 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
      onTransitionEnd={e=>{if(e.propertyName==="transform"&&e.target===e.currentTarget.firstElementChild&&!dismissal.current)delete e.currentTarget.dataset.lifting;}}>
      <div className="recent-card">
       <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
-      <button type="button" className="recent-shot" aria-label={`打开${label(app.id)}`}
+      <button type="button" className="recent-shot phone-screen-thumbnail" aria-label={`打开${label(app.id)}`}
        onClick={e=>{if(e.detail===0&&!dismissal.current){e.stopPropagation();onOpen(app);}}}>
        {app.preview?<Preview preview={app.preview}/>:<div className="recent-placeholder">{renderIcon(app.id)}<span>{label(app.id)}</span></div>}
       </button>

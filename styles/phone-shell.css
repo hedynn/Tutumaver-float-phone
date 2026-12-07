@@ -1839,6 +1839,13 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .desktop-icon-size-control input { width:100%; max-width:112px; min-width:40px; }
 .desktop-icon-size-control .menu-desc { min-width:38px; text-align:right; white-space:nowrap; }
 
+/* Keep the same circular corner radius relative to the width of each phone thumbnail. */
+.phone-screen-thumbnail {
+  aspect-ratio: var(--phone-preview-ratio);
+  border-radius: 7% / calc(7% * (var(--phone-preview-ratio)));
+  overflow: hidden;
+}
+
 /* LAB recent apps: use the existing desktop glass palette and preserve Dock geometry. */
 /* The opaque switcher covers these layers. Keep the live app mounted without painting it. */
 .phone-shell[data-recents-open] > :is(.phone-workspace,.phone-wallpaper,.dock){visibility:hidden;content-visibility:hidden;}
@@ -1857,7 +1864,7 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .recent-card{display:flex;flex-direction:column;gap:9px;}
 .recent-title{display:flex;gap:8px;align-items:center;margin-inline:8px;color:#fff;font-size:calc(14px * var(--app-text-scale,1));font-weight:600;text-shadow:0 1px 4px #0008;}
 .recent-title .recent-icon{width:26px!important;height:26px!important;min-width:26px!important;border-radius:8px!important;margin:0!important;}
-.recent-shot{position:relative;display:block;overflow:hidden;width:100%;aspect-ratio:var(--phone-preview-ratio);border-radius:25px;border:0;background:#fff;padding:0;box-shadow:0 8px 25px #0003;isolation:isolate;text-align:left;touch-action:none;}
+.recent-shot{position:relative;display:block;width:100%;border:0;background:#fff;padding:0;box-shadow:0 8px 25px #0003;isolation:isolate;text-align:left;touch-action:none;}
 .recent-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:paint;}
 .recent-placeholder{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;height:100%;color:var(--c-text,#555);font-size:calc(13px * var(--app-text-scale,1));}
 
