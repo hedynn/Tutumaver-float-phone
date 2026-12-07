@@ -123,6 +123,15 @@ function consumeReleasedTap(){
  window.addEventListener("pointerdown",clear,{capture:true,once:true});
 }
 
+// Round the change of slope where a card moves between the stack and the foreground.
+// At a snap point the card still ends up in its original position.
+function easeCardDistance(distance:number,slopeAtCenter:number){
+ const blend=.28;
+ if(distance>=blend)return distance;
+ const t=distance/blend;
+ return distance*(1+(slopeAtCenter-1)*(1-t)**2);
+}
+
 export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,renderIcon,label}:{
  apps:RecentApp[];
  backgroundStyle?:CSSProperties;
@@ -138,38 +147,53 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
  const gesture=useRef<RecentGesture|null>(null);
  const dismissal=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const geometry=useRef({width:0,card:0,step:0});
+ const lastPosition=useRef<number|undefined>(undefined);
+ const scrollFrame=useRef<number|undefined>(undefined);
  const appOrder=apps.map(app=>app.id).join("\0");
 
- // Scroll snap and momentum run on the rail. The sticky stage only projects the cards.
+ // The rail owns inertia. Only update transforms for cards near the viewport.
  function syncCards(){
   const strip=stage.current;
   const cards=slots.current;
   if(!strip||cards.length===0)return;
   const {width,card,step}=geometry.current;
   const position=step>0?Math.max(0,Math.min(cards.length-1,strip.scrollLeft/step)):0;
+  const previous=lastPosition.current;
+  if(position===previous)return;
+  lastPosition.current=position;
   const front=cards[Math.round(position)];
   if(front!==frontSlot.current||!front.hasAttribute("data-front")){
    frontSlot.current?.removeAttribute("data-front");
    front.setAttribute("data-front","");
    frontSlot.current=front;
   }
-  cards.forEach((slot,i)=>{
+  const leftStep=width*.16;
+  const rightStep=card*.78;
+  if(!leftStep||!rightStep)return;
+  const handoffSpeed=2*leftStep*rightStep/(leftStep+rightStep);
+  const paintDistance=(width+card)/2+40;
+  const first=previous===undefined?0:Math.max(0,Math.floor(Math.min(previous,position)-paintDistance/leftStep));
+  const last=previous===undefined?cards.length-1:Math.min(cards.length-1,Math.ceil(Math.max(previous,position)+paintDistance/rightStep));
+  for(let i=first;i<=last;i++){
    const distance=i-position;
-   const behind=Math.max(0,-distance);
-   const x=Math.max(0,distance)*card*.78-behind*width*.16;
+   const x=distance>=0
+    ? easeCardDistance(distance,handoffSpeed/rightStep)*rightStep
+    : -easeCardDistance(-distance,handoffSpeed/leftStep)*leftStep;
+   const behind=easeCardDistance(Math.max(0,-distance),0);
    const y=Math.min(22,behind*11);
    const scale=Math.max(.82,1-behind*.075);
-   slot.style.transform=`translate3d(calc(-50% + ${x}px),${y}px,0) scale(${scale})`;
-  });
+   cards[i].style.transform=`translate3d(calc(-50% + ${x}px),${y}px,0) scale(${scale})`;
+  }
  }
 
  function centerSlot(slot:HTMLElement,behavior:ScrollBehavior="instant"){
   const strip=stage.current;
   if(!strip)return;
   const left=slots.current.indexOf(slot)*geometry.current.step;
-  if(behavior==="instant")strip.scrollLeft=left;
-  else strip.scrollTo({left,behavior});
-  syncCards();
+  if(behavior==="instant"){
+   strip.scrollLeft=left;
+   syncCards();
+  }else strip.scrollTo({left,behavior});
  }
 
  useLayoutEffect(()=>{
@@ -185,6 +209,7 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
    const old=geometry.current;
    if(!preferred&&width===old.width&&card===old.card&&step===old.step)return;
    geometry.current={width,card,step};
+   lastPosition.current=undefined;
    const front=preferred??frontSlot.current;
    if(front)centerSlot(front);
   };
@@ -192,7 +217,20 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   const observer=new ResizeObserver(()=>measure());
   observer.observe(strip);
   if(cards[0])observer.observe(cards[0]);
-  return()=>observer.disconnect();
+  const onScroll=()=>{
+   if(scrollFrame.current!==undefined)return;
+   scrollFrame.current=window.requestAnimationFrame(()=>{
+    scrollFrame.current=undefined;
+    syncCards();
+   });
+  };
+  strip.addEventListener("scroll",onScroll,{passive:true});
+  return()=>{
+   observer.disconnect();
+   strip.removeEventListener("scroll",onScroll);
+   if(scrollFrame.current!==undefined)window.cancelAnimationFrame(scrollFrame.current);
+   scrollFrame.current=undefined;
+  };
  },[appOrder]);
  useLayoutEffect(()=>()=>clearTimeout(dismissal.current),[]);
 
@@ -262,7 +300,7 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
  return <div className="desktop-recents" aria-label="多任务后台" onClick={e=>{if(e.target===e.currentTarget){e.stopPropagation();onClose();}}}>
   <div className="recent-desktop-backdrop" aria-hidden="true"><div className="recent-desktop-wallpaper" style={{...backgroundStyle,filter:undefined}}/></div>
   <div ref={stage} className="recent-strip" tabIndex={0} aria-label="左右滑动切换后台应用"
-   onScroll={syncCards} onPointerDown={start} onPointerMove={move} onPointerUp={e=>finish(e)}
+   onPointerDown={start} onPointerMove={move} onPointerUp={e=>finish(e)}
    onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>{if(e.target===e.currentTarget)finish(e,true);}}
    onKeyDown={e=>{
     if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;

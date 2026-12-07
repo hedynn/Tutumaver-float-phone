@@ -42,18 +42,19 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  event(shot,'pointerup',200,270);
  assert.equal(lift(),'');assert.deepEqual(removed,[]);
  const strip=document.querySelector('.recent-strip');
- strip.scrollLeft=192;
- event(strip,'scroll',0,0);
+ const scrollTo=async left=>{
+  strip.scrollLeft=left;
+  event(strip,'scroll',0,0);
+  await new Promise(resolve=>window.requestAnimationFrame(resolve));
+ };
+ await scrollTo(192);
  assert(first.hasAttribute('data-front'));
- strip.scrollLeft=0;
- event(strip,'scroll',0,0);
+ await scrollTo(0);
  assert(second.hasAttribute('data-front'));
  assert.match(first.style.transform,/312px/,'newer card opens out to the right');
- strip.scrollLeft=192;
- event(strip,'scroll',0,0);
+ await scrollTo(192);
  assert.match(second.style.transform,/-48px/,'older card tucks under the left edge');
- strip.scrollLeft=0;
- event(strip,'scroll',0,0);
+ await scrollTo(0);
  event(shot,'pointerdown',200,300);event(shot,'pointermove',338,299);event(shot,'pointercancel',338,299);
  assert(second.hasAttribute('data-front'));assert.deepEqual(removed,[]);assert.equal(opened,0);
  event(shot,'pointerdown',200,300);event(shot,'pointermove',200,180);event(shot,'pointerup',200,180);
