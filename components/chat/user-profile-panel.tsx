@@ -558,8 +558,10 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     min-width: 0;
                 }
                 .chat-profile-wallet-label,
-                .chat-profile-wallet-count {
+                .chat-profile-wallet-count,
+                .chat-profile-settings-desc {
                     color: var(--c-text);
+                    opacity: .7;
                 }
                 .chat-profile-wallet-amount {
                     line-height: 1.2;
@@ -614,10 +616,6 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     gap: 3px;
                     min-width: 0;
                     overflow-wrap: anywhere;
-                }
-                .chat-profile-settings-desc {
-                    color: var(--c-text);
-                    opacity: .7;
                 }
                 .chat-profile-shortcuts button > svg,
                 .chat-profile-settings-row > svg {
