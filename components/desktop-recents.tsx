@@ -64,7 +64,56 @@ function Preview({preview}:{preview:RecentPreview}){
 }
 export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onOpen,onRemove,onClear,onClose,renderIcon,label}:{apps:RecentApp[];background?:RecentPreview;backgroundStyle?:CSSProperties;openingAppId?:string;onOpen:(app:RecentApp)=>void;onRemove:(id:string)=>void;onClear:()=>void;onClose:()=>void;renderIcon:(id:string)=>ReactNode;label:(id:string)=>string}){
  const gesture=useRef<{id:string;x:number;y:number;pointer:number;vertical:boolean|null}|null>(null);
- const [drag,setDrag]=useState<{id:string;y:number}|null>(null);
+ const [drag,setDrag]=useState<string|null>(null);
+ const dragOffset=useRef(0),releaseOffset=useRef(0);
+ const strip=useRef<HTMLDivElement>(null);
+ const centeredApp=useRef({id:"",index:0});
+ const appOrder=apps.map(app=>app.id).join("\0");
+
+ useLayoutEffect(()=>{
+  const track=strip.current;
+  if(!track)return;
+  const slots=Array.from(track.querySelectorAll<HTMLElement>(".recent-slot"));
+  if(!slots.length)return;
+  const cards=slots.map(slot=>slot.querySelector<HTMLElement>(".recent-card")!);
+  let step=0,frame=0;
+  const paint=()=>{
+   frame=0;
+   const position=step?Math.min(slots.length-1,Math.max(0,-track.scrollLeft/step)):0;
+   const index=Math.round(position);
+   centeredApp.current={id:slots[index].dataset.recentId??"",index};
+   slots.forEach((slot,index)=>{
+    const distance=index-position;
+    const depth=Math.abs(distance);
+    const spread=Math.atan(distance*2)*step*.22;
+    cards[index].style.setProperty("--recent-shift",`${distance*step-spread}px`);
+    cards[index].style.setProperty("--recent-scale",String(1-Math.min(depth,3)*.045));
+    cards[index].style.setProperty("--recent-opacity",String(depth>2.7?0:1-Math.min(depth,2)*.16));
+    cards[index].style.setProperty("--recent-title-opacity",String(Math.max(0,1-depth*1.5)));
+    slot.style.zIndex=String(100-Math.round(depth*25));
+   });
+  };
+  const measure=(initial=false)=>{
+   const first=slots[0];
+   const nextStep=slots.length>1?first.offsetLeft-slots[1].offsetLeft:first.offsetWidth;
+   if(!initial&&nextStep===step)return;
+   step=nextStep;
+   const matching=slots.findIndex(slot=>slot.dataset.recentId===centeredApp.current.id);
+   const index=matching<0?Math.min(centeredApp.current.index,slots.length-1):matching;
+   track.scrollLeft=-index*step;
+   paint();
+  };
+  const onScroll=()=>{if(!frame)frame=requestAnimationFrame(paint);};
+  measure(true);
+  track.addEventListener("scroll",onScroll,{passive:true});
+  const observer=new ResizeObserver(()=>measure());
+  observer.observe(track);
+  return()=>{
+   track.removeEventListener("scroll",onScroll);
+   observer.disconnect();
+   if(frame)cancelAnimationFrame(frame);
+  };
+ },[appOrder]);
  const [flying,setFlying]=useState<string|null>(null);
  const [ghost,setGhost]=useState<{node:HTMLElement;left:number;top:number;width:number;height:number}|null>(null);
  const ghostHost=useRef<HTMLDivElement>(null),overlay=useRef<HTMLDivElement>(null);
@@ -72,7 +121,7 @@ export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onO
  function runTransition(app:RecentApp,expand:boolean,done?:()=>void){
   const root=overlay.current;
   if(!root||transitionCleanup.current||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return false;
-  const card=Array.from(root.querySelectorAll<HTMLElement>(".recent-card")).find(el=>el.dataset.recentId===app.id);
+  const card=Array.from(root.querySelectorAll<HTMLElement>(".recent-slot")).find(el=>el.dataset.recentId===app.id);
   const shot=card?.querySelector<HTMLElement>(".recent-shot");
   if(!shot||!app.preview||typeof shot.animate!=="function")return false;
   const r=shot.getBoundingClientRect(),b=root.getBoundingClientRect();
@@ -103,8 +152,27 @@ export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onO
  const closeRecents=()=>{if(transitionCleanup.current)return;const app=apps.find(item=>item.id===openingAppId);if(!app||!runTransition(app,true,onClose))onClose();};
  useLayoutEffect(()=>{const app=apps.find(item=>item.id===openingAppId);if(app)runTransition(app,false);return()=>transitionCleanup.current?.();},[openingAppId]);
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ function moveGhost(y:number){
+  dragOffset.current=y;
+  if(ghostHost.current)ghostHost.current.style.transform=`translateY(${y}px)`;
+ }
+ function finishDrag(id:string,dismiss:boolean){
+  releaseOffset.current=dismiss?-(overlay.current?.offsetHeight||900)-200:0;
+  setFlying(id);
+  timer.current=setTimeout(()=>{
+   if(dismiss)onRemove(id);
+   setGhost(null);setDrag(null);setFlying(null);
+  },240);
+ }
  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current)},[]);
- useLayoutEffect(()=>{if(ghost&&ghostHost.current){ghostHost.current.replaceChildren(ghost.node);}},[ghost]);
+ useLayoutEffect(()=>{
+  if(!ghost||!ghostHost.current)return;
+  ghostHost.current.replaceChildren(ghost.node);
+  moveGhost(dragOffset.current);
+ },[ghost]);
+ useLayoutEffect(()=>{
+  if(flying)moveGhost(releaseOffset.current);
+ },[flying]);
  function beginGhost(button:HTMLElement,id:string){
   const card=button.closest<HTMLElement>(".recent-card"),root=overlay.current;
   if(!card||!root)return;
@@ -113,21 +181,56 @@ export function DesktopRecents({apps,background,backgroundStyle,openingAppId,onO
   node.style.cssText="width:100%;height:100%;margin:0;transform:none;transition:none;opacity:1;animation:none;pointer-events:none;";
   node.querySelectorAll("button").forEach(el=>el.setAttribute("tabindex","-1"));
   setGhost({node,left:(r.left-b.left)*scale,top:(r.top-b.top)*scale,width:r.width*scale,height:r.height*scale});
-  setDrag({id,y:0});
+  dragOffset.current=0;
+  setDrag(id);
  }
  return <div ref={overlay} className="desktop-recents" aria-label="多任务后台" onClick={e=>{if(e.target===e.currentTarget)closeRecents();}}>
  <div className="recent-desktop-backdrop" aria-hidden="true"><div className="recent-desktop-wallpaper" style={backgroundStyle}/>{background&&<Preview preview={background}/>}</div>
- <div className="recent-strip" onClick={e=>{if(e.target===e.currentTarget)closeRecents();}}>
- {/* Frozen children explicitly retain visibility:visible; opacity hides the whole
-     original subtree while only its drag copy moves. Disable the entry fade too. */}
- {apps.map(app=><div className="recent-card" key={app.id} data-recent-id={app.id} style={drag?.id===app.id?{opacity:0,animation:"none",transition:"none",pointerEvents:"none"}:undefined}>
- <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
- <button type="button" className="recent-shot" aria-label={`打开${label(app.id)}`} onClick={e=>{if(e.detail===0)selectApp(app);}} onPointerDown={e=>{if(flying||transitionCleanup.current)return;gesture.current={id:app.id,x:e.clientX,y:e.clientY,pointer:e.pointerId,vertical:null};}} onPointerMove={e=>{const g=gesture.current;if(!g||g.id!==app.id||g.pointer!==e.pointerId)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(g.vertical===null&&Math.hypot(dx,dy)>9){g.vertical=dy<0&&Math.abs(dy)>Math.abs(dx);if(g.vertical){e.currentTarget.setPointerCapture(e.pointerId);beginGhost(e.currentTarget,app.id);}}if(g.vertical)setDrag({id:app.id,y:Math.min(0,dy)});}} onPointerCancel={()=>{gesture.current=null;setDrag(null);setGhost(null);}} onPointerUp={e=>{const g=gesture.current;gesture.current=null;if(!g||g.id!==app.id)return;if(g.vertical&&e.clientY-g.y< -65){setFlying(app.id);setDrag({id:app.id,y:-(overlay.current?.offsetHeight||900)-200});timer.current=setTimeout(()=>{onRemove(app.id);setGhost(null);setDrag(null);setFlying(null);},240);}else if(g.vertical){setFlying(app.id);setDrag({id:app.id,y:0});timer.current=setTimeout(()=>{setGhost(null);setDrag(null);setFlying(null);},240);}else{setGhost(null);setDrag(null);if(g.vertical===null)selectApp(app);}}}>
- {app.preview?<Preview preview={app.preview}/>:<div className="recent-placeholder">{renderIcon(app.id)}<span>{label(app.id)}</span></div>}
- </button></div>)}
+ <div ref={strip} className="recent-strip" onClick={e=>{if(e.target===e.currentTarget)closeRecents();}}>
+ {apps.map(app=>(
+  <div className="recent-slot" key={app.id} data-recent-id={app.id}>
+   {/* Hide the frozen subtree as one layer while its drag copy moves. */}
+   <div className="recent-card" style={drag===app.id?{opacity:0,animation:"none",pointerEvents:"none"}:undefined}>
+    <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
+    <button type="button" className="recent-shot" aria-label={`打开${label(app.id)}`}
+      onClick={e=>{if(e.detail===0)selectApp(app);}}
+      onPointerDown={e=>{
+       if(e.button!==0||flying||transitionCleanup.current)return;
+       gesture.current={id:app.id,x:e.clientX,y:e.clientY,pointer:e.pointerId,vertical:null};
+      }}
+      onPointerMove={e=>{
+       const g=gesture.current;
+       if(!g||g.id!==app.id||g.pointer!==e.pointerId)return;
+       const dx=e.clientX-g.x,dy=e.clientY-g.y;
+       if(g.vertical===null&&Math.hypot(dx,dy)>9){
+        g.vertical=dy<0&&Math.abs(dy)>Math.abs(dx);
+        if(g.vertical){
+         e.currentTarget.setPointerCapture(e.pointerId);
+         beginGhost(e.currentTarget,app.id);
+        }
+       }
+       if(g.vertical)moveGhost(Math.min(0,dy));
+      }}
+      onPointerCancel={e=>{
+       if(gesture.current?.pointer!==e.pointerId)return;
+       gesture.current=null;setDrag(null);setGhost(null);
+      }}
+      onPointerUp={e=>{
+       const g=gesture.current;
+       if(!g||g.id!==app.id||g.pointer!==e.pointerId)return;
+       gesture.current=null;
+       if(g.vertical)finishDrag(app.id,e.clientY-g.y < -65);
+       else if(g.vertical===null)selectApp(app);
+      }}>
+     {app.preview?<Preview preview={app.preview}/>:<div className="recent-placeholder">{renderIcon(app.id)}<span>{label(app.id)}</span></div>}
+    </button>
+   </div>
+  </div>
+ ))}
  {!apps.length&&<div className="recent-empty"><PanelsTopLeft size={28}/><span>暂无后台应用</span></div>}
  </div>
- {ghost&&<div ref={ghostHost} aria-hidden="true" className="recent-drag-ghost" style={{left:ghost.left,top:ghost.top,width:ghost.width,height:ghost.height,transform:`translateY(${drag?.y||0}px)`,transition:flying?"transform .24s cubic-bezier(.2,.7,.3,1)":"none"}}/>}
+ {ghost&&<div ref={ghostHost} aria-hidden="true" className="recent-drag-ghost"
+   data-releasing={flying?true:undefined} style={{left:ghost.left,top:ghost.top,width:ghost.width,height:ghost.height}}/>}
  <button type="button" className="recent-clear" aria-label="清除全部后台" onClick={onClear}><X size={22}/></button>
  </div>;
 }

@@ -95,7 +95,7 @@ html body .phone-lock-clock svg text{font-family:var(--lock-clock-family,PhoneAp
 
 
 /* Build18-016: crop the SVG to the measured glyph bounds; height grows from its top. */
-.phone-lock-clock[data-clock-custom=true]{--lock-clock-inset:clamp(24px,7.5cqh,72px);--lock-clock-gap:clamp(20px,6.7cqh,62px);padding-top:var(--lock-clock-inset);margin-top:clamp(-20px,var(--lock-clock-offset,0px),min(120px,15cqh))}
+.phone-lock-clock[data-clock-custom=true]{--lock-clock-inset:clamp(17px,5.8cqh,56px);--lock-clock-gap:clamp(11px,4cqh,38px);padding-top:var(--lock-clock-inset);margin-top:clamp(-20px,var(--lock-clock-offset,0px),min(120px,15cqh))}
 .phone-lock-clock[data-clock-custom=true] time{position:relative;left:50%;transform:translateX(-50%);margin:var(--lock-clock-gap) 0 0;aspect-ratio:var(--lock-clock-ratio);max-height:clamp(70px,calc(100cqh - 110px - var(--lock-clock-inset) - var(--lock-clock-gap) - max(0px,var(--lock-clock-offset,0px))),580px)}
 .phone-lock-clock[data-clock-custom=true] svg{display:block;width:100%;height:100%;max-height:none!important;overflow:visible;filter:none}
 .phone-lock[data-stage=awake]:has(.lock-music-wrap) .phone-lock-clock[data-clock-custom=true] time{max-height:clamp(65px,calc(100cqh - 240px - var(--lock-clock-inset) - var(--lock-clock-gap) - max(0px,var(--lock-clock-offset,0px))),470px)}
