@@ -303,10 +303,16 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
-    padding-bottom: calc(var(--music-nav-reserve) + var(--music-mini-reserve));
+    padding-bottom: var(--music-nav-reserve);
 }
-.music-tab-content > :is(.music-discovery, .music-list, .music-playlist-detail) {
-    padding-bottom: 12px;
+/* The list scrolls behind the floating player; only its last row needs extra travel. */
+.music-tab-content :is(.music-discovery, .music-list, .music-playlist-detail, .music-search-tab) {
+    scroll-padding-bottom: calc(var(--music-mini-reserve) + 12px);
+}
+.music-tab-content > :is(.music-discovery, .music-list, .music-playlist-detail),
+.music-source-search .music-search-tab > .music-list,
+.music-source-search .music-search-tab:not(:has(> .music-list)) {
+    padding-bottom: calc(var(--music-mini-reserve) + 12px);
 }
 .music-app .music-daily-heading {
     display: grid;

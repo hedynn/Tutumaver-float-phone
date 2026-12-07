@@ -1069,6 +1069,7 @@ function extractRealMoments(characterId: string, userName: string, limit?: numbe
     ) && canCharacterSeeMomentPost(post, characterId))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);
+  if (posts.length === 0) return [];
   const commentsByPost = new Map(posts.map(post => [post.id, [] as ReturnType<typeof loadAllMomentComments>]));
   for (const comment of loadAllMomentComments()) commentsByPost.get(comment.postId)?.push(comment);
 
@@ -1155,13 +1156,17 @@ function mergeCheckPhoneMoments(
   limit = CHECKPHONE_MOMENTS_LIMIT,
 ) {
   const unique = new Map<string, CheckPhoneChatPayload["momentsFeed"][number]>();
-  for (const item of [...real, ...supplemental.filter(item => {
-    const author = normalizeEntityName(item.authorLabel);
-    return !!author && !blockedNames.has(author);
-  })]) {
-    const key = `${item.id}::${item.authorLabel}::${item.body}`;
-    if (!unique.has(key)) unique.set(key, item);
-    if (unique.size === limit) break;
+  for (const [items, isSupplemental] of [[real, false], [supplemental, true]] as const) {
+    for (const item of items) {
+      const key = `${item.id}::${item.authorLabel}::${item.body}`;
+      if (unique.has(key)) continue;
+      if (isSupplemental) {
+        const author = normalizeEntityName(item.authorLabel);
+        if (!author || blockedNames.has(author)) continue;
+      }
+      unique.set(key, item);
+      if (unique.size >= limit) return [...unique.values()];
+    }
   }
   return [...unique.values()];
 }

@@ -160,7 +160,8 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   slots.current.forEach((slot,slotIndex)=>{
    const distance=next-slotIndex;
    const behind=Math.max(0,-distance);
-   const x=Math.max(0,distance)*(card+14)-behind*width*.16;
+   // Leave part of each neighboring card underneath throughout the swipe.
+   const x=Math.max(0,distance)*(card*.78)-behind*width*.16;
    const y=Math.min(22,behind*11);
    const scale=Math.max(.82,1-behind*.075);
    slot.style.transform=`translate3d(calc(-50% + ${x}px),${y}px,0) scale(${scale})`;

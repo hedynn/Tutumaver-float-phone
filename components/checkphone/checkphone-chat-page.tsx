@@ -582,23 +582,28 @@ export function CheckPhoneChatPage({
   const [snapshot, setSnapshot] =
     useState<CheckPhoneSnapshot<CheckPhoneChatPayload> | null>(null);
   const [dataRevision, setDataRevision] = useState(0);
+  const [momentsRevision, setMomentsRevision] = useState(0);
   useEffect(() => {
-    const refresh = () => setDataRevision(value => value + 1);
-    const events = [
+    const refreshChats = () => setDataRevision(value => value + 1);
+    const refreshMoments = () => setMomentsRevision(value => value + 1);
+    const refreshBoth = () => { refreshChats(); refreshMoments(); };
+    const chatEvents = [
       COMMUNICATIONS_UPDATED_EVENT,
       "chat-message-pushed",
       "chat-messages-deleted",
       "chat-messages-updated",
       "chat-sessions-updated",
       "phone-reconcile-updated",
-      "moments-updated",
-      "characters-updated",
-      "character-worlds-updated",
-      "user-identities-updated",
-      "settings-bindings-updated",
     ];
-    events.forEach(event => window.addEventListener(event, refresh));
-    return () => events.forEach(event => window.removeEventListener(event, refresh));
+    const sharedEvents = ["characters-updated", "character-worlds-updated", "user-identities-updated", "settings-bindings-updated"];
+    chatEvents.forEach(event => window.addEventListener(event, refreshChats));
+    sharedEvents.forEach(event => window.addEventListener(event, refreshBoth));
+    window.addEventListener("moments-updated", refreshMoments);
+    return () => {
+      chatEvents.forEach(event => window.removeEventListener(event, refreshChats));
+      sharedEvents.forEach(event => window.removeEventListener(event, refreshBoth));
+      window.removeEventListener("moments-updated", refreshMoments);
+    };
   }, []);
   const [momentsLimit, setMomentsLimit] = useState(0);
   const [requestedMomentsLimit, setRequestedMomentsLimit] = useState(MOMENTS_PAGE_SIZE);
@@ -740,7 +745,7 @@ export function CheckPhoneChatPage({
     () => momentsLimit > 0
       ? projectCheckPhoneMoments(character.id, snapshot?.payload?.momentsFeed ?? [], momentsLimit)
       : null,
-    [character.id, dataRevision, momentsLimit, snapshot?.payload?.momentsFeed],
+    [character.id, momentsRevision, momentsLimit, snapshot?.payload?.momentsFeed],
   );
   const activeConversation = useMemo(
     () =>

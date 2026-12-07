@@ -3019,8 +3019,8 @@
     position: relative;
     z-index: 1;
     display: flex;
-    justify-content: space-evenly;
-    padding: 8px 16px calc(26px + env(safe-area-inset-bottom, 0px));
+    justify-content: space-between;
+    padding: 13px 24px calc(17px + env(safe-area-inset-bottom, 0px));
     flex-shrink: 0;
 }
 
@@ -3036,7 +3036,7 @@
     cursor: pointer;
 }
 
-.mp-social-btn > svg { width: 25px; height: 25px; stroke-width: 1.65; }
+.mp-social-btn > svg { width: 17px; height: 17px; stroke-width: 1.65; }
 .mp-social-btn:active { scale: .95; }
 .mp-translation-btn[aria-pressed="false"] { color: var(--c-music-accent); }
 .mp-social-btn[data-liked] { color: var(--c-music-liked); }

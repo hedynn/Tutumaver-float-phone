@@ -30,7 +30,7 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  const second=document.querySelector('.recent-slot[data-recent-id=music]');
  const shot=first.querySelector('.recent-shot');
  const lift=()=>first.firstElementChild.style.transform;
- const distance=()=>Number(first.style.transform.match(/calc\(-50% \+ (-?[.\d]+)px\)/)[1])/414;
+ const distance=()=>Number(first.style.transform.match(/calc\(-50% \+ (-?[.\d]+)px\)/)[1])/(400*.78);
  const tick=()=>React.act(async()=>new Promise(r=>setTimeout(r,20)));
  const assertSinglePreview=()=>{
   assert.equal(document.querySelectorAll('[data-recent-frozen]').length,2);
