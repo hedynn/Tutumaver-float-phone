@@ -4319,8 +4319,8 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
-  border-top: 1px solid var(--shop-border);
-  background: var(--shop-card);
+  border-top: 1px solid var(--shopping-nav-border, var(--shop-border));
+  background: var(--shopping-nav-card, var(--shop-card));
 }
 
 .cp-shopping-tab {
@@ -4330,9 +4330,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 3px 0 0;
-  color: var(--shop-muted);
+  gap: 2px;
+  padding: 5px 0 0;
+  color: var(--shopping-nav-muted, var(--shop-muted));
   font-size: calc(11px * var(--app-text-scale,1));
   font-weight: 500;
   cursor: pointer;
@@ -4347,13 +4347,29 @@
 }
 
 .cp-shopping-tab[aria-current="page"] {
-  color: var(--shop-accent);
+  color: var(--shopping-nav-accent, var(--shop-accent));
   font-weight: 600;
 }
 
 .cp-shopping-tab[aria-current="page"] .cp-shopping-tab-icon {
-  background: var(--shop-accent);
-  color: var(--shop-on-accent);
+  background: var(--shopping-nav-accent, var(--shop-accent));
+  color: var(--shopping-nav-on-accent, var(--shop-on-accent));
+}
+
+.cp-shopping-tab-icon > svg {
+  translate: 0 1px;
+}
+
+.cp-shopping-tab-icon > .lucide-shopping-cart {
+  translate: -.75px 1px;
+}
+
+.cp-shopping-tabbar--inspection {
+  --shopping-nav-card: #fff;
+  --shopping-nav-border: #eaeaea;
+  --shopping-nav-muted: #999;
+  --shopping-nav-accent: #ff6b00;
+  --shopping-nav-on-accent: #fff;
 }
 
 /* ----------------- PHOTOS SUB-APP ----------------- */

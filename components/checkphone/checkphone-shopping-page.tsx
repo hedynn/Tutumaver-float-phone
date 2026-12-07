@@ -507,7 +507,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
               )}
             </div>
 
-            <nav data-phone-nav="docked" style={{ position: "absolute", bottom: 0, left: 0, right: 0, background: "#fff", display: "flex", justifyContent: "space-around", padding: "12px 0 calc(12px + env(safe-area-inset-bottom, 0px))", borderTop: "1px solid #eaeaea", zIndex: 10 }}>
+            <nav className="cp-shopping-tabbar cp-shopping-tabbar--inspection" data-phone-nav="docked" aria-label="购物导航">
               {SHOPPING_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = selectedTab === tab.id;
@@ -515,22 +515,15 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                   <button
                     key={tab.id}
                     type="button"
+                    className="cp-shopping-tab"
+                    aria-current={active ? "page" : undefined}
                     onClick={() => {
                       setTranslationPreview(null);
                       setSelectedTab(tab.id);
                     }}
-                    style={{ background: "transparent", border: "none", display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", color: active ? "#ff6b00" : "#999" }}
                   >
-                    {active ? (
-                      <div style={{ background: "#ff6b00", color: "#fff", padding: "8px", borderRadius: "12px" }}>
-                        <Icon size={20} strokeWidth={2.5} />
-                      </div>
-                    ) : (
-                      <div style={{ padding: "8px" }}>
-                        <Icon size={22} strokeWidth={2} />
-                      </div>
-                    )}
-                    <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", fontWeight: active ? 600 : 500 }}>{tab.label}</span>
+                    <span className="cp-shopping-tab-icon"><Icon size={active ? 20 : 22} strokeWidth={active ? 2.5 : 2} /></span>
+                    <span>{tab.label}</span>
                   </button>
                 );
               })}

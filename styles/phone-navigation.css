@@ -25,3 +25,13 @@
   align-items: center !important;
   padding-block: 0 !important;
 }
+
+/* Keep existing insets and keep long labels from widening individual flex tabs. */
+.phone-shell :is(
+  .chat-tab-bar > .chat-tab, .music-tabbar > .music-tabbar-item,
+  .cp-email-bottom-nav > .cp-email-nav-item, .cp-weibo-tabbar > .cp-weibo-tab,
+  .nn-nav > button, .nf-bottom > button
+) {
+  min-width: 0;
+  flex: 1 1 0;
+}

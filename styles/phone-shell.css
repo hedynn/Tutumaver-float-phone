@@ -1847,8 +1847,9 @@ html[data-zoom-fallback] .phone-shell-wrap {
 }
 .recent-slot{
   --recent-card-width:min(70cqw,calc(min(69cqh,600px) * var(--phone-preview-ratio)));
-  --recent-ahead:0;
-  --recent-behind:0;
+  --recent-offset:calc(var(--recent-position,0) - var(--recent-index));
+  --recent-ahead:max(0,var(--recent-offset));
+  --recent-behind:max(0,-1 * var(--recent-offset));
   position:absolute;left:50%;width:var(--recent-card-width);
   transform:
     translate3d(
@@ -1856,9 +1857,8 @@ html[data-zoom-fallback] .phone-shell-wrap {
       calc(var(--recent-lift,0px) + min(22px,var(--recent-behind) * 11px)),0
     )
     scale(max(.82,1 - var(--recent-behind) * .075));
-  transition:transform .23s cubic-bezier(.2,.72,.25,1);
 }
-.recent-strip[data-dragging] .recent-slot{transition:none;}
+.recent-strip:not([data-dragging]) .recent-slot[data-lifting]{transition:transform .23s cubic-bezier(.2,.72,.25,1);}
 .recent-slot[data-lifting]{z-index:12!important;}
 .recent-slot:not([data-front]) .recent-title{visibility:hidden;}
 .recent-card{display:flex;flex-direction:column;gap:9px;}
@@ -1873,13 +1873,14 @@ html[data-zoom-fallback] .phone-shell-wrap {
 /* Local Home control, distinct from the real operating system navigation. */
 .desktop-home-bar{position:absolute;left:50%;transform:translateX(-50%);z-index:451;width:126px;height:18px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--c-text,#555);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
 .desktop-home-bar>span{width:92px;height:4px;background:currentColor;border-radius:99px;opacity:.28;transition:opacity .12s;}
+.phone-shell[data-active-app="shopping"] .desktop-home-bar{translate:0 7px;}
 .desktop-home-bar[data-pressed=true]>span{opacity:.85;}
 .phone-shell[data-recents-enabled=true] .desktop-home-bar:focus-visible{outline:1px solid currentColor;}
 /* The backdrop is opaque before the wallpaper is painted, including at screen edges. */
 .recent-desktop-backdrop{position:absolute;inset:0;pointer-events:none;background:#e4e7eb;overflow:hidden;contain:paint;}
 .recent-desktop-wallpaper{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(20px);}
 .desktop-recents::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0002,#0005);pointer-events:none;}
-@media(prefers-reduced-motion:reduce){.recent-slot{transition:none;}}
+@media(prefers-reduced-motion:reduce){.recent-strip:not([data-dragging]) .recent-slot[data-lifting]{transition:none;}}
 
 .recent-preview [data-recent-frozen]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 

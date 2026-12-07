@@ -88,12 +88,31 @@ type RecentGesture = {
  y: number;
  scale: number;
  step: number;
+ origin: number;
  lastX: number;
  lastTime: number;
  speed: number;
  index: number;
  axis: "horizontal" | "vertical" | null;
 };
+
+// A touch can produce a click after the pointer-up handler has unmounted the overlay.
+function consumeReleasedTap(){
+ const expiry=window.setTimeout(clear,500);
+ function clear(){
+  window.clearTimeout(expiry);
+  window.removeEventListener("click",consume,true);
+  window.removeEventListener("pointerdown",clear,true);
+ }
+ function consume(event:MouseEvent){
+  if(event.detail===0)return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  clear();
+ }
+ window.addEventListener("click",consume,true);
+ window.addEventListener("pointerdown",clear,{capture:true,once:true});
+}
 
 export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,renderIcon,label}:{
  apps:RecentApp[];
@@ -108,24 +127,46 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
  const slots=useRef<HTMLElement[]>([]);
  const focusedId=useRef<string|undefined>(undefined);
  const index=useRef(0);
+ const position=useRef(0);
+ const frame=useRef(0);
  const gesture=useRef<RecentGesture|null>(null);
  const dismissal=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const appOrder=apps.map(app=>app.id).join("\0");
 
- function paint(position:number,front:number){
-  slots.current.forEach((slot,slotIndex)=>{
-   const distance=position-slotIndex;
-   const behind=Math.max(0,-distance);
-   slot.style.setProperty("--recent-ahead",String(Math.max(0,distance)));
-   slot.style.setProperty("--recent-behind",String(behind));
-   slot.toggleAttribute("data-front",slotIndex===front);
-  });
+ function clamp(next:number){
+  return Math.max(0,Math.min(slots.current.length-1,next));
  }
 
- function focus(next:number){
-  index.current=Math.max(0,Math.min(slots.current.length-1,next));
-  focusedId.current=slots.current[index.current]?.dataset.recentId;
-  paint(index.current,index.current);
+ function paint(next:number){
+  position.current=next;
+  stage.current?.style.setProperty("--recent-position",String(next));
+  const front=Math.round(clamp(next));
+  slots.current.forEach((slot,slotIndex)=>slot.toggleAttribute("data-front",slotIndex===front));
+ }
+
+ function stopAnimation(){
+  if(frame.current)window.cancelAnimationFrame(frame.current);
+  frame.current=0;
+ }
+
+ function focus(next:number,animate=false){
+  stopAnimation();
+  const target=clamp(next);
+  const from=position.current;
+  index.current=target;
+  focusedId.current=slots.current[target]?.dataset.recentId;
+  if(!animate||Math.abs(from-target)<.001||window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+   paint(target);
+   return;
+  }
+  const duration=Math.min(300,190+Math.abs(from-target)*85);
+  const started=window.performance.now();
+  function settle(now:number){
+   const progress=Math.min(1,(now-started)/duration);
+   paint(target+(from-target)*(1-progress)**3);
+   frame.current=progress<1?window.requestAnimationFrame(settle):0;
+  }
+  frame.current=window.requestAnimationFrame(settle);
  }
 
  useLayoutEffect(()=>{
@@ -133,7 +174,7 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   const saved=slots.current.findIndex(slot=>slot.dataset.recentId===focusedId.current);
   focus(saved<0?index.current:saved);
  },[appOrder]);
- useEffect(()=>()=>clearTimeout(dismissal.current),[]);
+ useEffect(()=>()=>{stopAnimation();clearTimeout(dismissal.current);},[]);
 
  function start(event:ReactPointerEvent<HTMLDivElement>){
   if(event.button!==0||gesture.current||dismissal.current)return;
@@ -141,11 +182,12 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   const width=target.clientWidth;
   if(!width)return;
   event.stopPropagation();
+  stopAnimation();
   const card=(event.target as Element).closest<HTMLElement>(".recent-slot");
   gesture.current={
    pointer:event.pointerId,x:event.clientX,y:event.clientY,
    scale:width/target.getBoundingClientRect().width||1,
-   step:width*.64,lastX:0,lastTime:event.timeStamp,speed:0,
+   step:width*.64,origin:position.current,lastX:0,lastTime:event.timeStamp,speed:0,
    index:card?slots.current.indexOf(card):-1,axis:null,
   };
   target.setPointerCapture(event.pointerId);
@@ -164,13 +206,13 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   if(drag.axis==="horizontal"){
    const elapsed=event.timeStamp-drag.lastTime;
    if(elapsed>=8){
-    drag.speed=(x-drag.lastX)/elapsed;
+    drag.speed=.3*drag.speed+.7*(x-drag.lastX)/elapsed;
     drag.lastX=x;
     drag.lastTime=event.timeStamp;
    }
-   const position=index.current+x/drag.step;
-   const bounded=Math.max(0,Math.min(slots.current.length-1,position));
-   paint(bounded+(position-bounded)*.19,Math.round(bounded));
+   const next=drag.origin+x/drag.step;
+   const bounded=clamp(next);
+   paint(bounded+(next-bounded)*.19);
   }else if(drag.axis==="vertical"&&drag.index>=0){
    const card=slots.current[drag.index];
    card.dataset.lifting="";
@@ -188,9 +230,11 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   const y=(event.clientY-drag.y)*drag.scale;
   if(drag.axis==="horizontal"){
    const coast=event.timeStamp-drag.lastTime<85?Math.max(-drag.step*.35,Math.min(drag.step*.35,drag.speed*115)):0;
-   const travel=Math.abs(x)<18?0:(x+coast)/drag.step;
+   const origin=clamp(drag.origin);
+   const base=Math.round(origin);
+   const travel=(origin-base)+(Math.abs(x)<18?0:(x+coast)/drag.step);
    const delta=Math.sign(travel)*Math.floor(Math.abs(travel)+.58);
-   focus(index.current+(cancelled?0:delta));
+   focus(base+(cancelled?0:delta),true);
   }else if(drag.axis==="vertical"&&drag.index>=0){
    const card=slots.current[drag.index];
    if(!cancelled&&y < -64){
@@ -203,16 +247,20 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
      if(id)onRemove(id);
     },window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?0:230);
    }else{
-    delete card.dataset.lifting;
     card.style.removeProperty("--recent-lift");
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches||y>=0)delete card.dataset.lifting;
    }
+   focus(Math.round(position.current),true);
   }else if(!cancelled&&!drag.axis){
+   consumeReleasedTap();
    const app=apps[drag.index];
    if(app)onOpen(app);else onClose();
+  }else{
+   focus(Math.round(position.current),true);
   }
  }
 
- return <div className="desktop-recents" aria-label="多任务后台" onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
+ return <div className="desktop-recents" aria-label="多任务后台" onClick={e=>{if(e.target===e.currentTarget){e.stopPropagation();onClose();}}}>
   <div className="recent-desktop-backdrop" aria-hidden="true"><div className="recent-desktop-wallpaper" style={{...backgroundStyle,filter:undefined}}/></div>
   <div ref={stage} className="recent-strip" tabIndex={0} aria-label="左右滑动切换后台应用"
    onPointerDown={start} onPointerMove={move} onPointerUp={e=>finish(e)}
@@ -220,14 +268,15 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
    onKeyDown={e=>{
     if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
     e.preventDefault();
-    focus(index.current+(e.key==="ArrowLeft"?1:-1));
+    focus(index.current+(e.key==="ArrowLeft"?1:-1),true);
    }}>
    {apps.map((app,slotIndex)=>(
-    <div className="recent-slot" key={app.id} data-recent-id={app.id} style={{zIndex:apps.length-slotIndex}}>
+    <div className="recent-slot" key={app.id} data-recent-id={app.id} style={{"--recent-index":slotIndex,zIndex:apps.length-slotIndex} as CSSProperties}
+     onTransitionEnd={e=>{if(e.target===e.currentTarget&&!dismissal.current)delete e.currentTarget.dataset.lifting;}}>
      <div className="recent-card">
       <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
       <button type="button" className="recent-shot" aria-label={`打开${label(app.id)}`}
-       onClick={e=>{if(e.detail===0&&!dismissal.current)onOpen(app);}}>
+       onClick={e=>{if(e.detail===0&&!dismissal.current){e.stopPropagation();onOpen(app);}}}>
        {app.preview?<Preview preview={app.preview}/>:<div className="recent-placeholder">{renderIcon(app.id)}<span>{label(app.id)}</span></div>}
       </button>
      </div>
