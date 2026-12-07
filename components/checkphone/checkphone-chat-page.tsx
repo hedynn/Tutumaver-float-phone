@@ -56,6 +56,8 @@ type CheckPhoneChatPageProps = {
   onBack: () => void;
 };
 
+const MOMENTS_PAGE_SIZE = 6;
+
 type ChatTabId = "conversations" | "groups" | "moments" | "contacts";
 type ChatTextPart =
   | { type: "text"; value: string }
@@ -345,13 +347,6 @@ function formatCheckPhoneDisplayDate(dateLabel: string): string {
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
 }
 
-function sortCheckPhoneItemsByRecent<T extends { timeLabel: string }>(items: T[]): T[] {
-  return items
-    .map((item, index) => ({ item, index, rank: parseCheckPhoneTimeRank(item.timeLabel) }))
-    .sort((a, b) => Number(b.rank > 0) - Number(a.rank > 0) || b.rank - a.rank || a.index - b.index)
-    .map(({ item }) => item);
-}
-
 function sortCheckPhoneGroupsByRecent(items: CheckPhoneChatGroup[]): CheckPhoneChatGroup[] {
   return items
     .map((item, index) => {
@@ -605,7 +600,8 @@ export function CheckPhoneChatPage({
     events.forEach(event => window.addEventListener(event, refresh));
     return () => events.forEach(event => window.removeEventListener(event, refresh));
   }, []);
-  const [momentsOpened, setMomentsOpened] = useState(false);
+  const [momentsLimit, setMomentsLimit] = useState(0);
+  const [requestedMomentsLimit, setRequestedMomentsLimit] = useState(MOMENTS_PAGE_SIZE);
   const [selectedTab, setSelectedTab] = useState<ChatTabId>("conversations");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedConversationId, setSelectedConversationId] = useState<
@@ -621,7 +617,8 @@ export function CheckPhoneChatPage({
   useEffect(() => {
     let cancelled = false;
     setLoaded(false);
-    setMomentsOpened(false);
+    setMomentsLimit(0);
+    setRequestedMomentsLimit(MOMENTS_PAGE_SIZE);
     setError(null);
     setSnapshot(null);
     setDebugRawOutput(null);
@@ -727,11 +724,23 @@ export function CheckPhoneChatPage({
     () => sortCheckPhoneGroupsByRecent(payload?.groups ?? []),
     [payload],
   );
-  const sortedMomentsFeed = useMemo(
-    () => momentsOpened && payload
-      ? sortCheckPhoneItemsByRecent(projectCheckPhoneMoments(character.id, snapshot?.payload?.momentsFeed ?? []))
-      : [],
-    [character.id, dataRevision, momentsOpened, payload, snapshot?.payload],
+  useEffect(() => {
+    if (selectedTab !== "moments" || !loaded || requestedMomentsLimit <= momentsLimit) return;
+    let loadFrame = 0;
+    const paintFrame = requestAnimationFrame(() => {
+      loadFrame = requestAnimationFrame(() => setMomentsLimit(requestedMomentsLimit));
+    });
+    return () => {
+      cancelAnimationFrame(paintFrame);
+      cancelAnimationFrame(loadFrame);
+    };
+  }, [selectedTab, loaded, requestedMomentsLimit, momentsLimit]);
+
+  const momentsPage = useMemo(
+    () => momentsLimit > 0
+      ? projectCheckPhoneMoments(character.id, snapshot?.payload?.momentsFeed ?? [], momentsLimit)
+      : null,
+    [character.id, dataRevision, momentsLimit, snapshot?.payload?.momentsFeed],
   );
   const activeConversation = useMemo(
     () =>
@@ -1208,7 +1217,8 @@ export function CheckPhoneChatPage({
 
               {selectedTab === "moments" && (
                 <div className="cp-kakao-moments-list">
-                  {sortedMomentsFeed.map((item) => (
+                  {!momentsPage && <p role="status">正在读取动态…</p>}
+                  {momentsPage?.items.map((item) => (
                     <article key={item.id} className="cp-kakao-moment-card">
                       <header className="cp-kakao-moment-byline">
                         <span className="cp-kakao-moment-avatar"><CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={avatarForIdentity(item.authorId, item.authorLabel)} label={item.authorLabel} /></span>
@@ -1233,6 +1243,16 @@ export function CheckPhoneChatPage({
                       )}
                     </article>
                   ))}
+                  {momentsPage?.hasMore && (
+                    <button
+                      type="button"
+                      className="cp-thread-load-older"
+                      disabled={requestedMomentsLimit > momentsLimit}
+                      onClick={() => setRequestedMomentsLimit(limit => limit + MOMENTS_PAGE_SIZE)}
+                    >
+                      {requestedMomentsLimit > momentsLimit ? "正在读取动态…" : "查看更多动态"}
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -1374,7 +1394,7 @@ export function CheckPhoneChatPage({
                   type="button"
                   aria-pressed={selectedTab === id}
                   data-active={selectedTab === id}
-                  onClick={() => { if (id === "moments") setMomentsOpened(true); setSelectedTab(id); setSearchQuery(""); }}
+                  onClick={() => { setSelectedTab(id); setSearchQuery(""); }}
                 >
                   <Icon aria-hidden="true" />
                   <span>{label}</span>

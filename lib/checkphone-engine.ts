@@ -72,6 +72,8 @@ import { retrieveCoreMemoriesForPrompt, retrieveMemoriesForPrompt } from "./memo
 import { getAllPosts, loadAllMomentComments } from "./moments-storage";
 import {
   canCharacterSeeMomentPost,
+  characterPairKey,
+  getCharacterWorldGroup,
   getVisibleMomentCommentsForCharacter,
   getVisibleMomentLikesForCharacter,
 } from "./character-world-storage";
@@ -1052,11 +1054,19 @@ function extractRealGroups(
 const CHECKPHONE_MOMENTS_LIMIT = 8;
 
 function extractRealMoments(characterId: string, userName: string, limit?: number): CheckPhoneChatPayload["momentsFeed"] {
+  const world = getCharacterWorldGroup(characterId);
+  const relatedCharacterIds = new Set<string>();
+  for (const relation of world?.relations ?? []) {
+    if (relation.fromCharacterId === characterId) relatedCharacterIds.add(relation.toCharacterId);
+    if (relation.toCharacterId === characterId) relatedCharacterIds.add(relation.fromCharacterId);
+  }
   const posts = getAllPosts()
-    .filter((post) =>
-      (post.authorType === "user" || (post.authorType === "character" && post.authorId === characterId)) &&
-      canCharacterSeeMomentPost(post, characterId)
-    )
+    .filter((post) => (
+      post.authorType === "user" ||
+      post.authorId === characterId ||
+      relatedCharacterIds.has(post.authorId) ||
+      world?.chatFriendPairs?.[characterPairKey(characterId, post.authorId)]?.enabled
+    ) && canCharacterSeeMomentPost(post, characterId))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit);
   const commentsByPost = new Map(posts.map(post => [post.id, [] as ReturnType<typeof loadAllMomentComments>]));
@@ -1142,6 +1152,7 @@ function mergeCheckPhoneMoments(
   real: CheckPhoneChatPayload["momentsFeed"],
   supplemental: CheckPhoneChatPayload["momentsFeed"],
   blockedNames: Set<string>,
+  limit = CHECKPHONE_MOMENTS_LIMIT,
 ) {
   const unique = new Map<string, CheckPhoneChatPayload["momentsFeed"][number]>();
   for (const item of [...real, ...supplemental.filter(item => {
@@ -1150,16 +1161,17 @@ function mergeCheckPhoneMoments(
   })]) {
     const key = `${item.id}::${item.authorLabel}::${item.body}`;
     if (!unique.has(key)) unique.set(key, item);
-    if (unique.size === CHECKPHONE_MOMENTS_LIMIT) break;
+    if (unique.size === limit) break;
   }
   return [...unique.values()];
 }
 
-export function projectCheckPhoneMoments(characterId: string, cached: CheckPhoneChatPayload["momentsFeed"]) {
+export function projectCheckPhoneMoments(characterId: string, cached: CheckPhoneChatPayload["momentsFeed"], limit: number) {
   const userName = resolveUserIdentity(characterId, "checkphone")?.name ?? "用户";
   const characterName = loadCharacters().find(item => item.id === characterId)?.name ?? "";
   const blockedNames = new Set([userName, characterName].map(normalizeEntityName).filter(Boolean));
-  return mergeCheckPhoneMoments(extractRealMoments(characterId, userName, CHECKPHONE_MOMENTS_LIMIT), cached, blockedNames);
+  const items = mergeCheckPhoneMoments(extractRealMoments(characterId, userName, limit + 1), cached, blockedNames, limit + 1);
+  return { items: items.slice(0, limit), hasMore: items.length > limit };
 }
 
 function mergeChatPayload(
