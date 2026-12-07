@@ -454,7 +454,9 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     border: 0;
                     background: transparent;
                     color: inherit;
-                    font-size: calc(15px * var(--app-text-scale, 1));
+                    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+                    font-size: 18px;
+                    font-weight: 400;
                     line-height: 1.35;
                     text-align: left;
                     cursor: pointer;
