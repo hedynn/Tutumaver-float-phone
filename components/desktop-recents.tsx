@@ -1,6 +1,5 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type PointerEvent as ReactPointerEvent,type ReactNode} from "react";
-import {X,PanelsTopLeft} from "lucide-react";
 export type RecentPreview={node:HTMLElement;width:number;scrolls:Array<{node:HTMLElement;top:number;left:number}>};
 export type RecentApp={id:string;preview?:RecentPreview;};
 const OMIT=new Set(["IFRAME","VIDEO","AUDIO","OBJECT","EMBED","SCRIPT","CANVAS","NOSCRIPT","TEMPLATE","LINK","STYLE"]);
@@ -89,16 +88,18 @@ type RecentGesture = {
  y: number;
  scale: number;
  step: number;
+ lastX: number;
+ lastTime: number;
+ speed: number;
  index: number;
  axis: "horizontal" | "vertical" | null;
 };
 
-export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClear,onClose,renderIcon,label}:{
+export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,renderIcon,label}:{
  apps:RecentApp[];
  backgroundStyle?:CSSProperties;
  onOpen:(app:RecentApp)=>void;
  onRemove:(id:string)=>void;
- onClear:()=>void;
  onClose:()=>void;
  renderIcon:(id:string)=>ReactNode;
  label:(id:string)=>string;
@@ -113,10 +114,11 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClear,onC
 
  function paint(position:number,front:number){
   slots.current.forEach((slot,slotIndex)=>{
-   slot.style.setProperty("--recent-distance",String(position-slotIndex));
-   const depth=Math.abs(slotIndex-front);
-   slot.style.zIndex=String(slots.current.length-depth);
-   slot.toggleAttribute("data-front",depth===0);
+   const distance=position-slotIndex;
+   const behind=Math.max(0,-distance);
+   slot.style.setProperty("--recent-ahead",String(Math.max(0,distance)));
+   slot.style.setProperty("--recent-behind",String(behind));
+   slot.toggleAttribute("data-front",slotIndex===front);
   });
  }
 
@@ -143,7 +145,7 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClear,onC
   gesture.current={
    pointer:event.pointerId,x:event.clientX,y:event.clientY,
    scale:width/target.getBoundingClientRect().width||1,
-   step:Math.max(44,Math.min(76,width*.17)),
+   step:width*.64,lastX:0,lastTime:event.timeStamp,speed:0,
    index:card?slots.current.indexOf(card):-1,axis:null,
   };
   target.setPointerCapture(event.pointerId);
@@ -156,10 +158,16 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClear,onC
   const x=(event.clientX-drag.x)*drag.scale;
   const y=(event.clientY-drag.y)*drag.scale;
   if(!drag.axis&&Math.hypot(x,y)>7){
-   drag.axis=y<0&&Math.abs(y)>Math.abs(x)? "vertical":"horizontal";
+   drag.axis=Math.abs(y)>Math.abs(x)? "vertical":"horizontal";
    event.currentTarget.dataset.dragging="";
   }
   if(drag.axis==="horizontal"){
+   const elapsed=event.timeStamp-drag.lastTime;
+   if(elapsed>=8){
+    drag.speed=(x-drag.lastX)/elapsed;
+    drag.lastX=x;
+    drag.lastTime=event.timeStamp;
+   }
    const position=index.current+x/drag.step;
    const bounded=Math.max(0,Math.min(slots.current.length-1,position));
    paint(bounded+(position-bounded)*.19,Math.round(bounded));
@@ -179,8 +187,10 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClear,onC
   const x=(event.clientX-drag.x)*drag.scale;
   const y=(event.clientY-drag.y)*drag.scale;
   if(drag.axis==="horizontal"){
-   const delta=cancelled||Math.abs(x)<24?0:Math.sign(x)*Math.max(1,Math.round(Math.abs(x)/drag.step));
-   focus(index.current+delta);
+   const coast=event.timeStamp-drag.lastTime<85?Math.max(-drag.step*.35,Math.min(drag.step*.35,drag.speed*115)):0;
+   const travel=Math.abs(x)<18?0:(x+coast)/drag.step;
+   const delta=Math.sign(travel)*Math.floor(Math.abs(travel)+.58);
+   focus(index.current+(cancelled?0:delta));
   }else if(drag.axis==="vertical"&&drag.index>=0){
    const card=slots.current[drag.index];
    if(!cancelled&&y < -64){
@@ -212,8 +222,8 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClear,onC
     e.preventDefault();
     focus(index.current+(e.key==="ArrowLeft"?1:-1));
    }}>
-   {apps.map(app=>(
-    <div className="recent-slot" key={app.id} data-recent-id={app.id}>
+   {apps.map((app,slotIndex)=>(
+    <div className="recent-slot" key={app.id} data-recent-id={app.id} style={{zIndex:apps.length-slotIndex}}>
      <div className="recent-card">
       <div className="recent-title">{renderIcon(app.id)}<span>{label(app.id)}</span></div>
       <button type="button" className="recent-shot" aria-label={`打开${label(app.id)}`}
@@ -223,9 +233,7 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClear,onC
      </div>
     </div>
    ))}
-   {!apps.length&&<div className="recent-empty"><PanelsTopLeft size={28}/><span>暂无后台应用</span></div>}
   </div>
-  <button type="button" className="recent-clear" aria-label="清除全部后台" onClick={onClear}><X size={22}/></button>
  </div>;
 }
 

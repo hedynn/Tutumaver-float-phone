@@ -1804,7 +1804,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
               </section>}
             </div>
 
-            <nav data-phone-nav="docked" style={{ position: "absolute", bottom: 0, left: 0, right: 0, background: "var(--shop-card)", display: "flex", justifyContent: "space-around", padding: "12px 0 calc(12px + env(safe-area-inset-bottom, 0px))", borderTop: "1px solid var(--shop-border)", zIndex: 10 }}>
+            <nav className="cp-shopping-tabbar" data-phone-nav="docked" aria-label="购物导航">
               {SHOPPING_TABS.map(tab => {
                 const Icon = tab.icon;
                 const active = selectedTab === tab.id;
@@ -1812,16 +1812,13 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
                   <button
                     key={tab.id}
                     type="button"
+                    className="cp-shopping-tab"
+                    aria-current={active ? "page" : undefined}
                     onPointerDown={resetShoppingScroll}
-                    onClick={() => {
-                      selectShoppingTab(tab.id);
-                    }}
-                    style={{ background: "transparent", border: "none", display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", color: active ? "var(--shop-accent)" : "var(--shop-muted)" }}
+                    onClick={() => selectShoppingTab(tab.id)}
                   >
-                    <div style={{ background: active ? "var(--shop-accent)" : "transparent", color: active ? "var(--shop-on-accent)" : "inherit", padding: "8px", borderRadius: "12px" }}>
-                      <Icon size={active ? 20 : 22} strokeWidth={active ? 2.5 : 2} />
-                    </div>
-                    <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", fontWeight: active ? 600 : 500 }}>{tab.label}</span>
+                    <span className="cp-shopping-tab-icon"><Icon size={active ? 20 : 22} strokeWidth={active ? 2.5 : 2} /></span>
+                    <span>{tab.label}</span>
                   </button>
                 );
               })}

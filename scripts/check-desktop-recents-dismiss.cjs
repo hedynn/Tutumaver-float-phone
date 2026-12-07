@@ -13,7 +13,7 @@ const code=ts.transpileModule(fs.readFileSync('components/desktop-recents.tsx','
 const m={exports:{}};new Function('require','module','exports',code)(require,m,m.exports);const {DesktopRecents}=m.exports;
 let removed=[],opened=0;
 function preview(){const node=document.createElement('div');node.setAttribute('data-recent-frozen','');node.style.setProperty('visibility','visible','important');const child=document.createElement('div');child.textContent='页面底部内容';child.style.setProperty('visibility','visible','important');node.append(child);return {node,width:400,scrolls:[]};}
-function Harness(){const [apps,setApps]=React.useState([{id:'theme',preview:preview()},{id:'music',preview:preview()}]),[shown,setShown]=React.useState(true);return shown?React.createElement(DesktopRecents,{apps,label:()=> '主题',renderIcon:()=> '图标',onOpen:()=>opened++,onClose(){},onRemove:id=>{removed.push(id);setApps(a=>a.filter(x=>x.id!==id));},onClear:()=>{setApps([]);setShown(false);}}):null;}
+function Harness(){const [apps,setApps]=React.useState([{id:'theme',preview:preview()},{id:'music',preview:preview()}]);return React.createElement(DesktopRecents,{apps,label:()=> '主题',renderIcon:()=> '图标',onOpen:()=>opened++,onClose(){},onRemove:id=>{removed.push(id);setApps(a=>a.filter(x=>x.id!==id));}});}
 const root=createRoot(document.getElementById('root'));
 const event=(el,type,x,y)=>React.act(()=>el.dispatchEvent(new window.MouseEvent(type,{bubbles:true,button:0,clientX:x,clientY:y})));
 async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270)));}
@@ -23,7 +23,7 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  const second=document.querySelector('.recent-slot[data-recent-id=music]');
  const shot=first.querySelector('.recent-shot');
  const lift=()=>first.style.getPropertyValue('--recent-lift');
- const distance=()=>first.style.getPropertyValue('--recent-distance');
+ const distance=()=>first.style.getPropertyValue('--recent-ahead');
  const assertSinglePreview=()=>{
   assert.equal(document.querySelectorAll('[data-recent-frozen]').length,2);
   assert.equal(document.querySelector('.recent-slot[data-recent-id=theme]'),first);
@@ -34,11 +34,11 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  assertSinglePreview();
  event(shot,'pointerup',200,270);
  assert.equal(lift(),'');assert.deepEqual(removed,[]);
- event(shot,'pointerdown',200,300);event(shot,'pointermove',270,299);
+ event(shot,'pointerdown',200,300);event(shot,'pointermove',338,299);
  assert(Number(distance())>0);
- event(shot,'pointercancel',270,299);
+ event(shot,'pointercancel',338,299);
  assert.equal(distance(),'0');assert(first.hasAttribute('data-front'));
- event(shot,'pointerdown',200,300);event(shot,'pointermove',270,299);event(shot,'pointerup',270,299);
+ event(shot,'pointerdown',200,300);event(shot,'pointermove',338,299);event(shot,'pointerup',338,299);
  assert(second.hasAttribute('data-front'));assert.deepEqual(removed,[]);assert.equal(opened,0);
  event(shot,'pointerdown',200,300);event(shot,'pointermove',200,180);event(shot,'pointerup',200,180);
  assertSinglePreview();
@@ -49,6 +49,11 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  const otherShot=second.querySelector('.recent-shot');
  event(otherShot,'pointerdown',200,300);event(otherShot,'pointerup',200,300);
  assert.equal(opened,1);
+ event(otherShot,'pointerdown',200,300);event(otherShot,'pointermove',200,180);event(otherShot,'pointerup',200,180);
+ await settle();
+ assert.deepEqual(removed,['theme','music']);
+ assert.equal(document.querySelector('.desktop-recents').textContent,'');
+ assert.equal(document.querySelectorAll('.desktop-recents button, .desktop-recents svg').length,0);
  console.log('PASS desktop recents: original cards follow both axes, cancellation restores position, dismiss removes one preview, tap reopens.');
  }finally{React.act(()=>root.unmount());dom.window.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
