@@ -1021,7 +1021,7 @@ function useMobileKeyboardLift() {
         restingHeight = layoutHeight;
       }
       if ((!activeEditable && !barWithControls) || !(mobileMq.matches || root.hasAttribute("data-force-mobile")) || !viewport || Math.abs(viewport.scale - 1) > 0.05 ||
-        activeEditable?.closest(".city-editor, .ti-overlay, .call-keyboard-shift, .voicecall-cards")) {
+        activeEditable?.closest(".city-editor, .city-overlay[data-fit-keyboard], .ti-overlay, .call-keyboard-shift, .voicecall-cards")) {
         applyLift(0);
         trackBar(null);
         return;
@@ -4547,7 +4547,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     }
 
     if (activeApp === "diary") {
-      return <DiaryApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
+      return <DiaryApp onClose={() => setActiveApp(null)} />;
     }
 
     if (activeApp === "xiaohongshu") {

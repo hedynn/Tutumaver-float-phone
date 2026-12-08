@@ -1,3 +1,3 @@
 'use client';
 import {CityDiaryApp} from './icity-app';
-export function DiaryApp({onClose,onNotice}:{onClose:()=>void;onNotice?:(message:string)=>void}){return <CityDiaryApp onClose={onClose} onNotice={onNotice}/>;}
+export function DiaryApp({onClose}:{onClose:()=>void}){return <CityDiaryApp onClose={onClose}/>;}
