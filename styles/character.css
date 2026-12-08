@@ -744,10 +744,6 @@
   color: var(--c-text-title);
 }
 
-.char-archive-tag-input:focus {
-  outline: none;
-  border-color: var(--c-text-title);
-}
 
 .char-timezone-picker {
   display: flex;
@@ -834,10 +830,6 @@
   padding: 8px 10px;
 }
 
-.char-timezone-search:focus {
-  outline: none;
-  border-color: var(--c-text-title);
-}
 
 .char-timezone-sheet-actions {
   display: grid;
@@ -1447,11 +1439,6 @@
   outline: none;
   transition: background 0.2s, box-shadow 0.2s;
 }
-.wt-paper-input:focus,
-.wt-paper-textarea:focus {
-  background: #ffffff;
-  box-shadow: 0 0 0 2px #dddddd;
-}
 .wt-paper-input:disabled { opacity: 0.55; }
 .wt-paper-textarea { min-height: 110px; resize: vertical; }
 
@@ -1595,7 +1582,6 @@
 .wt-colored-relation .wt-paper-input {width:100%;min-width:0;box-sizing:border-box;min-height:36px;padding:8px 10px;border:1px dashed #b4b0aa;background:#f3f2ef;border-radius:2px;font:inherit;box-shadow:none;color:inherit;}
 .wt-relation-field {display:flex;flex-direction:column;gap:6px;margin:12px 0 8px;font-size:calc(12px * var(--app-text-scale,1));color:#777;}
 .wt-colored-relation .wt-relation-field, .wt-colored-relation .wt-relation-row {color:var(--relation-text);}
-.wt-colored-relation .wt-paper-input:focus {outline:1px dashed var(--relation-color);outline-offset:2px;}
 .wt-colored-relation .wt-relation-direction {border-left:2px solid var(--relation-color);padding:7px 9px;background:var(--relation-bg);color:var(--relation-text);}
 .wt-relation-options {display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0;}
 .wt-paper input[type="checkbox"]:disabled {opacity:.5;}

@@ -191,7 +191,7 @@
 .music-float { background: var(--c-music-panel); color: var(--c-music-text); border-color: var(--c-music-surface-solid); box-shadow: var(--music-elevation); }
 
 :is(.music-app, .music-player, .together-sheet) :is(input, textarea)::placeholder { color: var(--c-music-accent); }
-:is(.music-app, .music-player, .together-sheet) :is(button, input, textarea, select):focus-visible {
+:is(.music-app, .music-player, .together-sheet) button:focus-visible {
     outline: 2px solid var(--c-music-accent);
     outline-offset: 2px;
 }

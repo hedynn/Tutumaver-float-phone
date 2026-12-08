@@ -603,12 +603,6 @@
   resize: vertical;
 }
 
-.cp-black-market-studio-panel input:focus,
-.cp-black-market-studio-panel textarea:focus,
-.cp-black-market-studio-panel select:focus {
-  border-color: rgba(82, 255, 158, 0.5);
-  box-shadow: 0 0 0 2px rgba(82, 255, 158, 0.08);
-}
 
 .cp-black-market-studio-row {
   display: grid;
@@ -2792,9 +2786,6 @@
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
 
-.cp-black-market-scene-input textarea:focus {
-  border-color: rgba(0, 255, 102, 0.45);
-}
 
 .cp-black-market-scene-input button {
   min-height: 38px;

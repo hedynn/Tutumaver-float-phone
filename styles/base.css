@@ -264,3 +264,22 @@ a {
   .xl\:text-6xl { font-size: calc(60px*var(--app-text-scale,1)); }
 }
 
+
+/* Editable controls keep their resting appearance when tapped or focused. */
+:is(
+  input:not([type="button"], [type="submit"], [type="reset"], [type="image"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"])
+) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(
+  input:not([type="button"], [type="submit"], [type="reset"], [type="image"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"])
+):focus {
+  outline: none !important;
+}
