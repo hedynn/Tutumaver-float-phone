@@ -31,24 +31,7 @@
 .city-sheet>header>button{position:absolute;right:-5px;top:-4px}
 .city-confirm{text-align:center}.city-confirm p{line-height:1.8;margin:15px 0 23px}.city-confirm>div{display:flex;justify-content:center;gap:12px}.city-confirm button{min-width:100px;background:var(--city-soft);border-radius:4px}.city-confirm .city-danger{background:#d85d6b;color:#fff!important}
 .city-sheet> .city-primary{display:flex;margin-left:auto}
-.city-app .city-sheet .city-other-edit-text{min-height:210px;font-size:max(16px,1em)}
-.city-overlay[data-fit-keyboard] .city-sheet{overscroll-behavior-y:contain}
-.city-overlay[data-fit-keyboard][data-keyboard=open] .city-sheet{
- position:absolute;
- top:var(--city-edit-top);
- max-height:var(--city-edit-height);
- width:calc(100% - 44px);
- display:flex;
- flex-direction:column;
- overflow:hidden;
-}
-.city-overlay[data-fit-keyboard][data-keyboard=open] .city-sheet> :is(header,.city-primary){flex:none}
-.city-overlay[data-fit-keyboard][data-keyboard=open] .city-other-edit-body{
- min-height:0;
- overflow:auto;
- overscroll-behavior-y:contain;
-}
-.city-overlay[data-fit-keyboard][data-keyboard=open] .city-sheet>.city-primary{margin-top:8px}
+.city-sheet .city-other-edit-text{min-height:210px}
 .city-comments-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:17px 0 10px}.city-comments-heading h3{margin:0;white-space:nowrap}.city-reply{margin:0;gap:5px;flex:0 1 auto;min-width:0}.city-reply select{width:125px!important;font-size:11px;padding:6px!important;margin:0!important}.city-reply button{font-size:11px;padding:5px 2px}.city-comments form{display:flex;flex-direction:column}.city-comments form>.city-primary{align-self:flex-end;margin-top:5px}
 .city-editor-content>textarea{min-height:70px}.city-editor[data-keyboard=open]>footer{padding-bottom:7px}.city-editor[data-keyboard=open]{padding-top:8px}.city-editor>footer{gap:3px}.city-editor>footer select{min-width:0}
 .city-book-toolbar{padding:12px 16px;border-bottom:1px solid var(--city-line);gap:8px}.city-book-toolbar>div{display:flex;align-items:center;gap:5px}.city-book-toolbar .city-generate{margin:0;padding:8px;font-size:11px!important}.city-book-toolbar .city-primary{padding:8px 12px;font-size:12px}.city-message{position:absolute;z-index:80;left:20px;right:20px;bottom:85px;border-radius:6px;box-shadow:0 3px 15px #0001}

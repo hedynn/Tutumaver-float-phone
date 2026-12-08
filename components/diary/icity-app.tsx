@@ -35,39 +35,7 @@ import {activeReverse,reversePageIntent,subscribeReverse} from '@/lib/reverse-ph
 const scopeNames:Record<Visibility,string>={private:'仅自己',friends:'朋友可见',selected:'指定朋友',world:'世界可见'};
 function Avatar({a,large=false}:{a?:CityAccount;large?:boolean}){const src=a?.kind==='npc'?'/npc-default-avatar.png':a?.avatar;return <span className={'city-avatar '+(large?'large':'')}>{src?<img src={src} alt=""/>:(a?.name||'记').slice(0,1)}</span>;}
 function CityPhoto({src,onClick,contentId,onApply,characterId}:{characterId?:string;src:string;onClick?:()=>void;contentId?:string;onApply?:(ref:string|undefined,prompt:string)=>void}){const [url,setUrl]=useState(src.startsWith('asset://')?'':src);useEffect(()=>{let ok=true;if(src.startsWith('asset://'))void getChatImageFromIndexedDB(src.slice(8)).then(u=>{if(ok)setUrl(u||'');});else setUrl(src);return()=>{ok=false;};},[src]);if(src.startsWith('text://')||(contentId&&loadTextImage('diary',contentId,'',src).originalPrompt)||findTextImageByRef('diary',src))return <TextImage userOwned={!characterId} appId="diary" characterId={characterId} contentId={contentId||src} prompt={src.startsWith('text://')?decodeURIComponent(src.slice(7)):loadTextImage('diary',contentId||src,'',src).originalPrompt} initialRef={src.startsWith('text://')?undefined:src} onApply={onApply}/>;return <img src={url||undefined} alt="日记配图" onClick={onClick}/>;}
-function Sheet({title,close,children,fitKeyboard=false}:{title:string;close:()=>void;children:ReactNode;fitKeyboard?:boolean}){
- const overlay=useRef<HTMLDivElement>(null);
- useEffect(()=>{
-  const el=overlay.current,viewport=window.visualViewport;
-  if(!fitKeyboard||!el||!viewport)return;
-  let frame=0;
-  const measure=()=>{
-   frame=0;
-   const active=document.activeElement;
-   if(el.dataset.keyboard!=='open'&&!(active?.matches('textarea')&&el.contains(active)))return;
-   const rect=el.getBoundingClientRect();
-   const layoutHeight=Math.max(window.innerHeight,document.documentElement.clientHeight,rect.height);
-   if(layoutHeight-viewport.height*viewport.scale<=80){delete el.dataset.keyboard;return;}
-   const scale=rect.height/el.clientHeight||1;
-   const top=Math.max(rect.top,viewport.offsetTop+56/viewport.scale);
-   const bottom=Math.min(rect.bottom,viewport.offsetTop+viewport.height-30/viewport.scale);
-   el.style.setProperty('--city-edit-top',(top-rect.top)/scale+'px');
-   el.style.setProperty('--city-edit-height',Math.max(0,(bottom-top)/scale)+'px');
-   el.dataset.keyboard='open';
-  };
-  const schedule=()=>{if(!frame)frame=window.requestAnimationFrame(measure);};
-  const events:[EventTarget,string][]=[
-   [viewport,'resize'],[viewport,'scroll'],[window,'resize'],[el,'focusin'],
-  ];
-  for(const [target,event] of events)target.addEventListener(event,schedule);
-  schedule();
-  return()=>{
-   window.cancelAnimationFrame(frame);
-   for(const [target,event] of events)target.removeEventListener(event,schedule);
-  };
- },[fitKeyboard]);
- return <div ref={overlay} className="city-overlay" data-fit-keyboard={fitKeyboard||undefined} onClick={close}><section role="dialog" aria-modal="true" aria-label={title} className="city-sheet" onClick={e=>e.stopPropagation()}><header><h2>{title}</h2><button aria-label="关闭" onClick={close}><X size={20}/></button></header>{children}</section></div>;
-}
+function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}){return <div className="city-overlay" onClick={close}><section role="dialog" aria-modal="true" aria-label={title} className="city-sheet" onClick={e=>e.stopPropagation()}><header><h2>{title}</h2><button aria-label="关闭" onClick={close}><X size={20}/></button></header>{children}</section></div>;}
 export function CityDiaryApp({onClose}:{onClose:()=>void}){
  useSnapshotNavigation('diary',target=>{const source=cityEntries(loadCity()).find(e=>e.id===target.id);if(!source){notice('原日记已删除，已分享的快照仍可查看');return;}if(source.author!=='user'&&!canReadCity(loadCity(),source,'user')){notice('原日记当前未对你开放，仍可阅读已分享的快照');return;}showEntry(source);});
  useEffect(()=>{const fn=(e:Event)=>{const n=(e as CustomEvent).detail;if(n.app!=='diary')return;if(n.targetType==='entry')setDetail(n.targetId);else{setTab('books');setBookId(n.targetId);}};window.addEventListener('social-notification-open',fn);return()=>window.removeEventListener('social-notification-open',fn);},[]);
@@ -172,7 +140,7 @@ export function CityDiaryApp({onClose}:{onClose:()=>void}){
  {lastHistory&&<Sheet title="本次补写" close={()=>setLastHistory(null)}><p className="city-hint">{cityHistorySummary(lastHistory)}</p><p className="city-hint">公开和好友日记可直接查看；私密日记仍保留私密信封。</p>{lastHistory.authors.map(id=><button key={id} className="city-menu-option" onClick={()=>{setTab('books');setActor(id);setDirector(true);setBookId(personalBook(id));setDetail('');setLastHistory(null);}}>查看 {account(id)?.name||'角色'} 的日记</button>)}</Sheet>}
  {diaryActions&&<Sheet title="TA 的日记" close={()=>setDiaryActions(null)}><button className="city-menu-option" disabled={!!busy} onClick={()=>{setConfirmWrite(diaryActions);setDiaryActions(null);}}>叫 {account(diaryActions.author)?.name} 来写一篇</button>{s.books.find(b=>b.id===diaryActions.book)?.kind==='personal'&&<button className="city-menu-option" disabled={!!busy} onClick={()=>{const id=diaryActions.author;setDiaryActions(null);void run('history',()=>fillHistory([id]));}}>补写过往日记</button>}{s.books.find(b=>b.id===diaryActions.book)?.kind==='personal'&&<button className="city-menu-option" disabled={!!busy} onClick={()=>{const id=diaryActions.author;setDiaryActions(null);void run('private-history',async()=>notice(`补写了${await generateCityHistory('private',[id])}篇过往私密日记`));}}>生成过往私密 · 1–3篇</button>}</Sheet>}
  {deleteBook&&<Sheet title="删除交换日记" close={()=>setDeleteBook('')}><p>删除整本日记、所有篇目及其关联记忆？</p><div className="city-image-actions"><button onClick={()=>setDeleteBook('')}>取消</button><button className="city-danger" disabled={!!busy} onClick={()=>void run('delete-book',async()=>{const b=deleteBook;await removeCityBook(loadCity(),b);setDeleteBook('');if(bookId===b)setBookId('');notice('交换日记及关联记忆已删除');})}>删除整本</button></div></Sheet>}
- {otherEdit&&<Sheet fitKeyboard title="编辑 TA 的日记" close={()=>{if(!busy)setOtherEdit(null);}}><div className="city-other-edit-body"><div className="city-author"><Avatar a={account(otherEdit.entry.author)}/><span><strong>{account(otherEdit.entry.author)?.name}</strong><small>@{account(otherEdit.entry.author)?.handle} · {otherEdit.entry.author}</small></span></div>{otherEdit.bilingual&&<label>中文译文<textarea className="city-other-edit-text" value={otherEdit.chinese} maxLength={6000} onChange={e=>setOtherEdit({...otherEdit,chinese:e.target.value})}/></label>}<label>{otherEdit.bilingual?'外语原文':'原文'}<textarea className="city-other-edit-text" value={otherEdit.original} maxLength={6000} onChange={e=>setOtherEdit({...otherEdit,original:e.target.value})}/></label>{!!otherEdit.photos.length&&<div className="city-photo-grid" data-count={otherEdit.photos.length}>{otherEdit.photos.map((src,i)=><div key={i}><CityPhoto src={src}/>{src.startsWith('text://')&&<><label>文字配图描述<textarea value={decodeURIComponent(src.slice(7))} onChange={e=>setOtherEdit(d=>d?{...d,photos:d.photos.map((p,j)=>j===i?'text://'+encodeURIComponent(e.target.value):p)}:d)}/></label><TextImage appId="diary" contentId={otherEdit.entry.id+':'+i} prompt={decodeURIComponent(src.slice(7))} onApply={(ref,prompt)=>setOtherEdit(d=>d?{...d,photos:d.photos.map((p,j)=>j===i?ref||'text://'+encodeURIComponent(prompt):p)}:d)}/></>}</div>)}</div>}</div><button className="city-primary" disabled={!!busy||!otherEdit.original.trim()} onClick={()=>void saveOtherEdit()}>{busy==='save-other'?'保存中…':'保存修改'}</button></Sheet>}
+ {otherEdit&&<Sheet title="编辑 TA 的日记" close={()=>{if(!busy)setOtherEdit(null);}}><div className="city-author"><Avatar a={account(otherEdit.entry.author)}/><span><strong>{account(otherEdit.entry.author)?.name}</strong><small>@{account(otherEdit.entry.author)?.handle} · {otherEdit.entry.author}</small></span></div>{otherEdit.bilingual&&<label>中文译文<textarea className="city-other-edit-text" value={otherEdit.chinese} maxLength={6000} onChange={e=>setOtherEdit({...otherEdit,chinese:e.target.value})}/></label>}<label>{otherEdit.bilingual?'外语原文':'原文'}<textarea className="city-other-edit-text" value={otherEdit.original} maxLength={6000} onChange={e=>setOtherEdit({...otherEdit,original:e.target.value})}/></label>{!!otherEdit.photos.length&&<div className="city-photo-grid" data-count={otherEdit.photos.length}>{otherEdit.photos.map((src,i)=><div key={i}><CityPhoto src={src}/>{src.startsWith('text://')&&<><label>文字配图描述<textarea value={decodeURIComponent(src.slice(7))} onChange={e=>setOtherEdit(d=>d?{...d,photos:d.photos.map((p,j)=>j===i?'text://'+encodeURIComponent(e.target.value):p)}:d)}/></label><TextImage appId="diary" contentId={otherEdit.entry.id+':'+i} prompt={decodeURIComponent(src.slice(7))} onApply={(ref,prompt)=>setOtherEdit(d=>d?{...d,photos:d.photos.map((p,j)=>j===i?ref||'text://'+encodeURIComponent(prompt):p)}:d)}/></>}</div>)}</div>}<button className="city-primary" disabled={!!busy||!otherEdit.original.trim()} onClick={()=>void saveOtherEdit()}>{busy==='save-other'?'保存中…':'保存修改'}</button></Sheet>}
 
  </section>;
 }
