@@ -1336,7 +1336,7 @@ function SetupScreen({
                 <textarea className="interview-glass-input p-2 mb-2 min-h-16" value={currentProgramme.hostStyle || ""} onChange={e => onProgrammeUpdate({ ...currentProgramme, hostStyle: e.target.value })} />
                 <SmallCaps className="text-white/50 mb-2 block flex-shrink-0">HOST PROMPT // 本栏目提示词</SmallCaps>
                 <textarea
-                  className="interview-glass-panel !rounded-xl focus:outline-none transition-all w-full p-4 flex-1 resize-none text-[calc(11px*var(--app-text-scale,1))] leading-relaxed"
+                  className="interview-glass-panel !rounded-xl focus:bg-white/[0.08] focus:border-white/25 focus:outline-none transition-all w-full p-4 flex-1 resize-none text-[calc(11px*var(--app-text-scale,1))] leading-relaxed"
                   value={currentProgramme.hostPrompt || ""}
                   onChange={(e) => onProgrammeUpdate({ ...currentProgramme, hostPrompt: e.target.value })}
                 />
@@ -1344,7 +1344,7 @@ function SetupScreen({
               <div className="flex flex-col flex-1">
                 <SmallCaps className="text-white/50 mb-2 block flex-shrink-0">MEMORY // 短期记忆</SmallCaps>
                 <textarea
-                  className="interview-glass-panel !rounded-xl focus:outline-none transition-all w-full p-4 flex-1 resize-none text-[calc(11px*var(--app-text-scale,1))] leading-relaxed"
+                  className="interview-glass-panel !rounded-xl focus:bg-white/[0.08] focus:border-white/25 focus:outline-none transition-all w-full p-4 flex-1 resize-none text-[calc(11px*var(--app-text-scale,1))] leading-relaxed"
                   value={currentProgramme.memoryPrompt || ""}
                   onChange={(e) => onProgrammeUpdate({ ...currentProgramme, memoryPrompt: e.target.value })}
                 />

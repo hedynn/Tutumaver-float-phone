@@ -157,6 +157,9 @@
   border-radius: 999px;
   transition: background 0.2s;
 }
+.chat-search-bar:focus-within {
+  background: color-mix(in srgb, var(--c-icon-active) 8%, transparent);
+}
 
 .chat-list-tabs {
   display: flex;
@@ -8194,6 +8197,7 @@
 .gcall-minimize { left:10px; }.gcall-members-button { right:10px; display:flex; gap:4px; align-items:center; border-radius:15px; background:#0006; }
 .gcall-video-error { position:absolute; z-index:15; left:12px; right:12px; top:calc(var(--chat-call-safe-top,60px) + 80px); font-size:calc(12px * var(--app-text-scale,1)); color:#ffd7cf; background:#311d27e8; padding:8px; border-radius:10px; }
 
+.chat-user-voice-select:focus-visible { outline:1px solid var(--c-input-border,#bbb); outline-offset:2px; }
 .call-speech-row[data-role="user"] { align-self:flex-end; }
 .voicecall-cards .call-speech-row[data-role="user"] { align-self:flex-start; }
 
@@ -8834,5 +8838,7 @@
   -webkit-tap-highlight-color: transparent !important;
 }
 .call-visual-editor :is(button, input, select, textarea)::selection { background: transparent !important; }
+.call-visual-editor :is(button, input, select, textarea):focus,
+.call-visual-editor :is(button, input, select, textarea):focus-visible { border-color: inherit !important; }
 
 /* v14: keep parent category headings at Preview scale; reduce only subordinate controls. */

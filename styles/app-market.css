@@ -283,6 +283,9 @@
   transition: box-shadow 0.2s;
 }
 
+.app-market-search:focus-within {
+  box-shadow: var(--am-shadow-sm), 0 0 0 3px rgba(0, 122, 255, 0.12);
+}
 
 .app-market-search input {
   min-width: 0;
@@ -723,6 +726,10 @@
   min-height: 68px;
 }
 
+.am-form-field input:focus,
+.am-form-field textarea:focus {
+  box-shadow: var(--am-shadow-sm), 0 0 0 3px rgba(0, 122, 255, 0.12);
+}
 
 .am-file-grid {
   display: grid;
@@ -1345,6 +1352,10 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.app-market-guide-text:focus {
+  border-color: rgba(0, 122, 255, 0.42);
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.12);
+}
 
 /* ========================= */
 /* SHEET ACTIONS            */

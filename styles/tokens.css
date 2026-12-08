@@ -684,6 +684,7 @@
   --c-story-drawer-bottom: rgba(245, 237, 227, 0.98);
   --c-story-drawer-border: rgba(180, 150, 100, 0.08);
   --c-story-input-bar: #fffdf9;
+  --c-story-input-bar-focus: #fffdf9;
   --c-story-input-border: rgba(180, 150, 100, 0.2);
   --c-story-send-bg: #f0e6d5;
   --c-story-send-bg-active: #e3d4bd;
@@ -731,8 +732,10 @@
   --c-story-drawer-bottom: #1e212b;
   --c-story-drawer-border: #2e3240;
   --c-story-input-bar: #232632;
+  --c-story-input-bar-focus: #282c3a;
   --c-story-input-border: #323646;
   --c-story-input-inner: #1a1c24;
+  --c-story-input-inner-focus: #1d1f2a;
   --c-story-send-bg: #2d3242;
   --c-story-send-bg-active: #404858;
   --c-story-send-color: #a1a1aa;
@@ -779,6 +782,7 @@
   --c-story-drawer-bottom: rgba(245, 245, 245, 0.98);
   --c-story-drawer-border: rgba(0, 0, 0, 0.06);
   --c-story-input-bar: #ffffff;
+  --c-story-input-bar-focus: #ffffff;
   --c-story-input-border: rgba(0, 0, 0, 0.08);
   --c-story-send-bg: #f0f0f0;
   --c-story-send-bg-active: #d8d8d8;
@@ -826,6 +830,7 @@
   --c-story-drawer-bottom: rgba(250, 234, 239, 0.98);
   --c-story-drawer-border: rgba(200, 130, 160, 0.08);
   --c-story-input-bar: #fffbfc;
+  --c-story-input-bar-focus: #fffbfc;
   --c-story-input-border: rgba(200, 130, 160, 0.15);
   --c-story-send-bg: #f5e1e8;
   --c-story-send-bg-active: #e7bfca;
@@ -873,6 +878,7 @@
   --c-story-drawer-bottom: rgba(237, 242, 232, 0.98);
   --c-story-drawer-border: rgba(120, 150, 110, 0.08);
   --c-story-input-bar: #f9fbf7;
+  --c-story-input-bar-focus: #f9fbf7;
   --c-story-input-border: rgba(120, 150, 110, 0.15);
   --c-story-send-bg: #e8ede2;
   --c-story-send-bg-active: #ccd9c3;

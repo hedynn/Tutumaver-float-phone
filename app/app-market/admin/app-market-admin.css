@@ -76,6 +76,10 @@
   outline: none;
 }
 
+.ama-field input:focus {
+  border-color: rgba(37, 99, 235, 0.56);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
 
 .ama-primary,
 .ama-refresh,

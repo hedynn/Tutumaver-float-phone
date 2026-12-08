@@ -73,6 +73,7 @@
   color: #3a342a;
   outline: none;
 }
+.vr-field input[type="text"]:focus { border-color: #b39a63; }
 .vr-pick {
   border: 1.5px dashed #cdbf9c;
   background: #fbf8ef;

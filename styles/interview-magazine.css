@@ -97,6 +97,12 @@
   transition: all 0.3s ease;
 }
 
+.interview-glass-input:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
 
 .interview-glass-input::placeholder {
   color: rgba(255, 255, 255, 0.3);
@@ -302,6 +308,11 @@
   color: rgba(255, 255, 255, .9);
   background: rgba(32, 32, 38, .98);
   border-color: rgba(255, 255, 255, .16);
+}
+.interview-prompt-editor input:focus,
+.interview-prompt-editor textarea:focus {
+  background: rgba(40, 40, 47, .98);
+  border-color: rgba(255, 255, 255, .3);
 }
 .interview-prompt-editor .interview-small-caps {
   font-family: inherit;

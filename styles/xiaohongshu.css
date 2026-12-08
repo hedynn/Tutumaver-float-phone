@@ -1793,6 +1793,12 @@
     background 200ms ease;
 }
 
+.xhs-form-sheet input:focus,
+.xhs-form-sheet textarea:focus {
+  border-color: #ff2442;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 36, 66, 0.12);
+}
 
 .xhs-form-sheet textarea {
   min-height: 42px;
@@ -2150,6 +2156,9 @@ button.xhs-secondary-btn:hover {
   transition: background-color 180ms ease;
 }
 
+.xhs-publish-field textarea:focus {
+  background: #e6e8eb;
+}
 
 .xhs-publish-right {
   padding: 4px 16px 14px;
@@ -2178,6 +2187,9 @@ button.xhs-secondary-btn:hover {
   font-weight: 400;
 }
 
+.xhs-publish-title-input:focus {
+  border-color: #14161a;
+}
 
 .xhs-publish-body-input {
   flex: 1;
@@ -2565,6 +2577,9 @@ button.xhs-secondary-btn:hover {
   caret-color: #ff2442;
   transition: background-color 180ms ease;
 }
+.xhs-profile-edit-pill:focus {
+  background: #e6e8eb;
+}
 .xhs-profile-edit-pill::placeholder {
   color: #a8acb4;
   font-weight: 400;
@@ -2663,6 +2678,9 @@ textarea.xhs-profile-edit-pill.xhs-profile-edit-bio {
   transition: background-color 180ms ease;
 }
 
+.xhs-profile-edit-stats label:focus-within {
+  background: #e6e8eb;
+}
 
 .xhs-profile-edit-stats label > span {
   font-size: calc(8.5px*var(--app-text-scale,1));

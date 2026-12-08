@@ -1629,6 +1629,10 @@ html[data-zoom-fallback] .phone-shell-wrap {
   border-radius: 10px;
   padding: 4px 8px;
 }
+.folder-name-input:focus {
+  background: color-mix(in srgb, var(--c-desktop-icon-box, #ffffff) 26%, transparent);
+  text-shadow: none;
+}
 
 .folder-panel {
   /* 四边等距的账（以图标"盒"边缘计，标签算在留白里，和 iOS 一致）：

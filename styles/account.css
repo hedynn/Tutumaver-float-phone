@@ -116,6 +116,10 @@ main.app-root.account-gate-root {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
+.account-gate-form input:focus {
+  border-color: rgba(90, 118, 255, 0.5);
+  box-shadow: 0 0 0 4px rgba(90, 118, 255, 0.12);
+}
 
 .account-gate-form button {
   min-height: 50px;

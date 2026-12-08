@@ -654,6 +654,11 @@
     inset 0 -1px 1px rgba(255, 255, 255, 0.5);
   transition: box-shadow 0.22s ease;
 }
+.qa-composer:focus-within {
+  box-shadow:
+    0 8px 30px rgba(40, 34, 20, 0.12),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+}
 .qa-composer-input {
   width: 100%;
   min-height: 26px;
@@ -1197,6 +1202,9 @@
   box-shadow: inset 0 1px 2px rgba(40, 34, 20, 0.05);
   transition: box-shadow 0.18s ease;
 }
+.qa-input:focus {
+  box-shadow: inset 0 1px 2px rgba(40, 34, 20, 0.05), 0 0 0 3px var(--qa-accent-subtle);
+}
 .qa-verify {
   margin-top: 4px;
   padding: 9px 12px;
@@ -1680,6 +1688,9 @@
   outline: none;
   box-sizing: border-box;
 }
+.qa-edit-textarea:focus {
+  border-color: var(--qa-accent, rgba(255, 255, 255, 0.35));
+}
 .qa-edit-actions {
   display: flex;
   justify-content: flex-end;
@@ -1739,6 +1750,9 @@
   color: var(--qa-text-primary);
   font-size: 14px;
   outline: none;
+}
+.qa-settings-field input:focus {
+  border-color: var(--qa-accent);
 }
 .qa-settings-hint {
   margin-top: 8px;
@@ -1996,6 +2010,10 @@
   color: var(--qa-text-primary);
   font: inherit;
   font-size: 14px;
+}
+.qa-rename-input:focus {
+  border-color: var(--qa-accent);
+  box-shadow: 0 0 0 3px var(--qa-accent-subtle);
 }
 .qa-rename-actions {
   display: flex;

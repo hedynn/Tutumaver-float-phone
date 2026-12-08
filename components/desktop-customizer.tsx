@@ -263,7 +263,7 @@ export function DesktopCustomizer({ draft, onDraftChange, onApply, onClose }: De
                         value={/^(?:https?:|data:|blob:)/i.test(iconUrl) ? iconUrl : ""}
                         onChange={event => handleIconUrlUpdate(icon.id, event.target.value)}
                         placeholder="https://..."
-                        className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[calc(10px*var(--app-text-scale,1))] outline-none"
+                        className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[calc(10px*var(--app-text-scale,1))] outline-none focus:border-gray-400"
                       />
                     </label>
                   );
