@@ -1,7 +1,7 @@
 /* Existing bottom navigation bars share the inspection Phone bar's height.
    Floating bars already sit above the safe area, so only docked bars include it. */
 .phone-shell :is(
-  .cp-phone-tabbar, .chat-tab-bar, .music-tabbar, .city-bottom, .nn-nav,
+  .cp-phone-tabbar, :where(.chat-app) > .chat-tab-bar, .music-tabbar, .city-bottom, .nn-nav,
   .nf-bottom, .photos-tabbar, .app-market-tabbar, .cp-kakao-tabbar,
   .cp-photo-library-nav, .cp-xhs-tabbar, .cp-reading-tabbar, .cp-music-tabbar,
   .cp-weibo-tabbar, .cp-email-bottom-nav, .cp-douban-bottom-nav,
@@ -28,7 +28,7 @@
 
 /* Keep existing insets and keep long labels from widening individual flex tabs. */
 .phone-shell :is(
-  .chat-tab-bar > .chat-tab, .music-tabbar > .music-tabbar-item,
+  :where(.chat-app) > .chat-tab-bar > .chat-tab, .music-tabbar > .music-tabbar-item,
   .cp-email-bottom-nav > .cp-email-nav-item, .cp-weibo-tabbar > .cp-weibo-tab,
   .nn-nav > button, .nf-bottom > button
 ) {
