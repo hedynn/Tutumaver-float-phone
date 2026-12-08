@@ -3,7 +3,7 @@ import {isAndroidApp,nativeNotificationGranted,refreshNativeNotificationPermissi
 import {RoutineSettings} from "./routine-settings";
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
-import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useState, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import {
     loadFollowUpConfig,
@@ -173,7 +173,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
     const [showMomentsSettings, setShowMomentsSettings] = useState(false);
     const [showWalletPanel, setShowWalletPanel] = useState(false);
     // Consume native back while Wallet is open; return to Chat More instead of closing Chat.
-    useAppBack(() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowWalletPanel(false); }, () => showWalletPanel, 65);
+    useAppBack(() => { setShowWalletPanel(false); }, () => showWalletPanel, 65);
     const [identity, setIdentity] = useState<UserIdentity | null>(null);
     const [notifEnabled, setNotifEnabled] = useState(false);
     const [notifHint, setNotifHint] = useState<string | null>(null);
@@ -329,36 +329,37 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
         saveChatAppSettings({ ...loadChatAppSettings(), callVibrationEnabled: enabled });
     };
 
+    const withFullscreenPage = (page: ReactNode) => <><span hidden data-chat-fullscreen-page />{page}</>;
     if (showFollowUpEditor) {
-        return <FollowUpSettingsEditor onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowFollowUpEditor(false); }} />;
+        return withFullscreenPage(<FollowUpSettingsEditor onBack={() => { setShowFollowUpEditor(false); }} />);
     }
     if (showPushSettings) {
-        return <OfflinePushSettingsPage onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowPushSettings(false); }} />;
+        return withFullscreenPage(<OfflinePushSettingsPage onBack={() => { setShowPushSettings(false); }} />);
     }
     if (showGlobalChatInfo) {
-        return <GlobalChatInfoSettings onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowGlobalChatInfo(false); }} />;
+        return withFullscreenPage(<GlobalChatInfoSettings onBack={() => { setShowGlobalChatInfo(false); }} />);
     }
     if (showPluginManager) {
-        return (
-            <ChatPluginPageBoundary page="扩展插件" onClose={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowPluginManager(false); }}>
-                <ChatPluginManager onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowPluginManager(false); }} />
+        return withFullscreenPage(
+            <ChatPluginPageBoundary page="扩展插件" onClose={() => { setShowPluginManager(false); }}>
+                <ChatPluginManager onBack={() => { setShowPluginManager(false); }} />
             </ChatPluginPageBoundary>
         );
     }
     if (showApiLog) {
-        return <ApiLogViewer onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowApiLog(false); }} />;
+        return withFullscreenPage(<ApiLogViewer onBack={() => { setShowApiLog(false); }} />);
     }
     if (showCSSEditor) {
-        return <ChatCSSEditor onBack={() => { setShowCSSEditor(false); }} />;
+        return withFullscreenPage(<ChatCSSEditor onBack={() => { setShowCSSEditor(false); }} />);
     }
     if (showStickerManager) {
-        return <StickerManager onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowStickerManager(false); }} />;
+        return withFullscreenPage(<StickerManager onBack={() => { setShowStickerManager(false); }} />);
     }
     if (showMomentsSettings) {
-        return <InlineMomentsSettings onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowMomentsSettings(false); }} />;
+        return withFullscreenPage(<InlineMomentsSettings onBack={() => { setShowMomentsSettings(false); }} />);
     }
     if (showWalletPanel) {
-        return <WalletPanel cardholderName={identity?.name} onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); setShowWalletPanel(false); }} />;
+        return withFullscreenPage(<WalletPanel cardholderName={identity?.name} onBack={() => { setShowWalletPanel(false); }} />);
     }
 
     return (
@@ -734,7 +735,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                         <button
                             type="button"
                             className="chat-profile-wallet-card"
-                            onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowWalletPanel(true); }}
+                            onClick={() => { setShowWalletPanel(true); }}
                         >
                             <Wallet size={17} strokeWidth={1.65} aria-hidden="true" />
                             <span className="chat-profile-wallet-title">
@@ -747,15 +748,15 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     </section>
 
                     <div className="chat-profile-shortcuts mx-4 mb-4">
-                        <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowMomentsSettings(true); }}>
+                        <button type="button" onClick={() => { setShowMomentsSettings(true); }}>
                             <Radio size={20} strokeWidth={1.65} aria-hidden="true" />
                             <span className="ts-12 font-semibold">朋友圈互动</span>
                         </button>
-                        <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowStickerManager(true); }}>
+                        <button type="button" onClick={() => { setShowStickerManager(true); }}>
                             <Sticker size={20} strokeWidth={1.65} aria-hidden="true" />
                             <span className="ts-12 font-semibold">表情包仓储</span>
                         </button>
-                        <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowCSSEditor(true); }}>
+                        <button type="button" onClick={() => { setShowCSSEditor(true); }}>
                             <Palette size={20} strokeWidth={1.65} aria-hidden="true" />
                             <span className="ts-12 font-semibold">外观CSS</span>
                         </button>
@@ -763,7 +764,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
 
                     {/* 主动消息 */}
                     <div className="chat-profile-settings-group mx-4 mb-4">
-                        <button type="button" className="chat-profile-settings-row" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowFollowUpEditor(true); }}>
+                        <button type="button" className="chat-profile-settings-row" onClick={() => { setShowFollowUpEditor(true); }}>
                             <Send size={17} strokeWidth={1.65} aria-hidden="true" />
                             <div className="chat-profile-settings-copy">
                                 <span className="ts-14 font-semibold">追发规则与延迟控制</span>
@@ -771,7 +772,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             </div>
                             <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
                         </button>
-                        <button type="button" className="chat-profile-settings-row" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowPushSettings(true); }}>
+                        <button type="button" className="chat-profile-settings-row" onClick={() => { setShowPushSettings(true); }}>
                             <Satellite size={17} strokeWidth={1.65} aria-hidden="true" />
                             <div className="chat-profile-settings-copy">
                                 <span className="ts-14 font-semibold">离线推送与定时消息</span>
@@ -779,7 +780,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             </div>
                             <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
                         </button>
-                        <button type="button" className="chat-profile-settings-row" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowGlobalChatInfo(true); }}>
+                        <button type="button" className="chat-profile-settings-row" onClick={() => { setShowGlobalChatInfo(true); }}>
                             <SlidersHorizontal size={17} strokeWidth={1.65} aria-hidden="true" />
                             <div className="chat-profile-settings-copy">
                                 <span className="ts-14 font-semibold">全局聊天信息</span>
@@ -821,7 +822,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
 
                     {/* 高级工具 */}
                     <div className="chat-profile-settings-group mx-4">
-                        <button type="button" className="chat-profile-settings-row" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowPluginManager(true); }}>
+                        <button type="button" className="chat-profile-settings-row" onClick={() => { setShowPluginManager(true); }}>
                             <Puzzle size={17} strokeWidth={1.65} aria-hidden="true" />
                             <div className="chat-profile-settings-copy">
                                 <span className="ts-14 font-semibold">扩展插件</span>
@@ -830,7 +831,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                             <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
                         </button>
 
-                        <button type="button" className="chat-profile-settings-row" onClick={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: true })); setShowApiLog(true); }}>
+                        <button type="button" className="chat-profile-settings-row" onClick={() => { setShowApiLog(true); }}>
                             <FileCode2 size={17} strokeWidth={1.65} aria-hidden="true" />
                             <div className="chat-profile-settings-copy">
                                 <span className="ts-14 font-semibold">底层调用大模型日志</span>
@@ -866,7 +867,7 @@ function ChatCSSEditor({ onBack }: { onBack: () => void }) {
     };
 
     return (
-        <PageShell title="自定义 CSS" onBack={() => { window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false })); onBack(); }}>
+        <PageShell title="自定义 CSS" onBack={onBack}>
             <div className="p-4 flex flex-col gap-3 flex-1">
                 <div className="ts-12 text-[var(--c-text)] opacity-70">
                     在此输入 CSS 自定义聊天页面样式（联系人列表、朋友圈、聊天室默认样式等）。单独聊天室的 CSS 优先级更高。

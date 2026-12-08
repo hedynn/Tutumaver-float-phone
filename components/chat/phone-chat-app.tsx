@@ -63,10 +63,6 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
         window.addEventListener("keydown", close);
         return () => { window.removeEventListener(CHAT_APPEARANCE_OPEN, open); window.removeEventListener("keydown", close); };
     }, []);
-    const [hideTabBar, setHideTabBar] = useState(false);
-    // A room is a full-screen overlay. When it closes, the message-list tabs must
-    // not inherit a stale hide request from a previously mounted Moments/gallery page.
-
     // Hydrate IndexedDB → in-memory caches on mount
     useEffect(() => {
         hydrateChatStorage().then(() => {
@@ -268,13 +264,6 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
         return () => window.removeEventListener("chat-app-css-updated", onCSSUpdate);
     }, []);
 
-    // Listen for tab bar hide/show from sub-pages (e.g. CSS editor)
-    useEffect(() => {
-        const onHide = (e: Event) => setHideTabBar((e as CustomEvent).detail);
-        window.addEventListener("chat-hide-tabbar", onHide);
-        return () => window.removeEventListener("chat-hide-tabbar", onHide);
-    }, []);
-
     // Wait for IndexedDB hydration before rendering
     if (!dbReady) return null;
 
@@ -283,7 +272,6 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
             data-chat-theme={nightMode ? "dark" : "light"}
             className="chat-app absolute inset-0 flex flex-col overflow-hidden z-10"
             {...(activeSession || activeMascot ? { "data-room-active": "" } : {})}
-            {...(hideTabBar ? { "data-tabbar-hidden": "" } : {})}
         >
             {/* Homepage appearance CSS is the lowest chat styling layer. */}
             {chatAppCSS && <SessionCustomCSS css={chatAppCSS} scope=".chat-app" />}
@@ -315,7 +303,7 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
             </div>
 
             {/* Bottom Navigation Bar — hide when inside a chat room */}
-            <nav className="chat-tab-bar chat-bottom-glass-bar" data-ui="nav" style={{ display: activeSession || activeMascot || hideTabBar ? "none" : undefined }}>
+            <nav className="chat-tab-bar chat-bottom-glass-bar" data-ui="nav">
                 <button
                     className={`chat-tab ${activeTab === "contacts" ? "chat-tab-active" : ""}`}
                     onClick={() => setActiveTab("contacts")}

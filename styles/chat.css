@@ -124,22 +124,22 @@
     --chat-ios-tab-reserve: var(--chat-tabbar-height);
   }
 
-  .chat-app:not([data-room-active]):not([data-tabbar-hidden]) > .chat-main-content {
+  .chat-app:not([data-room-active]):not(:has(> .chat-main-content [data-chat-fullscreen-page])) > .chat-main-content {
     flex: 1 1 auto;
     min-height: 0;
   }
 
-  .chat-app:not([data-room-active]):not([data-tabbar-hidden]) .page-shell > .page-body {
+  .chat-app:not([data-room-active]):not(:has(> .chat-main-content [data-chat-fullscreen-page])) .page-shell > .page-body {
     --chat-ios-bottom-scroll-spacer: var(--chat-ios-tab-reserve);
     padding-bottom: 18px;
   }
 
-  .chat-app:not([data-room-active]):not([data-tabbar-hidden]) .page-shell.absolute > .page-body {
+  .chat-app:not([data-room-active]):not(:has(> .chat-main-content [data-chat-fullscreen-page])) .page-shell.absolute > .page-body {
     --chat-ios-bottom-scroll-spacer: var(--chat-ios-tab-reserve);
     padding-bottom: 18px;
   }
 
-  .chat-app:not([data-room-active]):not([data-tabbar-hidden]) .page-shell > .page-body::after {
+  .chat-app:not([data-room-active]):not(:has(> .chat-main-content [data-chat-fullscreen-page])) .page-shell > .page-body::after {
     content: "";
     flex: 0 0 var(--chat-ios-bottom-scroll-spacer, 0px);
     width: 1px;
@@ -553,6 +553,10 @@
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border-top: 0.5px solid var(--c-card-border);
   box-shadow: none;
+}
+
+.chat-app:is([data-room-active], :has(> .chat-main-content [data-chat-fullscreen-page])) > .chat-tab-bar {
+  display: none;
 }
 
 .chat-bottom-glass-bar {

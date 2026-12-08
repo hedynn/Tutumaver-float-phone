@@ -355,15 +355,6 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         };
     }, [refreshPosts]);
 
-    // Full-screen composer and album controls need the space behind the tab bar.
-    useEffect(() => {
-        window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: showCompose || showGallery }));
-        return () => {
-            window.dispatchEvent(new CustomEvent("chat-hide-tabbar", { detail: false }));
-        };
-    }, [showCompose, showGallery]);
-
-
     const handleDeleteConfirm = () => {
         if (confirmDeleteId) {
             deleteMomentPost(confirmDeleteId);
@@ -416,6 +407,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
 
     return (
         <>
+        {(showCompose || showGallery) && <span hidden data-chat-fullscreen-page />}
         {photoFailureNotice && (
             <GeneratedImageErrorDialog
                 message={photoFailureNotice}
