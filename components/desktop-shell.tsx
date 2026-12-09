@@ -1453,7 +1453,12 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   }, [chatMessageNotice, incomingCall, noticePhase, collapseMessageNotice, dismissIslandNotice]);
   useEffect(() => {
     noticeDragRef.current = { startY: 0, dy: 0, dragging: false, far: false };
-    setNoticeDragY(0);
+    const banner = noticeBannerRef.current;
+    if (banner) {
+      delete banner.dataset.dragging;
+      banner.style.removeProperty("--notice-drag-y");
+      banner.style.removeProperty("--notice-drag-opacity");
+    }
   }, [chatMessageNotice]);
   useEffect(() => {
     if (!activePhoneCall) return;
@@ -1502,7 +1507,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     };
   }, [activeApp, enqueueIslandNotice]);
   // Swipe-up-to-dismiss state for the chat message notice banner.
-  const [noticeDragY, setNoticeDragY] = useState(0);
   const noticeDragRef = useRef({ startY: 0, dy: 0, dragging: false, far: false });
   const [musicCustomCss, setMusicCustomCss] = useState(() =>
     typeof window !== "undefined" ? kvGet("music-custom-css") || "" : ""
@@ -2154,6 +2158,15 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   }, []);
 
   useEffect(() => {
+    const listeners = customApps
+      .filter(app => activeApp !== toCustomAppIconId(app.id)
+        && Array.isArray(app.permissions)
+        && (app.permissions.includes("chat.read.background" as never) || app.permissions.includes("chat.read" as never)))
+      .flatMap(app => {
+        const subscription = getBackgroundChatMessageSubscription(app);
+        return subscription ? [{ app, subscription }] : [];
+      });
+    if (!listeners.length) return;
     const handleCustomAppBackgroundChatEvent = (event: Event) => {
       try {
         const message = (event as CustomEvent<{ message?: ChatMessage }>).detail?.message;
@@ -2165,35 +2178,27 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
           isGroup: session?.isGroup === true,
           message: serializeCustomAppBackgroundMessage(message),
         };
-        const nextRuns = customApps
-          .map(app => ({ app, subscription: getBackgroundChatMessageSubscription(app) }))
-          .filter((item): item is { app: InstalledCustomApp; subscription: CustomAppEventRecord } => Boolean(item.subscription))
-          .filter(({ app }) => (
-            Array.isArray(app.permissions)
-            && (app.permissions.includes("chat.read.background" as never) || app.permissions.includes("chat.read" as never))
-          ))
-          .filter(({ app }) => activeApp !== toCustomAppIconId(app.id))
-          .map(({ app, subscription }) => {
-            const id = `bg_${Date.now()}_${++backgroundRunSeqRef.current}_${app.id}`;
-            const entry = typeof subscription.entry === "string" ? subscription.entry : undefined;
-            const timeoutMs = customAppBackgroundTimeoutMs(subscription.timeoutMs);
-            return {
-              id,
-              app,
+        const nextRuns = listeners.map(({ app, subscription }) => {
+          const id = `bg_${Date.now()}_${++backgroundRunSeqRef.current}_${app.id}`;
+          const entry = typeof subscription.entry === "string" ? subscription.entry : undefined;
+          const timeoutMs = customAppBackgroundTimeoutMs(subscription.timeoutMs);
+          return {
+            id,
+            app,
+            eventName: "chat.message.created",
+            payload,
+            timeoutMs,
+            launchContext: {
+              source: "background_event",
+              background: true,
               eventName: "chat.message.created",
-              payload,
-              timeoutMs,
-              launchContext: {
-                source: "background_event",
-                background: true,
-                eventName: "chat.message.created",
-                entry,
-                runId: id,
-                origin: "custom_app_background",
-                ...payload,
-              },
-            } satisfies CustomAppBackgroundEventRun;
-          });
+              entry,
+              runId: id,
+              origin: "custom_app_background",
+              ...payload,
+            },
+          } satisfies CustomAppBackgroundEventRun;
+        });
         if (nextRuns.length > 0) {
           setCustomAppBackgroundRuns(prev => [...prev, ...nextRuns].slice(-12));
         }
@@ -2917,6 +2922,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
 
   const handleNoticePointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
     noticeDragRef.current = { startY: e.clientY, dy: 0, dragging: true, far: false };
+    e.currentTarget.dataset.dragging = "";
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   }, []);
 
@@ -2927,19 +2933,18 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     if (dy > 0) dy = Math.min(12, dy * 0.3); // rubber-band a little when pulled down
     drag.dy = dy;
     if (Math.abs(dy) > 6) drag.far = true;
-    setNoticeDragY(dy);
+    e.currentTarget.style.setProperty("--notice-drag-y", `${dy}px`);
+    e.currentTarget.style.setProperty("--notice-drag-opacity", String(Math.max(0, Math.min(1, 1 + dy / 160))));
   }, []);
 
-  const handleNoticePointerUp = useCallback(() => {
+  const handleNoticePointerUp = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
     const drag = noticeDragRef.current;
     if (!drag.dragging) return;
     drag.dragging = false;
-    if (drag.dy < -44) {
-      setNoticeDragY(0);
-      collapseMessageNotice();
-    } else {
-      setNoticeDragY(0);
-    }
+    delete e.currentTarget.dataset.dragging;
+    e.currentTarget.style.removeProperty("--notice-drag-y");
+    e.currentTarget.style.removeProperty("--notice-drag-opacity");
+    if (drag.dy < -44) collapseMessageNotice();
   }, [collapseMessageNotice]);
 
   useEffect(()=>{const fn=(e:Event)=>{const id=(e as CustomEvent<{sessionId:string}>).detail?.sessionId;if(!id)return;setActiveApp("chat");setChatInitSessionId(id);window.setTimeout(()=>window.dispatchEvent(new CustomEvent(CHAT_OPEN_SESSION_EVENT,{detail:{sessionId:id}})),30);};window.addEventListener("rabbit-restore-call",fn);return()=>window.removeEventListener("rabbit-restore-call",fn);},[]);
@@ -3004,8 +3009,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       const char = !isGroup ? chars.find(c => c.id === session.contactId) : null;
       const title = isGroup ? session.groupName || "群聊" : chatContactDisplayName(session.contactId, session);
 
-      noticeDragRef.current = { startY: 0, dy: 0, dragging: false, far: false };
-      setNoticeDragY(0);
       enqueueIslandNotice({
         sessionId: detail.sessionId,
         title,
@@ -4938,12 +4941,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                   data-phase={noticePhase}
                   data-notice-app={chatMessageNotice.app}
                   data-no-island={draftTheme.hideTopBar || renderTheme.cssOverrides["--status-island-visibility"] === "hidden" ? "true" : undefined}
-                  style={{
-                    transform: noticeDragY ? `translateY(${noticeDragY}px)` : undefined,
-                    opacity: noticeDragY < 0 ? Math.max(0, 1 + noticeDragY / 160) : 1,
-                    transition: noticeDragRef.current.dragging ? "none" : "transform 180ms ease, opacity 180ms ease",
-                    touchAction: "none",
-                  } as CSSProperties}
                   onPointerDown={handleNoticePointerDown}
                   onPointerMove={handleNoticePointerMove}
                   onPointerUp={handleNoticePointerUp}

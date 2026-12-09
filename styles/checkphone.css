@@ -3093,10 +3093,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px 20px calc(80px + env(safe-area-inset-bottom, 0px));
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  padding: 17px 0 12px;
 }
 
 .cp-phone-scroll--detail {
@@ -19358,10 +19355,6 @@
 }
 .cp-phone-cyber-header .cp-cyber-btn:active { background: rgba(0,122,255,.1) !important; }
 .cp-phone-body { min-height: 0; flex: 1; background: #f2f2f7 !important; }
-.cp-phone-scroll {
-  padding: 10px 16px calc(78px + env(safe-area-inset-bottom, 0px)) !important;
-  gap: 12px !important;
-}
 .cp-phone-scroll .cp-app-searchbar {
   min-height: 36px !important;
   padding: 0 10px !important;
@@ -19680,7 +19673,6 @@
 .cp-phone-module .cp-cyber-blink,
 .cp-phone-module .cp-cyber-status-bar { display:none !important; }
 .cp-phone-module .cp-cyber-btn { color:#007aff !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
-.cp-phone-module .cp-phone-scroll { background:#f2f2f7 !important; padding:12px 0 calc(80px + env(safe-area-inset-bottom,0px)) !important; }
 .cp-phone-module .cp-phone-list,
 .cp-phone-module .cp-phone-detail-list { gap:0 !important; padding:0 16px !important; }
 .cp-phone-module .cp-phone-list { overflow:visible !important; border-radius:0 !important; background:transparent !important; }
@@ -19803,6 +19795,11 @@
 .cp-phone-module .cp-phone-scroll { flex:1 1 auto !important; min-height:0 !important; }
 .cp-phone-module .cp-phone-tabbar { position:relative !important; inset:auto !important; flex:0 0 auto !important; margin-top:auto !important; width:100% !important; box-sizing:border-box !important; }
 
+.cp-phone-module :is(.cp-phone-cyber-header, .cp-phone-tabbar) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 /* Messages header follows the Phone app's taller iOS header proportions. */
 .cp-messages-module .cp-messages-ios-header { flex:0 0 auto !important; min-height:0 !important; padding-bottom:0 !important; }
 .cp-messages-module .cp-messages-ios-header .cp-phone-cyber-header--compact {
@@ -19877,7 +19874,7 @@
 .cp-messages-module .cp-cyber-btn { -webkit-tap-highlight-color:transparent !important; }
 
 /* Phone Recents: a continuous iOS-style call log, not separate floating cards. */
-.cp-phone-module .cp-phone-scroll { background:#fff !important; padding:10px 0 calc(80px + env(safe-area-inset-bottom,0px)) !important; }
+.cp-phone-module .cp-phone-scroll { background:#fff !important; }
 .cp-phone-module .cp-phone-scroll > .cp-app-searchbar { margin:0 18px 12px !important; }
 .cp-phone-module .cp-phone-list,
 .cp-phone-module .cp-phone-detail-list { display:flex !important; flex-direction:column !important; gap:0 !important; padding:0 !important; margin:0 !important; border:0 !important; border-radius:0 !important; background:#fff !important; overflow:visible !important; }
@@ -20493,11 +20490,6 @@
 .cp-steam-module .cp-steam-appbar {
   height: calc(var(--cp-appbar-safe-top, 48px) + var(--cp-appbar-row-height, 50px)) !important;
   padding-block: calc(var(--cp-appbar-safe-top, 48px) + 5px) 6px !important;
-}
-.cp-phone-module .cp-phone-scroll {
-  gap: 0 !important;
-  padding: 17px 0 12px !important;
-  overscroll-behavior-y: none;
 }
 .cp-messages-module .cp-messages-body {
   padding-top: var(--phone-compact-appbar-content-gap) !important;

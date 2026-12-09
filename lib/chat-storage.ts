@@ -1627,8 +1627,18 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         const recipients = paymentSession.isGroup ? paymentSession.participantIds || [] : [paymentSession.contactId];
         rememberReceivedSticker(recipients, newMsg.mediaData?.label || newMsg.content, newMsg.mediaData?.stickerUrl);
     }
-    const memoryPrevious=[..._messagesCache].reverse().find(m=>m.sessionId===newMsg.sessionId&&["user","assistant"].includes(m.role)&&!["failed","sending","rejected"].includes(m.status||"")&&!m.isRetracted);
-    const memoryUser=[..._messagesCache].reverse().find(m=>m.sessionId===newMsg.sessionId&&m.role==="user"&&!m.isRetracted);
+    let memoryPrevious: ChatMessage | undefined;
+    let memoryUser: ChatMessage | undefined;
+    for (let i = _messagesCache.length - 1; i >= 0; i--) {
+        const candidate = _messagesCache[i];
+        if (candidate.sessionId !== newMsg.sessionId || candidate.isRetracted) continue;
+        if (!memoryUser && candidate.role === "user") memoryUser = candidate;
+        if (!memoryPrevious && (candidate.role === "user" || candidate.role === "assistant")
+            && candidate.status !== "failed" && candidate.status !== "sending" && candidate.status !== "rejected") {
+            memoryPrevious = candidate;
+        }
+        if (memoryPrevious && memoryUser) break;
+    }
     _messagesCache.push(newMsg);
     dbPutMessage(newMsg,()=>commitChatMemory(newMsg,_sessionsCache.find(s=>s.id===newMsg.sessionId),memoryPrevious,memoryUser?.id));
     // Automatic call archiving saves a separate text-only snapshot, not a chat or memory event.

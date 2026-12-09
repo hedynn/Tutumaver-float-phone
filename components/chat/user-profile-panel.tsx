@@ -1137,11 +1137,9 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                         </div>
                         )}
 
-                        {/* Clear button */}
-                        <div className="menu-group mt-4">
-                            <button className="menu-item" onClick={handleClear}>
-                                <div className="menu-icon"><Trash2 size={18} color="var(--c-icon)" /></div>
-                                <div className="menu-label-group"><span className="menu-label menu-label-danger">清空记录</span></div>
+                        <div className="mt-4">
+                            <button type="button" className="ui-btn ui-btn-danger w-full" onClick={handleClear}>
+                                <Trash2 size={16} aria-hidden="true" /> 清空记录
                             </button>
                         </div>
                     </>
