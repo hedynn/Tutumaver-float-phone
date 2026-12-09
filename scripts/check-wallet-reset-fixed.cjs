@@ -104,9 +104,29 @@ const life=load('lib/wallet-life-generation.ts',{'./wallet-storage':storage,'./w
  check('cooldown makes no extra direct call after valid entries were applied',calls.length===0);
  storage.saveWalletState({...recovered,lastLivingRefreshAt:poisonedAt},'empty-recovery');
  const resume=life.prepareCheckPhoneWalletBatch('empty-recovery');
- check('next eligible request uses the latest posted entry timestamp',resume.prompt.includes('时间范围：('+pastEntry));
+ const accountsIn=prompt=>JSON.parse(prompt.split('账户清单（按 id 匹配；')[1].split('）：')[1].split('。')[0]);
+ const latestAccounts=accountsIn(resume.prompt);
+ check('only the account that posted an entry advances its own request window',latestAccounts.find(a=>a.id===oldEmpty.defaultCardId).after===pastEntry&&Date.parse(latestAccounts.find(a=>a.id==='wallet_role_savings').after)<Date.parse(pastEntry));
  resume.apply(JSON.stringify({entries:[{direction:'expense',accountId:oldEmpty.defaultCardId,currency:'KRW',amount:20,title:'旧账重复',createdAt:pastEntry}]}));
  check('replayed row does not move the refresh date or debit again',storage.loadWalletState('empty-recovery').currencyBalances.KRW===9980&&storage.loadWalletState('empty-recovery').lastLivingRefreshAt===poisonedAt);
+ const markedAt=new Date(Date.now()-20*60000).toISOString();
+ const recoveredWithLateDaily={...recovered,transactions:[{...recovered.transactions[0],createdAt:markedAt}],lastLivingRefreshAt:undefined};
+ storage.saveWalletState(recoveredWithLateDaily,'empty-recovery');
+ const crossAccount=life.prepareCheckPhoneWalletBatch('empty-recovery');
+ const earlyInvestment=new Date(Date.now()-3*86400000).toISOString();
+ const earlySavings=new Date(Date.now()-4*86400000).toISOString();
+ check('prompt shows distinct account activity and prioritizes savings and investment',crossAccount.prompt.includes('储蓄和投资有合适记录时，各优先写一条')&&crossAccount.prompt.includes('分红、派息')&&crossAccount.prompt.includes('存款利息'));
+ crossAccount.apply(JSON.stringify({entries:[
+  {direction:'expense',accountId:oldEmpty.defaultCardId,currency:'KRW',amount:20,title:'日常重复旧账',createdAt:earlyInvestment},
+  {direction:'income',accountId:'wallet_role_investment',currency:'KRW',amount:15,title:'投资派息',createdAt:earlyInvestment},
+  {direction:'income',accountId:'wallet_role_savings',currency:'KRW',amount:10,title:'储蓄利息',createdAt:earlySavings},
+ ]}));
+ const withSeparateEntries=storage.loadWalletState('empty-recovery');
+ check('single batch response posts older eligible entries to both separate accounts without replaying daily history',withSeparateEntries.transactions.length===3&&withSeparateEntries.currencyBalances.KRW===10005&&withSeparateEntries.transactions.some(tx=>tx.cardId==='wallet_role_investment'&&tx.title==='投资派息')&&withSeparateEntries.transactions.some(tx=>tx.cardId==='wallet_role_savings'&&tx.title==='储蓄利息'));
+ storage.saveWalletState({...withSeparateEntries,lastLivingRefreshAt:undefined},'empty-recovery');
+ calls=[];await life.refreshWalletLiving('empty-recovery');
+ const directAccounts=accountsIn(calls[0].prompt);
+ check('direct refresh makes one call and inherits distinct account windows',calls.length===1&&directAccounts.find(a=>a.id==='wallet_role_investment').after===earlyInvestment&&directAccounts.find(a=>a.id==='wallet_role_savings').after===earlySavings&&directAccounts.find(a=>a.id===oldEmpty.defaultCardId).after===markedAt);
  const serialized=JSON.stringify(storage.loadWalletState('a'));check('backup/restore round trip retains rules and processed month',JSON.stringify(storage.saveWalletState(JSON.parse(serialized),'a'))===serialized||storage.loadWalletState('a').fixedRules.length===1);
  if(fs.readFileSync(path.join(root,'lib/wallet-life-generation.ts'),'utf8').includes('import {withdrawYtbIncome}')){
   const now=Date.now(),cutoff=now-10000;let account=storage.loadWalletState('a');storage.saveWalletState({...account,financeEpoch:'test-youtube',resetAt:new Date(cutoff).toISOString()},'a',undefined,true);
