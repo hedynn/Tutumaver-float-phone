@@ -83,6 +83,22 @@
 @media(prefers-reduced-motion:reduce){.offline-music-fixed *{transition:none!important}}
 
 /* 076: settings-only model list sizing; a single, vertically centered composer surface. */
+.api-settings-panel .model-combobox-field > input {
+  border: 0;
+  background-color: transparent !important;
+}
+.api-settings-panel .model-combobox-options:not(:has(> [role="option"])) {
+  background: transparent;
+  box-shadow: none;
+}
+.api-settings-panel .model-combobox-options > p {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--settings-muted, var(--c-text-secondary, #86868b));
+  font-size: calc(10.8px * var(--app-text-scale, 1));
+  font-weight: 500;
+  line-height: 1.4;
+}
 .api-settings-panel .model-combobox-options>button{font-size:calc(12px * var(--app-text-scale,1));line-height:1.45;padding:8px 10px;min-height:36px;font-weight:400}
 .chat-room-wrapper[data-offline-notes=true] .offline-composer{align-items:center}
 .chat-room-wrapper[data-offline-notes=true] .offline-composer>textarea.chat-input-textarea{height:38px;min-height:38px;padding:8px 2px;line-height:22px;border:0!important;background:transparent!important;background-color:transparent!important;border-radius:0;box-shadow:none!important;outline:none;resize:none;appearance:none;-webkit-appearance:none}
