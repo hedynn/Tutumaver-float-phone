@@ -1281,7 +1281,7 @@ async function buildCheckPhoneAppMessages(
   const sharedSnapshotSummary = batchAppIds.length > 1 ? snapshotSummary : "";
   const appTags = [
     "checkphone",
-    ...batchAppIds.map((targetId) => getCheckPhonePromptTags(targetId)[1]),
+    ...batchAppIds.filter((id) => id !== "assets" || !options?.batchInstructions?.assets).map((id) => getCheckPhonePromptTags(id)[1]),
   ];
   const messages = assemblePromptPayload({
     

@@ -9,7 +9,7 @@ import {settleWalletFixedRules} from "@/lib/wallet-life-generation";
 import { WalletRoleSetup } from "./wallet-role-setup";
 import { withdrawYtbIncome } from "@/lib/ytb-runtime";
 import { refreshWalletLiving, suggestWalletBase } from "@/lib/wallet-life-generation";
-import { WALLET_CURRENCIES, WALLET_UPDATED_EVENT, formatCurrencyAmount, getWalletAssetEstimate, getWalletCurrencyBalance, getWalletVisibleCurrencies, convertWalletCurrency, exchangeWalletAmount, loadWalletState, recordWalletManual, repayWalletCredit, saveWalletState, setWalletCurrencyBalance } from "@/lib/wallet-storage";
+import { WALLET_CURRENCIES, WALLET_UPDATED_EVENT, formatCurrencyAmount, getWalletAssetEstimate, getWalletAccountBalance, getWalletCurrencyBalance, getWalletVisibleCurrencies, convertWalletCurrency, exchangeWalletAmount, loadWalletState, recordWalletManual, repayWalletCredit, saveWalletState, setWalletCurrencyBalance } from "@/lib/wallet-storage";
 import { walletBankCardNames, walletBankForCurrencyChange } from "@/lib/wallet-bank-labels";
 import { WalletBankCard } from "./wallet-bank-card";
 import cardStyles from "./wallet-bank-card.module.css";
@@ -32,7 +32,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
   const pendingFilterScrollTop = useRef<number | null>(null);
   const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
   const [showAll, setShowAll] = useState(false);
-  const [activeCard, setActiveCard] = useState<"debit" | "credit">("debit");
+  const [activeCard, setActiveCard] = useState("debit");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [characters, setCharacters] = useState(() => loadCharacters());
@@ -55,22 +55,27 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
   const [busy, setBusy] = useState(false);
   const [suggestion, setSuggestion] = useState<{currency: WalletCurrency; amount: number; explanation: string} | null>(null);
   const [error, setError] = useState("");
+  const cardCount = wallet.cards.length + Number(Boolean(wallet.creditEnabled));
   useEffect(() => {
     const strip = cardStripRef.current;
-    if (!strip || !wallet.creditEnabled) return;
+    if (!strip || cardCount < 2) return;
 
     let frame: number | undefined;
     const onScroll = () => {
       if (frame !== undefined) return;
       frame = requestAnimationFrame(() => {
         frame = undefined;
-        const [debit, credit] = Array.from(strip.children) as HTMLElement[];
-        if (!debit || !credit) return;
-
-        const midpoint = (debit.offsetLeft + debit.offsetWidth / 2 +
-          credit.offsetLeft + credit.offsetWidth / 2) / 2;
-        const next = strip.scrollLeft + strip.clientWidth / 2 >= midpoint ? "credit" : "debit";
-        setActiveCard(current => current === next ? current : next);
+        const center = strip.scrollLeft + strip.clientWidth / 2;
+        let nearest: HTMLElement | undefined;
+        let distance = Infinity;
+        for (const card of Array.from(strip.children) as HTMLElement[]) {
+          const gap = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
+          if (gap < distance) {
+            nearest = card;
+            distance = gap;
+          }
+        }
+        if (nearest?.dataset.accountId) setActiveCard(nearest.dataset.accountId);
       });
     };
 
@@ -79,7 +84,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
       strip.removeEventListener("scroll", onScroll);
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [wallet.creditEnabled]);
+  }, [cardCount]);
 
   function changeBillFilter(next: "all" | "income" | "expense") {
     const scroller = mainScrollRef.current;
@@ -114,8 +119,21 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
     window.addEventListener(CHARACTERS_UPDATED_EVENT, sync);
     return () => window.removeEventListener(CHARACTERS_UPDATED_EVENT, sync);
   }, []);
-  const visible = getWalletVisibleCurrencies(wallet);
-  const all = useMemo(() => wallet.transactions.filter(tx => tx.kind !== "currency_exchange" ? filter === "all" || (filter === "income" ? (tx.credit ? tx.amount < 0 : tx.amount >= 0) : (tx.credit ? tx.amount > 0 : tx.amount < 0)) : filter === "all"), [wallet.transactions, filter]);
+  const isCredit = activeCard === "credit" && wallet.creditEnabled;
+  const card = wallet.cards.find(item => item.id === activeCard) ?? wallet.cards[0];
+  const roleCardIds = useMemo(() => new Set(wallet.cards.map(item => item.id)), [wallet.cards]);
+  const visible = card?.id !== wallet.defaultCardId && card?.currency && !isCredit ? [card.currency] : getWalletVisibleCurrencies(wallet);
+  const all = useMemo(() => wallet.transactions.filter(tx => {
+    if (ownerId) {
+      const accountId = tx.credit || tx.cardId === "wallet_credit_card" ? "credit" : roleCardIds.has(tx.cardId) ? tx.cardId : wallet.defaultCardId;
+      if (accountId !== (isCredit ? "credit" : card?.id)) return false;
+    }
+    if (filter === "all") return true;
+    if (tx.kind === "currency_exchange") return false;
+    const income = tx.credit ? tx.amount < 0 : tx.amount >= 0;
+    return filter === "income" ? income : !income;
+  }), [wallet.transactions, wallet.defaultCardId, ownerId, card?.id, isCredit, roleCardIds, filter]);
+  useEffect(() => setShowAll(false), [activeCard]);
   const recent = all.slice(0, showAll ? undefined : 10);
   function update(partial: Partial<WalletState>) { setWallet(saveWalletState({ ...wallet, ...partial }, ownerId)); }
   async function suggestBase() { setBusy(true); setError(""); try { setSuggestion(await suggestWalletBase(ownerId)); } catch (cause) { setError(cause instanceof Error ? cause.message : "建议失败"); } finally { setBusy(false); } }
@@ -158,9 +176,6 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
     if (!result.ok) { setError(result.error || "还款失败"); return; }
     setWallet(result.state); setEntryAmount(""); setEntryOpen(false); setError("");
   }
-  const isCredit = activeCard === "credit" && wallet.creditEnabled;
-  const card = wallet.cards[0];
-  const bank = walletBankCardNames(card?.bankLabel, wallet.primaryCurrency);
   return <div className="wallet-page-root" style={{ background: "var(--wallet-page, #fbfaf9)", color: "var(--wallet-text, #151515)", height: "100%", minHeight: 0, position: "relative", display: "flex", flexDirection: "column", fontFamily: "var(--app-font-family, system-ui)", fontSize: scaled(12) }}>
     <style>{`.wallet-page-root .ui-input { font-size: calc(12px * var(--app-text-scale, 1)); padding: 8px 11px; border-radius: 12px; } .wallet-page-root button { font-family: inherit; }`}</style>
     <header className="wallet-page-header">
@@ -173,25 +188,30 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
     <main ref={mainScrollRef} style={{ overflowY: "auto", overflowAnchor: "none", overscrollBehaviorY: "contain", minHeight: 0, flex: 1, padding: "var(--phone-compact-appbar-content-gap) 22px calc(env(safe-area-inset-bottom, 0px) + 34px)" }}>
       <div style={{ marginBottom: 28 }}><span style={{ display: "block", color: "var(--wallet-muted, #999)", letterSpacing: 3, fontSize: scaled(10), fontWeight: 700 }}>PAY · WALLET</span><h1 style={{ fontSize: scaled(22), margin: "8px 0 5px" }}>{ownerName || "我的"}资产</h1><div style={{ color: "var(--wallet-secondary, #777)", fontSize: scaled(11) }}>总资产 · {wallet.displayCurrency} · 参考汇率</div><strong style={{ display: "block", fontSize: scaled(34), letterSpacing: -1, lineHeight: 1.25, marginTop: 4 }}>{formatCurrencyAmount(getWalletAssetEstimate(wallet), wallet.displayCurrency)}</strong></div>
       <section><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 13 }}><h2 style={{ fontSize: scaled(18), margin: 0 }}>我的卡片</h2>{!wallet.creditEnabled && !readOnly && <button onClick={() => { update({ creditEnabled: true, creditMaskedNumber: wallet.creditMaskedNumber || newCreditNumber() }); setActiveCard("credit"); requestAnimationFrame(() => cardStripRef.current?.scrollTo({ left: cardStripRef.current.scrollWidth, behavior: "smooth" })); }} type="button" aria-label="开通信用卡" style={{ ...circle, height: 32, width: 32 }}><Plus size={18}/></button>}</div>
-        <div ref={cardStripRef} className={cardStyles.strip} data-carousel={wallet.creditEnabled} data-active-card={activeCard} aria-label="银行卡">
-          {(wallet.creditEnabled ? (["debit", "credit"] as const) : (["debit"] as const)).map(kind => (
-            <WalletBankCard
-              key={kind}
-              kind={kind}
-              bank={bank.title}
-              localBank={bank.subtitle}
-              holder={cardholderName ?? ownerName}
-              account={kind === "debit" ? card?.title : undefined}
-              number={(kind === "credit" ? wallet.creditMaskedNumber : card?.maskedNumber) ?? ""}
-              currency={wallet.primaryCurrency}
-            />
-          ))}
+        <div ref={cardStripRef} className={cardStyles.strip} data-carousel={cardCount > 1} aria-label="银行卡">
+          {wallet.cards.map(item => {
+            const id = item.id === wallet.defaultCardId ? "debit" : item.id;
+            const currency = item.currency ?? wallet.primaryCurrency;
+            const bank = walletBankCardNames(item.bankLabel, currency);
+            return <WalletBankCard
+              key={item.id} id={id} active={activeCard === id} kind="debit" accountKind={item.accountKind}
+              bank={bank.title} localBank={bank.subtitle} holder={cardholderName ?? ownerName}
+              account={item.title} number={item.maskedNumber} currency={currency}
+            />;
+          })}
+          {wallet.creditEnabled && (() => {
+            const bank = walletBankCardNames(wallet.cards[0]?.bankLabel, wallet.primaryCurrency);
+            return <WalletBankCard
+              id="credit" active={activeCard === "credit"} kind="credit" bank={bank.title} localBank={bank.subtitle}
+              holder={cardholderName ?? ownerName} number={wallet.creditMaskedNumber ?? ""} currency={wallet.primaryCurrency}
+            />;
+          })()}
         </div>
-        {wallet.creditEnabled && <div style={{ textAlign: "center", marginTop: 9, color: "var(--wallet-muted, #999)", fontSize: scaled(11) }}>● {isCredit ? "信用卡" : "储蓄卡"} · 左右滑动切卡</div>}
+        {cardCount > 1 && <div style={{ textAlign: "center", marginTop: 9, color: "var(--wallet-muted, #999)", fontSize: scaled(11) }}>● {isCredit ? "信用卡" : card?.title} · 左右滑动切卡</div>}
       </section>
       <section style={{ marginTop: 30 }}><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><h2 style={{ margin: 0, fontSize: scaled(18) }}>{isCredit ? "各币种欠款" : "币种余额"}</h2>{isCredit && !readOnly && <div style={{ display: "flex", gap: 6 }}><button type="button" onClick={() => { setCreditAction("spend"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setError(""); }} style={{ ...button, padding: "8px 10px", fontSize: scaled(11), background: "#eee", color: "var(--wallet-text, #222)" }}>记支出</button><button type="button" onClick={() => { setCreditAction("repay"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setError(""); }} style={{ ...button, padding: "8px 14px", fontSize: scaled(11) }}>还款</button></div>}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10, marginTop: 14 }}>
-          {visible.map(currency => <button type="button" key={currency} onClick={() => { if (!isCredit) { setCurrencyAction(currency); setError(""); } }} style={{ background: "var(--wallet-surface, #fff)", border: "1px solid var(--wallet-border, #eee)", borderRadius: 16, padding: 15, textAlign: "left", minWidth: 0, color: "var(--wallet-action, #111)" }}><span style={{ color: "var(--wallet-secondary, #888)", fontSize: scaled(10.5) }}>{names[currency]} · {currency}</span><strong style={{ display: "block", fontSize: scaled(14), marginTop: 6, overflow: "hidden", textOverflow: "ellipsis" }}>{formatCurrencyAmount(isCredit ? wallet.creditDebts?.[currency] || 0 : getWalletCurrencyBalance(wallet,currency),currency)}</strong></button>)}
+          {visible.map(currency => <button type="button" key={currency} onClick={() => { if (!isCredit && card?.id === wallet.defaultCardId) { setCurrencyAction(currency); setError(""); } }} style={{ background: "var(--wallet-surface, #fff)", border: "1px solid var(--wallet-border, #eee)", borderRadius: 16, padding: 15, textAlign: "left", minWidth: 0, color: "var(--wallet-action, #111)" }}><span style={{ color: "var(--wallet-secondary, #888)", fontSize: scaled(10.5) }}>{names[currency]} · {currency}</span><strong style={{ display: "block", fontSize: scaled(14), marginTop: 6, overflow: "hidden", textOverflow: "ellipsis" }}>{formatCurrencyAmount(isCredit ? wallet.creditDebts?.[currency] || 0 : ownerId ? getWalletAccountBalance(wallet, card?.id ?? wallet.defaultCardId, currency) : getWalletCurrencyBalance(wallet,currency),currency)}</strong></button>)}
         </div>
         {!readOnly && !isCredit && <div style={{ display: "flex", gap: 10, marginTop: 14 }}>{(["in","out"] as const).map(value => <button key={value} type="button" onClick={() => { setDirection(value); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setError(""); }} style={{ ...button, flex: 1, background: "var(--wallet-surface, white)", color: "var(--wallet-action, #111)", border: "1px solid var(--wallet-border, #eee)" }}>银行卡{value === "in" ? "入账" : "支出"}</button>)}</div>}
       </section>

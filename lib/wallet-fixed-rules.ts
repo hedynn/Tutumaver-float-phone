@@ -13,6 +13,11 @@ export function normalizeWalletFixedRules(value:unknown,currencies:readonly stri
   ids.add(r.id);return[{id:r.id.slice(0,100),title:r.title.trim().slice(0,100),kind:r.kind,currency:r.currency,amount,day:r.day,startMonth:r.startMonth,endMonth:r.endMonth||undefined,enabled:r.enabled!==false,...(r.kind==='debt'?{debtTarget:r.debtTarget==='loan'?'loan':'credit',principal:r.principal,principalPerPayment:r.principalPerPayment}:{})}];
  }).slice(0,100);
 }
+/** Secondary card balances are allocations within the wallet's currency total. */
+export function walletAllocatedBalance(state: WalletState, currency: WalletCurrency): number {
+  return state.cards.reduce((sum, card) => card.id !== state.defaultCardId && card.currency === currency ? sum + card.balance : sum, 0);
+}
+
 /** Pure, synchronous settlement: no timer, API, storage or model calls. */
 export function settleFixedWalletDraft(input:WalletState,now=Date.now(),round:(n:number,c:WalletCurrency)=>number=(n,c)=>Math.round(n*(c==='JPY'||c==='KRW'?1:100))/(c==='JPY'||c==='KRW'?1:100)):WalletState{
  const s:WalletState={...input,currencyBalances:{...input.currencyBalances},creditDebts:{...input.creditDebts},fixedDebtBalances:{...input.fixedDebtBalances},fixedSettlements:{...input.fixedSettlements},transactions:[...input.transactions]};
@@ -37,11 +42,11 @@ export function settleFixedWalletDraft(input:WalletState,now=Date.now(),round:(n
     if(debt<=0){s.fixedSettlements![key]={status:'no_debt',amount:0,at:due.toISOString()};continue;}
     if(rule.debtTarget==='loan'){principal=Math.min(debt,rule.principalPerPayment||amount);amount=round(principal+rule.amount-(rule.principalPerPayment||rule.amount),rule.currency);}else amount=Math.min(amount,debt);
    }
-   if(rule.kind!=='income'&&balance(rule.currency)<amount){s.fixedSettlements![key]={status:'pending',amount,at:due.toISOString()};continue;}
+   if(rule.kind!=='income'&&round(balance(rule.currency)-walletAllocatedBalance(s,rule.currency),rule.currency)<amount){s.fixedSettlements![key]={status:'pending',amount,at:due.toISOString()};continue;}
    const id=`fixed:${s.financeEpoch||'initial'}:${key}`;
    if(s.transactions.some(t=>t.id===id)){s.fixedSettlements![key]={status:'paid',amount,at:due.toISOString()};continue;}
    setBalance(rule.currency,balance(rule.currency)+(rule.kind==='income'?amount:-amount));
-   const tx:WalletTransaction={id,cardId:s.defaultCardId,accountType:'balance',title:rule.title,amount:rule.kind==='income'?amount:-amount,currency:rule.currency,kind:rule.kind==='income'?'transfer_in':'payment',source:'generated',category:rule.kind==='income'?'固定收入':rule.kind==='debt'?'固定还款':'固定支出',detail:`${ym} 固定收支 · 程序补记`,createdAt:due.toISOString(),balanceAfter:balance(rule.currency),relatedOrderId:id};s.transactions.unshift(tx);
+   const tx:WalletTransaction={id,cardId:s.defaultCardId,accountType:'balance',title:rule.title,amount:rule.kind==='income'?amount:-amount,currency:rule.currency,kind:rule.kind==='income'?'transfer_in':'payment',source:'generated',category:rule.kind==='income'?'固定收入':rule.kind==='debt'?'固定还款':'固定支出',detail:`${ym} 固定收支 · 程序补记`,createdAt:due.toISOString(),balanceAfter:round(balance(rule.currency)-walletAllocatedBalance(s,rule.currency),rule.currency),relatedOrderId:id};s.transactions.unshift(tx);
    if(rule.kind==='debt'){
     if(rule.debtTarget==='loan')s.fixedDebtBalances![rule.id]=round((s.fixedDebtBalances![rule.id]??rule.principal??0)-principal,rule.currency);
     else {const remaining=round((s.creditDebts![rule.currency]||0)-amount,rule.currency);s.creditDebts![rule.currency]=remaining;s.transactions.unshift({...tx,id:id+':debt',cardId:'wallet_credit_card',credit:true,kind:'transfer_out',amount:-amount,balanceAfter:remaining});}

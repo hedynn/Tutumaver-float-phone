@@ -8,6 +8,8 @@ export type WalletCard = {
   maskedNumber: string;
   cardStyle: WalletCardStyle;
   balance: number;
+  currency?: WalletCurrency;
+  accountKind?: "cash" | "savings" | "investment";
   note: string;
   accentLabel: string;
   isDefault?: boolean;

@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ts=require('typescript'),React=require('react');const {JSDOM}=require(process.env.JSDOM_PATH||'jsdom');const root=path.resolve(__dirname,'..'),dom=new JSDOM('<div id="root"></div>',{url:'http://localhost'});global.window=dom.window;global.document=dom.window.document;global.navigator=dom.window.navigator;global.IS_REACT_ACT_ENVIRONMENT=true;const {createRoot}=require('react-dom/client');
 function load(file,mocks){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(id=>id in mocks?mocks[id]:['react','react/jsx-runtime','lucide-react'].includes(id)?require(id):(()=>{throw Error(file+' missing '+id)})(),m,m.exports);return m.exports;}
 const css=new Proxy({},{get:(_,k)=>k==='__esModule'?false:k==='default'?css:k});const rules=load('lib/wallet-fixed-rules.ts',{}),fixed=[];const wallet={balance:1000,cards:[{id:'card',maskedNumber:'0000',bankLabel:'银行',cardStyle:'graphite'}],transactions:[],defaultCardId:'card',currencyBalances:{},primaryCurrency:'CNY',displayCurrency:'CNY',fixedRules:[],updatedAt:'2026-11-27',creditDebts:{}};
-let targetId='',resetCalls=[];const storage={WALLET_CURRENCIES:['CNY','KRW'],WALLET_UPDATED_EVENT:'wallet-change',loadWalletState:()=>wallet,saveWalletState:x=>x,formatCurrencyAmount:(n,c)=>`${n} ${c}`,getWalletCurrencyBalance:w=>w.balance,getWalletVisibleCurrencies:()=>['CNY'],getWalletAssetEstimate:w=>w.balance};
+let targetId='',resetCalls=[];const storage={WALLET_CURRENCIES:['CNY','KRW'],WALLET_UPDATED_EVENT:'wallet-change',loadWalletState:()=>wallet,saveWalletState:x=>x,formatCurrencyAmount:(n,c)=>`${n} ${c}`,getWalletCurrencyBalance:w=>w.balance,getWalletAccountBalance:(w,id)=>id===w.defaultCardId?w.balance:w.cards.find(card=>card.id===id).balance,getWalletVisibleCurrencies:()=>['CNY'],getWalletAssetEstimate:w=>w.balance};
 const life={settleWalletFixedRules:()=>wallet,refreshWalletLiving:async()=>({count:0,skipped:0}),suggestWalletBase:async()=>({amount:100,currency:'CNY'}),captureWalletTarget:ownerId=>ownerId?{ownerId}:{userIdentityId:'user-one'},resetWalletAccount:async t=>{resetCalls.push(t);return wallet;}};
 const editor=load('components/chat/wallet-fixed-rule-editor.tsx',{'@/lib/wallet-fixed-rules':rules,'@/lib/wallet-storage':storage,'./wallet-tools.module.css':css});
 const reset=load('components/chat/wallet-reset-control.tsx',{'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-tools.module.css':css});
@@ -24,5 +24,21 @@ const app=createRoot(document.getElementById('root'));const button=text=>[...doc
  for(const attrs of ['', 'class="ui-checkbox-accent"','class="settings-check"']){const node=document.createElement('div');node.innerHTML=`<input type="checkbox" ${attrs}>`;document.body.append(node);assert(node.firstChild.matches(selector));node.remove();}
  for(const attrs of ['role="switch"','class="switch-input"','class="sr-only"','class="peer"','class="opacity-0"','class="settingToggleInput"','hidden']){const node=document.createElement('div');node.innerHTML=`<input type="checkbox" ${attrs}>`;document.body.append(node);assert(!node.firstChild.matches(selector),attrs);node.remove();}
  assert(marker.includes('border-radius:50%')&&marker.includes('background:#1e1e1e'));assert(checkboxRules.length>=2);assert(checkboxRules.every(rule=>!rule.nodes.some(n=>n.type==='decl'&&n.prop==='font-size')),'Checkbox sizing does not alter label fonts');
+ const storedCards=wallet.cards,storedTransactions=wallet.transactions;
+ wallet.cards=[{...storedCards[0],title:'日常账户',accountKind:'cash'},{...storedCards[0],id:'savings',title:'储备账户',accountKind:'savings',currency:'CNY',balance:250}];
+ wallet.transactions=[{id:'debit-row',cardId:'card',title:'日常消费',amount:-50,currency:'CNY',createdAt:'2026-12-09'},{id:'savings-row',cardId:'savings',title:'储备流水',amount:100,currency:'CNY',createdAt:'2026-12-09'}];
+ global.requestAnimationFrame=callback=>{queueMicrotask(callback);return 1;};
+ global.cancelAnimationFrame=()=>{};
+ React.act(()=>app.render(React.createElement(panel.WalletPanel,{key:'char',ownerId:'a',readOnly:true,onBack(){}})));
+ const strip=document.querySelector('[aria-label="银行卡"]');
+ const [debit,savings]=strip.children;
+ assert.equal(strip.children.length,2);
+ assert(document.body.textContent.includes('日常消费'));
+ assert(!document.body.textContent.includes('储备流水'));
+ Object.defineProperty(strip,'clientWidth',{value:300});Object.defineProperty(strip,'scrollLeft',{value:300,writable:true});
+ [debit,savings].forEach((card,index)=>{Object.defineProperty(card,'offsetLeft',{value:300*index});Object.defineProperty(card,'offsetWidth',{value:300});});
+ await React.act(async()=>{strip.dispatchEvent(new window.Event('scroll'));await Promise.resolve();});
+ assert(savings.dataset.active==='true'&&document.body.textContent.includes('储备流水')&&!document.body.textContent.includes('日常消费'));
+ wallet.cards=storedCards;wallet.transactions=storedTransactions;
  React.act(()=>app.unmount());dom.window.close();console.log('PASS wallet UI: rule/reset positions, selected user/char target, confirmation, empty-rule validation/cancel; round black native checkbox coverage and switch/hidden exclusions.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

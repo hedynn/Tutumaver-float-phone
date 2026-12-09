@@ -1,5 +1,5 @@
 import { DEFAULT_WALLET_BANKS, localWalletBankName } from "./wallet-bank-labels";
-import {normalizeWalletFixedRules} from "./wallet-fixed-rules";
+import {normalizeWalletFixedRules, walletAllocatedBalance} from "./wallet-fixed-rules";
 import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration } from "./kv-db";
 import { loadBindingConfig, loadUserIdentities, resolveUserIdentity } from "./settings-storage";
 import type { WalletAccountType, WalletCard, WalletCurrency, WalletPaymentInput, WalletPaymentResult, WalletState, WalletTransaction } from "./wallet-types";
@@ -208,9 +208,11 @@ function normalizeCard(value: unknown): WalletCard | null {
     id,
     title: normalizedTitle,
     bankLabel: cleanText(record.bankLabel, 80) || "CHAT WALLET",
-    maskedNumber: cleanText(record.maskedNumber, 40) || "**** **** **** 0000",
+    maskedNumber: cleanText(record.maskedNumber, 40) || (record.currency ? "" : "**** **** **** 0000"),
     cardStyle,
     balance: normalizeMoney(record.balance),
+    currency: typeof record.currency === "string" ? walletCurrency(record.currency) : undefined,
+    accountKind: record.accountKind === "cash" || record.accountKind === "savings" || record.accountKind === "investment" ? record.accountKind : undefined,
     note: cleanText(record.note, 240),
     accentLabel: cleanText(record.accentLabel, 24) || "储蓄",
     isDefault: record.isDefault === true,
@@ -256,13 +258,25 @@ function normalizeTransaction(value: unknown): WalletTransaction | null {
   };
 }
 
-function normalizeWalletState(state: WalletState): WalletState {
+function normalizeWalletState(state: WalletState, preserveAccounts: boolean): WalletState {
   syncCustomWalletCurrencies();
   const now = new Date().toISOString();
-  const cards = state.cards.length > 0 ? state.cards : [createDefaultWalletCard(now)];
+  const normalized = state.cards.map(normalizeCard).filter((card): card is WalletCard => Boolean(card));
+  const cards = normalized.length ? normalized : [createDefaultWalletCard(now)];
   const debitCard = cards.find(card => card.id === state.defaultCardId) || cards[0];
   const defaultCardId = debitCard.id;
-  const cnyTotal = normalizeMoney(state.balance) + cards.reduce((sum, card) => sum + normalizeMoney(card.balance), 0);
+  const cnyTotal = normalizeMoney(state.balance) + cards.reduce((sum, card) => sum + (preserveAccounts && card.currency ? 0 : normalizeMoney(card.balance)), 0);
+  const currencyBalances = Object.fromEntries(WALLET_CURRENCIES.filter(currency => currency !== "CNY").map(currency => [currency, roundWalletMoney(Math.max(0, Number(state.currencyBalances?.[currency]) || 0), currency)]));
+  const remaining = { ...currencyBalances, CNY: cnyTotal } as Record<string, number>;
+  const seen = new Set([defaultCardId]);
+  const secondaryCards = preserveAccounts ? cards.flatMap(card => {
+    if (seen.has(card.id)) return [];
+    seen.add(card.id);
+    const currency = card.currency ?? "CNY";
+    const balance = roundWalletMoney(Math.min(normalizeMoney(card.balance), remaining[currency] || 0), currency);
+    remaining[currency] = roundWalletMoney((remaining[currency] || 0) - balance, currency);
+    return [{ ...card, currency, balance, isDefault: false }];
+  }) : [];
   return {
     financeEpoch: typeof state.financeEpoch === "string" ? state.financeEpoch : undefined,
     resetAt: state.resetAt && Number.isFinite(Date.parse(state.resetAt)) ? state.resetAt : undefined,
@@ -272,11 +286,11 @@ function normalizeWalletState(state: WalletState): WalletState {
     processedReferences: state.processedReferences || {},
     blockedMessageIds: Array.isArray(state.blockedMessageIds) ? state.blockedMessageIds.filter(id=>typeof id==='string') : [],
     balance: cnyTotal,
-    cards: [{ ...debitCard, bankLabel: localWalletBankName(debitCard.bankLabel, walletCurrency(state.primaryCurrency)), isDefault: true, balance: 0, title: "储蓄卡" }],
+    cards: [{ ...debitCard, bankLabel: localWalletBankName(debitCard.bankLabel, walletCurrency(state.primaryCurrency)), isDefault: true, balance: 0, title: preserveAccounts ? debitCard.title : "储蓄卡" }, ...secondaryCards],
     transactions: state.transactions.map(normalizeTransaction).filter((tx): tx is WalletTransaction => !!tx).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
     defaultCardId,
     updatedAt: state.updatedAt || now,
-    currencyBalances: Object.fromEntries(WALLET_CURRENCIES.filter(currency => currency !== "CNY").map(currency => [currency, roundWalletMoney(Math.max(0, Number(state.currencyBalances?.[currency]) || 0), currency)])),
+    currencyBalances,
     primaryCurrency: walletCurrency(state.primaryCurrency),
     displayCurrency: walletCurrency(state.displayCurrency),
     autoConvertReceived: state.autoConvertReceived === true,
@@ -319,7 +333,7 @@ export function createDefaultWalletState(): WalletState {
   };
 }
 
-function migrateLegacyParsedState(parsed: Record<string, unknown>): WalletState {
+function migrateLegacyParsedState(parsed: Record<string, unknown>, preserveAccounts = false): WalletState {
   const now = new Date().toISOString();
   const rawCards = Array.isArray(parsed.cards)
     ? parsed.cards.map(normalizeCard).filter((card): card is WalletCard => Boolean(card))
@@ -357,7 +371,7 @@ function migrateLegacyParsedState(parsed: Record<string, unknown>): WalletState 
     creditDebts: parsed.creditDebts && typeof parsed.creditDebts === "object" ? parsed.creditDebts as WalletState["creditDebts"] : {},
     lastLivingRefreshAt: cleanText(parsed.lastLivingRefreshAt, 80) || undefined,
     roleAssetsInitialized: parsed.roleAssetsInitialized === true,
-  });
+  }, preserveAccounts);
 }
 
 export function loadWalletState(ownerId?: string, userIdentityId?: string): WalletState {
@@ -370,8 +384,8 @@ export function loadWalletState(ownerId?: string, userIdentityId?: string): Wall
       return saveWalletState(next, ownerId, userIdentityId);
     }
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const next = migrateLegacyParsedState(parsed);
-    if (!("balance" in parsed) || (parsed.cards as unknown[])?.length !== 1 || (parsed.cards as WalletCard[])?.[0]?.balance !== 0) saveWalletState(next, ownerId, userIdentityId);
+    const next = migrateLegacyParsedState(parsed, Boolean(ownerId));
+    if (!("balance" in parsed) || (Array.isArray(parsed.cards) && parsed.cards.some((card: WalletCard | null) => card && !card.currency && card.balance > 0))) saveWalletState(next, ownerId, userIdentityId);
     return next;
   } catch {
     const next = createDefaultWalletState();
@@ -383,7 +397,7 @@ export function loadWalletState(ownerId?: string, userIdentityId?: string): Wall
 export function saveWalletState(state: WalletState, ownerId?: string, userIdentityId?: string, replaceEpoch = false): WalletState {
   const raw=kvGet(walletKey(ownerId,userIdentityId));
   if(raw&&!replaceEpoch){let epoch:string|undefined;try{epoch=JSON.parse(raw).financeEpoch;}catch{}if(epoch&&epoch!==state.financeEpoch)throw new Error("钱包已重置，旧操作没有写入，请重新打开后重试。");}
-  const next = normalizeWalletState({ ...state, updatedAt: new Date().toISOString() });
+  const next = normalizeWalletState({ ...state, updatedAt: new Date().toISOString() }, Boolean(ownerId));
   kvSet(walletKey(ownerId, userIdentityId), JSON.stringify(next));
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT, { detail: { ownerId, userIdentityId: ownerId ? undefined : userIdentityId || getActiveUserWalletIdentityId(), state: next } }));
@@ -618,6 +632,14 @@ export function getWalletCurrencyBalance(state: WalletState, currency: WalletCur
   return currency === "CNY" ? normalizeMoney(state.balance) : state.currencyBalances?.[currency] ?? 0;
 }
 
+export function getWalletAccountBalance(state: WalletState, cardId: string, currency: WalletCurrency): number {
+  if (cardId === state.defaultCardId || cardId === WALLET_BALANCE_ACCOUNT_ID) {
+    return Math.max(0, roundWalletMoney(getWalletCurrencyBalance(state, currency) - walletAllocatedBalance(state, currency), currency));
+  }
+  const card = state.cards.find(item => item.id === cardId);
+  return card?.currency === currency ? card.balance : 0;
+}
+
 export function getWalletAssetEstimate(state: WalletState, currency: WalletCurrency = state.displayCurrency): number {
   return roundWalletMoney(WALLET_CURRENCIES.reduce((sum, item) => sum + (getWalletCurrencyBalance(state, item) - (state.creditDebts?.[item] || 0) - (state.fixedRules||[]).filter(r=>r.kind==="debt"&&r.debtTarget==="loan"&&r.currency===item).reduce((sum,r)=>sum+(state.fixedDebtBalances?.[r.id]??r.principal??0),0)) * WALLET_REFERENCE_RATES[item] / WALLET_REFERENCE_RATES[currency], 0), currency);
 }
@@ -655,22 +677,28 @@ export function recordWalletPayment(input: WalletLedgerInput): WalletPaymentResu
     const existing = state.transactions.find(tx => tx.relatedMessageId === input.relatedMessageId && tx.kind === "payment");
     if (existing) return { ok: true, state, transaction: existing };
   }
-  const originalAvailable = getWalletCurrencyBalance(state, input.currency);
-  const candidates = [state.primaryCurrency, ...WALLET_CURRENCIES.filter(currency => currency !== state.primaryCurrency && currency !== input.currency)];
-  const source = input.sourceCurrency ?? (originalAvailable >= originalAmount ? input.currency : candidates.find(currency => getWalletCurrencyBalance(state, currency) >= exchangeWalletAmount(originalAmount, input.currency, currency)) || state.primaryCurrency);
-  const charged = source === input.currency ? originalAmount : exchangeWalletAmount(originalAmount, input.currency, source);
-  if (charged <= 0) return { ok: false, state, error: "换算后金额过小，无法扣款。" };
-  const card = state.cards[0];
-  if (input.accountId && input.accountId !== WALLET_BALANCE_ACCOUNT_ID && input.accountId !== card.id && !(input.credit && input.accountId === "wallet_credit_card")) return { ok: false, state, error: "未找到付款银行卡。" };
-  const available = getWalletCurrencyBalance(state, source);
+  const explicitId = input.accountId === WALLET_BALANCE_ACCOUNT_ID ? state.defaultCardId : input.accountId;
+  const selected = explicitId ? state.cards.find(card => card.id === explicitId) : undefined;
+  if (explicitId && !selected && !(input.credit && explicitId === "wallet_credit_card")) {
+    return { ok: false, state, error: "未找到付款银行卡。" };
+  }
   if (input.credit && !state.creditEnabled) return { ok: false, state, error: "尚未开通信用卡。" };
   if (input.credit && state.creditEnabled) {
     const debt = roundWalletMoney((state.creditDebts?.[input.currency] || 0) + originalAmount, input.currency);
     const transaction: WalletTransaction = { id: generateWalletId("wallet_tx"), cardId: "wallet_credit_card", accountType: "card", title: input.title, amount: originalAmount, currency: input.currency, credit: true, source: input.source || "app", kind: "payment", category: input.category || "信用卡消费", createdAt: validWalletDate(input.createdAt), detail: input.detail || "", balanceAfter: debt, relatedOrderId: input.relatedOrderId, relatedMessageId: input.relatedMessageId };
     return { ok: true, ...{ state: saveWalletState({ ...state, creditDebts: { ...state.creditDebts, [input.currency]: debt }, transactions: [transaction, ...state.transactions] }, input.ownerId, input.userIdentityId), transaction } };
   }
-  if (available < charged) return { ok: false, state, error: `${source} 余额不足。` };
-  const balanceAfter = roundWalletMoney(available - charged, source);
+  const currencies = [...new Set([input.currency, state.primaryCurrency, ...WALLET_CURRENCIES])];
+  const eligible = selected ? [selected] : state.cards;
+  const candidates = (input.sourceCurrency ? [input.sourceCurrency] : currencies).flatMap(currency => {
+    const amount = currency === input.currency ? originalAmount : exchangeWalletAmount(originalAmount, input.currency, currency);
+    return eligible.map(card => ({ card, currency, amount }));
+  });
+  const choice = candidates.find(({ card, currency, amount }) => amount > 0 && getWalletAccountBalance(state, card.id, currency) >= amount);
+  if (!choice) return { ok: false, state, error: "没有单个账户具备足够的可用余额。" };
+  const { card, currency: source, amount: charged } = choice;
+  const balanceAfter = roundWalletMoney(getWalletAccountBalance(state, card.id, source) - charged, source);
+  const totalAfter = roundWalletMoney(getWalletCurrencyBalance(state, source) - charged, source);
   const transaction: WalletTransaction = {
     id: generateWalletId("wallet_tx"), cardId: card.id, accountType: "card",
     title: input.title, amount: -charged, currency: source, kind: "payment", category: input.category || "付款",
@@ -680,8 +708,9 @@ export function recordWalletPayment(input: WalletLedgerInput): WalletPaymentResu
   };
   const next = saveWalletState({
     ...state,
-    balance: source === "CNY" ? balanceAfter : state.balance,
-    currencyBalances: source !== "CNY" ? { ...state.currencyBalances, [source]: balanceAfter } : state.currencyBalances,
+    balance: source === "CNY" ? totalAfter : state.balance,
+    currencyBalances: source !== "CNY" ? { ...state.currencyBalances, [source]: totalAfter } : state.currencyBalances,
+    cards: state.cards.map(item => item.id === card.id && item.id !== state.defaultCardId ? { ...item, balance: balanceAfter } : item),
     transactions: [transaction, ...state.transactions],
   }, input.ownerId, input.userIdentityId);
   return { ok: true, state: next, transaction };
@@ -701,8 +730,11 @@ export function recordWalletCredit(input: WalletLedgerInput): WalletPaymentResul
   const target = input.sourceCurrency ?? (state.autoConvertReceived ? state.primaryCurrency : input.currency);
   const credited = target === input.currency ? originalAmount : exchangeWalletAmount(originalAmount, input.currency, target);
   if (credited <= 0) return { ok: false, state, error: "换算后金额过小，无法入账。" };
-  const card = state.cards[0];
-  const balanceAfter = roundWalletMoney(getWalletCurrencyBalance(state, target) + credited, target);
+  const card = input.accountId && input.accountId !== WALLET_BALANCE_ACCOUNT_ID
+    ? state.cards.find(item => item.id === input.accountId) : state.cards[0];
+  if (!card || (card.id !== state.defaultCardId && card.currency !== target)) return { ok: false, state, error: "未找到对应币种的入账账户。" };
+  const balanceAfter = roundWalletMoney(getWalletAccountBalance(state, card.id, target) + credited, target);
+  const totalAfter = roundWalletMoney(getWalletCurrencyBalance(state, target) + credited, target);
   const transaction: WalletTransaction = {
     id: generateWalletId("wallet_tx"), cardId: card.id, accountType: "card",
     title: input.title, amount: credited, currency: target, kind: input.kind || "transfer_in", category: input.category || "收入",
@@ -712,8 +744,9 @@ export function recordWalletCredit(input: WalletLedgerInput): WalletPaymentResul
   };
   const next = saveWalletState({
     ...state,
-    balance: target === "CNY" ? balanceAfter : state.balance,
-    currencyBalances: target !== "CNY" ? { ...state.currencyBalances, [target]: balanceAfter } : state.currencyBalances,
+    balance: target === "CNY" ? totalAfter : state.balance,
+    currencyBalances: target !== "CNY" ? { ...state.currencyBalances, [target]: totalAfter } : state.currencyBalances,
+    cards: state.cards.map(item => item.id === card.id && item.id !== state.defaultCardId ? { ...item, balance: balanceAfter } : item),
     transactions: [transaction, ...state.transactions],
   }, input.ownerId, input.userIdentityId);
   return { ok: true, state: next, transaction };
@@ -730,13 +763,13 @@ export function convertWalletCurrency(input:{from:WalletCurrency;to:WalletCurren
   if(!Number.isFinite(input.amount)||input.amount<=0) return {ok:false,state,error:"请输入有效兑换金额。"};
   const amount=roundWalletMoney(input.amount,from);
   const available=getWalletCurrencyBalance(state,from);
-  if(amount<=0||amount>available) return {ok:false,state,error:"金额超出该币种可用余额。"};
+  if(amount<=0||amount>getWalletAccountBalance(state,state.defaultCardId,from)) return {ok:false,state,error:"金额超出默认账户该币种的可用余额。"};
   const received=exchangeWalletAmount(amount,from,to);
   if(!Number.isFinite(received)||received<=0)return {ok:false,state,error:"兑换结果过小，请增加金额。"};
   const sourceAfter=roundWalletMoney(available-amount,from);
   const targetAfter=roundWalletMoney(getWalletCurrencyBalance(state,to)+received,to);
   const balances={...state.currencyBalances,[from]:sourceAfter,[to]:targetAfter};
-  const transaction:WalletTransaction={id:generateWalletId("wallet_fx"),cardId:state.defaultCardId,accountType:"balance",title:"货币兑换",amount:-amount,currency:from,kind:"currency_exchange",category:"货币兑换",source:"manual",createdAt:new Date().toISOString(),detail:`${formatCurrencyAmount(amount,from)} → ${formatCurrencyAmount(received,to)}（固定参考汇率）`,balanceAfter:sourceAfter,exchangeRate:received/amount,exchangeToCurrency:to,exchangeToAmount:received,relatedOrderId:input.requestId};
+  const transaction:WalletTransaction={id:generateWalletId("wallet_fx"),cardId:state.defaultCardId,accountType:"balance",title:"货币兑换",amount:-amount,currency:from,kind:"currency_exchange",category:"货币兑换",source:"manual",createdAt:new Date().toISOString(),detail:`${formatCurrencyAmount(amount,from)} → ${formatCurrencyAmount(received,to)}（固定参考汇率）`,balanceAfter:roundWalletMoney(sourceAfter-walletAllocatedBalance(state,from),from),exchangeRate:received/amount,exchangeToCurrency:to,exchangeToAmount:received,relatedOrderId:input.requestId};
   const next=saveWalletState({...state,balance:from==="CNY"?sourceAfter:to==="CNY"?targetAfter:state.balance,currencyBalances:balances,transactions:[transaction,...state.transactions]},input.ownerId,input.userIdentityId);
   return {ok:true,state:next,transaction};
 }
@@ -745,14 +778,15 @@ export function setWalletCurrencyBalance(currency: WalletCurrency, amount: numbe
   const current = loadWalletState(ownerId);
   const desired = roundWalletMoney(amount, currency);
   if (!Number.isFinite(desired) || desired < 0) return { ok: false, state: current, error: "余额不能为负。" };
-  // The CNY balance account is edited separately from legacy bank cards.
+  const allocated = roundWalletMoney(walletAllocatedBalance(current, currency), currency);
+  if (desired < allocated) return { ok: false, state: current, error: "金额不能低于其他账户已分配的余额。" };
   const before = currency === "CNY" ? current.balance : getWalletCurrencyBalance(current, currency);
   const delta = roundWalletMoney(desired - before, currency);
   if (delta === 0) return { ok: true, state: current };
   const transaction: WalletTransaction = {
     id: generateWalletId("wallet_tx"), cardId: current.defaultCardId, accountType: "card", source: "manual",
     title: "手动调整余额", amount: delta, currency, kind: "adjustment", category: "账户设置",
-    createdAt: new Date().toISOString(), detail: `${currency} 余额调整`, balanceAfter: desired,
+    createdAt: new Date().toISOString(), detail: `${currency} 余额调整`, balanceAfter: roundWalletMoney(desired - allocated, currency),
   };
   const next = saveWalletState({ ...current, balance: currency === "CNY" ? desired : current.balance,
     currencyBalances: currency !== "CNY" ? { ...current.currencyBalances, [currency]: desired } : current.currencyBalances,

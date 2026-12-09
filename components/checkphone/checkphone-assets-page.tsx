@@ -13,7 +13,8 @@ export function CheckPhoneAssetsPage({ character, onBack }: { character: Charact
     setLoading(true); setError("");
     try {
       const result = await refreshWalletLiving(character.id);
-      if (result.skipped) setError(`${result.skipped} 条消费超过储蓄卡余额，未记入流水。请到自己的资产设置检查角色配置。`);
+      if (result.skipped) setError(`${result.skipped} 条流水的账户、币种或余额不符合要求，已跳过。`);
+      else if (!result.count) setError("账户已同步，本次没有新增流水。");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "刷新失败"); }
     finally { setLoading(false); }
   }
