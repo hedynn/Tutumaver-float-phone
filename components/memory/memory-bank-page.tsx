@@ -683,7 +683,12 @@ export function MemoryBankPage({
         return <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={close}>
             <div className="modal-sheet mem-edit-sheet" data-ui="modal-sheet" onClick={event=>event.stopPropagation()}>
                 <div className="modal-header" data-ui="modal-header">
-                    <button className="modal-header-btn modal-header-btn-muted" disabled={mergeSaving} onClick={()=>{if(mergeConfirm)setMergeConfirm(false);else if(mergeMode){setMergeMode(null);setMergePicked(new Set());}else close();}} aria-label={mergeMode?"返回":"关闭"}>{mergeMode?<ChevronRight size={18} style={{transform:"rotate(180deg)"}}/>:<X size={18}/>}</button>
+                    {mergeMode ? (
+                        <button type="button" className="modal-header-btn modal-header-btn-muted" disabled={mergeSaving} onClick={() => {
+                            if (mergeConfirm) setMergeConfirm(false);
+                            else { setMergeMode(null); setMergePicked(new Set()); }
+                        }} aria-label="返回"><ChevronRight size={18} style={{transform:"rotate(180deg)"}}/></button>
+                    ) : <span className="modal-header-btn" aria-hidden="true" />}
                     <h3 className="modal-title">{mergeConfirm?"确认合并":mergeMode==="auto"?"自动检测":mergeMode==="manual"?"手动选择":"合并记忆"}</h3>
                     <button className="modal-header-btn modal-header-btn-muted" disabled={mergeSaving} onClick={close} aria-label="关闭"><X size={18}/></button>
                 </div>

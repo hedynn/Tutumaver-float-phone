@@ -2767,12 +2767,13 @@
   grid-template-columns: 1fr;
 }
 
-.data-management-menu .data-media-cleanup-actions {
+.data-management-menu .data-media-cleanup-actions,
+.voice-config-actions {
   display: flex;
   flex-wrap: wrap;
 }
 
-.data-media-cleanup-actions > .ui-btn {
+:is(.data-media-cleanup-actions, .voice-config-actions) > .ui-btn {
   flex: 1 1 max-content;
   min-width: 0;
   min-height: 42px;
@@ -2781,13 +2782,18 @@
   text-align: center;
 }
 
-.data-media-cleanup-actions > .ui-btn svg {
+:is(.data-media-cleanup-actions, .voice-config-actions) > .ui-btn svg {
   flex-shrink: 0;
 }
 
 .data-media-cleanup-actions > .ui-btn span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.voice-config-actions > .ui-btn {
+  white-space: nowrap;
+  font-size: min(calc(12.6px * var(--app-text-scale, 1)), 15px);
 }
 
 /* Cloud backup setup form */

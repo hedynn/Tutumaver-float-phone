@@ -382,7 +382,7 @@ export function VoiceSettings() {
                 enableSTT: false,
             });
             setManualModelIds(prev => ({ ...prev, [id]: false }));
-            setManualVoiceIds(prev => ({ ...prev, [id]: true }));
+            setManualVoiceIds(prev => ({ ...prev, [id]: false }));
             return;
         }
         if (providerOption === "ElevenLabs") {
@@ -395,7 +395,7 @@ export function VoiceSettings() {
                 enableSTT: false,
             });
             setManualModelIds(prev => ({ ...prev, [id]: false }));
-            setManualVoiceIds(prev => ({ ...prev, [id]: true }));
+            setManualVoiceIds(prev => ({ ...prev, [id]: false }));
             return;
         }
         const wasMinimax = current?.provider === "Minimax";
@@ -570,12 +570,6 @@ export function VoiceSettings() {
 
             } else if (config.provider === "OpenAI") {
                 setFetchedVoices(prev => ({ ...prev, [config.id]: DEFAULT_OPENAI_VOICES }));
-            } else if (config.provider === "FishAudio") {
-                setFetchedVoices(prev => ({ ...prev, [config.id]: [] }));
-                setManualVoiceIds(prev => ({ ...prev, [config.id]: true }));
-                setFetchError(prev => ({ ...prev, [config.id]: "Fish Audio 使用 Voice ID（reference_id），请从 Fish Audio 音色页复制后手动填写。" }));
-            } else {
-                throw new Error("该服务商暂不支持拉取模型列表");
             }
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);
@@ -719,6 +713,10 @@ export function VoiceSettings() {
                             {(() => {
                                 const config = configs.find(c => c.id === editingId);
                                 if (!config) return null;
+                                const isElevenLabs = config.provider === "ElevenLabs";
+                                const providerModels = isElevenLabs
+                                    ? (fetchedModels[config.id] || DEFAULT_ELEVENLABS_MODELS)
+                                    : DEFAULT_FISH_AUDIO_MODELS;
                                 return (
                                     <div className="flex flex-col gap-4">
                                         <div className="flex flex-col gap-1">
@@ -827,9 +825,17 @@ export function VoiceSettings() {
                                                     />
                                                 </div>
                                                 <div className="flex flex-col gap-1">
-                                                    <div className="flex items-center justify-between gap-2"><label className="menu-desc ml-1">语音模型 (TTS Model)</label><button type="button" className="ui-btn ui-btn-ghost" onClick={() => setManualModelIds(prev => ({ ...prev, [config.id]: !prev[config.id] }))}>{manualModelIds[config.id] ? "下拉选择" : "手动填写"}</button>{config.provider === "ElevenLabs" && <button type="button" className="ui-btn ui-btn-ghost" disabled={modelLoading[config.id]} onClick={() => void syncModels(config)}><RefreshCw size={14} className={modelLoading[config.id] ? "animate-spin" : ""}/>{modelLoading[config.id] ? "读取中" : "读取模型"}</button>}</div>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <label className="menu-desc ml-1">语音模型 (TTS Model)</label>
+                                                        {isElevenLabs && (
+                                                            <button type="button" className="ui-btn ui-btn-ghost" disabled={modelLoading[config.id]} onClick={() => void syncModels(config)}>
+                                                                <RefreshCw size={14} className={modelLoading[config.id] ? "animate-spin" : ""}/>
+                                                                {modelLoading[config.id] ? "读取中" : "读取模型"}
+                                                            </button>
+                                                        )}
+                                                    </div>
                                                     {modelErrors[config.id] && <span className="menu-desc text-[var(--c-danger)]">{modelErrors[config.id]}</span>}
-                                                    {manualModelIds[config.id] ? (
+                                                    {!isElevenLabs && manualModelIds[config.id] ? (
                                                         <div className="flex gap-2">
                                                             <Input
                                                                 type="text"
@@ -852,7 +858,7 @@ export function VoiceSettings() {
                                                         <select
                                                             value={config.model || ""}
                                                             onChange={(e) => {
-                                                                if (e.target.value === "__manual__") {
+                                                                if (!isElevenLabs && e.target.value === "__manual__") {
                                                                     setManualModelIds(prev => ({ ...prev, [config.id]: true }));
                                                                     return;
                                                                 }
@@ -860,14 +866,14 @@ export function VoiceSettings() {
                                                             }}
                                                             className="ui-select"
                                                         >
-                                                            {!(config.provider === "ElevenLabs" ? (fetchedModels[config.id] || DEFAULT_ELEVENLABS_MODELS) : DEFAULT_FISH_AUDIO_MODELS).some(m => m.id === config.model) && <option value={config.model || ""}>{config.model ? `${config.model} · 当前自定义模型` : "请选择模型"}</option>}
-                                                            {(config.provider === "ElevenLabs" ? (fetchedModels[config.id] || DEFAULT_ELEVENLABS_MODELS) : DEFAULT_FISH_AUDIO_MODELS).map(model => (
+                                                            {!providerModels.some(m => m.id === config.model) && <option value={config.model || ""}>{config.model ? `${config.model} · 当前自定义模型` : "请选择模型"}</option>}
+                                                            {providerModels.map(model => (
                                                                 <option key={model.id} value={model.id}>{model.name}</option>
                                                             ))}
-                                                            <option value="__manual__">手动输入...</option>
+                                                            {!isElevenLabs && <option value="__manual__">手动输入...</option>}
                                                         </select>
                                                     )}
-                                                    <span className="menu-desc ml-1">{config.provider === "ElevenLabs" ? "点击读取模型获取接口提供的 TTS 模型；读取失败可继续使用默认列表或手动输入，当前模型不会被自动更换。" : "默认使用 Fish Audio 当前开发者模型；也可以手动填写其他可用模型 ID。"}</span>
+                                                    <span className="menu-desc ml-1">{config.provider === "ElevenLabs" ? "点击读取模型获取接口提供的 TTS 模型；读取失败可继续使用默认列表，当前模型不会被自动更换。" : "默认使用 Fish Audio 当前开发者模型；也可以手动填写其他可用模型 ID。"}</span>
                                                 </div>
                                             </>
                                         )}
@@ -952,7 +958,7 @@ export function VoiceSettings() {
                                                             </div>
                                                         ) : (
                                                             <select
-                                                                value={DEFAULT_MINIMAX_MODELS.some(m => m.id === config.model) ? config.model : "__manual__"}
+                                                                value={config.model || ""}
                                                                 onChange={(e) => {
                                                                     if (e.target.value === "__manual__") {
                                                                         setManualModelIds(prev => ({ ...prev, [config.id]: true }));
@@ -962,6 +968,9 @@ export function VoiceSettings() {
                                                                 }}
                                                                 className="ui-select"
                                                             >
+                                                                {!DEFAULT_MINIMAX_MODELS.some(m => m.id === config.model) && (
+                                                                    <option value={config.model || ""} disabled>{config.model || "请选择模型"}</option>
+                                                                )}
                                                                 {DEFAULT_MINIMAX_MODELS.map(model => (
                                                                     <option key={model.id} value={model.id}>{model.name}</option>
                                                                 ))}
@@ -1003,7 +1012,7 @@ export function VoiceSettings() {
                                                             const options = voiceOptionsForConfig(config, fetchedVoices);
                                                             return (
                                                                 <select
-                                                                    value={options.some(v => v.id === config.defaultVoice) ? config.defaultVoice : "__manual__"}
+                                                                    value={config.defaultVoice || ""}
                                                                     onChange={(e) => {
                                                                         if (e.target.value === "__manual__") {
                                                                             setManualVoiceIds(prev => ({ ...prev, [config.id]: true }));
@@ -1013,6 +1022,9 @@ export function VoiceSettings() {
                                                                     }}
                                                                     className="ui-select flex-1"
                                                                 >
+                                                                    {!options.some(v => v.id === config.defaultVoice) && (
+                                                                        <option value={config.defaultVoice || ""} disabled>{config.defaultVoice || "请选择音色"}</option>
+                                                                    )}
                                                                     {options.map(v => (
                                                                         <option key={v.id} value={v.id}>{v.name}</option>
                                                                     ))}
@@ -1030,32 +1042,46 @@ export function VoiceSettings() {
                                                     </button>
                                                 </div>
 
-                                                <div className="flex gap-2 mt-0.5">
-                                                    {config.provider !== "FishAudio" && config.provider !== "ElevenLabs" && (
+                                                {(config.provider === "Minimax" || config.provider === "OpenAI") && (
+                                                    <div className="voice-config-actions gap-2 mt-0.5">
                                                         <button
                                                             onClick={() => fetchVoices(config)}
                                                             disabled={isFetching[config.id]}
-                                                            className="ui-btn ui-btn ui-btn-soft-action w-full"
+                                                            className={`ui-btn ${config.provider === "Minimax" ? "ui-btn-primary" : "ui-btn-soft-action"}`}
                                                         >
                                                             <RefreshCw size={16} className={isFetching[config.id] ? "animate-spin" : ""} />
-                                                            {isFetching[config.id] ? "同步中..." : config.provider === "Minimax" ? "同步音色列表" : "显示默认音色"}
+                                                            <span>{isFetching[config.id] ? "同步中..." : config.provider === "Minimax" ? "同步音色列表" : "显示默认音色"}</span>
                                                         </button>
-                                                    )}
-
-                                        {config.provider === "Minimax" && (
-                                                        <button
-                                                            onClick={() => openCloneModal(config)}
-                                                            disabled={!config.apiKey.trim()}
-                                                            className="ui-btn ui-btn-soft-action w-full"
-                                                        >
-                                                            <Upload size={16} />
-                                                            上传音频克隆音色
-                                                        </button>
-                                                    )}
-                                                </div>
+                                                        {config.provider === "Minimax" && (
+                                                            <button
+                                                                onClick={() => openCloneModal(config)}
+                                                                disabled={!config.apiKey.trim()}
+                                                                className="ui-btn ui-btn-outline"
+                                                            >
+                                                                <Upload size={16} />
+                                                                <span>上传音频克隆音色</span>
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                )}
 
                                                 {(config.provider === "FishAudio" || config.provider === "ElevenLabs") && (
-                                                    <div className="flex flex-col gap-2 ml-1"><span className="menu-desc">{config.provider === "ElevenLabs" ? "请填写音色的 Voice ID，不是音色名称或网页链接；选择试听语言只改变输入文本。" : "Voice ID 对应 Fish Audio 的 reference_id；选择试听文案只改变输入文本。"}</span><div className="flex flex-wrap gap-1" aria-label={`${config.provider === "ElevenLabs" ? "ElevenLabs" : "Fish Audio"} 试听语言`}>{(Object.keys(FISH_PREVIEW_TEXT) as FishPreviewLanguage[]).map(language => <button type="button" key={language} aria-pressed={fishPreviewLanguage === language} className={`ui-btn ${fishPreviewLanguage === language ? "ui-btn-soft-action" : ""}`} onClick={() => { setFishPreviewLanguage(language); try { localStorage.setItem("ii_phone_fish_preview_language", language); } catch {} }}>{language}</button>)}</div></div>
+                                                    <div className="flex flex-col gap-1">
+                                                        <span className="menu-desc ml-1">{isElevenLabs ? "请填写音色的 Voice ID，不是音色名称或网页链接；试听语言只改变试听文案。" : "Voice ID 对应 Fish Audio 的 reference_id；试听语言只改变试听文案。"}</span>
+                                                        <label className="menu-desc ml-1" htmlFor={`voice-preview-language-${config.id}`}>试听语言</label>
+                                                        <select
+                                                            id={`voice-preview-language-${config.id}`}
+                                                            value={fishPreviewLanguage}
+                                                            className="ui-select"
+                                                            onChange={event => {
+                                                                const language = event.target.value as FishPreviewLanguage;
+                                                                setFishPreviewLanguage(language);
+                                                                try { localStorage.setItem("ii_phone_fish_preview_language", language); } catch {}
+                                                            }}
+                                                        >
+                                                            {Object.keys(FISH_PREVIEW_TEXT).map(language => <option key={language} value={language}>{language}</option>)}
+                                                        </select>
+                                                    </div>
                                                 )}
 
                                                 {fetchError[config.id] && (
