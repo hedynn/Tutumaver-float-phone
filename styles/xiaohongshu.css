@@ -2894,3 +2894,18 @@ textarea.xhs-profile-edit-pill.xhs-profile-edit-bio {
 .xhs-notice-setting { padding:4px 0 13px; margin-bottom:12px; border-bottom:1px solid #ececef; font-size:calc(13px * var(--app-text-scale,1)); --notice-accent:#ff2442; }
 
 .xhs-npc-fold{padding:8px 0;font-size:calc(11px * var(--app-text-scale,1));line-height:1.5;color:#73777f;white-space:nowrap;cursor:pointer}.xhs-settings-edit-participants button{min-width:0}.xhs-settings-edit-participants button>span{flex:none;max-width:100%;aspect-ratio:1/1;box-sizing:border-box}
+
+/* Standalone Xiaohongshu: short feeds keep their natural height; long feeds scroll within the remaining phone viewport. */
+.xhs-app > .cp-xhs-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: calc(100% - var(--cp-appbar-safe-top, 0px) - var(--xhs-page-header-row-height, 42px));
+  overflow: visible;
+}
+
+.xhs-app > .cp-xhs-body > .cp-xhs-scroll:not(.cp-xhs-scroll--detail) {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+}

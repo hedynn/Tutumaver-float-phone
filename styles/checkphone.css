@@ -21090,3 +21090,22 @@
   font-size: calc(12px * var(--app-text-scale, 1));
   margin-bottom: 12px;
 }
+
+/* Xiaohongshu: let the feed determine the short-page height; cap and scroll only when content exceeds the available viewport. */
+.cp-xhs-module > .cp-xhs-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: calc(100% - var(--cp-appbar-safe-top, 0px) - 40px);
+  overflow: visible;
+}
+
+.cp-xhs-module > .cp-xhs-body > .cp-xhs-scroll:not(.cp-xhs-scroll--detail) {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.cp-xhs-module > .cp-xhs-body > .cp-xhs-tabbar {
+  flex: 0 0 auto;
+}
