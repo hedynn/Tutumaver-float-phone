@@ -1007,7 +1007,7 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                 </button>
             ) : undefined}
         >
-            <div className="page-menu">
+            <div className="page-menu api-log-menu">
                 {logs.length === 0 ? (
                     <div className="ui-empty">
                         <span className="menu-desc">还没有 API 调用记录</span>
@@ -1137,11 +1137,9 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                         </div>
                         )}
 
-                        <div className="mt-4">
-                            <button type="button" className="ui-btn ui-btn-danger w-full" onClick={handleClear}>
-                                <Trash2 size={16} aria-hidden="true" /> 清空记录
-                            </button>
-                        </div>
+                        <button type="button" className="ui-btn ui-btn-danger w-full" onClick={handleClear}>
+                            <Trash2 size={16} aria-hidden="true" /> 清空记录
+                        </button>
                     </>
                 )}
 
