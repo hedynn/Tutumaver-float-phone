@@ -709,7 +709,7 @@ export function VoiceSettings() {
                             <button onClick={() => { setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action"><Check size={18} /></button>
                         </div>
 
-                        <div className="modal-body hide-scrollbar pb-10" data-ui="modal-body">
+                        <div className="modal-body voice-config-body hide-scrollbar pb-10" data-ui="modal-body">
                             {(() => {
                                 const config = configs.find(c => c.id === editingId);
                                 if (!config) return null;
@@ -770,12 +770,12 @@ export function VoiceSettings() {
                                                                 value={config.model || ""}
                                                                 onChange={(e) => updateConfig(config.id, { model: e.target.value })}
                                                                 placeholder="手动输入模型 ID"
-                                                                className="flex-1"
+                                                                className="min-w-0 flex-1"
                                                             />
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setManualModelIds(prev => ({ ...prev, [config.id]: false }))}
-                                                                className="ui-icon-btn"
+                                                                className="ui-icon-btn shrink-0"
                                                                 aria-label="返回模型下拉选择"
                                                                 title="返回模型下拉选择"
                                                             >
@@ -842,12 +842,12 @@ export function VoiceSettings() {
                                                                 value={config.model || ""}
                                                                 onChange={(e) => updateConfig(config.id, { model: e.target.value })}
                                                                 placeholder="手动输入模型 ID"
-                                                                className="flex-1"
+                                                                className="min-w-0 flex-1"
                                                             />
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setManualModelIds(prev => ({ ...prev, [config.id]: false }))}
-                                                                className="ui-icon-btn"
+                                                                className="ui-icon-btn shrink-0"
                                                                 aria-label="返回模型下拉选择"
                                                                 title="返回模型下拉选择"
                                                             >
@@ -944,12 +944,12 @@ export function VoiceSettings() {
                                                                     value={config.model || ""}
                                                                     onChange={(e) => updateConfig(config.id, { model: e.target.value })}
                                                                     placeholder="手动输入模型 ID"
-                                                                    className="flex-1"
+                                                                    className="min-w-0 flex-1"
                                                                 />
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setManualModelIds(prev => ({ ...prev, [config.id]: false }))}
-                                                                    className="ui-icon-btn"
+                                                                    className="ui-icon-btn shrink-0"
                                                                     aria-label="返回模型下拉选择"
                                                                     title="返回模型下拉选择"
                                                                 >
@@ -993,13 +993,13 @@ export function VoiceSettings() {
                                                                 value={config.defaultVoice}
                                                                 onChange={(e) => updateConfig(config.id, { defaultVoice: e.target.value })}
                                                                 placeholder={config.provider === "ElevenLabs" ? "从 ElevenLabs 音色页复制 Voice ID" : config.provider === "OpenAI" ? "alloy" : config.provider === "FishAudio" ? "粘贴 Fish Audio Voice ID，可留空使用默认音色" : "male-qn-qingse 或克隆 Voice ID"}
-                                                                className="flex-1"
+                                                                className="min-w-0 flex-1"
                                                             />
                                                             {config.provider !== "FishAudio" && config.provider !== "ElevenLabs" && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setManualVoiceIds(prev => ({ ...prev, [config.id]: false }))}
-                                                                    className="ui-icon-btn"
+                                                                    className="ui-icon-btn shrink-0"
                                                                     aria-label="返回音色下拉选择"
                                                                     title="返回音色下拉选择"
                                                                 >
@@ -1020,7 +1020,7 @@ export function VoiceSettings() {
                                                                         }
                                                                         updateConfig(config.id, { defaultVoice: e.target.value });
                                                                     }}
-                                                                    className="ui-select flex-1"
+                                                                    className="ui-select min-w-0 flex-1"
                                                                 >
                                                                     {!options.some(v => v.id === config.defaultVoice) && (
                                                                         <option value={config.defaultVoice || ""} disabled>{config.defaultVoice || "请选择音色"}</option>
@@ -1035,7 +1035,7 @@ export function VoiceSettings() {
                                                     )}
                                                     <button
                                                         onClick={() => togglePreview(config)}
-                                                        className="ui-icon-btn"
+                                                        className="ui-icon-btn shrink-0"
                                                         data-active={playingVoiceId === config.id}
                                                     >
                                                         {playingVoiceId === config.id ? <Pause size={20} /> : <Play size={20} />}

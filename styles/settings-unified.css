@@ -74,6 +74,12 @@
 }
 .settings-unified .modal-sheet > .modal-header {flex:none}
 .settings-unified .modal-sheet > .modal-body {min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.settings-unified .modal-sheet > .voice-config-body {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  overflow-wrap: anywhere;
+}
+
 .settings-unified .modal-sheet {animation:modalFadeIn .18s ease-out}
 
 /* Quantity controls share the content-settings typography and text scaling. */
