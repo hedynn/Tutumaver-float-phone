@@ -83,25 +83,34 @@ function matchesFixedEntry(e:Entry,w:WalletState):boolean{
 function livingPrompt(t:WalletTarget,w:WalletState,start:number,now:number,fresh:boolean){
  const p=person(t),context=fresh?{chats:[],schedules:[]}:financialContext(t,w,start,now);
  const countLimit = Math.min(10, Math.max(1, Math.ceil((now - start) / 86400000) * 2));
- const entryCount = t.ownerId && (fresh || now - start >= 86400000)
-  ? `有合理生活依据时生成 1 到 ${countLimit} 条，只有该时段确无合理收支才返回空数组。`
+ const entryCount = t.ownerId && (fresh || now - start >= 3600000)
+  ? `生成 1 到 ${countLimit} 条符合人设的日常流水。没有明确事件时，可依据职业、日程和余额安排可信的小额日常开支；只在确实无法安排合理收支时返回空数组。`
   : `生成 0 到 ${countLimit} 条流水，允许空数组。`;
  const fixed=(w.fixedRules||[]).filter(r=>r.enabled).map(r=>`${r.title}，${r.kind}，${r.amount} ${r.currency}，每月${r.day==='last'?'月底':r.day+'日'}`).join('；');
- return `为虚构手机账户生成自然生活流水。${entryCount}每项 direction(income或expense),currency(ISO),amount(正数),title(中文),detail(中文),category(中文),createdAt(ISO),account(debit或credit)。\n唯一当前人设：${p.text}\n经济情况：${w.wealthLevel||'按当前人设推断'}；收入来源：${w.incomeSources||'按当前人设推断，不凭空发工资'}。当前设定优先，不继承其他AU的职业、资产、车型、债务或消费。${fresh?'这是新账本初始化，没有旧账或其他APP历史可供继承。':''}\n${fixed?`固定收支由程序独立结算：${fixed}。这些来源及其同义描述绝不可再次生成；不要生成补发工资、固定信托、月供或固定项目的替代流水。只补充其他有明确生活依据的收支。`:'没有固定规则，可根据当前收入来源自然生成有依据的收入及支出，不要凭空发工资。'}\n时间范围：(${new Date(start).toISOString()},${new Date(now).toISOString()}]，首次最多一周，后续只补此区间，不要凑数。默认币种${w.primaryCurrency}，常用${(w.commonCurrencies||[]).join('、')}。${fresh ? '按返回的初始储蓄金额计算可用余额，其他币种初始余额为零。' : `现有各币余额：${WALLET_CURRENCIES.map(c=>`${c} ${getWalletCurrencyBalance(w,c)}`).join('；')}。`}不得生成付不起的支出。收入需要可靠人设依据。\n本账本允许的近期聊天：${context.chats.join('；')||'无'}；日程：${context.schedules.join('；')||'无'}。真实转账、红包、订单和平台收益另有账务，不要复刻或补单。商家、城市和消费水平符合所在地和新经济条件。${w.creditEnabled?'已开通信用卡，可有合理credit支出。':'未开通信用卡，全部debit。'}`;
+ return `为虚构手机账户生成自然生活流水。${entryCount}每项 direction(income或expense),currency(ISO),amount(正数),title(中文),detail(中文),category(中文),createdAt(ISO),account(debit或credit)。\n唯一当前人设：${p.text}\n经济情况：${w.wealthLevel||'按当前人设推断'}；收入来源：${w.incomeSources||'按当前人设推断，不凭空发工资'}。当前设定优先，不继承其他AU的职业、资产、车型、债务或消费。${fresh?'这是新账本初始化，没有旧账或其他APP历史可供继承。':''}\n${fixed?`固定收支由程序独立结算：${fixed}。这些来源及其同义描述绝不可再次生成；不要生成补发工资、固定信托、月供或固定项目的替代流水。只补充其他有明确生活依据的收支。`:'没有固定规则，可根据当前收入来源自然生成有依据的收入及支出，不要凭空发工资。'}\n时间范围：(${new Date(start).toISOString()},${new Date(now).toISOString()}]，只补此区间。默认币种${w.primaryCurrency}，常用${(w.commonCurrencies||[]).join('、')}。${fresh ? '按返回的初始储蓄金额计算可用余额，其他币种初始余额为零。' : `现有各币余额：${WALLET_CURRENCIES.map(c=>`${c} ${getWalletCurrencyBalance(w,c)}`).join('；')}。`}不得生成付不起的支出。收入需要可靠人设依据。\n本账本允许的近期聊天：${context.chats.join('；')||'无'}；日程：${context.schedules.join('；')||'无'}。真实转账、红包、订单和平台收益另有账务，不要复刻或补单。商家、城市和消费水平符合所在地和新经济条件。${w.creditEnabled?'已开通信用卡，可有合理credit支出。':'未开通信用卡，全部debit。'}`;
 }
 const ROLE_ACCOUNT_DEFAULTS = [
   { id: "wallet_role_savings", title: "储蓄账户", accountKind: "savings", cardStyle: "silver", accentLabel: "储备", share: 0.2 },
   { id: "wallet_role_investment", title: "投资账户", accountKind: "investment", cardStyle: "graphite", accentLabel: "增值", share: 0.1 },
 ] as const;
 
-function roleAccountPrompt(w: WalletState) {
+function roleAccountPrompt(w: WalletState, start: number, now: number, fresh: boolean) {
   const accounts = w.cards.map(card => {
     const currency = card.currency ?? w.primaryCurrency;
     return { id: card.id, title: card.title, currency, balance: getWalletAccountBalance(w, card.id, currency) };
   });
   const missing = ROLE_ACCOUNT_DEFAULTS.filter(account => !w.cards.some(card => card.id === account.id));
+  const recentTitles = w.transactions.filter(tx => tx.id.startsWith("living_")).slice(0, 10).map(tx => tx.title);
+  const example = {
+    accountId: w.defaultCardId,
+    direction: "expense", currency: w.primaryCurrency, amount: 10, title: "小额日用品",
+    detail: "角色日常补给", category: "生活消费", createdAt: new Date(Math.ceil((start + now) / 2)).toISOString(),
+  };
   return [
     `账户清单（使用 ID 匹配流水）：${JSON.stringify(accounts)}。`,
+    fresh ? "本轮可用余额以即将返回的 baseAmount 为准；账户清单中的零余额是初始化前的状态。" : "",
+    `单条流水格式示例（金额、描述和日期按本轮情境填写）：${JSON.stringify(example)}。`,
+    recentTitles.length ? `最近已入账的生成流水标题：${JSON.stringify(recentTitles)}。不要重复这些交易。` : "",
     missing.length
       ? `新增账户 ID：${missing.map(account => account.id + "（" + account.title + "）").join("、")}。可在 accounts 数组为这些 ID 提供 title、bankLabel、lastFour、note。程序会按现有余额分配初始资金，不能在 accounts 生成新余额，也不要把分配写成收入。`
       : "沿用当前账户及其 ID，不修改账户资料。",
@@ -141,15 +150,15 @@ function prepareRoleAccounts(w: WalletState, suggestions: unknown, now: number, 
   return { ...w, cards };
 }
 
-function walletSectionPrompt(t: WalletTarget, w: WalletState, start: number, now: number, fresh: boolean) {
+function walletSectionPrompt(t: WalletTarget, w: WalletState, start: number, now: number, fresh: boolean, isCooldown = false) {
   return [
     livingPrompt(t, w, start, now, fresh),
-    t.ownerId ? roleAccountPrompt(w) : "",
+    t.ownerId ? roleAccountPrompt(w, start, now, fresh) : "",
     `只输出单个 JSON 对象，字段为 ${fresh ? "baseAmount、" : ""}${t.ownerId ? "accounts、" : ""}entries。没有新流水时仍保留 entries: []；首次初始化也必须给出金额。`,
     fresh
       ? `另给出 baseAmount 字段。按当前人设用 ${w.primaryCurrency} 建议非负初始储蓄。采用当前设定明确给出的金额，信息模糊时保守估计。只写完整数字，不附加单位。初始储蓄不另写为流水，也不提前计入待结算的固定收支。`
       : "沿用现在的余额，不写 baseAmount。",
-    now - start < 60000 ? "最近刚生成过，entries 返回空数组。" : "",
+    isCooldown ? "最近已有流水成功入账，entries 返回空数组。" : "",
   ].filter(Boolean).join("\n");
 }
 
@@ -179,10 +188,10 @@ function withOpeningBalance(w: WalletState, value: unknown): WalletState {
   };
 }
 
-async function requestWalletGeneration(t: WalletTarget, w: WalletState, start: number, now: number, fresh: boolean) {
+async function requestWalletGeneration(t: WalletTarget, w: WalletState, start: number, now: number, fresh: boolean, isCooldown = false) {
   const p = person(t), { api, preset } = apiFor(t);
   const section = fresh || Boolean(t.ownerId);
-  const prompt = section ? walletSectionPrompt(t, w, start, now, fresh) : livingPrompt(t, w, start, now, false);
+  const prompt = section ? walletSectionPrompt(t, w, start, now, fresh, isCooldown) : livingPrompt(t, w, start, now, false);
   const raw = await sendLLMRequest(api, preset, [
     { role: "system", content: prompt },
     { role: "user", content: fresh ? "一次给出初始储蓄金额与新流水。" : section ? "按指定账户 ID 返回新流水 JSON 对象。" : "给出这个账户的新流水 JSON 数组。" },
@@ -234,6 +243,28 @@ function applyLiving(w:WalletState,entries:Entry[],now:number){
  }
  return{state:s,count,skipped};
 }
+function walletRefreshWindow(w: WalletState, now: number, role: boolean) {
+  const weekAgo = now - 7 * 86400000;
+  const last = Date.parse(w.lastLivingRefreshAt ?? "");
+  const validLast = Number.isFinite(last) && last <= now;
+  if (!role) {
+    const start = validLast ? last : weekAgo;
+    return { start, isCooldown: now - start < 60000 };
+  }
+
+  // Older versions advanced the refresh date even when nothing was accepted.
+  let start = weekAgo;
+  let populatedLastRefresh = false;
+  const lastRequestPrefix = `living_${last}_`;
+  for (const tx of w.transactions) {
+    if (tx.source !== "generated" || !tx.id.startsWith("living_")) continue;
+    const time = Date.parse(tx.createdAt);
+    if (time <= now && time > start) start = time;
+    if (validLast && tx.id.startsWith(lastRequestPrefix)) populatedLastRefresh = true;
+  }
+  return { start, isCooldown: populatedLastRefresh && now - last < 60000 };
+}
+
 function assertUnchanged(t:WalletTarget,snapshot:string,persona:string){if(JSON.stringify(read(t))!==snapshot||person(t).text!==persona)throw Error('生成期间账户、设定或交易已变化，未覆盖已有钱包，请重试。');}
 export async function refreshWalletLiving(ownerId?:string):Promise<{count:number;skipped:number}>{
  const t=captureWalletTarget(ownerId),key=targetKey(t);if(running.has(key))throw Error('该账户正在生成，请稍后重试。');running.add(key);
@@ -241,13 +272,11 @@ export async function refreshWalletLiving(ownerId?:string):Promise<{count:number
   withdrawYtbIncome(t.ownerId,t.userIdentityId);
   const original = read(t), snapshot = JSON.stringify(original), persona = person(t).text, now = Date.now();
   const fresh = !original.roleAssetsInitialized && !walletHasMeaningfulHistory(original);
-  const last = Date.parse(original.lastLivingRefreshAt ?? "");
-  const start = Number.isFinite(last) && last <= now ? last : now - 7 * 86400000;
-  const isCooldown = now - start < 60000;
+  const { start, isCooldown } = walletRefreshWindow(original, now, Boolean(t.ownerId));
   let draft: WalletState = { ...original, roleAssetsInitialized: true };
   if (!fresh) draft = settleFixedWalletDraft(draft, now, roundWalletMoney);
   const needsAccounts = t.ownerId && ROLE_ACCOUNT_DEFAULTS.some(account => !draft.cards.some(card => card.id === account.id));
-  const generation = fresh || needsAccounts || !isCooldown ? await requestWalletGeneration(t, draft, start, now, fresh) : null;
+  const generation = fresh || needsAccounts || !isCooldown ? await requestWalletGeneration(t, draft, start, now, fresh, isCooldown) : null;
   if (fresh && generation) draft = settleFixedWalletDraft(withOpeningBalance(draft, generation.baseAmount), now, roundWalletMoney);
   if (t.ownerId && generation) draft = prepareRoleAccounts(draft, generation.accounts, now);
   assertUnchanged(t, snapshot, persona);
@@ -257,7 +286,7 @@ export async function refreshWalletLiving(ownerId?:string):Promise<{count:number
   }
   const entries = parseEntries(generation.entries, start, now).filter(entry => !matchesFixedEntry(entry, draft));
   const applied = applyLiving(draft, entries, now);
-  saveWalletState({ ...settleFixedWalletDraft(applied.state, now, roundWalletMoney), lastLivingRefreshAt: new Date(now).toISOString() }, t.ownerId, t.userIdentityId);
+  saveWalletState({ ...settleFixedWalletDraft(applied.state, now, roundWalletMoney), lastLivingRefreshAt: applied.count ? new Date(now).toISOString() : original.lastLivingRefreshAt }, t.ownerId, t.userIdentityId);
   return { count: applied.count, skipped: applied.skipped };
  }finally{running.delete(key);}
 }
@@ -269,10 +298,9 @@ export function prepareCheckPhoneWalletBatch(ownerId: string) {
   const snapshot = JSON.stringify(original);
   const persona = person(target).text;
   const now = Date.now();
-  const last = Date.parse(original.lastLivingRefreshAt ?? "");
-  const start = Number.isFinite(last) && last <= now ? last : now - 7 * 86400000;
+  const { start, isCooldown } = walletRefreshWindow(original, now, true);
   const fresh = !original.roleAssetsInitialized && !walletHasMeaningfulHistory(original);
-  const prompt = walletSectionPrompt(target, original, start, now, fresh);
+  const prompt = walletSectionPrompt(target, original, start, now, fresh, isCooldown);
   return {
     prompt,
     apply(section: string) {
@@ -281,9 +309,9 @@ export function prepareCheckPhoneWalletBatch(ownerId: string) {
       const result = parseWalletSection(section, fresh);
       let draft = fresh ? withOpeningBalance(original, result.baseAmount) : { ...original, roleAssetsInitialized: true };
       draft = prepareRoleAccounts(settleFixedWalletDraft(draft, now, roundWalletMoney), result.accounts, now);
-      const entries = now - start < 60000 ? [] : parseEntries(result.entries, start, now).filter(entry => !matchesFixedEntry(entry, draft));
+      const entries = isCooldown ? [] : parseEntries(result.entries, start, now).filter(entry => !matchesFixedEntry(entry, draft));
       const applied = applyLiving(draft, entries, now);
-      saveWalletState({ ...settleFixedWalletDraft(applied.state, now, roundWalletMoney), lastLivingRefreshAt: now - start < 60000 ? original.lastLivingRefreshAt : new Date(now).toISOString() }, ownerId);
+      saveWalletState({ ...settleFixedWalletDraft(applied.state, now, roundWalletMoney), lastLivingRefreshAt: applied.count ? new Date(now).toISOString() : original.lastLivingRefreshAt }, ownerId);
       return applied.skipped ? `资产：${applied.skipped} 条流水的账户、币种或余额不符合要求` : undefined;
     },
   };
@@ -303,6 +331,6 @@ export async function resetWalletAccount(t:WalletTarget):Promise<WalletState>{
   const entries = parseEntries(generation.entries, start, now).filter(entry => !matchesFixedEntry(entry, draft));
   const applied = applyLiving(draft, entries, now);
   assertUnchanged(t, snapshot, persona);
-  return saveWalletState({...settleFixedWalletDraft(applied.state,now,roundWalletMoney),lastLivingRefreshAt:new Date(now).toISOString()},t.ownerId,t.userIdentityId,true);
+  return saveWalletState({...settleFixedWalletDraft(applied.state,now,roundWalletMoney),lastLivingRefreshAt: applied.count ? new Date(now).toISOString() : undefined},t.ownerId,t.userIdentityId,true);
  }finally{running.delete(key);}
 }
