@@ -2895,17 +2895,21 @@ textarea.xhs-profile-edit-pill.xhs-profile-edit-bio {
 
 .xhs-npc-fold{padding:8px 0;font-size:calc(11px * var(--app-text-scale,1));line-height:1.5;color:#73777f;white-space:nowrap;cursor:pointer}.xhs-settings-edit-participants button{min-width:0}.xhs-settings-edit-participants button>span{flex:none;max-width:100%;aspect-ratio:1/1;box-sizing:border-box}
 
-/* Standalone Xiaohongshu: short feeds keep their natural height; long feeds scroll within the remaining phone viewport. */
+/* Standalone Xiaohongshu: the feed takes the available middle space and the bottom bar stays at the phone bottom. */
 .xhs-app > .cp-xhs-body {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
-  max-height: calc(100% - var(--cp-appbar-safe-top, 0px) - var(--xhs-page-header-row-height, 42px));
-  overflow: visible;
+  max-height: none;
+  overflow: hidden;
 }
 
 .xhs-app > .cp-xhs-body > .cp-xhs-scroll:not(.cp-xhs-scroll--detail) {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-height: 0;
-  max-height: 100%;
+  max-height: none;
   overflow-y: auto;
+}
+
+.xhs-app > .cp-xhs-tabbar {
+  flex: 0 0 auto;
 }

@@ -21091,21 +21091,21 @@
   margin-bottom: 12px;
 }
 
-/* Xiaohongshu: let the feed determine the short-page height; cap and scroll only when content exceeds the available viewport. */
-.cp-xhs-module > .cp-xhs-body {
-  flex: 0 1 auto;
+/* Xiaohongshu in Check Phone: keep the body filling the space above the bottom navigation. */
+.cp-xhs-module:not(.xhs-app) > .cp-xhs-body {
+  flex: 1 1 0;
   min-height: 0;
-  max-height: calc(100% - var(--cp-appbar-safe-top, 0px) - 40px);
-  overflow: visible;
+  max-height: none;
+  overflow: hidden;
 }
 
-.cp-xhs-module > .cp-xhs-body > .cp-xhs-scroll:not(.cp-xhs-scroll--detail) {
-  flex: 0 1 auto;
+.cp-xhs-module:not(.xhs-app) > .cp-xhs-body > .cp-xhs-scroll:not(.cp-xhs-scroll--detail) {
+  flex: 1 1 0;
   min-height: 0;
-  max-height: 100%;
+  max-height: none;
   overflow-y: auto;
 }
 
-.cp-xhs-module > .cp-xhs-body > .cp-xhs-tabbar {
+.cp-xhs-module:not(.xhs-app) > .cp-xhs-body > .cp-xhs-tabbar {
   flex: 0 0 auto;
 }
