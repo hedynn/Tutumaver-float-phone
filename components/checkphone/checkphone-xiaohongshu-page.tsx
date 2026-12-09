@@ -1179,7 +1179,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
         )}
 
         {payload && activeNote && !activeNoteIsVideo && (
-          <div className="cp-xhs-scroll cp-xhs-scroll--detail">
+          <div className="cp-xhs-detail-layout">
             <div className="cp-xhs-note-detail-header">
               <button type="button" className="cp-xhs-detail-back" onClick={backAction} aria-label="Back">
                 <ChevronLeft size={24} strokeWidth={2.5} />
@@ -1193,7 +1193,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                 <Share size={20} strokeWidth={2} />
               </button>
             </div>
-            <article className="cp-xhs-note-detail">
+            <article className="cp-xhs-scroll cp-xhs-scroll--detail">
               <XiaohongshuCover icon={activeNote.coverIcon} tone={activeNote.tone} large />
               <div className="cp-xhs-note-detail-card">
                 <h3><CheckPhoneBilingualText text={activeNote.title} tone="xiaohongshu" /></h3>
@@ -1212,7 +1212,6 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
               </div>
             </article>
 
-            {/* 底部固定互动栏 */}
             <div className="cp-xhs-detail-bottom-bar">
               <div className="cp-xhs-input-box">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>

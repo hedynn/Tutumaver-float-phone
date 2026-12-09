@@ -196,17 +196,6 @@
   margin-top: var(--cp-appbar-safe-top);
 }
 
-.xhs-app .cp-xhs-note-detail-header {
-  top: var(--cp-appbar-safe-top);
-  height: var(--xhs-page-header-row-height);
-  padding-top: 1px;
-  padding-bottom: 1px;
-}
-
-.xhs-app .cp-xhs-note-detail {
-  padding-top: calc(var(--cp-appbar-safe-top) + var(--xhs-page-header-row-height));
-}
-
 .xhs-app .cp-xhs-profile-topbar {
   top: var(--cp-appbar-safe-top);
   margin-bottom: calc(-1 * (var(--cp-appbar-safe-top) + var(--xhs-page-header-row-height)));
@@ -420,15 +409,6 @@
   object-fit: cover;
 }
 
-.xhs-detail-page {
-  background: #ffffff;
-}
-
-.xhs-note-detail-page {
-  min-height: 100%;
-  background: #ffffff;
-}
-
 .xhs-note-detail-media .cp-xhs-cover {
   aspect-ratio: 1 / 0.9;
   border-radius: 0;
@@ -519,10 +499,6 @@
   color: rgba(255, 255, 255, 0.72);
   font-size: calc(12px*var(--app-text-scale,1));
   font-weight: 500;
-}
-
-.xhs-detail-comment-section {
-  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
 }
 
 .xhs-load-comments-btn {

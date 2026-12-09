@@ -778,7 +778,7 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
   const fileRef = useRef<HTMLInputElement | null>(null);
   const profileCoverFileRef = useRef<HTMLInputElement | null>(null);
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
-  const detailScrollRef = useRef<HTMLDivElement | null>(null);
+  const detailScrollRef = useRef<HTMLElement | null>(null);
   const mainScrollTopRef = useRef(0);
 
   const selectedNote = selectedNoteId ? state.notes.find(note => note.id === selectedNoteId) ?? null : null;
@@ -2689,7 +2689,7 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
             ) : null}
           </div>
         ) : (
-          <div ref={detailScrollRef} className="cp-xhs-scroll cp-xhs-scroll--detail xhs-detail-page">
+          <div className="cp-xhs-detail-layout">
             <div className="cp-xhs-note-detail-header">
               <button type="button" className="cp-xhs-detail-back" onClick={() => setSelectedNoteId(null)} aria-label="返回">
                 <ChevronLeft size={24} strokeWidth={2.1} />
@@ -2711,7 +2711,7 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
                 <ShareFat size={25} weight="regular" />
               </button>
             </div>
-            <article className="cp-xhs-note-detail xhs-note-detail-page">
+            <article ref={detailScrollRef} className="cp-xhs-scroll cp-xhs-scroll--detail">
               <div className="xhs-note-detail-media">
                 <NoteImage
                   note={selectedNote}
@@ -2753,7 +2753,7 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
                   </button>
                 </div>
               </div>
-              <div className="cp-xhs-comment-section xhs-detail-comment-section">
+              <div className="cp-xhs-comment-section">
                 <div className="cp-xhs-comment-count">共 {formatCount(selectedNote.commentCount)} 条评论</div>
                 <div className="cp-xhs-comment-list">
                   <CommentList

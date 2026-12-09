@@ -5552,7 +5552,8 @@
   display: none; /* 隐藏原有的副标题 */
 }
 
-.cp-xhs-body {
+.cp-xhs-body,
+.cp-xhs-detail-layout {
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -5644,7 +5645,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 6px 96px;
+  padding: 8px 6px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -5655,7 +5656,7 @@
 }
 
 .cp-xhs-scroll--detail {
-  padding: 0 0 calc(96px + env(safe-area-inset-bottom, 0px));
+  padding: 0;
   gap: 0;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
@@ -5664,15 +5665,10 @@
 .cp-xhs-home,
 .cp-xhs-panel,
 .cp-xhs-profile,
-.cp-xhs-note-detail,
 .cp-xhs-thread-detail {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.cp-xhs-note-detail {
-  gap: 0;
 }
 
 .cp-xhs-waterfall-grid {
@@ -6239,9 +6235,9 @@
 }
 
 .cp-xhs-scroll--profile {
-  padding: 0 0 96px;
+  padding: 0;
   gap: 0;
-  background: #f6f6f6;
+  background: #f3f3f4;
 }
 
 .cp-xhs-profile {
@@ -6519,7 +6515,6 @@
   margin-top: -58px;
   position: relative;
   z-index: 2;
-  min-height: 320px;
   border-radius: 20px 20px 0 0;
   background: #f3f3f4;
   color: #242426;
@@ -6640,7 +6635,7 @@
 }
 
 .cp-xhs-profile-content .cp-xhs-waterfall-grid {
-  padding: 0 6px 22px;
+  padding: 0 6px 12px;
 }
 
 .cp-xhs-tabbar {
@@ -6722,21 +6717,9 @@
   color: #ffffff;
 }
 
-.cp-xhs-note-detail {
-  display: flex;
-  flex-direction: column;
-  background: #ffffff; /* 详情页全白背景 */
-  min-height: 100%;
-  padding-top: calc(56px + var(--cp-appbar-safe-top)); /* 只预留标题栏本身高度 */
-}
-
 .cp-xhs-note-detail-header {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: calc(56px + var(--cp-appbar-safe-top)); /* 增加下方留白 */
-  padding-top: calc(var(--cp-appbar-safe-top) + 5px); /* 顶部位置补偿，保持不变 */
+  height: calc(56px + var(--cp-appbar-safe-top));
+  padding-top: calc(var(--cp-appbar-safe-top) + 5px);
   display: flex;
   align-items: center;
   padding-left: 16px;
@@ -6845,7 +6828,7 @@
 }
 
 .cp-xhs-comment-section {
-  padding: 0 16px calc(120px + env(safe-area-inset-bottom, 0px));
+  padding: 0 16px 12px;
   background: #ffffff;
 }
 
@@ -6917,10 +6900,7 @@
 }
 
 .cp-xhs-detail-bottom-bar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  flex: 0 0 auto;
   height: calc(56px + env(safe-area-inset-bottom, 0px)); /* 明确指定高度 */
   background: #ffffff;
   border-top: 1px solid rgba(0, 0, 0, 0.05);
@@ -18416,10 +18396,6 @@
 }
 .cp-dead-tab:active {
   transform: none !important;
-}
-
-.cp-xhs-note-detail {
-  padding-top: calc(var(--cp-appbar-safe-top, 48px) + var(--cp-appbar-row-height, 42px)) !important;
 }
 
 .cp-xhs-video-moving-layer {
