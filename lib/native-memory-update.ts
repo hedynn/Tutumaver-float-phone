@@ -18,7 +18,8 @@ export function queueNativeMemoryUpdate(characterIds: string[], source: string, 
   queueMicrotask(() => {
     const batch = [...pending]; pending.clear(); scheduled = false;
     for (const [id, number] of batch) for (let i = 0; i < number; i++) incrementEventCounter(id,at);
-    if (!loadMemoryConfig().autoSummarizeEnabled) return;
+    const memoryConfig = loadMemoryConfig();
+    if (!memoryConfig.autoSummarizeEnabled && !memoryConfig.autoBuildCoreEnabled) return;
     void import("./memory-summarizer").then(async ({maybeRunSummarization}) => {
       for (const [id] of batch) {
         const character = loadCharacters().find(c => c.id === id);

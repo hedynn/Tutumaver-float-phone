@@ -103,7 +103,7 @@ export async function simpleLLMCall(
     config: ApiConfig,
     messages: { role: string; content: string }[],
     options?: { temperature?: number; max_tokens?: number; signal?: AbortSignal; label?: string; appId?: string; operation?: string; nativeTransport?: boolean;  },
-): Promise<{ content: string | null; error?: string; finishReason?: string; wasTruncated?: boolean }> {
+): Promise<{ content: string | null; error?: string; finishReason?: string; wasTruncated?: boolean; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } }> {
     const baseUrl = determineBaseUrl(config);
     if (!baseUrl || !config.apiKey) {
         recordErrorDiagnostic({ operation: options?.label || "API 请求", error: "API 地址或密钥无效" });
@@ -227,7 +227,7 @@ export async function simpleLLMCall(
         }
 
         recordErrorDiagnostic({operation:options?.label || "API 请求",succeeded:true});
-        return { content, finishReason, wasTruncated };
+        return { content, finishReason, wasTruncated, usage: extractUsage(data) };
     } catch (err) {
         console.warn("[simpleLLMCall] fetch error:", err);
         pushApiLog({

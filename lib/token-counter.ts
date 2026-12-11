@@ -27,3 +27,25 @@ export function remainingTokenBudget(
 ): number {
     return Math.max(0, maxContext - currentTokens - reserveForGeneration);
 }
+
+/** Build a chronological prefix that fits a local input-token budget.
+ * The estimator is deliberately local: this never makes a count-token API call.
+ */
+export function takeTokenBoundedPrefix<T>(
+    items: T[],
+    getText: (item: T) => string,
+    budget: number,
+): { selected: T[]; usedTokens: number; overflow: boolean } {
+    const selected: T[] = [];
+    let usedTokens = 0;
+    for (const item of items) {
+        const cost = estimateTokens(getText(item)) + 6;
+        if (usedTokens + cost > budget) {
+            if (selected.length === 0) return { selected: [], usedTokens: cost, overflow: true };
+            break;
+        }
+        selected.push(item);
+        usedTokens += cost;
+    }
+    return { selected, usedTokens, overflow: false };
+}
