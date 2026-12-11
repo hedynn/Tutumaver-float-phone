@@ -447,7 +447,7 @@ export function MemoryBankPage({
                 range === "all" ? { force: true } : sinceTimestamp ? { sinceTimestamp } : undefined,
             );
             if (result.success) {
-                showNotice("本轮总结已保存；剩余内容请查看进度或再次手动继续，不会后台连续追完。");
+                showNotice("所选范围已连续处理完成；如遇失败，已保存批次会保留，可恢复后继续。");
                 loadDetailData(selectedCharId);
                 loadCharacterList();
             } else {
@@ -724,7 +724,7 @@ export function MemoryBankPage({
         const label = type === "core" ? "核心记忆" : "长期记忆";
         return (
             <>
-                {selectedCharId&&type==="long_term"&&(memoryRunState(selectedCharId).historyPending||memoryRunState(selectedCharId).pending||memoryRunState(selectedCharId).error)&&<p className="menu-desc" role="status">{memoryRunState(selectedCharId).historyPending?"存在未补总结的旧历史，可选择日期范围手动提炼。 ":""}{memoryRunState(selectedCharId).pending?`待处理约 ${memoryRunState(selectedCharId).pending} 条事件。 `:""}{memoryRunState(selectedCharId).error||""} 自动请求有上限，失败后冷却；不会后台连续处理全部历史。</p>}
+                {selectedCharId&&type==="long_term"&&(memoryRunState(selectedCharId).historyPending||memoryRunState(selectedCharId).pending||memoryRunState(selectedCharId).error)&&<p className="menu-desc" role="status">{memoryRunState(selectedCharId).historyPending?"存在未补总结的旧历史，可选择日期范围手动提炼。 ":""}{memoryRunState(selectedCharId).pending?`待处理约 ${memoryRunState(selectedCharId).pending} 条事件。 `:""}{memoryRunState(selectedCharId).error||""} 自动维护按事件阈值触发，失败后冷却；手动历史补总结可连续分批处理。</p>}
                 {entries.length > 0 && (
                     <div className="mem-entry-toolbar">
                         <button
@@ -1146,7 +1146,7 @@ export function MemoryBankPage({
                                         <span style={{ width: 44 }} />
                                     </div>
                                     <div className="modal-body modal-body-tight" data-ui="modal-body">
-                                        <p className="menu-desc" style={{padding:12}}>每次最多1组（80个完整事件、约16000字素材）。只处理未总结的部分；再次选择同一范围可继续。关闭本窗口不会发起请求。</p>
+                                        <p className="menu-desc" style={{padding:12}}>按本地 Token 预算自动分批，按时间顺序连续处理所选范围。每批成功后保存进度；失败可恢复，不会重复处理已覆盖事件。关闭本窗口不会发起请求。</p>
                                         <div className="menu-group">
                                             {SUMMARIZE_RANGE_OPTIONS.map(option => (
                                                 <button
@@ -1170,7 +1170,7 @@ export function MemoryBankPage({
                 )}
 
                 {selectedCharId&&<div className="menu-group" style={{padding:12,display:'grid',gap:8}}>
-                    <p className="menu-desc" role="status">{memoryRunState(selectedCharId).paused?'该角色总结已暂停。':'每轮最多请求1组，完成后不连续追历史。'}{memoryRunState(selectedCharId).pending?` 剩余约 ${memoryRunState(selectedCharId).pending} 个事件。`:''}{memoryRunState(selectedCharId).rangeFrom?` 最近一组：${memoryRunState(selectedCharId).rangeFrom?.slice(0,10)} 至 ${memoryRunState(selectedCharId).rangeTo?.slice(0,10)}。`:''}{memoryRunState(selectedCharId).historyPending?' 旧历史仍保留，可选择范围手动继续。':''}{memoryRunState(selectedCharId).error||''}</p>
+                    <p className="menu-desc" role="status">{memoryRunState(selectedCharId).paused?'该角色总结已暂停。':'按 Token 预算连续分批；成功批次会自动保存进度。'}{memoryRunState(selectedCharId).pending?` 剩余约 ${memoryRunState(selectedCharId).pending} 个事件。`:''}{memoryRunState(selectedCharId).completedBatches?` 已完成 ${memoryRunState(selectedCharId).completedBatches} 批。 `:""}{memoryRunState(selectedCharId).rangeFrom?` 最近一组：${memoryRunState(selectedCharId).rangeFrom?.slice(0,10)} 至 ${memoryRunState(selectedCharId).rangeTo?.slice(0,10)}。`:''}{memoryRunState(selectedCharId).historyPending?' 旧历史仍保留，可选择范围手动继续。':''}{memoryRunState(selectedCharId).error||''}</p>
                     <button className="ui-btn" onClick={()=>memoryRunState(selectedCharId).paused?resumeMemoryRun(selectedCharId):pauseMemoryRun(selectedCharId)}>{memoryRunState(selectedCharId).paused?'恢复自动总结（下次活动时检查）':'暂停总结／取消当前请求'}</button>
                 </div>}
                 {/* Memory source filter — one entry row, full picker lives in a bottom sheet */}
