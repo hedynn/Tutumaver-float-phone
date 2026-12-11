@@ -9,7 +9,6 @@ import {
     loadMemoryEntriesByType,
     saveMemoryEntry,
     getCoreMemoryCounter,
-    setLastCoreSummarizedTimestamp,
 } from "./memory-storage";
 import { resolveAuxiliaryApiConfig } from "./settings-storage";
 import { simpleLLMCall } from "./api-helpers";
@@ -36,6 +35,13 @@ function formatCoreTimelineForSummarization(entries: CoreTimelineItem[]) {
     };
 }
 
+/**
+ * Both automatic maintenance and the manual "summarize" action are incremental.
+ * A long-term entry is pending exactly when no currently existing core entry
+ * references its ID. This makes deleting one core entry naturally release its
+ * source entries for a later summary, without touching the long-term records.
+ * Clearing all core entries releases all long-term entries for a fresh rebuild.
+ */
 async function runCoreMemoryUnlocked(
     characterId: string,
     characterName: string,
@@ -43,45 +49,65 @@ async function runCoreMemoryUnlocked(
 ): Promise<{ success: boolean; error?: string; rebuiltCount?: number }> {
     const config = loadMemoryConfig();
     const counterAtStart = getCoreMemoryCounter(characterId);
-    const allLongTermEntries = await loadMemoryEntriesByType(characterId, "long_term");
+    const [allLongTermEntries, existingCoreEntries] = await Promise.all([
+        loadMemoryEntriesByType(characterId, "long_term"),
+        loadMemoryEntriesByType(characterId, "core"),
+    ]);
     if (!allLongTermEntries.length) return { success: false, error: "没有可用于总结核心记忆的长期记忆" };
+
+    // Recompute coverage from live core records every run. Do not rely on a
+    // permanent watermark: deleting a core record must make its sources pending.
+    const coveredIds = new Set<string>();
+    for (const core of existingCoreEntries) {
+        const ids = core.metadata?.sourceLongTermIds;
+        if (Array.isArray(ids)) for (const id of ids) coveredIds.add(String(id));
+    }
+
+    const entries: CoreTimelineItem[] = allLongTermEntries
+        .filter(entry => !coveredIds.has(entry.id))
+        .map(entry => ({
+            id: entry.id,
+            timestamp: eventTimestamp(entry),
+            content: `${memoryDateLabel(entry)} ${entry.content}`,
+            sourceApp: entry.sourceApp,
+            sourceSessionIds: Array.isArray(entry.metadata?.sourceSessionIds) ? entry.metadata.sourceSessionIds.map(String) : [],
+        }))
+        .sort((a,b) => a.timestamp.localeCompare(b.timestamp) || a.id.localeCompare(b.id));
+
+    if (!entries.length) {
+        acknowledgeCoreEvents(characterId, counterAtStart);
+        updateMemoryRunState(characterId, { pending: 0, activeTask: undefined, lastProgressAt: Date.now() });
+        return { success: true, rebuiltCount: 0 };
+    }
 
     const apiConfig = resolveAuxiliaryApiConfig("memorySummaryApiConfigId");
     if (!apiConfig) return { success: false, error: "未配置记忆总结 API（请在绑定配置 → 辅助API绑定中设置）" };
 
-    // Full rebuild: intentionally include every current long-term entry, including those
-    // referenced by older core records. Old core records are retained for user cleanup.
-    const entries: CoreTimelineItem[] = allLongTermEntries.map(entry => ({
-        id: entry.id,
-        timestamp: eventTimestamp(entry),
-        content: `${memoryDateLabel(entry)} ${entry.content}`,
-        sourceApp: entry.sourceApp,
-        sourceSessionIds: Array.isArray(entry.metadata?.sourceSessionIds) ? entry.metadata.sourceSessionIds.map(String) : [],
-    })).sort((a,b) => a.timestamp.localeCompare(b.timestamp) || a.id.localeCompare(b.id));
-
-    const priorState = memoryRunState(characterId);
-    const rebuildId = priorState.coreRebuildId || `core-rebuild:${characterId}:${Date.now()}`;
-    const completedIds = new Set(priorState.coreRebuildId === rebuildId ? priorState.coreRebuildCompletedIds || [] : []);
-    const existingParts = (await loadMemoryEntriesByType(characterId,"core")).filter(entry=>entry.metadata?.coreRebuildId===rebuildId);
-    // Recover a batch committed just before an app interruption but before its progress checkpoint.
-    for (const part of existingParts) {
-        const ids = Array.isArray(part.metadata?.sourceLongTermIds) ? part.metadata!.sourceLongTermIds as string[] : [];
-        ids.forEach(id=>completedIds.add(String(id)));
-    }
-    const remaining = entries.filter(entry => !completedIds.has(entry.id));
     const promptTemplate = config.coreMemoryPrompt?.trim() || DEFAULT_CORE_MEMORY_PROMPT;
     const promptOverhead = estimateTokens(promptTemplate) + 1800;
     const calibrationModel = `${apiConfig.provider}:${apiConfig.defaultModel}`;
+    const priorState = memoryRunState(characterId);
     const tokenRatio = Math.min(2,Math.max(0.5,priorState.tokenEstimateModel===calibrationModel?priorState.tokenEstimateRatio||1:1));
     const targetEstimatedInput = Math.min(120000,Math.max(32000,Math.floor(64000/tokenRatio)));
     const batchBudget = Math.max(12000,targetEstimatedInput-promptOverhead-6000);
-    let rebuiltCount = existingParts.length;
+    let savedCount = 0;
 
-    updateMemoryRunState(characterId,{activeTask:"core",coreRebuildId:rebuildId,coreRebuildCompletedIds:[...completedIds],pending:remaining.length,processedEvents:completedIds.size,completedBatches:rebuiltCount});
+    updateMemoryRunState(characterId, {
+        activeTask: "core",
+        pending: entries.length,
+        processedEvents: 0,
+        completedBatches: 0,
+        rangeFrom: entries[0].timestamp,
+        rangeTo: entries[entries.length - 1].timestamp,
+        lastProgressAt: Date.now(),
+    });
 
-    while (remaining.length) {
-        if (memoryRunSignal(characterId)?.aborted) return {success:false,error:"核心记忆重建已暂停，旧核心记忆和已完成批次均保留"};
-        const batch = takeTokenBoundedPrefix(remaining,e=>`[${e.timestamp}] ${e.content}`,batchBudget);
+    // The in-memory remaining list is a chronological prefix. Every successful
+    // save commits sourceLongTermIds atomically with the core entry; after an
+    // interruption the next invocation recalculates coverage from persisted data.
+    while (entries.length) {
+        if (memoryRunSignal(characterId)?.aborted) return {success:false,error:"核心记忆总结已暂停，已完成批次保留"};
+        const batch = takeTokenBoundedPrefix(entries,e=>`[${e.timestamp}] ${e.content}`,batchBudget);
         if (!batch.selected.length) return {success:false,error:"单条长期记忆已超过核心总结 Token 预算，原文保留；请先拆分该条记忆"};
         const limited = batch.selected;
         const formatted = formatCoreTimelineForSummarization(limited);
@@ -92,7 +118,7 @@ async function runCoreMemoryUnlocked(
             .replace(/\{\{latest\}\}/gi,formatted.latest)
             .replace(/\{\{events\}\}/gi,formatted.eventsText)
             .replace(/\{\{longTermMemories\}\}/gi,formatted.eventsText)
-            + "\n本批核心记忆请保留可核实事实；可按主题分段，不要遗漏或截断。";
+            + "\n你正在把新增的长期记忆整理为更高层次的核心记忆。只总结本批长期记忆中新增的事实、发展和稳定信息；同一事件在多条素材中重复出现时应合并，不要重复叙述。不要把不同日期或存在冲突的事实擅自合并；保留可核实的时间、人物、关系变化、承诺和结果。";
 
         const estimatedPromptTokens = estimateTokens(prompt) + 4;
         const result = await simpleLLMCall(
@@ -101,7 +127,7 @@ async function runCoreMemoryUnlocked(
             {appId:"memory",temperature:0.3,signal:memoryRunSignal(characterId),label:`${options?.automatic?"自动":"手动"}核心记忆·${characterName}·${limited.length}条/${batch.usedTokens}估算Token`},
         );
         if(result.usage?.prompt_tokens&&result.usage.prompt_tokens>0){const observed=result.usage.prompt_tokens/Math.max(1,estimatedPromptTokens);const old=memoryRunState(characterId).tokenEstimateRatio||observed;updateMemoryRunState(characterId,{tokenEstimateRatio:Math.min(2,Math.max(0.5,old*0.7+observed*0.3)),tokenEstimateModel:calibrationModel,lastPromptTokens:result.usage.prompt_tokens,lastEstimatedTokens:estimatedPromptTokens});}
-        if (memoryRunSignal(characterId)?.aborted) return {success:false,error:"核心记忆重建已暂停，已完成批次保留"};
+        if (memoryRunSignal(characterId)?.aborted) return {success:false,error:"核心记忆总结已暂停，已完成批次保留"};
         if (result.error || !result.content?.trim() || result.wasTruncated) return {success:false,error:result.error || (result.wasTruncated ? "核心记忆结果疑似被截断，未保存" : "核心记忆总结结果为空")};
 
         const sourceCounts = new Map<string,number>();
@@ -112,9 +138,7 @@ async function runCoreMemoryUnlocked(
             id:`mem_core_${Date.now()}_${Math.random().toString(36).slice(2,8)}`,
             characterId,sourceApp:dominantSource,type:"core",content:result.content.trim(),importance:0.95,createdAt:now,updatedAt:now,
             metadata:{
-                coreRebuildId:rebuildId,
-                coreRebuildPart:rebuiltCount+1,
-                coreRebuildComplete:false,
+                coreBuildMode:"incremental",
                 summarizedLongTermEntries:limited.length,
                 sourceLongTermIds:limited.map(entry=>entry.id),
                 occurredFrom:limited[0].timestamp,
@@ -124,26 +148,20 @@ async function runCoreMemoryUnlocked(
             },
         };
         await saveMemoryEntry(coreEntry);
-        for (const entry of limited) completedIds.add(entry.id);
-        rebuiltCount++;
-        const lastTimestamp = limited[limited.length-1].timestamp;
-        setLastCoreSummarizedTimestamp(characterId,lastTimestamp);
-        updateMemoryRunState(characterId,{
-            coreRebuildId:rebuildId,coreRebuildCompletedIds:[...completedIds],
-            pending:entries.length-completedIds.size,processedEvents:completedIds.size,
-            completedBatches:rebuiltCount,rangeFrom:limited[0].timestamp,rangeTo:lastTimestamp,lastProgressAt:Date.now(),
+        savedCount++;
+        updateMemoryRunState(characterId, {
+            pending: entries.length-limited.length,
+            processedEvents: (memoryRunState(characterId).processedEvents||0)+limited.length,
+            completedBatches: savedCount,
+            rangeTo: limited[limited.length-1].timestamp,
+            lastProgressAt: Date.now(),
         });
-        // Remove only the successfully persisted prefix from this in-memory run.
-        remaining.splice(0,limited.length);
+        entries.splice(0,limited.length);
     }
 
-    // Mark the final part as the completion marker; previous generations remain untouched.
-    const allCore = await loadMemoryEntriesByType(characterId,"core");
-    const finalPart = allCore.filter(entry=>entry.metadata?.coreRebuildId===rebuildId).sort((a,b)=>Number(a.metadata?.coreRebuildPart||0)-Number(b.metadata?.coreRebuildPart||0)).at(-1);
-    if (finalPart) await saveMemoryEntry({...finalPart,updatedAt:new Date().toISOString(),metadata:{...finalPart.metadata,coreRebuildComplete:true}});
-    acknowledgeCoreEvents(characterId,counterAtStart);
-    updateMemoryRunState(characterId,{coreRebuildId:undefined,coreRebuildCompletedIds:undefined,pending:0,activeTask:undefined,lastProgressAt:Date.now()});
-    return {success:true,rebuiltCount};
+    acknowledgeCoreEvents(characterId, counterAtStart);
+    updateMemoryRunState(characterId,{pending:0,activeTask:undefined,lastProgressAt:Date.now()});
+    return {success:true,rebuiltCount:savedCount};
 }
 
 export async function maybeRunCoreMemoryPipeline(characterId:string,characterName:string):Promise<void>{
@@ -154,6 +172,7 @@ export async function maybeRunCoreMemoryPipeline(characterId:string,characterNam
     await runCoreMemoryPipeline(characterId,characterName,{automatic:true});
 }
 
+/** Manual and automatic core maintenance intentionally share incremental semantics. */
 export async function runCoreMemoryPipeline(characterId:string,characterName:string,options?:{force?:boolean;automatic?:boolean}):ReturnType<typeof runCoreMemoryUnlocked>{
     return withMemoryRun(characterId,async()=>{
         try{
