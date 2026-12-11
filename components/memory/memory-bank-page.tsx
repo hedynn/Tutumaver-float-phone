@@ -469,15 +469,15 @@ export function MemoryBankPage({
 
             const result = await runCoreMemoryPipeline(selectedCharId, selectedChar?.name ?? "");
             if (result.success) {
-                showNotice(result.rebuiltCount ? `核心记忆已重建（${result.rebuiltCount}条）` : "核心记忆已重建");
+                showNotice(result.rebuiltCount ? `新增核心记忆已保存（${result.rebuiltCount}条）` : "没有尚未总结的长期记忆");
                 loadDetailData(selectedCharId);
                 loadCharacterList();
             } else {
                 showNotice(result.error || "核心记忆重建失败");
             }
         } catch (err) {
-            console.error("[MemoryBank] Manual core rebuild failed:", err);
-            showNotice("核心记忆重建失败: " + String(err));
+            console.error("[MemoryBank] Manual core summary failed:", err);
+            showNotice("核心记忆总结失败: " + String(err));
         } finally {
             setRebuildingCore(false);
         }
@@ -1122,7 +1122,7 @@ export function MemoryBankPage({
                                 <MemorySettingsIcon icon={Brain} color={BINDING_ACCENTS.embedding} />
                                 <div className="menu-label-group">
                                     <span className="menu-label">核心记忆手动总结</span>
-                                    <span className="menu-desc">将长期记忆整理为核心记忆</span>
+                                    <span className="menu-desc">只整理尚未进入核心记忆的长期记忆</span>
                                 </div>
                                 <div className="menu-right">
                                     <button
@@ -1131,7 +1131,7 @@ export function MemoryBankPage({
                                         disabled={rebuildingCore}
                                     >
                                         <Archive size={12} className="mr-1" />
-                                        {rebuildingCore ? "处理中..." : "重建"}
+                                        {rebuildingCore ? "处理中..." : "总结"}
                                     </button>
                                 </div>
                             </div>
