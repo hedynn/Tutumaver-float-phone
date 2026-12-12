@@ -292,7 +292,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
 
             <div className="cp-instagram-grid">
               {posts.map((post) => (
-                <button key={post.id} type="button" className="cp-instagram-tile" onClick={() => setSelectedPostId(post.id)}>
+                <button key={post.id} type="button" data-list-item={post.id} className="cp-instagram-tile" onClick={() => setSelectedPostId(post.id)}>
                   <div className="cp-instagram-tile-cover">{post.coverIcon}</div>
                   <span className="cp-instagram-tile-caption">{post.imageDescription || post.location || ""}</span>
                 </button>

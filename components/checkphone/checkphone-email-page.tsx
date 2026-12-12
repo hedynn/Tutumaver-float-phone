@@ -229,7 +229,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
 
                   return (
                     <button
-                      key={email.id}
+                      data-list-item={email.id} key={email.id}
                       type="button"
                       className={`cp-email-item ${email.unread ? "is-unread" : ""}`}
                       onClick={() => setSelectedEmailId(email.id)}

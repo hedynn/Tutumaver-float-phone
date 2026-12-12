@@ -431,7 +431,7 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
               </button>
               <div className="cp-youtube-history-strip">
                 {watchHistory.slice(0, 4).map((video) => (
-                  <button key={video.id} type="button" className="cp-youtube-strip-card" onClick={() => navigate("history")}>
+                  <button key={video.id} type="button" data-list-item={video.id} className="cp-youtube-strip-card" onClick={() => navigate("history")}>
                     <div className="cp-youtube-strip-thumb">
                       {video.cover?<img src={video.cover} alt="" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/>:null}
                       <span>{getThumbnailLabel(video)}</span>

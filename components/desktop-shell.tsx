@@ -48,6 +48,7 @@ import { QuestionBoxApp } from "@/components/question-box/question-box-app";
 import { maybeGenerateLysnBackgroundMessage } from "@/lib/lysn-background";
 import { maybeGenerateSmsBackgroundMessage } from "@/lib/sms-background";
 import { PhoneSettingsApp } from "@/components/phone-settings-app";
+import { installListReturn } from "@/lib/list-return";
 import { PhoneChatApp } from "@/components/chat/phone-chat-app";
 import { PhonePlaceholderApp } from "@/components/phone-placeholder-app";
 import MusicApp from "@/components/music/music-app";
@@ -1627,6 +1628,9 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   const [slotIconHeight, setSlotIconHeight] = useState<number | null>(null);
   const [slotRowStep, setSlotRowStep] = useState<number | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (activeApp && shellRef.current) return installListReturn(shellRef.current);
+  }, [activeApp]);
   const glassBusyTimerRef = useRef<number>(0);
   const iconGridRef = useRef<HTMLElement | null>(null);
   const swipeRef = useRef<{

@@ -332,7 +332,7 @@ function XiaohongshuNoteCard({
   return (
     <button
       type="button"
-      className={`cp-xhs-note-card cp-xhs-note-card--${variant} ${isVideo ? "cp-xhs-note-card--video" : ""}`}
+      data-list-item={note.id} className={`cp-xhs-note-card cp-xhs-note-card--${variant} ${isVideo ? "cp-xhs-note-card--video" : ""}`}
       onClick={onOpen}
     >
       {isVideo ? (

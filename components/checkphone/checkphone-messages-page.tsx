@@ -265,7 +265,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
           <div className="cp-messages-thread-list">
             {[...display.normal, ...(showBlocked ? display.blocked : [])].map((thread) => (
               <button
-                key={thread.id}
+                data-list-item={thread.id} key={thread.id}
                 type="button"
                 className="cp-message-thread-card"
                 onClick={() => setSelectedThreadId(thread.id)}

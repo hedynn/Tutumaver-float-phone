@@ -169,7 +169,7 @@ export function CheckPhoneNotesPage({
             {payload && visibleNotes.length > 0 && (
               <div className="cp-notes-native-list">
                 {visibleNotes.map((note) => (
-                  <button key={note.id} type="button" className="cp-notes-native-row" onClick={() => setSelectedNoteId(note.id)}>
+                  <button key={note.id} type="button" data-list-item={note.id} className="cp-notes-native-row" onClick={() => setSelectedNoteId(note.id)}>
                     <div className="cp-notes-row-copy">
                       <strong><CheckPhoneBilingualText text={note.title || "无标题"} tone="notes" /></strong>
                       <span className="cp-notes-row-preview"><CheckPhoneBilingualText text={note.preview || note.body} tone="notes" /></span>

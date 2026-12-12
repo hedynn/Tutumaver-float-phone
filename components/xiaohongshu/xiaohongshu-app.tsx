@@ -533,7 +533,7 @@ function NoteCard({
 }) {
   const variant = getNoteCardVariant(note);
   return (
-    <button type="button" className={`cp-xhs-note-card cp-xhs-note-card--${variant}`} onClick={onOpen}>
+    <button data-list-item={note.id} type="button" className={`cp-xhs-note-card cp-xhs-note-card--${variant}`} onClick={onOpen}>
       <NoteImage
         note={note}
         imageMap={imageMap}
@@ -781,6 +781,9 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
   const mainScrollRef = useRef<HTMLDivElement | null>(null);
   const detailScrollRef = useRef<HTMLElement | null>(null);
   const mainScrollTopRef = useRef(0);
+  useLayoutEffect(() => {
+    if (!visible) mainScrollTopRef.current = 0;
+  }, [visible]);
 
   const selectedNote = selectedNoteId ? state.notes.find(note => note.id === selectedNoteId) ?? null : null;
   const requestClose = () => onClose(busy !== "idle");

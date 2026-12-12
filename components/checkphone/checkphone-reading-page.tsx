@@ -55,7 +55,7 @@ function ReadingCover({ book }: { book: CheckPhoneReadingBook }) {
 
 function ReadingBookCard({ book, onOpen }: { book: CheckPhoneReadingBook; onOpen: () => void }) {
   return (
-    <button type="button" className="cp-reader-library-item" onClick={onOpen}>
+    <button type="button" data-list-item={book.id} className="cp-reader-library-item" onClick={onOpen}>
       <ReadingCover book={book} />
       <strong>{book.title}</strong>
       <span>{book.author}</span>

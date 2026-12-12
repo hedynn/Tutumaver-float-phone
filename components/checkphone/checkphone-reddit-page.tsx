@@ -125,7 +125,7 @@ function RedditMetric({ value, label }: { value: string; label: string }) {
 
 function RedditPostCard({ post }: { post: CheckPhoneRedditPost }) {
   return (
-    <article className="cp-reddit-feed-card">
+    <article data-list-item={post.id} className="cp-reddit-feed-card">
       <div className="cp-reddit-card-source">
         <span className="cp-reddit-source-icon">r/</span>
         <div>

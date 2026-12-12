@@ -249,7 +249,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                   {albums.map((album) => {
                     const cover = photos.find((photo) => photo.id === album.coverPhotoId);
                     return (
-                      <button key={album.id} type="button" className="cp-photo-album-card" onClick={() => setSelectedAlbumId(album.id)}>
+                      <button key={album.id} type="button" data-list-item={album.id} className="cp-photo-album-card" onClick={() => setSelectedAlbumId(album.id)}>
                         <div className={`cp-photo-album-cover ${cover ? getToneClass(cover.tone) : "cp-photo-thumb--mist"}`}>
                           {cover ? <PhotoPreviewIcon icon={cover.previewIcon} /> : null}
                         </div>

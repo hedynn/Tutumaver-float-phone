@@ -929,7 +929,7 @@ export function CheckPhoneChatPage({
                     <button
                       key={item.id}
                       type="button"
-                      className="cp-kakao-conversation-card"
+                      data-list-item={item.id} className="cp-kakao-conversation-card"
                       onClick={() => {
                         olderMessageScroll.current = null;
                         setVisibleMessageCount(CHAT_INITIAL_VISIBLE_MESSAGE_COUNT);
@@ -1092,7 +1092,7 @@ export function CheckPhoneChatPage({
                     <button
                       key={item.id}
                       type="button"
-                      className="cp-kakao-group-card"
+                      data-list-item={item.id} className="cp-kakao-group-card"
                       onClick={() => setSelectedGroupId(item.id)}
                         style={{
                           background: "rgba(255, 255, 255, 0.86)",
@@ -1274,7 +1274,7 @@ export function CheckPhoneChatPage({
                   {payload.contacts.filter((item) => matchesSearch(item.name)).map((item) => (
                     <article
                       key={item.id}
-                      className="cp-kakao-contact-card"
+                      data-list-item={item.id} className="cp-kakao-contact-card"
                         style={{
                           background: "rgba(255, 255, 255, 0.86)",
                           padding: "15px 18px",

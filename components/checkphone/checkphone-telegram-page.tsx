@@ -325,7 +325,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
                 const last = getLastMessage(thread);
                 return (
                   <button
-                    key={thread.id}
+                    data-list-item={thread.id} key={thread.id}
                     type="button"
                     className="cp-telegram-thread-card"
                     onClick={() => setSelectedThreadId(thread.id)}

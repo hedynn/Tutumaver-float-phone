@@ -615,7 +615,7 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
 function PostList({ posts, zh, ja, translationEnabled, onOpen, empty }: { posts: TheqooPost[]; zh: boolean; ja: boolean; translationEnabled: boolean; onOpen: (p: TheqooPost) => void; empty: string }) {
   return posts.length ? <>{posts.map(p => {
     const title = zh || !translationEnabled ? (p.titleTranslated || p.titleOriginal) : p.titleOriginal;
-    return <button key={p.id} className={styles.postRow} onClick={() => onOpen(p)}>
+    return <button key={p.id} data-list-item={p.id} className={styles.postRow} onClick={() => onOpen(p)}>
       <span className={styles.postTitle}>{title}</span>
       <span className={styles.postMeta}>
         <span className={styles.cat}>{zh ? CAT_ZH[p.category] || p.category : ja ? CAT_JA[p.category] || p.category : p.category}</span><span>·</span><span>{zh ? "匿名用户" : ja ? "名無しさん" : "무명의 더쿠"}</span><span>·</span><span>{new Date(p.createdAt).toLocaleDateString(zh ? "zh-CN" : ja ? "ja-JP" : "ko-KR")}</span><span>·</span><span>{zh ? "浏览" : ja ? "閲覧" : "조회"} {p.views.toLocaleString()}</span><span>💬 {p.comments.length}</span>

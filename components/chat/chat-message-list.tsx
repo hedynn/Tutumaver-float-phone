@@ -468,6 +468,7 @@ function SessionItem({ session, onSelect, isPinned,swipeOpen,onSwipeChange }: { 
     return (
         <ChatSwipeRow open={swipeOpen} onOpenChange={onSwipeChange} hidden={hidden} onToggle={()=>toggleHiddenChat(session.id)} pinned={!!isPinned} onPin={()=>{saveChatSessions(loadChatSessions().map(s=>s.id===session.id?{...s,isPinned:!s.isPinned}:s));window.dispatchEvent(new Event("chat-messages-updated"));}} onRemove={()=>removeChatListEntry(session.id)}>
         <div
+            data-list-item={session.id}
             className={`minimal-list-item${isPinned ? ' chat-pinned' : ''}${hidden?' reverse-hidden-chat':''}`}
             role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'&&!swipeOpen)onSelect();}}
             onClick={onSelect}

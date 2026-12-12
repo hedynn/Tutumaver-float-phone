@@ -172,7 +172,7 @@ function WeiboPostCard({
   return (
     <button
       type="button"
-      className="cp-weibo-post-card"
+      data-list-item={post.id} className="cp-weibo-post-card"
       onClick={onOpen}
       style={{
         display: "block",

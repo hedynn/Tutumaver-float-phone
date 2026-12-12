@@ -734,7 +734,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   // STAGE 2: PURE FULLSCREEN IMMERSIVE SIMULATOR
   if (activeCharacter) {
     return (
-      <div className="cp-fullscreen-simulator">
+      <div className="cp-fullscreen-simulator" data-list-scope={activeCharacter.id + ":" + (selectedAppId || "desktop")}>
         <div className={`cp-fullscreen-inner${!manifest ? " is-empty" : ""}${isEmbeddedAppOpen ? " has-embedded-app" : ""}`}>
           {/* Floating Controls overhauled for real status bar */}
           {!isEmbeddedAppOpen && (

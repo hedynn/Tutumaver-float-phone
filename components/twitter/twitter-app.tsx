@@ -676,7 +676,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     const bookmarked = state.actions.some(a => a.actorId === activeAccount && a.targetPostId === post.id && a.kind === "bookmark");
     const reposted = state.posts.some(p => p.authorId === activeAccount && p.repostOfId === post.id);
     const quote = post.quotePostId ? state.posts.find(p => p.id === post.quotePostId) : undefined;
-    return <article className={`${styles.post} ${post.replyToId ? styles.commentPost : ""}`} key={post.id}>
+    return <article data-list-item={post.id} className={`${styles.post} ${post.replyToId ? styles.commentPost : ""}`} key={post.id}>
       <button className={styles.avatarButton} onClick={() => openProfile(post.authorId)}><Avatar image={author.avatarUrl} label={author.name} /></button>
       <div className={styles.postBody}>
         <div className={styles.postHeader}><button onClick={() => openProfile(post.authorId)}><b>{author.name}</b>{author.verification && author.verification !== "none" && <BadgeCheck size={15} className={`${styles.verifyBadge} ${styles[`badge${author.verification}`]}`} />} <span>@{author.handle} · {timestamp(post.createdAt)}</span></button><button aria-label="帖子操作" onClick={() => setPostMenuId(post.id)}><MoreHorizontal size={18} /></button></div>
