@@ -117,13 +117,17 @@
 }
 
 
-/* Voice favorite dialog: this is a separate modal from the call settings/action/input dialogs.
-   Scope it to an enabled voice-call surface only; leave ordinary settings dialogs untouched.
-   Its glass blur follows the transcript editor's blur amount, not the adjustable call controls. */
+/* Match the video notice's glass surface without blurring the whole call. */
+.voicecall-cards :is(.chat-call-dialog, .voice-feature-dialog) {
+  -webkit-backdrop-filter: blur(var(--tvc-blur, 10px)) !important;
+  backdrop-filter: blur(var(--tvc-blur, 10px)) !important;
+}
+.voicecall-cards:not([data-call-visual]) .chat-call-dialog {
+  background: rgba(41,37,46,.78);
+  border: 1px solid rgba(255,255,255,.18);
+}
 [data-call-visual="voice"] .voice-feature-overlay {
   background: var(--tvcv-dialog-backdrop, rgba(0,0,0,.62)) !important;
-  -webkit-backdrop-filter: blur(var(--tvc-blur,10px)) !important;
-  backdrop-filter: blur(var(--tvc-blur,10px)) !important;
 }
 [data-call-visual="voice"] .voice-feature-dialog {
   background: var(--tvcv-dialog-bg, rgba(41,37,46,.88)) !important;
@@ -131,8 +135,6 @@
   border: 1px solid var(--tvcv-dialog-border, rgba(255,255,255,.18)) !important;
   border-radius: var(--tvcv-dialog-radius, 16px) !important;
   box-shadow: var(--tvcv-dialog-shadow, 0 8px 28px rgba(0,0,0,.24)) !important;
-  backdrop-filter: blur(var(--tvc-blur,10px)) !important;
-  -webkit-backdrop-filter: blur(var(--tvc-blur,10px)) !important;
 }
 [data-call-visual="voice"] .voice-feature-dialog .settings-dialog-heading,
 [data-call-visual="voice"] .voice-feature-dialog .settings-dialog-heading h3,
