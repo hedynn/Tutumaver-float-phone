@@ -461,28 +461,13 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
         }
     }, [isVideo, started, minimized, androidTextInputOnly, holdToTalk, callState, isMuted, inputMode, startListening]);
     const handleInputModeToggle = useCallback(() => {
-        if (androidTextInputOnly) {
-            if (sttRef.current) {
-                sttRef.current.abort();
-                sttRef.current = null;
-            }
+        if (androidTextInputOnly || inputMode === "voice") {
+            sttRef.current?.abort();
+            sttRef.current = null;
             setInterimText("");
-            if (stateRef.current === "USER_SPEAKING")
-                setCallState("IDLE");
+            if (stateRef.current === "USER_SPEAKING") setCallState("IDLE");
             setInputMode("text");
-            return;
-        }
-        if (inputMode === "voice") {
-            if (sttRef.current) {
-                sttRef.current.abort();
-                sttRef.current = null;
-            }
-            setInterimText("");
-            if (stateRef.current === "USER_SPEAKING")
-                setCallState("IDLE");
-            setInputMode("text");
-        }
-        else {
+        } else {
             setInputMode("voice");
         }
     }, [androidTextInputOnly, inputMode]);

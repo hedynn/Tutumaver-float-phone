@@ -121,10 +121,9 @@ select cron.unschedule(jobid)
   from cron.job
  where jobname = 'ai-phone-personal-push-jobs-scan';
 
--- 每分钟扫描一次到期任务。任务到点后最晚 60 秒被派发，对离线兜底推送足够；
--- 相比 10 秒一扫，cron.job_run_details 日志量降到 1/6，数据库更省。
+-- 每 20 秒扫描到期任务。
 -- 仅调度正常 Chat 离线消息生成任务。
-select cron.schedule('ai-phone-personal-push-jobs-scan', '* * * * *', $CRON$
+select cron.schedule('ai-phone-personal-push-jobs-scan', '20 seconds', $CRON$
   update public.push_jobs
      set status = 'pending', updated_at = now()
    where status = 'running' and updated_at < now() - interval '20 minutes';

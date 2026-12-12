@@ -1,4 +1,5 @@
 "use client";
+import { createVideoGestures } from "@/components/xiaohongshu/video-gestures";
 import { isSupportingCharacter } from "@/lib/character-types";
 import {useConversationEntryRemoval} from "@/components/social/conversation-entry-removal";
 import {useSnapshotNavigation} from "@/lib/shared-snapshot-navigation";
@@ -2161,91 +2162,12 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
     }, 190);
   }
 
-  function animateSiblingVideo(direction: "previous" | "next"): boolean {
-    if (selectedNote?.type !== "video" || videoCommentsOpen) return false;
-    const nextVideo = getSiblingVideo(direction);
-    if (!nextVideo) return false;
-    setVideoDragSettling(true);
-    setVideoDragDirection(direction);
-    setVideoDragOffset(direction === "next" ? -window.innerHeight : window.innerHeight);
-    settleVideoDrag(nextVideo.id);
-    return true;
-  }
-
-  function handleVideoWheel(event: WheelEvent<HTMLDivElement>) {
-    if (videoCommentsOpen) return;
-    const absY = Math.abs(event.deltaY);
-    if (absY < 42 || absY < Math.abs(event.deltaX)) return;
-    event.preventDefault();
-    const now = Date.now();
-    if (now - videoLastWheelAtRef.current < 520) return;
-    videoLastWheelAtRef.current = now;
-    animateSiblingVideo(event.deltaY > 0 ? "next" : "previous");
-  }
-
-  function handleVideoTouchStart(event: TouchEvent<HTMLDivElement>) {
-    if (videoCommentsOpen) return;
-    if (videoSettleTimerRef.current !== null) {
-      window.clearTimeout(videoSettleTimerRef.current);
-      videoSettleTimerRef.current = null;
-    }
-    setVideoDragSettling(false);
-    setVideoDragOffset(0);
-    setVideoDragDirection(null);
-    const touch = event.touches[0];
-    videoSwipeStartRef.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
-  }
-
-  function handleVideoTouchMove(event: TouchEvent<HTMLDivElement>) {
-    if (videoCommentsOpen) return;
-    const start = videoSwipeStartRef.current;
-    const touch = event.touches[0];
-    if (!start || !touch) return;
-    const deltaX = touch.clientX - start.x;
-    const deltaY = touch.clientY - start.y;
-    const absY = Math.abs(deltaY);
-    if (absY < 2 || absY < Math.abs(deltaX) * 1.12) return;
-    const direction = deltaY < 0 ? "next" : "previous";
-    const nextVideo = getSiblingVideo(direction);
-    if (!nextVideo) {
-      setVideoDragOffset(0);
-      setVideoDragDirection(null);
-      return;
-    }
-    event.preventDefault();
-    setVideoDragSettling(false);
-    setVideoDragDirection(direction);
-    setVideoDragOffset(deltaY);
-  }
-
-  function handleVideoTouchEnd(event: TouchEvent<HTMLDivElement>) {
-    if (videoCommentsOpen) return;
-    const start = videoSwipeStartRef.current;
-    videoSwipeStartRef.current = null;
-    const touch = event.changedTouches[0];
-    if (!start || !touch) return;
-    const deltaX = touch.clientX - start.x;
-    const deltaY = touch.clientY - start.y;
-    const absY = Math.abs(deltaY);
-    if (absY < 56 || absY < Math.abs(deltaX) * 1.15) {
-      setVideoDragSettling(true);
-      setVideoDragOffset(0);
-      settleVideoDrag();
-      return;
-    }
-    const direction = deltaY < 0 ? "next" : "previous";
-    const nextVideo = getSiblingVideo(direction);
-    if (!nextVideo) {
-      setVideoDragSettling(true);
-      setVideoDragOffset(0);
-      settleVideoDrag();
-      return;
-    }
-    setVideoDragSettling(true);
-    setVideoDragDirection(direction);
-    setVideoDragOffset(direction === "next" ? -window.innerHeight : window.innerHeight);
-    settleVideoDrag(nextVideo.id);
-  }
+  const { handleVideoWheel, handleVideoTouchStart, handleVideoTouchMove, handleVideoTouchEnd } =
+    createVideoGestures({
+      activeNoteIsVideo: selectedNote?.type === "video", videoCommentsOpen, getSiblingVideo, settleVideoDrag,
+      setVideoDragSettling, setVideoDragDirection, setVideoDragOffset,
+      videoSwipeStartRef, videoLastWheelAtRef, videoSettleTimerRef,
+    });
 
   function renderVideoMovingLayer(note: XiaohongshuNote, style: CSSProperties, preview = false) {
     const account = makeAccountFromNote(note);

@@ -1,71 +1,80 @@
-// lib/bg-timer.ts
-// Background-safe timers using a Web Worker heartbeat.
-// Falls back to native setInterval/setTimeout when Worker is unavailable.
+type Timer = {
+    callback: () => void;
+    interval: boolean;
+    ms: number;
+    due: number;
+    native?: number;
+};
 
 let worker: Worker | null = null;
-const callbacks = new Map<string, () => void>();
+let workerFailed = false;
 let idCounter = 0;
+const timers = new Map<string, Timer>();
 
-function ensureWorker(): Worker | null {
-    if (worker) return worker;
-    if (typeof window === "undefined" || typeof Worker === "undefined") return null;
+function tick(id: string) {
+    const timer = timers.get(id);
+    if (!timer) return;
+    if (timer.interval) timer.due = Date.now() + timer.ms;
+    else timers.delete(id);
+    timer.callback();
+}
+
+function useNative(id: string, timer: Timer) {
+    timer.native = window.setTimeout(() => {
+        if (!timers.has(id)) return;
+        if (timer.interval) timer.native = window.setInterval(() => tick(id), timer.ms);
+        tick(id);
+    }, Math.max(0, timer.due - Date.now()));
+}
+
+function failOver() {
+    workerFailed = true;
+    worker?.terminate();
+    worker = null;
+    for (const [id, timer] of timers) {
+        if (timer.native === undefined) useNative(id, timer);
+    }
+}
+
+function startTimer(callback: () => void, ms: number, interval: boolean) {
+    const id = String(++idCounter);
+    const timer: Timer = { callback, interval, ms, due: Date.now() + ms };
+    timers.set(id, timer);
     try {
-        worker = new Worker("/timer-worker.js");
-        worker.onmessage = (e) => {
-            if (e.data.type === "tick") {
-                const cb = callbacks.get(e.data.id);
-                if (cb) cb();
-            }
-        };
-        worker.onerror = () => { worker = null; };
-        return worker;
+        if (!worker && !workerFailed && typeof Worker !== "undefined") {
+            const current = new Worker("/timer-worker.js");
+            worker = current;
+            current.onmessage = ({ data }) => {
+                if (worker === current && data.type === "tick") tick(data.id);
+            };
+            current.onerror = current.onmessageerror = () => {
+                if (worker === current) failOver();
+            };
+        }
+        if (worker) worker.postMessage({ type: interval ? "start-interval" : "start-timeout", id, ms });
+        else useNative(id, timer);
     } catch {
-        return null;
+        failOver();
     }
+    return () => {
+        if (!timers.delete(id)) return;
+        if (timer.native !== undefined) window.clearTimeout(timer.native);
+        else worker?.postMessage({ type: "stop", id });
+    };
 }
 
-/** setInterval that survives background tab throttling. Returns a stop function. */
-export function bgSetInterval(callback: () => void, ms: number): () => void {
-    const w = ensureWorker();
-    const id = `bgi_${++idCounter}`;
-
-    if (w) {
-        callbacks.set(id, callback);
-        w.postMessage({ type: "start-interval", id, ms });
-        return () => {
-            callbacks.delete(id);
-            w.postMessage({ type: "stop", id });
-        };
-    }
-
-    // Fallback: native setInterval
-    const nativeId = setInterval(callback, ms);
-    return () => clearInterval(nativeId);
+export function timerStatus() {
+    return { mode: worker ? "Worker" : workerFailed ? "系统计时器（已接管）" : timers.size ? "系统计时器" : "待机", count: timers.size };
 }
 
-/** setTimeout that survives background tab throttling. Returns a cancel function. */
-export function bgSetTimeout(callback: () => void, ms: number): () => void {
-    const w = ensureWorker();
-    const id = `bgt_${++idCounter}`;
-
-    if (w) {
-        callbacks.set(id, () => {
-            callbacks.delete(id); // auto-cleanup after one fire
-            callback();
-        });
-        w.postMessage({ type: "start-timeout", id, ms });
-        return () => {
-            callbacks.delete(id);
-            w.postMessage({ type: "stop", id });
-        };
-    }
-
-    // Fallback: native setTimeout
-    const nativeId = setTimeout(callback, ms);
-    return () => clearTimeout(nativeId);
+export function bgSetInterval(callback: () => void, ms: number) {
+    return startTimer(callback, ms, true);
 }
 
-/** Promise delay backed by the worker timer, with optional abort support. */
+export function bgSetTimeout(callback: () => void, ms: number) {
+    return startTimer(callback, ms, false);
+}
+
 export function bgDelay(ms: number, signal?: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
         if (signal?.aborted) {
@@ -85,12 +94,10 @@ export function bgDelay(ms: number, signal?: AbortSignal): Promise<void> {
     });
 }
 
-/** Clean up the worker (call on app teardown). */
 export function bgTimerCleanup(): void {
-    if (worker) {
-        worker.postMessage({ type: "stop-all" });
-        worker.terminate();
-        worker = null;
-    }
-    callbacks.clear();
+    worker?.terminate();
+    worker = null;
+    workerFailed = false;
+    for (const timer of timers.values()) window.clearTimeout(timer.native);
+    timers.clear();
 }

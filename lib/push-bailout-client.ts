@@ -5,12 +5,13 @@ import {ensureIdleDue} from "./idle-reconnect-storage";
 // App 被杀则由服务端 cron 到点接管生成并推送。组装用的就是前台同一条
 // buildChatPromptMessages → buildProviderRequest 链路，零新逻辑。
 
+import { sendJob as pushJobsFetch, bookedUntil, retryCancellations } from "./push-recovery";
 import { bgSetInterval } from "./bg-timer";
 import { buildChatPromptMessages } from "./chat-engine";
 import { buildProviderRequest, toLlmRequestMessages, type LlmRequestPayload } from "./llm-provider-adapter";
-import { loadChatMessages, loadChatSessions, loadFollowUpSchedule, type ChatMessage, type ChatSession } from "./chat-storage";
-import { hasAccountPushSubscription, isWithinPushQuietHours, loadPushQuietHours, peekAccountPushSubscribed } from "./push-client";
-import { isPersonalPushCloudActive, pushJobsFetch } from "./personal-push-cloud";
+import { loadChatMessages, loadChatSessions, loadFollowUpSchedule, loadAllFollowUpSchedules, type ChatMessage, type ChatSession } from "./chat-storage";
+import { hasAccountPushSubscription, isWithinPushQuietHours, loadPushQuietHours } from "./push-client";
+import { isPersonalPushCloudActive } from "./personal-push-cloud";
 import {
     getMenstrualPeriodCareEvent,
     hasMenstrualPeriodCareTriggered,
@@ -74,10 +75,10 @@ function maybeAppendCallInvite(llmMessages: LLMMessage[], characterId: string): 
 /** 追问兜底宽限：本地触发开始后有心跳续约，宽限只需覆盖「客户端整个死了」的场景。 */
 export const FOLLOWUP_BAILOUT_GRACE_MS = 15_000;
 
-/** 发送兜底租约：心跳每 30s 一跳把接管时刻推到 now+90s，为后台定时器降频留足抖动空间。 */
-export const REPLY_BAILOUT_LEASE_MS = 90_000;
+/** 发送兜底租约：心跳每 15s 一跳把接管时刻推到 now+60s，为后台定时器降频留足抖动空间。 */
+export const REPLY_BAILOUT_LEASE_MS = 60_000;
 
-const HEARTBEAT_INTERVAL_MS = 30_000;
+const HEARTBEAT_INTERVAL_MS = 15_000;
 
 export type BailoutArmResult =
     | { ok: true }
@@ -98,24 +99,25 @@ function resolveTimedWakeElapsedMinutes(schedule: TimedWakeSchedule, history: Ch
 }
 
 /** 本地生成期间给兜底预约续命；返回停止函数。 */
-export function startBailoutHeartbeat(triggerKey: string): () => void {
+export function startBailoutHeartbeat(triggerKey: string, jobId?: string): () => void {
     if (!bailoutEnabled()) return () => undefined;
     const beat = () => {
         void pushJobsFetch({
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ triggerKey }),
+            body: JSON.stringify({ triggerKey, jobId }),
         }).catch(() => undefined);
     };
+    if (triggerKey.startsWith("followup:")) beat();
     return bgSetInterval(beat, HEARTBEAT_INTERVAL_MS);
 }
 
-export type ReplyBailoutHandle = { settle: () => void };
+export type ReplyBailoutHandle = { settle: () => void; release: () => void };
 
 /**
  * 发送兜底：本地开始生成回复的同时，把同一份请求快照（无工具的非流式孪生）
- * 预约到服务端，租约 90s、心跳续命。本地完成（成功或失败）即撤销；
- * App 被杀则心跳停跳，约 90s+扫描间隔后服务端接管生成并推送。
+ * 预约到服务端，租约 60s、心跳续命。本地成功或主动停止时撤销；
+ * App 被杀则心跳停跳，约 60s+扫描间隔后服务端接管生成并推送。
  */
 export async function armReplyBailout(params: {
     sessionId: string;
@@ -131,6 +133,7 @@ export async function armReplyBailout(params: {
     if (!(await hasAccountPushSubscription())) return null;
     if (params.signal?.aborted) return null;
 
+    const jobId = crypto.randomUUID ? "job_" + crypto.randomUUID() : undefined;
     const triggerKey = `reply:${params.sessionId}`;
     const armAt = new Date().toISOString();
     const response = await pushJobsFetch({
@@ -138,6 +141,7 @@ export async function armReplyBailout(params: {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
             triggerKey,
+            jobId,
             kind: "reply_bailout",
             executeAt: new Date(Date.now() + REPLY_BAILOUT_LEASE_MS).toISOString(),
             payload: {
@@ -174,11 +178,11 @@ export async function armReplyBailout(params: {
         return null;
     }
     if (params.signal?.aborted) {
-        await deleteBailoutJob(triggerKey);
+        await deleteBailoutJob(triggerKey, jobId);
         return null;
     }
 
-    const stopHeartbeat = startBailoutHeartbeat(triggerKey);
+    const stopHeartbeat = startBailoutHeartbeat(triggerKey, jobId);
     let settled = false;
     let detachAbort: (() => void) | null = null;
     const settle = () => {
@@ -186,7 +190,7 @@ export async function armReplyBailout(params: {
         settled = true;
         stopHeartbeat();
         detachAbort?.();
-        void deleteBailoutJob(triggerKey);
+        void deleteBailoutJob(triggerKey, jobId);
     };
     if (params.signal) {
         const onAbort = () => settle();
@@ -194,15 +198,19 @@ export async function armReplyBailout(params: {
         detachAbort = () => params.signal?.removeEventListener("abort", onAbort);
     }
     return {
+        release: () => {
+            stopHeartbeat();
+            detachAbort?.();
+        },
         settle,
     };
 }
 
-async function deleteBailoutJob(triggerKey: string): Promise<void> {
+async function deleteBailoutJob(triggerKey: string, jobId?: string): Promise<void> {
     await pushJobsFetch({
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ triggerKey }),
+        body: JSON.stringify({ triggerKey, jobId }),
     }).catch(() => undefined);
 }
 
@@ -347,7 +355,6 @@ async function postBailoutJob(input: {
 /** 撤销任意兜底预约（精确键）。 */
 export function cancelBailoutKey(triggerKey: string): void {
     if (!bailoutEnabled()) return;
-    if (peekAccountPushSubscribed() === false) return;
     void pushJobsFetch({
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
@@ -359,7 +366,6 @@ export function cancelBailoutKey(triggerKey: string): void {
  *  返回 Promise 以便调用方在重挂前先等撤销落地。 */
 export async function cancelBailoutPrefix(triggerPrefix: string, excludeKey?: string): Promise<void> {
     if (!bailoutEnabled()) return;
-    if (peekAccountPushSubscribed() === false) return;
     await pushJobsFetch({
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
@@ -417,10 +423,12 @@ export async function armIdleReconnectBailout(rule: IdleReconnectRule): Promise<
         maybeAppendCallInvite(llmMessages, rule.characterId);
         const request = buildProviderRequest(config, preset, toLlmRequestMessages(llmMessages));
         const remaining = IDLE_RECONNECT_MAX_CONSECUTIVE - effectiveConsecutive - 1;
-        // 先挂后清：POST 本身按同键先删后插（幂等覆盖），挂稳后再清理同前缀的其他旧键
+        // 同键覆盖成功后再清理同前缀的其他旧键
         //（旧连发序号、服务端续排的 "+" 后缀键）。之前是先清后挂，切后台/杀进程
         // 发生在清理和重挂之间会把预约整个删空——服务端从此无单可执行。
         const triggerKey = `idle:${rule.id}:${effectiveConsecutive}`;
+        const current = loadIdleReconnectRules().find(item => item.id === rule.id);
+        if (!current || current.nextCheckAt !== rule.nextCheckAt) return { ok: false, reason: "规则已变更" };
         const posted = await postBailoutJob({
             triggerKey,
             kind: "timed_task",
@@ -476,6 +484,9 @@ export async function armTimedWakeBailout(schedule: TimedWakeSchedule): Promise<
         );
         maybeAppendCallInvite(llmMessages, schedule.characterId);
         const request = buildProviderRequest(config, preset, toLlmRequestMessages(llmMessages));
+        if (!loadTimedWakeSchedules().some(item => item.id === schedule.id && item.fireAt === schedule.fireAt)) {
+            return { ok: false, reason: "预约已变更" };
+        }
         const posted = await postBailoutJob({
             triggerKey: `timedwake:${schedule.id}`,
             kind: "timed_task",
@@ -531,6 +542,7 @@ export async function armPeriodCareBailouts(): Promise<void> {
                 if (seen.has(session.contactId)) continue;
                 seen.add(session.contactId);
                 if (hasMenstrualPeriodCareTriggered(session.contactId, event.cycleKey)) continue;
+                if (bookedUntil(`periodcare:${session.contactId}:${event.cycleKey}`)) continue;
                 const characterName = loadCharacters().find(c => c.id === session.contactId)?.name ?? "小手机";
                 const history = loadChatMessages(session.id);
                 const { llmMessages, config: apiConfig, preset, regexes, userIdentity } = await buildChatPromptMessages(
@@ -569,14 +581,29 @@ export async function armPeriodCareBailouts(): Promise<void> {
 let refreshingScheduled = false;
 
 /** 刷新所有"已知触发时刻"的兜底快照（切后台/启动时调用，保证上下文最新）。 */
+let refresherInstalled = false;
 export async function refreshScheduledBailouts(): Promise<void> {
-    if (refreshingScheduled || !bailoutEnabled()) return;
+    if (refreshingScheduled || !bailoutEnabled() || navigator.onLine === false) return;
     refreshingScheduled = true;
     try {
+        await retryCancellations();
         for (const schedule of loadTimedWakeSchedules()) {
-            await armTimedWakeBailout(schedule);
+            if (schedule.fireAt <= Date.now()) continue;
+            if (bookedUntil(`timedwake:${schedule.id}`) !== schedule.fireAt + 15_000) {
+                await armTimedWakeBailout(schedule);
+            }
+        }
+        for (const schedule of loadAllFollowUpSchedules()) {
+            if (schedule.fireAt <= Date.now()) continue;
+            const key = `followup:${schedule.sessionId}:${schedule.count + 1}`;
+            if (bookedUntil(key) !== schedule.fireAt + FOLLOWUP_BAILOUT_GRACE_MS) {
+                await armFollowUpBailout(schedule.sessionId, schedule.count, schedule.delaySec ?? 0, schedule.fireAt);
+            }
         }
         for (const rule of loadIdleReconnectRules()) {
+            const due = bookedUntil(`idle:${rule.id}:${rule.consecutiveCount}`);
+            const next = Math.max(rule.nextCheckAt || 0, rule.suppressedUntil || 0);
+            if (due && due >= Math.floor(next) + 15_000) continue;
             await armIdleReconnectBailout(rule);
         }
         await armPeriodCareBailouts();
@@ -585,19 +612,19 @@ export async function refreshScheduledBailouts(): Promise<void> {
     }
 }
 
-/** 安装刷新钩子：切后台时 + 启动后一次。 */
 export function installScheduledBailoutRefresher(): void {
-    if (typeof window === "undefined") return;
-    document.addEventListener("visibilitychange", () => {
-        if (document.hidden) void refreshScheduledBailouts();
-    });
-    window.setTimeout(() => { void refreshScheduledBailouts(); }, 20_000);
+    if (typeof window === "undefined" || refresherInstalled) return;
+    refresherInstalled = true;
+    const refresh = () => void refreshScheduledBailouts().catch(error => console.warn("[PushBailout]", error));
+    window.addEventListener("online", refresh);
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("menstrual-period-care-updated", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    window.setTimeout(refresh, 1500);
 }
 
-/** 撤销追问兜底预约：带 count 只撤该轮的精确键，不带则撤该会话全部。 */
 export function cancelFollowUpBailout(sessionId: string, count?: number): void {
     if (!bailoutEnabled()) return;
-    if (peekAccountPushSubscribed() === false) return; // 账号没订阅→从没挂过单，别浪费请求
     void pushJobsFetch({
         method: "DELETE",
         headers: { "Content-Type": "application/json" },

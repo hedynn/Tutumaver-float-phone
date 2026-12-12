@@ -586,46 +586,7 @@ function RecommendTab({ formatTime, onPlayNetease, onPlayAll, onGoSearch, onOpen
                         </MusicSection>
                     )}
 
-                    {/* Recommended playlists — horizontal rail */}
-                    {playlists.length > 2 && (
-                        <MusicSection title="为你推荐的歌单" action="更多灵感">
-                            <div className="music-rail">
-                                {playlists.slice(2, 12).map(pl => (
-                                    <div key={pl.id} className="music-rail-card" onClick={() => onOpenPlaylist(pl)}>
-                                        <div className="music-rail-cover">
-                                            <img src={pl.coverUrl} alt="" loading="lazy" />
-                                            {(pl.playCount ?? 0) > 0 && (
-                                                <span className="music-rail-count">▶ {formatMusicCount(pl.playCount!)}</span>
-                                            )}
-                                        </div>
-                                        <div className="music-rail-name">{pl.name}</div>
-                                    </div>
-                                ))}
-                            </div>
-                        </MusicSection>
-                    )}
-
-                    {/* Top charts */}
-                    {toplists.length > 0 && (
-                        <MusicSection title="排行榜" action="每天更新">
-                            <div className="music-chart-grid">
-                                {toplists.slice(0, 4).map(chart => (
-                                    <button key={chart.id} className="music-chart-card" onClick={() => onOpenPlaylist(chart)}>
-                                        <img src={chart.coverUrl} alt="" className="music-chart-cover" />
-                                        <div className="music-chart-info">
-                                            <div className="music-chart-name">{chart.name}</div>
-                                            {chart.tracks?.slice(0, 3).map((track, idx) => (
-                                                <div key={idx} className="music-chart-track">
-                                                    <em>{idx + 1}</em> {track.first}{track.second ? ` - ${track.second}` : ""}
-                                                </div>
-                                            ))}
-                                        </div>
-                                        {chart.updateFrequency && <span className="music-chart-freq">{chart.updateFrequency}</span>}
-                                    </button>
-                                ))}
-                            </div>
-                        </MusicSection>
-                    )}
+                    <PlaylistSections playlists={playlists} toplists={toplists} onOpenPlaylist={onOpenPlaylist} />
 
                     {/* Hot searches */}
                     {hotSearches.length > 0 && (
@@ -648,6 +609,56 @@ function RecommendTab({ formatTime, onPlayNetease, onPlayAll, onGoSearch, onOpen
 }
 
 type DiscoveryPlaylist={id:string|number;name:string;coverUrl:string;playCount?:number;kind?:string;updateFrequency?:string;tracks?:{first:string;second:string}[]};
+function PlaylistSections<T extends DiscoveryPlaylist>({ playlists, toplists, onOpenPlaylist }: {
+    playlists: T[];
+    toplists: T[];
+    onOpenPlaylist: (playlist: T) => void;
+}) {
+    return <>
+        {/* Recommended playlists — horizontal rail */}
+        {playlists.length > 2 && (
+            <MusicSection title="为你推荐的歌单" action="更多灵感">
+                <div className="music-rail">
+                    {playlists.slice(2, 12).map(pl => (
+                        <div key={pl.id} className="music-rail-card" onClick={() => onOpenPlaylist(pl)}>
+                            <div className="music-rail-cover">
+                                <img src={pl.coverUrl} alt="" loading="lazy" />
+                                {(pl.playCount ?? 0) > 0 && (
+                                    <span className="music-rail-count">▶ {formatMusicCount(pl.playCount!)}</span>
+                                )}
+                            </div>
+                            <div className="music-rail-name">{pl.name}</div>
+                        </div>
+                    ))}
+                </div>
+            </MusicSection>
+        )}
+
+        {/* Top charts */}
+        {toplists.length > 0 && (
+            <MusicSection title="排行榜" action="每天更新">
+                <div className="music-chart-grid">
+                    {toplists.slice(0, 4).map(chart => (
+                        <button key={chart.id} className="music-chart-card" onClick={() => onOpenPlaylist(chart)}>
+                            <img src={chart.coverUrl} alt="" className="music-chart-cover" />
+                            <div className="music-chart-info">
+                                <div className="music-chart-name">{chart.name}</div>
+                                {chart.tracks?.slice(0, 3).map((track, idx) => (
+                                    <div key={idx} className="music-chart-track">
+                                        <em>{idx + 1}</em> {track.first}{track.second ? ` - ${track.second}` : ""}
+                                    </div>
+                                ))}
+                            </div>
+                            {chart.updateFrequency && <span className="music-chart-freq">{chart.updateFrequency}</span>}
+                        </button>
+                    ))}
+                </div>
+            </MusicSection>
+        )}
+
+    </>;
+}
+
 function MusicFeatureRail<T extends DiscoveryPlaylist>({ daily, playlists, onOpenPlaylist }: {
     daily?: { title: string; subtitle: string; cover?: string; open: () => void; play: () => void };
     playlists: T[];
@@ -719,46 +730,7 @@ function QQRecommendTab({onPlayAll,onGoSearch,onOpenDaily,onOpenPlaylist,onToast
                         onOpenPlaylist={onOpenPlaylist}
                     />
 
-                    {/* Recommended playlists — horizontal rail */}
-                    {playlists.length > 2 && (
-                        <MusicSection title="为你推荐的歌单" action="更多灵感">
-                            <div className="music-rail">
-                                {playlists.slice(2, 12).map(pl => (
-                                    <div key={pl.id} className="music-rail-card" onClick={() => onOpenPlaylist(pl)}>
-                                        <div className="music-rail-cover">
-                                            <img src={pl.coverUrl} alt="" loading="lazy" />
-                                            {(pl.playCount ?? 0) > 0 && (
-                                                <span className="music-rail-count">▶ {formatMusicCount(pl.playCount!)}</span>
-                                            )}
-                                        </div>
-                                        <div className="music-rail-name">{pl.name}</div>
-                                    </div>
-                                ))}
-                            </div>
-                        </MusicSection>
-                    )}
-
-                    {/* Top charts */}
-                    {toplists.length > 0 && (
-                        <MusicSection title="排行榜" action="每天更新">
-                            <div className="music-chart-grid">
-                                {toplists.slice(0, 4).map(chart => (
-                                    <button key={chart.id} className="music-chart-card" onClick={() => onOpenPlaylist(chart)}>
-                                        <img src={chart.coverUrl} alt="" className="music-chart-cover" />
-                                        <div className="music-chart-info">
-                                            <div className="music-chart-name">{chart.name}</div>
-                                            {chart.tracks?.slice(0, 3).map((track, idx) => (
-                                                <div key={idx} className="music-chart-track">
-                                                    <em>{idx + 1}</em> {track.first}{track.second ? ` - ${track.second}` : ""}
-                                                </div>
-                                            ))}
-                                        </div>
-                                        {chart.updateFrequency && <span className="music-chart-freq">{chart.updateFrequency}</span>}
-                                    </button>
-                                ))}
-                            </div>
-                        </MusicSection>
-                    )}
+                    <PlaylistSections playlists={playlists} toplists={toplists} onOpenPlaylist={onOpenPlaylist} />
 
                     {/* Hot searches */}
                     {hotSearches.length > 0 && (

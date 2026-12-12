@@ -1,5 +1,12 @@
 "use client";
-import { loadKeepAlive, saveKeepAlive } from "@/lib/keep-alive";
+import { timerStatus } from "@/lib/bg-timer";
+import { pushStatus, bookedUntil } from "@/lib/push-recovery";
+import { isPersonalPushCloudActive } from "@/lib/personal-push-cloud";
+import { peekAccountPushSubscribed } from "@/lib/push-client";
+import { loadAllFollowUpSchedules } from "@/lib/chat-storage";
+import { loadTimedWakeSchedules } from "@/lib/timed-wake-storage";
+import { loadIdleReconnectRules } from "@/lib/idle-reconnect-storage";
+import { loadKeepAlive, saveKeepAlive, keepAliveStatus } from "@/lib/keep-alive";
 import {isAndroidApp} from "@/lib/android-runtime";
 import {AndroidSettings} from "./settings/android-settings";
 
@@ -114,6 +121,54 @@ const passwordIconStyle = {
 const logoutIconStyle = {
     "--icon-color": "var(--c-danger)",
 } as CSSProperties;
+
+function readKeepAliveStatus() {
+    const local = keepAliveStatus();
+    const timer = timerStatus();
+    const cloud = isPersonalPushCloudActive();
+    const push = pushStatus();
+    const subscribed = peekAccountPushSubscribed();
+    const now = Date.now();
+    const unconfirmed = cloud ? [
+        ...loadTimedWakeSchedules().filter(item => item.fireAt > now).map(item => `timedwake:${item.id}`),
+        ...loadAllFollowUpSchedules().filter(item => item.fireAt > now).map(item => `followup:${item.sessionId}:${item.count + 1}`),
+        ...loadIdleReconnectRules().map(item => `idle:${item.id}:${item.consecutiveCount}`),
+    ].filter(key => bookedUntil(key) <= now).length : 0;
+    return [
+        ["保活音频", local.audio],
+        ["计时器", timer.mode + " · " + timer.count],
+        ["屏幕常亮锁", local.screen],
+        ["个人云", !cloud ? "未启用" : !navigator.onLine ? "设备离线" :
+            subscribed === null ? "已配置，订阅待确认" : subscribed ? "已订阅" : "未订阅"],
+        ["上次心跳响应", push.heartbeat ? new Date(push.heartbeat).toLocaleTimeString() : "本次尚无记录"],
+        ["本机已确认的未来预约", String(push.booked)],
+        ["未确认排期 / 待撤销", unconfirmed + " / " + push.cancelling],
+        ["最近中断", local.lastInterruption || "无"],
+        ["音频恢复次数", String(local.recoveries)],
+        ["最近云端错误", push.failure || "无"],
+    ];
+}
+
+function KeepAliveDiagnostics() {
+    const [rows, setRows] = useState<string[][] | null>(null);
+    return (
+        <details style={{ marginTop: 8, padding: "0 16px", fontSize: 13 }}
+            onToggle={event => setRows(event.currentTarget.open ? readKeepAliveStatus() : null)}>
+            <summary style={{ paddingBlock: 10, cursor: "pointer" }}>保活运行诊断</summary>
+            {rows && <>
+                <dl style={{ margin: 0 }}>
+                    {rows.map(([name, value]) => (
+                        <div key={name} style={{ display: "flex", justifyContent: "space-between", gap: 10, paddingBlock: 5 }}>
+                            <dt style={{ opacity: 0.7 }}>{name}</dt>
+                            <dd style={{ margin: 0, textAlign: "right" }}>{value}</dd>
+                        </div>
+                    ))}
+                </dl>
+                <button type="button" style={{ paddingBlock: 10 }} onClick={() => setRows(readKeepAliveStatus())}>刷新诊断</button>
+            </>}
+        </details>
+    );
+}
 
 export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     const [currentPage, setCurrentPage] = useState<SubPage>("main");
@@ -467,11 +522,11 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                 </span>
                                 <div className="card-featured-body">
                                     <div className="card-featured-label">后台保活</div>
-                                    <div className="card-featured-desc">切到后台时尽量保持网页运行，主动消息与轮询不中断</div>
+                                    <div className="card-featured-desc">尽量延长后台运行时间，返回时自动恢复</div>
                                 </div>
                                 <Toggle checked={keepAlive} onChange={handleKeepAliveChange} className="settings-toggle-control" />
                             </div>
-                            
+                            <KeepAliveDiagnostics />
                         </div>
                         {isAdmin ? (
                             <div className="settings-moderation-section">

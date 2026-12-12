@@ -84,7 +84,7 @@ const wire=messages=>JSON.stringify(provider.buildProviderRequest({apiKey:'test'
  const services=load('memory-service',{'./memory-entry-parts':{splitMemoryEntry:e=>[e]},'./memory-storage':{loadMemoryEntriesByType:async(_,kind)=>[{id:kind,characterId:'a',content:'OLD_MEMORY',createdAt:'2026-11-09T00:00:00Z',updatedAt:'2026-11-09T00:00:00Z',metadata:{}}]},'./memory-event-meta':{memoryDateLabel:blank,memoryDateValue:blank},'./token-counter':token,'./settings-storage':{resolveAuxiliaryApiConfig:()=>{throw Error('under-budget embedding must not be called');}}});
  check('Long-term under-budget strategy is unchanged',(await services.retrieveMemoriesForPrompt('a','topic',config)).length===1);
  check('Historical long-term excludes later summaries',(await services.retrieveMemoriesForPrompt('a','topic',config,{beforeTimestamp:'2026-11-08T00:00:00Z'})).length===0);
- const meta=load('memory-event-meta',{'./kv-db':kv});meta.revokeMemorySources(['diary:deleted']);
+ const meta=load('memory-event-meta',{'./kv-db':kv,'./memory-entry-parts':load('memory-entry-parts')});meta.revokeMemorySources(['diary:deleted']);
  const mixed={id:'mix',content:'OLD',metadata:{summarySegments:[{sourceKeys:['diary:deleted'],content:'DELETED_DIARY'},{sourceKeys:[],content:'LATER_INDEPENDENT_CHAT'}]}};
  check('Deleting archive preserves later independent Chat segment',meta.projectMemoryEntry(mixed).content==='LATER_INDEPENDENT_CHAT');
  const wvs=load('weverse-live-memory');const start=100000,end=200000;

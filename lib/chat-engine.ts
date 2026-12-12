@@ -2485,7 +2485,10 @@ async function generateNativeChatCompletion(
                         signal: options?.signal,
                     },
                     {
-                        onDelta: inspectionStreamFilter(text => callbacks?.onStreamDelta?.(text)),
+                        onDelta: inspectionStreamFilter(text => {
+                        if (text.trim()) bailoutRef.progressed = true;
+                        return callbacks?.onStreamDelta?.(text);
+                    }),
                         // 流式下 onReasoningDelta 收到的是单段增量：本地累积后再喂 onReasoning，
                         // 保证下游拿到的是完整思维链（与整段请求的 onReasoning 语义一致）。
                         // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
@@ -2552,6 +2555,7 @@ async function generateNativeChatCompletion(
         }
 
         throwIfAborted(options?.signal);
+        bailoutRef.progressed = true;
         await callbacks?.onNativeToolAssistantTurn?.({
             content: afterActionStrip,
             rawContent: displayContent,
@@ -2763,7 +2767,9 @@ async function generateNativeChatCompletion(
 }
 
 type ReplyBailoutRef = {
-    current: { settle: () => void } | null;
+    current: import("./push-bailout-client").ReplyBailoutHandle | null;
+    recover?: boolean;
+    progressed?: boolean;
     closed: boolean;
     superseded: boolean;
     shortcutHandles: ShortcutContinuationHandle[];
@@ -2837,10 +2843,14 @@ export async function generateChatCompletion(
         return result;
     } catch (err) {
         if (options?.signal?.aborted) bailoutRef.shortcutCancelled = true;
+        else if (!bailoutRef.progressed && !bailoutRef.superseded && err instanceof Error) {
+            bailoutRef.recover = /failed to fetch|load failed|network|fetch failed|断网|网络连接中断/i.test(err.message);
+        }
         throw err;
     } finally {
         bailoutRef.closed = true;
-        bailoutRef.current?.settle();
+        if (bailoutRef.recover) bailoutRef.current?.release();
+        else bailoutRef.current?.settle();
         for (const handle of bailoutRef.shortcutHandles) {
             if (bailoutRef.shortcutCompleted || bailoutRef.shortcutCancelled) handle.settle();
             else handle.release();
@@ -2895,7 +2905,8 @@ async function generateChatCompletionCore(
                 signal: options?.signal,
             });
             if (!handle) return;
-            if (bailoutRef.closed || bailoutRef.superseded) handle.settle();
+            if (bailoutRef.recover) handle.release();
+            else if (bailoutRef.closed || bailoutRef.superseded) handle.settle();
             else bailoutRef.current = handle;
         }).catch(() => undefined);
     }
@@ -2940,7 +2951,10 @@ async function generateChatCompletionCore(
                     debugSessionId: session.id,
                     signal: options?.signal,
                 }, {
-                    onDelta: inspectionStreamFilter(text => callbacks?.onStreamDelta?.(text)),
+                    onDelta: inspectionStreamFilter(text => {
+                        if (text.trim()) bailoutRef.progressed = true;
+                        return callbacks?.onStreamDelta?.(text);
+                    }),
                     // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
                     // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                     onReasoningDelta: onlineThinking.enabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
@@ -3009,6 +3023,7 @@ async function generateChatCompletionCore(
         throwIfAborted(options?.signal);
         const responseBatchId = createResponseBatchId();
         const toolDirectiveText = extractTextToolDirectiveText(afterActionStrip);
+        bailoutRef.progressed = true;
         await callbacks?.onTextPart?.(afterActionStrip, undefined, {
             responseBatchId,
             rawResponseText: afterActionStrip,
@@ -3169,7 +3184,10 @@ async function generateChatCompletionCore(
                             debugSessionId: session.id,
                             signal: options?.signal,
                         }, {
-                            onDelta: inspectionStreamFilter(text => callbacks?.onStreamDelta?.(text)),
+                            onDelta: inspectionStreamFilter(text => {
+                        if (text.trim()) bailoutRef.progressed = true;
+                        return callbacks?.onStreamDelta?.(text);
+                    }),
                             // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）。
                             // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                             onReasoningDelta: onlineThinking.enabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },

@@ -405,7 +405,7 @@ function pollSchedules() {
                 if (remainSec % 10 === 0) console.log(`[FollowUp] Waiting: session=${sched.sessionId}, ${remainSec}s remaining`);
                 continue;
             }
-            if (activeCallSessions.has(sched.sessionId))continue;
+            if (now < scheduledOutboxGraceUntil || activeCallSessions.has(sched.sessionId)) continue;
             if (firingSet.has(sched.sessionId)) continue; // already in-flight
             console.log(`[FollowUp] Firing now for session=${sched.sessionId}, count=${sched.count}`);
             fireFollowUp(sched); // intentionally not awaited — fire & forget
@@ -512,9 +512,11 @@ async function fireFollowUp(sched: { sessionId: string; count: number; delaySec?
         const session = sessions.find(s => s.id === sched.sessionId);
         if (!session) return;
 
-        await cancelFollowUpBailout(session.id,sched.count+1);
         const busy=getActiveCalendarBusy(session.contactId);
-        if(isWithinPushQuietHours(Date.now()) || busy&&busy.level>=3 || loadBusyHoldPending(session.id)?.queued)return;
+        if (isWithinPushQuietHours(Date.now()) || (busy && busy.level >= 3) || loadBusyHoldPending(session.id)?.queued) {
+            cancelFollowUpBailout(session.id, sched.count + 1);
+            return;
+        }
         const latestMessages = loadChatMessages(session.id);
 
         const count = sched.count + 1;
@@ -599,6 +601,9 @@ async function fireFollowUp(sched: { sessionId: string; count: number; delaySec?
         window.dispatchEvent(new CustomEvent("followup-fired", { detail: { sessionId: session.id } }));
 
     } catch (error: any) {
+        if (!/failed to fetch|load failed|network|fetch failed|断网|网络连接中断/i.test(error?.message ?? "")) {
+            cancelFollowUpBailout(sched.sessionId, sched.count + 1);
+        }
         console.error(`[FollowUp] Error:`, error);
         pushChatMessage({
             sessionId: sched.sessionId,

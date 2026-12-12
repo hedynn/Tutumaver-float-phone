@@ -1,4 +1,5 @@
 "use client";
+import { trackAnchorImages } from "./track-anchor-images";
 import {OfflineReplyVersionDialog} from "./offline-reply-version-dialog";
 import {commitChatOfflineReplyRetry,loadChatOfflineReplyVersionSets,selectChatOfflineReplyVersion} from "@/lib/chat-offline-storage";
 
@@ -2090,19 +2091,14 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const loadMoreScrollRestoreRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
     const offlineLoadMoreRestoreRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
     const loadMoreAnchorRef = useRef<ScrollAnchorSnapshot | null>(null);
-    const loadMoreResizeObserverRef = useRef<ResizeObserver | null>(null);
-    const loadMoreAnchorTimerRef = useRef<number | null>(null);
+    const stopImageTracking = useRef<(() => void) | null>(null);
     const initialScrollVersionRef = useRef(0);
     const pendingSearchJumpRef = useRef<PendingMessageJump | null>(null);
     const searchJumpHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const stopLoadMoreAnchorTracking = useCallback(() => {
-        loadMoreResizeObserverRef.current?.disconnect();
-        loadMoreResizeObserverRef.current = null;
-        if (loadMoreAnchorTimerRef.current !== null) {
-            window.clearTimeout(loadMoreAnchorTimerRef.current);
-            loadMoreAnchorTimerRef.current = null;
-        }
+        stopImageTracking.current?.();
+        stopImageTracking.current = null;
         loadMoreAnchorRef.current = null;
     }, []);
 
@@ -2160,45 +2156,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             return;
         }
 
-        loadMoreResizeObserverRef.current?.disconnect();
-        loadMoreResizeObserverRef.current = null;
-        if (loadMoreAnchorTimerRef.current !== null) {
-            window.clearTimeout(loadMoreAnchorTimerRef.current);
-            loadMoreAnchorTimerRef.current = null;
-        }
-
-        const targetTop = target.getBoundingClientRect().top;
-        const imagesAboveAnchor = Array.from(el.querySelectorAll("img"))
-            .filter(img => img.getBoundingClientRect().top < targetTop);
-
-        if (imagesAboveAnchor.length === 0) {
-            stopLoadMoreAnchorTracking();
-            return;
-        }
-
-        const restoreAfterImageResize = () => {
-            if (loadMoreAnchorRef.current !== anchor) return;
-            restoreScrollAnchor(anchor);
-            requestAnimationFrame(() => restoreScrollAnchor(anchor));
-        };
-
-        if (typeof ResizeObserver !== "undefined") {
-            const observer = new ResizeObserver(restoreAfterImageResize);
-            imagesAboveAnchor.forEach(img => observer.observe(img));
-            loadMoreResizeObserverRef.current = observer;
-        }
-
-        imagesAboveAnchor.forEach(img => {
-            img.addEventListener("load", restoreAfterImageResize, { once: true });
-            img.addEventListener("error", restoreAfterImageResize, { once: true });
-            img.decode?.().then(restoreAfterImageResize).catch(() => {});
-        });
-
-        loadMoreAnchorTimerRef.current = window.setTimeout(() => {
-            if (loadMoreAnchorRef.current === anchor) {
-                stopLoadMoreAnchorTracking();
-            }
-        }, 3000);
+        stopImageTracking.current?.();
+        stopImageTracking.current = trackAnchorImages(el, target, () => {
+            if (loadMoreAnchorRef.current === anchor) restoreScrollAnchor(anchor);
+        }, stopLoadMoreAnchorTracking);
     }, [restoreScrollAnchor, stopLoadMoreAnchorTracking]);
 
     const loadMore = useCallback(() => {

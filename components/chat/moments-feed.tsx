@@ -1,4 +1,5 @@
 "use client";
+import { trackAnchorImages } from "./track-anchor-images";
 import {takeMomentScreenshot} from "@/lib/chat-screenshot";
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
@@ -124,8 +125,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
     const composerInputRef = useRef<HTMLTextAreaElement>(null);
     const loadMoreRestoreRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
     const loadMoreAnchorRef = useRef<MomentScrollAnchorSnapshot | null>(null);
-    const loadMoreResizeObserverRef = useRef<ResizeObserver | null>(null);
-    const loadMoreAnchorTimerRef = useRef<number | null>(null);
+    const stopImageTracking = useRef<(() => void) | null>(null);
 
     const getScrollElement = useCallback(() => {
         if (scrollRef.current) return scrollRef.current;
@@ -136,12 +136,8 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
     }, []);
 
     const stopLoadMoreAnchorTracking = useCallback(() => {
-        loadMoreResizeObserverRef.current?.disconnect();
-        loadMoreResizeObserverRef.current = null;
-        if (loadMoreAnchorTimerRef.current !== null) {
-            window.clearTimeout(loadMoreAnchorTimerRef.current);
-            loadMoreAnchorTimerRef.current = null;
-        }
+        stopImageTracking.current?.();
+        stopImageTracking.current = null;
         loadMoreAnchorRef.current = null;
     }, []);
 
@@ -195,45 +191,10 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
             return;
         }
 
-        loadMoreResizeObserverRef.current?.disconnect();
-        loadMoreResizeObserverRef.current = null;
-        if (loadMoreAnchorTimerRef.current !== null) {
-            window.clearTimeout(loadMoreAnchorTimerRef.current);
-            loadMoreAnchorTimerRef.current = null;
-        }
-
-        const targetTop = target.getBoundingClientRect().top;
-        const imagesAboveAnchor = Array.from(el.querySelectorAll("img"))
-            .filter(img => img.getBoundingClientRect().top < targetTop);
-
-        if (imagesAboveAnchor.length === 0) {
-            stopLoadMoreAnchorTracking();
-            return;
-        }
-
-        const restoreAfterImageResize = () => {
-            if (loadMoreAnchorRef.current !== anchor) return;
-            restoreScrollAnchor(anchor);
-            requestAnimationFrame(() => restoreScrollAnchor(anchor));
-        };
-
-        if (typeof ResizeObserver !== "undefined") {
-            const observer = new ResizeObserver(restoreAfterImageResize);
-            imagesAboveAnchor.forEach(img => observer.observe(img));
-            loadMoreResizeObserverRef.current = observer;
-        }
-
-        imagesAboveAnchor.forEach(img => {
-            img.addEventListener("load", restoreAfterImageResize, { once: true });
-            img.addEventListener("error", restoreAfterImageResize, { once: true });
-            img.decode?.().then(restoreAfterImageResize).catch(() => {});
-        });
-
-        loadMoreAnchorTimerRef.current = window.setTimeout(() => {
-            if (loadMoreAnchorRef.current === anchor) {
-                stopLoadMoreAnchorTracking();
-            }
-        }, 3000);
+        stopImageTracking.current?.();
+        stopImageTracking.current = trackAnchorImages(el, target, () => {
+            if (loadMoreAnchorRef.current === anchor) restoreScrollAnchor(anchor);
+        }, stopLoadMoreAnchorTracking);
     }, [getScrollElement, restoreScrollAnchor, stopLoadMoreAnchorTracking]);
 
     const visiblePosts = posts.slice(0, visiblePostCount);

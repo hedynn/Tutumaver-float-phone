@@ -16,6 +16,32 @@ let wanted = false, installed = false, callActive = false, phoneActive = false;
 let wakePending = false, playPending = false, revision = 0;
 const shouldRun = () => installed && wanted && !callActive && !phoneActive;
 
+let retry: number | undefined;
+let attempts = 0;
+let lastInterruption = "";
+let recoveries = 0;
+let interrupted = false;
+
+export function keepAliveStatus() {
+    return {
+        audio: !wanted ? "已关闭" : callActive || phoneActive ? "通话中暂停" :
+            playPending ? "启动中" : _keepAliveAudio && !_keepAliveAudio.paused && !_keepAliveAudio.error ? "播放中" : "等待恢复或轻触",
+        screen: _wakeLock ? "已获取" : wakePending ? "申请中" : "未持有",
+        lastInterruption, recoveries,
+    };
+}
+
+function retryLater(reason: string) {
+    if (!shouldRun()) return;
+    lastInterruption = reason;
+    if (reason !== "屏幕常亮锁释放") interrupted = true;
+    if (retry !== undefined || attempts >= 5 || document.hidden) return;
+    retry = window.setTimeout(() => {
+        retry = undefined;
+        if (shouldRun() && !document.hidden) reconcile();
+    }, 1000 * 2 ** attempts++);
+}
+
 function ensureAudioCreated() {
     if (_keepAliveAudio) return;
     _keepAliveAudio = new Audio();
@@ -49,7 +75,14 @@ function ensureAudioCreated() {
     }
     const blob = new Blob([buf], { type: "audio/wav" });
     _keepAliveAudio.src = URL.createObjectURL(blob);
-    _keepAliveAudio.loop = true;
+    const audio = _keepAliveAudio;
+    audio.onpause = () => {
+        if (audio === _keepAliveAudio && audio.paused) retryLater("音频被暂停");
+    };
+    audio.onerror = () => {
+        if (audio === _keepAliveAudio) retryLater("音频加载失败");
+    };
+    audio.loop = true;
     _keepAliveAudio.volume = 0.01;
 }
 
@@ -62,15 +95,21 @@ function onUserGesture() { if (shouldRun()) playKeepAlive(); }
 function playKeepAlive() {
     if (!shouldRun() || playPending) return;
     ensureAudioCreated();
+    if (_keepAliveAudio!.error) _keepAliveAudio!.load();
     if (!_keepAliveAudio!.paused) { removeGestures(); return; }
     playPending = true;
     const ticket = revision;
     const audio = _keepAliveAudio!;
     void audio.play().then(() => {
         if (!shouldRun()) audio.pause();
-        else removeGestures();
-    }).catch(() => {
+        else {
+            removeGestures();
+            if (interrupted) recoveries++;
+            interrupted = false;
+        }
+    }).catch(error => {
         if (shouldRun()) {
+            if (error?.name !== "NotAllowedError") retryLater("音频播放失败");
             document.addEventListener("touchstart", onUserGesture, true);
             document.addEventListener("click", onUserGesture, true);
         }
@@ -89,7 +128,11 @@ async function acquireWakeLock() {
             await lock.release().catch(() => {});
         } else {
             _wakeLock = lock;
-            lock.addEventListener("release", () => { if (_wakeLock === lock) _wakeLock = null; });
+            lock.addEventListener("release", () => {
+                if (_wakeLock !== lock) return;
+                _wakeLock = null;
+                if (!document.hidden) retryLater("屏幕常亮锁释放");
+            });
         }
     } catch {} finally {
         wakePending = false;
@@ -97,6 +140,9 @@ async function acquireWakeLock() {
     }
 }
 function pauseKeepAlive(reset = false) {
+    window.clearTimeout(retry);
+    retry = undefined;
+    interrupted = false;
     revision++;
     const lock = _wakeLock;
     _wakeLock = null;
@@ -121,7 +167,7 @@ export function installKeepAlive(): () => void {
     if (typeof window === "undefined") return () => {};
     installed = true;
     let disposed = false;
-    const sync = () => { wanted = loadKeepAlive(); reconcile(); };
+    const sync = () => { attempts = 0; wanted = loadKeepAlive(); reconcile(); };
     const visible = () => { if (document.visibilityState === "visible") sync(); };
     const phone = (event: Event) => {
         phoneActive = !!(event as CustomEvent<{active?: boolean}>).detail?.active;
@@ -130,6 +176,9 @@ export function installKeepAlive(): () => void {
     window.addEventListener(KEEP_ALIVE_CHANGED, sync);
     window.addEventListener("phone-call-state", phone);
     document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", visible);
+    window.addEventListener("focus", visible);
+    navigator.mediaDevices?.addEventListener?.("devicechange", visible);
     void hydrateKvDb().then(() => { if (!disposed) sync(); }).catch(() => {});
     return () => {
         disposed = true;
@@ -139,6 +188,9 @@ export function installKeepAlive(): () => void {
         window.removeEventListener(KEEP_ALIVE_CHANGED, sync);
         window.removeEventListener("phone-call-state", phone);
         document.removeEventListener("visibilitychange", visible);
+        window.removeEventListener("pageshow", visible);
+        window.removeEventListener("focus", visible);
+        navigator.mediaDevices?.removeEventListener?.("devicechange", visible);
         pauseKeepAlive(true);
         if (_keepAliveAudio) {
             URL.revokeObjectURL(_keepAliveAudio.src);

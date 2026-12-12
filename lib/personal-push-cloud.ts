@@ -103,7 +103,7 @@ export async function personalPushFetch(
 }
 
 /** 预约流量在个人云启用后直达用户 Supabase；未启用时保持原有站点通道。 */
-/** 在线开关个人云的每分钟任务扫描（网关函数直连数据库执行 cron 开关）。 */
+/** 在线开关个人云的定时任务扫描（网关函数直连数据库执行 cron 开关）。 */
 export async function setPersonalPushCloudScheduled(enabled: boolean): Promise<void> {
   const res = await personalPushFetch("schedule", {
     method: "POST",

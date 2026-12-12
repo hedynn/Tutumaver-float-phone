@@ -643,15 +643,9 @@ export function VideoCallScreen({ session, character, onEnd, onConnect, initiato
     }, [androidTextInputOnly, holdToTalk, callState, isMuted, inputMode, minimized, startListening]);
 
     const handleInputModeToggle = useCallback(() => {
-        if (androidTextInputOnly) {
-            if (sttRef.current) { sttRef.current.abort(); sttRef.current = null; }
-            setInterimText("");
-            if (stateRef.current === "USER_SPEAKING") setCallState("IDLE");
-            setInputMode("text");
-            return;
-        }
-        if (inputMode === "voice") {
-            if (sttRef.current) { sttRef.current.abort(); sttRef.current = null; }
+        if (androidTextInputOnly || inputMode === "voice") {
+            sttRef.current?.abort();
+            sttRef.current = null;
             setInterimText("");
             if (stateRef.current === "USER_SPEAKING") setCallState("IDLE");
             setInputMode("text");

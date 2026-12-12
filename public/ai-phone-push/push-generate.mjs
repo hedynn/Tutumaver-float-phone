@@ -298,7 +298,7 @@ Deno.serve(async (req: Request) => {
     return new Response("forbidden", { status: 403 });
   }
 
-  const claim = await rest(`push_jobs?id=eq.${encodeURIComponent(jobId)}&status=eq.pending&kind=in.(followup,reply_bailout,timed_task)`, {
+  const claim = await rest(`push_jobs?id=eq.${encodeURIComponent(jobId)}&status=eq.pending&execute_at=lte.${encodeURIComponent(new Date().toISOString())}&kind=in.(followup,reply_bailout,timed_task)`, {
     method: "PATCH",
     headers: { Prefer: "return=representation" },
     body: JSON.stringify({ status: "running", updated_at: new Date().toISOString() }),
@@ -398,6 +398,10 @@ Deno.serve(async (req: Request) => {
     }
 
     await progress(`llm ok, ${rawText.length} chars${deliverAsCall ? ", call" : ""}`);
+    // A replacement or local completion can revoke this job during generation.
+    const ownership = await rest(`push_jobs?id=eq.${encodeURIComponent(job.id)}&status=eq.running&select=id`);
+    if (!ownership.ok) throw new Error("Cannot verify job ownership");
+    if (!(await ownership.json()).length) return;
     const outboxResponse = await rest("push_outbox", {
       method: "POST",
       body: JSON.stringify([{

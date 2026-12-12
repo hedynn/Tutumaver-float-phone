@@ -1090,85 +1090,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
 
     // --- Aggregate into final LLM messages ---
     // 走预设时只合并相邻的历史消息：预设条目本来就靠 role 交替表达结构，不能合。
-    const finalPayload: LLMMessage[] = [];
-    blocks.forEach(b => {
-        const inputCtx: RegexContext = b.fromHistory
-            ? { depth: b.depth, activeTags, history: true }
-            : { activeTags };
-        const processedText = b.role === "tool" ? b.text : applyInputRegex(b.text, regexes, inputCtx);
-        const carriesNativeToolData = b.role === "tool" || Boolean(b.toolCalls?.length);
-
-        const canMerge = preset
-            ? (b.fromHistory && finalPayload.length > 0 &&
-               finalPayload[finalPayload.length - 1].role === b.role &&
-               finalPayload[finalPayload.length - 1]._debugMeta?._fromHistory === true &&
-               !carriesNativeToolData &&
-               !finalPayload[finalPayload.length - 1].toolCalls?.length &&
-               finalPayload[finalPayload.length - 1].role !== "tool")
-            : (finalPayload.length > 0 &&
-               finalPayload[finalPayload.length - 1].role === b.role &&
-               !carriesNativeToolData &&
-               !finalPayload[finalPayload.length - 1].toolCalls?.length &&
-               finalPayload[finalPayload.length - 1].role !== "tool");
-
-        if (b.imageUrl || b.imageUrls?.length) {
-            // Vision message: build multi-part content with image (never merged)
-            const parts: LLMContentPart[] = [];
-            if (processedText) parts.push({ type: "text", text: processedText });
-            for(const url of [...(b.imageUrl?[b.imageUrl]:[]),...(b.imageUrls||[])]) parts.push({ type: "image_url", image_url: { url, detail: /实况视频/.test(b.text)?"high":"low" } });
-            if(b.liveAudio)parts.push({type:"input_audio",input_audio:{data:b.liveAudio,format:"wav"}});
-            finalPayload.push({
-                role: b.role,
-                content: parts,
-                reasoning: b.reasoning,
-                openRouterReasoningDetails: b.openRouterReasoningDetails,
-                toolCalls: b.toolCalls,
-                toolCallId: b.toolCallId,
-                name: b.toolName,
-                _debugMeta: { marker: b.marker, depth: b.depth, order: b.order, _fromHistory: b.fromHistory },
-            });
-        } else if (canMerge && typeof finalPayload[finalPayload.length - 1].content === "string") {
-            (finalPayload[finalPayload.length - 1].content as string) += "\n\n" + processedText;
-            finalPayload[finalPayload.length - 1]._debugMeta = {
-                ...finalPayload[finalPayload.length - 1]._debugMeta,
-                marker: mergeMarkerText(finalPayload[finalPayload.length - 1]._debugMeta?.marker, b.marker),
-            };
-        } else {
-            finalPayload.push({
-                role: b.role,
-                content: processedText,
-                reasoning: b.reasoning,
-                openRouterReasoningDetails: b.openRouterReasoningDetails,
-                toolCalls: b.toolCalls,
-                toolCallId: b.toolCallId,
-                name: b.toolName,
-                _debugMeta: { marker: b.marker, depth: b.depth, order: b.order, _fromHistory: b.fromHistory },
-            });
-        }
-    });
-
-    // --- Post-process: merge any remaining consecutive same-role messages ---
-    // This catches cases where preset entries (non-history) end up adjacent to
-    // history messages with the same role, which can cause API errors.
-    for (let i = finalPayload.length - 1; i > 0; i--) {
-        const cur = finalPayload[i];
-        const prev = finalPayload[i - 1];
-        const canMerge = cur.role === prev.role
-            && cur.role !== "tool"
-            && !cur.toolCalls?.length
-            && !prev.toolCalls?.length
-            && typeof cur.content === "string"
-            && typeof prev.content === "string";
-        if (canMerge) {
-            prev.content = prev.content + "\n\n" + cur.content;
-            prev._debugMeta = {
-                ...prev._debugMeta,
-                marker: mergeMarkerText(prev._debugMeta?.marker, cur._debugMeta?.marker),
-            };
-            finalPayload.splice(i, 1);
-        }
-    }
-
+    const finalPayload = assembleMessages(blocks, regexes, activeTags, Boolean(preset));
     const mediaPolicy = appId === "weverse" && input.appTags?.includes("historical") ? "" : mediaPreferencePrompt(appId, input.character.id);
     if (mediaPolicy) {
         if (finalPayload[0]?.role === "system" && typeof finalPayload[0].content === "string") finalPayload[0].content += "\n\n" + mediaPolicy;
@@ -2296,77 +2218,7 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
     });
 
     // Aggregate into final LLM messages
-    const finalPayload: LLMMessage[] = [];
-    blocks.forEach(b => {
-        const inputCtx: RegexContext = b.fromHistory
-            ? { depth: b.depth, activeTags, history: true }
-            : { activeTags };
-        const processedText = b.role === "tool" ? b.text : applyInputRegex(b.text, regexes, inputCtx);
-        const carriesNativeToolData = b.role === "tool" || Boolean(b.toolCalls?.length);
-
-        const canMerge = b.fromHistory && finalPayload.length > 0 &&
-            finalPayload[finalPayload.length - 1].role === b.role &&
-            finalPayload[finalPayload.length - 1]._debugMeta?._fromHistory === true &&
-            !carriesNativeToolData &&
-            !finalPayload[finalPayload.length - 1].toolCalls?.length &&
-            finalPayload[finalPayload.length - 1].role !== "tool";
-
-        if (b.imageUrl || b.imageUrls?.length) {
-            // Vision message: build multi-part content with image (never merged)
-            const parts: LLMContentPart[] = [];
-            if (processedText) parts.push({ type: "text", text: processedText });
-            for(const url of [...(b.imageUrl?[b.imageUrl]:[]),...(b.imageUrls||[])]) parts.push({ type: "image_url", image_url: { url, detail: /实况视频/.test(b.text)?"high":"low" } });
-            if(b.liveAudio)parts.push({type:"input_audio",input_audio:{data:b.liveAudio,format:"wav"}});
-            finalPayload.push({
-                role: b.role,
-                content: parts,
-                reasoning: b.reasoning,
-                openRouterReasoningDetails: b.openRouterReasoningDetails,
-                toolCalls: b.toolCalls,
-                toolCallId: b.toolCallId,
-                name: b.toolName,
-                _debugMeta: { marker: b.marker, depth: b.depth, order: b.order, _fromHistory: b.fromHistory },
-            });
-        } else if (canMerge && typeof finalPayload[finalPayload.length - 1].content === "string") {
-            (finalPayload[finalPayload.length - 1].content as string) += "\n\n" + processedText;
-            finalPayload[finalPayload.length - 1]._debugMeta = {
-                ...finalPayload[finalPayload.length - 1]._debugMeta,
-                marker: mergeMarkerText(finalPayload[finalPayload.length - 1]._debugMeta?.marker, b.marker),
-            };
-        } else {
-            finalPayload.push({
-                role: b.role,
-                content: processedText,
-                reasoning: b.reasoning,
-                openRouterReasoningDetails: b.openRouterReasoningDetails,
-                toolCalls: b.toolCalls,
-                toolCallId: b.toolCallId,
-                name: b.toolName,
-                _debugMeta: { marker: b.marker, depth: b.depth, order: b.order, _fromHistory: b.fromHistory },
-            });
-        }
-    });
-
-    // --- Post-process: merge any remaining consecutive same-role messages ---
-    for (let i = finalPayload.length - 1; i > 0; i--) {
-        const cur = finalPayload[i];
-        const prev = finalPayload[i - 1];
-        const canMerge = cur.role === prev.role
-            && cur.role !== "tool"
-            && !cur.toolCalls?.length
-            && !prev.toolCalls?.length
-            && typeof cur.content === "string"
-            && typeof prev.content === "string";
-        if (canMerge) {
-            prev.content = prev.content + "\n\n" + cur.content;
-            prev._debugMeta = {
-                ...prev._debugMeta,
-                marker: mergeMarkerText(prev._debugMeta?.marker, cur._debugMeta?.marker),
-            };
-            finalPayload.splice(i, 1);
-        }
-    }
-
+    const finalPayload = assembleMessages(blocks, regexes, activeTags, true);
     const relationBoundaries = input.members.map(m => fixedRelationshipInstruction(m.character, input.userIdentity?.name || input.userName || "用户", input.userIdentity?.id ?? null, "group_chat")).filter(Boolean).join("\n\n");
     if (relationBoundaries) finalPayload.push({ role: "system", content: relationBoundaries, _debugMeta: { marker: "fixed_relationship" } });
     const observation = relationshipSuggestionInstruction(members.map(m => m.character.id), userIdentity?.id, history);
@@ -2449,4 +2301,87 @@ export function applyEditOutputRegex(text: string, regexGroups: RegexConfig[], c
 
 export function applyEditRegex(text: string, regexGroups: RegexConfig[], placement: 1 | 2 | 5 | 6 = 2, ctx?: RegexContext): string {
     return applyRegex(text, regexGroups, placement, { ...ctx, isEdit: true });
+}
+
+function assembleMessages(blocks: PromptBlock[], regexes: RegexConfig[], activeTags: string[], historyOnly: boolean) {
+    const finalPayload: LLMMessage[] = [];
+    blocks.forEach(b => {
+        const inputCtx: RegexContext = b.fromHistory
+            ? { depth: b.depth, activeTags, history: true }
+            : { activeTags };
+        const processedText = b.role === "tool" ? b.text : applyInputRegex(b.text, regexes, inputCtx);
+        const carriesNativeToolData = b.role === "tool" || Boolean(b.toolCalls?.length);
+
+        const canMerge = historyOnly
+            ? (b.fromHistory && finalPayload.length > 0 &&
+               finalPayload[finalPayload.length - 1].role === b.role &&
+               finalPayload[finalPayload.length - 1]._debugMeta?._fromHistory === true &&
+               !carriesNativeToolData &&
+               !finalPayload[finalPayload.length - 1].toolCalls?.length &&
+               finalPayload[finalPayload.length - 1].role !== "tool")
+            : (finalPayload.length > 0 &&
+               finalPayload[finalPayload.length - 1].role === b.role &&
+               !carriesNativeToolData &&
+               !finalPayload[finalPayload.length - 1].toolCalls?.length &&
+               finalPayload[finalPayload.length - 1].role !== "tool");
+
+        if (b.imageUrl || b.imageUrls?.length) {
+            // Vision message: build multi-part content with image (never merged)
+            const parts: LLMContentPart[] = [];
+            if (processedText) parts.push({ type: "text", text: processedText });
+            for(const url of [...(b.imageUrl?[b.imageUrl]:[]),...(b.imageUrls||[])]) parts.push({ type: "image_url", image_url: { url, detail: /实况视频/.test(b.text)?"high":"low" } });
+            if(b.liveAudio)parts.push({type:"input_audio",input_audio:{data:b.liveAudio,format:"wav"}});
+            finalPayload.push({
+                role: b.role,
+                content: parts,
+                reasoning: b.reasoning,
+                openRouterReasoningDetails: b.openRouterReasoningDetails,
+                toolCalls: b.toolCalls,
+                toolCallId: b.toolCallId,
+                name: b.toolName,
+                _debugMeta: { marker: b.marker, depth: b.depth, order: b.order, _fromHistory: b.fromHistory },
+            });
+        } else if (canMerge && typeof finalPayload[finalPayload.length - 1].content === "string") {
+            (finalPayload[finalPayload.length - 1].content as string) += "\n\n" + processedText;
+            finalPayload[finalPayload.length - 1]._debugMeta = {
+                ...finalPayload[finalPayload.length - 1]._debugMeta,
+                marker: mergeMarkerText(finalPayload[finalPayload.length - 1]._debugMeta?.marker, b.marker),
+            };
+        } else {
+            finalPayload.push({
+                role: b.role,
+                content: processedText,
+                reasoning: b.reasoning,
+                openRouterReasoningDetails: b.openRouterReasoningDetails,
+                toolCalls: b.toolCalls,
+                toolCallId: b.toolCallId,
+                name: b.toolName,
+                _debugMeta: { marker: b.marker, depth: b.depth, order: b.order, _fromHistory: b.fromHistory },
+            });
+        }
+    });
+
+    // --- Post-process: merge any remaining consecutive same-role messages ---
+    // This catches cases where preset entries (non-history) end up adjacent to
+    // history messages with the same role, which can cause API errors.
+    for (let i = finalPayload.length - 1; i > 0; i--) {
+        const cur = finalPayload[i];
+        const prev = finalPayload[i - 1];
+        const canMerge = cur.role === prev.role
+            && cur.role !== "tool"
+            && !cur.toolCalls?.length
+            && !prev.toolCalls?.length
+            && typeof cur.content === "string"
+            && typeof prev.content === "string";
+        if (canMerge) {
+            prev.content = prev.content + "\n\n" + cur.content;
+            prev._debugMeta = {
+                ...prev._debugMeta,
+                marker: mergeMarkerText(prev._debugMeta?.marker, cur._debugMeta?.marker),
+            };
+            finalPayload.splice(i, 1);
+        }
+    }
+
+    return finalPayload;
 }

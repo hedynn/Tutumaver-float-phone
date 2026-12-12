@@ -1068,6 +1068,29 @@ export function filterTimelineByAllowedSources(
  * For history-style appIds, the current feature's block has empty content because
  * the actual content is the history turns (wrapped by the assembler).
  */
+function collectSharedAppBlocks(timeline: NativeTimelineEntry[]) {
+    const grouped = new Map<string, NativeTimelineEntry[]>();
+    for (const entry of timeline) {
+        if (entry.sourceApp === "diary" && entry.sourceDetail !== "diary_entry") continue;
+        if (entry.sourceApp === "chat" && entry.sourceDetail !== "system") continue;
+        const entries = grouped.get(entry.sourceApp);
+        if (entries) entries.push(entry);
+        else grouped.set(entry.sourceApp, [entry]);
+    }
+    const sources = [
+        ["diary", "diary_entry", "diary"], ["xiaohongshu"], ["ytb", "ytb", "youtube"],
+        ["netflix"], ["weverse"], ["twitter"], ["checkphone"],
+        ["interview_magazine", "interview", "interview"], ["cocreate"], ["phone"],
+        ["worldline"], ["custom_app"], ["sms"], ["chat"],
+    ] as const;
+    const blocks: { tag: string; order: number; entries: NativeTimelineEntry[] }[] = [];
+    for (const [source, order = source, tag = source] of sources) {
+        const entries = grouped.get(source);
+        if (entries) blocks.push({ tag: "recent_" + tag, order: FEATURE_ORDER[order], entries });
+    }
+    return blocks;
+}
+
 export function prepareShortTermContext(
     characterId: string,
     appId: string,
@@ -1169,66 +1192,7 @@ export function prepareShortTermContext(
         raw.push({ tag: "recent_game", order: FEATURE_ORDER.game, entries: gameEventEntries });
     }
 
-    const diaryEntries = timeline.filter(e => e.sourceApp === "diary" && e.sourceDetail === "diary_entry");
-    if (diaryEntries.length > 0) {
-        raw.push({ tag: "recent_diary", order: FEATURE_ORDER.diary_entry, entries: diaryEntries });
-    }
-
-
-    const xiaohongshuEntries = timeline.filter(e => e.sourceApp === "xiaohongshu");
-    if (xiaohongshuEntries.length > 0) {
-        raw.push({ tag: "recent_xiaohongshu", order: FEATURE_ORDER.xiaohongshu, entries: xiaohongshuEntries });
-    }
-
-    const youtubeEntries = timeline.filter(e => e.sourceApp === "ytb");
-    if (youtubeEntries.length) raw.push({ tag: "recent_youtube", order: FEATURE_ORDER.ytb, entries: youtubeEntries });
-    const netflixTimelineEntries = timeline.filter(e => e.sourceApp === "netflix");
-    if (netflixTimelineEntries.length) raw.push({ tag: "recent_netflix", order: FEATURE_ORDER.netflix, entries: netflixTimelineEntries });
-
-    const weverseTimelineEntries = timeline.filter(e => e.sourceApp === "weverse");
-    if (weverseTimelineEntries.length > 0) {
-        raw.push({ tag: "recent_weverse", order: FEATURE_ORDER.weverse, entries: weverseTimelineEntries });
-    }
-
-    const twitterTimelineEntries = timeline.filter(e => e.sourceApp === "twitter");
-    if (twitterTimelineEntries.length > 0) {
-        raw.push({ tag: "recent_twitter", order: FEATURE_ORDER.twitter, entries: twitterTimelineEntries });
-    }
-
-    const checkPhoneEntries = timeline.filter(e => e.sourceApp === "checkphone");
-    if (checkPhoneEntries.length > 0) {
-        raw.push({ tag: "recent_checkphone", order: FEATURE_ORDER.checkphone, entries: checkPhoneEntries });
-    }
-
-    const interviewEntries = timeline.filter(e => e.sourceApp === "interview_magazine");
-    if (interviewEntries.length > 0) {
-        raw.push({ tag: "recent_interview", order: FEATURE_ORDER.interview, entries: interviewEntries });
-    }
-
-    const cocreateEntries = timeline.filter(e => e.sourceApp === "cocreate");
-    if (cocreateEntries.length > 0) {
-        raw.push({ tag: "recent_cocreate", order: FEATURE_ORDER.cocreate, entries: cocreateEntries });
-    }
-
-    const phoneEntries = timeline.filter(e => e.sourceApp === "phone");
-    if (phoneEntries.length > 0) raw.push({ tag: "recent_phone", order: FEATURE_ORDER.phone, entries: phoneEntries });
-    const worldlineEntries = timeline.filter(e => e.sourceApp === "worldline");
-    if (worldlineEntries.length > 0) raw.push({ tag: "recent_worldline", order: FEATURE_ORDER.worldline, entries: worldlineEntries });
-    const customAppEntries = timeline.filter(e => e.sourceApp === "custom_app");
-    if (customAppEntries.length > 0) {
-        raw.push({ tag: "recent_custom_app", order: FEATURE_ORDER.custom_app, entries: customAppEntries });
-    }
-
-    // SMS projections join the shared recent timeline. SMS callers exclude the current
-    // thread so raw history is not duplicated; other recent SMS threads stay available
-    // as compact cross-thread context under the same token cap.
-    const smsTimelineEntries = timeline.filter(e => e.sourceApp === "sms");
-    if (smsTimelineEntries.length > 0) {
-        raw.push({ tag: "recent_sms", order: FEATURE_ORDER.sms, entries: smsTimelineEntries });
-    }
-
-    const systemEntries = timeline.filter(e => e.sourceApp === "chat" && e.sourceDetail === "system");
-    if (systemEntries.length) raw.push({tag: "recent_chat", order: FEATURE_ORDER.chat, entries: systemEntries});
+    raw.push(...collectSharedAppBlocks(timeline));
     const groupChatEntries = timeline.filter(e =>
         e.sourceApp === "chat"
         && e.sourceDetail === "group"
@@ -1471,63 +1435,7 @@ export function prepareGroupShortTermContext(
         raw.push({ tag: "recent_game", order: FEATURE_ORDER.game, entries: gameEntries });
     }
 
-    const diaryEntries = timeline.filter(e => e.sourceApp === "diary" && e.sourceDetail === "diary_entry");
-    if (diaryEntries.length > 0) {
-        raw.push({ tag: "recent_diary", order: FEATURE_ORDER.diary_entry, entries: diaryEntries });
-    }
-
-
-    const xiaohongshuEntries = timeline.filter(e => e.sourceApp === "xiaohongshu");
-    if (xiaohongshuEntries.length > 0) {
-        raw.push({ tag: "recent_xiaohongshu", order: FEATURE_ORDER.xiaohongshu, entries: xiaohongshuEntries });
-    }
-
-    const youtubeEntries = timeline.filter(e => e.sourceApp === "ytb");
-    if (youtubeEntries.length) raw.push({ tag: "recent_youtube", order: FEATURE_ORDER.ytb, entries: youtubeEntries });
-    const netflixTimelineEntries = timeline.filter(e => e.sourceApp === "netflix");
-    if (netflixTimelineEntries.length) raw.push({ tag: "recent_netflix", order: FEATURE_ORDER.netflix, entries: netflixTimelineEntries });
-
-    const weverseTimelineEntries = timeline.filter(e => e.sourceApp === "weverse");
-    if (weverseTimelineEntries.length > 0) {
-        raw.push({ tag: "recent_weverse", order: FEATURE_ORDER.weverse, entries: weverseTimelineEntries });
-    }
-
-    const twitterTimelineEntries = timeline.filter(e => e.sourceApp === "twitter");
-    if (twitterTimelineEntries.length > 0) {
-        raw.push({ tag: "recent_twitter", order: FEATURE_ORDER.twitter, entries: twitterTimelineEntries });
-    }
-
-    const checkPhoneEntries = timeline.filter(e => e.sourceApp === "checkphone");
-    if (checkPhoneEntries.length > 0) {
-        raw.push({ tag: "recent_checkphone", order: FEATURE_ORDER.checkphone, entries: checkPhoneEntries });
-    }
-
-    const interviewEntries = timeline.filter(e => e.sourceApp === "interview_magazine");
-    if (interviewEntries.length > 0) {
-        raw.push({ tag: "recent_interview", order: FEATURE_ORDER.interview, entries: interviewEntries });
-    }
-
-    const cocreateEntries = timeline.filter(e => e.sourceApp === "cocreate");
-    if (cocreateEntries.length > 0) {
-        raw.push({ tag: "recent_cocreate", order: FEATURE_ORDER.cocreate, entries: cocreateEntries });
-    }
-
-    const phoneEntries = timeline.filter(e => e.sourceApp === "phone");
-    if (phoneEntries.length > 0) raw.push({ tag: "recent_phone", order: FEATURE_ORDER.phone, entries: phoneEntries });
-    const worldlineEntries = timeline.filter(e => e.sourceApp === "worldline");
-    if (worldlineEntries.length > 0) raw.push({ tag: "recent_worldline", order: FEATURE_ORDER.worldline, entries: worldlineEntries });
-    const customAppEntries = timeline.filter(e => e.sourceApp === "custom_app");
-    if (customAppEntries.length > 0) {
-        raw.push({ tag: "recent_custom_app", order: FEATURE_ORDER.custom_app, entries: customAppEntries });
-    }
-
-    const smsTimelineEntries = timeline.filter(e => e.sourceApp === "sms");
-    if (smsTimelineEntries.length > 0) {
-        raw.push({ tag: "recent_sms", order: FEATURE_ORDER.sms, entries: smsTimelineEntries });
-    }
-
-    const systemEntries = timeline.filter(e => e.sourceApp === "chat" && e.sourceDetail === "system");
-    if (systemEntries.length) raw.push({tag: "recent_chat", order: FEATURE_ORDER.chat, entries: systemEntries});
+    raw.push(...collectSharedAppBlocks(timeline));
     const groupChatEntries = timeline.filter(e => e.sourceApp === "chat" && e.sourceDetail === "group");
     if (groupChatEntries.length > 0) {
         raw.push({ tag: "recent_group_chat", order: FEATURE_ORDER.group_chat, entries: groupChatEntries });

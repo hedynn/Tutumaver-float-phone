@@ -37,15 +37,25 @@ function saveTimedWakeSchedules(schedules: TimedWakeSchedule[]): void {
     kvSet(TIMED_WAKE_SCHEDULES_KEY, JSON.stringify(schedules));
 }
 
+function cancelReplacedTimers(items: TimedWakeSchedule[]) {
+    if (!items.length) return;
+    void import("./push-bailout-client").then(({ cancelBailoutKey }) => {
+        for (const item of items) cancelBailoutKey(`timedwake:${item.id}`);
+    }).catch(() => undefined);
+}
+
 export function saveTimedWakeSchedule(schedule: TimedWakeSchedule): void {
     const all = loadTimedWakeSchedules();
     const next = all.filter(item => item.sessionId !== schedule.sessionId);
     next.push(schedule);
     saveTimedWakeSchedules(next);
+    cancelReplacedTimers(all.filter(item => item.sessionId === schedule.sessionId && item.id !== schedule.id));
 }
 
 export function clearTimedWakeSchedule(sessionId: string): void {
-    saveTimedWakeSchedules(loadTimedWakeSchedules().filter(item => item.sessionId !== sessionId));
+    const all = loadTimedWakeSchedules();
+    saveTimedWakeSchedules(all.filter(item => item.sessionId !== sessionId));
+    cancelReplacedTimers(all.filter(item => item.sessionId === sessionId));
 }
 
 export function removeTimedWakeSchedule(id: string): void {

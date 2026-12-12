@@ -118,56 +118,6 @@ a {
   transform: translateX(-50%) scale(0.96);
 }
 
-.splash-animation-stage,
-.splash-animation-canvas {
-  display: block;
-}
-
-.splash-animation-stage {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: #F1F2F6;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-
-.splash-animation-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 1;
-}
-
-.splash-animation-grain {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  opacity: 0.4;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-
-.splash-animation-corner {
-  position: absolute;
-  top: 54px;
-  left: 18px;
-  z-index: 4;
-  color: rgba(0, 38, 224, 0.5);
-  font: 300 calc(9px*var(--app-text-scale,1))/1 "JetBrains Mono", ui-monospace, monospace;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  pointer-events: none;
-  user-select: none;
-}
-
-.splash-animation-corner-right {
-  right: 18px;
-  left: auto;
-}
-
 /* ── Scaled text utilities (replace Tailwind text-[Npx]) ── */
 .ts-8  { font-size: calc(7.2px*var(--app-text-scale,1)); }
 .ts-9  { font-size: calc(8.1px*var(--app-text-scale,1)); }

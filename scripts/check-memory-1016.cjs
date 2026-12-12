@@ -16,6 +16,7 @@ const mocks={
 };
 const orig=Module._load;Module._load=function(req,parent,...rest){const key=path.basename(req).replace(/\.tsx?$/,'');if(parent?.filename.startsWith(root+'/lib/')&&mocks[key])return mocks[key];return orig.call(this,req,parent,...rest)};
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,f);
+mocks['token-counter'].takeTokenBoundedPrefix = require('../lib/token-counter.ts').takeTokenBoundedPrefix;
 global.window={dispatchEvent(){}};
 const meta=require('../lib/memory-event-meta.ts'),classification=require('../lib/memory-classification.ts'),inject=require('../lib/memory-injector.ts'),service=require('../lib/memory-service.ts'),summary=require('../lib/memory-summarizer.ts'),wvs=require('../lib/weverse-storage.ts'),wvsmem=require('../lib/weverse-memory.ts'),interview=require('../lib/interview-magazine-memory.ts');
 const m=(id,content,metadata={})=>({id,characterId:'a',type:'long_term',content,createdAt:'2026-10-15T00:00:00Z',updatedAt:'2026-10-15T00:00:00Z',metadata,importance:.8,sourceApp:'chat'});

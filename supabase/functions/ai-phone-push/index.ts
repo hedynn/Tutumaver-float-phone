@@ -487,6 +487,8 @@ Deno.serve(async (request: Request) => {
     if (action === "jobs") {
       const body = await request.json().catch(() => ({})) as Record<string, unknown>;
       const triggerKey = cleanText(body.triggerKey, 200);
+      const jobId = typeof body.jobId === "string" && /^job_[a-f0-9-]{36}$/.test(body.jobId) ? body.jobId : "";
+      const jobFilter = jobId ? "&id=eq." + jobId : "";
       if (request.method === "POST") {
         const kind = cleanText(body.kind, 40);
         const executeAt = new Date(cleanText(body.executeAt, 60));
@@ -498,15 +500,14 @@ Deno.serve(async (request: Request) => {
         if (plainJson.length > MAX_PAYLOAD_BYTES) return json({ ok: false, error: "快照过大。" }, 413);
         const config = await loadConfig();
         if (!config.payload_key) throw new Error("预约加密密钥初始化失败。");
-        await readJson(await rest(
-          `push_jobs?user_id=eq.${OWNER_ID}&trigger_key=eq.${encodeURIComponent(triggerKey)}`,
-          { method: "DELETE", headers: { Prefer: "return=representation" } },
-        ));
-        await readJson(await rest("push_jobs", {
+        await readJson(await rest("push_jobs?on_conflict=user_id,trigger_key", {
           method: "POST",
-          headers: { Prefer: "return=representation" },
+          headers: { Prefer: "resolution=merge-duplicates,return=representation" },
           body: JSON.stringify([{
-            id: `job_${crypto.randomUUID()}`,
+            id: jobId || `job_${crypto.randomUUID()}`,
+            updated_at: new Date().toISOString(),
+            created_at: new Date().toISOString(),
+            result_note: null,
             user_id: OWNER_ID,
             trigger_key: triggerKey,
             kind,
@@ -519,9 +520,9 @@ Deno.serve(async (request: Request) => {
       }
       if (request.method === "PATCH") {
         if (!triggerKey) return json({ ok: false, error: "缺少 triggerKey。" }, 400);
-        const executeAt = new Date(Date.now() + (body.runNow === true ? 0 : 90_000)).toISOString();
+        const executeAt = new Date(Date.now() + (body.runNow === true ? 0 : 60_000)).toISOString();
         await readJson(await rest(
-          `push_jobs?user_id=eq.${OWNER_ID}&trigger_key=eq.${encodeURIComponent(triggerKey)}&status=eq.pending`,
+          `push_jobs?user_id=eq.${OWNER_ID}&trigger_key=eq.${encodeURIComponent(triggerKey)}${jobFilter}&status=eq.pending`,
           {
             method: "PATCH",
             headers: { Prefer: "return=representation" },
@@ -539,7 +540,7 @@ Deno.serve(async (request: Request) => {
           : `trigger_key=like.${encodeURIComponent(`${triggerPrefix}%`)}`
             + (excludeKey ? `&trigger_key=neq.${encodeURIComponent(excludeKey)}` : "");
         await readJson(await rest(
-          `push_jobs?user_id=eq.${OWNER_ID}&status=eq.pending&${keyFilter}`,
+          `push_jobs?user_id=eq.${OWNER_ID}&${jobId ? "status=in.(pending,running)" : "status=eq.pending"}&${keyFilter}${jobFilter}`,
           { method: "DELETE", headers: { Prefer: "return=representation" } },
         ));
         return json({ ok: true });
@@ -574,7 +575,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "schedule" && request.method === "POST") {
-      // 在线开关每分钟到期任务扫描（与微信云函数的在线开关同一套做法）。
+      // 在线开关每 20 秒到期任务扫描（与微信云函数的在线开关同一套做法）。
       const body = await request.json().catch(() => ({})) as { enable?: unknown };
       const enable = body.enable === true;
       const dbUrl = Deno.env.get("SUPABASE_DB_URL") || "";
@@ -588,7 +589,7 @@ Deno.serve(async (request: Request) => {
           const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "");
           await sql.unsafe("create extension if not exists pg_cron");
           await sql.unsafe("create extension if not exists pg_net");
-          await sql.unsafe(`select cron.schedule('ai-phone-personal-push-jobs-scan', '* * * * *', $CRON$
+          await sql.unsafe(`select cron.schedule('ai-phone-personal-push-jobs-scan', '20 seconds', $CRON$
   update public.push_jobs
      set status = 'pending', updated_at = now()
    where status = 'running' and updated_at < now() - interval '20 minutes';

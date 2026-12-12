@@ -250,6 +250,12 @@ async function runSummarizationUnlocked(
         completed = true;
         batches++;
         updateMemoryRunState(characterId,{completedBatches:batches,lastProgressAt:Date.now()});
+        if (options?.automatic) {
+            updateMemoryRunState(characterId, { activeTask: undefined });
+            return result;
+        }
+        // An empty follow-up pass would acknowledge unrelated events received mid-request.
+        if (memoryRunState(characterId).pending === 0) break;
         // The batch function advances the watermark/dedup keys. Reloading it on the next
         // iteration yields only the not-yet-covered chronological suffix.
     }
