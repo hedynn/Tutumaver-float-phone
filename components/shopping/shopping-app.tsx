@@ -693,9 +693,13 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
     () => state.cartItems.filter(item => productMatchesSearch(item, normalizedCartSearchQuery)),
     [normalizedCartSearchQuery, state.cartItems],
   );
+  const currentOrders = useMemo(
+    () => state.orders.filter(order => !order.canceledAt && (order.mode === "food") === (ordersMode === "food")),
+    [ordersMode, state.orders],
+  );
   const filteredOrders = useMemo(
-    () => state.orders.filter(order => orderMatchesSearch(order, normalizedOrderSearchQuery, nowTick)),
-    [normalizedOrderSearchQuery, nowTick, state.orders],
+    () => currentOrders.filter(order => orderMatchesSearch(order, normalizedOrderSearchQuery, nowTick)),
+    [normalizedOrderSearchQuery, nowTick, currentOrders],
   );
   const filteredSavedItems = useMemo(
     () => state.savedItems.filter(item => productMatchesSearch(item, normalizedSavedSearchQuery)),
@@ -1721,22 +1725,25 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
                 </section>
               )}
 
-              {selectedTab === "orders" && ordersMode === "food" && <section style={{ display: "grid", gap: 12 }}><h2 style={{ margin: 0, fontSize: 17 }}>外卖订单</h2>{state.orders.filter(order => order.mode === "food" && !order.canceledAt).length === 0 ? <div className="cp-shopping-status">暂无外卖订单</div> : state.orders.filter(order => order.mode === "food" && !order.canceledAt).map(order => <button type="button" key={order.id} data-reverse-shopping-id={order.id} onClick={() => setSelectedOrderId(order.id)} style={{ border: 0, background: "var(--shop-card)", borderRadius: 16, padding: 15, textAlign: "left", display: "grid", gap: 6 }}><strong>{order.merchantLabel} · {order.totalLabel}</strong><span style={{ fontSize: 12, color: "var(--shop-sub)" }}>{order.summary}</span><span style={{ fontSize: 11, color: "var(--shop-muted)" }}>{resolveOrderShipping(order, nowTick).statusLabel} · {order.timeLabel}</span></button>)}</section>}
-
-              {selectedTab === "orders" && ordersMode === "shop" && (
+              {selectedTab === "orders" && (
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "var(--shop-ink)", margin: "0 0 8px 4px" }}>Orders</h2>
-                  {state.orders.length === 0 ? (
+                  {filteredOrders.length === 0 && (
                     <div className="cp-shopping-status cp-empty-copy" style={{ minHeight: "220px" }}>
-                      <p>暂无订单</p>
+                      <p>{currentOrders.length === 0 ? "暂无订单" : "没有找到相关订单"}</p>
                     </div>
-                  ) : null}
-                  {state.orders.length > 0 && filteredOrders.length === 0 ? (
-                    <div className="cp-shopping-status cp-empty-copy" style={{ minHeight: "220px" }}>
-                      <p>没有找到相关订单</p>
-                    </div>
-                  ) : null}
-                  {filteredOrders.filter(order => order.mode !== "food" && !order.canceledAt).map(order => {
+                  )}
+                  {filteredOrders.map(order => {
+                    if (ordersMode === "food") {
+                      return (
+                        <button type="button" key={order.id} data-reverse-shopping-id={order.id} onClick={() => setSelectedOrderId(order.id)}
+                          style={{ border: 0, background: "var(--shop-card)", borderRadius: 16, padding: 15, textAlign: "left", display: "grid", gap: 6 }}>
+                          <strong>{order.merchantLabel} · {order.totalLabel}</strong>
+                          <span style={{ fontSize: 12, color: "var(--shop-sub)" }}>{order.summary}</span>
+                          <span style={{ fontSize: 11, color: "var(--shop-muted)" }}>{resolveOrderShipping(order, nowTick).statusLabel} · {order.timeLabel}</span>
+                        </button>
+                      );
+                    }
                     const shipping = resolveOrderShipping(order, nowTick);
                     return (
                       <button
