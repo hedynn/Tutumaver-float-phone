@@ -1128,13 +1128,29 @@ function CalendarWidget() {
 /* ══════════════════════════════════════════
    4. Clock + Date — 时钟+日期 (2x2)
    ══════════════════════════════════════════ */
-function ClockWidget() {
+function useWidgetMinute() {
   const [time, setTime] = useState(() => new Date());
-
   useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(timer);
+    let timer: number;
+    const update = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const now = Date.now();
+      setTime(prev => Math.floor(prev.getTime() / 60000) === Math.floor(now / 60000) ? prev : new Date(now));
+      timer = window.setTimeout(update, 60000 - now % 60000);
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
   }, []);
+  return time;
+}
+
+function ClockWidget() {
+  const time = useWidgetMinute();
 
   const h = String(time.getHours()).padStart(2, "0");
   const m = String(time.getMinutes()).padStart(2, "0");
@@ -1167,12 +1183,7 @@ function ClockWidget() {
    5.5. Large Time — 极简大屏数字时钟 (4x2)
    ══════════════════════════════════════════ */
 function LargeTimeWidget() {
-  const [time, setTime] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const time = useWidgetMinute();
 
   const h = String(time.getHours()).padStart(2, "0");
   const m = String(time.getMinutes()).padStart(2, "0");
@@ -1407,7 +1418,7 @@ function KaomojiWidget({
   widgetId: string;
   onConfigChange?: (widgetId: string, config: Record<string, unknown>) => void;
 }) {
-  const [time, setTime] = useState(() => new Date());
+  const time = useWidgetMinute();
   const [kaomojiIdx] = useState(() => Math.floor(Math.random() * KAOMOJI_SETS.length));
   const [identity] = useState(() => resolveUserIdentity());
 
@@ -1416,11 +1427,6 @@ function KaomojiWidget({
 
   const [showEdit, setShowEdit] = useState(false);
   const [editGreeting, setEditGreeting] = useState(customGreeting);
-
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const month = String(time.getMonth() + 1).padStart(2, "0");
   const day = String(time.getDate()).padStart(2, "0");

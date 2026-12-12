@@ -1878,7 +1878,6 @@ html[data-zoom-fallback] .phone-shell-wrap {
   height: 1px;
   pointer-events: none;
   scroll-snap-align: start;
-  scroll-snap-stop: always;
 }
 .recent-stage {
   position: sticky;
@@ -1893,6 +1892,7 @@ html[data-zoom-fallback] .phone-shell-wrap {
   position: absolute;
   left: 50%;
   width: var(--recent-card-width);
+  will-change: transform;
 }
 .recent-slot[data-releasing] > .recent-card { transition: transform .23s cubic-bezier(.2,.72,.25,1); }
 .recent-slot[data-lifting] { z-index: 12 !important; }
@@ -1907,8 +1907,8 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .page-controls{position:relative;}
 
 /* Local Home control, distinct from the real operating system navigation. */
-.desktop-home-bar{position:absolute;left:50%;transform:translateX(-50%);z-index:451;width:126px;height:18px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--c-text,#555);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
-.desktop-home-bar>span{width:92px;height:4px;background:currentColor;border-radius:99px;opacity:.28;transition:opacity .12s;}
+.desktop-home-bar{position:absolute;left:50%;transform:translateX(-50%);z-index:451;height:18px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--c-text,#555);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+.desktop-home-bar>span{height:4px;background:currentColor;border-radius:99px;opacity:.28;transition:opacity .12s;}
 .phone-shell[data-active-app="shopping"] .desktop-home-bar{translate:0 7px;}
 .desktop-home-bar[data-pressed=true]>span{opacity:.85;}
 .phone-shell[data-recents-enabled=true] .desktop-home-bar:focus-visible{outline:1px solid currentColor;}

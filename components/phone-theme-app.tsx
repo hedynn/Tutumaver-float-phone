@@ -275,7 +275,7 @@ export function PhoneThemeApp({
     return {...rootDraft, nightAppearance: captureThemeAppearance(next), cssOverrides,
       wallpaperLibrary: next.wallpaperLibrary, desktopGrid: next.desktopGrid,
       hideTopBar: next.hideTopBar, statusBarDropPx: next.statusBarDropPx,
-      showDesktopRecents: next.showDesktopRecents, desktopHomeBarLift: next.desktopHomeBarLift};
+      showDesktopRecents: next.showDesktopRecents, desktopHomeBarLift: next.desktopHomeBarLift, desktopHomeBarWidth: next.desktopHomeBarWidth};
   }, [rootDraft, editingNight]);
   const onDraftChange = useCallback((next: ThemeProfile) => onRootDraftChange(mergeEdit(next)), [onRootDraftChange, mergeEdit]);
   const onApply = useCallback((next: ThemeProfile) => onRootApply(mergeEdit(next)), [onRootApply, mergeEdit]);
@@ -589,10 +589,25 @@ export function PhoneThemeApp({
                     <div className="absolute w-[18px] h-[18px] bg-white rounded-full top-[2px] pointer-events-none" style={{left:draft.showDesktopRecents?20:2,transition:"0.2s",boxShadow:"0 2px 4px rgba(0,0,0,0.15)"}}/>
                   </label>
                 </div>
-                {draft.showDesktopRecents&&<label className="menu-item desktop-grid-setting desktop-icon-size-setting">
-                  <span className="card-icon card-icon-glass"><AppWindow size={20}/></span><span className="menu-label appearance-menu-item-label">导航条位置</span>
-                  <span className="desktop-icon-size-control"><input className="ui-slider" type="range" min={0} max={40} step={1} aria-label="导航条位置" value={draft.desktopHomeBarLift??0} onChange={e=>{const next={...draft,desktopHomeBarLift:Number(e.target.value)};onDraftChange(next);void onApply(next);}}/><span className="menu-desc tabular-nums">{draft.desktopHomeBarLift??0}px</span></span>
-                </label>}
+                {draft.showDesktopRecents && ([
+                  ["desktopHomeBarLift", "导航条位置", -30, 40, 0],
+                  ["desktopHomeBarWidth", "导航条长度", 48, 180, 92],
+                ] as const).map(([key, label, min, max, fallback]) => (
+                  <label key={key} className="menu-item desktop-grid-setting desktop-icon-size-setting">
+                    <span className="card-icon card-icon-glass"><AppWindow size={20}/></span>
+                    <span className="menu-label appearance-menu-item-label">{label}</span>
+                    <span className="desktop-icon-size-control">
+                      <input className="ui-slider" type="range" min={min} max={max} step={1} aria-label={label}
+                        value={draft[key] ?? fallback}
+                        onChange={e => onDraftChange({...draft, [key]: e.currentTarget.valueAsNumber})}
+                        ref={input => {
+                          // Native change fires on commit. Leave the thumb's drag handling to Safari.
+                          if (input) input.onchange = () => void onApply({...draft, [key]: input.valueAsNumber});
+                        }}/>
+                      <span className="menu-desc tabular-nums">{draft[key] ?? fallback}px</span>
+                    </span>
+                  </label>
+                ))}
                 {/* 状态栏开关 + 位置调节 */}
                 {(() => {
                   const caseItem = MENU_ITEMS.find(i => i.section === "case")!;

@@ -11,7 +11,7 @@ import {isAndroidApp} from "@/lib/android-runtime";
 import {AndroidSettings} from "./settings/android-settings";
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, createContext, type CSSProperties, type ReactNode } from "react";
-import { Activity, Check, ChevronRight, Clock, Database, FileText, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, MessageSquare, Mic, SlidersHorizontal, UserCircle, Wrench, X, CloudUpload } from "lucide-react";
+import { Activity, Check, ChevronRight, Clock, Database, FileText, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, MessageSquare, Mic, SlidersHorizontal, UserCircle, Wrench, X, RefreshCw, CloudUpload } from "lucide-react";
 import { ConfirmDialog } from "./ui/modal";
 import { useAccount } from "@/lib/account-context";
 import { isSelfHostedModeEnabled } from "@/lib/self-hosting";
@@ -176,7 +176,11 @@ function KeepAliveDiagnostics({ onClose }: { onClose: () => void }) {
                 <div className="modal-header" data-ui="modal-header">
                     <span style={{ width: 44 }} />
                     <h3 className="modal-title">保活运行诊断</h3>
-                    <button type="button" className="modal-header-btn" onClick={() => setRows(readKeepAliveStatus())}>刷新</button>
+                    <button type="button" className="modal-header-btn" aria-label="刷新保活运行诊断"
+                        style={{ width: 44, height: 44, marginBlock: -8, background: "none", boxShadow: "none", border: 0, color: "inherit", WebkitTapHighlightColor: "transparent" }}
+                        onClick={() => setRows(readKeepAliveStatus())}>
+                        <RefreshCw size={19} aria-hidden="true" />
+                    </button>
                 </div>
                 <div className="modal-body modal-body-tight" data-ui="modal-body">
                     <dl className="menu-group" style={{ margin: 0 }}>

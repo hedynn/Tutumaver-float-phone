@@ -148,7 +148,6 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
  const dismissal=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const geometry=useRef({width:0,card:0,step:0});
  const lastPosition=useRef<number|undefined>(undefined);
- const scrollFrame=useRef<number|undefined>(undefined);
  const appOrder=apps.map(app=>app.id).join("\0");
 
  // The rail owns inertia. Only update transforms for cards near the viewport.
@@ -182,7 +181,7 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
    const behind=easeCardDistance(Math.max(0,-distance),0);
    const y=Math.min(22,behind*11);
    const scale=Math.max(.82,1-behind*.075);
-   cards[i].style.transform=`translate3d(calc(-50% + ${x}px),${y}px,0) scale(${scale})`;
+   cards[i].style.transform=`translate3d(${x-card/2}px,${y}px,0) scale(${scale})`;
   }
  }
 
@@ -217,19 +216,11 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
   const observer=new ResizeObserver(()=>measure());
   observer.observe(strip);
   if(cards[0])observer.observe(cards[0]);
-  const onScroll=()=>{
-   if(scrollFrame.current!==undefined)return;
-   scrollFrame.current=window.requestAnimationFrame(()=>{
-    scrollFrame.current=undefined;
-    syncCards();
-   });
-  };
-  strip.addEventListener("scroll",onScroll,{passive:true});
+  // Native scroll events are already synchronized with rendering. Avoid a second frame of latency.
+  strip.addEventListener("scroll",syncCards,{passive:true});
   return()=>{
    observer.disconnect();
-   strip.removeEventListener("scroll",onScroll);
-   if(scrollFrame.current!==undefined)window.cancelAnimationFrame(scrollFrame.current);
-   scrollFrame.current=undefined;
+   strip.removeEventListener("scroll",syncCards);
   };
  },[appOrder]);
  useLayoutEffect(()=>()=>clearTimeout(dismissal.current),[]);
@@ -335,15 +326,15 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
 }
 
 /** Deliberately offset from OS navigation; a tap goes Home, a direct upward drag opens recents. */
-export function DesktopHomeBar({onHome,onRecents,lift=0}:{onHome:()=>void;onRecents:()=>void;lift?:number}){
+export function DesktopHomeBar({onHome,onRecents,lift=0,width=92}:{onHome:()=>void;onRecents:()=>void;lift?:number;width?:number}){
  const pointer=useRef<{id:number;x:number;y:number;moved:boolean}|null>(null);
  const [pressed,setPressed]=useState(false),[keyboard,setKeyboard]=useState(false);
  const reset=()=>{pointer.current=null;setPressed(false);};
  useEffect(()=>{const viewport=window.visualViewport;const update=()=>{const el=document.activeElement;const editing=el instanceof HTMLElement&&el.matches("input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]");setKeyboard(!!editing&&!!viewport&&window.innerHeight-viewport.height>100);};viewport?.addEventListener("resize",update);document.addEventListener("focusin",update);document.addEventListener("focusout",update);return()=>{viewport?.removeEventListener("resize",update);document.removeEventListener("focusin",update);document.removeEventListener("focusout",update);};},[]);
  if(keyboard)return null;
- return <button type="button" className="desktop-home-bar" data-pressed={pressed?"true":undefined} style={{bottom:`max(0px, calc(env(safe-area-inset-bottom, 0px) - 4px + ${lift}px))`}} aria-label="轻点返回桌面，直接上滑打开后台"
+ return <button type="button" className="desktop-home-bar" data-pressed={pressed?"true":undefined} style={{width:width+34,bottom:`max(0px, calc(env(safe-area-inset-bottom, 0px) - 4px + ${lift}px))`}} aria-label="轻点返回桌面，直接上滑打开后台"
  onPointerDown={e=>{if(e.button!==0)return;e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};setPressed(true);}}
  onPointerMove={e=>{const p=pointer.current;if(!p||p.id!==e.pointerId)return;if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>10)p.moved=true;}}
  onPointerUp={e=>{e.stopPropagation();const p=pointer.current;if(!p||p.id!==e.pointerId)return;const recents=p.y-e.clientY>35&&Math.abs(e.clientX-p.x)<Math.abs(e.clientY-p.y);const tap=!p.moved&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=10;reset();if(recents)onRecents();else if(tap)onHome();}}
- onPointerCancel={reset} onLostPointerCapture={reset} onClick={e=>{e.stopPropagation();if(e.detail===0)onHome();}}><span/></button>;
+ onPointerCancel={reset} onLostPointerCapture={reset} onClick={e=>{e.stopPropagation();if(e.detail===0)onHome();}}><span style={{width}}/></button>;
 }

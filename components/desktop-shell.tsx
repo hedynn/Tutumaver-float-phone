@@ -651,6 +651,17 @@ function sanitizeDesktopFolders(
   return { folders: nextFolders, layout: trimEmptyTrailingPages(nextLayout, widgets), changed: true };
 }
 
+function IslandCallTimer({connectedAt}: {connectedAt: number}) {
+  const [seconds, setSeconds] = useState(() => Math.floor((Date.now() - connectedAt) / 1000));
+  useEffect(() => {
+    const update = () => setSeconds(Math.floor((Date.now() - connectedAt) / 1000));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [connectedAt]);
+  return <span className="status-island-end">{String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}</span>;
+}
+
 function StatusClock({onLock}: {onLock: () => void}) {
   const [label, setLabel] = useState("--:--");
 
@@ -1391,7 +1402,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   const callAppearanceSettings = useCallAppearanceSettings();
   const activeCallVisual = activeChatCall && readCallVisual(activeChatCall.type, callAppearanceSettings);
   const hideChatCallReturn = activeCallVisual?.enabled && activeCallVisual.config.extra.hideFloatingCallStatus === true;
-  const [islandCallSeconds, setIslandCallSeconds] = useState(0);
   useEffect(() => { if (incomingCall) setIslandExpanded(true); }, [incomingCall]);
   const enqueueIslandNotice = useCallback((raw: DesktopMessageNotice) => {
     const notice = privateDesktopNotice(raw);
@@ -1461,12 +1471,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       banner.style.removeProperty("--notice-drag-opacity");
     }
   }, [chatMessageNotice]);
-  useEffect(() => {
-    if (!activePhoneCall) return;
-    const update = () => setIslandCallSeconds(Math.floor((Date.now() - activePhoneCall.connectedAt) / 1000));
-    update(); const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
-  }, [activePhoneCall]);
   useEffect(() => {
     const refreshSms = () => setSmsUnreadCount(getSmsUnreadCount());
     const refreshPhone = () => setPhoneMissedCount(getUnseenMissedCallCount());
@@ -4684,7 +4688,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                   }}
                 >
                   {incomingCall ? <span className="status-island-content"><span className="status-island-dot" />{incomingCall.charName}来电</span>
-                    : activePhoneCall ? <span className="status-island-content"><span className="status-island-dot" />{smsContactDisplayName(activePhoneCall.characterId, loadCharacters().find(item => item.id === activePhoneCall.characterId)?.name || "联系人")} <span className="status-island-end">{Math.floor(islandCallSeconds / 60).toString().padStart(2, "0")}:{(islandCallSeconds % 60).toString().padStart(2, "0")}</span></span>
+                    : activePhoneCall ? <span className="status-island-content"><span className="status-island-dot" />{smsContactDisplayName(activePhoneCall.characterId, loadCharacters().find(item => item.id === activePhoneCall.characterId)?.name || "联系人")} <IslandCallTimer connectedAt={activePhoneCall.connectedAt}/></span>
                     : activeChatCall ? <span className="status-island-content"><span className="status-island-dot" />{(() => { const session = findChatSessionById(activeChatCall.sessionId); return session?.isGroup ? session.groupName || "群聊" : session ? chatContactDisplayName(session.contactId, session) : "Chat"; })()} {activeChatCall.type === "video" ? "视频" : "语音"}{activeChatCall.phase === "ringing" ? "呼叫中" : "通话中"}</span>
                     : chatMessageNotice?.app === "phone" ? <span className="status-island-content"><span className="status-island-dot" />{chatMessageNotice.title}<span className="status-island-end">{(chatMessageNotice.count || 1) > 1 ? chatMessageNotice.count : ""}</span></span>
                     : chatMessageNotice ? <span className="status-island-content">
@@ -5405,7 +5409,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                   })}
                 </footer>
               ) : null}
-              {draftTheme.showDesktopRecents===true&&!editMode&&<DesktopHomeBar lift={draftTheme.desktopHomeBarLift??0} onHome={()=>{setShowRecents(false);setActiveApp(null);}} onRecents={openRecents}/>}
+              {draftTheme.showDesktopRecents===true&&!editMode&&<DesktopHomeBar width={draftTheme.desktopHomeBarWidth} lift={draftTheme.desktopHomeBarLift??0} onHome={()=>{setShowRecents(false);setActiveApp(null);}} onRecents={openRecents}/>}
               {showRecents&&draftTheme.showDesktopRecents===true&&<DesktopRecents backgroundStyle={wallpaperStyle} apps={recentApps.filter(item=>!!getDesktopIconMeta(item.id as DesktopIconId))} label={id=>getDesktopIconMeta(id as DesktopIconId)?.label||id} renderIcon={id=>{const iconId=id as DesktopIconId;const icon=getDesktopIconMeta(iconId);if(!icon)return null;const skin=activeIconSkins[iconId];const url=(skin?themeAssets[skin]:null)||(icon.customApp&&customAppIconStyles[icon.customApp.id]!=="global"?icon.customApp.iconDataUrl:null);return <span className="recent-icon icon-glyph-box" style={{"--icon-tone":icon.tone} as CSSProperties}>{url?<span className="icon-skin-layer" style={{backgroundImage:`url("${url}")`}}/>:icon.customApp?<CustomAppGlyph seed={icon.label} className="icon-glyph"/>:<IconGlyph id={iconId as IconId} className="icon-glyph"/>}</span>;}} onClose={()=>setShowRecents(false)} onRemove={removeRecentApp} onOpen={item=>{setShowRecents(false);const id=item.id as DesktopIconId;if(customAppIdFromIconId(id))openApp(id);else setActiveApp(id);}}/>}
               <DebugPromptPanel />
               <QuickActionFloat />

@@ -145,9 +145,10 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
     const refresh = useCallback(() => {
         setGroups(loadChatSessions().filter(s => s.isGroup));
         const rawContacts = loadChatContacts();
+        const byId = new Map(chars.map(ch => [ch.id, ch]));
         const enriched = rawContacts.map(c => ({
             ...c,
-            char: chars.find(ch => ch.id === c.characterId)
+            char: byId.get(c.characterId)
         })).filter(c => c.char);
         enriched.sort((a, b) => {
             const aName = a.char ? resolveChatCharacterDisplayName(a.char) : "";

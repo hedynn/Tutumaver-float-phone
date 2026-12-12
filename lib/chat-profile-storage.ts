@@ -127,11 +127,17 @@ function normalizeProfile(raw: unknown): ChatCharacterProfile | null {
   };
 }
 
-export function loadChatCharacterProfiles(): Record<string, ChatCharacterProfile> {
+// kvGet returns the same string until a write, import or reset changes it.
+let profileCache: { raw: string; profiles: Record<string, ChatCharacterProfile> } | undefined;
+function readProfiles(): Record<string, ChatCharacterProfile> {
   if (typeof window === "undefined") return {};
   try {
     const raw = kvGet(CHAT_CHARACTER_PROFILES_KEY);
-    if (!raw) return {};
+    if (!raw) {
+      profileCache = undefined;
+      return {};
+    }
+    if (profileCache?.raw === raw) return profileCache.profiles;
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     const output: Record<string, ChatCharacterProfile> = {};
@@ -139,14 +145,21 @@ export function loadChatCharacterProfiles(): Record<string, ChatCharacterProfile
       const profile = normalizeProfile(value);
       if (profile) output[profile.characterId] = profile;
     }
+    profileCache = {raw, profiles: output};
     return output;
   } catch {
     return {};
   }
 }
 
+// Writers mutate their copy before committing. Never give out cached objects.
+export function loadChatCharacterProfiles(): Record<string, ChatCharacterProfile> {
+  return Object.fromEntries(Object.entries(readProfiles()).map(([id, profile]) => [id, {...profile}]));
+}
+
 export function getChatCharacterProfile(characterId: string): ChatCharacterProfile | null {
-  return loadChatCharacterProfiles()[characterId] || null;
+  const profile = readProfiles()[characterId];
+  return profile ? {...profile} : null;
 }
 
 export function updateChatCharacterProfile(
@@ -191,12 +204,12 @@ export function resetChatCharacterProfile(characterId: string): void {
 
 export function resolveChatCharacterDisplayName(character: Pick<Character, "id" | "name"> | null | undefined): string {
   if (!character) return "";
-  return getChatCharacterProfile(character.id)?.displayName?.trim() || character.name;
+  return readProfiles()[character.id]?.displayName?.trim() || character.name;
 }
 
 export function resolveChatCharacterAvatar(character: Pick<Character, "id" | "avatar"> | null | undefined): string | null {
   if (!character) return null;
-  const avatarUrl = getChatCharacterProfile(character.id)?.avatarUrl;
+  const avatarUrl = readProfiles()[character.id]?.avatarUrl;
   if (avatarUrl?.startsWith("asset://")) {
     // v0.4.0/0.4.1 曾把 Photos 的内部 asset:// 直接写进 Profile，浏览器 img 无法显示。
     // 先回退默认头像，同时后台一次性把旧引用迁成可显示的压缩 Data URL。
