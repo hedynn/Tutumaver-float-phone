@@ -103,7 +103,8 @@ export function loadStickerPacksForUser(characterIds: string[], userId?: string)
 
 // LYSN and chat both store local images in the theme asset database.
 export function lysnUserPacks(characterId?: string): LysnStickerPack[] {
-    const packs = loadStickerPacksForUser(characterId ? [characterId] : []);
+    // Management mirrors the full Chat library. Only the send panel has a recipient.
+    const packs = characterId ? loadStickerPacksForUser([characterId]) : loadStickerPacks();
     return packs.map(({ id, name, note, stickers }) => ({
         id, name, note,
         stickers: stickers.map(item => ({

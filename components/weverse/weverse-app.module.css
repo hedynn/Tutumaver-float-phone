@@ -334,8 +334,8 @@
 
 .drawerMask { position: absolute; z-index: 89; inset: 0; background: rgba(0,0,0,.25); display: none; }
 .drawerMask.show { display: block; }
-.drawer { position: absolute; z-index: 90; top: 0; right: -84%; width: 84%; height: 100%; background: #fff; box-shadow: -15px 0 45px rgba(0,0,0,.18); transition: .24s ease; padding: calc(var(--page-header-safe-top,48px) + 10px) 17px 27px; }
-.drawer.show { right: 0; }
+.drawer { position: absolute; z-index: 90; top: 0; right: 0; width: 84%; height: 100%; background: #fff; transform: translateX(100%); visibility: hidden; transition: transform .24s ease, visibility 0s .24s; padding: calc(var(--page-header-safe-top,48px) + 10px) 17px 27px; }
+.drawer.show { transform: translateX(0); visibility: visible; transition-delay: 0s; box-shadow: -15px 0 45px rgba(0,0,0,.18); }
 .userCard { display: flex; align-items: center; gap: 11px; margin-bottom: 22px; }
 .userAvatar { width: 53px; height: 53px; }
 .userCard h3 { margin: 0; font-size: calc(17px * var(--app-text-scale, 1)); }
