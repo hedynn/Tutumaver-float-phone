@@ -44,8 +44,6 @@ export function ApiSettings() {
 
     // Testing and Fetching states
     const [isFetching, setIsFetching] = useState<Record<string, boolean>>({});
-    const [fetchedModels, setFetchedModels] = useState<Record<string, string[]>>({});
-    const [modelQuery,setModelQuery]=useState<Record<string,string>>({});
     const [isTesting, setIsTesting] = useState<Record<string, boolean>>({});
     const [testResult, setTestResult] = useState<Record<string, { success: boolean; message: string }>>({});
 
@@ -105,9 +103,6 @@ export function ApiSettings() {
     const removeConfig = (id: string) => {
         persist(configs.filter(c => c.id !== id));
         removeApiConfigReferences(id);
-        const newFetchedModels = { ...fetchedModels };
-        delete newFetchedModels[id];
-        setFetchedModels(newFetchedModels);
 
         const newTestResults = { ...testResult };
         delete newTestResults[id];
@@ -157,13 +152,11 @@ export function ApiSettings() {
             } else {
                 throw new Error("返回数据格式不符合预期");
             }
-            setFetchedModels(prev => ({ ...prev, [config.id]: [...new Set(modelNames.filter(Boolean))].sort() }));
             saveModelList(config.id, modelNames);
             setTestResult(prev => ({ ...prev, [config.id]: { success: true, message: `成功获取 ${modelNames.length} 个模型` } }));
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : String(error);
             setTestResult(prev => ({ ...prev, [config.id]: { success: false, message: `拉取失败: ${msg}` } }));
-            setFetchedModels(prev => ({ ...prev, [config.id]: [] }));
         } finally {
             setIsFetching(prev => ({ ...prev, [config.id]: false }));
         }
