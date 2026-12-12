@@ -5,89 +5,65 @@
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  container-type: inline-size;
   padding: max(20px, env(safe-area-inset-top, 0px)) 22px max(20px, env(safe-area-inset-bottom, 0px));
   background: rgb(18 17 15 / 48%);
 }
 
 .paper {
-  --receipt-paper: #faf9f5;
-  --receipt-width: 232;
-  /* Narrow slip proportions, sized together on smaller screens. */
-  --receipt-unit: 1.12px;
-  position: relative;
-  display: flex;
-  width: min(100%, calc(var(--receipt-width) * var(--receipt-unit)));
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: min(100%, 254px);
   max-height: 100%;
-  min-height: min(100%, calc(321 * var(--receipt-unit)));
-  padding-block: calc(6 * var(--receipt-unit));
+  min-height: 0;
   color: #252420;
   outline: 0;
-  filter: drop-shadow(0 calc(11 * var(--receipt-unit)) calc(18 * var(--receipt-unit)) rgb(0 0 0 / 24%));
+  filter: drop-shadow(0 11px 18px rgb(0 0 0 / 24%));
   animation: print-in 220ms cubic-bezier(.22, 1, .36, 1) both;
 }
-@supports (width: 1cqi) {
-  .paper { --receipt-unit: min(1.12px, calc(100cqi / var(--receipt-width))); }
-}
-
-.paper::before,
-.paper::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  /* Bridge the fractional-pixel join with the scrolling paper body. */
-  height: calc(6 * var(--receipt-unit) + 1px);
-  background:
-    linear-gradient(var(--receipt-paper), var(--receipt-paper)) center bottom / 100% 2px no-repeat,
-    conic-gradient(from 135deg at 50% 0, var(--receipt-paper) 0 90deg, transparent 90deg) center top / calc(12 * var(--receipt-unit)) calc(6 * var(--receipt-unit)) repeat-x;
-  pointer-events: none;
-}
-.paper::before { top: 0; }
-.paper::after { bottom: 0; transform: rotate(180deg); }
-
 .contents {
-  position: relative;
-  display: flex;
-  flex-direction: column;
   width: 100%;
   min-width: 0;
+  max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: calc(22 * var(--receipt-unit)) calc(12 * var(--receipt-unit)) calc(14 * var(--receipt-unit));
-  background-color: var(--receipt-paper);
-  background-image: repeating-linear-gradient(0deg, rgb(54 48 37 / 2%) 0 var(--receipt-unit), transparent var(--receipt-unit) calc(4 * var(--receipt-unit)));
+  padding: 28px 15px 20px;
+  background: repeating-linear-gradient(0deg, rgb(54 48 37 / 2%) 0 1px, transparent 1px 4px) #faf9f5;
+  /* Cut both edges into the same sheet so the paper texture has no join. */
+  mask:
+    linear-gradient(#000 0 0) center / 100% calc(100% - 10px) no-repeat,
+    conic-gradient(from 135deg at 50% 0, #000 0 90deg, transparent 90deg) center top / 12px 6px repeat-x,
+    conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 90deg) center bottom / 12px 6px repeat-x;
   font-family: ui-monospace, "SF Mono", "Menlo", monospace;
-  font-size: calc(10.5 * var(--receipt-unit) * var(--app-text-scale, 1));
+  font-size: calc(11px * var(--app-text-scale, 1));
   line-height: 1.45;
 }
-.contents > * { flex-shrink: 0; }
 .heading {
   display: grid;
   justify-items: center;
-  gap: calc(3 * var(--receipt-unit));
-  padding: calc(6 * var(--receipt-unit)) calc(12 * var(--receipt-unit)) calc(13 * var(--receipt-unit));
+  gap: 3px;
+  padding: 6px 12px 13px;
   text-align: center;
   overflow-wrap: anywhere;
 }
 .heading h2 {
   margin: 0;
-  font-size: calc(15.5 * var(--receipt-unit) * var(--app-text-scale, 1));
+  font-size: calc(16px * var(--app-text-scale, 1));
   font-weight: 750;
   line-height: 1.35;
 }
 .heading span, .rows dt, .note > span { color: #5d5951; }
 .rows {
   display: grid;
-  gap: calc(6 * var(--receipt-unit));
-  padding-block: calc(10 * var(--receipt-unit));
+  gap: 6px;
+  padding-block: 10px;
   margin: 0;
-  border-top: var(--receipt-unit) dashed #8d877a;
+  border-top: 1px dashed #8d877a;
 }
 .rows > div,
 .total {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: calc(8 * var(--receipt-unit));
+  gap: 8px;
   align-items: baseline;
 }
 .rows dd {
@@ -96,32 +72,31 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.number { font-size: .92em; }
-.note { padding-bottom: calc(10 * var(--receipt-unit)); }
+.number { font-size: .94em; }
+.note { padding-bottom: 10px; }
 .note p {
-  margin: calc(3 * var(--receipt-unit)) 0 0;
+  margin: 3px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .total {
-  margin-top: auto;
-  padding-block: calc(10 * var(--receipt-unit)) calc(13 * var(--receipt-unit));
-  border-top: var(--receipt-unit) dashed #8d877a;
+  padding-block: 10px 13px;
+  border-top: 1px dashed #8d877a;
   font-weight: 700;
 }
 .amount {
   color: #252420;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  font-size: calc(20.5 * var(--receipt-unit) * var(--app-text-scale, 1));
+  font-size: calc(21px * var(--app-text-scale, 1));
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 .barcode {
   display: block;
   width: 94%;
-  height: calc(29 * var(--receipt-unit));
-  margin: calc(2 * var(--receipt-unit)) auto 0;
+  height: 29px;
+  margin: 2px auto 0;
   fill: currentColor;
   shape-rendering: crispEdges;
 }
