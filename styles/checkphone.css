@@ -291,9 +291,12 @@
 
 /* ----------------- ROSTER VIEW (Layer 1) ----------------- */
 .cp-roster-page {
+  --cp-button: #242424;
+  --cp-selected: #404040;
+  --cp-stroke: #414141;
   background: #000000 !important;
   position: relative;
-  color: #c9d1d9;
+  color: #ccc;
 }
 
 /* Make PageShell header blend into the dark theme */
@@ -306,7 +309,7 @@
 .cp-roster-page > .page-header .page-back-btn,
 .cp-roster-page > .page-header .page-title,
 .cp-roster-page > .page-header .page-header-right {
-  color: #c9d1d9 !important;
+  color: #ccc !important;
 }
 
 .cp-roster-page::before,
@@ -339,29 +342,64 @@
   font-family: ui-monospace, SFMono-Regular, SF Pro Pipeline, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Brief signal interference confined to the console's lower margin. */
+/* Broken scan lines behind the roster, clear of the home indicator. */
+.cp-roster-page .cp-app-wrapper::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: auto 5% max(36px, env(safe-area-inset-bottom));
+  height: 70px;
+  --signal: linear-gradient(90deg, #aaa 12%, transparent 12% 14%, #777 14% 32%, transparent 32% 57%, #aaa 57% 60%, transparent 60% 65%, #666 65%);
+  --pixels: repeating-linear-gradient(90deg, #aaa 0 3px, transparent 3px 6px, #666 6px 13px, transparent 13px 18px);
+  background:
+    var(--signal) left 6px / 48% 1px,
+    var(--pixels) 12% 10px / 14% 4px,
+    var(--signal) right 22px / 39% 2px,
+    var(--pixels) 92% 28px / 18% 5px,
+    var(--signal) center 43px / 84% 1px,
+    var(--pixels) 38% 49px / 9% 3px,
+    var(--signal) 72% 62px / 26% 1px;
+  background-repeat: no-repeat;
+  opacity: .46;
+}
+
+.cp-terminal-header::after,
+.cp-roster-page .cp-history-head::after,
+.cp-roster-page .cp-access-overlay header::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  bottom: 4px;
+  left: 10%;
+  width: 22%;
+  height: 2px;
+  background: linear-gradient(90deg, #fff 38%, transparent 38% 49%, #fff 49% 54%, transparent 54% 67%, #fff 67%);
+  opacity: .25;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .cp-roster-page .cp-app-wrapper::before {
+    animation: cpSignalDrift 3.8s steps(1) infinite;
+  }
   .cp-terminal-header::after,
   .cp-roster-page .cp-history-head::after,
   .cp-roster-page .cp-access-overlay header::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    bottom: 5px;
-    left: 10%;
-    width: 22%;
-    height: 1px;
-    background: linear-gradient(90deg, #fff 38%, transparent 38% 49%, #fff 49% 54%, transparent 54% 67%, #fff 67%);
-    opacity: 0;
-    animation: cpSignalNoise 7s steps(1) infinite;
+    animation: cpSignalNoise 2.8s steps(1) infinite;
   }
 }
 
+@keyframes cpSignalDrift {
+  18%, 76% { opacity: .58; transform: translate(3%, -3px); }
+  21%, 80% { opacity: .38; transform: translate(-2%, 2px) scaleX(-1); }
+  39%, 84% { opacity: .36; transform: none; }
+  54% { opacity: .42; transform: translateX(-3%); }
+}
+
 @keyframes cpSignalNoise {
-  12% { opacity: .29; transform: translateX(0); }
-  13% { opacity: .15; transform: translate(70%, 2px) scaleX(.6); }
-  14% { opacity: .22; transform: translate(230%, -1px); }
-  15% { opacity: 0; }
+  12% { opacity: .55; transform: translateX(0); }
+  16% { opacity: .35; transform: translate(70%, 2px) scaleX(.6); }
+  20%, 62% { opacity: .45; transform: translate(230%, -1px); }
+  66% { opacity: .2; transform: translateX(110%); }
 }
 
 .cp-terminal-title-bar {
@@ -18491,7 +18529,7 @@
   height: 40px;
   background: transparent;
   border: none;
-  color: #c9d1d9;
+  color: #ccc;
   cursor: pointer;
 }
 
@@ -18518,7 +18556,7 @@
   border: 1px solid #ffffff1c;
   border-radius: 18px;
   box-shadow: 0 18px 65px #0008;
-  color: #c8cbce;
+  color: #ccc;
   overflow: hidden;
   font: inherit;
   font-size: calc(12.6px * var(--app-text-scale, 1));
@@ -18550,7 +18588,7 @@
 .cp-history-subtitle { margin-top: 4px; }
 .cp-history-modal :is(.cp-history-subtitle, small, p) {
   font-size: calc(11.7px * var(--app-text-scale, 1));
-  color: #858b91;
+  color: #909090;
   line-height: 1.6;
 }
 .cp-history-modal .cp-history-close {
@@ -18563,7 +18601,7 @@
   background: transparent;
   border: none;
   box-shadow: none;
-  color: #aeb2b6;
+  color: #bbb;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -18579,13 +18617,6 @@
 .cp-history-body :is(.cp-apps-character, .cp-apps-confirm, .cp-apps-grid button, .cp-apps-modes button, .cp-visit-history h3) {
   font: inherit;
 }
-.cp-history-body .cp-apps-confirm {
-  padding: 9px 12px;
-  border: 1px solid #ffffff14;
-  border-radius: 10px;
-  background: #ffffff09;
-  color: #d5d8dc;
-}
 .cp-password-body { display: grid; gap: 14px; grid-auto-rows: max-content; }
 .cp-password-body p { margin: 0; }
 .cp-password-body label {
@@ -18595,7 +18626,11 @@
   padding: 12px 0;
   border-bottom: 1px solid #ffffff0c;
 }
-.cp-password-body input { accent-color: #c5c9ce; width: 17px; height: 17px; }
+.cp-password-body input { --c-text: #888; --c-icon-active: #aaa; }
+.cp-password-body input:checked {
+  background: var(--cp-selected) !important;
+  border-color: #777 !important;
+}
 .cp-history-body .cp-visit-history > div { padding-inline: 0; }
 .cp-history-body .cp-visit-history h3 { font-weight: 600; margin: 0; }
 
@@ -18633,12 +18668,12 @@
 }
 
 .cp-history-clear-btn {
-  background: transparent;
-  border: 1px solid rgba(255, 99, 99, 0.4);
+  background: var(--cp-button);
+  border: 1px solid var(--cp-stroke);
   border-radius: 5px;
   padding: 2px 10px;
   font-size: calc(11px*var(--app-text-scale,1));
-  color: rgba(255, 130, 130, 0.9);
+  color: #ddd;
   cursor: pointer;
 }
 
@@ -18821,7 +18856,20 @@
 @media  (prefers-reduced-motion: reduce) {
   .cp-shopping-settings-scrim, .cp-shopping-settings-drawer { animation: none; }
 }
-.cp-apps-character{width:100%;display:flex;justify-content:space-between;align-items:center;padding:16px 0;background:none;color:inherit;border:0;border-bottom:1px solid #ffffff15;text-align:left}.cp-apps-modes{display:flex;gap:8px;margin:18px 0}.cp-apps-modes button,.cp-apps-grid button,.cp-apps-confirm{color:#ccc;border:1px solid #ffffff24;background:#ffffff05;border-radius:8px;padding:10px 12px;font-size:calc(13px * var(--app-text-scale,1))}.cp-apps-modes button[data-active=true],.cp-apps-grid button[data-active=true]{color:#fff;border-color:#ffffff70;background:#ffffff15}.cp-apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 22px}.cp-apps-grid button{padding-inline:3px}.cp-apps-grid button:disabled{opacity:.3}.cp-apps-confirm{width:100%;background:#ffffff16}.cp-apps-confirm:disabled{opacity:.3}
+.cp-apps-character{width:100%;display:flex;justify-content:space-between;align-items:center;padding:16px 0;background:none;color:inherit;border:0;border-bottom:1px solid #ffffff15;text-align:left}.cp-apps-modes{display:flex;gap:8px;margin:18px 0}
+.cp-apps-modes button, .cp-apps-grid button, .cp-apps-confirm {
+  color: #ddd;
+  border: 1px solid var(--cp-stroke);
+  background: var(--cp-button);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.cp-apps-modes button[data-active=true], .cp-apps-grid button[data-active=true] {
+  color: #fff;
+  border-color: #777;
+  background: var(--cp-selected);
+}
+.cp-apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 22px}.cp-apps-grid button{padding-inline:3px}.cp-apps-grid button:disabled{opacity:.3}.cp-apps-confirm{width:100%;padding:9px 12px;border-radius:10px}.cp-apps-confirm:disabled{opacity:.3}
 
 /* Shared checkout typography: shop and takeout controls have the same scale. */
 .cp-shopping-checkout-sheet {font-size:calc(12px * var(--app-text-scale,1));line-height:1.5;}
