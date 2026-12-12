@@ -29,3 +29,5 @@
 /* LAB 015: secondary screen contrast. */
 
 [data-phone-appearance="night"] .nn{--nn-night-bg:#242424;--nn-night-card:#2c2c2e;--nn-wash:#343436;--nn-line:#414143}
+
+.nn details.nn-stylecard > p + .nn-pill { margin-top: 12px; }

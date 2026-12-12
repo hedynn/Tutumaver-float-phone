@@ -934,3 +934,5 @@
 .npcFoldTitle{padding:8px 0;margin:2px 0 6px;font-size:calc(12px * var(--app-text-scale,1));color:#737b80;white-space:nowrap;cursor:pointer}.memberPickCard{min-width:0}.memberPickName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.memberPickCard i{flex:0 0 25px;box-sizing:border-box}
 
 .root{--app-dialog-title-size:calc(15px * var(--app-text-scale,1));--app-dialog-body-size:calc(13px * var(--app-text-scale,1));--app-dialog-button-size:calc(13px * var(--app-text-scale,1))}
+
+.sheet > .editorHint + .primaryButton { margin-top: 12px; }
