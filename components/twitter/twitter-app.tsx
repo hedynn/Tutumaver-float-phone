@@ -737,7 +737,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
       <button className={styles.headerPeople} onClick={() => setFollowPageOpen(true)} aria-label="角色关注列表"><UserRoundPlus size={27} strokeWidth={2.2} /></button>
     </header>
 
-    <PullRefresh className={styles.main} enabled={tab==='home'} busy={generationKind==='首页'} onRefresh={async()=>{if(feedMode==='forYou')await refreshWorld();else if(!generationRef.current){setSelectedAccounts([]);setPicker('post');}}}>
+    <PullRefresh className={`${styles.main} ${tab === "messages" ? styles.dmMain : ""}`} enabled={tab==='home'} busy={generationKind==='首页'} onRefresh={async()=>{if(feedMode==='forYou')await refreshWorld();else if(!generationRef.current){setSelectedAccounts([]);setPicker('post');}}}>
       {tab === "home" && <><div className={styles.homeTabs}><div className={styles.homeTabScroll}><button className={feedMode === "forYou" ? styles.homeTabSelected : ""} onClick={() => setFeedMode("forYou")}>为你推荐</button><button className={feedMode === "following" ? styles.homeTabSelected : ""} onClick={() => setFeedMode("following")}>正在关注</button></div></div>
 
         {filtered.length ? filtered.map(post => renderPost(post)) : <div className={styles.empty}><b>{feedMode === "following" ? "还没有角色动态" : "这里还没有动态"}</b><p>{feedMode === "following" ? "下拉选择角色账号，生成帖子。" : "下拉刷新，看看世界里发生了什么。"}</p></div>}
@@ -768,7 +768,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
         </> : <>
           <div className={styles.feedTools}>
             <strong>当前热门</strong>
-            <button type="button" disabled={busy} onClick={() => { void refreshTrends(); }}><RefreshCw size={15} />刷新趋势</button>
+            <button type="button" disabled={busy} onClick={() => { void refreshTrends(); }}><RefreshCw size={13} />刷新趋势</button>
           </div>
           {state.trends.length ? state.trends.map(trend => (
             <button type="button" className={styles.trend} key={trend.id} onClick={() => setSelectedTrend(trend)}>
@@ -780,13 +780,13 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
       {tab === "notices" && <><div className={styles.feedTools}><span>与你有关的互动</span>{visibleNotices.some(n => !n.read) && <button onClick={() => commit(current => ({ ...current, notices: current.notices.map(n => (n.recipientId||current.posts.find(p=>p.id===n.postId)?.authorId)===activeAccount?{...n,read:true}:n) }))}>全部已读</button>}</div>
         {visibleNotices.length ? visibleNotices.map(notice => <button className={styles.notice} key={notice.id} onClick={() => { if (notice.postId) setThreadId(notice.postId); commit(current => ({ ...current, notices: current.notices.map(n => n.id === notice.id ? { ...n, read: true } : n) })); }}><Avatar label={display(notice.actorId).name} image={display(notice.actorId).avatarUrl} /><span><b>{display(notice.actorId).name}</b> {notice.kind === "reply" ? "回复了你的内容" : "喜欢了你的帖子"}<small>{notice.text}</small></span>{!notice.read && <i className={styles.dot} />}</button>) : <div className={styles.empty}><b>还没有通知</b><p>角色与你互动，或陌生人回复你的评论时，会显示在这里。</p></div>}
       </>}
-      {tab === "messages" && <><div className={styles.dmTopControls}><b>私信</b><div><button onClick={() => { void refreshStrangerDms(); }} aria-label="刷新陌生人私信" title="刷新陌生人私信"><RefreshCw size={18} className={generationKind === "私信" ? styles.spinning : ""} /></button><select value={dmFilter} onChange={event => setDmFilter(event.target.value as typeof dmFilter)} aria-label="筛选私信"><option value="all">全部</option><option value="strangers">陌生人</option><option value="following">已关注</option></select></div></div><button className={styles.dmSearchLaunch} onClick={() => setDmSearchOpen(true)}><Search size={20} />搜索或开始新私信</button>
+      {tab === "messages" && <><div className={styles.dmTopControls}><b>私信</b><div><button onClick={() => { void refreshStrangerDms(); }} aria-label="刷新陌生人私信" title="刷新陌生人私信"><RefreshCw size={14} className={generationKind === "私信" ? styles.spinning : ""} /></button><select value={dmFilter} onChange={event => setDmFilter(event.target.value as typeof dmFilter)} aria-label="筛选私信"><option value="all">全部</option><option value="strangers">陌生人</option><option value="following">已关注</option></select></div></div><button className={styles.dmSearchLaunch} onClick={() => setDmSearchOpen(true)}><Search size={20} />搜索或开始新私信</button>
         {state.conversations.filter(c=>(c.userAccountId||"user")===activeAccount&&!c.hiddenFromList).filter(convo => dmFilter === "all" || (dmFilter === "strangers") === !!convo.stranger).length ? [...state.conversations].filter(c=>(c.userAccountId||"user")===activeAccount&&!c.hiddenFromList).filter(convo => dmFilter === "all" || (dmFilter === "strangers") === !!convo.stranger).sort((a, b) => (b.messages.at(-1)?.createdAt || b.createdAt) - (a.messages.at(-1)?.createdAt || a.createdAt)).map(convo => <div className={styles.conversationRow} key={convo.id}><button {...dmRemoval.bind(convo.id,()=>{ setActiveAccount(convo.userAccountId || "user"); setConversationId(convo.id); setDmContextId(null); setDmMenuOpen(false); })}><span className={styles.conversationAvatar}><Avatar image={display(convo.recipientAccountId || convo.characterId).avatarUrl} label={display(convo.recipientAccountId || convo.characterId).name} /><span className={styles.ownAccountBadge} title={`我使用的账号：${display(convo.userAccountId || "user").name}`}><Avatar image={display(convo.userAccountId || "user").avatarUrl} label={display(convo.userAccountId || "user").name} /></span></span><span><b>{display(convo.recipientAccountId || convo.characterId).name}</b><small>{twitterMessagePreview(convo.messages.at(-1))}</small></span></button></div>) : <div className={styles.empty}><b>还没有私信</b><p>点击搜索，选择角色开始聊天。</p></div>}{state.conversations.some(c=>c.hiddenFromList&&(c.userAccountId||"user")===activeAccount&&c.stranger)&&<details style={{padding:"10px 12px"}}><summary className="ts-12">已隐藏的陌生人私信</summary>{state.conversations.filter(c=>c.hiddenFromList&&(c.userAccountId||"user")===activeAccount&&c.stranger).map(c=><div key={c.id} className={styles.conversationRow}><button onClick={()=>{commit(current=>({...current,conversations:current.conversations.map(row=>row.id===c.id?{...row,hiddenFromList:false}:row)}));setConversationId(c.id);setDmContextId(null);setDmMenuOpen(false);}}><Avatar image={display(c.recipientAccountId||c.characterId).avatarUrl} label={display(c.recipientAccountId||c.characterId).name}/><span><b>{display(c.recipientAccountId||c.characterId).name}</b><small>{twitterMessagePreview(c.messages.at(-1))}</small></span></button></div>)}</details>}{dmRemoval.dialog}
       </>}
     </PullRefresh>
 
     {tab === "home" && <button className={styles.fab} onClick={() => { setComposeCommunityId(null); openComposer(); }} aria-label="发帖">＋</button>}
-    <nav data-phone-nav="docked" className={styles.nav}>
+    <nav data-phone-nav="docked" className={`${styles.nav} ${tab === "messages" ? styles.dmNav : ""}`}>
       {([["home", Home, "主页"], ["explore", Search, "搜索"], ["notices", Bell, "通知"], ["messages", MessageCircle, "私信"]] as const).map(([key, Icon, label]) => <button key={key} className={tab === key ? styles.navActive : ""} onClick={() => { setTab(key); setThreadId(null); setProfileId(null); setConversationId(null); }} aria-label={label}><Icon size={23} fill={tab === key && key !== "explore" ? "currentColor" : "none"} />{key === "notices" && visibleNotices.some(n => !n.read) && <span className={styles.navDot} />}</button>)}
     </nav>
 
@@ -796,7 +796,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
           <button type="button" onClick={() => setSelectedTrend(null)} aria-label="返回热门"><ArrowLeft size={22} /></button>
           <b>{selectedTrend.label}</b>
           <button type="button" disabled={busy} onClick={() => { void refreshWorld(undefined, selectedTrend); }} aria-label="刷新相关推文">
-            <RefreshCw size={20} className={resultLoadingScope === trendScope ? styles.spinning : ""} />
+            <RefreshCw size={14} className={resultLoadingScope === trendScope ? styles.spinning : ""} />
           </button>
         </div>
         <PullRefresh

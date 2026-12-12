@@ -61,6 +61,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.trendHeader button:last-child { display:grid; place-items:center; width:36px; height:36px; padding:0; }
 .trendHeader button:disabled { opacity: .45; }
 .trendScroll {
   overscroll-behavior-y: contain;
@@ -370,10 +371,13 @@
 .resultHeading b { font-size:1.15em; }
 .loadMore { display:block; margin:15px auto 24px; padding:10px 22px; border:1px solid #d5e1e8; border-radius:24px; background:#fff; color:var(--tw-blue)!important; font-weight:650!important; }
 .loadingResults { display:flex; align-items:center; justify-content:center; gap:9px; padding:25px; color:#637987; }
-.dmTopControls { display:flex; align-items:center; justify-content:space-between; padding:13px 17px 4px; }
+.dmTopControls { display:flex; align-items:center; justify-content:space-between; padding:7px 17px 2px; }
 .dmTopControls>div { display:flex; align-items:center; gap:5px; }
-.dmTopControls button,.dmTopControls select { border:1px solid #dde5e9; border-radius:22px; padding:8px 10px; background:#fff; color:#18232b; }
-.dmSearchLaunch { display:flex; align-items:center; gap:10px; width:calc(100% - 32px); margin:12px 16px; padding:12px 15px; border:0; border-radius:24px; background:#eff3f4; color:#6a7982!important; text-align:left; }
+.dmTopControls button,.dmTopControls select { border:1px solid #dde5e9; border-radius:18px; padding:4px 8px; background:#fff; color:#18232b; }
+.dmTopControls button { display:grid; place-items:center; width:32px; height:32px; padding:0; }
+.dmMain { padding-bottom:12px; }
+.dmNav { --phone-tab-bar-height: calc(52px + env(safe-area-inset-bottom, 0px)); }
+.dmSearchLaunch { display:flex; align-items:center; gap:10px; width:calc(100% - 32px); margin:8px 16px 10px; padding:9px 14px; border:0; border-radius:24px; background:#eff3f4; color:#6a7982!important; text-align:left; }
 .conversationAvatar { position:relative; display:inline-flex; flex:none; }
 .conversationAvatar>.avatar { width:48px; height:48px; }
 .ownAccountBadge { position:absolute; top:-6px; right:-6px; display:grid; place-items:center; width:21px; height:21px; border:2px solid #fff; border-radius:50%; background:#fff; }

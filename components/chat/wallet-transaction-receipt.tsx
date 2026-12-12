@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { ReceiptText, X } from "lucide-react";
+import { X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { formatCurrencyAmount } from "@/lib/wallet-storage";
 import type { WalletCurrency, WalletTransaction } from "@/lib/wallet-types";
@@ -27,6 +27,25 @@ function transactionNumber(id: string, date: Date): string {
   return `10${digits.slice(0, 2)}${date.getFullYear()}${time}${digits.slice(2)}`;
 }
 
+// Code 39 uses nine alternating bars and spaces per character, plus a gap.
+const receiptDigits = ["nnnwwnwnn", "wnnwnnnnw", "nnwwnnnnw", "wnwwnnnnn", "nnnwwnnnw", "wnnwwnnnn", "nnwwwnnnn", "nnnwnnwnw", "wnnwnnwnn", "nnwwnnwnn"];
+const receiptStop = "nwnnwnwnn";
+
+function TransactionBarcode({ number }: { number: string }) {
+  const patterns = [receiptStop, ...Array.from(number, digit => receiptDigits[Number(digit)]), receiptStop];
+  const bars = [];
+  let x = 10;
+  for (const pattern of patterns) {
+    for (const [index, width] of Array.from(pattern).entries()) {
+      const units = width === "w" ? 2 : 1;
+      if (index % 2 === 0) bars.push(<rect key={x} x={x} y="0" width={units} height="28" />);
+      x += units;
+    }
+    x++;
+  }
+  return <svg className={styles.barcode} viewBox={`0 0 ${x + 9} 28`} preserveAspectRatio="none" aria-hidden="true">{bars}</svg>;
+}
+
 export function WalletTransactionReceipt({ transaction, accountName, defaultCurrency, onClose }: Props) {
   const headingId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -39,6 +58,7 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
   }, []);
 
   const date = new Date(transaction.createdAt);
+  const number = transactionNumber(transaction.id, date);
   const currency = transaction.currency || defaultCurrency;
   const exchange = transaction.kind === "currency_exchange";
   const exchangeTotal = transaction.exchangeToCurrency && transaction.exchangeToAmount !== undefined
@@ -75,18 +95,16 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
       >
         <div className={styles.contents}>
           <button ref={closeRef} type="button" className={styles.close} onClick={onClose} aria-label="关闭小票">
-            <X size={19} strokeWidth={1.8} />
+            <X size={16} strokeWidth={1.8} />
           </button>
           <header className={styles.heading}>
-            <ReceiptText size={24} strokeWidth={1.65} aria-hidden="true" />
             <h2 id={headingId}><CheckPhoneBilingualText text={transaction.title} tone="assets" /></h2>
             <span>{transaction.category || "交易"}</span>
           </header>
-          <strong className={styles.amount}>{amount}</strong>
           <dl className={styles.rows}>
             <div><dt>交易时间</dt><dd>{Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN", { hour12: false })}</dd></div>
             <div><dt>关联账户</dt><dd>{accountName}</dd></div>
-            <div><dt>交易单号</dt><dd className={styles.number}>{transactionNumber(transaction.id, date)}</dd></div>
+            <div><dt>交易单号</dt><dd className={styles.number}>{number}</dd></div>
             {transaction.originalCurrency && transaction.originalAmount !== undefined && (
               <div><dt>原币金额</dt><dd>{formatCurrencyAmount(transaction.originalAmount, transaction.originalCurrency)}</dd></div>
             )}
@@ -97,6 +115,11 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
               <p><CheckPhoneBilingualText text={transaction.detail} tone="assets" /></p>
             </div>
           )}
+          <div className={styles.total}>
+            <span>{exchange ? "兑换金额" : "合计"}</span>
+            <strong className={styles.amount}>{amount}</strong>
+          </div>
+          {/^[0-9]+$/.test(number) && <TransactionBarcode number={number} />}
         </div>
       </section>
     </div>
