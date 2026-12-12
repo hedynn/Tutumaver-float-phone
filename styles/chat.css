@@ -6,10 +6,6 @@
   background: transparent;
   --kkt-avatar-radius: 26%;
   --kkt-list-background: #f7f7f7;
-  --ctx-menu-bg: #f8f8f8;
-  --ctx-menu-text: #111;
-  --ctx-menu-line: #0003;
-  --ctx-menu-pressed: #00000012;
   --page-header-content-height: 54px;
   --chat-tabbar-content-height: var(--phone-tab-bar-content-height);
   --chat-tabbar-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -1050,12 +1046,24 @@
 }
 
 /* ── Context menu ── */
+/* Shared message, transcript and annotation actions. */
 .ctx-menu {
-  background: var(--ctx-menu-bg, #2c2c2c);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
   z-index: 50;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 0;
+  gap: 0;
   white-space: nowrap;
+  background: var(--ctx-menu-bg, #f8f8f8);
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgba(0,0,0,.17);
+}
+:is([data-chat-theme="dark"], [data-story-theme="night"], .netflix-app) .ctx-menu,
+[data-theme="dark"] .ctx-menu:not([data-chat-theme="light"] *, [data-story-theme="paper"] *) {
+  --ctx-menu-bg: #303032;
+  --ctx-menu-text: #fff;
+  --ctx-menu-line: #ffffff38;
+  --ctx-menu-pressed: #ffffff20;
 }
 .chat-floating-ctx-menu {
   position: fixed;
@@ -1064,92 +1072,55 @@
   transform: none !important;
   z-index: 80;
 }
-.chat-floating-ctx-menu[data-role="user"],
-.chat-floating-ctx-menu[data-role="assistant"] {
-  right: auto !important;
-}
-.chat-floating-ctx-menu .ctx-menu-triangle {
-  right: auto !important;
-}
-/* Message actions follow the chat theme, independently of the phone theme. */
-.chat-app[data-chat-theme="dark"] {
-  --ctx-menu-bg: #303032;
-  --ctx-menu-text: #fff;
-  --ctx-menu-line: #ffffff38;
-  --ctx-menu-pressed: #ffffff20;
-}
-.chat-app .chat-floating-ctx-menu {
-  width: max-content;
-  padding: 0;
-  gap: 0;
-  border-radius: 11px;
-  box-shadow: 0 5px 26px rgba(0,0,0,.18);
-}
-.chat-app .chat-floating-ctx-menu:not(.flex-col) { flex-wrap: wrap; }
-.chat-app .chat-floating-ctx-menu > .flex {
+.ctx-menu:not(.flex-col) { flex-wrap: wrap; }
+.ctx-menu > .flex {
   width: 100%;
   flex-wrap: wrap;
 }
-.chat-app .chat-floating-ctx-menu > .flex + .flex {
-  border-top: .5px solid var(--ctx-menu-line);
+.ctx-menu > .flex + .flex {
+  border-top: .5px solid var(--ctx-menu-line, #0003);
 }
-.chat-app .chat-floating-ctx-menu .ctx-menu-btn {
+.ctx-menu .ctx-menu-btn {
   flex: 1 0 auto;
-  min-height: 42px;
-  padding: 0 14px;
-  color: var(--ctx-menu-text);
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  background: transparent;
+  color: var(--ctx-menu-text, #111);
   font: inherit;
-  font-size: calc(16px * var(--app-text-scale, 1));
+  font-size: calc(14px * var(--app-text-scale, 1));
   line-height: 1.25;
   white-space: nowrap;
+  cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.chat-app .chat-floating-ctx-menu .ctx-menu-btn:not(:last-of-type) {
-  border-right: .5px solid var(--ctx-menu-line);
+.ctx-menu .ctx-menu-btn:not(:last-of-type) {
+  border-right: .5px solid var(--ctx-menu-line, #0003);
 }
-.chat-app .chat-floating-ctx-menu .ctx-menu-btn-danger { color: #ff3b30; }
-.chat-app .chat-floating-ctx-menu .ctx-menu-btn:active {
-  background: var(--ctx-menu-pressed);
-  border-radius: 9px;
+.ctx-menu .ctx-menu-btn-danger { color: #ff3b30; }
+.ctx-menu .ctx-menu-btn:active {
+  background: var(--ctx-menu-pressed, #00000012);
+  border-radius: 8px;
 }
-.chat-app .chat-floating-ctx-menu .ctx-menu-triangle {
-  border: 0 !important;
-  width: 26px;
-  height: 8px;
-  background: var(--ctx-menu-bg);
-  clip-path: path("M0 0 H26 C19 0 16 8 13 8 S7 0 0 0 Z");
+.ctx-menu .ctx-menu-triangle {
+  position: absolute;
+  bottom: -7px;
+  top: auto;
+  width: 22px;
+  height: 7px;
+  background: var(--ctx-menu-bg, #f8f8f8);
+  clip-path: path("M0 0 H22 C16 0 14 7 11 7 S6 0 0 0 Z");
   pointer-events: none;
 }
-.chat-app .chat-floating-ctx-menu[data-below] .ctx-menu-triangle {
+.ctx-menu[data-below] .ctx-menu-triangle {
+  top: -7px;
+  bottom: auto;
   scale: 1 -1;
 }
 .reading-chat-context-menu {
   z-index: 120;
   pointer-events: auto;
-}
-.reading-chat-context-menu .ctx-menu-btn {
-  min-height: 32px;
-  touch-action: manipulation;
-}
-.ctx-menu-btn {
-  background: transparent;
-  border: none;
-  color: #fff;
-  padding: 0 12px;
-  font-size: calc(12.6px*var(--app-text-scale,1));
-  cursor: pointer;
-}
-.ctx-menu-btn-danger {
-  color: var(--c-danger);
-}
-.ctx-menu-btn:not(:last-of-type) {
-  border-right: 1px solid rgba(255,255,255,0.1);
-}
-.ctx-menu-triangle {
-  border-left: 6px solid transparent;
-  border-right: 6px solid transparent;
-  border-bottom: 6px solid var(--ctx-menu-bg, #2c2c2c);
 }
 
 /* ══════════════════════════════════════════
@@ -4113,7 +4084,6 @@
   position: absolute;
   left: 0;
   bottom: -40px;
-  padding: 4px 0;
 }
 .reading-annotation-interactive .reading-annotation-menu {
   display: flex;
@@ -4169,7 +4139,6 @@
   display: flex;
   position: static;
   margin-top: 6px;
-  padding: 4px 0;
   align-self: flex-start;
 }
 .reading-annotation-text {
@@ -8603,10 +8572,7 @@
   max-width:calc(100vw - 16px);
   pointer-events:auto;
 }
-.call039-native-chat-menu .ctx-menu-btn {
-  min-height:32px;
-  touch-action:manipulation;
-}
+
 /* Voice call: center the red hangup exactly, independently of other buttons. */
 .chat-call-new-controls[data-phase="connected"] {
   display:grid;
@@ -8829,7 +8795,7 @@
 .chat-photo-deck-expanded>.chat-photo-deck-toggle{align-self:center;flex:0 0 auto;margin:0}
 
 .ctx-menu.chat-voice-action-menu > .flex {justify-content:center;}
-.ctx-menu.chat-voice-action-menu .ctx-menu-btn {padding-inline:clamp(4px,1.5vw,8px);white-space:nowrap;min-height:26px;}
+.ctx-menu.chat-voice-action-menu .ctx-menu-btn {padding-inline:clamp(5px,2vw,9px);}
 
 
 /* Match Chat's circular selections outside a modal as well. */

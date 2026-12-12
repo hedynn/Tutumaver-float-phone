@@ -1,5 +1,7 @@
 "use client";
 
+import { placeChatContextMenu } from "../chat/chat-context-menu-position";
+
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -1659,16 +1661,6 @@ export function StoryApp({ onClose }: StoryAppProps) {
   }
 
   // ── Long-press & context menu handlers ──
-  function getClampedContextMenuPoint(clientX: number, clientY: number) {
-    if (typeof window === "undefined") return { x: clientX, y: clientY };
-    const menuHalfWidth = 112;
-    const menuHeight = 96;
-    return {
-      x: Math.min(Math.max(clientX, menuHalfWidth), window.innerWidth - menuHalfWidth),
-      y: Math.min(Math.max(clientY + 12, 16), window.innerHeight - menuHeight),
-    };
-  }
-
   function handleMsgPointerDown(e: React.PointerEvent, msgId: string) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const target = e.target as HTMLElement;
@@ -1680,7 +1672,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
     longPressTimerRef.current = setTimeout(() => {
       longPressTriggeredRef.current = true;
       const point = startPosRef.current ?? { x: e.clientX, y: e.clientY };
-      setContextMenuPoint(getClampedContextMenuPoint(point.x, point.y));
+      setContextMenuPoint({ x: point.x, y: point.y });
       setActiveMessageId(msgId);
       longPressTimerRef.current = null;
     }, 500);
@@ -2058,7 +2050,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
                       onPointerCancel={handleMsgPointerCancel}
                       onContextMenu={(e) => {
                         e.preventDefault();
-                        setContextMenuPoint(getClampedContextMenuPoint(e.clientX, e.clientY));
+                        setContextMenuPoint({ x: e.clientX, y: e.clientY });
                         setActiveMessageId(message.id);
                       }}
                     >
@@ -2114,22 +2106,27 @@ export function StoryApp({ onClose }: StoryAppProps) {
                         {activeMessageId === message.id && (() => {
                           const menu = (
                             <div
-                              className="story-ctx-menu"
-                              style={contextMenuPoint ? { left: contextMenuPoint.x, top: contextMenuPoint.y } : undefined}
+                              className="story-ctx-menu ctx-menu chat-floating-ctx-menu flex flex-col"
+                              ref={el => {
+                                if (contextMenuPoint) {
+                                  const { x, y } = contextMenuPoint;
+                                  placeChatContextMenu(el, { x, y, top: y, bottom: y }, shellInnerRef.current);
+                                }
+                              }}
                               onPointerDown={(e) => e.stopPropagation()}
                             >
-                              <div style={{ display: "flex" }}>
-                                <button onClick={() => handleStoryCopy(message.rawContent)} className="story-ctx-btn">复制</button>
-                                <button onClick={() => handleStoryEditStart(message)} className="story-ctx-btn">编辑</button>
+                              <div className="flex">
+                                <button onClick={() => handleStoryCopy(message.rawContent)} className="ctx-menu-btn story-ctx-btn">复制</button>
+                                <button onClick={() => handleStoryEditStart(message)} className="ctx-menu-btn story-ctx-btn">编辑</button>
                                 {(message.role === "assistant" || message.role === "user") && (
-                                  <button onClick={() => { void handleStoryRetry(message.id); }} className="story-ctx-btn story-ctx-btn-danger">重试</button>
+                                  <button onClick={() => { void handleStoryRetry(message.id); }} className="ctx-menu-btn story-ctx-btn ctx-menu-btn-danger story-ctx-btn-danger">重试</button>
                                 )}
                               </div>
-                              <div style={{ display: "flex" }}>
-                                <button onClick={() => handleStoryDelete(message.id)} className="story-ctx-btn story-ctx-btn-danger">删除</button>
-                                <button onClick={() => handleStoryDeleteFrom(message.id)} className="story-ctx-btn story-ctx-btn-danger">删除以下</button>
+                              <div className="flex">
+                                <button onClick={() => handleStoryDelete(message.id)} className="ctx-menu-btn story-ctx-btn ctx-menu-btn-danger story-ctx-btn-danger">删除</button>
+                                <button onClick={() => handleStoryDeleteFrom(message.id)} className="ctx-menu-btn story-ctx-btn ctx-menu-btn-danger story-ctx-btn-danger">删除以下</button>
                               </div>
-                              <div className="story-ctx-triangle" />
+                              <div data-menu-triangle className="ctx-menu-triangle story-ctx-triangle" />
                             </div>
                           );
                           return shellInnerRef.current ? createPortal(menu, shellInnerRef.current) : menu;

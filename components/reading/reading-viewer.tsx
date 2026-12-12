@@ -1,5 +1,7 @@
 "use client";
 
+import { placeChatContextMenu } from "../chat/chat-context-menu-position";
+
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from "react";
 import { Bot, ChevronDown, ChevronRight, Languages, Menu, Minus, PenLine, Rocket, SendHorizontal, X, ZoomIn } from "lucide-react";
 import {
@@ -1036,26 +1038,6 @@ export function ReadingViewer({ book, onBack }: Props) {
         const dy = Math.abs(event.clientY - start.y);
         if (dx > 10 || dy > 10) cancelReadingMessageLongPress();
     }, [cancelReadingMessageLongPress]);
-
-    const getReadingMessageMenuStyle = useCallback((menu: { x: number; y: number }): React.CSSProperties => {
-        const margin = 12;
-        const estimatedWidth = 168;
-        const estimatedHeight = 42;
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.innerHeight;
-        const left = Math.min(
-            Math.max(menu.x - estimatedWidth / 2, margin),
-            Math.max(margin, viewportWidth - estimatedWidth - margin),
-        );
-        const top = menu.y > viewportHeight - estimatedHeight - 24
-            ? Math.max(margin, menu.y - estimatedHeight - 12)
-            : Math.min(menu.y + 12, viewportHeight - estimatedHeight - margin);
-
-        return {
-            left,
-            top,
-        };
-    }, []);
 
     const handleEditDiscussMessageStart = useCallback((msg: ChatMessage) => {
         setEditingDiscussMessage(msg);
@@ -2516,7 +2498,10 @@ export function ReadingViewer({ book, onBack }: Props) {
                 <div
                     className="ctx-menu chat-floating-ctx-menu reading-chat-context-menu flex py-[6px] px-0"
                     data-role={activeReadingMenuMessage.role}
-                    style={getReadingMessageMenuStyle(readingMessageMenu)}
+                    ref={el => {
+                        const { x, y } = readingMessageMenu;
+                        placeChatContextMenu(el, { x, y, top: y, bottom: y }, el?.closest<HTMLElement>(".reading-app-surface") ?? null);
+                    }}
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => e.stopPropagation()}
                 >
@@ -2543,6 +2528,7 @@ export function ReadingViewer({ book, onBack }: Props) {
                         }}
                         className="ctx-menu-btn ctx-menu-btn-danger"
                     >删除</button>
+                    <div data-menu-triangle className="ctx-menu-triangle" />
                 </div>
             )}
 

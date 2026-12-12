@@ -31,7 +31,7 @@
 
 /* The dismissal mask must stay below the menu even when Chat CSS loads later. */
 .netflix-app .nf-shared-context{z-index:82;pointer-events:auto;max-width:calc(100% - 16px)}
-.netflix-app .nf-shared-context .ctx-menu-btn{display:flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:6px 10px;white-space:nowrap;touch-action:manipulation;font-size:calc(12.6px * var(--app-text-scale,1))}
+.netflix-app .nf-shared-context .ctx-menu-btn{display:flex;align-items:center;justify-content:center;gap:5px;padding-inline:10px;white-space:nowrap;touch-action:manipulation}
 .netflix-app .nf-shared-context .ctx-menu-btn>svg{flex-shrink:0}
 .netflix-app .nf-watch-history-entry.nf-card{padding:0;gap:0;overflow:hidden}
 .netflix-app .nf-watch-history-entry>.nf-record{border:0;background:none;border-radius:0}

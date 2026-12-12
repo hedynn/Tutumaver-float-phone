@@ -53,10 +53,5 @@ export function placeChatContextMenu(el: HTMLDivElement | null, anchor: ContextM
             triangle.style.left = String(Math.max(14, Math.min((anchor.x - left) / sx, el.offsetWidth - 14))) + "px";
             triangle.style.right = "auto";
             triangle.style.transform = "translateX(-50%)";
-            const tip = el.closest(".chat-app") ? "-8px" : "-6px";
-            triangle.style.top = below ? tip : "auto";
-            triangle.style.bottom = below ? "auto" : tip;
-            triangle.style.borderTop = below ? "none" : "6px solid var(--ctx-menu-bg, #2c2c2c)";
-            triangle.style.borderBottom = below ? "6px solid var(--ctx-menu-bg, #2c2c2c)" : "none";
         }
     }
