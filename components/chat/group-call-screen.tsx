@@ -525,28 +525,6 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
         const ids=subtitles.slice(start).map(item=>item.id);
         pendingReroll039.current=ids;void runConversationTurn(undefined,false);
     };
-    const renderTextInputPanel = (floating = false) => {
-        if (inputMode !== "text" || callState === "CONNECTING" || callState === "ENDED")
-            return null;
-        return (<form className={`call-text-input-panel ${floating ? "videocall-text-input-panel gcall-video-text-input-panel" : "voicecall-text-input-panel gcall-text-input-panel"}`} onSubmit={(e) => {
-                e.preventDefault();
-                handleTextSubmit();
-            }}>
-                {isVideo && <div className="call-compose-modes" role="group" aria-label="输入内容类型">
-                    <button type="button" className={composeKind === "speech" ? "selected" : ""} onClick={() => setComposeKind("speech")} aria-pressed={composeKind === "speech"}>消息</button>
-                    <button type="button" className={composeKind === "action" ? "selected" : ""} onClick={() => setComposeKind("action")} aria-pressed={composeKind === "action"}>动作</button>
-                </div>}
-                <div className="call-text-input-shell">
-                    <input value={typedText} onChange={e => setTypedText(e.target.value)} className="call-text-input" placeholder={callState === "IDLE" ? (isVideo && composeKind === "action" ? "输入你要做的动作..." : "输入你想说的话...") : "稍等对方说完..."} disabled={callState !== "IDLE"}/>
-                    <button type="submit" className="call-text-send-btn" disabled={!typedText.trim() || callState !== "IDLE"} aria-label="发送">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M12 19V5"/>
-                            <path d="M5 12l7-7 7 7"/>
-                        </svg>
-                    </button>
-                </div>
-            </form>);
-    };
     const membersDialog = membersOpen && <div className="chat-call-dialog-backdrop" onClick={() => setMembersOpen(false)}><div className="chat-call-dialog chat-call-member-dialog" role="dialog" aria-modal="true" aria-label="通话成员" onClick={e => e.stopPropagation()}><header><strong>通话成员 · {participantIds.length + 1}</strong><button onClick={() => setMembersOpen(false)} aria-label="关闭成员列表"><X /></button></header><p>已加入的成员继续通话 邀请其他群成员加入</p>{characters.map(char => <div key={char.id} className="chat-call-member-row"><span className="chat-call-member-avatar">{groupMemberAvatar(char) ? <img src={groupMemberAvatar(char) || ""} alt=""/> : char.name[0]}</span><span>{groupMemberName(session, char.id, char)}</span>{participantIds.includes(char.id) ? <small>通话中</small> : <button disabled={callState !== "IDLE"} onClick={() => addMember(char.id)}>邀请</button>}</div>)}</div></div>;
     const renderControls = () => callState === "CONNECTING" ? <><button className="ui-call-btn ui-call-btn-danger" aria-label="取消通话" onClick={() => endCall(true)}><PhoneOff /></button>{initiator === "character" && <button className="ui-call-btn" aria-label="接听通话" onClick={() => setCallState("IDLE")}><Phone /></button>}</> : callState !== "ENDED" ? <><button className="ui-call-btn ui-call-btn-sm" aria-label="召唤回复" disabled={callState !== "IDLE"} onClick={() => void runConversationTurn()}><Sparkles /></button><button className="ui-call-btn ui-call-btn-sm" aria-label={inputMode === "text" ? "切换到语音输入" : "切换到文字输入"} onClick={handleInputModeToggle}>{inputMode === "text" ? <MessageSquare /> : <Mic />}</button>{holdToTalk && inputMode === "voice" && <button className="ui-call-btn ui-call-btn-sm" aria-label="按住说话" {...holdInput.pressHandlers}><Mic /></button>}<button className="ui-call-btn ui-call-btn-sm ui-call-btn-danger" aria-label="挂断" onClick={handleHangup}><PhoneOff /></button><button className="ui-call-btn ui-call-btn-sm" aria-label="麦克风静音" onClick={() => setIsMuted(v => !v)}><Mic opacity={isMuted ? .4 : 1}/></button></> : <span>通话已结束</span>;
     if (!started)
