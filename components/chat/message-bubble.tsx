@@ -2703,7 +2703,7 @@ function VoiceMessageBubble({ msg, characterId, onUpdate, defaultTranslationExpa
     return (
         <div className="voice-msg-bubble" onClick={handlePlay}
             data-voice-seconds={duration}
-            style={{ width: `${voiceBubbleWidth(duration)}px`, minWidth: 0, maxWidth: "100%", "--chat-voice-seconds": duration } as CSSProperties}
+            style={{ width: `${voiceBubbleWidth(duration)}px`, minWidth: synthFailed || playError ? 0 : "min-content", maxWidth: "100%", "--chat-voice-seconds": duration } as CSSProperties}
         >
             <div className="voice-msg-icon-shell">
                 <div className="voice-msg-icon">
@@ -2725,7 +2725,7 @@ function VoiceMessageBubble({ msg, characterId, onUpdate, defaultTranslationExpa
                     />
                 ))}
             </div>
-            <span className="voice-msg-dur">{synthFailed ? "合成失败·点击重试" : playError ? "播放失败·点击重试" : `${duration}"`}</span>
+            <span className="voice-msg-dur">{synthFailed ? "合成失败·点击重试" : playError ? "播放失败·点击重试" : `${Number(duration.toFixed(2))}"`}</span>
         </div>
     );
 }
