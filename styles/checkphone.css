@@ -293,9 +293,10 @@
 .cp-roster-page {
   --signal: linear-gradient(90deg, #aaa 12%, transparent 12% 14%, #777 14% 32%, transparent 32% 57%, #aaa 57% 60%, transparent 60% 65%, #666 65%);
   --pixels: repeating-linear-gradient(90deg, #aaa 0 3px, transparent 3px 6px, #666 6px 13px, transparent 13px 18px);
-  --cp-button: #101010;
-  --cp-selected: #242424;
-  --cp-stroke: #292929;
+  --cp-button: #060606;
+  --cp-selected: #0d0d0d;
+  --cp-stroke: #202020;
+  --cp-selected-stroke: #505050;
   background: #000000 !important;
   position: relative;
   color: #ccc;
@@ -350,15 +351,10 @@
   position: absolute;
   pointer-events: none;
   inset: auto 5% max(36px, env(safe-area-inset-bottom));
-  height: 70px;
+  height: 48px;
   background:
-    var(--signal) left 6px / 48% 1px,
-    var(--pixels) 12% 10px / 14% 4px,
-    var(--signal) right 22px / 39% 2px,
-    var(--pixels) 92% 28px / 18% 5px,
-    var(--signal) center 43px / 84% 1px,
-    var(--pixels) 38% 49px / 9% 3px,
-    var(--signal) 72% 62px / 26% 1px;
+    var(--signal) 12% 20% / 15% 1px,
+    var(--signal) 91% 70% / 24% 1px;
   background-repeat: no-repeat;
   opacity: .46;
 }
@@ -471,6 +467,41 @@
   user-select: none;
 }
 
+/* Anchor fragments to the grid gaps so they scroll with the cards. */
+.cp-roster-grid::before,
+.cp-roster-card::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: var(--signal);
+  opacity: .46;
+  height: 2px;
+}
+.cp-roster-grid::before {
+  top: -17px;
+  left: 12%;
+  width: 13%;
+}
+.cp-roster-card::before {
+  top: 39%;
+  left: -13px;
+  width: 20px;
+}
+.cp-roster-card:nth-child(4n + 3)::before,
+.cp-roster-card:nth-child(4n)::before {
+  top: 65%;
+  width: 26px;
+}
+/* Only use the vacant second column of an incomplete row. */
+.cp-roster-grid:has(> .cp-roster-card:last-child:nth-child(odd))::after {
+  content: "";
+  pointer-events: none;
+  background:
+    var(--signal) 12% 16% / 34% 1px no-repeat,
+    var(--pixels) 15% 66% / 25% 3px no-repeat,
+    var(--signal) right 92% / 23% 1px no-repeat;
+  opacity: .45;
+}
 .cp-roster-card::after {
   content: "";
   position: absolute;
@@ -484,7 +515,11 @@
   opacity: .42;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .cp-roster-grid::before,
+  .cp-roster-grid::after,
+  .cp-roster-card::before,
   .cp-roster-card::after { animation: cpSignalDrift 4.6s steps(1) infinite; }
+  .cp-roster-card:nth-child(odd)::before,
   .cp-roster-card:nth-child(even)::after { animation-delay: -1.7s; }
   .cp-roster-card:nth-child(3n)::after { animation-delay: -3.1s; }
 }
@@ -18647,7 +18682,7 @@
 .cp-password-body input { --c-text: #888; --c-icon-active: #aaa; }
 .cp-password-body input:checked {
   background: var(--cp-selected) !important;
-  border-color: #555 !important;
+  border-color: var(--cp-selected-stroke) !important;
 }
 .cp-history-body .cp-visit-history > div { padding-inline: 0; }
 .cp-history-body .cp-visit-history h3 { font-weight: 600; margin: 0; }
@@ -18884,7 +18919,7 @@
 }
 .cp-apps-modes button[data-active=true], .cp-apps-grid button[data-active=true] {
   color: #fff;
-  border-color: #555;
+  border-color: var(--cp-selected-stroke);
   background: var(--cp-selected);
 }
 .cp-apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 22px}.cp-apps-grid button{padding-inline:3px}.cp-apps-grid button:disabled{opacity:.3}.cp-apps-confirm{width:100%;padding:9px 12px;border-radius:10px}.cp-apps-confirm:disabled{opacity:.3}
