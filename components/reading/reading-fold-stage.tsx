@@ -28,19 +28,19 @@ export function ReadingFoldStage({pageKey,turnRef,prepareTarget,disabled,childre
  const point=(event:PointerEvent<HTMLDivElement>):FoldPoint=>{
   const r=event.currentTarget.getBoundingClientRect();return{x:event.clientX-r.left,y:event.clientY-r.top};
  };
- const makeTurn=(dir:1|-1,y:number,auto=false)=>{
+ const makeTurn=(dir:1|-1)=>{
   const r=stageRef.current?.getBoundingClientRect();
   if(!r||!r.width||!r.height||latest.current.disabled)return null;
   const target=latest.current.prepareTarget(dir===1?"forward":"backward");if(!target)return null;
-  const corner={x:dir===1?r.width:0,y:auto?r.height:y>r.height/2?r.height:0};
-  return {dir,corner,point:auto?{x:corner.x-dir*r.width*.06,y:corner.y-r.height*.08}:{...corner},width:r.width,height:r.height,target};
+  const corner={x:dir===1?r.width:0,y:r.height};
+  return {dir,corner,point:{x:corner.x-dir*r.width*.06,y:corner.y-r.height*.08},width:r.width,height:r.height,target};
  };
- const animate=(finish:boolean)=>{
+ const animate=()=>{
   const t=active.current;if(!t||settling.current)return;
   settling.current=true;cancelAnimationFrame(raf.current);
-  const from={...t.point},dest=finish?{x:t.corner.x-t.dir*(2*t.width+30),y:t.corner.y}:t.corner;
+  const from={...t.point},dest={x:t.corner.x-t.dir*(2*t.width+30),y:t.corner.y};
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const duration=reduced?1:finish?Math.max(170,Math.min(440,440*(1-foldClamp(Math.abs(from.x-t.corner.x)/(2*t.width),0,1)))):270;
+  const duration=reduced?1:Math.max(170,Math.min(440,440*(1-foldClamp(Math.abs(from.x-t.corner.x)/(2*t.width),0,1))));
   const started=performance.now();
   const step=(now:number)=>{
    if(active.current!==t&&active.current?.target!==t.target)return;
@@ -48,15 +48,15 @@ export function ReadingFoldStage({pageKey,turnRef,prepareTarget,disabled,childre
    paint({...t,point:{x:from.x+(dest.x-from.x)*e,y:from.y+(dest.y-from.y)*e}});
    if(p<1)raf.current=requestAnimationFrame(step);else{
     active.current=null;settling.current=false;raf.current=0;setFrame(null);
-    if(finish)t.target.commit();
+    t.target.commit();
    }
   };
   raf.current=requestAnimationFrame(step);
  };
  const autoTurn=(direction:ReadingFoldDirection)=>{
   if(active.current||drag.current||settling.current)return;
-  const t=makeTurn(direction==="forward"?1:-1,0,true);if(!t)return;
-  paint(t);animate(true);
+  const t=makeTurn(direction==="forward"?1:-1);if(!t)return;
+  paint(t);animate();
  };
  useLayoutEffect(()=>{turnRef.current=autoTurn;return()=>{turnRef.current=null;};});
  const down=(e:PointerEvent<HTMLDivElement>)=>{
@@ -93,7 +93,7 @@ export function ReadingFoldStage({pageKey,turnRef,prepareTarget,disabled,childre
     <filter id={uid+"-shadow"} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>
    </defs>
    {g.crease.length>=2&&<line x1={g.crease[0].x} y1={g.crease[0].y} x2={g.crease[1].x} y2={g.crease[1].y} stroke="#000" strokeOpacity={.28*(1-g.progress)} strokeWidth="7" filter={"url(#"+uid+"-shadow)"}/>}
-   {g.flap.length>=3&&<><polygon points={pts(g.flap)} fill="#000" opacity=".17" transform={"translate("+(-g.normal.x*3)+" 2)"} filter={"url(#"+uid+"-shadow)"}/><polygon points={pts(g.flap)} fill="var(--reading-warm-bg, #fffced)"/><polygon points={pts(g.flap)} fill={"url(#"+uid+"-paper)"} stroke="#000" strokeOpacity=".10" strokeWidth=".7"/></>}
+   {g.flap.length>=3&&<><polygon points={pts(g.flap)} fill="#000" opacity=".17" transform={"translate("+(-g.normal.x*3)+" 2)"} filter={"url(#"+uid+"-shadow)"}/><polygon points={pts(g.flap)} fill="var(--reading-warm-bg, #fff)"/><polygon points={pts(g.flap)} fill={"url(#"+uid+"-paper)"} stroke="#000" strokeOpacity=".10" strokeWidth=".7"/></>}
   </svg>}
  </div>;
 }

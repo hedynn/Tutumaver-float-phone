@@ -1147,12 +1147,8 @@ export function ReadingViewer({ book, onBack }: Props) {
             const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
             const x = e.clientX - rect.left;
             const w = rect.width;
-            const y = e.clientY - rect.top;
-            // Only the lower corners turn pages. Other taps retain immersive mode.
-            if (y >= rect.height * 0.75) {
-                if (x < w * 0.3) { navigateWithFlip('backward'); return; }
-                if (x > w * 0.7) { navigateWithFlip('forward'); return; }
-            }
+            if (x < w * 0.3) { navigateWithFlip('backward'); return; }
+            if (x > w * 0.7) { navigateWithFlip('forward'); return; }
         }
 
         setImmersive(prev => !prev);
@@ -1738,16 +1734,11 @@ export function ReadingViewer({ book, onBack }: Props) {
         }
 
         const body = scrollRef.current;
-        const bodyStyle = window.getComputedStyle(body);
-        const bodyPaddingX = parseFloat(bodyStyle.paddingLeft || "0") + parseFloat(bodyStyle.paddingRight || "0");
-        const bodyPaddingY = parseFloat(bodyStyle.paddingTop || "0") + parseFloat(bodyStyle.paddingBottom || "0");
-        const surface = body.querySelector('.reading-page-surface') as HTMLElement | null;
-        const surfacePadX = surface
-            ? parseFloat(getComputedStyle(surface).paddingLeft || "0") + parseFloat(getComputedStyle(surface).paddingRight || "0")
-            : 0;
-        const maxWidth = Math.max(1, body.clientWidth - bodyPaddingX - surfacePadX);
-        const bottomOverlayReserve = 40;
-        const maxHeight = Math.max(1, body.clientHeight - bodyPaddingY - bottomOverlayReserve);
+        // The fold spans the viewport. Measure the inset text area on the first render too.
+        const measure = txtMeasureLineRef.current.parentElement!;
+        const padding = getComputedStyle(measure);
+        const maxWidth = Math.max(1, txtMeasureLineRef.current.clientWidth);
+        const maxHeight = Math.max(1, body.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom));
 
         const lineStyle = window.getComputedStyle(txtMeasureLineRef.current);
         const gapStyle = window.getComputedStyle(txtMeasureGapRef.current);
@@ -2108,33 +2099,18 @@ export function ReadingViewer({ book, onBack }: Props) {
     };
 
     return (
-        <div data-reverse-book-id={book.id} className="reading-app-surface absolute inset-0 z-[100] flex flex-col bg-[var(--c-page-body-bg)]" data-immersive={immersive} style={{ paddingTop: "var(--page-header-safe-top, 48px)" }}>
-            {/* Header — chapter name + page info */}
-            <header className={`reading-header ${immersive ? "reading-header--immersive" : "reading-header--revealed"}`} data-ui="header">
-                <div className="reading-header-top">
-                    <button onClick={onBack} className="page-back-btn reading-header-back">
-                        <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="15 18 9 12 15 6" />
-                        </svg>
-                    </button>
-                    <span className="reading-header-title">{isPdf ? book.title : (currentChapter?.title || book.title)}</span>
-                    <div className="reading-header-right-group">
-                        <button
-                            type="button"
-                            className="page-back-btn"
-                            onClick={openNavigationDialog}
-                            aria-label="目录"
-                        >
-                            <Menu size={18} strokeWidth={1.7} />
-                        </button>
-                    </div>
-                </div>
-                {annotationError && (
-                    <div className="reading-header-status" style={{ color: "var(--c-danger)" }}>{annotationError}</div>
-                )}
-            </header>
+        <div data-reverse-book-id={book.id} className="reading-app-surface absolute inset-0 z-[100] flex flex-col bg-[var(--c-page-body-bg)]" data-immersive={immersive}>
+            <button type="button" className="reading-corner reading-back" aria-label="返回书库" onClick={onBack}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6" />
+                </svg>
+            </button>
+            <button type="button" className="reading-corner reading-menu" aria-label="目录" onClick={openNavigationDialog}>
+                <Menu size={20} strokeWidth={1.7} />
+            </button>
+            {annotationError && <div role="alert" className="reading-status-float">{annotationError}</div>}
 
-            {generating && (
+            {generating && !annotationError && (
                 <div className="reading-status-float" aria-live="polite">
                     {companion?.name || "AI"} 正在批注中...
                 </div>
@@ -2173,7 +2149,7 @@ export function ReadingViewer({ book, onBack }: Props) {
             {/* Reading content */}
             <div
                 ref={scrollRef}
-                className={`relative flex-1 min-h-0 px-4 pt-1 pb-3 ${(isPdf || isScrollMode) ? "overflow-auto" : "overflow-hidden"}`}
+                className={`relative flex-1 min-h-0 ${(isPdf || isScrollMode) ? "reading-continuous overflow-auto" : "overflow-hidden"}`}
                 data-ui="body"
                 onClick={handleReadingSurfaceClick}
             >
@@ -2278,7 +2254,7 @@ export function ReadingViewer({ book, onBack }: Props) {
                 {isPdf ? `${pdfCurrentPage}/${pdfTotalPages || "?"}` : isScrollMode ? `${Math.round(Math.max(0, Math.min(1, scrollFraction)) * 100)}%` : `${txtDisplayedPage}/${txtTotalPages}`}
             </span>
 
-            {/* Bottom bar — mirrors header style */}
+            {/* Bottom bar */}
             <footer className="reading-footer">
                 <div className="reading-footer-inner">
                     <div className="reading-footer-slider-row">

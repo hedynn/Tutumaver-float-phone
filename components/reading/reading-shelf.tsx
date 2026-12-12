@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ChevronLeft, LayoutGrid, List, Palette, Plus, Search, Settings, Trash2, X } from "lucide-react";
+import { BookOpen, ChevronLeft, LayoutGrid, List, Palette, Plus, Search, Settings, Trash2, X } from "lucide-react";
 import { loadBooks, addBook, deleteBook, saveChapters, loadProgress, saveRawFile } from "@/lib/reading-storage";
 import { decodeTxtArrayBuffer, parseTxtContent, parseEpubFile, PDF_PAGES_PER_CHAPTER } from "@/lib/reading-parser";
 import { loadReadingInteractionConfig } from "@/lib/reading-storage";
@@ -399,7 +399,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 </div>
 
                 {importing && (
-                    <div className="text-center ts-13 py-2" style={{ color: "var(--reading-warm-brown, #8a5a2b)" }}>
+                    <div className="text-center ts-13 py-2" style={{ color: "var(--library-text)" }}>
                         {importStatus ? `导入中：${importStatus}` : "导入中..."}
                     </div>
                 )}
@@ -408,10 +408,10 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                         <div className="reading-import-error-card reading-import-error-dialog" onClick={(e) => e.stopPropagation()}>
                             <button type="button" className="reading-import-error-close" onClick={dismissImportError} aria-label="关闭">✕</button>
                             <div className="reading-import-error-kicker">IMPORT ERROR</div>
-                            <div className="ts-13 font-medium" style={{ color: "#2f261f" }}>导入失败</div>
-                            <div className="ts-12 mt-1" style={{ color: "#7f7266" }}>{importError.summary}</div>
+                            <div className="ts-13 font-medium" style={{ color: "var(--library-text)" }}>导入失败</div>
+                            <div className="ts-12 mt-1" style={{ color: "var(--library-secondary)" }}>{importError.summary}</div>
                             {importError.detail && (
-                                <div className="ts-11 mt-2 break-all reading-import-error-detail" style={{ color: "#a39487" }}>{importError.detail}</div>
+                                <div className="ts-11 mt-2 break-all reading-import-error-detail">{importError.detail}</div>
                             )}
                             <button type="button" className="reading-import-error-ok" onClick={dismissImportError}>知道了</button>
                         </div>
@@ -422,16 +422,9 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                     <div className="reading-shelf-empty">
                         {books.length === 0 ? (
                             <>
-                                <svg width="88" height="74" viewBox="0 0 88 74" fill="none" aria-hidden="true">
-                                    <path fill="#ED621D" d="M2 14Q20 10 44 22Q68 10 86 14V65Q66 61 46 70H42Q22 61 2 65Z" />
-                                    <path fill="#FF9D43" d="M6 9Q24 6 44 19Q64 6 82 9V60Q65 57 44 67Q23 57 6 60Z" />
-                                    <path fill="#FFD18D" d="M12 4Q31 5 44 18V66Q30 55 12 55Z" />
-                                    <path fill="#FFB254" d="M76 4Q57 5 44 18V66Q58 55 76 55Z" />
-                                    <path fill="#DA4513" d="M60 8L69 5V31L64.5 28L60 33Z" />
-                                </svg>
+                                <BookOpen size={88} strokeWidth={1.35} color="var(--library-text)" aria-hidden="true" />
                                 <h2>书库中还没有图书</h2>
                                 <p>支持 EPUB、PDF 和 TXT 格式</p>
-                                <button type="button" onClick={openImporter} disabled={importing}>导入图书</button>
                             </>
                         ) : (
                             <>
