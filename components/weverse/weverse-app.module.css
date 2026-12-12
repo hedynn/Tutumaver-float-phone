@@ -935,4 +935,4 @@
 
 .root{--app-dialog-title-size:calc(15px * var(--app-text-scale,1));--app-dialog-body-size:calc(13px * var(--app-text-scale,1));--app-dialog-button-size:calc(13px * var(--app-text-scale,1))}
 
-.sheet > .editorHint + .primaryButton { margin-top: 12px; }
+.sheet > .editorHint + .primaryButton { margin-top: 8px; }
