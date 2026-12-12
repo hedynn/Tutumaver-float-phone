@@ -34,8 +34,11 @@
   content: "";
   position: absolute;
   inset-inline: 0;
-  height: calc(6 * var(--receipt-unit));
-  background: conic-gradient(from 135deg at 50% 0, var(--receipt-paper) 0 90deg, transparent 90deg) center top / calc(12 * var(--receipt-unit)) calc(6 * var(--receipt-unit)) repeat-x;
+  /* Bridge the fractional-pixel join with the scrolling paper body. */
+  height: calc(6 * var(--receipt-unit) + 1px);
+  background:
+    linear-gradient(var(--receipt-paper), var(--receipt-paper)) center bottom / 100% 2px no-repeat,
+    conic-gradient(from 135deg at 50% 0, var(--receipt-paper) 0 90deg, transparent 90deg) center top / calc(12 * var(--receipt-unit)) calc(6 * var(--receipt-unit)) repeat-x;
   pointer-events: none;
 }
 .paper::before { top: 0; }

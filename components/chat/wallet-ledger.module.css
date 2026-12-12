@@ -164,10 +164,26 @@ button.currency:active, .billRow:active { background: var(--wallet-soft, #efede8
   gap: 10px;
 }
 .entryField :is(input, select) { width: 100%; min-width: 0; }
-.entrySheet .entryField :is(input, select):focus {
+:is(.entrySheet, .exchangeSheet) .entryField :is(input, select):focus {
   outline: none !important;
   box-shadow: none !important;
   border-color: var(--wallet-border, #d7d7db) !important;
 }
 .entryHint { color: var(--wallet-secondary, #6b645b); }
 .entryError { color: var(--wallet-expense, #b33); }
+
+
+.exchangeScrim { z-index: 53; }
+.exchangeSheet { max-height: calc(100% - 76px); }
+.exchangeSheet h2 {
+  margin: 0;
+  font-size: calc(16px * var(--app-text-scale, 1));
+  font-weight: 650;
+}
+.exchangeBalance, .exchangeHint { color: var(--wallet-secondary, #6b645b); }
+.exchangeBalance { margin: 4px 0 10px; }
+.exchangeAll { margin-bottom: 12px; }
+.exchangeEstimate { margin: 0 0 4px; }
+.exchangeHint { margin: 0; line-height: 1.5; }
+.exchangeActions { margin-top: 18px; }
+.exchangeActions button:disabled { opacity: .5; }

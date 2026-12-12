@@ -752,12 +752,22 @@ export function recordWalletCredit(input: WalletLedgerInput): WalletPaymentResul
   return { ok: true, state: next, transaction };
 }
 
+export function getWalletExchangeTargets(
+  state: Pick<WalletState, "primaryCurrency" | "commonCurrencies">,
+  from: WalletCurrency,
+): WalletCurrency[] {
+  syncCustomWalletCurrencies();
+  return [...new Set([state.primaryCurrency, ...(state.commonCurrencies ?? []), ...WALLET_CURRENCIES])]
+    .filter(currency => currency !== from && WALLET_CURRENCIES.includes(currency));
+}
+
 /** Single-ledger, atomic currency conversion within one owner's real wallet. */
 export function convertWalletCurrency(input:{from:WalletCurrency;to:WalletCurrency;amount:number;ownerId?:string;userIdentityId?:string;requestId?:string}):WalletPaymentResult {
   const state=loadWalletState(input.ownerId,input.userIdentityId);
   const {from,to}=input;
-  const valid=[state.primaryCurrency,...(state.commonCurrencies||[])];
-  if(from===to || !WALLET_CURRENCIES.includes(from) || !WALLET_CURRENCIES.includes(to) || !valid.includes(to)) return {ok:false,state,error:"请从已设置的其他常用币种中选择目标币种。"};
+  if (!WALLET_CURRENCIES.includes(from) || !getWalletExchangeTargets(state, from).includes(to)) {
+    return { ok: false, state, error: "请选择与转出币种不同的受支持币种。" };
+  }
   if(input.requestId){const old=state.transactions.find(t=>t.kind==="currency_exchange"&&t.relatedOrderId===input.requestId);if(old)return {ok:true,state,transaction:old};}
   if(input.requestId){const old=findWalletReceipt(state,{currency:from,amount:input.amount, title:"兑换",relatedOrderId:input.requestId},"exchange");if(old)return {ok:true,state,transaction:old};}
   if(!Number.isFinite(input.amount)||input.amount<=0) return {ok:false,state,error:"请输入有效兑换金额。"};

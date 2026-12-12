@@ -142,5 +142,16 @@ const life=load('lib/wallet-life-generation.ts',{'./wallet-storage':storage,'./w
   check('old platform settlement state not falsified',!yt.earnings[0].withdrawnAt&&!yt.earnings[1].withdrawnAt&&!!yt.earnings[2].withdrawnAt);
   check('new platform income still credited only once',ytb.withdrawYtbIncome('a').count===0);
  }
+ const exchangeWallet=storage.loadWalletState('one-currency');
+ storage.saveWalletState({...exchangeWallet,primaryCurrency:'CNY',balance:1000,commonCurrencies:[]},'one-currency');
+ const targetWallet=storage.loadWalletState('one-currency');
+ const targets=storage.getWalletExchangeTargets(targetWallet,'CNY');
+ check('a wallet with no common currencies offers other supported currencies',targets.includes('KRW')&&targets.includes('USD')&&!targets.includes('CNY'));
+ const request={ownerId:'one-currency',from:'CNY',to:'USD',amount:100,requestId:'exchange-test'};
+ const exchange=storage.convertWalletCurrency(request);
+ check('an unconfigured exchange target settles once into the selected wallet',exchange.ok&&exchange.state.balance===900&&exchange.state.currencyBalances.USD===14.08&&exchange.state.transactions.filter(tx=>tx.kind==='currency_exchange').length===1);
+ const retry=storage.convertWalletCurrency(request);
+ check('retrying the same exchange leaves balances unchanged',retry.ok&&retry.state.balance===900&&retry.state.currencyBalances.USD===14.08);
+ check('same-currency and unsupported exchanges are rejected',!storage.convertWalletCurrency({...request,to:'CNY'}).ok&&!storage.convertWalletCurrency({...request,to:'ZZZ'}).ok);
  console.log(`PASS wallet reset/fixed: ${checks} checks, real pure settlement/storage and mocked API generation; no timers.`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

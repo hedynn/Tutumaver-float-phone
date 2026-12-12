@@ -9,7 +9,7 @@ import {settleWalletFixedRules} from "@/lib/wallet-life-generation";
 import { WalletRoleSetup } from "./wallet-role-setup";
 import { withdrawYtbIncome } from "@/lib/ytb-runtime";
 import { refreshWalletLiving, suggestWalletBase } from "@/lib/wallet-life-generation";
-import { WALLET_CURRENCIES, WALLET_UPDATED_EVENT, formatCurrencyAmount, getWalletAssetEstimate, getWalletAccountBalance, getWalletCurrencyBalance, getWalletVisibleCurrencies, convertWalletCurrency, exchangeWalletAmount, loadWalletState, recordWalletManual, repayWalletCredit, saveWalletState, setWalletCurrencyBalance } from "@/lib/wallet-storage";
+import { WALLET_CURRENCIES, WALLET_UPDATED_EVENT, formatCurrencyAmount, getWalletAssetEstimate, getWalletAccountBalance, getWalletCurrencyBalance, getWalletVisibleCurrencies, getWalletExchangeTargets, convertWalletCurrency, exchangeWalletAmount, loadWalletState, recordWalletManual, repayWalletCredit, saveWalletState, setWalletCurrencyBalance } from "@/lib/wallet-storage";
 import { walletBankCardNames, walletBankForCurrencyChange } from "@/lib/wallet-bank-labels";
 import { WalletBankCard } from "./wallet-bank-card";
 import { WalletTransactionReceipt } from "./wallet-transaction-receipt";
@@ -215,8 +215,45 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
       setError(cause instanceof Error ? cause.message : "记账失败");
     }
   }
-  function beginExchange(from:WalletCurrency){fxRequestId.current=`manual_fx_${Date.now()}_${Math.random().toString(36).slice(2)}`;setFxFrom(from);setFxTo((wallet.commonCurrencies||[]).find(c=>c!==from)|| (wallet.primaryCurrency!==from?wallet.primaryCurrency:null));setFxAmount("");setCurrencyAction(null);setError("");}
-  function submitExchange(){if(!fxFrom||!fxTo||fxBusy||fxSubmitLock.current)return;fxSubmitLock.current=true;setFxBusy(true);try{const result=convertWalletCurrency({ownerId,from:fxFrom,to:fxTo,amount:Number(fxAmount),requestId:fxRequestId.current});if(!result.ok){setError(result.error||"兑换失败");return;}setWallet(result.state);setFxFrom(null);setFxAmount("");setError("");}finally{fxSubmitLock.current=false;setFxBusy(false);}}
+  const fxTargets = fxFrom ? getWalletExchangeTargets(wallet, fxFrom) : [];
+  const fxValue = Number(fxAmount);
+  const validFxAmount = Number.isFinite(fxValue) && fxValue > 0;
+  const fxEstimate = fxFrom && fxTo && validFxAmount ? exchangeWalletAmount(fxValue, fxFrom, fxTo) : null;
+
+  function beginExchange(from: WalletCurrency) {
+    fxRequestId.current = `manual_fx_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    setFxFrom(from);
+    const preferred = wallet.commonCurrencies?.find(currency => currency !== from);
+    setFxTo(preferred ?? (wallet.primaryCurrency !== from ? wallet.primaryCurrency : null));
+    setFxAmount("");
+    setCurrencyAction(null);
+    setError("");
+  }
+
+  function closeExchange() {
+    if (fxBusy) return;
+    setFxFrom(null);
+    setError("");
+  }
+
+  function submitExchange() {
+    if (!fxFrom || !fxTo || !validFxAmount || fxBusy || fxSubmitLock.current) return;
+    fxSubmitLock.current = true;
+    setFxBusy(true);
+    try {
+      const result = convertWalletCurrency({ ownerId, from: fxFrom, to: fxTo, amount: fxValue, requestId: fxRequestId.current });
+      if (!result.ok) { setError(result.error || "兑换失败"); return; }
+      setWallet(result.state);
+      setFxFrom(null);
+      setFxAmount("");
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "兑换失败");
+    } finally {
+      fxSubmitLock.current = false;
+      setFxBusy(false);
+    }
+  }
   function saveBase() {
     if (!editCurrency) return;
     const result = setWalletCurrencyBalance(editCurrency, Number(editAmount), ownerId);
@@ -395,7 +432,46 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
         </div>
       </div>
     )}
-    {fxFrom && <div onClick={()=>!fxBusy&&setFxFrom(null)} style={{position:"absolute",inset:0,zIndex:53,background:"#0008",display:"flex",alignItems:"flex-end"}}><div onClick={e=>e.stopPropagation()} data-keyboard-bar data-keyboard-sheet role="dialog" aria-label="兑换成外币" className="wallet-exchange-sheet" style={{boxSizing:"border-box",maxHeight:"calc(100% - 76px)",overflowY:"auto",fontFamily:"inherit",fontSize:scaled(13),background:"var(--wallet-surface,#fff)",padding:23,borderRadius:"25px 25px 0 0",width:"100%"}}><h2 style={{fontSize:scaled(16),fontWeight:600}}>兑换成外币</h2><p style={{color:"var(--wallet-secondary,#888)"}}>可用 {formatCurrencyAmount(availableToExchange(fxFrom),fxFrom)}</p><label style={field}>兑换金额（{fxFrom}）<input className={inputClass} type="number" min="0" value={fxAmount} onChange={e=>setFxAmount(e.target.value)}/></label><button type="button" style={{...button,padding:"6px 12px",marginBottom:12}} onClick={()=>setFxAmount(String(availableToExchange(fxFrom)))}>全部余额</button><label style={field}>目标币种<select className={inputClass} value={fxTo||""} onChange={e=>setFxTo(e.target.value as WalletCurrency)}>{!fxTo&&<option value="">请选择币种</option>}{[wallet.primaryCurrency,...(wallet.commonCurrencies||[])].filter((c,i,a)=>c!==fxFrom&&a.indexOf(c)===i).map(c=><option value={c} key={c}>{names[c]} · {c}</option>)}</select></label><p style={{color:"var(--wallet-secondary,#888)"}}>预计获得：{fxTo&&Number(fxAmount)>0?formatCurrencyAmount(exchangeWalletAmount(Number(fxAmount),fxFrom,fxTo),fxTo):"—"}<br/>按钱包固定参考汇率，非银行实时汇率。实际入账后只记一条橙色兑换流水。</p>{error&&<p role="alert" style={{color:"var(--wallet-expense,#b33)"}}>{error}</p>}<div className="chat-wallet-exchange-actions" style={{display:"flex",gap:9}}><button type="button" style={{...button,flex:1,background:"var(--wallet-soft,#ddd)",color:"var(--wallet-text,#222)"}} onClick={()=>setFxFrom(null)}>取消</button><button type="button" style={{...button,flex:1}} disabled={fxBusy||!fxTo||!Number.isFinite(Number(fxAmount))||Number(fxAmount)<=0} onClick={submitExchange}>确认兑换</button></div></div></div>}
+    {fxFrom && (
+      <div className={`${styles.currencyScrim} ${styles.exchangeScrim}`} onClick={closeExchange}>
+        <form
+          className={`wallet-exchange-sheet ${styles.currencySheet} ${styles.exchangeSheet}`}
+          onClick={event => event.stopPropagation()}
+          onSubmit={event => { event.preventDefault(); submitExchange(); }}
+          data-keyboard-bar data-keyboard-sheet role="dialog" aria-modal="true" aria-label="兑换成外币"
+        >
+          <h2>兑换成外币</h2>
+          <p className={styles.exchangeBalance}>可用 {formatCurrencyAmount(availableToExchange(fxFrom), fxFrom)}</p>
+          <label className={styles.entryField}>兑换金额（{fxFrom}）
+            <input className={inputClass} type="number" inputMode="decimal" min="0" step="any"
+              value={fxAmount} onChange={event => setFxAmount(event.target.value)} />
+          </label>
+          <button type="button" className={styles.exchangeAll} style={{ ...button, padding: "6px 12px" }}
+            onClick={() => setFxAmount(String(availableToExchange(fxFrom)))}>
+            全部余额
+          </button>
+          <label className={styles.entryField}>目标币种
+            <select className={inputClass} value={fxTo ?? ""} onChange={event => setFxTo(event.target.value as WalletCurrency)}>
+              <option value="" disabled>请选择币种</option>
+              {fxTargets.map(currency => (
+                <option value={currency} key={currency}>{names[currency] ? `${names[currency]} · ` : ""}{currency}</option>
+              ))}
+            </select>
+          </label>
+          <p className={styles.exchangeEstimate}>
+            预计获得 <strong>{fxTo && fxEstimate !== null ? formatCurrencyAmount(fxEstimate, fxTo) : "—"}</strong>
+          </p>
+          <p className={styles.exchangeHint}>按钱包的固定参考汇率估算。兑换完成后会记一笔流水。</p>
+          {error && <p role="alert" className={styles.entryError}>{error}</p>}
+          <div className={`chat-wallet-exchange-actions ${styles.sheetActions} ${styles.exchangeActions}`}>
+            <button type="button" className={styles.secondaryAction} disabled={fxBusy} onClick={closeExchange}>取消</button>
+            <button type="submit" style={button} disabled={fxBusy || !fxTargets.includes(fxTo ?? "") || !validFxAmount}>
+              确认兑换
+            </button>
+          </div>
+        </form>
+      </div>
+    )}
     {editCurrency && <div onClick={() => setEditCurrency(null)} style={{ position: "absolute", inset: 0, zIndex: 51, background: "#0008", display: "flex", alignItems: "flex-end" }}><div onClick={e => e.stopPropagation()} data-keyboard-bar data-keyboard-sheet role="dialog" aria-label="设置基础余额" style={{ background: "var(--wallet-surface, #fff)", padding: 23, borderRadius: "25px 25px 0 0", width: "100%" }}><h2>{names[editCurrency]} · 基础余额</h2><p style={{ color: "var(--wallet-secondary, #888)", fontSize: 12 }}>调整储蓄卡基础余额，会在流水里保留一条调整记录。</p><input className={inputClass} type="number" min="0" value={editAmount} onChange={e => setEditAmount(e.target.value)}/>{error && <p style={{ color: "var(--wallet-expense, #b33)" }}>{error}</p>}<button type="button" onClick={saveBase} style={{ ...button, width: "100%", marginTop: 15 }}>保存</button></div></div>}
     {selected && (
       <WalletTransactionReceipt
