@@ -91,12 +91,14 @@ export function captureRecentPreview(shell:HTMLElement):RecentPreview|undefined{
   }else if(isImage&&st.display==="inline"){
    clone.style.setProperty("display","inline-block","important");
   }
+  // Preserve generated content order, including the iOS chat list bottom spacer.
+  let after:HTMLSpanElement|undefined;
   if(!control)for(const pseudo of ["::before","::after"]){
    const ps=getComputedStyle(source,pseudo);
    if(!ps.content||["none","normal"].includes(ps.content)||!(clone instanceof HTMLElement))continue;
    const span=document.createElement("span");span.style.cssText=snapshotStyle(ps);
    if(/^["']/.test(ps.content))span.textContent=ps.content.slice(1,-1);
-   if(pseudo==="::before")clone.prepend(span);else clone.append(span);
+   if(pseudo==="::before")clone.append(span);else after=span;
   }
   const scrollsVertically=source instanceof HTMLElement&&["auto","scroll"].includes(st.overflowY)&&source.scrollHeight>source.clientHeight+20;
   for(const child of Array.from(source.childNodes)){
@@ -107,6 +109,7 @@ export function captureRecentPreview(shell:HTMLElement):RecentPreview|undefined{
    }
    const c=copy(child);if(c)clone.append(c);
   }
+  if(after)clone.append(after);
   if(source instanceof HTMLElement&&(source.scrollTop||source.scrollLeft))scrolls.push({node:clone,top:source.scrollTop,left:source.scrollLeft});
   return clone;
  }

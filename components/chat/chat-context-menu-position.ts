@@ -47,13 +47,15 @@ export function placeChatContextMenu(el: HTMLDivElement | null, anchor: ContextM
         el.style.top = String((top - (origin?.top ?? 0)) / sy) + "px";
         el.style.right = "auto";
         el.style.bottom = "auto";
+        el.toggleAttribute("data-below", below);
         const triangle = el.querySelector<HTMLElement>("[data-menu-triangle]");
         if (triangle) {
             triangle.style.left = String(Math.max(14, Math.min((anchor.x - left) / sx, el.offsetWidth - 14))) + "px";
             triangle.style.right = "auto";
             triangle.style.transform = "translateX(-50%)";
-            triangle.style.top = below ? "-6px" : "auto";
-            triangle.style.bottom = below ? "auto" : "-6px";
+            const tip = el.closest(".chat-app") ? "-8px" : "-6px";
+            triangle.style.top = below ? tip : "auto";
+            triangle.style.bottom = below ? "auto" : tip;
             triangle.style.borderTop = below ? "none" : "6px solid var(--ctx-menu-bg, #2c2c2c)";
             triangle.style.borderBottom = below ? "6px solid var(--ctx-menu-bg, #2c2c2c)" : "none";
         }

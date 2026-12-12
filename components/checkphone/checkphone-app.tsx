@@ -1330,7 +1330,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
             aria-label="查手机记录"
             onClick={() => setHistoryOpen(false)}
           >
-            <div className="cp-history-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="cp-history-modal" style={{ maxHeight: "calc(100% * 2 / 3)" }} onClick={(event) => event.stopPropagation()}>
               <div className="cp-history-head">
                 <div>
                   <div className="cp-history-title-bar">

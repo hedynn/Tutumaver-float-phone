@@ -6,7 +6,10 @@
   background: transparent;
   --kkt-avatar-radius: 26%;
   --kkt-list-background: #f7f7f7;
-  --ctx-menu-bg: #2c2c2c;
+  --ctx-menu-bg: #f8f8f8;
+  --ctx-menu-text: #111;
+  --ctx-menu-line: #0003;
+  --ctx-menu-pressed: #00000012;
   --page-header-content-height: 54px;
   --chat-tabbar-content-height: var(--phone-tab-bar-content-height);
   --chat-tabbar-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -1067,6 +1070,59 @@
 }
 .chat-floating-ctx-menu .ctx-menu-triangle {
   right: auto !important;
+}
+/* Message actions follow the chat theme, independently of the phone theme. */
+.chat-app[data-chat-theme="dark"] {
+  --ctx-menu-bg: #303032;
+  --ctx-menu-text: #fff;
+  --ctx-menu-line: #ffffff38;
+  --ctx-menu-pressed: #ffffff20;
+}
+.chat-app .chat-floating-ctx-menu {
+  width: max-content;
+  padding: 0;
+  gap: 0;
+  border-radius: 11px;
+  box-shadow: 0 5px 26px rgba(0,0,0,.18);
+}
+.chat-app .chat-floating-ctx-menu:not(.flex-col) { flex-wrap: wrap; }
+.chat-app .chat-floating-ctx-menu > .flex {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.chat-app .chat-floating-ctx-menu > .flex + .flex {
+  border-top: .5px solid var(--ctx-menu-line);
+}
+.chat-app .chat-floating-ctx-menu .ctx-menu-btn {
+  flex: 1 0 auto;
+  min-height: 42px;
+  padding: 0 14px;
+  color: var(--ctx-menu-text);
+  font: inherit;
+  font-size: calc(16px * var(--app-text-scale, 1));
+  line-height: 1.25;
+  white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.chat-app .chat-floating-ctx-menu .ctx-menu-btn:not(:last-of-type) {
+  border-right: .5px solid var(--ctx-menu-line);
+}
+.chat-app .chat-floating-ctx-menu .ctx-menu-btn-danger { color: #ff3b30; }
+.chat-app .chat-floating-ctx-menu .ctx-menu-btn:active {
+  background: var(--ctx-menu-pressed);
+  border-radius: 9px;
+}
+.chat-app .chat-floating-ctx-menu .ctx-menu-triangle {
+  border: 0 !important;
+  width: 26px;
+  height: 8px;
+  background: var(--ctx-menu-bg);
+  clip-path: path("M0 0 H26 C19 0 16 8 13 8 S7 0 0 0 Z");
+  pointer-events: none;
+}
+.chat-app .chat-floating-ctx-menu[data-below] .ctx-menu-triangle {
+  scale: 1 -1;
 }
 .reading-chat-context-menu {
   z-index: 120;
