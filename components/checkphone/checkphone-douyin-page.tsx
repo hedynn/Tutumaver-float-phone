@@ -87,6 +87,10 @@ function getDouyinVideoText(video: CheckPhoneDouyinVideo): string {
   return video.videoDescription?.trim() || "";
 }
 
+function normalizeDouyinName(name: string | undefined): string {
+  return (name ?? "").trim().normalize("NFKC").replace(/^(?:抖音号:\s*|@+)/, "").trim().toLowerCase();
+}
+
 function formatProfileHandle(handle: string): string {
   return handle.startsWith("抖音号") ? handle : `抖音号：${handle}`;
 }
@@ -298,14 +302,11 @@ export function CheckPhoneDouyinPage({
   const payload = snapshot?.payload ?? null;
   const douyinNickname = payload?.profile.name.trim() ?? "";
   const characterName = character.name.trim();
-  const resolveDouyinDisplayName = (name: string | undefined) => {
-    const trimmed = name?.trim() ?? "";
-    if (!trimmed) return "";
-    const unprefixedName = trimmed.replace(/^@+/, "");
-    return douyinNickname && characterName && unprefixedName === characterName
-      ? douyinNickname
-      : trimmed;
-  };
+  const ownerNames = [douyinNickname, characterName, payload?.profile.handle]
+    .map(normalizeDouyinName).filter(Boolean);
+  const isOwnerName = (name: string | undefined) => ownerNames.includes(normalizeDouyinName(name));
+  const resolveDouyinDisplayName = (name: string | undefined) =>
+    douyinNickname && isOwnerName(name) ? douyinNickname : name?.trim() || "";
   const currentVideos = useMemo(
     () => getTabVideos(payload, selectedTab),
     [payload, selectedTab],
@@ -508,8 +509,10 @@ export function CheckPhoneDouyinPage({
     layerStyle: CSSProperties,
     isPreview = false,
   ) {
-    const videoAuthor =
-      resolveDouyinDisplayName(video.authorName) || payload?.profile.name || "";
+    const ownVideo = isOwnWorkDetail || isOwnerName(video.authorName);
+    const videoAuthor = ownVideo
+      ? douyinNickname || characterName
+      : resolveDouyinDisplayName(video.authorName) || "抖音用户";
     const showCaptionControls = !isPreview;
     return (
       <div className="cp-douyin-detail-layer" style={layerStyle}>
@@ -583,9 +586,9 @@ export function CheckPhoneDouyinPage({
                 border: "2px solid #fff",
               }}
             >
-              {videoAuthor.slice(0, 1)}
+              <CheckPhoneAvatarImage label={videoAuthor} personId={ownVideo ? character.id : undefined} />
             </div>
-            {!isOwnWorkDetail ? (
+            {!ownVideo ? (
               <div
                 style={{
                   position: "absolute",
@@ -1339,7 +1342,10 @@ export function CheckPhoneDouyinPage({
                           className={`cp-douyin-sheet-comment${isReply ? " cp-douyin-sheet-comment--reply" : ""}`}
                         >
                           <div className={`cp-douyin-sheet-avatar cp-douyin-sheet-avatar--${(index % 4) + 1}`}>
-                            <CheckPhoneAvatarImage label={commentAuthor} />
+                            <CheckPhoneAvatarImage
+                              label={commentAuthor}
+                              personId={isOwnerName(comment.authorName) ? character.id : undefined}
+                            />
                           </div>
                           <div className="cp-douyin-sheet-comment-main">
                             <strong>
