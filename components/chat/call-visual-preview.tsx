@@ -29,7 +29,7 @@ function PreviewSurface({kind,group,session}:{kind:CallVisualKind;group:CallVisu
   const style = callVisualStyle(kind, group);
   if(kind==="voice") return <div className="absolute inset-0 overflow-hidden voicecall-dark voicecall-cards" data-call-visual={group.enabled?"voice":undefined} style={group.enabled?style:background?{background:`url(${JSON.stringify(background)}) center/cover no-repeat`}:{}}>
     {group.enabled&&background&&<div className="chat-call-visual-background" aria-hidden="true" style={{backgroundImage:`url(${background})`}}/>}
-    <VoiceCallLayout name={name} avatar={avatar} userName={myName} userAvatar={myAvatar} lines={voiceLines} roundStart={null} playingId={null} state="IDLE" duration="00:32" queued={0} error={null} onClearError={noop} onMinimize={noop} onSummon={noop} onInput={noop} onHangup={noop} incoming={false} onAccept={noop} onDecline={noop} onPlay={noop} onFavorite={noop} onRetry={noop} onDelete={noop} onOutput={noop} outputName="播放设备" input={null} settings={null}/>
+    <VoiceCallLayout name={name} avatar={avatar} userName={myName} userAvatar={myAvatar} lines={voiceLines} playingId={null} state="IDLE" duration="00:32" queued={0} error={null} onClearError={noop} onMinimize={noop} onSummon={noop} onInput={noop} onHangup={noop} incoming={false} onAccept={noop} onDecline={noop} onPlay={noop} onFavorite={noop} onRetry={noop} onDelete={noop} onOutput={noop} outputName="播放设备" input={null} settings={null}/>
   </div>;
   const lines:Call039Line[]=[
     {id:"preview-other",role:"assistant",kind:"speech",speakerName:name,text:"这是一段通话内容。"},

@@ -8149,7 +8149,6 @@
 .voicecall-cards .call-speech-original { color:#f4f1f6; font-size:calc(13px * var(--app-text-scale,1)); line-height:1.5; overflow-wrap:anywhere; white-space:pre-wrap; }
 .voicecall-cards .call-speech-translation { color:#cdc5d3; font-size:calc(12px * var(--app-text-scale,1)); line-height:1.5; border:0; margin-top:4px; padding-top:0; overflow-wrap:anywhere; white-space:pre-wrap; }
 .voicecall-cards .call-speech-audio { position:static; display:grid; place-items:center; width:22px; height:24px; flex:none; background:transparent; padding:0; }
-.chat-call-user-line { margin:0; color:#f4f1f6; font-size:calc(13px * var(--app-text-scale,1)); line-height:1.5; text-align:center; white-space:pre-wrap; overflow-wrap:anywhere; }
 .chat-call-line-menu { position:absolute; right:0; top:5px; opacity:.5; }
 .chat-call-empty { text-align:center; opacity:.28; font-size:calc(11px * var(--app-text-scale,1)); }
 .chat-call-card-footer { position:relative; display:flex; justify-content:center; align-items:center; width:100%; min-height:22px; flex:none; }
@@ -8173,14 +8172,10 @@
 .chat-call-dialog p { font-size:calc(12px * var(--app-text-scale,1)); line-height:1.5; opacity:.7; overflow-wrap:anywhere; }
 .voicecall-cards .chat-call-dialog .call-volume { position:static; width:100%; display:flex; gap:10px; margin:12px 0; }
 .voicecall-cards .chat-call-dialog .call-volume-slider { width:100%; min-width:0; }
-.chat-call-actions > button { display:block; width:100%; padding:12px; margin-top:6px; border-radius:10px; background:#ffffff0c; }
-.chat-call-actions > button:disabled { opacity:.35; }
-.chat-call-input-tabs { display:flex; gap:8px; margin-bottom:12px; }
-.chat-call-input-tabs button { padding:6px 14px; background:#fff1; border-radius:14px; font-size:calc(12px * var(--app-text-scale,1)); }
-.chat-call-input-tabs button.active { background:#f0e8f1; color:#24212a; }
-.chat-call-input-tabs button:disabled { opacity:.3; }
+.voice-line-menu-layer { position:absolute; inset:0; z-index:11; touch-action:none; }
+.voice-line-menu-layer .ctx-menu-btn:disabled { opacity:.35; }
 .chat-call-input-dialog textarea { width:100%; max-width:100%; min-width:0; resize:vertical; padding:10px; border-radius:10px; background:#ffffff0c; color:#fff; box-sizing:border-box; font-size:calc(16px * var(--app-text-scale,1)); }
-.chat-call-input-dialog form > button,.chat-call-record { width:100%; display:flex; justify-content:center; align-items:center; gap:7px; padding:12px; margin-top:10px; border-radius:12px; background:#f0e8f1; color:#24212a; }
+.chat-call-input-dialog form > button { width:100%; display:flex; justify-content:center; align-items:center; gap:7px; padding:12px; margin-top:10px; border-radius:12px; background:#f0e8f1; color:#24212a; }
 .chat-call-input-dialog button:disabled { opacity:.4; }
 .chat-call-error { flex:none; max-height:48px; overflow:auto; font-size:calc(11px * var(--app-text-scale,1)); color:#efb2a4; padding:4px 10px; overflow-wrap:anywhere; }
 @container (max-height:650px) { .chat-call-person-card { padding-top:10px; gap:7px; } .chat-call-card-avatar { width:44px; height:44px; } .chat-call-decorations span { padding:5px 8px; } }
@@ -8765,7 +8760,7 @@
 .chat-call-visual-background{position:absolute;inset:0;background-size:cover;background-position:center;pointer-events:none;filter:blur(var(--cv-bg-blur));opacity:var(--cv-bg-opacity);transform:scale(var(--cv-bg-scale));}
 [data-call-visual="voice"] .chat-single-voice-layout{position:relative;background:transparent;}
 [data-call-visual="voice"] .chat-call-person-card{background:var(--cv-surface-bg);color:var(--cv-surface-text);border-radius:var(--cv-surface-radius);box-shadow:var(--cv-surface-shadow);}
-[data-call-visual="voice"] .chat-call-person-card :is(.call-speech-original,.call-speech-translation,.chat-call-user-line,.chat-call-card-footer,.call-speech-audio,.chat-call-line-menu){color:var(--cv-surface-text);}
+[data-call-visual="voice"] .chat-call-person-card :is(.call-speech-original,.call-speech-translation,.chat-call-card-footer,.call-speech-audio,.chat-call-line-menu){color:var(--cv-surface-text);}
 [data-call-visual="voice"] .chat-call-person-card .call-speech-translation{opacity:.78;}
 [data-call-visual="voice"] .chat-call-new-controls>button,
 [data-call-visual="voice"] .chat-call-new-top>button.chat-call-count { background:var(--cv-button-bg); color:var(--cv-button-text); }

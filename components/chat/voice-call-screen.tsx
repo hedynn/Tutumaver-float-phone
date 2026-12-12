@@ -10,8 +10,7 @@ import { useChatCallIdentity, useChatUserAvatar } from "./use-chat-user-avatar";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { ChatSession, ChatMessage, loadChatMessages, pushChatMessage, deleteChatMessagesByIds, getLatestCharacterStateValues } from "@/lib/chat-storage";
 import { getStatusRegionConfig, isCustomStatusRegionActive } from "@/lib/chat-status-region";
-import { X, Send } from "lucide-react";
-import { VoiceCallLayout } from "./voice-call-layout";
+import { VoiceInputDialog, VoiceCallLayout } from "./voice-call-layout";
 import { parseAIResponse } from "@/lib/rich-message-parser";
 import { generateChatCompletion, flattenCompletionResult } from "@/lib/chat-engine";
 import { resolveUserIdentity } from "@/lib/settings-storage";
@@ -72,7 +71,6 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
     const [subtitles, setSubtitles] = useState<SubtitleEntry[]>([]);
     const [inputOpen, setInputOpen] = useState(false);
     const inputOpenRef = useRef(false);
-    const [roundStart, setRoundStart] = useState<string | null>(null);
     const [outputName, setOutputName] = useState("播放设备");
     const generationRef = useRef<AbortController | null>(null);
     const audioTokenRef = useRef(0);
@@ -327,7 +325,7 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
                 removedIds.forEach(id => subtitleAudioCacheRef.current.delete(id));
             }
             setSubtitles(prev => [...prev.filter(s => !discarded.has(s.id)), ...newLines]);
-            setRoundStart(newLines[0]?.id || null); setQueuedTurns(0);
+            setQueuedTurns(0);
             if (leaving) { setCallState("ENDED"); audioTokenRef.current++; audioAbortRef.current?.(); setPlayingSubtitleId(null); const endMessage = pushChatMessage({sessionId:session.id,role:"assistant",content:`[${callIdentity.name}挂断了语音通话]`,mediaData:{callDuration:formatTime(callDuration)}}); messagesRef.current.push(endMessage); setTimeout(onEnd,500); }
         } catch (error) {
             if (!request.signal.aborted && (stateRef.current as string) !== "ENDED") setReplyError(error instanceof Error ? error.message : "回复失败，请重试");
@@ -455,6 +453,6 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
         <>
         {favoriteLine && <VoiceFavoriteDialog key={favoriteLine.id} draft={{kind:"call",sourceKey:`${session.id}:voice:${favoriteLine.id}`,text:originalCallSpeech(favoriteLine.text),characterId:session.contactId,role:favoriteLine.role,getAudio:async()=>subtitleAudioCacheRef.current.get(favoriteLine.id)}} onClose={()=>setFavoriteLine(null)}/> }
         {callState !== "ENDED" && <SpeechFailureNotice failure={speechFailure} onClose={clearSpeechFailure} busy={callState !== "IDLE"}/>}
-        <VoiceCallLayout name={callIdentity.name} avatar={callIdentity.avatar} userName={userNameRef.current} userAvatar={effectiveUserAvatar} lines={subtitles} roundStart={roundStart} playingId={playingSubtitleId} state={callState} duration={formatTime(callDuration)} queued={queuedTurns} error={replyError} onClearError={() => setReplyError(null)} onMinimize={onMinimize} onSummon={handleRegenerate} onInput={() => setInputVisible(true)} onHangup={handleHangup} incoming={initiator === "character"} onAccept={() => setCallState("IDLE")} onDecline={decline} onPlay={playSubtitle} onFavorite={id=>setFavoriteLine(subtitles.find(line=>line.id===id)||null)} onRetry={id => void runConversationTurn(id)} onDelete={deleteSubtitle} outputName={outputName} onOutput={() => { void selectCallAudioOutput().then(() => setOutputName("已选设备")).catch(error => setReplyError(error instanceof Error ? error.message : "请在系统中选择播放设备")); }} settings={<><CallVolumeControl/><p>逐句点击喇叭重听 长按台词可重试以下或删除</p><p>输入后点击召唤才生成回复</p></>} input={inputOpen && <div className="chat-call-dialog-backdrop chat-call-input-backdrop" onClick={closeInput}><div className="chat-call-dialog chat-call-input-dialog" style={keyboardOffsetStyle} role="dialog" aria-modal="true" aria-label="通话输入" onClick={e=>e.stopPropagation()}><header><strong>输入消息</strong><button onClick={closeInput} aria-label="关闭输入"><X/></button></header><form onSubmit={e=>{e.preventDefault();handleTextSubmit();}}><textarea autoFocus rows={3} value={typedText} onChange={e=>setTypedText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();handleTextSubmit();}}} placeholder="说点什么…"/><button type="submit" disabled={!typedText.trim() || callState !== "IDLE"}><Send size={16}/>发送</button></form></div></div>}/></>
+        <VoiceCallLayout name={callIdentity.name} avatar={callIdentity.avatar} userName={userNameRef.current} userAvatar={effectiveUserAvatar} lines={subtitles} playingId={playingSubtitleId} state={callState} duration={formatTime(callDuration)} queued={queuedTurns} error={replyError} onClearError={() => setReplyError(null)} onMinimize={onMinimize} onSummon={handleRegenerate} onInput={() => setInputVisible(true)} onHangup={handleHangup} incoming={initiator === "character"} onAccept={() => setCallState("IDLE")} onDecline={decline} onPlay={playSubtitle} onFavorite={id=>setFavoriteLine(subtitles.find(line=>line.id===id)||null)} onRetry={id => void runConversationTurn(id)} onDelete={deleteSubtitle} outputName={outputName} onOutput={() => { void selectCallAudioOutput().then(() => setOutputName("已选设备")).catch(error => setReplyError(error instanceof Error ? error.message : "请在系统中选择播放设备")); }} settings={<><CallVolumeControl/><p>逐句点击喇叭重听 长按台词可重试以下或删除</p><p>输入后点击召唤才生成回复</p></>} input={inputOpen && <VoiceInputDialog style={keyboardOffsetStyle} value={typedText} onChange={setTypedText} busy={callState !== "IDLE"} onSend={handleTextSubmit} onClose={closeInput}/>}/></>
     </div>;
 }
