@@ -191,7 +191,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
         setImportStatus("正在准备导入…");
         let importStage = "准备导入";
         const ext = file.name.split(".").pop()?.toLowerCase();
-        const detectedFormat = ext === "pdf" ? "pdf" : ext === "epub" ? "epub" : "txt";
+        const detectedFormat = ext === "pdf" || ext === "epub" || ext === "docx" || ext === "doc" ? ext : "txt";
         persistImportDiagnostic({
             status: "running",
             stage: importStage,
@@ -221,6 +221,15 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 const { text } = decodeTxtArrayBuffer(await file.arrayBuffer(), readingConfig.txtEncoding);
                 parsed = parseTxtContent(text, file.name, readingConfig.paragraphMode);
                 format = "txt";
+            } else if (ext === "docx" || ext === "doc") {
+                importStage = "解析 Word 正文";
+                setImportStatus("正在解析 Word 正文…");
+                const text = ext === "docx"
+                    ? await (await import("@/lib/document-file-reader")).docxText(file)
+                    : (await import("@/lib/legacy-word-document")).readLegacyWordDocument(await file.arrayBuffer());
+                if (!text.trim()) throw new Error("Word 文档没有可读取的正文文字");
+                parsed = parseTxtContent(text, file.name, "line");
+                format = ext;
             } else if (ext === "epub") {
                 importStage = "读取 EPUB 文件";
                 setImportStatus("正在读取 EPUB 文件…");
@@ -264,7 +273,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 };
                 format = "pdf";
             } else {
-                alert("不支持的格式，请上传 TXT、EPUB 或 PDF 文件");
+                alert("不支持的格式，请上传 TXT、EPUB、PDF 或 Word（DOCX、DOC）文件");
                 persistImportDiagnostic(null);
                 return;
             }
@@ -388,7 +397,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                         <Plus size={25} />
                     </button>
                 </div>
-                <input ref={fileRef} type="file" accept=".txt,.epub,.pdf" onChange={handleFileUpload} hidden disabled={importing} />
+                <input ref={fileRef} type="file" accept=".txt,.epub,.pdf,.docx,.doc" onChange={handleFileUpload} hidden disabled={importing} />
             </header>
 
             <div className="reading-shelf-body">
@@ -438,7 +447,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                             <>
                                 <BookOpen size={88} strokeWidth={1.35} color="var(--library-text)" aria-hidden="true" />
                                 <h2>书库中还没有图书</h2>
-                                <p>支持 EPUB、PDF 和 TXT 格式</p>
+                                <p>支持 EPUB、PDF、TXT 和 Word（DOCX、DOC）</p>
                             </>
                         ) : (
                             <>

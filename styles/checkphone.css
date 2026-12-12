@@ -484,13 +484,12 @@
 }
 .cp-roster-card::before {
   top: 39%;
-  left: -13px;
-  width: 20px;
+  left: -14px;
+  width: 10px;
 }
 .cp-roster-card:nth-child(4n + 3)::before,
 .cp-roster-card:nth-child(4n)::before {
   top: 65%;
-  width: 26px;
 }
 /* Only use the vacant second column of an incomplete row. */
 .cp-roster-grid:has(> .cp-roster-card:last-child:nth-child(odd))::after {
@@ -502,26 +501,11 @@
     var(--signal) right 92% / 23% 1px no-repeat;
   opacity: .45;
 }
-.cp-roster-card::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  inset: auto 10% 4px;
-  height: 6px;
-  background:
-    var(--signal) left top / 58% 1px no-repeat,
-    var(--pixels) 28% bottom / 24% 3px no-repeat,
-    var(--signal) right center / 31% 1px no-repeat;
-  opacity: .42;
-}
 @media (prefers-reduced-motion: no-preference) {
   .cp-roster-grid::before,
   .cp-roster-grid::after,
-  .cp-roster-card::before,
-  .cp-roster-card::after { animation: cpSignalDrift 4.6s steps(1) infinite; }
-  .cp-roster-card:nth-child(odd)::before,
-  .cp-roster-card:nth-child(even)::after { animation-delay: -1.7s; }
-  .cp-roster-card:nth-child(3n)::after { animation-delay: -3.1s; }
+  .cp-roster-card::before { animation: cpSignalDrift 4.6s steps(1) infinite; }
+  .cp-roster-card:nth-child(odd)::before { animation-delay: -1.7s; }
 }
 
 .cp-roster-card:focus,

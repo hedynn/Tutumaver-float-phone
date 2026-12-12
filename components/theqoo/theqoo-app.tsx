@@ -13,7 +13,7 @@ import {syncBilingualEdit} from "@/lib/bilingual-edit";
 import { useGenerationFeedback } from "@/components/generation-feedback";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bookmark, Check, ChevronRight, ImagePlus, Languages, Menu, Pencil, RefreshCw, Search, Send, Star, Trash2, X } from "lucide-react";
+import { Bookmark, Check, ChevronRight, ImagePlus, Languages, Menu, Pencil, RefreshCw, Search, Send, Star, Trash2, X } from "lucide-react";
 import { ensureSettingsStorageHydrated } from "@/lib/settings-storage";
 import { hydrateKvDb } from "@/lib/kv-db";
 import { migrateLegacyTheqooTranslator } from "@/lib/theqoo-translation-migration";
@@ -467,9 +467,11 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
     {languageOpen && <div className={styles.overlay} onClick={() => setLanguageOpen(false)}><section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="theqoo-language-title" onClick={e => e.stopPropagation()}><div className={styles.dialogTitle}><span id="theqoo-language-title">{t("인터페이스 언어", "界面语言")}</span><button type="button" onClick={() => setLanguageOpen(false)} aria-label="关闭"><X size={19}/></button></div><div className={styles.languageChoices}>{([{value:"zh",label:"中文 UI"},{value:"ko",label:"韩语 UI"},{value:"ja",label:"日语 UI"}] as const).map(language => <button type="button" key={language.value} aria-pressed={language.value===state.uiLanguage} onClick={() => {setState(previous => ({...previous,uiLanguage:language.value}));setLanguageOpen(false);}}><span>{language.label}</span>{state.uiLanguage===language.value && <Check size={17}/>}</button>)}</div></section></div>}
     <header className={styles.top}>
       <div className={styles.bar}>
-        <button className={styles.back} onClick={goBack} aria-label="返回"><ArrowLeft size={24} /></button>
-        {page === "home" && <img className={styles.logoMark} src="/images/theqoo-logo.png" alt="theqoo" />}
-        <span className={styles.brand}>{title}</span><span className={styles.spacer} />
+        <button type="button" className={styles.titleButton} onClick={goBack} aria-label={title + (page === "home" ? "，返回桌面" : "，返回上一级")}>
+          {page === "home" && <img className={styles.logoMark} src="/images/theqoo-logo.png" alt="" />}
+          <span className={styles.brand}>{title}</span>
+        </button>
+        <span className={styles.spacer} />
         {page === "home" && <>
           <button className={styles.icon} disabled={busy} onClick={() => void refreshPosts()} aria-label="随机刷新并处理评论"><RefreshCw size={21} className={generationKind === "refresh" ? styles.refreshSpin : undefined} /></button>
           <button className={styles.icon} onClick={() => openEditor()} aria-label="发帖"><Pencil size={21} /></button>
