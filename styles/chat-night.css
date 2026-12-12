@@ -74,14 +74,14 @@
   color:#ece7f0!important;
   opacity:1;
 }
-/* Match temporary video upload button to Chat light/dark appearance. */
-.chat-app[data-chat-theme="light"] .call039-temp-upload {
+/* Use Chat colors only when video call styling is disabled. */
+.chat-app[data-chat-theme="light"] :is(.videocall-redesign,.gcall-video-root):not([data-call-visual="video"]) .call039-temp-upload {
   background:rgba(251,250,254,.83)!important;
   border-color:rgba(77,65,89,.42)!important;
   color:#34303b!important;
   box-shadow:0 2px 9px #00000024;
 }
-.chat-app[data-chat-theme="dark"] .call039-temp-upload {
+.chat-app[data-chat-theme="dark"] :is(.videocall-redesign,.gcall-video-root):not([data-call-visual="video"]) .call039-temp-upload {
   background:rgba(50,46,61,.75)!important;
   border-color:rgba(255,255,255,.58)!important;
   color:#fff!important;

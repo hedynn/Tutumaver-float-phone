@@ -8767,7 +8767,15 @@
 [data-call-visual="voice"] .chat-call-person-card{background:var(--cv-surface-bg);color:var(--cv-surface-text);border-radius:var(--cv-surface-radius);box-shadow:var(--cv-surface-shadow);}
 [data-call-visual="voice"] .chat-call-person-card :is(.call-speech-original,.call-speech-translation,.chat-call-user-line,.chat-call-card-footer,.call-speech-audio,.chat-call-line-menu){color:var(--cv-surface-text);}
 [data-call-visual="voice"] .chat-call-person-card .call-speech-translation{opacity:.78;}
-[data-call-visual="voice"] .chat-call-new-controls>button,[data-call-visual="voice"] .chat-call-new-top>button{background:var(--cv-button-bg);color:var(--cv-button-text);}
+[data-call-visual="voice"] .chat-call-new-controls>button,
+[data-call-visual="voice"] .chat-call-new-top>button.chat-call-count { background:var(--cv-button-bg); color:var(--cv-button-text); }
+[data-call-visual="voice"] .chat-call-new-top>button:not(.chat-call-count) { color:var(--cv-button-text); }
+.chat-call-new-top>button:not(.chat-call-count),
+.chat-call-dialog>header>button:has(>svg:only-child) {
+  background:transparent;
+  border-color:transparent;
+  box-shadow:none;
+}
 [data-call-visual="video"] :is(.gcall-video-tile,.gcall-video-tile-self)>img{filter:blur(var(--cv-bg-blur));opacity:var(--cv-bg-opacity);}
 [data-call-visual="video"] :is(.gcall-video-tile,.gcall-video-tile-self) .chat-call-visual-background{filter:blur(var(--cv-bg-blur));}
 

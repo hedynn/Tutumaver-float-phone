@@ -1188,6 +1188,12 @@
   min-height: var(--page-header-content-height, 42px);
 }
 
+/* Ordinary top-bar icons have no plate. Keep this default below app-specific controls. */
+:where(.phone-shell) :where(header, .page-header-content, .modal-header, .city-top, [class*="topbar"], [class*="appbar"]) button:where(:has(> svg:only-child)) {
+  background-color: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .page-back-btn {
   border: 0;
   background: transparent;

@@ -137,7 +137,7 @@
       }
 [data-call-visual="video"].gcall-video-root .chat-call-dialog-backdrop { background:var(--tvc-dialog-backdrop) !important; }
 [data-call-visual="video"].gcall-video-root .chat-call-dialog { background:var(--tvc-dialog-bg) !important;color:var(--tvc-dialog-text) !important;border:1px solid var(--tvc-dialog-border) !important;border-radius:var(--tvc-dialog-radius) !important; }
-[data-call-visual="video"].gcall-video-root .chat-call-dialog button { background:var(--tvc-dialog-button-bg) !important;color:var(--tvc-dialog-button-text) !important; }
+[data-call-visual="video"].gcall-video-root .chat-call-dialog button:not(:where(header>button:has(>svg:only-child))) { background:var(--tvc-dialog-button-bg) !important;color:var(--tvc-dialog-button-text) !important; }
 :is([data-call-visual="video"],[data-call-visual="video"] *) :is(.videocall-redesign,.gcall-video-root) :is(.call-controls,.videocall-controls,.call-control-bar,.call-action-buttons) > button,
 :is([data-call-visual="video"],[data-call-visual="video"] *) :is(.videocall-redesign,.gcall-video-root) :is(.call-control-button,.videocall-control-button,.call-action-btn) {
         background:var(--tvc-action-bg) !important;color:var(--tvc-action-text) !important;
@@ -236,7 +236,8 @@
 
 
 /* v3 correction: the call screen itself carries data-call-visual, so target its descendants directly. */
-[data-call-visual="video"].videocall-redesign .call039-video-controls > button {
+[data-call-visual="video"].videocall-redesign .call039-video-controls > button,
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-temp-upload {
   background:var(--tvc-action-bg)!important;color:var(--tvc-action-text)!important;border:1px solid var(--tvc-dialog-border)!important;
 }
 [data-call-visual="video"].videocall-redesign .call039-video-controls > button.hang {background:var(--tvc-hangup-bg)!important;color:#fff!important;}

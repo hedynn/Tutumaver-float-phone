@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {Phone,Video} from "lucide-react";
+import {Phone,Upload,Video} from "lucide-react";
 import {loadChatSessions,getActiveChatSessionId,type ChatSession} from "@/lib/chat-storage";
 import {loadCharacters} from "@/lib/character-storage";
 import {resolveChatCharacterAvatar} from "@/lib/chat-profile-storage";
@@ -39,6 +39,7 @@ function PreviewSurface({kind,group,session}:{kind:CallVisualKind;group:CallVisu
   ];
   return <div className="absolute inset-0 flex flex-col bg-black text-white overflow-hidden call-keyboard-shift videocall-redesign" data-call-visual={group.enabled?"video":undefined} style={style}>
     <VideoCallBackdrop background={background} avatar={avatar}/><VideoCallSelfPicture src={appearance||myAvatar} name={myName}/><VideoCallInfo name={name} label="00:32 · 通话中"/>
+    <button type="button" className="call039-temp-upload" tabIndex={-1} aria-hidden="true"><Upload size={18}/></button>
     <div className="call039-video-overlay"><div className="call039-transcript">{lines.map(line=><Call039LineView key={line.id} line={line} showSpeaker onPlay={noop} onMenu={noop}/>)}</div></div>
     <VideoConnectedComposer kind="speech" draft="" busy={false} onKind={noop} onDraft={noop} onSend={noop} onSummon={noop}/>
     <div className="call039-video-controls"><VideoConnectedButtons camera={false} visible onCamera={noop} onHangup={noop} onVisibility={noop}/></div>
