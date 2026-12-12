@@ -149,24 +149,48 @@ function readKeepAliveStatus() {
     ];
 }
 
-function KeepAliveDiagnostics() {
-    const [rows, setRows] = useState<string[][] | null>(null);
+function SettingsInfoButton({ label, onClick }: { label: string; onClick: () => void }) {
     return (
-        <details style={{ marginTop: 8, padding: "0 16px", fontSize: 13 }}
-            onToggle={event => setRows(event.currentTarget.open ? readKeepAliveStatus() : null)}>
-            <summary style={{ paddingBlock: 10, cursor: "pointer" }}>保活运行诊断</summary>
-            {rows && <>
-                <dl style={{ margin: 0 }}>
-                    {rows.map(([name, value]) => (
-                        <div key={name} style={{ display: "flex", justifyContent: "space-between", gap: 10, paddingBlock: 5 }}>
-                            <dt style={{ opacity: 0.7 }}>{name}</dt>
-                            <dd style={{ margin: 0, textAlign: "right" }}>{value}</dd>
-                        </div>
-                    ))}
-                </dl>
-                <button type="button" style={{ paddingBlock: 10 }} onClick={() => setRows(readKeepAliveStatus())}>刷新诊断</button>
-            </>}
-        </details>
+        <button
+            type="button"
+            className="settings-tools-info-btn"
+            onClick={onClick}
+            aria-label={label}
+            title={label}
+        >
+            <span className="settings-tools-info-circle">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M15.32 18.27L15.10 19.19Q14.09 19.58 13.49 19.79Q12.89 20 12.10 20Q10.88 20 10.21 19.41Q9.53 18.81 9.53 17.90Q9.53 17.54 9.58 17.17Q9.63 16.80 9.74 16.33L10.58 13.37Q10.69 12.94 10.77 12.56Q10.84 12.18 10.84 11.86Q10.84 11.29 10.61 11.07Q10.37 10.85 9.71 10.85Q9.39 10.85 9.05 10.95Q8.71 11.05 8.46 11.14L8.69 10.23Q9.51 9.89 10.26 9.65Q11.01 9.41 11.69 9.41Q12.89 9.41 13.55 10Q14.20 10.58 14.20 11.52Q14.20 11.71 14.16 12.20Q14.11 12.69 13.99 13.09L13.16 16.05Q13.06 16.40 12.98 16.86Q12.89 17.32 12.89 17.55Q12.89 18.14 13.16 18.35Q13.42 18.57 14.07 18.57Q14.38 18.57 14.76 18.46Q15.15 18.35 15.32 18.27M15.54 5.87Q15.54 6.64 14.95 7.18Q14.37 7.73 13.54 7.73Q12.72 7.73 12.13 7.18Q11.54 6.64 11.54 5.87Q11.54 5.10 12.13 4.55Q12.72 4 13.54 4Q14.37 4 14.95 4.55Q15.54 5.10 15.54 5.87" />
+                </svg>
+            </span>
+        </button>
+    );
+}
+
+function KeepAliveDiagnostics({ onClose }: { onClose: () => void }) {
+    const [rows, setRows] = useState(readKeepAliveStatus);
+    return (
+        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={onClose}>
+            <div className="modal-sheet" data-ui="modal-sheet" role="dialog" aria-modal="true"
+                aria-label="保活运行诊断" onClick={event => event.stopPropagation()}>
+                <div className="modal-header" data-ui="modal-header">
+                    <span style={{ width: 44 }} />
+                    <h3 className="modal-title">保活运行诊断</h3>
+                    <button type="button" className="modal-header-btn" onClick={() => setRows(readKeepAliveStatus())}>刷新</button>
+                </div>
+                <div className="modal-body modal-body-tight" data-ui="modal-body">
+                    <dl className="menu-group" style={{ margin: 0 }}>
+                        {rows.map(([name, value]) => (
+                            <div className="menu-item" key={name} style={{ justifyContent: "space-between", fontSize: 13 }}>
+                                <dt>{name}</dt>
+                                <dd style={{ margin: 0, textAlign: "right", color: "var(--c-text-secondary)" }}>{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <button type="button" className="w-full py-3 text-sm font-semibold" onClick={onClose}>完成</button>
+                </div>
+            </div>
+        </div>
     );
 }
 
@@ -180,6 +204,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     const [quickActionEnabled, setQuickActionEnabled] = useState(false);
     const [errorDiagnosticsEnabled, setErrorDiagnosticsEnabled] = useState(false);
     const [floatingDockEnabled, setFloatingDockEnabled] = useState(false);
+    const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
     const [floatingDockSheetOpen, setFloatingDockSheetOpen] = useState(false);
     const [keepAlive, setKeepAlive] = useState(false);
     // 角色电脑：施工中弹窗（返回 / 仍要看看）
@@ -521,12 +546,14 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                     <GlassIcon name="keep-alive" />
                                 </span>
                                 <div className="card-featured-body">
-                                    <div className="card-featured-label">后台保活</div>
+                                    <div className="card-featured-label" style={{ display: "flex", alignItems: "center" }}>
+                                        后台保活
+                                        <SettingsInfoButton label="保活运行诊断" onClick={() => setDiagnosticsOpen(true)} />
+                                    </div>
                                     <div className="card-featured-desc">尽量延长后台运行时间，返回时自动恢复</div>
                                 </div>
                                 <Toggle checked={keepAlive} onChange={handleKeepAliveChange} className="settings-toggle-control" />
                             </div>
-                            <KeepAliveDiagnostics />
                         </div>
                         {isAdmin ? (
                             <div className="settings-moderation-section">
@@ -547,19 +574,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             <div className="settings-tools-header">
                                 <div className="settings-tools-title-wrap">
                                     <h3 className="settings-menu-section-title">Tools</h3>
-                                    <button
-                                        type="button"
-                                        className="settings-tools-info-btn"
-                                        onClick={() => setFloatingDockSheetOpen(true)}
-                                        aria-label="悬浮球偏好设置"
-                                        title="悬浮球偏好设置"
-                                    >
-                                        <span className="settings-tools-info-circle">
-                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                                <path d="M15.32 18.27L15.10 19.19Q14.09 19.58 13.49 19.79Q12.89 20 12.10 20Q10.88 20 10.21 19.41Q9.53 18.81 9.53 17.90Q9.53 17.54 9.58 17.17Q9.63 16.80 9.74 16.33L10.58 13.37Q10.69 12.94 10.77 12.56Q10.84 12.18 10.84 11.86Q10.84 11.29 10.61 11.07Q10.37 10.85 9.71 10.85Q9.39 10.85 9.05 10.95Q8.71 11.05 8.46 11.14L8.69 10.23Q9.51 9.89 10.26 9.65Q11.01 9.41 11.69 9.41Q12.89 9.41 13.55 10Q14.20 10.58 14.20 11.52Q14.20 11.71 14.16 12.20Q14.11 12.69 13.99 13.09L13.16 16.05Q13.06 16.40 12.98 16.86Q12.89 17.32 12.89 17.55Q12.89 18.14 13.16 18.35Q13.42 18.57 14.07 18.57Q14.38 18.57 14.76 18.46Q15.15 18.35 15.32 18.27M15.54 5.87Q15.54 6.64 14.95 7.18Q14.37 7.73 13.54 7.73Q12.72 7.73 12.13 7.18Q11.54 6.64 11.54 5.87Q11.54 5.10 12.13 4.55Q12.72 4 13.54 4Q14.37 4 14.95 4.55Q15.54 5.10 15.54 5.87" />
-                                            </svg>
-                                        </span>
-                                    </button>
+                                    <SettingsInfoButton label="悬浮球偏好设置" onClick={() => setFloatingDockSheetOpen(true)} />
                                 </div>
                             </div>
                             <div className="menu-group settings-tools-menu">
@@ -602,6 +617,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             labelClassName="settings-menu-section-title"
                             items={SETTINGS_MENU.filter(item => ["identity", "about"].includes(item.id)).map(makeCardItem)}
                         />
+                        {diagnosticsOpen && <KeepAliveDiagnostics onClose={() => setDiagnosticsOpen(false)} />}
                         {floatingDockSheetOpen && (
                             <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={() => setFloatingDockSheetOpen(false)}>
                                 <div className="modal-sheet" data-ui="modal-sheet" onClick={event => event.stopPropagation()}>
