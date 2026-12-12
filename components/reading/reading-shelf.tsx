@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ChevronLeft, Palette, Settings } from "lucide-react";
+import { ChevronLeft, LayoutGrid, List, Palette, Plus, Search, Settings, Trash2, X } from "lucide-react";
 import { loadBooks, addBook, deleteBook, saveChapters, loadProgress, saveRawFile } from "@/lib/reading-storage";
 import { decodeTxtArrayBuffer, parseTxtContent, parseEpubFile, PDF_PAGES_PER_CHAPTER } from "@/lib/reading-parser";
 import { loadReadingInteractionConfig } from "@/lib/reading-storage";
@@ -100,6 +100,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
     const [importing, setImporting] = useState(false);
     const [importStatus, setImportStatus] = useState<string | null>(null);
     const [importError, setImportError] = useState<{ summary: string; detail?: string } | null>(null);
+    const [listView, setListView] = useState(false);
     const [search, setSearch] = useState("");
     const [showAppearanceDialog, setShowAppearanceDialog] = useState(false);
     const [showInteractionDialog, setShowInteractionDialog] = useState(false);
@@ -162,8 +163,9 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
         persistImportDiagnostic(null);
     };
 
-    const filteredBooks = search.trim()
-        ? books.filter(b => b.title.toLowerCase().includes(search.toLowerCase()) || b.author?.toLowerCase().includes(search.toLowerCase()))
+    const query = search.trim().toLowerCase();
+    const filteredBooks = query
+        ? books.filter(b => b.title.toLowerCase().includes(query) || b.author?.toLowerCase().includes(query))
         : books;
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -323,6 +325,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 }
             }
             setBooks(loadBooks());
+            setSearch("");
             setProgressMap(prev => ({ ...prev, [bookId]: { chapterIndex: 0, total: chapters.length, hasProgress: false } }));
             setImportStatus(null);
             persistImportDiagnostic(null);
@@ -352,50 +355,47 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
         setBooks(loadBooks());
     };
 
-    const formatBadge = (f: string) => f.toUpperCase();
-
-    const coverGradients = ["linen", "mist", "graphite", "sage", "cream", "parchment"] as const;
-    const coverLayouts = ["layout-1", "layout-2", "layout-3", "layout-4"] as const;
+    const openImporter = () => fileRef.current?.click();
 
     return (
-        <div className="reading-app-surface absolute inset-0 z-[100] flex flex-col">
-            <header className="reading-shelf-header">
-                <div className="reading-shelf-appbar">
-                    <button className="reading-shelf-back" type="button" onClick={onClose} aria-label="返回">
-                        <ChevronLeft size={22} strokeWidth={2.5} />
+        <div className="reading-app-surface reading-library absolute inset-0 z-[100] flex flex-col">
+            <header className="reading-shelf-appbar">
+                <button type="button" onClick={onClose} aria-label="返回">
+                    <ChevronLeft size={27} strokeWidth={2.2} />
+                </button>
+                <div className="reading-shelf-actions">
+                    <button type="button" onClick={() => setShowInteractionDialog(true)} aria-label="阅读设置">
+                        <Settings size={21} />
                     </button>
-                    <div className="reading-shelf-actions">
-                        <button className="reading-shelf-action-btn" type="button" onClick={() => setShowInteractionDialog(true)} aria-label="阅读设置">
-                            <Settings size={16} strokeWidth={1.7} />
-                        </button>
-                        <button className="reading-shelf-action-btn" type="button" onClick={() => setShowAppearanceDialog(true)} aria-label="阅读外观">
-                            <Palette size={16} strokeWidth={1.7} />
-                        </button>
-                        <label className="reading-shelf-action-btn reading-shelf-action-primary" style={{ cursor: "pointer" }}>
-                            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M12 5v14M5 12h14" />
-                            </svg>
-                            <input ref={fileRef} type="file" accept=".txt,.epub,.pdf" onChange={handleFileUpload} className="hidden" disabled={importing} />
-                        </label>
-                    </div>
+                    <button type="button" onClick={() => setShowAppearanceDialog(true)} aria-label="阅读外观">
+                        <Palette size={22} />
+                    </button>
+                    <button type="button" onClick={openImporter} disabled={importing} aria-label="导入图书">
+                        <Plus size={25} />
+                    </button>
                 </div>
-                <div className="reading-shelf-title-stack">
-                    <h1 className="reading-shelf-title">书架</h1>
-                    <span className="reading-shelf-subtitle">{books.length} BOOKS IN YOUR LIBRARY</span>
-                </div>
+                <input ref={fileRef} type="file" accept=".txt,.epub,.pdf" onChange={handleFileUpload} hidden disabled={importing} />
             </header>
 
             <div className="reading-shelf-body">
-                <div className="px-4 pb-3">
-                    <div className="reading-search-bar">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                        <input
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                            placeholder={`搜索 ${books.length} 本书`}
-                            className="reading-search-input"
-                        />
-                    </div>
+                <div className="reading-shelf-heading">
+                    <h1>书库</h1>
+                    {books.length > 0 && (
+                        <button type="button" aria-label={listView ? "切换为网格" : "切换为列表"} onClick={() => setListView(!listView)}>
+                            {listView ? <LayoutGrid size={20} /> : <List size={22} />}
+                        </button>
+                    )}
+                </div>
+                <div className="reading-search-bar">
+                    <Search size={17} aria-hidden="true" />
+                    <input
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                        placeholder="搜索书名或作者"
+                        aria-label="搜索书名或作者"
+                        className="reading-search-input"
+                    />
+                    {search && <button type="button" aria-label="清空搜索" onClick={() => setSearch("")}><X size={16} /></button>}
                 </div>
 
                 {importing && (
@@ -419,11 +419,30 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 )}
 
                 {filteredBooks.length === 0 ? (
-                    <div className="py-10 text-center ts-14" style={{ color: "var(--reading-warm-ink-tertiary, #999)" }}>
-                        {books.length === 0 ? "还没有书籍，点右上角 + 导入" : "没有匹配的书籍"}
+                    <div className="reading-shelf-empty">
+                        {books.length === 0 ? (
+                            <>
+                                <svg width="88" height="74" viewBox="0 0 88 74" fill="none" aria-hidden="true">
+                                    <path fill="#ED621D" d="M2 14Q20 10 44 22Q68 10 86 14V65Q66 61 46 70H42Q22 61 2 65Z" />
+                                    <path fill="#FF9D43" d="M6 9Q24 6 44 19Q64 6 82 9V60Q65 57 44 67Q23 57 6 60Z" />
+                                    <path fill="#FFD18D" d="M12 4Q31 5 44 18V66Q30 55 12 55Z" />
+                                    <path fill="#FFB254" d="M76 4Q57 5 44 18V66Q58 55 76 55Z" />
+                                    <path fill="#DA4513" d="M60 8L69 5V31L64.5 28L60 33Z" />
+                                </svg>
+                                <h2>书库中还没有图书</h2>
+                                <p>支持 EPUB、PDF 和 TXT 格式</p>
+                                <button type="button" onClick={openImporter} disabled={importing}>导入图书</button>
+                            </>
+                        ) : (
+                            <>
+                                <Search size={36} aria-hidden="true" />
+                                <h2>没有匹配的图书</h2>
+                                <p>试试其他书名或作者</p>
+                            </>
+                        )}
                     </div>
                 ) : (
-                    <div className="reading-book-list">
+                    <div className="reading-book-list" data-view={listView ? "list" : "grid"}>
                         {filteredBooks.map(book => {
                             const prog = progressMap[book.id];
                             const fallbackFraction = prog?.hasProgress && prog.total > 0
@@ -440,42 +459,23 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                                     : prog.current && prog.pageTotal
                                         ? `第${Math.max(1, prog.chapterIndex + 1)}章 · ${prog.current}/${prog.pageTotal}`
                                         : `第${Math.max(1, prog.chapterIndex + 1)}/${Math.max(1, prog.total)}章`;
-                            const gradient = coverGradients[book.title.length % coverGradients.length];
-                            const layout = coverLayouts[(book.title.length + (book.author?.length || 0)) % coverLayouts.length];
+                            const cover = Array.from(book.title).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 7, 0);
                             return (
-                                <div key={book.id} className="reading-list-item" onClick={() => onOpenBook(book)}>
-                                    <div className={`reading-list-cover reading-list-cover--${gradient} reading-list-cover--${layout}`}>
-                                        <span className="reading-list-cover-author">{book.author || ""}</span>
-                                        <span className="reading-list-cover-title">{book.title}</span>
-                                    </div>
-                                    <div className="reading-list-info">
-                                        <span className="reading-list-title">{book.title}</span>
-                                        {book.author && <span className="reading-list-author">{book.author}</span>}
-                                        <div className="reading-list-meta">
-                                            <span className="reading-list-badge">{formatBadge(book.format)}</span>
-                                            <span>{book.totalChapters}章</span>
-                                        </div>
-                                        <div className="reading-list-progress-row">
-                                            <span className="reading-list-progress-label">
-                                                {prog?.hasProgress ? `阅读进度 ${progressPct}%` : "未开始阅读"}
-                                            </span>
-                                            {progressMeta && (
-                                                <span className="reading-list-progress-meta">
-                                                    {progressMeta}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div className="reading-list-progress-track" aria-hidden="true">
-                                            <div className="reading-list-progress-fill" style={{ width: `${prog?.hasProgress ? progressPct : 0}%` }} />
-                                        </div>
-                                    </div>
-                                    <button
-                                        className="reading-list-delete"
-                                        onClick={(e) => { e.stopPropagation(); handleDelete(book.id); }}
-                                    >
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                                            <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                                        </svg>
+                                <div key={book.id} data-list-item={book.id} className="reading-list-item">
+                                    <button type="button" className="reading-book-open" onClick={() => onOpenBook(book)}>
+                                        <span className="reading-list-cover" data-cover={cover} aria-hidden="true">
+                                            <span>{book.title}</span>
+                                            <small>{book.author}</small>
+                                        </span>
+                                        <span className="reading-list-info">
+                                            <strong>{book.title}</strong>
+                                            {book.author && <span>{book.author}</span>}
+                                            {listView && <span>{book.format.toUpperCase()} · {book.totalChapters} 章</span>}
+                                            <span>{prog?.hasProgress ? `${progressPct}%` : "未读"}{listView && progressMeta && ` · ${progressMeta}`}</span>
+                                        </span>
+                                    </button>
+                                    <button type="button" className="reading-list-delete" aria-label={`删除《${book.title}》`} onClick={() => handleDelete(book.id)}>
+                                        <Trash2 size={15} />
                                     </button>
                                 </div>
                             );
@@ -483,9 +483,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                     </div>
                 )}
 
-                <div className="reading-shelf-footer">
-                    共 {books.length} 本书籍
-                </div>
+                {filteredBooks.length > 0 && <div className="reading-shelf-footer">共 {filteredBooks.length} 本图书</div>}
             </div>
 
             {showAppearanceDialog && (
