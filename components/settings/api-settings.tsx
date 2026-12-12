@@ -290,19 +290,19 @@ export function ApiSettings() {
 
             {editingId && (
                 <div className="modal-overlay modal-overlay-bottom">
-                    <div className="modal-sheet" data-ui="modal-sheet">
+                    <div className="modal-sheet api-config-sheet" data-ui="modal-sheet">
                         <div className="modal-header" data-ui="modal-header">
                             <button onClick={() => { if (isNewConfig && editingId) removeConfig(editingId); setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted"><X size={18} /></button>
                             <span className="modal-header-title">{isNewConfig ? "添加配置" : "编辑配置"}</span>
                             <button onClick={() => { setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action"><Check size={18} /></button>
                         </div>
 
-                        <div className="modal-body hide-scrollbar flex flex-col gap-4 pb-10" data-ui="modal-body">
+                        <div className="modal-body hide-scrollbar pb-10" data-ui="modal-body">
                             {(() => {
                                 const config = configs.find(c => c.id === editingId);
                                 if (!config) return null;
                                 return (
-                                    <>
+                                    <div className="flex flex-col gap-4">
                                         <div className="flex flex-col gap-1">
                                             <label className="menu-desc ml-1">配置名称 (Name)</label>
                                             <Input
@@ -403,40 +403,41 @@ export function ApiSettings() {
                                             </Alert>
                                         )}
 
-                                        <div
-                                            className="ui-toggle-row mt-2 overflow-visible"
-                                            style={{ display: "block", position: "relative", height: "auto", flexShrink: 0, padding: "14px 76px 14px 16px" }}
-                                        >
-                                            <span className="menu-label font-medium">启用原生工具调用</span>
-                                            <span className="menu-desc whitespace-normal break-words leading-[1.45]">
-                                                开启后自动选择该服务商可用的原生工具格式（当前：{getNativeToolProtocolLabel(config)}）；关闭后使用文本动作协议。
-                                            </span>
-                                            <span style={{ position: "absolute", top: 0, bottom: 0, right: 16, display: "flex", alignItems: "center" }}>
+                                        <div className="api-config-options mt-2">
+                                            <div
+                                                className="ui-toggle-row overflow-visible"
+                                                style={{ display: "block", position: "relative", height: "auto", flexShrink: 0, padding: "14px 76px 14px 16px" }}
+                                            >
+                                                <span className="menu-label font-medium">启用原生工具调用</span>
+                                                <span className="menu-desc whitespace-normal break-words leading-[1.45]">
+                                                    开启后自动选择该服务商可用的原生工具格式（当前：{getNativeToolProtocolLabel(config)}）；关闭后使用文本动作协议。
+                                                </span>
+                                                <span style={{ position: "absolute", top: 0, bottom: 0, right: 16, display: "flex", alignItems: "center" }}>
+                                                    <Toggle
+                                                        checked={config.enableNativeTools !== false}
+                                                        onChange={(v) => updateConfig(config.id, { enableNativeTools: v })}
+                                                    />
+                                                </span>
+                                            </div>
+
+                                            <div className="ui-toggle-row"><span className="menu-label font-medium">实况音频输入（仅兼容模型）</span><Toggle checked={config.enableAudioInput === true} onChange={v=>updateConfig(config.id,{enableAudioInput:v})}/></div>
+                                            <div className="ui-toggle-row">
+                                                <span className="menu-label font-medium">启用图像识别</span>
+                                                <Toggle checked={config.enableImageRecognition} onChange={(v) => updateConfig(config.id, { enableImageRecognition: v })} />
+                                            </div>
+
+                                            <div className="ui-toggle-row">
+                                                <span className="flex min-w-0 flex-col">
+                                                    <span className="menu-label font-medium">防胡言乱语</span>
+                                                    <span className="menu-desc">没有新消息时，结合人设与关系主动开口，可续聊或开启新话题</span>
+                                                </span>
                                                 <Toggle
-                                                    checked={config.enableNativeTools !== false}
-                                                    onChange={(v) => updateConfig(config.id, { enableNativeTools: v })}
+                                                    checked={config.preventEmptyGenerateRambling === true}
+                                                    onChange={(v) => updateConfig(config.id, { preventEmptyGenerateRambling: v })}
                                                 />
-                                            </span>
+                                            </div>
                                         </div>
-
-                                        <div className="ui-toggle-row mt-2"><span className="menu-label font-medium">实况音频输入（仅兼容模型）</span><Toggle checked={config.enableAudioInput === true} onChange={v=>updateConfig(config.id,{enableAudioInput:v})}/></div>
-                                        <div className="ui-toggle-row mt-2">
-                                            <span className="menu-label font-medium">启用图像识别</span>
-                                            <Toggle checked={config.enableImageRecognition} onChange={(v) => updateConfig(config.id, { enableImageRecognition: v })} />
-                                        </div>
-
-                                        <div className="ui-toggle-row mt-2">
-                                            <span className="flex min-w-0 flex-col">
-                                                <span className="menu-label font-medium">防胡言乱语</span>
-                                                <span className="menu-desc">没有新消息时，结合人设与关系主动开口，可续聊或开启新话题</span>
-                                            </span>
-                                            <Toggle
-                                                checked={config.preventEmptyGenerateRambling === true}
-                                                onChange={(v) => updateConfig(config.id, { preventEmptyGenerateRambling: v })}
-                                            />
-                                        </div>
-
-                                    </>
+                                    </div>
                                 )
                             })()}
                         </div>

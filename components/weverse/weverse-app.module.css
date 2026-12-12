@@ -23,7 +23,7 @@
 }
 .toprow { display: flex; align-items: center; justify-content: space-between; width: 100%; }
 .leftTop, .topActions { display: flex; align-items: center; gap: 4px; }
-.brand { display:flex; align-items:center; height:30px; }
+.brand { display:flex; align-items:center; height:44px; padding:0; background:none; border:0; }
 .brand img { width:112px; height:26px; object-fit:contain; object-position:left center; display:block; }
 .pageTitle { font-size: calc(17px * var(--app-text-scale, 1)); max-width: 170px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .iconBtn, .more {
@@ -235,7 +235,7 @@
 .artistReplayCard small { color: #92979b; font-size: calc(9px * var(--app-text-scale, 1)); margin-top: 4px; }
 
 .dock {
-  position:absolute; z-index:45; left:12px; right:12px; bottom:7px; height:62px;
+  position:absolute; z-index:45; left:12px; right:12px; bottom:max(22px,env(safe-area-inset-bottom,0px)); height:62px;
   background:rgba(250,250,250,.96); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
   border-top:1px solid rgba(0,0,0,.05); border-radius:21px; display:grid; grid-template-columns:1fr 1fr; align-items:center;
   box-shadow:0 3px 14px rgba(0,0,0,.07);
@@ -256,6 +256,7 @@
 .dockCommunityIcon { width:27px; height:27px; display:grid; grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(2,1fr); gap:3px; }
 .dockCommunityIcon i { display:block; border:2.5px solid #111; border-radius:5px; background:transparent; }
 .dock .activeDock .dockCommunityIcon i { background:#111; border-color:#111; }
+.main:has(+ .dock) .bottomSpacer { height: calc(74px + max(22px,env(safe-area-inset-bottom,0px))); }
 .bottomSpacer { height: 78px; }
 
 .emptyState { margin: 32px 20px; padding: 28px 20px; border-radius: 22px; background: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #555; }
@@ -369,13 +370,11 @@
   border: 0;
   background: transparent;
   padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: block;
   text-align: left;
   color: inherit;
 }
-.userCardButton .userCard { margin-bottom: 22px; flex: 1; min-width: 0; }
+.userCard > div:last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .secondaryButton { width: 100%; margin-top: 8px; border: 1px solid #e0e3e5; border-radius: 15px; background: #fff; color: #4b5156; padding: 11px; font-weight: 750; font-size: calc(11px * var(--app-text-scale, 1)); }
 .assetImagePlaceholder { width: 100%; height: 100%; min-height: 54px; display: grid; place-items: center; background: #eef1f2; color: #a3a8ad; }
 

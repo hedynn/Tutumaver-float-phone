@@ -74,6 +74,19 @@
 }
 .settings-unified .modal-sheet > .modal-header {flex:none}
 .settings-unified .modal-sheet > .modal-body {min-height:0;overflow-y:auto;overscroll-behavior:contain}
+/* Center both configuration forms below the status area. The overlay already has 20px padding. */
+.settings-unified .modal-sheet.api-config-sheet {
+  height: calc(100% - 2 * (max(48px, env(safe-area-inset-top, 0px)) - 20px));
+}
+.settings-unified .api-config-options {
+  display: grid;
+  gap: 18px;
+}
+.settings-unified .api-config-options .menu-desc {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
 .settings-unified .modal-sheet > .voice-config-body {
   overflow-x: hidden;
   overscroll-behavior-x: none;

@@ -12,6 +12,7 @@ import {
     checkAnimatedAssetSize,
 } from "./theme-storage";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
+import { LYSN_KEY, type LysnStickerPack } from "./lysn-storage";
 import { resolveUserIdentity } from "./settings-storage";
 
 const PACKS_KEY = "ai_phone_sticker_packs_v1";
@@ -59,6 +60,7 @@ function readPacks(): StickerPack[] {
 function writePacks(packs: StickerPack[]): void {
     if (typeof window === "undefined") return;
     kvSet(PACKS_KEY, JSON.stringify(packs));
+    window.dispatchEvent(new Event("sticker-packs-updated"));
 }
 
 function readAssignments(): AssignmentMap {
@@ -72,6 +74,7 @@ function readAssignments(): AssignmentMap {
 function writeAssignments(map: AssignmentMap): void {
     if (typeof window === "undefined") return;
     kvSet(ASSIGN_KEY, JSON.stringify(map));
+    window.dispatchEvent(new Event("sticker-packs-updated"));
 }
 
 // ── Pack CRUD ──
@@ -88,7 +91,6 @@ export function currentStickerUser(characterId?: string) {
 export function setStickerPackUsers(packId: string, ids: string[]): void {
     writePacks(readPacks().map(pack => pack.id === packId
         ? { ...pack, userIdentityIds: [...new Set(ids.filter(Boolean))] } : pack));
-    if (typeof window !== "undefined") window.dispatchEvent(new Event("sticker-packs-updated"));
 }
 
 /** User-owned packs are available across chats; legacy packs keep conversation-based sharing. */
@@ -97,6 +99,58 @@ export function loadStickerPacksForUser(characterIds: string[], userId?: string)
     const legacy = new Set(loadStickerPacksForCharacters(characterIds).map(pack => pack.id));
     return readPacks().filter(pack => pack.userIdentityIds === undefined
         ? legacy.has(pack.id) : pack.userIdentityIds.includes(id));
+}
+
+// LYSN and chat both store local images in the theme asset database.
+export function lysnUserPacks(characterId?: string): LysnStickerPack[] {
+    const packs = loadStickerPacksForUser(characterId ? [characterId] : []);
+    return packs.map(({ id, name, note, stickers }) => ({
+        id, name, note,
+        stickers: stickers.map(item => ({
+            id: item.id, name: item.name,
+            imageUrl: item.externalUrl || `asset://${item.assetId}`,
+        })),
+    }));
+}
+
+// Only apply edits to visible packs. Other identities and artist assignments stay intact.
+export function editLysnUserPacks(before: LysnStickerPack[], after: LysnStickerPack[]) {
+    const packs = readPacks();
+    const userId = currentStickerUser().id;
+    for (const old of before) {
+        if (!after.some(p => p.id === old.id)) {
+            void deleteStickerPack(old.id);
+            return;
+        }
+    }
+    for (const pack of after) {
+        const old = before.find(p => p.id === pack.id);
+        if (old === pack) continue;
+        let shared = packs.find(p => p.id === pack.id);
+        if (!old) {
+            if (shared) continue;
+            shared = { id: pack.id, name: pack.name, note: pack.note, userIdentityIds: [userId],
+                stickers: [], createdAt: new Date().toISOString() };
+            packs.push(shared);
+        }
+        if (!shared) continue;
+        const items = new Map(pack.stickers.map(item => [item.id, item]));
+        for (const item of old?.stickers ?? []) {
+            if (!items.has(item.id)) {
+                void removeStickerFromPack(pack.id, item.id);
+                return;
+            }
+        }
+        const existing = new Map(shared.stickers.map(item => [item.id, item]));
+        for (const { id, name, imageUrl } of items.values()) {
+            const item = existing.get(id);
+            if (item) item.name = name;
+            else shared.stickers.push(imageUrl.startsWith("asset://")
+                ? { id, name, assetId: imageUrl.slice(8) }
+                : { id, name, assetId: "", externalUrl: imageUrl });
+        }
+    }
+    writePacks(packs);
 }
 
 function receivedStickers(): Record<string, StickerItem[]> {
@@ -335,7 +389,9 @@ export function loadCustomStickers(characterId: string): StickerItem[] {
 }
 
 function receivedAssetInUse(assetId: string): boolean {
-    return Object.values(receivedStickers()).some(items => items.some(item => item.assetId === assetId));
+    // LYSN history stores asset references even after a pack is removed.
+    return Boolean(kvGet(LYSN_KEY)?.includes(`"asset://${assetId}"`))
+        || Object.values(receivedStickers()).some(items => items.some(item => item.assetId === assetId));
 }
 
 /** Get sticker names for prompt injection. */

@@ -1,4 +1,5 @@
 "use client";
+import { useStickerRevision } from "./use-sticker-revision";
 
 // 表情包搜索联想：输入时按名称模糊匹配本地表情包，横向列表浮在输入框正上方，
 // 点击直接发送（复用 onSendSticker 的 sticker 消息通道），发送后由父组件清空输入。
@@ -41,6 +42,7 @@ export function StickerSearchSuggest({ query, characterIds, userIdentityId, onSe
   }, [query]);
 
   // ── 加载自定义贴纸（按会话角色绑定的包），解析出 name → url ──
+  const stickerRevision = useStickerRevision();
   const [customItems, setCustomItems] = useState<StickerSearchItem[]>([]);
   const loadSeqRef = useRef(0);
   useEffect(() => {
@@ -69,7 +71,7 @@ export function StickerSearchSuggest({ query, characterIds, userIdentityId, onSe
       // 只清理最后一次加载，避免竞态时旧结果覆盖新结果
       if (loadSeqRef.current === seq) setCustomItems([]);
     };
-  }, [characterIds, userIdentityId]);
+  }, [characterIds, userIdentityId, stickerRevision]);
 
   // ── 内置表情包（emoji 兜底） ──
   const builtinItems = useMemo<StickerSearchItem[]>(

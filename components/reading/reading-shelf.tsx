@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { BookOpen, ChevronLeft, LayoutGrid, List, Palette, Plus, Search, Settings, Trash2, X } from "lucide-react";
 import { loadBooks, addBook, deleteBook, saveChapters, loadProgress, saveRawFile } from "@/lib/reading-storage";
 import { decodeTxtArrayBuffer, parseTxtContent, parseEpubFile, PDF_PAGES_PER_CHAPTER } from "@/lib/reading-parser";
@@ -162,6 +162,20 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
         setImportError(null);
         persistImportDiagnostic(null);
     };
+
+    // Keep nearby books distinct, including duplicate titles, even while filtering.
+    const covers = useMemo(() => {
+        const result = new Map<string, number>();
+        const recent: number[] = [];
+        for (const book of books) {
+            let design = Array.from(book.id).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 7, 0);
+            while (recent.includes(design)) design = (design + 1) % 7;
+            result.set(book.id, design);
+            recent.push(design);
+            if (recent.length > 5) recent.shift();
+        }
+        return result;
+    }, [books]);
 
     const query = search.trim().toLowerCase();
     const filteredBooks = query
@@ -452,11 +466,20 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                                     : prog.current && prog.pageTotal
                                         ? `第${Math.max(1, prog.chapterIndex + 1)}章 · ${prog.current}/${prog.pageTotal}`
                                         : `第${Math.max(1, prog.chapterIndex + 1)}/${Math.max(1, prog.total)}章`;
-                            const cover = Array.from(book.title).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 7, 0);
+                            const cover = covers.get(book.id);
                             return (
                                 <div key={book.id} data-list-item={book.id} className="reading-list-item">
                                     <button type="button" className="reading-book-open" onClick={() => onOpenBook(book)}>
                                         <span className="reading-list-cover" data-cover={cover} aria-hidden="true">
+                                            <svg viewBox="0 0 120 78" fill="none" aria-hidden="true">
+                                                {cover === 0 && <><circle cx="81" cy="22" r="15" fill="#ffce91"/><path d="M0 50 40 20 88 78H0" fill="#62949e"/><path d="M0 65 90 32 120 44V78H0" fill="#103948"/></>}
+                                                {cover === 1 && <g stroke="#fde8c1" strokeWidth="2">{[0,1,2,3,4,5].map(i => <path key={i} d="M18 80V46a42 42 0 0 1 84 0v34" transform={`translate(${i*6} ${i*6}) scale(${1-i*.1} 1)`}/>)}</g>}
+                                                {cover === 2 && <><circle cx="60" cy="42" r="33" fill="#ed915e"/><path d="M0 43Q27 25 59 43T120 43V78H0" fill="#476b81"/><path d="M0 59Q40 75 80 55T130 54V78H0" fill="#20394e"/></>}
+                                                {cover === 3 && <g fill="#e0eac2">{[0,45,90,135].map(angle => <ellipse key={angle} cx="63" cy="44" rx="10" ry="39" transform={`rotate(${angle} 63 44)`}/>)}<circle cx="63" cy="44" r="9" fill="#f7b870"/></g>}
+                                                {cover === 4 && <g stroke="#eddefe"><ellipse cx="61" cy="41" rx="52" ry="17" transform="rotate(-25 61 41)"/><circle cx="61" cy="41" r="28"/><circle cx="103" cy="16" r="6" fill="#eddefe"/><path d="m27 5 2 9 9 2-9 2-2 9-2-9-9-2 9-2Z" fill="#fff"/></g>}
+                                                {cover === 5 && <><path d="M0 78 52 6 104 78" fill="#c64838"/><path d="M48 78 93 25 138 78" fill="#254466"/><circle cx="85" cy="12" r="10" fill="#f2ad40"/></>}
+                                                {cover === 6 && <g stroke="#bad6ed" strokeWidth="1.3">{Array.from({length:11},(_,i)=><path key={i} transform={`translate(0 ${i*5})`} d="M0 5Q30 40 60 14T120 12"/>)}</g>}
+                                            </svg>
                                             <span>{book.title}</span>
                                             <small>{book.author}</small>
                                         </span>

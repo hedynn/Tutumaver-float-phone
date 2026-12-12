@@ -2069,8 +2069,16 @@ ${error instanceof Error ? error.message : "请重试"}`);
       <header className={styles.topbar}>
         <div className={styles.toprow}>
           <div className={styles.leftTop}>
-            <button type="button" className={styles.iconBtn} onClick={back} aria-label="返回"><ChevronLeft size={22} /></button>
-            {currentTitle() ? <strong className={styles.pageTitle}>{currentTitle()}</strong> : <div className={styles.brand}><img src="/weverse-logo.png" alt="weverse" /></div>}
+            {route.type === "root" ? (
+              <button type="button" className={styles.brand} onClick={onClose} aria-label="Weverse，返回桌面">
+                <img src="/weverse-logo.png" alt="weverse" />
+              </button>
+            ) : (
+              <>
+                <button type="button" className={styles.iconBtn} onClick={back} aria-label="返回"><ChevronLeft size={22} /></button>
+                <strong className={styles.pageTitle}>{currentTitle()}</strong>
+              </>
+            )}
           </div>
           <div className={styles.topActions}>
             <button type="button" className={`${styles.iconBtn} ${styles.aiStarBtn}`} onClick={openAiForCurrentRoute} aria-label="AI 生成"><Sparkles size={20} /></button>
@@ -2828,11 +2836,10 @@ ${error instanceof Error ? error.message : "请重试"}`);
       </div> : null}
       <div className={`${styles.drawerMask} ${drawerOpen ? styles.show : ""}`} onClick={() => setDrawerOpen(false)} />
       <aside className={`${styles.drawer} ${drawerOpen ? styles.show : ""}`}>
-        <button type="button" className={styles.userCardButton} onClick={openUserProfileEditor}><div className={styles.userCard}><Avatar text={userName} imageUrl={userAvatar} tone="soft" className={styles.userAvatar} /><div><h3>{userName}</h3><p>{userBio}</p></div></div><Pencil size={16} /></button>
+        <button type="button" className={styles.userCardButton} onClick={openUserProfileEditor}><div className={styles.userCard}><Avatar text={userName} imageUrl={userAvatar} tone="soft" className={styles.userAvatar} /><div><h3>{userName}</h3><p>{userBio}</p></div></div></button>
         <button type="button" className={styles.drawerItem} onClick={openUserProfileEditor}><UserRound size={20} /><span>编辑资料</span></button>
         <button type="button" className={styles.drawerItem} onClick={() => openMy("posts")}><MessageCircle size={20} /><span>我的内容</span></button>
         <button type="button" className={styles.drawerItem} onClick={() => { setDrawerOpen(false); setSettingsOpen(true); }}><Settings size={20} /><span>设置</span></button>
-        <button type="button" className={styles.drawerItem} onClick={onClose}><ChevronLeft size={20} /><span>返回桌面</span></button>
       </aside>
     </div>
   );

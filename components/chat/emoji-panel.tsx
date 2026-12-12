@@ -1,4 +1,5 @@
 "use client";
+import { useStickerRevision } from "./use-sticker-revision";
 
 import { useState, useEffect } from "react";
 import { loadStickerPacksForUser, resolvePackStickerMap, type StickerPack } from "@/lib/custom-sticker-storage";
@@ -137,6 +138,7 @@ interface StickerPanelProps {
 }
 
 export function StickerPanel({ onSend, characterId, characterIds, userIdentityId }: StickerPanelProps) {
+    const stickerRevision = useStickerRevision();
     const [stickerPacks, setStickerPacks] = useState<StickerPack[]>([]);
     const [activePackId, setActivePackId] = useState<string | null>(null);
     const [packUrlMap, setPackUrlMap] = useState<Record<string, string>>({});
@@ -164,7 +166,7 @@ export function StickerPanel({ onSend, characterId, characterIds, userIdentityId
             setPackUrlMap(next);
         });
         return () => { cancelled = true; };
-    }, [characterId, characterIds, userIdentityId]);
+    }, [characterId, characterIds, userIdentityId, stickerRevision]);
 
     const activePack = stickerPacks.find(pack => pack.id === activePackId) ?? stickerPacks[0] ?? null;
 

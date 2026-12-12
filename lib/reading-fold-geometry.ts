@@ -29,5 +29,5 @@ export function foldClipPath(poly:FoldPoint[],w:number,h:number){
  return poly.length<3?"polygon(0 0,0 0,0 0)":"polygon("+poly.map(p=>(p.x/w*100).toFixed(4)+"% "+(p.y/h*100).toFixed(4)+"%").join(",")+")";
 }
 export function shouldCompleteReadingFold(distance:number,width:number,speed:number,cancelled=false){
- return !cancelled&&(distance>width*.34||distance>24&&speed>.45);
+ return !cancelled&&(distance>width*.22||distance>24&&speed>.45);
 }

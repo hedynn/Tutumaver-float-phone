@@ -243,24 +243,17 @@
   inset: 0;
   background: linear-gradient(90deg,#0002, #fff3 2%,#0002 4%,#0001 5%,#fff1 6%,transparent 9%);
 }
-.reading-list-cover::after {
-  content: "";
-  position: absolute;
-  width: 95%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  top: 61%;
-  left: 47%;
-  border: 1px solid #fff3;
-  box-shadow: 0 0 0 7px #fff1, 0 0 0 15px #fff1, 0 0 0 24px #fff1;
-}
-.reading-list-cover[data-cover="0"] { --binding: #252526; }
-.reading-list-cover[data-cover="1"] { --binding: #515154; }
-.reading-list-cover[data-cover="2"] { --binding: #cdcdcf; color: #222222; }
-.reading-list-cover[data-cover="3"] { --binding: #e9e9ea; color: #333333; }
-.reading-list-cover[data-cover="4"] { --binding: #39393b; }
-.reading-list-cover[data-cover="5"] { --binding: #69696b; }
-.reading-list-cover[data-cover="6"] { --binding: #171719; }
+.reading-list-cover > svg { position: absolute; width: 100%; bottom: 0; left: 0; }
+.reading-list-cover::before { z-index: 1; }
+.reading-list-cover > span, .reading-list-cover small { position: relative; }
+.reading-list-cover small:not(:empty) { align-self: flex-start; background: var(--binding); padding: 2px 4px; border-radius: 2px; max-width: 100%; }
+.reading-list-cover[data-cover="0"] { --binding: #265567; }
+.reading-list-cover[data-cover="1"] { --binding: #993e4b; text-align: center; }
+.reading-list-cover[data-cover="2"] { --binding: #f1dcba; color: #263549; }
+.reading-list-cover[data-cover="3"] { --binding: #315b48; }
+.reading-list-cover[data-cover="4"] { --binding: #514474; text-align: center; }
+.reading-list-cover[data-cover="5"] { --binding: #eee9da; color: #282b39; font-family: system-ui, sans-serif; }
+.reading-list-cover[data-cover="6"] { --binding: #203b67; }
 .reading-list-cover > span { font-size: clamp(10px,19cqi,22px); font-weight: 700; line-height: 1.32; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .reading-list-cover small { margin-top: auto; font-size: clamp(7px,10cqi,11px); }
 .reading-list-info { display: grid; min-width: 0; gap: 2px; font-size: calc(11px * var(--app-text-scale,1)); color: var(--library-secondary); }

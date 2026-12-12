@@ -1,4 +1,5 @@
 "use client";
+import { useStickerRevision } from "./use-sticker-revision";
 
 import { memo, useCallback, useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -38,8 +39,9 @@ export function StickerManager({ onBack }: { onBack: () => void }) {
     const [showCreateDialog, setShowCreateDialog] = useState(false);
     const [deletingPackId, setDeletingPackId] = useState<string | null>(null);
 
+    const stickerRevision = useStickerRevision();
     const refresh = () => setPacks(loadStickerPacks());
-    useEffect(() => { refresh(); }, []);
+    useEffect(() => { refresh(); }, [stickerRevision]);
 
     const handleConfirmDeletePack = async () => {
         if (!deletingPackId) return;

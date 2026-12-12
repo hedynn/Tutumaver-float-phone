@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import { LysnCalendar, LysnCelebrationCardView, type LysnBirthdayCard, type LysnCelebrationEvent } from "./lysn-calendar";
 import { LysnSubscriptionPicker } from "./lysn-subscription-picker";
+import { useStickerRevision } from "../chat/use-sticker-revision";
+import { editLysnUserPacks, lysnUserPacks } from "@/lib/custom-sticker-storage";
 import { LysnStickerManager } from "./lysn-sticker-manager";
 import { loadCharacters, CHARACTERS_UPDATED_EVENT } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
@@ -259,7 +261,22 @@ export function LysnApp({ onClose, onNotice }: { onClose: () => void; onNotice?:
   const searchedMessages = chatSearchQuery.trim() ? messages.filter(m => [m.original, m.translated, m.quote?.original, m.quote?.translated].some(value => value?.toLocaleLowerCase().includes(chatSearchQuery.trim().toLocaleLowerCase()))) : [];
   const subscribed = Boolean(selected && state.subscribedIds.includes(selected));
   const user = state.userProfile;
-  const userPacks = user.stickerPacks?.length ? user.stickerPacks : (user.stickers?.length ? [{ id: "lysn_legacy_user_stickers", name: "我的表情", stickers: user.stickers }] : []);
+  const stickerRevision = useStickerRevision();
+  useEffect(() => {
+    const next = loadLysn();
+    const { stickerPacks, stickers } = next.userProfile;
+    const legacy = stickerPacks?.length ? stickerPacks : stickers?.length
+      ? [{ id: "lysn_legacy_user_stickers", name: "我的表情", stickers }] : [];
+    if (!legacy.length) return;
+    editLysnUserPacks([], legacy);
+    delete next.userProfile.stickerPacks;
+    delete next.userProfile.stickers;
+    saveLysn(next);
+  }, []);
+  const userPacks = useMemo(() => {
+    if (route === "myStickers") return lysnUserPacks();
+    return route === "chat" && selected ? lysnUserPacks(selected).filter(pack => pack.stickers.length) : [];
+  }, [route, selected, stickerRevision]);
   const days = selected ? subscriptionDays(state, selected) : 1;
   const limit = replyCharacterLimit(days);
   const remaining = selected ? remainingFanReplies(state, selected) : 3;
@@ -632,12 +649,6 @@ export function LysnApp({ onClose, onNotice }: { onClose: () => void; onNotice?:
   };
 
   const updatePacks = (packs: LysnStickerPack[]) => updateRoom({ stickerPacks: packs });
-  const updateUserPacks = (packs: LysnStickerPack[]) => {
-    const next = loadLysn();
-    next.userProfile = { ...next.userProfile, stickerPacks: packs, stickers: [] };
-    commit(next);
-  };
-
   const toggleFavorite = (id: string) => {
     const saved = room.favoriteMessageIds || [];
     updateRoom({ favoriteMessageIds: saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id] });
@@ -775,12 +786,12 @@ export function LysnApp({ onClose, onNotice }: { onClose: () => void; onNotice?:
       <input ref={uploadRef} className={styles.hiddenInput} type="file" accept="image/*" onChange={e => { void handleUpload(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
 
       {root && <>
-        <header className={styles.rootHeader}><h1>{tab === "friends" ? "FRIENDS" : tab === "chats" ? "CHATS" : "MORE"}</h1><div className={styles.rootActions}>{tab !== "more" ? <button type="button" aria-label="搜索" onClick={() => setSearchOpen(v => !v)}><Search size={23}/></button> : <button type="button" aria-label="设置" onClick={() => { setSettingsReturn(null); setRoute("settings"); }}><Settings2 size={22}/></button>}</div></header>
+        <header className={styles.rootHeader}><h1>{tab === "more" ? "MORE" : <button type="button" onClick={onClose} aria-label={tab === "friends" ? "FRIENDS，返回桌面" : "CHATS，返回桌面"}>{tab === "friends" ? "FRIENDS" : "CHATS"}</button>}</h1><div className={styles.rootActions}>{tab !== "more" ? <button type="button" aria-label="搜索" onClick={() => setSearchOpen(v => !v)}><Search size={23}/></button> : <button type="button" aria-label="设置" onClick={() => { setSettingsReturn(null); setRoute("settings"); }}><Settings2 size={22}/></button>}</div></header>
         {searchOpen && tab !== "more" && <input autoFocus className={styles.searchInput} aria-label="搜索角色" placeholder="搜索艺人" value={query} onChange={e => setQuery(e.target.value)} />}
         <main className={styles.rootScroll} key={tab}>
           {tab === "friends" && <><p className={styles.sectionLabel}>我的资料</p><button type="button" className={styles.myMini} onClick={() => setRoute("myProfile")}><Avatar src={user.avatar} name={user.name}/><span><b>{user.name}</b></span><ChevronRight size={18}/></button><div className={styles.sectionRule}/><p className={styles.sectionLabel}>推荐好友 <span>{filteredCharacters.length}</span></p>{filteredCharacters.filter(c=>!isSupportingCharacter(c)).map(c => <button type="button" className={styles.friendRow} key={c.id} onClick={() => { setArtistReturn(null); setSelected(c.id); setRoute("artist"); }}><Avatar src={state.profiles[c.id]?.avatar || c.avatar} name={c.name}/><span><b>{state.profiles[c.id]?.name || c.name}</b><small>{state.profiles[c.id]?.bio || state.profiles[c.id]?.group || ""}</small></span><ChevronRight size={16}/></button>)}{filteredCharacters.some(isSupportingCharacter)&&<details><summary className={styles.sectionLabel}>NPC（配角）</summary>{filteredCharacters.filter(isSupportingCharacter).map(c => <button type="button" className={styles.friendRow} key={c.id} onClick={() => { setArtistReturn(null); setSelected(c.id); setRoute("artist"); }}><Avatar src={state.profiles[c.id]?.avatar || c.avatar} name={c.name}/><span><b>{state.profiles[c.id]?.name || c.name}</b><small>{state.profiles[c.id]?.bio || state.profiles[c.id]?.group || ""}</small></span><ChevronRight size={16}/></button>)}</details>}{!characters.length && <p className={styles.empty}>还没有角色，先在小手机的角色页面创建。</p>}</>}
           {tab === "chats" && <><p className={styles.sectionLabel}>最近的聊天室</p>{characters.filter(c => (state.subscribedIds.includes(c.id) || Boolean(state.rooms[c.id]?.cancelledAt)) && filteredCharacters.some(x => x.id === c.id)).sort((a, b) => Number(Boolean(state.rooms[b.id]?.pinned)) - Number(Boolean(state.rooms[a.id]?.pinned)) || (state.messages.filter(m => m.characterId === b.id).at(-1)?.createdAt || 0) - (state.messages.filter(m => m.characterId === a.id).at(-1)?.createdAt || 0)).map(c => { const rows = state.messages.filter(m => m.characterId === c.id); const last = rows.at(-1); const unread = rows.filter(m => m.sender === "artist" && m.createdAt > (state.readAt[c.id] || 0)).length; return <button type="button" className={styles.chatRow} key={c.id} onClick={() => openChat(c.id)}><Avatar src={state.profiles[c.id]?.avatar || c.avatar} name={c.name}/><span><b>{state.rooms[c.id]?.pinned ? "⌃ " : ""}{state.rooms[c.id]?.chatName || state.profiles[c.id]?.name || c.name}</b><small>{last?.original || "还没有消息"}</small></span><aside><time>{last ? new Date(last.createdAt).toLocaleDateString() : ""}</time>{unread > 0 && <i>{unread}</i>}</aside></button>; })}{!state.subscribedIds.length && <p className={styles.empty}>还没有聊天。到 FRIENDS 选择一位艺人，添加 bubble 好友。</p>}</>}
-          {tab === "more" && <><button type="button" className={styles.moreProfile} onClick={() => setRoute("myProfile")}><Avatar src={user.avatar} name={user.name}/><b>{user.name}</b></button><div className={styles.sectionRule}/><button type="button" className={styles.moreRow} onClick={() => setRoute("myProfile")}><UserRound size={21}/>我的资料<ChevronRight size={19}/></button><button type="button" className={styles.moreRow} onClick={() => setRoute("myStickers")}><Smile size={21}/>我的表情包<ChevronRight size={19}/></button><button type="button" className={styles.moreRow} onClick={() => { setSettingsReturn(null); setRoute("settings"); }}><Settings2 size={21}/>设置<ChevronRight size={19}/></button><button type="button" className={styles.moreRow} onClick={onClose}><X size={21}/>返回桌面<ChevronRight size={19}/></button></>}
+          {tab === "more" && <><button type="button" className={styles.moreProfile} onClick={() => setRoute("myProfile")}><Avatar src={user.avatar} name={user.name}/><b>{user.name}</b></button><div className={styles.sectionRule}/><button type="button" className={styles.moreRow} onClick={() => setRoute("myProfile")}><UserRound size={21}/>我的资料<ChevronRight size={19}/></button><button type="button" className={styles.moreRow} onClick={() => setRoute("myStickers")}><Smile size={21}/>我的表情包<ChevronRight size={19}/></button><button type="button" className={styles.moreRow} onClick={() => { setSettingsReturn(null); setRoute("settings"); }}><Settings2 size={21}/>设置<ChevronRight size={19}/></button></>}
         </main>
         <nav data-phone-nav="docked" className={styles.bottomNav} aria-label="Lysn 导航">{(["friends", "chats", "more"] as const).map(item => <button type="button" key={item} className={tab === item ? styles.activeTab : ""} onClick={() => { setTab(item); setSearchOpen(false); setQuery(""); }} aria-label={item === "friends" ? "好友" : item === "chats" ? "聊天" : "我的"}>{item === "friends" ? <UserRound size={24}/> : item === "chats" ? <MessageCircle size={24}/> : <MoreHorizontal size={25}/>}<small>{item === "friends" ? "好友" : item === "chats" ? "聊天" : "我的"}</small></button>)}</nav>
       </>}
@@ -808,7 +819,7 @@ export function LysnApp({ onClose, onNotice }: { onClose: () => void; onNotice?:
 
       {route === "media" && <>{header("总览")}<main className={`${styles.libraryScroll} ${styles.mediaGrid}`}>{mediaItems.length ? mediaItems.map((m, index, arr) => <div key={m.id} className={styles.mediaTile}>{(index === 0 || formatDateGroup(arr[index - 1].createdAt) !== formatDateGroup(m.createdAt)) && <p className={styles.libraryDate}>{formatDateGroup(m.createdAt)}</p>}{m.kind === "photo" ? m.imageUrl ? <button type="button" className={styles.mediaImage} onClick={() => setViewerUrl(m.imageUrl || "")}><AssetImage src={m.imageUrl}/></button> : <button type="button" className={styles.textPhoto} onClick={() => openEditMessage(m)}><span className={styles.photoTextScroll}>{m.photoDescription || m.original}</span></button> : <button type="button" className={styles.mediaVoiceCard} onClick={() => setVoiceViewer(m)}><div className={styles.mediaVoiceCardName}>{displayName}</div><Avatar src={avatar} name={displayName} className={styles.mediaVoiceAvatar}/><div className={styles.mediaVoiceDuration}>{`00:${String(estimateVoiceSeconds(m)).padStart(2, "0")}`}</div></button>}</div>) : <p className={styles.empty}>艺人发送的图片和语音会自动收在这里。</p>}</main></>}
 
-      {route === "myStickers" && <>{header("我的表情包")}<main className={styles.libraryScroll}><LysnStickerManager title="我的表情包" packs={userPacks} onChange={updateUserPacks} onNotice={onNotice}/></main></>}
+      {route === "myStickers" && <>{header("我的表情包")}<main className={styles.libraryScroll}><LysnStickerManager title="我的表情包" packs={userPacks} onChange={packs => editLysnUserPacks(userPacks, packs)} onNotice={onNotice}/></main></>}
       {route === "stickers" && <>{header("该聊天室的表情包")}<main className={styles.libraryScroll}><LysnStickerManager title="该聊天室的表情包" packs={room.stickerPacks || []} onChange={updatePacks} onNotice={onNotice}/></main></>}
 
       {route === "artistEdit" && character && <>{header("编辑艺人资料", <button type="button" onClick={saveArtist}>保存</button>)}<main className={styles.editScroll}><div className={styles.editCover}>{artistDraft.cover ? <AssetImage src={artistDraft.cover} className={styles.coverImage}/> : <div className={styles.coverFallback}/>}<button type="button" className={styles.editCoverButton} onClick={() => requestUpload("artistCover")}><Camera size={18}/>更换背景</button><button type="button" className={styles.editAvatarButton} onClick={() => requestUpload("artistAvatar")}><Avatar src={artistDraft.avatar} name={artistDraft.name} className={`${styles.editAvatar} ${styles.artistAvatarRing}`}/><Camera size={17}/></button></div><div className={styles.fields}>{editField("Lysn 昵称", artistDraft.name, value => setArtistDraft(prev => ({ ...prev, name: value })))}{editField("简介", artistDraft.bio || "", value => setArtistDraft(prev => ({ ...prev, bio: value })))}{editField("组合 / 所属", artistDraft.group || "", value => setArtistDraft(prev => ({ ...prev, group: value })))}{imageLinkField("头像图片链接（可选）", artistDraft.avatar, value => setArtistDraft(prev => ({ ...prev, avatar: value })))}{imageLinkField("背景图片链接（可选）", artistDraft.cover || "", value => setArtistDraft(prev => ({ ...prev, cover: value })))}<label className={styles.field}><span>开场白设置</span><textarea value={artistOpenerDraft} placeholder="用中文写内容也可以；会按艺人人设生成其使用语言的原文和中文译文。留空由艺人生成" onChange={e => setArtistOpenerDraft(e.target.value)} /></label><p>这里仅修改 Lysn 的显示资料，不影响 Chat 或 WVS。</p><button type="button" className={styles.primaryButton} onClick={saveArtist}>保存艺人资料</button></div></main></>}
