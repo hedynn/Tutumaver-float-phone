@@ -67,6 +67,7 @@ export type TwitterPost = {
   replyToId?: string;
   communityId?: string;
   trendId?: string;
+  trendLabel?: string;
   engagement?: TwitterEngagement;
   commentsGenerated?: boolean;
   createdAt: number;

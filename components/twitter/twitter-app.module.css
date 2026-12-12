@@ -55,6 +55,17 @@
 .searchBox input { width:100%; border:0; outline:0; background:transparent; font:inherit; color:inherit; }
 .heading { margin:17px 17px 10px; font-size:1.18em; }
 .trend { display:flex; flex-direction:column; align-items:flex-start; width:100%; padding:13px 18px; border:0; border-bottom:1px solid #edf0f2; background:none; text-align:left; gap:3px; }
+.trendHeader b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trendHeader button:disabled { opacity: .45; }
+.trendScroll {
+  overscroll-behavior-y: contain;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+}
 .trend span,.trend small { color:var(--tw-muted); font-size:.86em; }
 .trend b { font-size:1.08em; }
 .notice { width:100%; display:flex; align-items:center; gap:12px; padding:14px 17px; border:0; border-bottom:1px solid #e9edf0; text-align:left; background:none; }

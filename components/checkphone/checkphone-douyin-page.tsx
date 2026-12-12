@@ -14,9 +14,11 @@ import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import {
   ChevronLeft,
   Bell,
+  Bookmark,
   Clock3,
   Heart,
   LayoutGrid,
+  Clapperboard,
   RefreshCw,
   RotateCcw,
   ShoppingCart,
@@ -27,8 +29,6 @@ import {
   ImageIcon,
   AtSign,
   Smile,
-  X,
-  Maximize2,
 } from "lucide-react";
 import {
   ChatTeardrop as PhosphorChatTeardrop,
@@ -58,11 +58,11 @@ type CheckPhoneDouyinPageProps = {
 };
 
 type DouyinTabId = "works" | "saved" | "liked";
-const DOUYIN_TABS: Array<{ id: DouyinTabId; label: string }> = [
-  { id: "works", label: "作品" },
-  { id: "saved", label: "收藏" },
-  { id: "liked", label: "喜欢" },
-];
+const DOUYIN_TABS = [
+  { id: "works", label: "作品", icon: Clapperboard },
+  { id: "saved", label: "收藏", icon: Bookmark },
+  { id: "liked", label: "喜欢", icon: Heart },
+] as const;
 
 const DOUYIN_PROFILE_SHORTCUTS = [
   { label: "我的订单", icon: ShoppingCart },
@@ -310,7 +310,6 @@ export function CheckPhoneDouyinPage({
     () => getTabVideos(payload, selectedTab),
     [payload, selectedTab],
   );
-  const selectedTabIndex = DOUYIN_TABS.findIndex((tab) => tab.id === selectedTab);
   const allVideos = useMemo(
     () =>
       payload
@@ -927,7 +926,6 @@ export function CheckPhoneDouyinPage({
               flex: 1,
               minHeight: 0,
               overflowY: "auto",
-              paddingBottom: "96px",
               background: "#fff",
               display: "flex",
               flexDirection: "column",
@@ -936,13 +934,13 @@ export function CheckPhoneDouyinPage({
             <div
               style={{
                 position: "relative",
-                padding: "calc(var(--cp-appbar-safe-top) + 118px) 16px 76px",
+                padding: "calc(var(--cp-appbar-safe-top) + var(--cp-appbar-row-height, 42px) + 15px) 16px 37px",
                 background:
                   "radial-gradient(circle at 6% 3%, rgba(210, 202, 232, 0.92) 0 18%, rgba(210, 202, 232, 0) 42%), radial-gradient(circle at 90% 4%, rgba(202, 240, 237, 0.95) 0 20%, rgba(202, 240, 237, 0) 44%), radial-gradient(ellipse at 52% 46%, rgba(82, 160, 224, 0.82) 0 34%, rgba(82, 160, 224, 0) 66%), linear-gradient(155deg, #a8bddb 0%, #86bce7 28%, #438fce 58%, #2f78bf 100%)",
                 overflow: "hidden",
               }}
             >
-            <div style={{ display: "flex", gap: "16px", alignItems: "center", transform: "translateY(-42px)" }}>
+            <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
               <div style={{ position: "relative" }}>
                 <div
                   style={{
@@ -1120,65 +1118,6 @@ export function CheckPhoneDouyinPage({
 
             <div
               style={{
-                display: "flex",
-                justifyContent: "space-around",
-                borderBottom: "1px solid #f0f0f0",
-                position: "sticky",
-                top: "calc(var(--cp-appbar-safe-top) + 40px)",
-                background: "#fff",
-                zIndex: 30,
-                paddingTop: "8px",
-                overflow: "hidden",
-              }}
-            >
-              {DOUYIN_TABS.map((tab) => {
-                const isActive = tab.id === selectedTab;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setSelectedTab(tab.id)}
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      padding: "12px 0 8px",
-                      fontSize: "calc(15px*var(--app-text-scale,1))",
-                      fontWeight: isActive ? 600 : 400,
-                      color: isActive ? "#111" : "#666",
-                      flex: 1,
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-              <div
-                aria-hidden="true"
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  bottom: 0,
-                  width: `${100 / DOUYIN_TABS.length}%`,
-                  height: "2px",
-                  display: "flex",
-                  justifyContent: "center",
-                  transform: `translateX(${Math.max(0, selectedTabIndex) * 100}%)`,
-                  transition: "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)",
-                  pointerEvents: "none",
-                }}
-              >
-                <span
-                  style={{
-                    width: "100%",
-                    height: "2px",
-                    background: "#111",
-                  }}
-                />
-              </div>
-            </div>
-
-            <div
-              style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(3, 1fr)",
                 gap: "1px",
@@ -1264,6 +1203,19 @@ export function CheckPhoneDouyinPage({
             )}
           </div>
           </div>
+          <nav data-phone-nav="docked" className="cp-douyin-profile-nav" aria-label="抖音主页">
+            {DOUYIN_TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={selectedTab === id ? "page" : undefined}
+                onClick={() => setSelectedTab(id)}
+              >
+                <Icon size={20} strokeWidth={selectedTab === id ? 2.3 : 1.75} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
         </>
       )}
 
@@ -1363,63 +1315,63 @@ export function CheckPhoneDouyinPage({
           </div>
 
           {commentsOpen && (
-            <div className="cp-douyin-comment-sheet" role="dialog" aria-modal="true" aria-label="评论">
-              <div className="cp-douyin-comment-sheet-actions">
-                <button type="button" aria-label="全屏评论">
-                  <Maximize2 size={18} strokeWidth={2.2} />
-                </button>
-                <button type="button" aria-label="关闭评论" onClick={() => setCommentsOpen(false)}>
-                  <X size={24} strokeWidth={2.2} />
-                </button>
+            <>
+              <button
+                type="button"
+                className="cp-douyin-comments-backdrop"
+                aria-label="关闭评论区"
+                onClick={() => setCommentsOpen(false)}
+              />
+              <div className="cp-douyin-comment-sheet" role="dialog" aria-modal="true" aria-label="评论">
+                <div className="cp-douyin-comment-sheet-title">
+                  {formatCount(activeVideo.commentCount ?? activeVideo.comments.length)} 条评论
+                </div>
+                <div className="cp-douyin-comment-sheet-list">
+                  {activeVideoComments.length > 0 ? (
+                    activeVideoComments.map((comment, index) => {
+                      const isReply = Boolean(comment.replyToCommentId || comment.replyTo);
+                      const commentAuthor = resolveDouyinDisplayName(comment.authorName);
+                      const replyTo = resolveDouyinDisplayName(comment.replyTo);
+                      return (
+                        <article
+                          key={comment.id}
+                          className={`cp-douyin-sheet-comment${isReply ? " cp-douyin-sheet-comment--reply" : ""}`}
+                        >
+                          <div className={`cp-douyin-sheet-avatar cp-douyin-sheet-avatar--${(index % 4) + 1}`}>
+                            <CheckPhoneAvatarImage label={commentAuthor} />
+                          </div>
+                          <div className="cp-douyin-sheet-comment-main">
+                            <strong>
+                              {commentAuthor}
+                              {replyTo ? <span>回复 {replyTo}</span> : null}
+                            </strong>
+                            <p><CheckPhoneBilingualText text={comment.text} tone="douyin" variant="inline" /></p>
+                            <div>
+                              <span>{formatVideoTime(comment.createdAt)}</span>
+                              <button type="button">回复</button>
+                            </div>
+                          </div>
+                          <button type="button" className="cp-douyin-sheet-like" aria-label="喜欢评论">
+                            <Heart size={22} strokeWidth={2.1} />
+                            {index % 3 === 0 ? <span>{index + 2}</span> : null}
+                          </button>
+                        </article>
+                      );
+                    })
+                  ) : (
+                    <div className="cp-douyin-comment-empty">还没有评论</div>
+                  )}
+                </div>
+                <div className="cp-douyin-sheet-inputbar">
+                  <button type="button">
+                    <span>期待你的评论</span>
+                    <ImageIcon size={19} strokeWidth={2.4} />
+                    <AtSign size={20} strokeWidth={2.4} />
+                    <Smile size={20} strokeWidth={2.4} />
+                  </button>
+                </div>
               </div>
-              <div className="cp-douyin-comment-sheet-title">
-                {formatCount(activeVideo.commentCount ?? activeVideo.comments.length)} 条评论
-              </div>
-              <div className="cp-douyin-comment-sheet-list">
-                {activeVideoComments.length > 0 ? (
-                  activeVideoComments.map((comment, index) => {
-                    const isReply = Boolean(comment.replyToCommentId || comment.replyTo);
-                    const commentAuthor = resolveDouyinDisplayName(comment.authorName);
-                    const replyTo = resolveDouyinDisplayName(comment.replyTo);
-                    return (
-                    <article
-                      key={comment.id}
-                      className={`cp-douyin-sheet-comment${isReply ? " cp-douyin-sheet-comment--reply" : ""}`}
-                    >
-                      <div className={`cp-douyin-sheet-avatar cp-douyin-sheet-avatar--${(index % 4) + 1}`}>
-                        <CheckPhoneAvatarImage label={commentAuthor} />
-                      </div>
-                      <div className="cp-douyin-sheet-comment-main">
-                        <strong>
-                          {commentAuthor}
-                          {replyTo ? <span>回复 {replyTo}</span> : null}
-                        </strong>
-                        <p><CheckPhoneBilingualText text={comment.text} tone="douyin" variant="inline" /></p>
-                        <div>
-                          <span>{formatVideoTime(comment.createdAt)}</span>
-                          <button type="button">回复</button>
-                        </div>
-                      </div>
-                      <button type="button" className="cp-douyin-sheet-like" aria-label="喜欢评论">
-                        <Heart size={22} strokeWidth={2.1} />
-                        {index % 3 === 0 ? <span>{index + 2}</span> : null}
-                      </button>
-                    </article>
-                    );
-                  })
-                ) : (
-                  <div className="cp-douyin-comment-empty">还没有评论</div>
-                )}
-              </div>
-              <div className="cp-douyin-sheet-inputbar">
-                <button type="button">
-                  <span>期待你的评论</span>
-                  <ImageIcon size={19} strokeWidth={2.4} />
-                  <AtSign size={20} strokeWidth={2.4} />
-                  <Smile size={20} strokeWidth={2.4} />
-                </button>
-              </div>
-            </div>
+            </>
           )}
         </div>
       )}

@@ -22,6 +22,7 @@ import type { PhotoStorySnapshot } from "@/lib/photo-story-data";
 
 import { formatTwitterCount } from "@/lib/twitter-metrics";
 import { twitterThreadReplies } from "@/lib/twitter-thread";
+import { isTwitterTrendPost, isTwitterTrendRefresh, twitterTrendScope } from "@/lib/twitter-trends";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import {
@@ -41,7 +42,7 @@ import { TwitterManagement } from "./twitter-management";
 import { refreshCommentTimes, refreshPostTimes } from "@/lib/social-post-time";
 import {
   createTwitterId, loadTwitterState, saveTwitterState, TWITTER_UPDATED_EVENT,
-  type TwitterEngagement, type TwitterMessage, type TwitterPost, type TwitterProfile, type TwitterState,
+  type TwitterEngagement, type TwitterMessage, type TwitterPost, type TwitterProfile, type TwitterState, type TwitterTrend,
 } from "@/lib/twitter-storage";
 import styles from "./twitter-app.module.css";
 
@@ -175,14 +176,13 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
   const [communityFootprintId, setCommunityFootprintId] = useState<string | null>(null);
   const [footprintActorId, setFootprintActorId] = useState<string | null>(null);
   const [composeCommunityId, setComposeCommunityId] = useState<string | null>(null);
-  const [trendFilter, setTrendFilter] = useState<string | null>(null);
+  const [selectedTrend, setSelectedTrend] = useState<TwitterTrend | null>(null);
   const [feedHint, setFeedHint] = useState("");
   const [originalShown, setOriginalShown] = useState<Record<string, boolean>>({});
   const [sensitiveRevealed, setSensitiveRevealed] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
-  const [searchResultIds, setSearchResultIds] = useState<string[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
+  const [resultLoadingScope, setResultLoadingScope] = useState<string | null>(null);
   const [dmFilter, setDmFilter] = useState<"all" | "strangers" | "following">("all");
   const [dmSearchOpen, setDmSearchOpen] = useState(false);
   const [dmSearch, setDmSearch] = useState("");
@@ -345,31 +345,45 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     } catch (error) { alert(error instanceof Error ? `生成失败：${error.message}` : "评论刷新失败。"); }
     finally { finishGeneration(); }
   };
-  const refreshWorld = async (targetCommunityId?: string, topicHint?: string, queryHint?: string) => {
-    if (!claimGeneration(targetCommunityId ? "社群" : topicHint || queryHint ? "话题" : "首页")) return;
+  const refreshWorld = async (targetCommunityId?: string, targetTrend?: TwitterTrend, queryHint?: string) => {
+    const focused = Boolean(targetTrend || queryHint);
+    const scope = targetCommunityId ? `community:${targetCommunityId}`
+      : targetTrend ? twitterTrendScope(targetTrend.label)
+      : queryHint ? `search:${queryHint}` : "home";
+    if (!claimGeneration(targetCommunityId ? "社群" : focused ? "话题" : "首页")) return;
     if (targetCommunityId) setCommunityBusyKind("members");
-    if (topicHint || queryHint) setSearchLoading(true);
+    if (focused) setResultLoadingScope(scope);
     try {
       const targetCommunity = stateRef.current.communities.find(c => c.id === targetCommunityId);
       const communityHint = targetCommunity ? `围绕“${targetCommunity.name}”社群写日常讨论，讨论主题：${targetCommunity.description || "日常交流"}；关联角色：${[...targetCommunity.characterIds, ...(targetCommunity.communityCharacterIds || [])].map(id => display(id).name).join("、") || "无"}。${targetCommunity.includeUserPersona ? `社群也公开关联用户人设“${stateRef.current.profile.name}”。` : "不要把用户描写成主持人或公开关联人物。"}只使用公开信息，不揭露角色副账号身份。` : "";
-      const searchHint = queryHint ? `每条帖子和评论都须与搜索词“${queryHint}”相关；不生成无关内容。` : topicHint ? `所有新帖子都围绕当前热门“${topicHint}”，trend 字段填写这条话题原文。` : "";
-      const seenResultText = topicHint || queryHint ? stateRef.current.posts.filter(post => searchResultIds.includes(post.id)).slice(-8).map(post => post.original.slice(0, 90)).join("；") : "";
-      const hint = [feedHint, communityHint, searchHint, seenResultText ? `不要重复已经显示的帖子：${seenResultText}` : ""].filter(Boolean).join("。");
-      const range = contentQuantity(topicHint || queryHint ? 'xSearch' : targetCommunity ? 'xCommunity' : 'xHome');
-      const desired = quantityTarget(range);
       const snapshot = stateRef.current;
-      const config = snapshot.sensitiveTopics;
-      const specialCount = !targetCommunityId && !topicHint && !queryHint && config.frequency && config.description.trim()
-        ? Array.from({ length: desired }, () => Math.random() * 100 < config.frequency).filter(Boolean).length : 0;
-      const scope = targetCommunityId ? `community:${targetCommunityId}` : topicHint || queryHint ? `search:${topicHint || queryHint}` : 'home';
       const scoped = snapshot.posts.filter(post => post.refreshScope === scope && !post.replyToId);
+      const relevant = targetTrend
+        ? snapshot.posts.filter(post => isTwitterTrendPost(post, targetTrend, snapshot))
+        : scoped;
+      const searchHint = targetTrend
+        ? `只生成围绕趋势“${targetTrend.label}”的帖子和评论，每条从不同角度参与同一话题，trend 字段填写这条话题原文。`
+        : queryHint ? `每条帖子和评论都须与搜索词“${queryHint}”相关；不生成无关内容。` : "";
+      const seenResultText = focused ? relevant.slice(-6).map(post => post.original.slice(0, 44)).join("；") : "";
+      const hint = [searchHint, seenResultText ? `不要重复已有帖子：${seenResultText}` : "", communityHint, focused ? "" : feedHint].filter(Boolean).join("。");
+      const range = contentQuantity(focused ? "xSearch" : targetCommunity ? "xCommunity" : "xHome");
+      const desired = quantityTarget(range);
+      const config = snapshot.sensitiveTopics;
+      const specialCount = !targetCommunityId && !focused && config.frequency && config.description.trim()
+        ? Array.from({ length: desired }, () => Math.random() * 100 < config.frequency).filter(Boolean).length : 0;
       const recentBatches = [...new Set(scoped.map(post => post.refreshBatch ?? 0))].sort((a, b) => b - a).slice(0, 2);
       const refreshBatch = (recentBatches[0] ?? 0) + 1;
       const followupPosts = scoped.filter(post => recentBatches.includes(post.refreshBatch ?? 0) && !post.sensitive && (post.engagement?.comments ?? 0) >= 5)
         .sort((a,b) => b.createdAt - a.createdAt).slice(0, 6).sort(() => Math.random() - .5).slice(0, 2);
-      const batch = await generateTwitterWorldBatch(snapshot, hint, desired, false, targetCommunity ? [...targetCommunity.characterIds, ...(targetCommunity.includeUserPersona ? ['user'] : [])] : [], followupPosts, specialCount, range.max === null);
-      const seen = new Set<string>();
-      batch.posts = batch.posts.filter(post => { const key = post.original.trim(); if (seen.has(key)) return false; seen.add(key); return true; });
+      const batch = await generateTwitterWorldBatch(snapshot, hint, desired, false, targetCommunity ? [...targetCommunity.characterIds, ...(targetCommunity.includeUserPersona ? ['user'] : [])] : [], followupPosts, specialCount, range.max === null, focused);
+      const postKey = (original: string) => original.normalize("NFKC").trim().toLowerCase();
+      const seen = new Set(focused ? relevant.map(post => postKey(post.original)) : []);
+      batch.posts = batch.posts.filter(post => {
+        const key = postKey(post.original);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
       for (let i = batch.posts.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [batch.posts[i], batch.posts[j]] = [batch.posts[j], batch.posts[i]];
@@ -378,15 +392,15 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
       commit(current => {
         const now = Date.now();
         const postTimes = refreshPostTimes(batch.posts.length, now);
-        const trends = targetCommunity ? [] : batch.trends.map(t => ({ id: createTwitterId(), label: t.label, scope: t.scope, volume: Math.round(90 + stableFraction(t.label) * 9500), createdAt: now }));
+        const trends = targetCommunity || focused ? [] : batch.trends.map(t => ({ id: createTwitterId(), label: t.label, scope: t.scope, volume: Math.round(90 + stableFraction(t.label) * 9500), createdAt: now }));
         let next: TwitterState = { ...current };
         batch.posts.forEach((entry, index) => {
           const id = createTwitterId();
           generatedIds.push(id);
           const authorId = `npc:${createTwitterId()}`;
           next = { ...next, accounts: { ...next.accounts, [authorId]: { name: entry.name, handle: accountHandle(entry.handle || entry.name), bio: "", followers: Math.floor(stableFraction(id) * 600), visibility: "public", avatarUrl: STRANGER_AVATAR } } };
-          const trend = current.trends.find(t => t.label === topicHint) || trends.find(t => t.label === entry.trend) || current.trends.find(t => t.label === entry.trend);
-          const post: TwitterPost = { id,memoryBatchId:id, authorId, refreshScope: scope, refreshBatch, original: entry.original, translated: entry.translated, imageDescription: entry.imageDescription || undefined, sensitive: entry.sensitive || undefined, trendId: targetCommunity ? undefined : trend?.id, communityId: targetCommunity?.id, createdAt: postTimes[index], engagement: engagementFor(id, next.accounts[authorId].followers, entry.comments.length), commentsGenerated: true };
+          const trend = targetTrend || current.trends.find(t => t.label === entry.trend) || trends.find(t => t.label === entry.trend);
+          const post: TwitterPost = { id,memoryBatchId:id, authorId, refreshScope: scope, refreshBatch, original: entry.original, translated: entry.translated, imageDescription: entry.imageDescription || undefined, sensitive: entry.sensitive || undefined, trendId: targetCommunity ? undefined : trend?.id, trendLabel: targetCommunity ? undefined : trend?.label || entry.trend || undefined, communityId: targetCommunity?.id, createdAt: postTimes[index], engagement: engagementFor(id, next.accounts[authorId].followers, entry.comments.length), commentsGenerated: true };
           next = { ...next, posts: [...next.posts, post] };
           next = addComments(next, id, entry.comments, now,id);
         });
@@ -395,19 +409,17 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
         }
         return next;
       });
-      if (topicHint || queryHint) setSearchResultIds(ids => [...ids, ...generatedIds]);
-      setFeedHint("");
+      if (!focused) setFeedHint("");
       const minimum = range.min;
       onNotice?.(`本次新增 ${generatedIds.length} 条${generatedIds.length < minimum ? `，低于设定的最低 ${minimum} 条` : ""}。`);
     } catch (error) { alert(error instanceof Error ? `生成失败：${error.message}` : "动态刷新失败。"); }
-    finally { finishGeneration(); setSearchLoading(false); if (targetCommunityId) setCommunityBusyKind(null); }
+    finally { finishGeneration(); if (focused) setResultLoadingScope(null); if (targetCommunityId) setCommunityBusyKind(null); }
   };
   const refreshTrends = async () => {
     if (!claimGeneration("热门")) return;
     try {
       const labels = await generateTwitterTrends(stateRef.current);
       commit(current => ({ ...current, trends: labels.map(label => ({ id: createTwitterId(), label, scope: "world" as const, volume: Math.round(90 + stableFraction(label) * 9500), createdAt: Date.now() })) }));
-      setTrendFilter(null);
       const min=contentQuantity("xTrends").min;
       onNotice?.(`本次新增 ${labels.length} 条趋势${labels.length<min?`，低于设定的最低 ${min} 条`:""}。`);
     } catch (error) { alert(error instanceof Error ? `生成失败：${error.message}` : "热门刷新失败。"); }
@@ -671,7 +683,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
         {post.replyToId && <div className={styles.replyContext}>回复 @{display(state.posts.find(p => p.id === post.replyToId)?.authorId || "user").handle}</div>}
         {translated && <div className={styles.postTranslationLine}><span>{sourceLanguage(post.original) ? `翻译自${sourceLanguage(post.original)}` : "已翻译"}</span><button className={styles.postTranslationToggle} onClick={() => setOriginalShown(current => ({ ...current, [post.id]: !current[post.id] }))}>{showOriginal ? "显示译文" : "显示原文"}</button></div>}
         <button className={styles.postText} onClick={() => { if (!compact) { setThreadId(post.replyToId || post.id); setCommentTargetId(null); } }}>{content.body}</button>
-        {content.tags.length > 0 && <div className={styles.postTags}>{content.tags.map((tag, index) => <button key={`${tag}-${index}`} onClick={() => { setTab("explore"); setSearch(tag); setSubmittedSearch(tag); setSearchResultIds([]); setTrendFilter(null); setThreadId(null); void refreshWorld(undefined, undefined, tag); }}>{tag}</button>)}</div>}
+        {content.tags.length > 0 && <div className={styles.postTags}>{content.tags.map((tag, index) => <button key={`${tag}-${index}`} onClick={() => { setTab("explore"); setSearch(tag); setSubmittedSearch(tag); setSelectedTrend(null); setThreadId(null); void refreshWorld(undefined, undefined, tag); }}>{tag}</button>)}</div>}
         {post.sensitive && (post.imageDescription || post.imageRefs?.length || post.imageRef) && !sensitiveRevealed[post.id] ? <button type="button" className={styles.sensitiveCover} onClick={() => setSensitiveRevealed(current => ({ ...current, [post.id]: true }))} aria-label="查看遮罩下的内容">{state.sensitiveTopics.coverRef && <StoredImage imageRef={state.sensitiveTopics.coverRef} />}</button> : <>
           {post.media && <OnceMedia media={post.media} mediaKey={post.id}/>}
           {!post.imageDescription && (post.imageRefs?.length || post.imageRef) && <div className={styles.postImageGrid}>{(post.imageRefs?.length ? post.imageRefs : [post.imageRef!]).map((ref, i) => <div role="button" tabIndex={0} className={styles.postImage} key={`${ref}-${i}`} onClick={() => { setThreadId(post.id); }}>{findTextImageByRef('twitter',ref)?<TextImage userOwned={post.authorId==='user'||post.authorId==='user:alt'} appId="twitter" contentId={post.id+':'+i} prompt={findTextImageByRef('twitter',ref)!.originalPrompt} initialRef={ref} onApply={(next,prompt)=>commit(current=>({...current,posts:current.posts.map(p=>p.id===post.id?{...p,imageRefs:(p.imageRefs?.length?p.imageRefs:[p.imageRef!]).map((old,j)=>j===i?next?.replace(/^asset:\/\//,'')||old:old)}:p)}))}/>:<StoredImage imageRef={ref} />}</div>)}</div>}
@@ -692,8 +704,14 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
 
   const profile = profileId ? display(profileId) : null;
   const profileCharacterId = profileId ? state.importedCharacterIds.find(id => id === profileId || `${id}:alt` === profileId) || (state.communityCharacters[profileId] ? profileId : undefined) : undefined;
+  const searchScope = submittedSearch ? `search:${submittedSearch}` : null;
+  const searchPosts = searchScope ? posts.filter(post => post.refreshScope === searchScope) : [];
+  const trendScope = selectedTrend ? twitterTrendScope(selectedTrend.label) : null;
+  const trendPosts = useMemo(() => selectedTrend
+    ? posts.filter(post => isTwitterTrendPost(post, selectedTrend, state))
+    : [], [posts, selectedTrend, state]);
   const filtered = posts.filter(post => {
-    if (post.communityId) return false;
+    if (post.communityId || isTwitterTrendRefresh(post)) return false;
     const mine = post.authorId.startsWith("user");
     if (feedMode === "following") return mine || state.following.includes(post.authorId) || state.importedCharacterIds.includes(post.authorId.replace(/:alt$/, "")) || !!state.communityCharacters[post.authorId];
     return mine || (!state.importedCharacterIds.includes(post.authorId.replace(/:alt$/, "")) && !state.communityCharacters[post.authorId] && !post.authorId.startsWith("group:"));
@@ -725,8 +743,39 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
         {filtered.length ? filtered.map(post => renderPost(post)) : <div className={styles.empty}><b>{feedMode === "following" ? "还没有角色动态" : "这里还没有动态"}</b><p>{feedMode === "following" ? "下拉选择角色账号，生成帖子。" : "下拉刷新，看看世界里发生了什么。"}</p></div>}
         
       </>}
-      {tab === "explore" && <><form className={styles.searchBox} onSubmit={event => { event.preventDefault(); const term = search.trim(); if (!term) return; setTrendFilter(null); setSubmittedSearch(term); setSearchResultIds([]); void refreshWorld(undefined, undefined, term); }}><Search size={19} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜索帖子或话题" /><button type="submit" disabled={!search.trim()}>搜索</button></form>
-        {!submittedSearch && !trendFilter ? <><div className={styles.feedTools}><strong>当前热门</strong><button onClick={() => { void refreshTrends(); }}><RefreshCw size={15} />刷新趋势</button></div>{state.trends.length ? state.trends.map(trend => <button className={styles.trend} key={trend.id} onClick={() => { setTrendFilter(trend.id); setSubmittedSearch(""); setSearchResultIds([]); setSearch(""); void refreshWorld(undefined, trend.label); }}><span>当前热门</span><b>{trend.label}</b><small>{countLabel(trend.volume)} 次讨论</small></button>) : <div className={styles.empty}>刷新趋势，生成五条符合世界观的热门话题。</div>}</> : <><div className={styles.resultHeading}><button onClick={() => { setTrendFilter(null); setSubmittedSearch(""); setSearchResultIds([]); }}><ArrowLeft size={18} />返回热门</button><b>{submittedSearch || state.trends.find(t => t.id === trendFilter)?.label}</b></div>{searchResultIds.map(id => posts.find(post => post.id === id)).filter((post): post is TwitterPost => !!post).map(post => renderPost(post))}{searchLoading && <div className={styles.loadingResults}><RefreshCw className={styles.spinning} size={18} />正在生成相关帖子…</div>}{!searchLoading && searchResultIds.length === 0 && <div className={styles.empty}>还没有相关帖子，重新搜索试试。</div>}{searchResultIds.length > 0 && <button className={styles.loadMore} onClick={() => { void refreshWorld(undefined, trendFilter ? state.trends.find(t => t.id === trendFilter)?.label : undefined, submittedSearch || undefined); }}>查看更多</button>}</>}
+      {tab === "explore" && <>
+        <form className={styles.searchBox} onSubmit={event => {
+          event.preventDefault();
+          const term = search.trim();
+          if (!term || busy) return;
+          setSubmittedSearch(term);
+          void refreshWorld(undefined, undefined, term);
+        }}>
+          <Search size={19} />
+          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜索帖子或话题" />
+          <button type="submit" disabled={!search.trim() || busy}>搜索</button>
+        </form>
+        {submittedSearch ? <>
+          <div className={styles.resultHeading}>
+            <button type="button" onClick={() => setSubmittedSearch("")}><ArrowLeft size={18} />返回热门</button>
+            <b>{submittedSearch}</b>
+          </div>
+          {searchPosts.map(post => renderPost(post))}
+          {resultLoadingScope === searchScope
+            ? <div className={styles.loadingResults}><RefreshCw className={styles.spinning} size={18} />正在生成相关帖子…</div>
+            : searchPosts.length === 0 && <div className={styles.empty}>还没有相关帖子。</div>}
+          <button type="button" className={styles.loadMore} disabled={busy} onClick={() => { void refreshWorld(undefined, undefined, submittedSearch); }}>查看更多</button>
+        </> : <>
+          <div className={styles.feedTools}>
+            <strong>当前热门</strong>
+            <button type="button" disabled={busy} onClick={() => { void refreshTrends(); }}><RefreshCw size={15} />刷新趋势</button>
+          </div>
+          {state.trends.length ? state.trends.map(trend => (
+            <button type="button" className={styles.trend} key={trend.id} onClick={() => setSelectedTrend(trend)}>
+              <span>当前热门</span><b>{trend.label}</b><small>{countLabel(trend.volume)} 次讨论</small>
+            </button>
+          )) : <div className={styles.empty}>刷新趋势，生成符合世界观的热门话题。</div>}
+        </>}
       </>}
       {tab === "notices" && <><div className={styles.feedTools}><span>与你有关的互动</span>{visibleNotices.some(n => !n.read) && <button onClick={() => commit(current => ({ ...current, notices: current.notices.map(n => (n.recipientId||current.posts.find(p=>p.id===n.postId)?.authorId)===activeAccount?{...n,read:true}:n) }))}>全部已读</button>}</div>
         {visibleNotices.length ? visibleNotices.map(notice => <button className={styles.notice} key={notice.id} onClick={() => { if (notice.postId) setThreadId(notice.postId); commit(current => ({ ...current, notices: current.notices.map(n => n.id === notice.id ? { ...n, read: true } : n) })); }}><Avatar label={display(notice.actorId).name} image={display(notice.actorId).avatarUrl} /><span><b>{display(notice.actorId).name}</b> {notice.kind === "reply" ? "回复了你的内容" : "喜欢了你的帖子"}<small>{notice.text}</small></span>{!notice.read && <i className={styles.dot} />}</button>) : <div className={styles.empty}><b>还没有通知</b><p>角色与你互动，或陌生人回复你的评论时，会显示在这里。</p></div>}
@@ -740,6 +789,32 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     <nav data-phone-nav="docked" className={styles.nav}>
       {([["home", Home, "主页"], ["explore", Search, "搜索"], ["notices", Bell, "通知"], ["messages", MessageCircle, "私信"]] as const).map(([key, Icon, label]) => <button key={key} className={tab === key ? styles.navActive : ""} onClick={() => { setTab(key); setThreadId(null); setProfileId(null); setConversationId(null); }} aria-label={label}><Icon size={23} fill={tab === key && key !== "explore" ? "currentColor" : "none"} />{key === "notices" && visibleNotices.some(n => !n.read) && <span className={styles.navDot} />}</button>)}
     </nav>
+
+    {tab === "explore" && selectedTrend && (
+      <section className={styles.page} aria-label={selectedTrend.label}>
+        <div className={`${styles.pageHeader} ${styles.trendHeader}`}>
+          <button type="button" onClick={() => setSelectedTrend(null)} aria-label="返回热门"><ArrowLeft size={22} /></button>
+          <b>{selectedTrend.label}</b>
+          <button type="button" disabled={busy} onClick={() => { void refreshWorld(undefined, selectedTrend); }} aria-label="刷新相关推文">
+            <RefreshCw size={20} className={resultLoadingScope === trendScope ? styles.spinning : ""} />
+          </button>
+        </div>
+        <PullRefresh
+          key={trendScope}
+          className={`${styles.pageScroll} ${styles.trendScroll}`}
+          enabled={!busy}
+          busy={resultLoadingScope === trendScope}
+          onRefresh={() => refreshWorld(undefined, selectedTrend)}
+        >
+          {trendPosts.length ? trendPosts.map(post => renderPost(post)) : resultLoadingScope !== trendScope && (
+            <div className={styles.empty}>
+              <b>还没有相关推文</b>
+              <p>下拉或点右上角刷新，查看这个趋势的讨论。</p>
+            </div>
+          )}
+        </PullRefresh>
+      </section>
+    )}
 
     {drawerOpen && <div className={styles.drawerScrim} onClick={() => setDrawerOpen(false)}><aside className={styles.drawer} onClick={event => event.stopPropagation()}>
       <div className={styles.drawerAccountSwitch}><div className={styles.drawerAvatars}><button onClick={() => { setDrawerOpen(false); openProfile(activeAccount); }} aria-label="打开当前账号主页"><Avatar image={currentUserAccount.avatarUrl} label={currentUserAccount.name} size="large" /></button><button className={styles.drawerAltAvatar} onClick={() => { const next = activeAccount === "user" ? "user:alt" : "user"; if (!state.accounts["user:alt"]) { setDrawerOpen(false); openManagement({ initialAccountId: "user:alt", closeOnSave: true }); } else { setActiveAccount(next); setConversationId(null); setDrawerOpen(false); } }} title="切换主账号与副账号"><Avatar image={display(activeAccount === "user" ? "user:alt" : "user").avatarUrl} label={activeAccount === "user" ? state.accounts["user:alt"]?.name || "＋" : user.name} /></button></div><button className={styles.drawerIdentity} onClick={() => { setDrawerOpen(false); openProfile(activeAccount); }}><b>{currentUserAccount.name}</b><span>@{currentUserAccount.handle}</span><small>{formatTwitterCount(currentUserAccount.followingCount)} 正在关注　{formatTwitterCount(currentUserAccount.followers)} 关注者</small></button></div>
