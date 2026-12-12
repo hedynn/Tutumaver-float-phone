@@ -10,7 +10,7 @@ import { AppNotificationSetting, useSocialNotices } from "@/components/social/ap
 import { readSocialTarget } from "@/lib/social-notifications";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronRight, Clock3, Plus, RefreshCw, Send, Settings2, Share2, Trash2, X } from "lucide-react";
+import { ChevronLeft, Check, ChevronDown, ChevronRight, Clock3, Plus, RefreshCw, Send, Settings2, Share2, Trash2, X } from "lucide-react";
 import { pushChatMessage } from "@/lib/chat-storage";
 import type { QuestionBoxSnapshot } from "@/lib/question-box-chat";
 import { loadCharacters } from "@/lib/character-storage";
@@ -245,7 +245,7 @@ export function QuestionBoxApp({ onClose, onNotice }: { onClose: () => void; onN
   const pageTitle = page === "home" ? "提问箱" : page === "archive" ? "往期" : box ? display(box.ownerId, !boxOpen, box) + "的提问箱" : "提问箱";
 
   return <div className={styles.app}>
-    <header className={styles.header}><button aria-label="返回" onClick={back}><ArrowLeft size={21}/></button><strong>{pageTitle}</strong><div className={styles.headerActions}>{page === "home" && <button aria-label="刷新 C 的提问箱" title="为 C 开启提问箱" onClick={() => { setSelectedCharacters([]); setTopic(""); setTopicMode("persona"); setDuration(-1); setModal("characters"); }}><RefreshCw size={19}/></button>}<button aria-label="提问箱设置" onClick={() => setDrawer(true)}><Settings2 size={20}/></button></div></header>
+    <header className={styles.header}><button aria-label="返回" onClick={back}><ChevronLeft size={21}/></button><strong>{pageTitle}</strong><div className={styles.headerActions}>{page === "home" && <button aria-label="刷新 C 的提问箱" title="为 C 开启提问箱" onClick={() => { setSelectedCharacters([]); setTopic(""); setTopicMode("persona"); setDuration(-1); setModal("characters"); }}><RefreshCw size={19}/></button>}<button aria-label="提问箱设置" onClick={() => setDrawer(true)}><Settings2 size={20}/></button></div></header>
     <main className={styles.main}>
       {page === "home" && <><div className={styles.pageLead}><span>OPEN NOW</span><h1>正在开箱</h1><p>想回答的时候再回答。</p></div>{activeBoxes.map(row => sessionCard(row))}{!activeBoxes.length && <p className={styles.empty}>现在没有开放的提问箱。点底部 ＋ 开启自己的新一期，或点右上角刷新为 C 开箱。</p>}</>}
       {page === "archive" && <><div className={styles.pageLead}><span>PAST BOXES</span><h1>往期</h1><p>已经关闭的问题和回答都留在这里。</p></div>{closedBoxes.map(row => sessionCard(row))}{!closedBoxes.length && <p className={styles.empty}>还没有往期提问箱。</p>}</>}

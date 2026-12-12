@@ -482,7 +482,7 @@ export function ReadingViewer({ book, onBack }: Props) {
         () => chapters.reduce((sum, chapter) => sum + chapter.paragraphs.length, 0),
         [chapters],
     );
-    const charPickerBottom = showChat ? (chatExpanded ? 284 : 76) : 64;
+    const pickerBelow = showCharPicker && -chatOffset.y > window.innerHeight / 2;
     const paragraphRefs = useMemo(() => buildParagraphRefsFromChapters(chapters), [chapters]);
     const pdfRenderAnnotations = useMemo(() => {
         if (!isPdf) return annotations;
@@ -1547,6 +1547,7 @@ export function ReadingViewer({ book, onBack }: Props) {
     const [chatClosing, setChatClosing] = useState(false);
     const handleCloseChat = () => {
         if (chatClosing) return;
+        closeCharPicker();
         setChatClosing(true);
         setTimeout(() => {
             setShowChat(false);
@@ -2120,32 +2121,6 @@ export function ReadingViewer({ book, onBack }: Props) {
             {showCharPicker && (
                 <div className="absolute inset-0 z-40" onClick={closeCharPicker} />
             )}
-            {showCharPicker && (
-                <div
-                    className={`absolute left-3 z-50 g-card reading-char-picker ${charPickerClosing ? "reading-char-picker--closing" : ""}`}
-                    style={{ minWidth: 160, bottom: `${charPickerBottom}px`, ...chatFloatingStyle, padding: "16px 16px 16px 24px" }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <div className="chat-contact-list" style={{ padding: "4px 6px" }}>
-                        {enrichedContacts.map(c => (
-                            <div
-                                key={c.characterId}
-                                className="chat-contact-item"
-                                onClick={() => { setCompanionId(c.characterId); closeCharPicker(); generatedBatchesRef.current.clear(); prefetchedBatchStartRef.current = -1; }}
-                            >
-                                <div className="chat-contact-avatar"
-                                    style={companionId === c.characterId ? { outline: "3px solid var(--c-success)", outlineOffset: "2px" } : undefined}
-                                >
-                                    {c.char.avatar ? <img src={c.char.avatar} alt="" /> : <span className="chat-contact-avatar-fallback">{c.char.name[0]}</span>}
-                                </div>
-                                <span className="chat-contact-name">{c.char.name}</span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
-
             {/* Reading content */}
             <div
                 ref={scrollRef}
@@ -2363,10 +2338,37 @@ export function ReadingViewer({ book, onBack }: Props) {
                     onPointerUp={handleChatDragEnd}
                     onPointerCancel={handleChatDragEnd}
                 >
+                    {showCharPicker && !chatExpanded && (
+                        <div
+                            className={`reading-char-picker ${charPickerClosing ? "reading-char-picker--closing" : ""}`}
+                            style={pickerBelow ? { top: "calc(100% + 10px)" } : { bottom: "calc(100% + 10px)" }}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="chat-contact-list" style={{ padding: "4px 6px" }}>
+                                {enrichedContacts.map(c => (
+                                    <div
+                                        key={c.characterId}
+                                        className="chat-contact-item"
+                                        onClick={() => { setCompanionId(c.characterId); closeCharPicker(); generatedBatchesRef.current.clear(); prefetchedBatchStartRef.current = -1; }}
+                                    >
+                                        <div className="chat-contact-avatar"
+                                            style={companionId === c.characterId ? { outline: "3px solid var(--c-success)", outlineOffset: "2px" } : undefined}
+                                        >
+                                            {c.char.avatar ? <img src={c.char.avatar} alt="" /> : <span className="chat-contact-avatar-fallback">{c.char.name[0]}</span>}
+                                        </div>
+                                        <span className="chat-contact-name">{c.char.name}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
                     {!chatExpanded ? (
                         <div className="reading-chat-float-compact">
                             <button
                                 type="button"
+                                aria-label="选择陪读角色" aria-expanded={showCharPicker}
                                 onClick={() => { if (shouldIgnoreChatAction()) return; setShowCharPicker(!showCharPicker); }}
                                 className="reading-bottom-avatar"
                             >
@@ -2379,8 +2381,7 @@ export function ReadingViewer({ book, onBack }: Props) {
                             <button
                                 type="button"
                                 className="reading-chat-float-trigger"
-                                onClick={() => { if (shouldIgnoreChatAction()) return; setChatExpanded(true); closeCharPicker(); }}
-                                disabled={!companionId}
+                                onClick={() => { if (shouldIgnoreChatAction()) return; if (!companionId) return setShowCharPicker(!showCharPicker); setChatExpanded(true); closeCharPicker(); }}
                             >
                                 {companion ? `和${companion.name}讨论该章节...` : "选择陪读角色"}
                                 {chatMessages.length > 0 && <span className="ml-1 ts-11 text-[var(--c-icon-active)]">({chatMessages.length})</span>}

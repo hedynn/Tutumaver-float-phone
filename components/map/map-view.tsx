@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useMemo, useCallback, useRef, useEffect } from "react";
-import { ArrowLeft, BookOpen, LogOut, Bug, Map as MapIcon, MessageCircle, Save, Send, Palette, MoreHorizontal, X } from "lucide-react";
+import { ChevronLeft, BookOpen, LogOut, Bug, Map as MapIcon, MessageCircle, Save, Send, Palette, MoreHorizontal, X } from "lucide-react";
 import type { MapWorld, GameSave, NodeInteraction, EventScene, EventChoice, StreamMessage, Declaration } from "@/lib/map-types";
 import {
   saveGame,
@@ -1376,7 +1376,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         flexShrink: 0,
       }}>
         <button onClick={() => setShowArchiveConfirm(true)} style={{ width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", color: "var(--c-adv-text-dim)", cursor: "pointer" }}>
-          <ArrowLeft size={20} />
+          <ChevronLeft size={20} />
         </button>
 
         <div style={{ textAlign: "center", flex: 1 }}>

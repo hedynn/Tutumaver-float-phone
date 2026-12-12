@@ -1,7 +1,7 @@
 "use client";
 import { useAppBack } from "@/lib/back-navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Bell, Power, Volume2, VolumeX, X, Trophy, CircleDollarSign, Users } from "lucide-react";
+import { ChevronLeft, Bell, Power, Volume2, VolumeX, X, Trophy, CircleDollarSign, Users } from "lucide-react";
 import type { YtbChannel, YtbState, YtbStream, YtbMember } from "@/lib/ytb-storage";
 import { ytbContributionRank } from "@/lib/ytb-runtime";
 import { WALLET_CURRENCIES, syncCustomWalletCurrencies, loadWalletState } from "@/lib/wallet-storage";
@@ -36,7 +36,7 @@ export function YtbLiveRoom({stream,host,state,clock,busy,onBack,onEnd,onCalls,o
  const hasTitleTranslation=!!stream.titleTranslated&&stream.titleTranslated!==stream.title;
  return <div ref={liveRoot} className={s.liveRoom}>
   <section className={`${s.stage} ${mine?s.userStage:""}`} style={stream.cover?{backgroundImage:`linear-gradient(0deg,#0009,#0001 80%),url(${JSON.stringify(stream.cover)})`}:undefined}>
-   <div className={s.liveToolbar}><div><button onClick={onBack} aria-label={mine?"退出挂起":"返回"}>{mine?<X size={18}/>:<ArrowLeft size={18}/>}</button>{live&&<button className={s.power} onClick={onEnd} aria-label="结束直播"><Power size={18}/></button>}</div><div>
+   <div className={s.liveToolbar}><div><button onClick={onBack} aria-label={mine?"退出挂起":"返回"}>{mine?<X size={18}/>:<ChevronLeft size={18}/>}</button>{live&&<button className={s.power} onClick={onEnd} aria-label="结束直播"><Power size={18}/></button>}</div><div>
    <span className={s.viewerPill}>{stream.viewers.toLocaleString()} 人</span>{mine&&live&&<><button onClick={onBell} aria-label="订阅消息"><Bell size={19}/></button><button onClick={onAd}>AD</button></>}
    </div></div>
    <div ref={stage} className={s.stageLines} onScroll={e=>{const el=e.currentTarget;followStage.current=el.scrollHeight-el.scrollTop-el.clientHeight<35;}}>

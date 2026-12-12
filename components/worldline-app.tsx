@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ChevronRight, LockKeyhole, Plus, Check, Globe2, Pencil, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, LockKeyhole, Plus, Check, Globe2, Pencil, Trash2, X } from "lucide-react";
 import { CHARACTERS_UPDATED_EVENT, loadCharacters } from "@/lib/character-storage";
 import { syncLiveWorldEvent } from "@/lib/live-world-sync";
 import { dismissLiveWorldEvent, worldlineEnabledForApp, loadWorldlineState, saveWorldlineState, type Worldline, type WorldlineEvent, type WorldlineState, type WorldlineAccess, type WorldlineArchiveEntry } from "@/lib/worldline-storage";
@@ -126,7 +126,7 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
     finally { setAiBusy(false); }
   };
   return <div className="wl-app">
-    <header className="wl-top"><button aria-label="返回" onClick={back}><ArrowLeft size={21}/></button><span>世界线</span><span className="wl-top-placeholder"/></header>
+    <header className="wl-top"><button aria-label="返回" onClick={back}><ChevronLeft size={21}/></button><span>世界线</span><span className="wl-top-placeholder"/></header>
     <main className="wl-scroll">
       <div className="wl-title"><small>WORLDLINE</small><h1>{world?.name || "为故事建立一条世界线"}</h1><p>{world ? `${world.events.length} 个事件 · ${linkedCount} 位角色` : "事实、进度和每个人知道的部分，放在同一个地方。"}</p></div>
       {world && <div className="wl-switch"><button onClick={openWorldDetails}><span className="wl-switch-icon"><Globe2 size={19}/></span><span className="wl-switch-copy">当前世界<strong>{world.name}</strong></span><ChevronRight size={17}/></button></div>}

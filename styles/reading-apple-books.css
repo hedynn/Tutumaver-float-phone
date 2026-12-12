@@ -252,10 +252,8 @@
 .reading-list-cover[data-cover="0"] { --binding: #265567; }
 .reading-list-cover[data-cover="1"] { --binding: #993e4b; text-align: center; }
 .reading-list-cover[data-cover="2"] { --binding: #f1dcba; color: #263549; }
-.reading-list-cover[data-cover="3"] { --binding: #315b48; }
-.reading-list-cover[data-cover="4"] { --binding: #514474; text-align: center; }
-.reading-list-cover[data-cover="5"] { --binding: #eee9da; color: #282b39; font-family: system-ui, sans-serif; }
-.reading-list-cover[data-cover="6"] { --binding: #203b67; }
+.reading-list-cover[data-cover="3"] { --binding: #eee9da; color: #282b39; font-family: system-ui, sans-serif; }
+.reading-list-cover[data-cover="4"] { --binding: #203b67; }
 .reading-list-cover > span { font-size: clamp(10px,19cqi,22px); font-weight: 700; line-height: 1.32; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .reading-list-cover small { margin-top: auto; font-size: clamp(7px,10cqi,11px); }
 .reading-list-info { display: grid; min-width: 0; gap: 2px; font-size: calc(11px * var(--app-text-scale,1)); color: var(--library-secondary); }
@@ -271,3 +269,60 @@
 .reading-book-list[data-view="list"] .reading-list-info > :last-child { padding: 0; }
 .reading-book-list[data-view="list"] .reading-list-delete { top: 50%; transform: translateY(-50%); }
 .reading-shelf-footer { text-align: center; color: var(--library-secondary); padding: 28px 0 10px; font-size: calc(12px * var(--app-text-scale,1)); }
+
+.reading-selection-bar {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.reading-library .reading-selection-bar button { width: auto; padding: 0 8px; }
+.reading-library .reading-selection-bar button:last-child { color: #df4040; }
+.reading-library .reading-book-open {
+  position: relative;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.reading-selection-mark {
+  position: absolute;
+  z-index: 2;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #0003;
+  box-shadow: 0 1px 4px #0003;
+  pointer-events: none;
+}
+.reading-book-open[aria-pressed="true"] .reading-selection-mark { background: #222; color: white; }
+
+.reading-app-surface .reading-chat-float:not(.reading-chat-float-expanded) {
+  overflow: visible;
+  rotate: none;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: 0 4px 20px #0002;
+}
+.reading-app-surface .reading-chat-float-compact { border-radius: 999px; padding: 8px 10px; }
+.reading-app-surface .reading-chat-float-trigger { background: transparent; box-shadow: none; padding: 8px 0; }
+.reading-app-surface .reading-char-picker {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  padding: 10px;
+  background: var(--ab-panel);
+  color: var(--ab-text-color);
+  border-radius: 20px;
+  box-shadow: 0 4px 20px #0002;
+}
+.reading-char-picker .chat-contact-list { max-height: min(170px, 25dvh); overflow-y: auto; }
+.reading-char-picker .chat-contact-item { min-width: 0; }
+.reading-char-picker .chat-contact-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

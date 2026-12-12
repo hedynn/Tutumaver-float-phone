@@ -3,7 +3,7 @@ import {commentTotal} from '@/lib/ytb-engagement';
 
 import {contentQuantity,quantityPrompt} from '@/lib/content-quantity';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {ThumbsUp,Star,Share2,MessageCircle,MoreHorizontal,ArrowLeft,RefreshCw,Plus,X,Trash2} from 'lucide-react';
+import {ThumbsUp,Star,Share2,MessageCircle,MoreHorizontal,ChevronLeft,RefreshCw,Plus,X,Trash2} from 'lucide-react';
 import {loadShorts,patchShort,deleteShort,generateShorts,generateShortComments,favoritesFor,toggleFavorite,SHORTS_UPDATED,loadShortDraft,saveShortDraft,publishShort,translateShortCaption,isChineseShortContent,addShortUserComment,type YtbShort,type ShortDraft} from '@/lib/ytb-shorts';
 import {loadYtbState,YTB_STRANGER_AVATAR} from '@/lib/ytb-storage';
 import type {VideoComment} from '@/lib/ytb-video-storage';
@@ -70,7 +70,7 @@ export function YtbShorts({userId,active=true,savedOnly=false,channelId,initialI
  function setCaptionLanguage(language:string){if(!draft)return;const chinese=draft.descriptionZh||draft.description;setDraft({...draft,language,description:language==='none'?chinese:'',descriptionZh:language==='none'?'':chinese,baseline:undefined});}
 
  return <section className={`${s.viewer} ${onClose?s.saved:''}`} aria-label={savedOnly?'收藏的短视频':channelId?'我发布的短视频':'Shorts'}>
-  {onClose&&<button className={s.back} onClick={onClose} aria-label="返回短视频列表"><ArrowLeft/></button>}
+  {onClose&&<button className={s.back} onClick={onClose} aria-label="返回短视频列表"><ChevronLeft/></button>}
   {!savedOnly&&(!channelId||channelId===userId)&&<button className={s.publish} onClick={openPublisher} aria-label="发布 Shorts" disabled={busy}><Plus size={23}/></button>}
   <PullRefresh className={s.canvas} enabled={!savedOnly&&!channelId&&index===0&&!mode} busy={busy} onRefresh={refresh}>
    <div ref={feed} className={s.feed} data-pull-refresh-scroll tabIndex={0} aria-label="上下滑动切换短视频"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useRef, useEffect } from "react";
-import { BookOpen, ChevronLeft, LayoutGrid, List, Palette, Plus, Search, Settings, Trash2, X } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, LayoutGrid, List, Palette, Plus, Search, Settings, Trash2, X } from "lucide-react";
 import { loadBooks, addBook, deleteBook, saveChapters, loadProgress, saveRawFile } from "@/lib/reading-storage";
 import { decodeTxtArrayBuffer, parseTxtContent, parseEpubFile, PDF_PAGES_PER_CHAPTER } from "@/lib/reading-parser";
 import { loadReadingInteractionConfig } from "@/lib/reading-storage";
@@ -166,13 +166,14 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
     // Keep nearby books distinct, including duplicate titles, even while filtering.
     const covers = useMemo(() => {
         const result = new Map<string, number>();
+        const coverCount = 5;
         const recent: number[] = [];
         for (const book of books) {
-            let design = Array.from(book.id).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 7, 0);
-            while (recent.includes(design)) design = (design + 1) % 7;
+            let design = Array.from(book.id).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % coverCount, 0);
+            while (recent.includes(design)) design = (design + 1) % coverCount;
             result.set(book.id, design);
             recent.push(design);
-            if (recent.length > 5) recent.shift();
+            if (recent.length >= coverCount) recent.shift();
         }
         return result;
     }, [books]);
@@ -380,10 +381,56 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
         }
     };
 
-    const handleDelete = async (bookId: string) => {
-        if (!confirm("确定删除这本书吗？")) return;
-        await deleteBook(bookId);
-        setBooks(loadBooks());
+    const [selection, setSelection] = useState<Set<string> | null>(null);
+    const [deleting, setDeleting] = useState(false);
+    const press = useRef<{ timer: number; x: number; y: number } | null>(null);
+    const held = useRef(false);
+    const cancelPress = () => {
+        if (press.current) window.clearTimeout(press.current.timer);
+        press.current = null;
+    };
+    useEffect(() => cancelPress, []);
+
+    const startPress = (event: React.PointerEvent, id: string) => {
+        cancelPress();
+        held.current = false;
+        if (selection || importing || deleting || !event.isPrimary || event.button !== 0) return;
+        press.current = {
+            x: event.clientX, y: event.clientY,
+            timer: window.setTimeout(() => {
+                held.current = true;
+                setSelection(new Set([id]));
+            }, 480),
+        };
+    };
+
+    const handleBookClick = (book: Book) => {
+        if (deleting) return;
+        if (!selection) return onOpenBook(book);
+        if (held.current) {
+            held.current = false;
+            return;
+        }
+        const next = new Set(selection);
+        if (next.has(book.id)) next.delete(book.id);
+        else next.add(book.id);
+        setSelection(next);
+    };
+
+    const handleDelete = async (ids: string[]) => {
+        if (deleting || !ids.length || !confirm(`确定删除这 ${ids.length} 本书及其阅读进度和批注吗？`)) return;
+        setDeleting(true);
+        try {
+            for (const id of ids) await deleteBook(id);
+            setSelection(null);
+        } catch {
+            const remaining = loadBooks().filter(book => ids.includes(book.id));
+            if (selection) setSelection(new Set(remaining.map(book => book.id)));
+            alert("删除未完成，请检查书架后重试。");
+        } finally {
+            setBooks(loadBooks());
+            setDeleting(false);
+        }
     };
 
     const openImporter = () => fileRef.current?.click();
@@ -391,21 +438,34 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
     return (
         <div className="reading-app-surface reading-library absolute inset-0 z-[100] flex flex-col">
             <header className="reading-shelf-appbar">
-                <button type="button" onClick={onClose} aria-label="返回">
-                    <ChevronLeft size={27} strokeWidth={2.2} />
-                </button>
-                <div className="reading-shelf-actions">
-                    <button type="button" onClick={() => setShowInteractionDialog(true)} aria-label="阅读设置">
-                        <Settings size={21} />
-                    </button>
-                    <button type="button" onClick={() => setShowAppearanceDialog(true)} aria-label="阅读外观">
-                        <Palette size={22} />
-                    </button>
-                    <button type="button" onClick={openImporter} disabled={importing} aria-label="导入图书">
-                        <Plus size={25} />
-                    </button>
-                </div>
-                <input ref={fileRef} type="file" multiple accept=".txt,.epub,.pdf,.docx,.doc" onChange={handleFileUpload} hidden disabled={importing} />
+                {selection ? (
+                    <div className="reading-selection-bar">
+                        <button disabled={deleting} onClick={() => setSelection(null)}>取消</button>
+                        <span aria-live="polite">已选 {selection.size} 本</span>
+                        <button disabled={deleting} onClick={() => setSelection(new Set(
+                            selection.size === filteredBooks.length ? [] : filteredBooks.map(book => book.id)
+                        ))}>{selection.size === filteredBooks.length ? "取消全选" : "全选"}</button>
+                        <button disabled={deleting || !selection.size} onClick={() => handleDelete([...selection])}>删除</button>
+                    </div>
+                ) : (
+                    <>
+                        <button type="button" onClick={onClose} aria-label="返回">
+                            <ChevronLeft size={27} strokeWidth={2.2} />
+                        </button>
+                        <div className="reading-shelf-actions">
+                            <button type="button" onClick={() => setShowInteractionDialog(true)} aria-label="阅读设置">
+                                <Settings size={21} />
+                            </button>
+                            <button type="button" onClick={() => setShowAppearanceDialog(true)} aria-label="阅读外观">
+                                <Palette size={22} />
+                            </button>
+                            <button type="button" onClick={openImporter} disabled={importing} aria-label="导入图书">
+                                <Plus size={25} />
+                            </button>
+                        </div>
+                        <input ref={fileRef} type="file" multiple accept=".txt,.epub,.pdf,.docx,.doc" onChange={handleFileUpload} hidden disabled={importing} />
+                    </>
+                )}
             </header>
 
             <div className="reading-shelf-body">
@@ -420,13 +480,13 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 <div className="reading-search-bar">
                     <Search size={17} aria-hidden="true" />
                     <input
-                        value={search}
+                        value={search} disabled={!!selection}
                         onChange={e => setSearch(e.target.value)}
                         placeholder="搜索书名或作者"
                         aria-label="搜索书名或作者"
                         className="reading-search-input"
                     />
-                    {search && <button type="button" aria-label="清空搜索" onClick={() => setSearch("")}><X size={16} /></button>}
+                    {search && !selection && <button type="button" aria-label="清空搜索" onClick={() => setSearch("")}><X size={16} /></button>}
                 </div>
 
                 {importing && (
@@ -486,16 +546,27 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                             const cover = covers.get(book.id);
                             return (
                                 <div key={book.id} data-list-item={book.id} className="reading-list-item">
-                                    <button type="button" className="reading-book-open" onClick={() => onOpenBook(book)}>
+                                    <button type="button" className="reading-book-open"
+                                        aria-pressed={selection?.has(book.id)}
+                                        onPointerDown={e => startPress(e, book.id)}
+                                        onPointerMove={e => {
+                                            const start = press.current;
+                                            if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancelPress();
+                                        }}
+                                        onPointerUp={cancelPress} onPointerCancel={cancelPress} onPointerLeave={cancelPress}
+                                        onContextMenu={e => e.preventDefault()}
+                                        onClick={() => handleBookClick(book)}
+                                    >
+                                        {selection && <span className="reading-selection-mark" aria-hidden="true">
+                                            {selection.has(book.id) && <Check size={15} strokeWidth={3} />}
+                                        </span>}
                                         <span className="reading-list-cover" data-cover={cover} aria-hidden="true">
                                             <svg viewBox="0 0 120 78" fill="none" aria-hidden="true">
                                                 {cover === 0 && <><circle cx="81" cy="22" r="15" fill="#ffce91"/><path d="M0 50 40 20 88 78H0" fill="#62949e"/><path d="M0 65 90 32 120 44V78H0" fill="#103948"/></>}
                                                 {cover === 1 && <g stroke="#fde8c1" strokeWidth="2">{[0,1,2,3,4,5].map(i => <path key={i} d="M18 80V46a42 42 0 0 1 84 0v34" transform={`translate(${i*6} ${i*6}) scale(${1-i*.1} 1)`}/>)}</g>}
                                                 {cover === 2 && <><circle cx="60" cy="42" r="33" fill="#ed915e"/><path d="M0 43Q27 25 59 43T120 43V78H0" fill="#476b81"/><path d="M0 59Q40 75 80 55T130 54V78H0" fill="#20394e"/></>}
-                                                {cover === 3 && <g fill="#e0eac2">{[0,45,90,135].map(angle => <ellipse key={angle} cx="63" cy="44" rx="10" ry="39" transform={`rotate(${angle} 63 44)`}/>)}<circle cx="63" cy="44" r="9" fill="#f7b870"/></g>}
-                                                {cover === 4 && <g stroke="#eddefe"><ellipse cx="61" cy="41" rx="52" ry="17" transform="rotate(-25 61 41)"/><circle cx="61" cy="41" r="28"/><circle cx="103" cy="16" r="6" fill="#eddefe"/><path d="m27 5 2 9 9 2-9 2-2 9-2-9-9-2 9-2Z" fill="#fff"/></g>}
-                                                {cover === 5 && <><path d="M0 78 52 6 104 78" fill="#c64838"/><path d="M48 78 93 25 138 78" fill="#254466"/><circle cx="85" cy="12" r="10" fill="#f2ad40"/></>}
-                                                {cover === 6 && <g stroke="#bad6ed" strokeWidth="1.3">{Array.from({length:11},(_,i)=><path key={i} transform={`translate(0 ${i*5})`} d="M0 5Q30 40 60 14T120 12"/>)}</g>}
+                                                {cover === 3 && <><path d="M0 78 52 6 104 78" fill="#c64838"/><path d="M48 78 93 25 138 78" fill="#254466"/><circle cx="85" cy="12" r="10" fill="#f2ad40"/></>}
+                                                {cover === 4 && <g stroke="#bad6ed" strokeWidth="1.3">{Array.from({length:11},(_,i)=><path key={i} transform={`translate(0 ${i*5})`} d="M0 5Q30 40 60 14T120 12"/>)}</g>}
                                             </svg>
                                             <span>{book.title}</span>
                                             <small>{book.author}</small>
@@ -507,9 +578,9 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                                             <span>{prog?.hasProgress ? `${progressPct}%` : "未读"}{listView && progressMeta && ` · ${progressMeta}`}</span>
                                         </span>
                                     </button>
-                                    <button type="button" className="reading-list-delete" aria-label={`删除《${book.title}》`} onClick={() => handleDelete(book.id)}>
+                                    {!selection && <button type="button" disabled={deleting || importing} className="reading-list-delete" aria-label={`删除《${book.title}》`} onClick={() => handleDelete([book.id])}>
                                         <Trash2 size={15} />
-                                    </button>
+                                    </button>}
                                 </div>
                             );
                         })}

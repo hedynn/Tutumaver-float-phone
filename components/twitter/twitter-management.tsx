@@ -10,7 +10,7 @@ import { synchronizeTwitterDisclosure, twitterAccountEnabled } from "@/lib/twitt
 import { parseTwitterCount } from "@/lib/twitter-metrics";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ChevronLeft, Plus } from "lucide-react";
 import type { Character } from "@/lib/character-types";
 import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
 import { createTwitterId, TWITTER_LOCALES, type TwitterCommunity, type TwitterCommunityCharacter, type TwitterProfile, type TwitterState } from "@/lib/twitter-storage";
@@ -156,7 +156,7 @@ export function TwitterManagement({ state, characters, onChange, onClose, onUser
     } catch { onNotice("媒体上传失败，请重试。"); }
   };
   return <>{editCommunity && <div className={styles.communitySheetScrim} onClick={() => { setEditCommunity(null); if (createCommunity) onClose(); }} />}<div className={`${styles.page} ${styles.managementPage} ${editCommunity ? styles.communitySheetPage : ""}`}>
-    <div className={styles.pageHeader}><button onClick={() => { if (editAccount) { if (initialAccountId) onClose(); else setEditAccount(null); } else if (editCommunity) { if (createCommunity) onClose(); else setEditCommunity(null); } else onClose(); }} aria-label="返回"><ArrowLeft size={21} /></button><b>{editAccount ? "编辑主页" : editCommunity ? "添加社群" : onlyCharacters ? "角色资料" : initialTab === "world" ? "世界观" : initialTab === "communities" ? "社群" : "账号"}</b>{(editAccount || editCommunity) && <button className={styles.publish} onClick={editAccount ? saveProfile : saveCommunity}>保存</button>}{!editAccount && !editCommunity && tab === "communities" && <button onClick={() => startCommunity()} aria-label="添加社群"><Plus size={22} /></button>}</div>
+    <div className={styles.pageHeader}><button onClick={() => { if (editAccount) { if (initialAccountId) onClose(); else setEditAccount(null); } else if (editCommunity) { if (createCommunity) onClose(); else setEditCommunity(null); } else onClose(); }} aria-label="返回"><ChevronLeft size={21} /></button><b>{editAccount ? "编辑主页" : editCommunity ? "添加社群" : onlyCharacters ? "角色资料" : initialTab === "world" ? "世界观" : initialTab === "communities" ? "社群" : "账号"}</b>{(editAccount || editCommunity) && <button className={styles.publish} onClick={editAccount ? saveProfile : saveCommunity}>保存</button>}{!editAccount && !editCommunity && tab === "communities" && <button onClick={() => startCommunity()} aria-label="添加社群"><Plus size={22} /></button>}</div>
     <input ref={inputRef} hidden type="file" accept="image/*" onChange={event => { void upload(event); }} />
     <input ref={sensitiveCoverInputRef} hidden type="file" accept="image/*" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; if (!file.type.startsWith("image/")) { onNotice("请选择图片。"); return; } void saveChatImageToIndexedDB(file).then(ref => setSensitiveTopics(current => ({ ...current, coverRef: ref }))).catch(() => onNotice("封面保存失败，请重试。")); }} />
     <input ref={mediaInputRef} hidden type="file" multiple accept="image/*" onChange={event => { void uploadMedia(event); }} />
