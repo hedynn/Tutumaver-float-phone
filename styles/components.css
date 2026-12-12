@@ -6317,3 +6317,11 @@
 
 .pv-panel .pv-header-title{flex:none}
 .pv-panel .pv-header-meta{flex:1 1 0;max-width:none}
+
+/* Keep short explanations with their heading, leaving the action gap intact. */
+.modal-dialog > .modal-header + .modal-body:has(> p:only-child):has(+ .modal-footer) {
+  margin-top: -10px;
+}
+.settings-prompt-dialog > :is(h3, .settings-dialog-heading) + p {
+  margin: -8px 0 2px;
+}

@@ -54,3 +54,6 @@
 [data-phone-appearance="night"] .wl-app .wl-memory-notice{background:#343c4b;color:#fff}
 [data-phone-appearance="night"] .wl-app .wl-memory-notice button{color:#b9d1ff}
 [data-phone-appearance="night"] .wl-app .wl-time-row input{background:transparent;color:var(--wl-night-ink)}
+
+.wl-confirm h3 + p { margin: 5px 0 0; }
+.wl-confirm p + button { margin-top: 16px; }

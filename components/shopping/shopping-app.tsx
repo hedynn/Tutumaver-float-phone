@@ -1796,7 +1796,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
 
               {selectedTab === "items" && <section style={{ display: "grid", gap: 12 }}>
                 <h2 style={{ fontSize: 20, margin: 0 }}>我的物品</h2>
-                <p style={{ color: "var(--shop-sub)", fontSize: 12, margin: 0 }}>已到货的自购物品和收到的角色礼物。寄出后会从可送物品中移除。</p>
+                <p style={{ color: "var(--shop-sub)", fontSize: 12, margin: "-6px 0 4px" }}>已到货的自购物品和收到的角色礼物。寄出后会从可送物品中移除。</p>
                 <button type="button" onClick={manageAddresses} style={{ border: "1px solid var(--shop-border)", background: "var(--shop-card)", padding: "10px 12px", borderRadius: 14, fontSize: "calc(12px * var(--app-text-scale, 1))", fontWeight: 400, lineHeight: 1.5, textAlign: "left" }}>管理我的发件地址 · {shopperAddresses.length} 个</button>
                 {state.shipments.map(shipment => <div key={shipment.id} style={{ padding: 15, borderRadius: 15, background: "var(--shop-card)", fontSize: 12 }}>寄给 {shipment.recipientName} · {shipment.item.title}<br /><span style={{ color: "var(--shop-sub)" }}>{new Date(shipment.deliverAt).getTime() <= nowTick ? "已签收" : `预计 ${new Date(shipment.deliverAt).toLocaleDateString("zh-CN")} 到达`}</span></div>)}
                 {warehouseGifts.length === 0 && <div className="cp-shopping-status cp-empty-copy"><p>暂无可送出的物品</p></div>}
