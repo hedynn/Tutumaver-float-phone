@@ -1,7 +1,7 @@
 "use client";
 import {reversePageIntent} from "@/lib/reverse-phone-state";
 import {useAppBack} from "@/lib/back-navigation";
-import { CHAT_APPEARANCE_OPEN, CHAT_APPEARANCE_UPDATED, loadChatNightMode, saveChatNightMode } from "@/lib/chat-appearance";
+import { CHAT_APPEARANCE_UPDATED, loadChatNightMode } from "@/lib/chat-appearance";
 import "@/styles/chat-night.css";
 
 import { memo, useState, useEffect, useRef } from "react";
@@ -33,7 +33,7 @@ export type PhoneChatAppProps = {
 
 export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSessionId, onSessionChange, sharePayload, onShareDone }: PhoneChatAppProps) {
     const appRoot=useRef<HTMLDivElement>(null);
-    useAppBack(()=>{if(activeSession){setActiveSession(null);setActiveTab("messages");}else if(appearanceOpen)setAppearanceOpen(false);else onClose();},()=>!!appRoot.current?.getClientRects().length,15);
+    useAppBack(()=>{if(activeSession){setActiveSession(null);setActiveTab("messages");}else onClose();},()=>!!appRoot.current?.getClientRects().length,15);
     useEffect(()=>{const fn=(event:Event)=>{const d=(event as CustomEvent).detail||{};if(d.app!=='chat'||!appRoot.current?.getClientRects().length)return;if(d.view==='thread'&&d.sessionId){const session=loadChatSessions().find(s=>s.id===d.sessionId);if(session){setActiveSession(session);setActiveTab('messages');}}else{setActiveSession(null);setActiveTab(d.view==='feeds'?'feeds':d.view==='contacts'?'contacts':'messages');}};window.addEventListener('rabbit-reverse-page',fn);if(reversePageIntent())fn(new CustomEvent('rabbit-reverse-page',{detail:reversePageIntent()}));return()=>window.removeEventListener('rabbit-reverse-page',fn);},[]);
     useEffect(()=>{const share=()=>{if(!appRoot.current?.getClientRects().length)return;setActiveSession(null);setActiveTab('feeds');};window.addEventListener('chat-screenshot-to-moments',share);return()=>window.removeEventListener('chat-screenshot-to-moments',share);},[]);
     const [activeTab, setActiveTab] = useState<TabKey>("contacts");
@@ -55,14 +55,6 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
         return () => window.removeEventListener(CHAT_APPEARANCE_UPDATED, sync);
     }, []);
 
-    const [appearanceOpen, setAppearanceOpen] = useState(false);
-    useEffect(() => {
-        const open = () => setAppearanceOpen(true);
-        const close = (event: KeyboardEvent) => { if (event.key === "Escape") setAppearanceOpen(false); };
-        window.addEventListener(CHAT_APPEARANCE_OPEN, open);
-        window.addEventListener("keydown", close);
-        return () => { window.removeEventListener(CHAT_APPEARANCE_OPEN, open); window.removeEventListener("keydown", close); };
-    }, []);
     // Hydrate IndexedDB → in-memory caches on mount
     useEffect(() => {
         hydrateChatStorage().then(() => {
@@ -275,7 +267,6 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
         >
             {/* Homepage appearance CSS is the lowest chat styling layer. */}
             {chatAppCSS && <SessionCustomCSS css={chatAppCSS} scope=".chat-app" />}
-            {appearanceOpen && <div className="chat-appearance-scrim" onClick={() => setAppearanceOpen(false)}><section role="dialog" aria-modal="true" aria-labelledby="chat-appearance-title" className="chat-appearance-dialog" onClick={event => event.stopPropagation()}><h2 id="chat-appearance-title">{nightMode ? "切换日间模式" : "切换夜间模式"}</h2><div className="chat-appearance-actions"><button type="button" autoFocus onClick={() => {const next = !nightMode;saveChatNightMode(next);setNightMode(next);setAppearanceOpen(false);}}>确认</button><button type="button" onClick={() => setAppearanceOpen(false)}>取消</button></div></section></div>}
             {/* The Main Content Area */}
             <div className="chat-main-content relative flex-1 flex flex-col overflow-hidden" {...(activeSession || activeMascot ? { "data-covered-by-room": "" } : {})}>
                 {activeTab === "messages" && <ChatMessageList onCloseApp={onClose} activeSession={activeSession} onSelectSession={(session) => { setActiveMascot(false); setActiveSession(session); }} onSelectMascot={handleSelectMascot} />}

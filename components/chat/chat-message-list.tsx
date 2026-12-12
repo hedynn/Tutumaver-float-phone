@@ -3,7 +3,7 @@ import {removedChatEntries,removeChatListEntry} from "@/lib/chat-list-entry";
 import {activeReverse} from "@/lib/reverse-phone-state";
 import {hiddenChats,toggleHiddenChat,reverseCanSeeChat,subscribeReverse} from "@/lib/reverse-phone-state";
 import {ChatSwipeRow} from "./chat-swipe-row";
-import { openChatAppearance } from "@/lib/chat-appearance";
+import { toggleChatNightMode } from "@/lib/chat-appearance";
 
 import React, { useState, useEffect, useSyncExternalStore,useRef } from "react";
 import { Search, MessageCirclePlus, UsersRound, Settings, ListPlus } from "lucide-react";
@@ -184,7 +184,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                         <button type="button" onClick={() => { if (showChatSearch) setListFilter(""); setShowChatSearch(open => !open); }} aria-label="搜索聊天"><Search size={22} strokeWidth={1.9}/></button>
                         <button type="button" onClick={() => setShowContactPicker(true)} aria-label="发起聊天"><MessageCirclePlus size={22} strokeWidth={1.8}/></button>
                         <button type="button" onClick={() => setShowGroupCreate(true)} aria-label="创建群聊"><UsersRound size={22} strokeWidth={1.8}/></button>
-                        <button type="button" onClick={openChatAppearance} aria-label="切换日间与夜间模式"><Settings size={21} strokeWidth={1.8}/></button>
+                        <button type="button" onClick={toggleChatNightMode} aria-label="切换日间与夜间模式"><Settings size={21} strokeWidth={1.8}/></button>
                     </div>
                 }
             >

@@ -25,18 +25,12 @@
 .chat-app[data-chat-theme="dark"] .user-profile-page-root::before{display:none!important;}
 .chat-app[data-chat-theme="dark"] .user-profile-page-root :is(.bg-white,.bg-white\/70){background:#24272b!important;}
 .chat-app[data-chat-theme="dark"] .moments-feed-page .moments-profile-hero{background-color:#191b1e!important;}
-.chat-appearance-scrim{position:absolute;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:#0006;padding:24px;}
 .chat-app[data-chat-theme="dark"] :is(.kkt-update-preview,.kkt-recommend-row,.kkt-group-text strong,.kkt-group-decor){color:#dbdde1!important;border-color:#484d56!important;}
 .chat-app[data-chat-theme="dark"] .kkt-group-text small{color:#a3a8b0!important;}
 .chat-app[data-chat-theme="dark"] .kkt-chats-page .chat-list-tab{color:#a3a8b0!important;border-color:#3b4048!important;}
 .chat-app[data-chat-theme="dark"] .kkt-chats-page .chat-list-tab.active{color:#191b1e!important;background:#dbdde1!important;}
 .chat-app[data-chat-theme="dark"] .chat-profile-wallet-card{background:#252c35!important;color:#dbdde1!important;border-color:#343c47!important;box-shadow:none!important;}
 
-.chat-appearance-dialog{width:100%;max-width:280px;overflow:hidden;background:var(--c-panel,#fff);color:var(--c-text-title,#30343e);border-radius:16px;box-shadow:0 12px 45px #0003;}
-.chat-appearance-dialog h2{font-size:16px;margin:0;padding:26px 20px;text-align:center;font-weight:600;}
-.chat-appearance-actions{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--c-panel-border,#eee);}
-.chat-appearance-actions button{border:0;background:none;color:var(--c-text-title,#30343e);font:inherit;font-size:14px;padding:15px 8px;cursor:pointer;}
-.chat-appearance-actions button:first-child{color:var(--c-action-blue,#246bfd);font-weight:600;border-right:1px solid var(--c-panel-border,#eee);}
 /* Wallpaper stays independent of day/night surfaces. */
 .chat-app .chat-room-wrapper[data-has-bg-image]{background-color:#fff!important;}
 .chat-app .chat-room-wrapper[data-has-bg-image]>.page-body{background:transparent!important;}

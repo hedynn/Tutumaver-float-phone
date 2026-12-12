@@ -1,7 +1,6 @@
 import {kvGet,kvSet,registerKvMigration} from "./kv-db";
 const KEY = "chat-night-mode-v1";
 let globalNight = false;
-export const CHAT_APPEARANCE_OPEN = "chat-appearance-open";
 export const CHAT_APPEARANCE_UPDATED = "chat-appearance-updated";
 registerKvMigration(KEY);
 export function chatFollowsGlobal(): boolean {
@@ -22,12 +21,11 @@ export function syncGlobalChatAppearance(dark: boolean): void {
     globalNight = dark;
     if (chatFollowsGlobal()) notifyAppearance();
 }
-export function saveChatNightMode(dark: boolean): void {
-    kvSet(KEY, dark ? "dark" : "light");
+export function toggleChatNightMode(): void {
+    kvSet(KEY, loadChatNightMode() ? "light" : "dark");
     notifyAppearance();
 }
 export function restoreChatGlobalAppearance(): void {
     kvSet(KEY, "system");
     notifyAppearance();
 }
-export function openChatAppearance(): void { window.dispatchEvent(new Event(CHAT_APPEARANCE_OPEN)); }

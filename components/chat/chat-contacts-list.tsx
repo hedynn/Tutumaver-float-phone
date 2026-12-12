@@ -1,5 +1,5 @@
 "use client";
-import { openChatAppearance } from "@/lib/chat-appearance";
+import { toggleChatNightMode } from "@/lib/chat-appearance";
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
 import React, { useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, useSyncExternalStore } from "react";
@@ -290,7 +290,7 @@ export function ChatContactsList({ onCloseApp, onSelectSession, onSelectMascot, 
                             setIsSendingAdd(false);
                             setGreetingText(identity?.name ? `我是${identity.name}` : "你好");
                         }} aria-label="添加好友"><UserRoundPlus size={22} strokeWidth={1.8}/></button>
-                        <button type="button" onClick={openChatAppearance} aria-label="切换日间与夜间模式"><Settings size={21} strokeWidth={1.8}/></button>
+                        <button type="button" onClick={toggleChatNightMode} aria-label="切换日间与夜间模式"><Settings size={21} strokeWidth={1.8}/></button>
                     </div>
                 }
             >
