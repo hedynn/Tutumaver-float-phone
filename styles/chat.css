@@ -8867,7 +8867,3 @@
 .call-visual-editor :is(button, input, select, textarea):focus-visible { border-color: inherit !important; }
 
 /* v14: keep parent category headings at Preview scale; reduce only subordinate controls. */
-
-.chat-call-member-dialog > header:has(+ p) { margin-bottom: 6px; }
-.chat-call-member-dialog > header + p { margin: 0 0 16px; }
-.scan-pay-hint + .scan-pay-actions { margin-top: 6px; }

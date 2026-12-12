@@ -85,6 +85,3 @@
 
 .city-app[data-city-theme=night]{--city-bg:#242424;--city-paper:#2a2a2a}
 .city-app[data-city-theme=night] .city-book{background:#383838;color:#e2e2e2}
-
-.city-sheet > header:has(+ p.city-hint) { margin-bottom: 6px; }
-.city-sheet > header + p.city-hint { margin-top: 0; }

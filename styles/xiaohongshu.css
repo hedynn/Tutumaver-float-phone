@@ -2913,5 +2913,3 @@ textarea.xhs-profile-edit-pill.xhs-profile-edit-bio {
 .xhs-app > .cp-xhs-tabbar {
   flex: 0 0 auto;
 }
-
-.xhs-confirm-sheet > header + p { margin-top: 6px; }

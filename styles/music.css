@@ -4519,7 +4519,3 @@
 .music-settings-modal-dialog{background:color-mix(in srgb,var(--c-music-bg,#0a0a0b) 92%,var(--c-music-text,#fff) 8%);backdrop-filter:none;-webkit-backdrop-filter:none}
 .music-playlist-play-all{box-shadow:none}
 .music-header-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-.music-settings-section > .music-settings-label + .music-settings-hint {
-    margin: -4px 0 8px;
-}
