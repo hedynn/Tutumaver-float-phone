@@ -56,7 +56,7 @@
   background-color: var(--receipt-paper);
   background-image: repeating-linear-gradient(0deg, rgb(54 48 37 / 2%) 0 var(--receipt-unit), transparent var(--receipt-unit) calc(4 * var(--receipt-unit)));
   font-family: ui-monospace, "SF Mono", "Menlo", monospace;
-  font-size: calc(11 * var(--receipt-unit) * var(--app-text-scale, 1));
+  font-size: calc(10.5 * var(--receipt-unit) * var(--app-text-scale, 1));
   line-height: 1.45;
 }
 .contents > * { flex-shrink: 0; }
@@ -70,7 +70,7 @@
 }
 .heading h2 {
   margin: 0;
-  font-size: calc(16 * var(--receipt-unit) * var(--app-text-scale, 1));
+  font-size: calc(15.5 * var(--receipt-unit) * var(--app-text-scale, 1));
   font-weight: 750;
   line-height: 1.35;
 }
@@ -95,7 +95,7 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.number { font-size: .94em; }
+.number { font-size: .92em; }
 .note { padding-bottom: calc(10 * var(--receipt-unit)); }
 .note p {
   margin: calc(3 * var(--receipt-unit)) 0 0;
@@ -112,7 +112,7 @@
   color: #252420;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  font-size: calc(21 * var(--receipt-unit) * var(--app-text-scale, 1));
+  font-size: calc(20.5 * var(--receipt-unit) * var(--app-text-scale, 1));
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
