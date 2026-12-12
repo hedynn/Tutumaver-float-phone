@@ -41,7 +41,9 @@
   box-shadow: none;
 }
 .reading-app-surface .reading-footer-inner { padding-top: 12px !important; gap: 10px !important; }
-.reading-app-surface .reading-footer-icon-btn svg { opacity: .82; }
+.reading-app-surface .reading-footer-actions:not(:has(> button:nth-child(4))) { gap: 24px; }
+.reading-app-surface .reading-footer-actions:not(:has(> button:nth-child(4))) > button { flex: 1; }
+.reading-app-surface .reading-footer-icon-btn svg { opacity: .82; transform: scale(.8); }
 .reading-app-surface .reading-annotation {
   border-left: 2px solid var(--ab-accent);
   border-radius: 0 5px 5px 0;

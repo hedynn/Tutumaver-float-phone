@@ -183,12 +183,36 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
         : books;
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        e.target.value = "";
+        const files = Array.from(e.currentTarget.files ?? []);
+        e.currentTarget.value = "";
+        if (!files.length || importing) return;
         setImporting(true);
         setImportError(null);
-        setImportStatus("正在准备导入…");
+        const failures: string[] = [];
+        try {
+            // Release each parser's working buffers before opening another large book.
+            for (const [index, file] of files.entries()) {
+                const prefix = files.length > 1 ? `${index + 1}/${files.length} · ${file.name} · ` : "";
+                try {
+                    await importBook(file, status => setImportStatus(prefix + status));
+                } catch (error) {
+                    failures.push(`${file.name} — ${error instanceof Error ? error.message : String(error)}`);
+                }
+            }
+            if (failures.length) {
+                setImportError({
+                    summary: `已导入 ${files.length - failures.length} 本，${failures.length} 个文件导入失败。`,
+                    detail: failures.join("\n"),
+                });
+            }
+        } finally {
+            setImporting(false);
+            setImportStatus(null);
+        }
+    };
+
+    const importBook = async (file: File, report: (status: string) => void) => {
+        report("正在准备导入…");
         let importStage = "准备导入";
         const ext = file.name.split(".").pop()?.toLowerCase();
         const detectedFormat = ext === "pdf" || ext === "epub" || ext === "docx" || ext === "doc" ? ext : "txt";
@@ -208,7 +232,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
 
             if (ext === "txt") {
                 importStage = "读取 TXT 文件";
-                setImportStatus("正在读取 TXT 文件…");
+                report("正在读取 TXT 文件…");
                 persistImportDiagnostic({
                     status: "running",
                     stage: importStage,
@@ -223,7 +247,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 format = "txt";
             } else if (ext === "docx" || ext === "doc") {
                 importStage = "解析 Word 正文";
-                setImportStatus("正在解析 Word 正文…");
+                report("正在解析 Word 正文…");
                 const text = ext === "docx"
                     ? await (await import("@/lib/document-file-reader")).docxText(file)
                     : (await import("@/lib/legacy-word-document")).readLegacyWordDocument(await file.arrayBuffer());
@@ -232,7 +256,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 format = ext;
             } else if (ext === "epub") {
                 importStage = "读取 EPUB 文件";
-                setImportStatus("正在读取 EPUB 文件…");
+                report("正在读取 EPUB 文件…");
                 persistImportDiagnostic({
                     status: "running",
                     stage: importStage,
@@ -243,7 +267,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 });
                 const buffer = await file.arrayBuffer();
                 importStage = "解析 EPUB 内容";
-                setImportStatus("正在解析 EPUB 内容…");
+                report("正在解析 EPUB 内容…");
                 persistImportDiagnostic({
                     status: "running",
                     stage: importStage,
@@ -257,7 +281,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
             } else if (ext === "pdf") {
                 rawFile = file;
                 importStage = "创建 PDF 导入记录";
-                setImportStatus("正在创建 PDF 导入记录…");
+                report("正在创建 PDF 导入记录…");
                 persistImportDiagnostic({
                     status: "running",
                     stage: importStage,
@@ -273,9 +297,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 };
                 format = "pdf";
             } else {
-                alert("不支持的格式，请上传 TXT、EPUB、PDF 或 Word（DOCX、DOC）文件");
-                persistImportDiagnostic(null);
-                return;
+                throw new Error("仅支持 TXT、EPUB、PDF、DOCX 和 DOC 文件");
             }
 
             const bookId = `book_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -307,7 +329,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
             });
 
             importStage = "写入书架数据";
-            setImportStatus("正在写入书架数据…");
+            report("正在写入书架数据…");
             persistImportDiagnostic({
                 status: "running",
                 stage: importStage,
@@ -316,12 +338,11 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 format,
                 updatedAt: new Date().toISOString(),
             });
-            await addBook(book);
-            await saveChapters(bookId, chapters);
-            if (rawFile) {
-                try {
+            try {
+                await saveChapters(bookId, chapters);
+                if (rawFile) {
                     importStage = format === "pdf" ? "保存原始 PDF 文件" : "保存原始文件";
-                    setImportStatus(format === "pdf" ? "正在保存原始 PDF 文件…" : "正在保存原始文件…");
+                    report(`正在${importStage}…`);
                     persistImportDiagnostic({
                         status: "running",
                         stage: importStage,
@@ -331,32 +352,21 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                         updatedAt: new Date().toISOString(),
                     });
                     await saveRawFile(bookId, rawFile);
-                } catch (saveErr) {
-                    await deleteBook(bookId).catch(() => {});
-                    const built = buildImportError(importStage, saveErr, format);
-                    setImportError(built);
-                    persistImportDiagnostic({
-                        status: "failed",
-                        stage: importStage,
-                        fileName: file.name,
-                        fileSize: file.size,
-                        format,
-                        detail: built.detail || built.summary,
-                        updatedAt: new Date().toISOString(),
-                    });
-                    return;
                 }
+                importStage = "写入书架数据";
+                await addBook(book);
+            } catch (error) {
+                await deleteBook(bookId).catch(() => {});
+                throw error;
             }
             setBooks(loadBooks());
             setSearch("");
             setProgressMap(prev => ({ ...prev, [bookId]: { chapterIndex: 0, total: chapters.length, hasProgress: false } }));
-            setImportStatus(null);
             persistImportDiagnostic(null);
         } catch (err) {
             console.error("[Reading] Import failed:", err);
             const format = detectedFormat;
             const built = buildImportError(importStage, err, format);
-            setImportError(built);
             persistImportDiagnostic({
                 status: "failed",
                 stage: importStage,
@@ -366,9 +376,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 detail: built.detail || built.summary,
                 updatedAt: new Date().toISOString(),
             });
-        } finally {
-            setImporting(false);
-            setImportStatus(null);
+            throw new Error([built.summary, built.detail].filter(Boolean).join(" "));
         }
     };
 
@@ -397,7 +405,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                         <Plus size={25} />
                     </button>
                 </div>
-                <input ref={fileRef} type="file" accept=".txt,.epub,.pdf,.docx,.doc" onChange={handleFileUpload} hidden disabled={importing} />
+                <input ref={fileRef} type="file" multiple accept=".txt,.epub,.pdf,.docx,.doc" onChange={handleFileUpload} hidden disabled={importing} />
             </header>
 
             <div className="reading-shelf-body">
@@ -422,7 +430,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 </div>
 
                 {importing && (
-                    <div className="text-center ts-13 py-2" style={{ color: "var(--library-text)" }}>
+                    <div className="text-center break-all ts-13 py-2" style={{ color: "var(--library-text)" }}>
                         {importStatus ? `导入中：${importStatus}` : "导入中..."}
                     </div>
                 )}
@@ -431,10 +439,10 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                         <div className="reading-import-error-card reading-import-error-dialog" onClick={(e) => e.stopPropagation()}>
                             <button type="button" className="reading-import-error-close" onClick={dismissImportError} aria-label="关闭">✕</button>
                             <div className="reading-import-error-kicker">IMPORT ERROR</div>
-                            <div className="ts-13 font-medium" style={{ color: "var(--library-text)" }}>导入失败</div>
+                            <div className="ts-13 font-medium" style={{ color: "var(--library-text)" }}>导入结果</div>
                             <div className="ts-12 mt-1" style={{ color: "var(--library-secondary)" }}>{importError.summary}</div>
                             {importError.detail && (
-                                <div className="ts-11 mt-2 break-all reading-import-error-detail">{importError.detail}</div>
+                                <div className="ts-11 mt-2 break-all whitespace-pre-wrap reading-import-error-detail">{importError.detail}</div>
                             )}
                             <button type="button" className="reading-import-error-ok" onClick={dismissImportError}>知道了</button>
                         </div>
@@ -447,7 +455,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                             <>
                                 <BookOpen size={88} strokeWidth={1.35} color="var(--library-text)" aria-hidden="true" />
                                 <h2>书库中还没有图书</h2>
-                                <p>支持 EPUB、PDF、TXT 和 Word（DOCX、DOC）</p>
+                                <p>可多选 EPUB、PDF、TXT 和 Word（DOCX、DOC）</p>
                             </>
                         ) : (
                             <>
