@@ -795,9 +795,6 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
         <div className={`${styles.pageHeader} ${styles.trendHeader}`}>
           <button type="button" onClick={() => setSelectedTrend(null)} aria-label="返回热门"><ArrowLeft size={22} /></button>
           <b>{selectedTrend.label}</b>
-          <button type="button" disabled={busy} onClick={() => { void refreshWorld(undefined, selectedTrend); }} aria-label="刷新相关推文">
-            <RefreshCw size={14} className={resultLoadingScope === trendScope ? styles.spinning : ""} />
-          </button>
         </div>
         <PullRefresh
           key={trendScope}
@@ -809,7 +806,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
           {trendPosts.length ? trendPosts.map(post => renderPost(post)) : resultLoadingScope !== trendScope && (
             <div className={styles.empty}>
               <b>还没有相关推文</b>
-              <p>下拉或点右上角刷新，查看这个趋势的讨论。</p>
+              <p>下拉刷新，查看这个趋势的讨论。</p>
             </div>
           )}
         </PullRefresh>

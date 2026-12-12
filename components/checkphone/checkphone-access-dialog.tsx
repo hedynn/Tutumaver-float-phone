@@ -17,4 +17,39 @@ export function PhonePasswordManager({onClose}:{onClose:()=>void}){
  async function generate(){setBusy(true);setStatus('');try{for(const id of selected){const raw=await requestPhonePlay(id,'按你的人设设置一个新的四位数字手机密码，不使用1234。只输出四位数字，不附说明。');const password=raw.trim();if(!/^\d{4}$/.test(password)||password==='1234')throw Error('密码返回格式不正确，未修改该角色密码');setPhonePassword(id,password);}setStatus('已生成并保存。请在 Chat 问角色密码，或自行猜测。');}catch(e){setStatus(String(e));}finally{setBusy(false);}}
  return <div className="cp-access-overlay" role="dialog" aria-modal="true" aria-label="生成角色密码"><section><header><strong>生成手机密码</strong><button aria-label="关闭" disabled={busy} onClick={onClose}>×</button></header><p>可多选。生成后原密码失效，不在此显示新密码。</p>{loadCharacters().map(c=><label key={c.id}><input type="checkbox" checked={selected.includes(c.id)} disabled={busy} onChange={()=>setSelected(a=>a.includes(c.id)?a.filter(x=>x!==c.id):[...a,c.id])}/>{c.name}</label>)}<button disabled={busy||!selected.length} onClick={()=>void generate()}>{busy?'生成中…':'生成密码'}</button><p>{status}</p></section></div>;
 }
-export function PhoneVisitHistory(){const [,render]=useState(0);return <section className="cp-visit-history"><h3>本次操作与撤销</h3>{phoneVisits().filter(v=>!v.undone).reverse().map(v=><div key={v.id}><b>{loadCharacters().find(c=>c.id===v.owner)?.name}</b><small>{v.startedAt} · {v.endedAt?'已退出':'进行中'}</small>{v.endedAt&&<>{v.settleError&&<button onClick={async()=>{const {settlePhoneVisit}=await import('@/lib/checkphone-settle');try{await settlePhoneVisit(v);}catch(e){alert(String(e));}render(n=>n+1);}}>重试后续处理</button>}<button disabled={v.chatUndone} onClick={()=>{if(confirm('撤销本次代发和关联回复、记忆？')){undoPhoneVisit(v.id,false);render(n=>n+1);}}}>撤销本次捣乱聊天</button><button onClick={()=>{if(confirm('撤销本次查手机及关联聊天、知情记录？')){undoPhoneVisit(v.id,true);render(n=>n+1);}}}>撤销本次查手机</button></>}</div>)}</section>;}
+export function PhoneVisitHistory() {
+  const [, render] = useState(0);
+  const refresh = () => render(version => version + 1);
+  return (
+    <section className="cp-visit-history">
+      <h3>本次操作与撤销</h3>
+      {phoneVisits().filter(visit => !visit.undone).reverse().map(visit => (
+        <div key={visit.id}>
+          <b>{loadCharacters().find(character => character.id === visit.owner)?.name}</b>
+          <small>{visit.startedAt} · {visit.endedAt ? '已退出' : '进行中'}</small>
+          {visit.endedAt && (
+            <div className="cp-visit-actions">
+              {visit.settleError && <button type="button" onClick={async () => {
+                const { settlePhoneVisit } = await import('@/lib/checkphone-settle');
+                try { await settlePhoneVisit(visit); } catch (error) { alert(String(error)); }
+                refresh();
+              }}>重试后续处理</button>}
+              <button type="button" disabled={visit.chatUndone} onClick={() => {
+                if (confirm('撤销本次代发和关联回复、记忆？')) {
+                  undoPhoneVisit(visit.id, false);
+                  refresh();
+                }
+              }}>撤销本次捣乱聊天</button>
+              <button type="button" onClick={() => {
+                if (confirm('撤销本次查手机及关联聊天、知情记录？')) {
+                  undoPhoneVisit(visit.id, true);
+                  refresh();
+                }
+              }}>撤销本次查手机</button>
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { formatCurrencyAmount } from "@/lib/wallet-storage";
 import type { WalletCurrency, WalletTransaction } from "@/lib/wallet-types";
@@ -48,10 +47,10 @@ function TransactionBarcode({ number }: { number: string }) {
 
 export function WalletTransactionReceipt({ transaction, accountName, defaultCurrency, onClose }: Props) {
   const headingId = useId();
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const paperRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const opener = document.activeElement;
-    closeRef.current?.focus({ preventScroll: true });
+    paperRef.current?.focus({ preventScroll: true });
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
@@ -74,7 +73,9 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
+        ref={paperRef}
         className={styles.paper}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}
@@ -87,16 +88,13 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
           const focusable = event.currentTarget.querySelectorAll<HTMLElement>("button, [tabindex='0']");
           const first = focusable[0];
           const last = focusable[focusable.length - 1];
-          if (event.shiftKey ? event.target === first : event.target === last) {
+          if (event.target === event.currentTarget || (event.shiftKey ? event.target === first : event.target === last)) {
             event.preventDefault();
             (event.shiftKey ? last : first)?.focus();
           }
         }}
       >
         <div className={styles.contents}>
-          <button ref={closeRef} type="button" className={styles.close} onClick={onClose} aria-label="关闭小票">
-            <X size={16} strokeWidth={1.8} />
-          </button>
           <header className={styles.heading}>
             <h2 id={headingId}><CheckPhoneBilingualText text={transaction.title} tone="assets" /></h2>
             <span>{transaction.category || "交易"}</span>
@@ -106,7 +104,10 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
             <div><dt>关联账户</dt><dd>{accountName}</dd></div>
             <div><dt>交易单号</dt><dd className={styles.number}>{number}</dd></div>
             {transaction.originalCurrency && transaction.originalAmount !== undefined && (
-              <div><dt>原币金额</dt><dd>{formatCurrencyAmount(transaction.originalAmount, transaction.originalCurrency)}</dd></div>
+              <>
+                <div><dt>原币金额</dt><dd>{formatCurrencyAmount(transaction.originalAmount, transaction.originalCurrency)}</dd></div>
+                {transaction.exchangeRate !== undefined && <div><dt>参考汇率</dt><dd>{transaction.exchangeRate.toFixed(4)}</dd></div>}
+              </>
             )}
           </dl>
           {transaction.detail && (

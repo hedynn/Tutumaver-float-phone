@@ -76,6 +76,12 @@ const life=load('lib/wallet-life-generation.ts',{'./wallet-storage':storage,'./w
  check('empty refresh makes one request, preserves balances and reports zero new rows',calls.length===1&&emptyRefresh.count===0&&storage.loadWalletState('multi').currencyBalances.KRW===9600);
  life.prepareCheckPhoneWalletBatch('multi').apply('[]');
  check('empty batch keeps the same accounts and the same real funds',storage.loadWalletState('multi').cards.length===3&&storage.loadWalletState('multi').currencyBalances.KRW===9600);
+ const manualCredit=storage.recordWalletManual({ownerId:'multi',direction:'in',accountId:savings.id,currency:'KRW',sourceCurrency:'KRW',amount:350,title:'手动入账'});
+ check('manual income credits the selected card',manualCredit.ok&&manualCredit.transaction.cardId===savings.id&&storage.getWalletAccountBalance(manualCredit.state,savings.id,'KRW')===1550);
+ const manualDebit=storage.recordWalletManual({ownerId:'multi',direction:'out',accountId:savings.id,currency:'KRW',sourceCurrency:'KRW',amount:200,title:'手动支出'});
+ check('manual expense debits the selected card',manualDebit.ok&&manualDebit.transaction.cardId===savings.id&&storage.getWalletAccountBalance(manualDebit.state,savings.id,'KRW')===1350);
+ const insufficient=storage.recordWalletManual({ownerId:'multi',direction:'out',accountId:savings.id,currency:'KRW',sourceCurrency:'KRW',amount:1351,title:'余额不足'});
+ check('manual expense does not move to a different card if the selected card lacks funds',!insufficient.ok&&storage.getWalletAccountBalance(storage.loadWalletState('multi'),savings.id,'KRW')===1350);
  const previous=storage.loadWalletState('multi');await life.resetWalletAccount({ownerId:'multi'});
  const multiReset=storage.loadWalletState('multi');
  check('role reset preserves card identities and repartitions only new funds',multiReset.cards.map(card=>card.id).join()===previous.cards.map(card=>card.id).join()&&multiReset.transactions.length===0&&multiReset.currencyBalances.KRW===1000);

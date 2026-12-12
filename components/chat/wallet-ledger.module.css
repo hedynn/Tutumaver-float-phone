@@ -21,10 +21,6 @@ button.currency:active, .billRow:active { background: var(--wallet-soft, #efede8
   display: inline-grid;
   place-items: center;
   min-width: 36px;
-  min-height: 27px;
-  padding: 3px 6px;
-  border: 1px solid var(--wallet-border, #e1dcd4);
-  border-radius: 6px;
   color: var(--wallet-secondary, #6b645b);
   font: 600 calc(10px * var(--app-text-scale, 1)) ui-monospace, monospace;
   letter-spacing: .035em;
@@ -92,8 +88,6 @@ button.currency:active, .billRow:active { background: var(--wallet-soft, #efede8
   place-items: center;
   flex: 0 0 28px;
   height: 28px;
-  border: 1px solid var(--wallet-border, #e6e1da);
-  border-radius: 50%;
   color: var(--wallet-secondary, #6b645b);
 }
 .billInfo { flex: 1; min-width: 0; }
@@ -142,11 +136,38 @@ button.currency:active, .billRow:active { background: var(--wallet-soft, #efede8
 .sheetBalance span { color: var(--wallet-secondary, #6b645b); }
 .sheetBalance strong { font-size: calc(24px * var(--app-text-scale, 1)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sheetActions > button { flex: 1; min-height: 40px; }
-.secondaryAction, .sheetCancel {
+.secondaryAction {
   border: 0;
   border-radius: 14px;
   background: var(--wallet-soft, #eeece7);
   color: var(--wallet-text, #25231f);
   font-weight: 650;
 }
-.sheetCancel { display: block; width: 100%; min-height: 38px; margin-top: 7px; background: transparent; }
+
+
+.entrySheet h2 {
+  margin: 0 0 14px;
+  font-size: calc(20px * var(--app-text-scale, 1));
+  font-weight: 680;
+}
+.entryField {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 12px;
+  color: var(--wallet-secondary, #6b645b);
+  font-size: calc(11.5px * var(--app-text-scale, 1));
+}
+.entryAmounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 106px);
+  gap: 10px;
+}
+.entryField :is(input, select) { width: 100%; min-width: 0; }
+.entrySheet .entryField :is(input, select):focus {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--wallet-border, #d7d7db) !important;
+}
+.entryHint { color: var(--wallet-secondary, #6b645b); }
+.entryError { color: var(--wallet-expense, #b33); }

@@ -1081,7 +1081,7 @@ export function CheckPhoneDouyinPage({
                 display: "grid",
                 gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
                 padding: "14px 0 13px",
-                marginInline: "-8px",
+                marginInline: "-14px",
               }}
             >
               {DOUYIN_PROFILE_SHORTCUTS.map(({ label, icon: Icon }) => (
@@ -1100,14 +1100,14 @@ export function CheckPhoneDouyinPage({
                     color: "#151515",
                   }}
                 >
-                  <Icon size={19} strokeWidth={1.55} />
+                  <Icon size={21} strokeWidth={1.55} />
                   <span
                     style={{
                       width: "100%",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
-                      fontSize: "calc(10.5px*var(--app-text-scale,1))",
+                      fontSize: "calc(11.25px*var(--app-text-scale,1))",
                       lineHeight: 1.2,
                     }}
                   >

@@ -61,8 +61,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.trendHeader button:last-child { display:grid; place-items:center; width:36px; height:36px; padding:0; }
-.trendHeader button:disabled { opacity: .45; }
 .trendScroll {
   overscroll-behavior-y: contain;
   padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));

@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),ts=require('typescript'),React=require('react');const {JSDOM}=require(process.env.JSDOM_PATH||'jsdom');const root=path.resolve(__dirname,'..'),dom=new JSDOM('<div id="root"></div>',{url:'http://localhost'});global.window=dom.window;global.document=dom.window.document;global.HTMLElement=dom.window.HTMLElement;global.navigator=dom.window.navigator;global.IS_REACT_ACT_ENVIRONMENT=true;const {createRoot}=require('react-dom/client');
 function load(file,mocks){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(id=>id in mocks?mocks[id]:['react','react/jsx-runtime','lucide-react'].includes(id)?require(id):(()=>{throw Error(file+' missing '+id)})(),m,m.exports);return m.exports;}
 const css=new Proxy({},{get:(_,k)=>k==='__esModule'?false:k==='default'?css:k});const rules=load('lib/wallet-fixed-rules.ts',{}),fixed=[];const wallet={balance:1000,cards:[{id:'card',maskedNumber:'0000',bankLabel:'银行',cardStyle:'graphite'}],transactions:[],defaultCardId:'card',currencyBalances:{},primaryCurrency:'CNY',displayCurrency:'CNY',fixedRules:[],updatedAt:'2026-11-27',creditDebts:{}};
-let targetId='',resetCalls=[];const storage={WALLET_CURRENCIES:['CNY','KRW'],WALLET_UPDATED_EVENT:'wallet-change',loadWalletState:()=>wallet,saveWalletState:x=>x,formatCurrencyAmount:(n,c)=>`${n} ${c}`,getWalletCurrencyBalance:w=>w.balance,getWalletAccountBalance:(w,id,currency)=>id===w.defaultCardId?w.balance-w.cards.filter(card=>card.id!==id&&card.currency===currency).reduce((sum,card)=>sum+card.balance,0):w.cards.find(card=>card.id===id).balance,getWalletVisibleCurrencies:()=>['CNY'],getWalletAssetEstimate:w=>w.balance};
+let targetId='',resetCalls=[];const manualEntries=[];const storage={WALLET_CURRENCIES:['CNY','KRW'],WALLET_UPDATED_EVENT:'wallet-change',loadWalletState:()=>wallet,saveWalletState:x=>x,formatCurrencyAmount:(n,c)=>`${n} ${c}`,getWalletCurrencyBalance:w=>w.balance,getWalletAccountBalance:(w,id,currency)=>id===w.defaultCardId?w.balance-w.cards.filter(card=>card.id!==id&&card.currency===currency).reduce((sum,card)=>sum+card.balance,0):w.cards.find(card=>card.id===id).balance,getWalletVisibleCurrencies:()=>['CNY'],getWalletAssetEstimate:w=>w.balance,recordWalletManual:input=>{manualEntries.push(input);return {ok:true,state:wallet};}};
 const life={settleWalletFixedRules:()=>wallet,refreshWalletLiving:async()=>({count:0,skipped:0}),suggestWalletBase:async()=>({amount:100,currency:'CNY'}),captureWalletTarget:ownerId=>ownerId?{ownerId}:{userIdentityId:'user-one'},resetWalletAccount:async t=>{resetCalls.push(t);return wallet;}};
 const editor=load('components/chat/wallet-fixed-rule-editor.tsx',{'@/lib/wallet-fixed-rules':rules,'@/lib/wallet-storage':storage,'./wallet-tools.module.css':css});
 const reset=load('components/chat/wallet-reset-control.tsx',{'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-tools.module.css':css});
@@ -42,7 +42,10 @@ const app=createRoot(document.getElementById('root'));const button=text=>[...doc
  click(currencyButton);
  const currencySheet=document.querySelector('[aria-label="币种余额操作"]');
  assert.match(currencySheet.textContent,/当前余额750 CNY/);
- click(button('取消'));
+ assert(!currencySheet.textContent.includes('取消'));
+ click(currencySheet.querySelector('h2'));
+ assert(currencySheet.isConnected);
+ click(currencySheet.parentElement);
  assert(!currencySheet.isConnected);
  assert(document.querySelector('.billGroup h3').textContent.includes('12月9日'));
  assert(document.body.textContent.includes('日常消费'));
@@ -62,6 +65,36 @@ const app=createRoot(document.getElementById('root'));const button=text=>[...doc
  click(paper.parentElement);
  assert(!paper.isConnected,'Clicking outside dismisses the receipt');
  assert.equal(document.activeElement,transactionRow,'Closing returns focus to the transaction');
+
+ React.act(()=>app.render(React.createElement(panel.WalletPanel,{key:'user-receipt',onBack(){}})));
+ click([...document.querySelectorAll('button.billRow')].find(row=>row.textContent.includes('日常消费')));
+ const ownReceipt=document.querySelector('[role="dialog"].paper');
+ assert.match(ownReceipt.textContent,/日常消费.*关联账户日常账户/);
+ assert(!ownReceipt.querySelector('button'),'No visible receipt dismiss button');
+ click(ownReceipt.parentElement);
+
+ wallet.creditEnabled=true;
+ React.act(()=>app.render(React.createElement(panel.WalletPanel,{key:'user-entry',onBack(){}})));
+ const submitEntry=(label,cardId)=>{
+   click(button(label));
+   const form=document.querySelector('form.entrySheet');
+   const account=form.querySelector('select');
+   assert.equal(account.value,'card');
+   React.act(()=>{account.value=cardId;account.dispatchEvent(new window.Event('change',{bubbles:true}));});
+   const amount=form.querySelector('input[type=number]');
+   const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
+   React.act(()=>{setter.call(amount,'42');amount.dispatchEvent(new window.Event('input',{bubbles:true}));});
+   React.act(()=>form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
+   assert(!form.isConnected);
+ };
+ submitEntry('银行卡入账','savings');
+ submitEntry('银行卡支出','savings');
+ submitEntry('银行卡支出','wallet_credit_card');
+ assert.deepEqual(manualEntries.map(entry=>[entry.direction,entry.accountId,entry.currency,entry.amount,entry.credit]),[
+   ['in','savings','CNY',42,false],
+   ['out','savings','CNY',42,false],
+   ['out','wallet_credit_card','CNY',42,true],
+ ]);
 
  wallet.cards=storedCards;wallet.transactions=storedTransactions;
  React.act(()=>app.unmount());dom.window.close();console.log('PASS wallet UI: rule/reset positions, selected user/char target, confirmation, empty-rule validation/cancel; round black native checkbox coverage and switch/hidden exclusions.');

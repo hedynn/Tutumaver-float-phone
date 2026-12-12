@@ -91,7 +91,25 @@
 .update-confirm header{display:flex;justify-content:space-between;align-items:center}.update-confirm header button{background:none;border:0;color:inherit;padding:4px}
 .update-confirm footer{display:flex;gap:10px}.update-confirm footer button{flex:1;margin:0;box-shadow:none;font:inherit}
 .modal-dialog.update-confirm{display:flex;flex-direction:column;max-height:min(82dvh,calc(100% - 32px));overflow:hidden}.update-confirm>header,.update-confirm>footer{flex-shrink:0}.update-dialog-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px}.update-notes-block{min-width:0}.update-notes-block>p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.update-notes-toggle{border:0;background:none;color:inherit;font:inherit;text-decoration:underline;opacity:.7;padding:10px 0 2px;text-align:left;cursor:pointer}
-.cp-access-overlay{position:absolute;inset:0;z-index:200;background:#0009;display:flex;align-items:center;justify-content:center;padding:20px}.cp-access-overlay>section{background:var(--c-bg,#fff);color:var(--c-text,#222);border-radius:24px;padding:22px;width:min(100%,380px);max-height:80%;overflow:auto;display:flex;flex-direction:column;gap:14px}.cp-access-overlay header{display:flex;justify-content:space-between}.cp-access-overlay button,.cp-visit-history button,.cp-play-compose button{padding:9px 12px;border-radius:10px;background:#8882}.cp-access-overlay label{display:flex;gap:12px}.cp-access-overlay input[type=password]{padding:12px;border:1px solid #8885;border-radius:12px;font-size:calc(20px*var(--app-text-scale,1));letter-spacing:8px}.cp-play-compose{padding:12px;background:var(--c-bg,#fff);color:var(--c-text,#222);flex-shrink:0;max-height:45%;overflow:auto}.cp-play-compose form{display:flex;gap:6px}.cp-play-compose input{min-width:0;flex:1;border:1px solid #8884;border-radius:10px;padding:10px}.cp-play-drafts>div{display:flex;gap:5px;padding:8px 0;align-items:center}.cp-play-drafts span{flex:1;min-width:0;overflow-wrap:anywhere}.cp-play-compose small,.cp-visit-history small{display:block;color:#888}.cp-visit-history>div{padding:12px;border-bottom:1px solid #8884}.cp-play-compose button:disabled,.cp-access-overlay button:disabled{opacity:.4}
+.cp-access-overlay{position:absolute;inset:0;z-index:200;background:#0009;display:flex;align-items:center;justify-content:center;padding:20px}.cp-access-overlay>section{background:var(--c-bg,#fff);color:var(--c-text,#222);border-radius:24px;padding:22px;width:min(100%,380px);max-height:80%;overflow:auto;display:flex;flex-direction:column;gap:14px}.cp-access-overlay header{display:flex;justify-content:space-between}.cp-access-overlay button,.cp-play-compose button{padding:9px 12px;border-radius:10px;background:#8882}.cp-access-overlay label{display:flex;gap:12px}.cp-access-overlay input[type=password]{padding:12px;border:1px solid #8885;border-radius:12px;font-size:calc(20px*var(--app-text-scale,1));letter-spacing:8px}.cp-play-compose{padding:12px;background:var(--c-bg,#fff);color:var(--c-text,#222);flex-shrink:0;max-height:45%;overflow:auto}.cp-play-compose form{display:flex;gap:6px}.cp-play-compose input{min-width:0;flex:1;border:1px solid #8884;border-radius:10px;padding:10px}.cp-play-drafts>div{display:flex;gap:5px;padding:8px 0;align-items:center}.cp-play-drafts span{flex:1;min-width:0;overflow-wrap:anywhere}.cp-play-compose small,.cp-visit-history small{display:block;color:#888}.cp-visit-history>div{padding:12px;border-bottom:1px solid #8884}
+.cp-visit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+  margin-top: 7px;
+}
+.cp-visit-actions button {
+  min-height: 29px;
+  padding: 4px 8px;
+  border: 1px solid #8884;
+  border-radius: 7px;
+  background: #8881;
+  font-size: calc(11px * var(--app-text-scale, 1));
+  line-height: 1.3;
+}
+.cp-visit-actions button:disabled { opacity: .48; }
+.cp-play-compose button:disabled,.cp-access-overlay button:disabled{opacity:.4}
 /* Access Control uses its own restrained dark visual system. */
 .cp-roster-page .page-header-content{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px}.cp-roster-page .page-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.cp-roster-page .page-header-right{min-width:0;position:static;transform:none}.cp-roster-page .cp-history-btn{width:30px;height:34px;flex-shrink:0}.cp-roster-page .page-header-right>div{gap:5px!important}
 .cp-access-overlay>section{background:#090a0b;color:#c8cbce;border:1px solid #ffffff1c;border-radius:18px;box-shadow:0 18px 65px #0008}.cp-access-overlay header{padding-bottom:12px;border-bottom:1px solid #ffffff12}.cp-access-overlay header button{background:#ffffff05;border:1px solid #ffffff16;width:32px;height:32px;padding:0;color:#aeb2b6}.cp-access-overlay p{color:#858b91}.cp-access-overlay input[type=password]{background:#ffffff04;border-color:#ffffff20;color:#e6e8eb}.cp-access-overlay label{padding:12px 0;border-bottom:1px solid #ffffff0c}.cp-access-overlay input[type=checkbox]{accent-color:#c5c9ce;width:17px;height:17px}.cp-access-overlay button{background:#ffffff09;border:1px solid #ffffff14;color:#d5d8dc}.cp-access-overlay button:disabled{color:#747a80;opacity:.5}

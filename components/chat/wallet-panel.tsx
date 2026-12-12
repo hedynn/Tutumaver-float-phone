@@ -21,7 +21,7 @@ type Props = { onBack: () => void; ownerId?: string; ownerName?: string; cardhol
 const scaled = (size: number) => `calc(${size}px * var(--app-text-scale, 1))`;
 const names: Record<WalletCurrency, string> = { CNY: "人民币", KRW: "韩元", JPY: "日元", USD: "美元", EUR: "欧元", HKD: "港币", TWD: "新台币", AUD: "澳元" };
 const symbols: Record<WalletCurrency, string> = { CNY: "¥", KRW: "₩", JPY: "¥", USD: "$", EUR: "€", HKD: "HK$", TWD: "NT$", AUD: "A$" };
-const circle: React.CSSProperties = { height: 38, width: 38, borderRadius: 20, border: "1px solid var(--wallet-border, #ededed)", background: "var(--wallet-surface, white)", display: "grid", placeItems: "center" };
+const creditCardId = "wallet_credit_card";
 const button: React.CSSProperties = { background: "var(--wallet-action, #111)", color: "var(--wallet-action-ink, #fff)", border: 0, borderRadius: 14, padding: "12px 16px", fontWeight: 700, fontSize: scaled(11.5) };
 const field: React.CSSProperties = { display: "grid", gap: 6, marginBottom: 13, fontSize: scaled(11.5), color: "var(--wallet-secondary, #555)" };
 const inputClass = "ui-input";
@@ -55,7 +55,8 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
   const [entryOpen, setEntryOpen] = useState(false);
   const [selected, setSelected] = useState<WalletTransaction | null>(null);
   const [direction, setDirection] = useState<"in" | "out">("in");
-  const [creditAction, setCreditAction] = useState<"repay" | "spend">("repay");
+  const [entryCardId, setEntryCardId] = useState("");
+  const [entryRepay, setEntryRepay] = useState(false);
   const [entryTitle, setEntryTitle] = useState("");
   const [entryAmount, setEntryAmount] = useState("");
   const [entryCurrency, setEntryCurrency] = useState<WalletCurrency>("CNY");
@@ -141,7 +142,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
   const visible = card?.id !== wallet.defaultCardId && card?.currency && !isCredit ? [card.currency] : getWalletVisibleCurrencies(wallet);
   const all = useMemo(() => wallet.transactions.filter(tx => {
     if (ownerId) {
-      const accountId = tx.credit || tx.cardId === "wallet_credit_card" ? "credit" : roleCardIds.has(tx.cardId) ? tx.cardId : wallet.defaultCardId;
+      const accountId = tx.credit || tx.cardId === creditCardId ? "credit" : roleCardIds.has(tx.cardId) ? tx.cardId : wallet.defaultCardId;
       if (accountId !== (isCredit ? "credit" : card?.id)) return false;
     }
     if (filter === "all") return true;
@@ -152,6 +153,10 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
   useEffect(() => setShowAll(false), [activeCard]);
   const groups = groupBills(all.slice(0, showAll ? undefined : 10));
   const canOpenCurrency = !isCredit && card?.id === wallet.defaultCardId;
+  const entryCard = wallet.cards.find(item => item.id === entryCardId);
+  const entryDebitCurrency = entryCard && entryCard.id !== wallet.defaultCardId ? entryCard.currency : undefined;
+  const entryIsCredit = entryCardId === creditCardId;
+  const entryHeading = entryRepay ? "从储蓄卡还款" : entryIsCredit ? "信用卡支出" : direction === "in" ? "银行卡入账" : "银行卡支出";
   const availableToExchange = (currency: WalletCurrency) => getWalletAccountBalance(wallet, wallet.defaultCardId, currency);
   function update(partial: Partial<WalletState>) { setWallet(saveWalletState({ ...wallet, ...partial }, ownerId)); }
   async function suggestBase() { setBusy(true); setError(""); try { setSuggestion(await suggestWalletBase(ownerId)); } catch (cause) { setError(cause instanceof Error ? cause.message : "建议失败"); } finally { setBusy(false); } }
@@ -167,11 +172,48 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
     } catch (cause) { setError(cause instanceof Error ? cause.message : "刷新失败，请重试。"); }
     finally { setBusy(false); }
   }
+  function openEntry(next: "in" | "out", accountId: string, repay = false) {
+    const account = wallet.cards.find(item => item.id === accountId);
+    setDirection(next);
+    setEntryCardId(accountId);
+    setEntryRepay(repay);
+    setEntryCurrency(account && account.id !== wallet.defaultCardId ? account.currency ?? wallet.primaryCurrency : wallet.primaryCurrency);
+    setEntryTitle("");
+    setEntryAmount("");
+    setError("");
+    setEntryOpen(true);
+  }
+
+  function changeEntryCard(accountId: string) {
+    const account = wallet.cards.find(item => item.id === accountId);
+    setEntryCardId(accountId);
+    if (account && account.id !== wallet.defaultCardId && account.currency) setEntryCurrency(account.currency);
+    setError("");
+  }
+
   function saveEntry() {
     const amount = Number(entryAmount);
-    const result = recordWalletManual({ ownerId, direction, currency: entryCurrency, amount, title: entryTitle.trim() || (direction === "in" ? "手动入账" : "手动支出"), detail: entryTitle.trim(), category: "手动记账" });
-    if (!result.ok) { setError(result.error || "记账失败"); return; }
-    setWallet(result.state); setEntryOpen(false); setEntryAmount(""); setEntryTitle(""); setError("");
+    const currency = entryDebitCurrency ?? entryCurrency;
+    const detail = entryTitle.trim();
+    const title = detail || (entryIsCredit ? "信用卡消费" : direction === "in" ? "手动入账" : "手动支出");
+    if (!entryRepay && !entryCard && !(entryIsCredit && wallet.creditEnabled && direction === "out")) {
+      setError("请选择有效的银行卡。");
+      return;
+    }
+    try {
+      const result = entryRepay
+        ? repayWalletCredit(ownerId, currency, amount)
+        : recordWalletManual({
+          ownerId, direction, accountId: entryCardId, currency, sourceCurrency: currency, amount, title, detail,
+          category: entryIsCredit ? "信用卡消费" : "手动记账", credit: entryIsCredit,
+        });
+      if (!result.ok) { setError(result.error || "记账失败"); return; }
+      setWallet(result.state);
+      setEntryOpen(false);
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "记账失败");
+    }
   }
   function beginExchange(from:WalletCurrency){fxRequestId.current=`manual_fx_${Date.now()}_${Math.random().toString(36).slice(2)}`;setFxFrom(from);setFxTo((wallet.commonCurrencies||[]).find(c=>c!==from)|| (wallet.primaryCurrency!==from?wallet.primaryCurrency:null));setFxAmount("");setCurrencyAction(null);setError("");}
   function submitExchange(){if(!fxFrom||!fxTo||fxBusy||fxSubmitLock.current)return;fxSubmitLock.current=true;setFxBusy(true);try{const result=convertWalletCurrency({ownerId,from:fxFrom,to:fxTo,amount:Number(fxAmount),requestId:fxRequestId.current});if(!result.ok){setError(result.error||"兑换失败");return;}setWallet(result.state);setFxFrom(null);setFxAmount("");setError("");}finally{fxSubmitLock.current=false;setFxBusy(false);}}
@@ -180,19 +222,6 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
     const result = setWalletCurrencyBalance(editCurrency, Number(editAmount), ownerId);
     if (!result.ok) { setError(result.error || "调整失败"); return; }
     setWallet(result.state); setEditCurrency(null); setError("");
-  }
-  function creditSubmit() {
-    if (creditAction === "spend") {
-      const result = recordWalletManual({ ownerId, direction: "out", currency: entryCurrency, amount: Number(entryAmount), title: entryTitle.trim() || "信用卡消费", detail: entryTitle.trim(), category: "信用卡消费", credit: true });
-      if (!result.ok) { setError(result.error || "记账失败"); return; }
-      setWallet(result.state); setEntryAmount(""); setEntryTitle(""); setEntryOpen(false); setError(""); return;
-    }
-    repay();
-  }
-  function repay() {
-    const result = repayWalletCredit(ownerId, entryCurrency, Number(entryAmount));
-    if (!result.ok) { setError(result.error || "还款失败"); return; }
-    setWallet(result.state); setEntryAmount(""); setEntryOpen(false); setError("");
   }
   return <div className="wallet-page-root" style={{ background: "var(--wallet-page, #fbfaf9)", color: "var(--wallet-text, #151515)", height: "100%", minHeight: 0, position: "relative", display: "flex", flexDirection: "column", fontFamily: "var(--app-font-family, system-ui)", fontSize: scaled(12) }}>
     <style>{`.wallet-page-root .ui-input { font-size: calc(12px * var(--app-text-scale, 1)); padding: 8px 11px; border-radius: 12px; } .wallet-page-root button { font-family: inherit; }`}</style>
@@ -205,7 +234,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
     </header>
     <main ref={mainScrollRef} style={{ overflowY: "auto", overflowAnchor: "none", overscrollBehaviorY: "contain", minHeight: 0, flex: 1, padding: "var(--phone-compact-appbar-content-gap) 22px calc(env(safe-area-inset-bottom, 0px) + 34px)" }}>
       <div style={{ marginBottom: 28 }}><span style={{ display: "block", color: "var(--wallet-muted, #999)", letterSpacing: 3, fontSize: scaled(10), fontWeight: 700 }}>PAY · WALLET</span><h1 style={{ fontSize: scaled(22), margin: "8px 0 5px" }}>{ownerName || "我的"}资产</h1><div style={{ color: "var(--wallet-secondary, #777)", fontSize: scaled(11) }}>总资产 · {wallet.displayCurrency} · 参考汇率</div><strong style={{ display: "block", fontSize: scaled(34), letterSpacing: -1, lineHeight: 1.25, marginTop: 4 }}>{formatCurrencyAmount(getWalletAssetEstimate(wallet), wallet.displayCurrency)}</strong></div>
-      <section><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 13 }}><h2 style={{ fontSize: scaled(18), margin: 0 }}>我的卡片</h2>{!wallet.creditEnabled && !readOnly && <button onClick={() => { update({ creditEnabled: true, creditMaskedNumber: wallet.creditMaskedNumber || newCreditNumber() }); setActiveCard("credit"); requestAnimationFrame(() => cardStripRef.current?.scrollTo({ left: cardStripRef.current.scrollWidth, behavior: "smooth" })); }} type="button" aria-label="开通信用卡" style={{ ...circle, height: 32, width: 32 }}><Plus size={18}/></button>}</div>
+      <section><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 13 }}><h2 style={{ fontSize: scaled(18), margin: 0 }}>我的卡片</h2>{!wallet.creditEnabled && !readOnly && <button onClick={() => { update({ creditEnabled: true, creditMaskedNumber: wallet.creditMaskedNumber || newCreditNumber() }); setActiveCard("credit"); requestAnimationFrame(() => cardStripRef.current?.scrollTo({ left: cardStripRef.current.scrollWidth, behavior: "smooth" })); }} type="button" aria-label="开通信用卡" className={styles.billRefresh}><Plus size={18}/></button>}</div>
         <div ref={cardStripRef} className={cardStyles.strip} data-carousel={cardCount > 1} aria-label="银行卡">
           {wallet.cards.map(item => {
             const id = item.id === wallet.defaultCardId ? "debit" : item.id;
@@ -227,7 +256,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
         </div>
         {cardCount > 1 && <div style={{ textAlign: "center", marginTop: 9, color: "var(--wallet-muted, #999)", fontSize: scaled(11) }}>● {isCredit ? "信用卡" : card?.title} · 左右滑动切卡</div>}
       </section>
-      <section style={{ marginTop: 30 }}><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><h2 style={{ margin: 0, fontSize: scaled(18) }}>{isCredit ? "各币种欠款" : "币种余额"}</h2>{isCredit && !readOnly && <div style={{ display: "flex", gap: 6 }}><button type="button" onClick={() => { setCreditAction("spend"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setError(""); }} style={{ ...button, padding: "8px 10px", fontSize: scaled(11), background: "#eee", color: "var(--wallet-text, #222)" }}>记支出</button><button type="button" onClick={() => { setCreditAction("repay"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setError(""); }} style={{ ...button, padding: "8px 14px", fontSize: scaled(11) }}>还款</button></div>}</div>
+      <section style={{ marginTop: 30 }}><div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><h2 style={{ margin: 0, fontSize: scaled(18) }}>{isCredit ? "各币种欠款" : "币种余额"}</h2>{isCredit && !readOnly && <div style={{ display: "flex", gap: 6 }}><button type="button" onClick={() => openEntry("out", creditCardId)} style={{ ...button, padding: "8px 10px", fontSize: scaled(11), background: "#eee", color: "var(--wallet-text, #222)" }}>记支出</button><button type="button" onClick={() => openEntry("out", creditCardId, true)} style={{ ...button, padding: "8px 14px", fontSize: scaled(11) }}>还款</button></div>}</div>
         <div className={styles.currencies}>
           {visible.map(currency => {
             const value = isCredit ? wallet.creditDebts?.[currency] || 0
@@ -244,7 +273,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
             ) : <div className={styles.currency} key={currency}>{info}</div>;
           })}
         </div>
-        {!readOnly && !isCredit && <div style={{ display: "flex", gap: 10, marginTop: 14 }}>{(["in","out"] as const).map(value => <button key={value} type="button" onClick={() => { setDirection(value); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setError(""); }} style={{ ...button, flex: 1, background: "var(--wallet-surface, white)", color: "var(--wallet-action, #111)", border: "1px solid var(--wallet-border, #eee)" }}>银行卡{value === "in" ? "入账" : "支出"}</button>)}</div>}
+        {!readOnly && !isCredit && <div style={{ display: "flex", gap: 10, marginTop: 14 }}>{(["in","out"] as const).map(value => <button key={value} type="button" onClick={() => openEntry(value, card?.id ?? wallet.defaultCardId)} style={{ ...button, flex: 1, background: "var(--wallet-surface, white)", color: "var(--wallet-action, #111)", border: "1px solid var(--wallet-border, #eee)" }}>银行卡{value === "in" ? "入账" : "支出"}</button>)}</div>}
       </section>
       <section className={styles.ledger}>
         <div className={styles.ledgerHeader}>
@@ -301,8 +330,49 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
         )}
       </section>{error && <p role="status" style={{ color: "var(--wallet-expense, #b34a35)", fontSize: 12 }}>{error}</p>}
     </main>
-    {settingsOpen && <div onClick={() => setSettingsOpen(false)} style={{ position: "absolute", inset: 0, zIndex: 50, background: "#0008", display: "flex", alignItems: "flex-end" }}><div onClick={event => event.stopPropagation()} data-keyboard-bar data-keyboard-sheet role="dialog" aria-label="钱包设置" style={{ background: "var(--wallet-surface, #fff)", borderRadius: "26px 26px 0 0", padding: 23, width: "100%", maxHeight: "80%", overflowY: "auto" }}><h2 style={{ fontSize: scaled(17), margin: "0 0 17px" }}>钱包设置</h2><label style={field}>设置账户<select className={inputClass} value={selectedRoleId} onChange={event => setSelectedRoleId(event.target.value)}><option value="">我自己的账户</option>{characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>{selectedRoleId ? <WalletRoleSetup key={selectedRoleId} ownerId={selectedRoleId} ownerName={characters.find(character => character.id === selectedRoleId)?.name || "角色"}/> : <><label style={field}>默认结算币种<select className={inputClass} value={wallet.primaryCurrency} onChange={e => update({ primaryCurrency: e.target.value as WalletCurrency, commonCurrencies: wallet.commonCurrencies?.filter(c => c !== e.target.value), cards: wallet.cards.map(card => ({ ...card, bankLabel: walletBankForCurrencyChange(card.bankLabel, wallet.primaryCurrency, e.target.value as WalletCurrency) })) })}>{WALLET_CURRENCIES.map(c => <option key={c} value={c}>{names[c]} · {c}</option>)}</select></label><label style={field}>总资产显示币种<select className={inputClass} value={wallet.displayCurrency} onChange={e => update({ displayCurrency: e.target.value as WalletCurrency })}>{WALLET_CURRENCIES.map(c => <option key={c} value={c}>{names[c]} · {c}</option>)}</select></label><div style={{ ...field }}>其他常用币种<div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{WALLET_CURRENCIES.filter(c => c !== wallet.primaryCurrency).map(c => <button type="button" key={c} onClick={() => toggleCommon(c)} style={{ border: "1px solid var(--wallet-border, #ddd)", background: wallet.commonCurrencies?.includes(c) ? "#111" : "#fff", color: wallet.commonCurrencies?.includes(c) ? "#fff" : "#444", borderRadius: 18, padding: "7px 11px" }}>{c}</button>)}</div></div><label style={{ ...field, display: "flex", justifyContent: "space-between" }}>收到外币自动换成默认币种<input type="checkbox" checked={wallet.autoConvertReceived} onChange={e => update({ autoConvertReceived: e.target.checked })}/></label><label style={field}>经济情况（可模糊填写）<input className={inputClass} value={wallet.wealthLevel || ""} onChange={e => update({ wealthLevel: e.target.value })} placeholder="例如：收入稳定，花钱谨慎"/></label><label style={field}>收入来源（可模糊填写）<input className={inputClass} value={wallet.incomeSources || ""} onChange={e => update({ incomeSources: e.target.value })} placeholder="例如：自由职业和家里偶尔补贴"/></label><WalletFixedRuleEditor wallet={wallet} onChange={rules=>{const current=loadWalletState(ownerId);const debts={...current.fixedDebtBalances};for(const r of rules){const old=current.fixedRules?.find(v=>v.id===r.id);if(r.kind==="debt"&&r.debtTarget==="loan"&&(!old||old.principal!==r.principal))debts[r.id]=r.principal||0;}setWallet(saveWalletState({...current,fixedRules:rules,fixedDebtBalances:debts},ownerId));}}/>{<label style={{ ...field, display: "flex", justifyContent: "space-between" }}>开通信用卡<input type="checkbox" checked={wallet.creditEnabled} onChange={e => { if (Object.values(wallet.creditDebts || {}).every(value => !value)) { update({ creditEnabled: e.target.checked, creditMaskedNumber: wallet.creditMaskedNumber || newCreditNumber() }); setActiveCard("debit"); } else setError("请先还清信用卡欠款。"); }}/></label>}<div style={{ marginBottom: 18 }}><button type="button" onClick={suggestBase} disabled={busy} style={{ ...button, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)", width: "100%" }}>{busy ? "正在参考人设…" : "AI 建议基础金额"}</button>{suggestion && <div style={{ padding: 12, marginTop: 8, background: "var(--wallet-soft, #fafafa)", borderRadius: 12, fontSize: scaled(11.5) }}>建议 {formatCurrencyAmount(suggestion.amount, suggestion.currency)}<p>{suggestion.explanation}</p><button type="button" onClick={acceptBase} style={button}>确认采用</button></div>}</div>{ownerId && <div style={{ marginBottom: 18 }}><b>角色储蓄卡基础金额</b><div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 8 }}>{WALLET_CURRENCIES.map(c => <button key={c} type="button" onClick={() => { setEditCurrency(c); setEditAmount(String(getWalletCurrencyBalance(wallet,c))); setSettingsOpen(false); }} style={{ ...button, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)", padding: "7px 10px" }}>{c}</button>)}</div></div>}{ownerId && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}><button type="button" style={{ ...button, flex: 1, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)" }} onClick={() => { setActiveCard("debit"); setDirection("in"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setSettingsOpen(false); }}>角色入账</button><button type="button" style={{ ...button, flex: 1, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)" }} onClick={() => { setActiveCard("debit"); setDirection("out"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setSettingsOpen(false); }}>角色支出</button>{wallet.creditEnabled && <button type="button" style={{ ...button, flex: 1, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)" }} onClick={() => { setActiveCard("credit"); setCreditAction("spend"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setSettingsOpen(false); }}>角色刷卡</button>}{wallet.creditEnabled && <button type="button" style={{ ...button, flex: 1, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)" }} onClick={() => { setActiveCard("credit"); setCreditAction("repay"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setSettingsOpen(false); }}>角色还款</button>}</div>}<p style={{ color: "var(--wallet-muted, #999)", fontSize: 11 }}>参考汇率为固定估算值，非实时市场报价。外币原价会记录在账单里。仅在有现实依据时生成收入和生活消费。</p></>}<button type="button" style={{ ...button, width: "100%", marginTop: 15 }} onClick={() => setSettingsOpen(false)}>完成</button>{!readOnly&&<WalletResetControl key={`wallet-reset:${selectedRoleId||"self"}`} ownerId={selectedRoleId||undefined} name={selectedRoleId?characters.find(c=>c.id===selectedRoleId)?.name||"角色":"当前用户"} onReset={()=>{setWallet(loadWalletState(ownerId));setSuggestion(null);setError("");}}/>}</div></div>}
-    {entryOpen && <div onClick={() => setEntryOpen(false)} style={{ position: "absolute", inset: 0, zIndex: 51, background: "#0008", display: "flex", alignItems: "flex-end" }}><div onClick={e => e.stopPropagation()} data-keyboard-bar data-keyboard-sheet role="dialog" aria-label={creditAction === "repay" && activeCard === "credit" ? "信用卡还款" : isCredit ? "信用卡支出" : "手动记账"} style={{ background: "var(--wallet-surface, #fff)", padding: 23, borderRadius: "25px 25px 0 0", width: "100%" }}><h2>{isCredit ? creditAction === "repay" ? "从储蓄卡还款" : "信用卡支出" : direction === "in" ? "银行卡入账" : "银行卡支出"}</h2>{(!isCredit || creditAction === "spend") && <label style={field}>来源或用途<input className={inputClass} value={entryTitle} onChange={e => setEntryTitle(e.target.value)} placeholder="例如：工资、CU 午餐"/></label>}<div style={{ display: "flex", gap: 10 }}><label style={{ ...field, flex: 1 }}>金额<input className={inputClass} type="number" min="0.01" value={entryAmount} onChange={e => setEntryAmount(e.target.value)}/></label><label style={{ ...field, width: 106 }}>币种<select className={inputClass} value={entryCurrency} onChange={e => setEntryCurrency(e.target.value as WalletCurrency)}>{WALLET_CURRENCIES.map(c => <option key={c} value={c}>{symbols[c]} {c}</option>)}</select></label></div>{isCredit && creditAction === "repay" && <p style={{ fontSize: 12, color: "var(--wallet-secondary, #777)" }}>该币种欠款 {formatCurrencyAmount(wallet.creditDebts?.[entryCurrency] || 0, entryCurrency)}</p>}{error && <p style={{ color: "var(--wallet-expense, #b33)" }}>{error}</p>}<button type="button" onClick={isCredit ? creditSubmit : saveEntry} style={{ ...button, width: "100%" }}>确认</button></div></div>}
+    {settingsOpen && <div onClick={() => setSettingsOpen(false)} style={{ position: "absolute", inset: 0, zIndex: 50, background: "#0008", display: "flex", alignItems: "flex-end" }}><div onClick={event => event.stopPropagation()} data-keyboard-bar data-keyboard-sheet role="dialog" aria-label="钱包设置" style={{ background: "var(--wallet-surface, #fff)", borderRadius: "26px 26px 0 0", padding: 23, width: "100%", maxHeight: "80%", overflowY: "auto" }}><h2 style={{ fontSize: scaled(17), margin: "0 0 17px" }}>钱包设置</h2><label style={field}>设置账户<select className={inputClass} value={selectedRoleId} onChange={event => setSelectedRoleId(event.target.value)}><option value="">我自己的账户</option>{characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>{selectedRoleId ? <WalletRoleSetup key={selectedRoleId} ownerId={selectedRoleId} ownerName={characters.find(character => character.id === selectedRoleId)?.name || "角色"}/> : <><label style={field}>默认结算币种<select className={inputClass} value={wallet.primaryCurrency} onChange={e => update({ primaryCurrency: e.target.value as WalletCurrency, commonCurrencies: wallet.commonCurrencies?.filter(c => c !== e.target.value), cards: wallet.cards.map(card => ({ ...card, bankLabel: walletBankForCurrencyChange(card.bankLabel, wallet.primaryCurrency, e.target.value as WalletCurrency) })) })}>{WALLET_CURRENCIES.map(c => <option key={c} value={c}>{names[c]} · {c}</option>)}</select></label><label style={field}>总资产显示币种<select className={inputClass} value={wallet.displayCurrency} onChange={e => update({ displayCurrency: e.target.value as WalletCurrency })}>{WALLET_CURRENCIES.map(c => <option key={c} value={c}>{names[c]} · {c}</option>)}</select></label><div style={{ ...field }}>其他常用币种<div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>{WALLET_CURRENCIES.filter(c => c !== wallet.primaryCurrency).map(c => <button type="button" key={c} onClick={() => toggleCommon(c)} style={{ border: "1px solid var(--wallet-border, #ddd)", background: wallet.commonCurrencies?.includes(c) ? "#111" : "#fff", color: wallet.commonCurrencies?.includes(c) ? "#fff" : "#444", borderRadius: 18, padding: "7px 11px" }}>{c}</button>)}</div></div><label style={{ ...field, display: "flex", justifyContent: "space-between" }}>收到外币自动换成默认币种<input type="checkbox" checked={wallet.autoConvertReceived} onChange={e => update({ autoConvertReceived: e.target.checked })}/></label><label style={field}>经济情况（可模糊填写）<input className={inputClass} value={wallet.wealthLevel || ""} onChange={e => update({ wealthLevel: e.target.value })} placeholder="例如：收入稳定，花钱谨慎"/></label><label style={field}>收入来源（可模糊填写）<input className={inputClass} value={wallet.incomeSources || ""} onChange={e => update({ incomeSources: e.target.value })} placeholder="例如：自由职业和家里偶尔补贴"/></label><WalletFixedRuleEditor wallet={wallet} onChange={rules=>{const current=loadWalletState(ownerId);const debts={...current.fixedDebtBalances};for(const r of rules){const old=current.fixedRules?.find(v=>v.id===r.id);if(r.kind==="debt"&&r.debtTarget==="loan"&&(!old||old.principal!==r.principal))debts[r.id]=r.principal||0;}setWallet(saveWalletState({...current,fixedRules:rules,fixedDebtBalances:debts},ownerId));}}/>{<label style={{ ...field, display: "flex", justifyContent: "space-between" }}>开通信用卡<input type="checkbox" checked={wallet.creditEnabled} onChange={e => { if (Object.values(wallet.creditDebts || {}).every(value => !value)) { update({ creditEnabled: e.target.checked, creditMaskedNumber: wallet.creditMaskedNumber || newCreditNumber() }); setActiveCard("debit"); } else setError("请先还清信用卡欠款。"); }}/></label>}<div style={{ marginBottom: 18 }}><button type="button" onClick={suggestBase} disabled={busy} style={{ ...button, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)", width: "100%" }}>{busy ? "正在参考人设…" : "AI 建议基础金额"}</button>{suggestion && <div style={{ padding: 12, marginTop: 8, background: "var(--wallet-soft, #fafafa)", borderRadius: 12, fontSize: scaled(11.5) }}>建议 {formatCurrencyAmount(suggestion.amount, suggestion.currency)}<p>{suggestion.explanation}</p><button type="button" onClick={acceptBase} style={button}>确认采用</button></div>}</div>{ownerId && <div style={{ marginBottom: 18 }}><b>角色储蓄卡基础金额</b><div style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 8 }}>{WALLET_CURRENCIES.map(c => <button key={c} type="button" onClick={() => { setEditCurrency(c); setEditAmount(String(getWalletCurrencyBalance(wallet,c))); setSettingsOpen(false); }} style={{ ...button, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)", padding: "7px 10px" }}>{c}</button>)}</div></div>}{ownerId && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}><button type="button" style={{ ...button, flex: 1, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)" }} onClick={() => { setActiveCard("debit"); setDirection("in"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setSettingsOpen(false); }}>角色入账</button><button type="button" style={{ ...button, flex: 1, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)" }} onClick={() => { setActiveCard("debit"); setDirection("out"); setEntryCurrency(wallet.primaryCurrency); setEntryOpen(true); setSettingsOpen(false); }}>角色支出</button>{wallet.creditEnabled && <button type="button" style={{ ...button, flex: 1, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)" }} onClick={() => { setActiveCard("credit"); openEntry("out", creditCardId); setSettingsOpen(false); }}>角色刷卡</button>}{wallet.creditEnabled && <button type="button" style={{ ...button, flex: 1, background: "var(--wallet-soft, #f5f5f5)", color: "var(--wallet-text, #333)" }} onClick={() => { setActiveCard("credit"); openEntry("out", creditCardId, true); setSettingsOpen(false); }}>角色还款</button>}</div>}<p style={{ color: "var(--wallet-muted, #999)", fontSize: 11 }}>参考汇率为固定估算值，非实时市场报价。外币原价会记录在账单里。仅在有现实依据时生成收入和生活消费。</p></>}<button type="button" style={{ ...button, width: "100%", marginTop: 15 }} onClick={() => setSettingsOpen(false)}>完成</button>{!readOnly&&<WalletResetControl key={`wallet-reset:${selectedRoleId||"self"}`} ownerId={selectedRoleId||undefined} name={selectedRoleId?characters.find(c=>c.id===selectedRoleId)?.name||"角色":"当前用户"} onReset={()=>{setWallet(loadWalletState(ownerId));setSuggestion(null);setError("");}}/>}</div></div>}
+    {entryOpen && (
+      <div className={styles.currencyScrim} onClick={() => { setEntryOpen(false); setError(""); }}>
+        <form
+          className={`${styles.currencySheet} ${styles.entrySheet}`}
+          onClick={event => event.stopPropagation()}
+          onSubmit={event => { event.preventDefault(); saveEntry(); }}
+          data-keyboard-bar data-keyboard-sheet role="dialog" aria-modal="true" aria-label={entryHeading}
+        >
+          <h2>{entryHeading}</h2>
+          {!entryRepay && <>
+            <label className={styles.entryField}>银行卡
+              <select className={inputClass} value={entryCardId} onChange={event => changeEntryCard(event.target.value)}>
+                {wallet.cards.map(account => {
+                  const tail = account.maskedNumber?.match(/\d{4}\s*$/)?.[0].trim();
+                  return <option key={account.id} value={account.id}>{account.title}{tail ? ` · 尾号 ${tail}` : ""}</option>;
+                })}
+                {direction === "out" && wallet.creditEnabled && <option value={creditCardId}>信用卡</option>}
+              </select>
+            </label>
+            <label className={styles.entryField}>来源或用途
+              <input className={inputClass} value={entryTitle} onChange={event => setEntryTitle(event.target.value)} placeholder="例如：工资、CU 午餐" />
+            </label>
+          </>}
+          <div className={styles.entryAmounts}>
+            <label className={styles.entryField}>金额
+              <input className={inputClass} type="number" inputMode="decimal" min="0" step="any" required
+                value={entryAmount} onChange={event => setEntryAmount(event.target.value)} />
+            </label>
+            <label className={styles.entryField}>币种
+              <select className={inputClass} value={entryDebitCurrency ?? entryCurrency} onChange={event => setEntryCurrency(event.target.value as WalletCurrency)}>
+                {(entryDebitCurrency ? [entryDebitCurrency] : WALLET_CURRENCIES).map(currency => (
+                  <option key={currency} value={currency}>{symbols[currency]} {currency}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {entryRepay && <p className={styles.entryHint}>该币种欠款 {formatCurrencyAmount(wallet.creditDebts?.[entryCurrency] || 0, entryCurrency)}</p>}
+          {error && <p role="alert" className={styles.entryError}>{error}</p>}
+          <button type="submit" style={{ ...button, width: "100%" }}>确认</button>
+        </form>
+      </div>
+    )}
     {currencyAction && (
       <div className={styles.currencyScrim} onClick={() => setCurrencyAction(null)}>
         <div className={styles.currencySheet} onClick={event => event.stopPropagation()} role="dialog" aria-modal="true" aria-label="币种余额操作">
@@ -322,16 +392,15 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
               setCurrencyAction(null);
             }}>调整基础余额</button>}
           </div>
-          <button type="button" className={styles.sheetCancel} onClick={() => setCurrencyAction(null)}>取消</button>
         </div>
       </div>
     )}
     {fxFrom && <div onClick={()=>!fxBusy&&setFxFrom(null)} style={{position:"absolute",inset:0,zIndex:53,background:"#0008",display:"flex",alignItems:"flex-end"}}><div onClick={e=>e.stopPropagation()} data-keyboard-bar data-keyboard-sheet role="dialog" aria-label="兑换成外币" className="wallet-exchange-sheet" style={{boxSizing:"border-box",maxHeight:"calc(100% - 76px)",overflowY:"auto",fontFamily:"inherit",fontSize:scaled(13),background:"var(--wallet-surface,#fff)",padding:23,borderRadius:"25px 25px 0 0",width:"100%"}}><h2 style={{fontSize:scaled(16),fontWeight:600}}>兑换成外币</h2><p style={{color:"var(--wallet-secondary,#888)"}}>可用 {formatCurrencyAmount(availableToExchange(fxFrom),fxFrom)}</p><label style={field}>兑换金额（{fxFrom}）<input className={inputClass} type="number" min="0" value={fxAmount} onChange={e=>setFxAmount(e.target.value)}/></label><button type="button" style={{...button,padding:"6px 12px",marginBottom:12}} onClick={()=>setFxAmount(String(availableToExchange(fxFrom)))}>全部余额</button><label style={field}>目标币种<select className={inputClass} value={fxTo||""} onChange={e=>setFxTo(e.target.value as WalletCurrency)}>{!fxTo&&<option value="">请选择币种</option>}{[wallet.primaryCurrency,...(wallet.commonCurrencies||[])].filter((c,i,a)=>c!==fxFrom&&a.indexOf(c)===i).map(c=><option value={c} key={c}>{names[c]} · {c}</option>)}</select></label><p style={{color:"var(--wallet-secondary,#888)"}}>预计获得：{fxTo&&Number(fxAmount)>0?formatCurrencyAmount(exchangeWalletAmount(Number(fxAmount),fxFrom,fxTo),fxTo):"—"}<br/>按钱包固定参考汇率，非银行实时汇率。实际入账后只记一条橙色兑换流水。</p>{error&&<p role="alert" style={{color:"var(--wallet-expense,#b33)"}}>{error}</p>}<div className="chat-wallet-exchange-actions" style={{display:"flex",gap:9}}><button type="button" style={{...button,flex:1,background:"var(--wallet-soft,#ddd)",color:"var(--wallet-text,#222)"}} onClick={()=>setFxFrom(null)}>取消</button><button type="button" style={{...button,flex:1}} disabled={fxBusy||!fxTo||!Number.isFinite(Number(fxAmount))||Number(fxAmount)<=0} onClick={submitExchange}>确认兑换</button></div></div></div>}
     {editCurrency && <div onClick={() => setEditCurrency(null)} style={{ position: "absolute", inset: 0, zIndex: 51, background: "#0008", display: "flex", alignItems: "flex-end" }}><div onClick={e => e.stopPropagation()} data-keyboard-bar data-keyboard-sheet role="dialog" aria-label="设置基础余额" style={{ background: "var(--wallet-surface, #fff)", padding: 23, borderRadius: "25px 25px 0 0", width: "100%" }}><h2>{names[editCurrency]} · 基础余额</h2><p style={{ color: "var(--wallet-secondary, #888)", fontSize: 12 }}>调整储蓄卡基础余额，会在流水里保留一条调整记录。</p><input className={inputClass} type="number" min="0" value={editAmount} onChange={e => setEditAmount(e.target.value)}/>{error && <p style={{ color: "var(--wallet-expense, #b33)" }}>{error}</p>}<button type="button" onClick={saveBase} style={{ ...button, width: "100%", marginTop: 15 }}>保存</button></div></div>}
-    {selected && readOnly && (
+    {selected && (
       <WalletTransactionReceipt
         transaction={selected}
-        accountName={selected.credit || selected.cardId === "wallet_credit_card"
+        accountName={selected.credit || selected.cardId === creditCardId
           ? "信用卡"
           : wallet.cards.find(item => item.id === selected.cardId)?.title
             || wallet.cards.find(item => item.id === wallet.defaultCardId)?.title
@@ -340,6 +409,5 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
         onClose={() => setSelected(null)}
       />
     )}
-    {selected && !readOnly && <div onClick={() => setSelected(null)} style={{ position: "absolute", inset: 0, zIndex: 55, background: "#0009", display: "grid", placeItems: "center", padding: 24 }}><div onClick={e => e.stopPropagation()} role="dialog" aria-label="流水详情" style={{ background: "var(--wallet-surface, #fff)", borderRadius: 24, padding: 24, width: "100%", maxWidth: 380, boxShadow: "0 24px 55px #0003" }}><div style={{ color: "var(--wallet-secondary, #888)", fontSize: 12 }}>{selected.credit ? "信用卡" : "储蓄卡"} · {selected.source === "generated" ? "生活流水" : selected.source === "manual" ? "手动记账" : "实际交易"}</div><h2 style={{ margin: "12px 0" }}>{selected.title}</h2><strong style={{ color: selected.kind==="currency_exchange" ? "#e39823" : selected.credit ? selected.amount > 0 ? "var(--wallet-expense, #d45150)" : "var(--wallet-income, #218b64)" : selected.amount >= 0 ? "var(--wallet-income, #218b64)" : "var(--wallet-expense, #d45150)", fontSize: scaled(22) }}>{selected.kind==="currency_exchange" ? `${formatCurrencyAmount(Math.abs(selected.amount),selected.currency||"CNY")} → ${formatCurrencyAmount(selected.exchangeToAmount||0,selected.exchangeToCurrency||wallet.primaryCurrency)}` : `${selected.amount>0?"+":""}${formatCurrencyAmount(selected.amount,selected.currency||"CNY")}`}</strong><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: 1.7, fontSize: scaled(12) }}>{selected.detail}</p><p style={{ color: "var(--wallet-secondary, #777)", fontSize: 12 }}>时间：{new Date(selected.createdAt).toLocaleString("zh-CN")}<br/>分类：{selected.category}{selected.originalCurrency && <><br/>原价：{formatCurrencyAmount(selected.originalAmount || 0, selected.originalCurrency)}<br/>参考换算：{selected.exchangeRate?.toFixed(4) || "—"}</>}</p><button type="button" onClick={() => setSelected(null)} style={{ ...button, width: "100%" }}>关闭</button></div></div>}
   </div>;
 }
