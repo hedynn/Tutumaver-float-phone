@@ -131,15 +131,14 @@
           width: 36px;
           height: 36px;
           border-radius: 0;
-          /* 白底灰图标，无描边无圆角，纸张感阴影 */
           border: none;
           outline: none;
-          background: var(--c-story-bubble-bg, #ffffff);
+          background: transparent;
           color: var(--c-story-sub, #94a3b8);
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          box-shadow: var(--story-paper-shadow-soft);
+          box-shadow: none;
           transition: all 0.2s ease;
         }
         .story-top-btn:active {
@@ -1606,3 +1605,14 @@
           .story-branch-memory { padding:6px 5px; font-size:calc(7.5px*var(--app-text-scale,1)); }
           .story-group-picker { grid-template-columns:1fr; }
         }
+
+
+.story-app-shell .story-top-btn,
+.story-app-shell :is(.story-header, .story-settings-header, .story-tail-editor-header) button {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+.story-app-shell .story-top-btn > svg { flex: none; display: block; }

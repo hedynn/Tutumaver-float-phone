@@ -21,6 +21,7 @@ export const ADVENTURE_THEMES = [
   { name: "青苹果园", preview: "#6aaa30" },
   { name: "清水蓝天", preview: "#3a9cc8" },
   { name: "暖阳卡通", preview: "#ff8820" },
+  { name: "白昼山海", preview: "#176d68" },
 ];
 
 type Props = {
@@ -68,7 +69,7 @@ export default function MapTextStream({
 
   return (
     <div ref={scrollRef} style={{
-      flex: 1, overflowY: "auto", padding: "12px 16px",
+      flex: 1, overflowY: "auto", padding: "12px 36px 12px 16px",
       display: "flex", flexDirection: "column", gap: 10,
       fontFamily: fontFamily || "var(--c-adv-font)" || "inherit",
       background: transparent ? "transparent" : "var(--c-adv-stream-bg)",
@@ -95,7 +96,7 @@ export default function MapTextStream({
             }
           `}</style>
           <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 6 }}>
-            {["🪶", "📜", "✨"].map((c, i) => (
+            {["•", "•", "•"].map((c, i) => (
               <span key={i} style={{
                 fontSize: "calc(14px*var(--app-text-scale,1))",
                 animation: `quill-write 1.2s ease-in-out ${i * 0.3}s infinite`,
@@ -153,8 +154,8 @@ function MessageItem({
     case "narration":
       return (
         <div style={{
-          textAlign: "center", padding: "4px 12px",
-          fontSize: fontSize * 0.93, fontStyle: "italic", lineHeight,
+          textAlign: "left", padding: "6px 4px",
+          fontSize, lineHeight,
           color: "var(--c-adv-narration)", whiteSpace: "pre-wrap",
         }}>
           {msg.text}

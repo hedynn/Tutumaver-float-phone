@@ -636,14 +636,21 @@ async function migrateLegacyStorySchemeData(): Promise<void> {
   if (repoChanged) saveStorySchemeRepository(repo);
 }
 
-export async function hydrateStoryStorage(): Promise<void> {
-  if (_hydrated || typeof window === "undefined") return;
-  // 剧情多人组与“上次停留分页”保存在 KV；先水合，避免首屏把已有组误判为空。
-  try { await hydrateKvDb(); } catch { /* KV 失败不阻塞 IndexedDB 剧情消息 */ }
-  const [sessions, messages] = await Promise.all([
-    storyDb.sessions.toArray().catch(() => []),
-    storyDb.messages.toArray().catch(() => []),
-  ]);
+// Desktop bootstrap and the story page may open the same database concurrently.
+let pendingStoryLoad: Promise<void> | null = null;
+export function hydrateStoryStorage(): Promise<void> {
+  if (_hydrated || typeof window === "undefined") return Promise.resolve();
+  if (!pendingStoryLoad) {
+    pendingStoryLoad = readStoryStorage().finally(() => { pendingStoryLoad = null; });
+  }
+  return pendingStoryLoad;
+}
+
+async function readStoryStorage() {
+  await hydrateKvDb();
+  // Never publish an empty snapshot on an IndexedDB read failure.
+  const [sessions, messages] = await storyDb.transaction("r", storyDb.sessions, storyDb.messages,
+    () => Promise.all([storyDb.sessions.toArray(), storyDb.messages.toArray()]));
   _messagesCache = messages;
   const normalized = normalizeStorySessions(sessions);
   _sessionsCache = normalized.items;

@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useMemo, useCallback, useRef, useEffect } from "react";
-import { ChevronLeft, BookOpen, LogOut, Bug, Map as MapIcon, MessageCircle, Save, Send, Palette, MoreHorizontal, X } from "lucide-react";
+import { Activity, Users, Tent, Search, Flag, Footprints, ChevronLeft, BookOpen, LogOut, Bug, Map as MapIcon, MessageCircle, Save, Send, Palette, MoreHorizontal, X } from "lucide-react";
 import type { MapWorld, GameSave, NodeInteraction, EventScene, EventChoice, StreamMessage, Declaration } from "@/lib/map-types";
 import {
   saveGame,
@@ -1343,7 +1343,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
   // ══════════════════════════════════════════════
 
   return (
-    <div className="adventure-shell" data-adventure-theme={String(worldTheme.colorScheme || 0)} style={{
+    <div className="adventure-shell" data-adventure-theme={String(worldTheme.colorScheme ?? 6)} style={{
       position: "absolute", inset: 0,
       background: "var(--c-adv-bg)",
       display: "flex", flexDirection: "column",
@@ -1365,7 +1365,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       />
       {/* ═══ Top Bar ═══ */}
       <div style={{
-        height: "var(--page-header-content-height, 42px)",
+        height: "var(--page-header-content-height, 42px)", minHeight: 54,
         marginTop: "var(--page-header-safe-top, 48px)",
         padding: "1px 20px",
         background: "var(--c-adv-bar-bg)",
@@ -1379,8 +1379,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           <ChevronLeft size={20} />
         </button>
 
-        <div style={{ textAlign: "center", flex: 1 }}>
-          <div style={{ fontSize: "calc(13px*var(--app-text-scale,1))", letterSpacing: "0.1em", color: "var(--c-adv-text)" }}>
+        <div style={{ textAlign: "center", flex: 1, minWidth:0, whiteSpace:"nowrap", overflow:"hidden" }}>
+          <div style={{ overflow:"hidden", textOverflow:"ellipsis", fontWeight:650, fontSize: "calc(15px*var(--app-text-scale,1))", letterSpacing: "0.1em", color: "var(--c-adv-text)" }}>
             {skeleton.world.name}
           </div>
           <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-text-muted)", marginTop: 2 }}>
@@ -1417,10 +1417,10 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           />
           <div style={{
             position: "absolute",
-            top: 104,
+            top: "calc(var(--page-header-safe-top,48px) + 56px)",
             right: 12,
             zIndex: 47,
-            width: 148,
+            width: 180,
             padding: 7,
             borderRadius: 15,
             background: "var(--c-adv-panel-bg)",
@@ -1438,12 +1438,12 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                 setShowThemePanel(true);
               }}
               style={{
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
+                display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 9,
                 width: "100%", minHeight: 44, padding: "0 10px", borderRadius: 10,
                 border: "none",
                 background: showThemePanel ? "var(--c-adv-choice-bg)" : "transparent",
                 color: showThemePanel ? "var(--c-adv-accent)" : "var(--c-adv-text)",
-                fontSize: "calc(12px*var(--app-text-scale,1))", fontFamily: "inherit", cursor: "pointer", textAlign: "left",
+                fontSize: "calc(13px*var(--app-text-scale,1))", fontFamily: "inherit", cursor: "pointer", textAlign: "left",
                 boxSizing: "border-box",
               }}
             >
@@ -1456,10 +1456,10 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                 setShowSaveConfirm(true);
               }}
               style={{
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
+                display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 9,
                 width: "100%", minHeight: 44, padding: "0 10px", borderRadius: 10,
                 border: "none", background: "transparent",
-                color: "var(--c-adv-text)", fontSize: "calc(12px*var(--app-text-scale,1))", fontFamily: "inherit",
+                color: "var(--c-adv-text)", fontSize: "calc(13px*var(--app-text-scale,1))", fontFamily: "inherit",
                 cursor: "pointer", textAlign: "left",
                 boxSizing: "border-box",
               }}
@@ -1467,19 +1467,19 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
               <Save size={16} color="var(--c-adv-accent)" />
               <span>存档管理</span>
             </button>
-            <button onClick={() => { setShowTopActionMenu(false); setShowMemorySettings(true); }} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 9, width: "100%", minHeight: 44, padding: "0 10px", borderRadius: 10, border: "none", background: "transparent", color: "var(--c-adv-text)", fontSize: "calc(12px*var(--app-text-scale,1))", fontFamily: "inherit", cursor: "pointer" }}><BookOpen size={16} color="var(--c-adv-accent)"/>角色记忆读取</button>
+            <button onClick={() => { setShowTopActionMenu(false); setShowMemorySettings(true); }} style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 9, width: "100%", minHeight: 44, padding: "0 10px", borderRadius: 10, border: "none", background: "transparent", color: "var(--c-adv-text)", fontSize: "calc(13px*var(--app-text-scale,1))", fontFamily: "inherit", cursor: "pointer" }}><BookOpen size={16} color="var(--c-adv-accent)"/>角色记忆读取</button>
             <button
               onClick={() => {
                 setShowTopActionMenu(false);
                 setShowJournal(!showJournal);
               }}
               style={{
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
+                display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 9,
                 width: "100%", minHeight: 44, padding: "0 10px", borderRadius: 10,
                 border: "none",
                 background: showJournal ? "var(--c-adv-choice-bg)" : "transparent",
                 color: showJournal ? "var(--c-adv-accent)" : "var(--c-adv-text)",
-                fontSize: "calc(12px*var(--app-text-scale,1))", fontFamily: "inherit", cursor: "pointer", textAlign: "left",
+                fontSize: "calc(13px*var(--app-text-scale,1))", fontFamily: "inherit", cursor: "pointer", textAlign: "left",
                 boxSizing: "border-box",
               }}
             >
@@ -1492,12 +1492,12 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                 setShowDebug(!showDebug);
               }}
               style={{
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 9,
+                display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 9,
                 width: "100%", minHeight: 44, padding: "0 10px", borderRadius: 10,
                 border: "none",
                 background: showDebug ? "var(--c-adv-choice-bg)" : "transparent",
                 color: showDebug ? "var(--c-adv-accent)" : "var(--c-adv-text)",
-                fontSize: "calc(12px*var(--app-text-scale,1))", fontFamily: "inherit", cursor: "pointer", textAlign: "left",
+                fontSize: "calc(13px*var(--app-text-scale,1))", fontFamily: "inherit", cursor: "pointer", textAlign: "left",
                 boxSizing: "border-box",
               }}
             >
@@ -1571,7 +1571,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         </div>
       ) : (
         <div style={{
-          padding: "8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px)",
+          maxHeight:"50%",overflowY:"auto",padding: "10px 16px calc(env(safe-area-inset-bottom, 0px) + 10px)",
           background: "var(--c-adv-bar-bg)",
           backdropFilter: "none",
           borderTop: "1px solid var(--c-adv-bar-border)",
@@ -1622,7 +1622,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     }}
                     disabled={eventContinueLoading}
                     style={{
-                      width: "100%", padding: "9px 12px", borderRadius: 8,
+                      width: "100%", padding: "11px 14px", borderRadius: 14,
                       border: `1px solid ${missingItem ? "rgba(255,80,60,0.15)" : "var(--c-adv-choice-border)"}`,
                       background: missingItem ? "rgba(255,80,60,0.04)" : "var(--c-adv-choice-bg)",
                       color: eventContinueLoading ? "var(--c-adv-text-muted)" : missingItem ? "var(--c-adv-icon)" : "var(--c-adv-body)",
@@ -1662,7 +1662,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     <button key={i} disabled={!ia.available || eventLoading}
                       onClick={() => handleInteraction(ia)}
                       style={{
-                        padding: "6px 11px", borderRadius: 7,
+                        padding: "9px 13px", borderRadius: 18,
                         border: "1px solid var(--c-adv-choice-border)",
                         background: ia.available ? "var(--c-adv-input-bg)" : "transparent",
                         color: ia.available ? "var(--c-adv-text)" : "var(--c-adv-text-muted)",
@@ -1670,7 +1670,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                         fontFamily: "inherit",
                         display: "flex", alignItems: "center", gap: 5,
                       }}>
-                      <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))" }}>{ia.icon}</span>
+                      {ia.type==="talk"? <MessageCircle size={15}/> : ia.type==="rest"? <Tent size={15}/> : ia.type==="search"? <Search size={15}/> : <Flag size={15}/>}
                       <span>{ia.label}</span>
                     </button>
                   ))}
@@ -1757,7 +1757,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
               {/* Speech input */}
               <div style={{ display: "flex", gap: 6 }}>
-                <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)", lineHeight: "32px", flexShrink: 0, width: 20, textAlign: "center" }}>💬</span>
+                <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)", lineHeight: "32px", flexShrink: 0, width: 20, textAlign: "center" }}><MessageCircle size={16}/></span>
                 <input
                   ref={inputRef}
                   value={freeText}
@@ -1779,7 +1779,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
 
               {/* Action input */}
               <div style={{ display: "flex", gap: 6 }}>
-                <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)", lineHeight: "32px", flexShrink: 0, width: 20, textAlign: "center" }}>⚔</span>
+                <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)", lineHeight: "32px", flexShrink: 0, width: 20, textAlign: "center" }}><Footprints size={16}/></span>
                 <input
                   value={freeAction}
                   onChange={e => setFreeAction(e.target.value)}
@@ -2043,8 +2043,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           style={{ position: "absolute", inset: 0, zIndex: 44 }}
         />
         <div style={{
-          position: "absolute", top: 90, right: 10, zIndex: 45,
-          width: "min(280px, calc(100% - 20px))",
+          position: "absolute", top: "calc(var(--page-header-safe-top,48px) + 56px)", right: 10, zIndex: 45,
+          width: "min(320px, calc(100% - 20px))",
           background: "var(--c-adv-panel-bg)", borderRadius: 12,
           border: "1px solid var(--c-adv-input-border)",
           boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
@@ -2054,14 +2054,14 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
 
           {/* Color scheme */}
           <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-text-muted)", marginBottom: 6 }}>配色</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4, marginBottom: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7, marginBottom: 12 }}>
             {ADVENTURE_THEMES.map((s, i) => (
               <button key={i} onClick={() => { const t = { ...worldTheme, colorScheme: i }; setWorldTheme(t); saveWorldTheme(world.id, t); }}
                 style={{
                   padding: "6px 0", borderRadius: 6, fontSize: "calc(10px*var(--app-text-scale,1))",
-                  border: `1px solid ${(worldTheme.colorScheme ?? 0) === i ? "var(--c-adv-accent-dim)" : "var(--c-adv-input-border)"}`,
-                  background: (worldTheme.colorScheme ?? 0) === i ? "var(--c-adv-choice-bg)" : "var(--c-adv-input-bg)",
-                  color: s.preview, cursor: "pointer", fontFamily: "inherit",
+                  border: `1px solid ${(worldTheme.colorScheme ?? 6) === i ? "var(--c-adv-accent-dim)" : "var(--c-adv-input-border)"}`,
+                  background: (worldTheme.colorScheme ?? 6) === i ? "var(--c-adv-choice-bg)" : "var(--c-adv-input-bg)",
+                  color: "var(--c-adv-text)", cursor: "pointer", fontFamily: "inherit",
                   display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
                 }}>
                 <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.preview, flexShrink: 0 }} />
@@ -2301,15 +2301,14 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           {/* Drawer */}
           <div style={{
             position: "absolute",
-            top: "calc(150px + env(safe-area-inset-top, 0px))",
+            top: "20%",
             right: 0,
-            bottom: freeMode ? 214 : inEvent ? 191 : 151,
-            width: "min(360px, 82%)",
+            bottom: 0, paddingBottom:"env(safe-area-inset-bottom,0px)",
+            width: "100%",
             zIndex: 40,
             background: "var(--c-adv-bar-bg)",
             border: "1px solid var(--c-adv-input-border)",
-            borderRight: "none",
-            borderRadius: "20px 0 0 20px",
+            borderRadius: "22px 22px 0 0",
             boxShadow: "-2px 0 10px rgba(0,0,0,0.08)",
             backdropFilter: "blur(12px)",
             display: "flex", flexDirection: "column",
@@ -2318,8 +2317,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           }}>
             <style>{`
               @keyframes tool-drawer-in {
-                from { opacity: 0.82; transform: translateX(24px); }
-                to { opacity: 1; transform: translateX(0); }
+                from { opacity: 0.82; transform: translateY(24px); }
+                to { opacity: 1; transform: translateY(0); }
               }
             `}</style>
 
@@ -2331,14 +2330,14 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
               {(["map", "bag", "contacts"] as const).map(tab => (
                 <button key={tab} onClick={() => setToolTab(tab)}
                   style={{
-                    flex: 1, padding: "10px 0",
+                    flex: 1, padding: "16px 0", display:"flex", alignItems:"center", justifyContent:"center",gap:6,
                     background: "none", border: "none",
                     borderBottom: toolTab === tab ? "2px solid var(--c-adv-accent-dim)" : "2px solid transparent",
                     color: toolTab === tab ? "var(--c-adv-accent)" : "var(--c-adv-text-muted)",
                     fontSize: "calc(11px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
                     letterSpacing: "0.05em",
                   }}>
-                  {tab === "map" ? "🗺 地图" : tab === "bag" ? `📊 状态` : `💬 同伴`}
+                  {tab === "map" ? <><MapIcon size={16}/>地图</> : tab === "bag" ? <><Activity size={16}/>状态</> : <><Users size={16}/>同伴</>}
                 </button>
               ))}
               <button onClick={() => setShowToolPanel(false)} style={{

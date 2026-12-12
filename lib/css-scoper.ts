@@ -79,7 +79,12 @@ export function scopeSessionCSS(raw: string, scopeSelector: string): string {
             break;
           }
           const blockEnd = findMatchingBrace(raw, braceStart);
-          result.push(raw.slice(i, blockEnd + 1));
+          const block = raw.slice(i, blockEnd + 1);
+          if (atName === "font-face" && scopeSelector.startsWith(".story-session-") && !/font-display\s*:/i.test(block)) {
+            result.push(block.replace("{", "{font-display:swap;"));
+          } else {
+            result.push(block);
+          }
           i = blockEnd + 1;
           continue;
         }
@@ -153,6 +158,10 @@ function splitSelectorList(value: string): string[] {
 
 function scopeSingleSelector(sel: string, scope: string): string {
   if (!sel) return sel;
+  // Story and its active session share one DOM node.
+  if (scope.startsWith(".story-session-") && /^(?:(?:body|html|:root)\s+)*\.story-app-shell(?![\w-])/i.test(sel)) {
+    return sel.replace(/^(?:(?:body|html|:root)\s+)*\.story-app-shell/i, ".story-app-shell" + scope);
+  }
   const lower = sel.toLowerCase();
   // Replace body/html/:root with the scope selector
   if (lower === "body" || lower === "html" || lower === ":root") {

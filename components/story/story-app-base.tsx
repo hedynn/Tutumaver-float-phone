@@ -491,6 +491,8 @@ const StoryComposer = memo(function StoryComposer({
 
 export function StoryApp({ onClose }: StoryAppProps) {
   const [ready, setReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [, setStorageVersion] = useState(0);
   // 公用方案仓库版本：仓库内容变化（设置页/小卷工具写入）时刷新方案相关 UI
   const [schemeRepoVersion, setSchemeRepoVersion] = useState(0);
@@ -552,7 +554,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
   const miniPhoneScrollRef = useRef<HTMLDivElement | null>(null);
   const autoStartedSessionIdsRef = useRef(new Set<string>());
 
-  const characters = useMemo(() => loadCharacters(), []);
+  const characters = useMemo(() => ready ? loadCharacters() : [], [ready]);
   const userIdentity = useMemo(
     () => resolveUserIdentity(activeCharacterId, "story") ?? resolveUserIdentity(activeCharacterId) ?? resolveUserIdentity(),
     [activeCharacterId]
@@ -693,7 +695,9 @@ export function StoryApp({ onClose }: StoryAppProps) {
   }
 
   useEffect(() => {
+    let cancelled = false;
     hydrateStoryStorage().then(() => {
+      if (cancelled) return;
       const availableCharacters = loadCharacters();
       const groups = loadStoryGroups();
       const rememberedTarget = loadStoryActiveTarget();
@@ -718,8 +722,12 @@ export function StoryApp({ onClose }: StoryAppProps) {
         activateStorySession(resolveOwnerSession("single", initialChar, initialChar, [initialChar]));
       }
       setReady(true);
+    }).catch(error => {
+      console.warn("[Story] Failed to open session", error);
+      if (!cancelled) setLoadFailed(true);
     });
-  }, []);
+    return () => { cancelled = true; };
+  }, [loadAttempt]);
 
   useEffect(() => {
     setAutoReading(false);
@@ -732,6 +740,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
       const detail = (e as CustomEvent).detail;
       if (detail?.sessionId === activeSessionId) {
         setCustomCssDraft(detail.css || "");
+        setStorageVersion(v => v + 1);
       }
     };
     window.addEventListener("story-session-css-updated", onCSSUpdate);
@@ -1813,7 +1822,28 @@ export function StoryApp({ onClose }: StoryAppProps) {
   const quickInputOptions = quickInputOptionsRaw.length > 0 ? quickInputOptionsRaw : STORY_DEFAULT_QUICK_INPUT_OPTIONS;
   const quickInputCursor = activeQuickInputScheme.cursor ?? "middle";
 
-  if (!ready) return null;
+  if (!ready || (characters.length > 0 && (!currentCharacter || !currentSession))) {
+    return <div className="story-app-shell" data-story-theme="paper">
+      <div className="story-shell-inner">
+        <div className="story-header">
+          <div className="story-header-safe-area" />
+          <div className="story-header-content">
+            <button className="story-top-btn" onClick={onClose} aria-label="关闭剧情模式"><SolidBackIcon size={16} /></button>
+          </div>
+        </div>
+        <div className="story-empty" role="status">
+          {loadFailed || ready ? <>
+            <span>暂时无法读取剧情</span>
+            <button className="story-empty-action" onClick={() => {
+              setReady(false);
+              setLoadFailed(false);
+              setLoadAttempt(n => n + 1);
+            }}>重新读取</button>
+          </> : "正在读取剧情…"}
+        </div>
+      </div>
+    </div>;
+  }
 
   if (characters.length === 0) {
     return (

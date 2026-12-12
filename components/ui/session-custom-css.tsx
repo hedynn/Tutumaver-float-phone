@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { extractCssImports, scopeSessionCSS } from "@/lib/css-scoper";
 
 /**
@@ -24,9 +24,32 @@ export function SessionCustomCSS({ css, scope }: { css: string; scope: string })
     return (
         <>
             {imports.map((href) => (
+                scope.startsWith(".story-session-") ? <StoryStylesheet key={href} href={href} /> :
                 <link key={href} rel="stylesheet" href={href} precedence="default" />
             ))}
             {scoped ? <style dangerouslySetInnerHTML={{ __html: scoped }} /> : null}
         </>
     );
+}
+
+// Keep the local story UI available while remote font/icon styles load.
+function StoryStylesheet({ href }: { href: string }) {
+    useEffect(() => {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = href;
+        let timer: number | undefined;
+        link.onerror = () => {
+            link.onerror = null;
+            link.remove();
+            timer = window.setTimeout(() => document.head.appendChild(link), 1500);
+        };
+        document.head.appendChild(link);
+        return () => {
+            window.clearTimeout(timer);
+            link.onerror = null;
+            link.remove();
+        };
+    }, [href]);
+    return null;
 }
