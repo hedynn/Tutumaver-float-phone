@@ -18482,86 +18482,105 @@
   cursor: pointer;
 }
 
-.cp-history-overlay {
-  /* Anchor to the roster's PageShell, so the dialog stays inside the phone. */
+/* The three Access Control tools share one sheet, including the app picker. */
+.cp-roster-page .cp-history-overlay {
   position: absolute;
   inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: calc(var(--page-header-safe-top, 48px) + 12px) 18px 28px;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  padding: max(28px, var(--page-header-safe-top, 48px)) 20px;
+  background: #0009;
 }
 
 .cp-history-modal {
-  width: 100%;
-  max-width: 340px;
+  width: min(100%, 380px);
   max-height: 100%;
-  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #050505;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  box-shadow: 0 0 40px rgba(255, 255, 255, 0.06);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  color: #c9d1d9;
+  background: #090a0b;
+  border: 1px solid #ffffff1c;
+  border-radius: 18px;
+  box-shadow: 0 18px 65px #0008;
+  color: #c8cbce;
   overflow: hidden;
+  font: inherit;
+  font-size: calc(12.6px * var(--app-text-scale, 1));
+  line-height: 1.5;
 }
-
 .cp-history-head {
-  flex-shrink: 0;
+  flex: none;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 0 22px;
+  padding: 18px 0 12px;
+  border-bottom: 1px solid #ffffff12;
 }
-
+.cp-history-head > :is(b, strong), .cp-history-title-bar {
+  font-size: calc(14.4px * var(--app-text-scale, 1));
+  font-weight: 600;
+}
 .cp-history-title-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: calc(12px*var(--app-text-scale,1));
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: rgba(255, 255, 255, 0.85);
 }
-
-.cp-history-subtitle {
-  margin-top: 4px;
-  font-size: calc(11px*var(--app-text-scale,1));
-  color: rgba(255, 255, 255, 0.35);
-  letter-spacing: 0.02em;
+.cp-history-subtitle { margin-top: 4px; }
+.cp-history-modal :is(.cp-history-subtitle, small, p) {
+  font-size: calc(11.7px * var(--app-text-scale, 1));
+  color: #858b91;
+  line-height: 1.6;
 }
-
-.cp-history-close {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
-  color: rgba(255, 255, 255, 0.6);
+.cp-history-modal .cp-history-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: #aeb2b6;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-
+.cp-history-close:active { opacity: .55; }
 .cp-history-body {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  padding: 12px 16px 16px;
+  padding: 14px 22px 16px;
 }
+.cp-history-body :is(.cp-apps-character, .cp-apps-confirm, .cp-apps-grid button, .cp-apps-modes button, .cp-visit-history h3) {
+  font: inherit;
+}
+.cp-history-body .cp-apps-confirm {
+  padding: 9px 12px;
+  border: 1px solid #ffffff14;
+  border-radius: 10px;
+  background: #ffffff09;
+  color: #d5d8dc;
+}
+.cp-password-body { display: grid; gap: 14px; grid-auto-rows: max-content; }
+.cp-password-body p { margin: 0; }
+.cp-password-body label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #ffffff0c;
+}
+.cp-password-body input { accent-color: #c5c9ce; width: 17px; height: 17px; }
+.cp-history-body .cp-visit-history > div { padding-inline: 0; }
+.cp-history-body .cp-visit-history h3 { font-weight: 600; margin: 0; }
 
 .cp-history-empty {
   padding: 32px 0;
@@ -18640,8 +18659,7 @@
 }
 
 .cp-history-entry-delete:active,
-.cp-history-clear-btn:active,
-.cp-history-close:active {
+.cp-history-clear-btn:active {
   background: rgba(255, 255, 255, 0.08);
 }
 
@@ -18786,8 +18804,7 @@
 @media  (prefers-reduced-motion: reduce) {
   .cp-shopping-settings-scrim, .cp-shopping-settings-drawer { animation: none; }
 }
-.cp-apps-character{width:100%;display:flex;justify-content:space-between;align-items:center;padding:16px 0;background:none;color:inherit;border:0;border-bottom:1px solid #ffffff15;text-align:left}.cp-apps-character small{opacity:.5}.cp-apps-modes{display:flex;gap:8px;margin:18px 0}.cp-apps-modes button,.cp-apps-grid button,.cp-apps-confirm{color:#ccc;border:1px solid #ffffff24;background:#ffffff05;border-radius:8px;padding:10px 12px;font-size:13px}.cp-apps-modes button[data-active=true],.cp-apps-grid button[data-active=true]{color:#fff;border-color:#ffffff70;background:#ffffff15}.cp-apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 22px}.cp-apps-grid button:disabled{opacity:.3}.cp-apps-confirm{width:100%;background:#ffffff16}.cp-apps-confirm:disabled{opacity:.3}
-.cp-apps-character{width:100%;display:flex;justify-content:space-between;align-items:center;padding:16px 0;background:none;color:inherit;border:0;border-bottom:1px solid #ffffff15;text-align:left}.cp-apps-character small{opacity:.5}.cp-apps-modes{display:flex;gap:8px;margin:18px 0}.cp-apps-modes button,.cp-apps-grid button,.cp-apps-confirm{color:#ccc;border:1px solid #ffffff24;background:#ffffff05;border-radius:8px;padding:10px 12px;font-size:calc(13px * var(--app-text-scale,1))}.cp-apps-modes button[data-active=true],.cp-apps-grid button[data-active=true]{color:#fff;border-color:#ffffff70;background:#ffffff15}.cp-apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 22px}.cp-apps-grid button:disabled{opacity:.3}.cp-apps-confirm{width:100%;background:#ffffff16}.cp-apps-confirm:disabled{opacity:.3}
+.cp-apps-character{width:100%;display:flex;justify-content:space-between;align-items:center;padding:16px 0;background:none;color:inherit;border:0;border-bottom:1px solid #ffffff15;text-align:left}.cp-apps-modes{display:flex;gap:8px;margin:18px 0}.cp-apps-modes button,.cp-apps-grid button,.cp-apps-confirm{color:#ccc;border:1px solid #ffffff24;background:#ffffff05;border-radius:8px;padding:10px 12px;font-size:calc(13px * var(--app-text-scale,1))}.cp-apps-modes button[data-active=true],.cp-apps-grid button[data-active=true]{color:#fff;border-color:#ffffff70;background:#ffffff15}.cp-apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 22px}.cp-apps-grid button{padding-inline:3px}.cp-apps-grid button:disabled{opacity:.3}.cp-apps-confirm{width:100%;background:#ffffff16}.cp-apps-confirm:disabled{opacity:.3}
 
 /* Shared checkout typography: shop and takeout controls have the same scale. */
 .cp-shopping-checkout-sheet {font-size:calc(12px * var(--app-text-scale,1));line-height:1.5;}

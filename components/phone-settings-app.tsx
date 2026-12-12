@@ -179,7 +179,7 @@ function KeepAliveDiagnostics({ onClose }: { onClose: () => void }) {
                     <button type="button" className="modal-header-btn" aria-label="刷新保活运行诊断"
                         style={{ width: 44, height: 44, marginBlock: -8, background: "none", boxShadow: "none", border: 0, color: "inherit", WebkitTapHighlightColor: "transparent" }}
                         onClick={() => setRows(readKeepAliveStatus())}>
-                        <RefreshCw size={19} aria-hidden="true" />
+                        <RefreshCw size="var(--app-dialog-title-size, calc(15.3px * var(--app-text-scale, 1)))" aria-hidden="true" />
                     </button>
                 </div>
                 <div className="modal-body modal-body-tight" data-ui="modal-body">

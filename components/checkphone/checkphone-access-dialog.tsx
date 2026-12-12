@@ -1,4 +1,5 @@
 'use client';
+import {X} from 'lucide-react';
 import {useState,useEffect} from 'react';
 import {phoneAccess,tryPhoneAccess,setPhonePassword,phoneVisits,phoneKnowledge,applyPhoneControl,savePhoneVisit,phoneOperationId} from '@/lib/checkphone-access';
 import {undoPhoneVisit} from '@/lib/checkphone-play';
@@ -15,7 +16,20 @@ export function PhoneAccessDialog({owner,onEnter,onClose}:{owner:string;onEnter:
 export function PhonePasswordManager({onClose}:{onClose:()=>void}){
  const [selected,setSelected]=useState<string[]>([]),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  async function generate(){setBusy(true);setStatus('');try{for(const id of selected){const raw=await requestPhonePlay(id,'按你的人设设置一个新的四位数字手机密码，不使用1234。只输出四位数字，不附说明。');const password=raw.trim();if(!/^\d{4}$/.test(password)||password==='1234')throw Error('密码返回格式不正确，未修改该角色密码');setPhonePassword(id,password);}setStatus('已生成并保存。请在 Chat 问角色密码，或自行猜测。');}catch(e){setStatus(String(e));}finally{setBusy(false);}}
- return <div className="cp-access-overlay" role="dialog" aria-modal="true" aria-label="生成角色密码"><section><header><strong>生成手机密码</strong><button aria-label="关闭" disabled={busy} onClick={onClose}>×</button></header><p>可多选。生成后原密码失效，不在此显示新密码。</p>{loadCharacters().map(c=><label key={c.id}><input type="checkbox" checked={selected.includes(c.id)} disabled={busy} onChange={()=>setSelected(a=>a.includes(c.id)?a.filter(x=>x!==c.id):[...a,c.id])}/>{c.name}</label>)}<button disabled={busy||!selected.length} onClick={()=>void generate()}>{busy?'生成中…':'生成密码'}</button><p>{status}</p></section></div>;
+ return <div className="cp-history-overlay" role="dialog" aria-modal="true" aria-label="生成角色密码">
+  <section className="cp-history-modal">
+   <div className="cp-history-head">
+    <strong>生成手机密码</strong>
+    <button className="cp-history-close" aria-label="关闭" disabled={busy} onClick={onClose}><X size={16}/></button>
+   </div>
+   <div className="cp-history-body cp-password-body">
+    <p>可多选。生成后原密码失效，不在此显示新密码。</p>
+    {loadCharacters().map(c=><label key={c.id}><input type="checkbox" checked={selected.includes(c.id)} disabled={busy} onChange={()=>setSelected(a=>a.includes(c.id)?a.filter(x=>x!==c.id):[...a,c.id])}/>{c.name}</label>)}
+    <button className="cp-apps-confirm" disabled={busy||!selected.length} onClick={()=>void generate()}>{busy?'生成中…':'生成密码'}</button>
+    {status&&<p role="status">{status}</p>}
+   </div>
+  </section>
+ </div>;
 }
 export function PhoneVisitHistory() {
   const [, render] = useState(0);

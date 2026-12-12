@@ -15,6 +15,7 @@ const SNAPSHOT_PROPS = `
  font-family font-size font-weight font-style line-height letter-spacing text-align
  text-transform text-decoration text-overflow text-shadow white-space word-break overflow-wrap
  object-fit object-position transform transform-origin vertical-align aspect-ratio
+ appearance -webkit-appearance accent-color
  fill fill-opacity stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray
  -webkit-line-clamp -webkit-box-orient
 `.trim().split(/\s+/);
@@ -24,6 +25,22 @@ function snapshotStyle(style: CSSStyleDeclaration) {
   const value=style.getPropertyValue(property);
   return value?`${property}:${value}!important;`:"";
  }).join("");
+}
+
+let previewIconId=0;
+// Bundled glass SVGs use local gradient and mask IDs. Keep each thumbnail
+// independent from both the live screen and other cards showing the same icon.
+function copyGlassIcon(source:SVGSVGElement){
+ const icon=source.cloneNode(true) as SVGSVGElement;
+ const prefix="recent-icon-"+(++previewIconId)+"-";
+ for(const part of icon.querySelectorAll("[id]"))part.id=prefix+part.id;
+ for(const part of icon.querySelectorAll("[fill],[stroke],[mask],[filter],[clip-path],[href]")){
+  for(const attr of Array.from(part.attributes)){
+   if(attr.localName==="href"&&attr.value.startsWith("#"))attr.value="#"+prefix+attr.value.slice(1);
+   else if(attr.value.includes("url(#"))attr.value=attr.value.replaceAll("url(#","url(#"+prefix);
+  }
+ }
+ return icon;
 }
 
 /** A bounded, inert visual copy, never a second mounted application. */
@@ -44,7 +61,9 @@ export function captureRecentPreview(shell:HTMLElement):RecentPreview|undefined{
   const st=getComputedStyle(source);
   if(st.display==="none"||st.visibility==="hidden")return null;
   if(++count>900)throw Error("preview limit");
-  if(OMIT.has(source.tagName)||source instanceof HTMLInputElement||source instanceof HTMLTextAreaElement){
+  if(source instanceof SVGSVGElement&&source.parentElement?.classList.contains("glass-icon"))return copyGlassIcon(source);
+  const control=source instanceof HTMLInputElement&&["range","checkbox","radio"].includes(source.type);
+  if(OMIT.has(source.tagName)||(source instanceof HTMLInputElement&&!control)||source instanceof HTMLTextAreaElement||source.matches('[contenteditable="true"]')){
    const placeholder=document.createElement("div");placeholder.style.cssText=`width:${(source as HTMLElement).offsetWidth||0}px;height:${(source as HTMLElement).offsetHeight||0}px;background:rgba(127,127,127,.12);border-radius:${st.borderRadius};flex:none`;return placeholder;
   }
   const isImage=source instanceof HTMLImageElement;
@@ -54,6 +73,17 @@ export function captureRecentPreview(shell:HTMLElement):RecentPreview|undefined{
   for(const attr of Array.from(clone.attributes))if(/^on/i.test(attr.name)||["id","autofocus","contenteditable","href","srcdoc","tabindex"].includes(attr.name))clone.removeAttribute(attr.name);
   clone.setAttribute("data-recent-frozen","");
   clone.setAttribute("style",snapshotStyle(st)+"animation:none!important;transition:none!important;pointer-events:none!important;");
+  if(control&&clone instanceof HTMLInputElement){
+   clone.removeAttribute("name");
+   clone.removeAttribute("form");
+   clone.tabIndex=-1;
+   if(source.type==="range")clone.value=source.value;
+   else {clone.removeAttribute("value");clone.checked=source.checked;}
+  }
+  // A frozen header has no backdrop blur. Cover scrolled text behind the title.
+  if(source.matches(".page-shell > .page-header")&&[st.backdropFilter,st.getPropertyValue("-webkit-backdrop-filter")].some(v=>v&&v!=="none")){
+   clone.style.setProperty("background-color",st.getPropertyValue("--c-header-bg").trim()||st.getPropertyValue("--c-page-body-bg").trim()||"#fff","important");
+  }
   if(imageURL){
    images++;
    clone.setAttribute("decoding","async");
@@ -61,7 +91,7 @@ export function captureRecentPreview(shell:HTMLElement):RecentPreview|undefined{
   }else if(isImage&&st.display==="inline"){
    clone.style.setProperty("display","inline-block","important");
   }
-  for(const pseudo of ["::before","::after"]){
+  if(!control)for(const pseudo of ["::before","::after"]){
    const ps=getComputedStyle(source,pseudo);
    if(!ps.content||["none","normal"].includes(ps.content)||!(clone instanceof HTMLElement))continue;
    const span=document.createElement("span");span.style.cssText=snapshotStyle(ps);
@@ -94,7 +124,7 @@ function Preview({preview}:{preview:RecentPreview}){
   const observer=new ResizeObserver(entries=>{const entry=entries[0];if(entry)resize(entry.contentRect.width);});observer.observe(host);
   return()=>{observer.disconnect();clone.remove();};
  },[preview]);
- return <div ref={ref} className="recent-preview" aria-hidden="true"/>;
+ return <div ref={ref} className="recent-preview" aria-hidden="true" inert/>;
 }
 type RecentGesture = {
  pointer: number;
