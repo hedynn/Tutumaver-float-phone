@@ -30,7 +30,7 @@
 /* v0.7 — room pages, safe top and the continuous Friends/Chats/More wash */
 .app[data-root="true"]{background:linear-gradient(180deg,#f3e8ff 0,#faf6ff 185px,#fff 355px)}
 .app[data-root="true"] .rootHeader,.app[data-root="true"] .rootScroll{background:transparent}
-.rootHeader{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:calc(var(--page-header-safe-top,48px) + 58px);padding:var(--page-header-safe-top,48px) 19px 0}
+.rootHeader{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:calc(var(--page-header-safe-top,48px) + 58px);padding:calc(var(--page-header-safe-top,48px) + 10px) 19px 0}
 .rootHeader h1 button{min-height:44px;border:0;padding:0;background:none;color:inherit;letter-spacing:inherit}
 .rootHeader .rootActions button{min-width:44px;min-height:44px}
 .subHeader{min-height:calc(var(--page-header-safe-top,48px) + 58px);padding:var(--page-header-safe-top,48px) 9px 0;flex:none;isolation:isolate}
