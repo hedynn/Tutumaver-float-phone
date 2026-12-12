@@ -734,7 +734,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     <header className={styles.header}>
       <button className={styles.headerAvatar} onClick={() => setDrawerOpen(true)} aria-label="打开我的菜单"><Avatar image={currentUserAccount.avatarUrl} label={currentUserAccount.name} /></button>
       <strong className={tab === "home" ? styles.xMark : ""}>{tab === "home" ? "𝕏" : tab === "explore" ? "搜索" : tab === "notices" ? "通知" : "私信"}</strong>
-      <button className={styles.headerPeople} onClick={() => setFollowPageOpen(true)} aria-label="角色关注列表"><UserRoundPlus size={27} strokeWidth={2.2} /></button>
+      <button className={styles.headerPeople} onClick={() => setFollowPageOpen(true)} aria-label="角色关注列表"><UserRoundPlus size={21.6} strokeWidth={2.2} /></button>
     </header>
 
     <PullRefresh className={`${styles.main} ${tab === "messages" ? styles.dmMain : ""}`} enabled={tab==='home'} busy={generationKind==='首页'} onRefresh={async()=>{if(feedMode==='forYou')await refreshWorld();else if(!generationRef.current){setSelectedAccounts([]);setPicker('post');}}}>
