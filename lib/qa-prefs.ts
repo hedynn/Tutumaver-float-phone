@@ -31,9 +31,8 @@ export function setQaPageChars(chars: number | null): void {
 
 // 单次最大输出 token（物理护栏）：设置后工坊每次请求带 max_tokens，超长输出被服务端
 // 安全截断而不是把连接拖崩；引擎会把该预算写进系统提示，并在截断后自动续接。
-// 默认 16000；存 "0" 表示用户显式选择不传该参数（兼容不支持 max_tokens 的模型/中转）。
+// 默认不传，存 "0" 表示用户显式选择不传该参数（兼容不支持 max_tokens 的模型/中转）。
 // localStorage 键 ai_phone_qa_max_output_tokens 覆盖（调参/测试用）。
-export const QA_DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
 export const QA_MAX_OUTPUT_TOKENS_MIN = 256;
 export const QA_MAX_OUTPUT_TOKENS_MAX = 1_000_000;
 
@@ -46,7 +45,7 @@ export function getQaMaxOutputTokens(): number | null {
     } catch {
         // ignore
     }
-    return QA_DEFAULT_MAX_OUTPUT_TOKENS;
+    return null;
 }
 
 /** 设置单次最大输出 token：null = 恢复默认；0 = 显式不传该参数 */

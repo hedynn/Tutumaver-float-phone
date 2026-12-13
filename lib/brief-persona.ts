@@ -48,7 +48,7 @@ export async function generateBriefPersonaText(character: Character): Promise<st
         ],
         // 思考模型（gemini-pro/deepseek-reasoner 等）会先烧隐藏思考 token 再写正文，
         // 上限给小了会 finishReason=length 且正文为空——给足余量
-        { label: "简量人设", temperature: 0.6, max_tokens: 8192 },
+        { label: "简量人设", temperature: 0.6 },
     );
 
     if (result.error || !result.content) {

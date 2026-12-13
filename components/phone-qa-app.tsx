@@ -64,7 +64,6 @@ import {
   QA_MAX_ROUNDS_MAX,
   getQaMaxOutputTokens,
   setQaMaxOutputTokens,
-  QA_DEFAULT_MAX_OUTPUT_TOKENS,
   QA_MAX_OUTPUT_TOKENS_MIN,
   QA_MAX_OUTPUT_TOKENS_MAX,
 } from "@/lib/qa-prefs";
@@ -605,7 +604,7 @@ function QaSettingsSheet({ onClose, onNotice }: { onClose: () => void; onNotice?
     setBudget(String(QA_DEFAULT_CONTEXT_BUDGET_CHARS));
     setPageChars(String(QA_DEFAULT_PAGE_CHARS));
     setMaxRounds(String(QA_DEFAULT_MAX_ROUNDS));
-    setMaxOutTokens(String(QA_DEFAULT_MAX_OUTPUT_TOKENS));
+    setMaxOutTokens("");
     onNotice?.("已恢复默认配置。");
   };
 
@@ -673,7 +672,7 @@ function QaSettingsSheet({ onClose, onNotice }: { onClose: () => void; onNotice?
           />
         </label>
         <div className="qa-settings-hint">
-          输出长度护栏：每次请求带 max_tokens，小坊会按该预算分段写大文件，写超被安全截断后自动续接，不再整轮报废。默认 {QA_DEFAULT_MAX_OUTPUT_TOKENS.toLocaleString()}；留空 = 不传该参数（部分模型/中转不支持 max_tokens 时请留空）。
+          默认留空，使用接口默认输出长度。填入数值后，小坊会按该上限分段写入大文件。
         </div>
         <div className="qa-devnotice-actions is-row">
           <button type="button" className="qa-devnotice-btn" onClick={reset}>恢复默认</button>

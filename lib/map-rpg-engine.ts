@@ -1358,7 +1358,7 @@ HP：${agent.hp}/${agent.maxHp}
     const result = await simpleLLMCall(apiConfig, [
       { role: "system", content: AGENT_DECISION_PROMPT },
       { role: "user", content: userMsg },
-    ], {appId:"adventure", max_tokens: 500,label:"adventure:agent" });
+    ], {appId:"adventure", label:"adventure:agent" });
 
     if (!result.content) return { action: { type: "wait" }, reasoning: "思考中..." };
     const parsed = JSON.parse(extractJSON(result.content));

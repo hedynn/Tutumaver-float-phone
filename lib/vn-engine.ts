@@ -244,7 +244,6 @@ export async function summarizeVnChapter(
 
   const result = await simpleLLMCall(apiConfig, [{ role: "user", content: prompt }], {appId:"vn",operation:"summarizeVnChapter",
     temperature: 0.3,
-    max_tokens: 500,
   });
 
   if (result.error || !result.content) {

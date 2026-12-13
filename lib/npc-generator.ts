@@ -227,7 +227,7 @@ async function runGeneration(
         {
             appId: options.fixedName ? "contact_card" : "supporting_character",
             label: options.fixedName ? "名片建档" : "生成配角",
-            temperature: 0.85, max_tokens: Math.max(8192, safeCount * 2000),
+            temperature: 0.85,
         },
     );
 

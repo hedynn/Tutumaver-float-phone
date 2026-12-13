@@ -886,7 +886,7 @@ export async function generateCoCreateChapterAutoArchive(
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
-    {appId:"cocreate",operation:"generateCoCreateChapterAutoArchive", temperature: 0.6, max_tokens: 1800 },
+    {appId:"cocreate",operation:"generateCoCreateChapterAutoArchive", temperature: 0.6 },
   );
 
   if (!result.content) {
@@ -977,7 +977,7 @@ export async function generateCoCreateSessionMemory(
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
-    {appId:"cocreate",operation:"generateCoCreateSessionMemory", temperature: 0.3, max_tokens: 800 },
+    {appId:"cocreate",operation:"generateCoCreateSessionMemory", temperature: 0.3 },
   );
 
   if (!result.content) {

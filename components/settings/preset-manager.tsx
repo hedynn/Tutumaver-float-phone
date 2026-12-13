@@ -688,11 +688,6 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
         const updates: Partial<PresetConfig> = {
             enabled_generation_parameters: GENERATION_PARAMETER_KEYS.filter(item => enabled.has(item)),
         };
-        // 0 在 Max Tokens 中表示“不发送”。用户主动开启时给一个可用值，
-        // 避免胶囊显示已选、请求里却仍然没有该字段。
-        if (key === "max_tokens" && willEnable && preset.openai_max_tokens <= 0) {
-            updates.openai_max_tokens = 4096;
-        }
         updatePreset(preset.id, updates);
     };
 
