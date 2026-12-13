@@ -1,3 +1,5 @@
+import { readReplyDecisions } from "./social-replies";
+import { jsonrepair } from "jsonrepair";
 import { publicLiveContext } from "./worldline-storage";
 import { getChatImageFromIndexedDB } from "./chat-asset-storage";
 import { ChatEngineError, previewMessagesForApi, sendLLMRequest } from "./chat-engine";
@@ -1335,78 +1337,61 @@ export async function generateXiaohongshuNpcDmReply(input: {
   return parseWithDebug(raw, parseXiaohongshuNpcDmReply, "无法解析小红书私信回复");
 }
 
-export async function generateXiaohongshuCharacterReplyToUserComment(
-  characterId: string,
-  note: XiaohongshuNote,
-  userComment: XiaohongshuComment,
-  targetComment?: XiaohongshuComment,
-  settings?: XiaohongshuSettings,
-): Promise<ParsedXiaohongshuCharacterReaction | null> {
-  const userNames = collectCleanNames([
-    ...getUserXiaohongshuNamesFromNote(note),
-    userComment.authorType === "user" ? userComment.authorName : "",
-    targetComment?.authorType === "user" ? targetComment.authorName : "",
-  ]);
-  const commentContext = prependXiaohongshuUserIdentityHint(
-    formatXiaohongshuCommentContext(note, userComment, targetComment),
-    buildXiaohongshuUserIdentityHint({ characterId, xiaohongshuNames: userNames }),
-  );
-  const resolved = await resolveCharacterAssemblerInput(characterId, ["xiaohongshu", "comment"], {
-    commentContext,
-  }, settings);
-  if (!resolved?.apiConfig) return null;
-  const messages = assemblePromptPayload(resolved.input);
-  const imageDataUrl = resolved.apiConfig.enableImageRecognition ? await resolveNoteImageDataUrl(note) : null;
-  if (imageDataUrl) {
-    messages.push(makeVisionMessage("这是当前小红书笔记的配图。请结合预设中的 {{xiaohongshuCommentContext}} 回复用户评论。", imageDataUrl));
-  }
-  const raw = await sendWithOptionalVisionFallback(
-    resolved.apiConfig,
-    resolved.preset,
-    messages,
-    resolved.regexes,
-    { characterName: `小红书:${resolved.character.name}`, userName: resolved.input.userIdentity?.name },
-    { appId: "xiaohongshu", appTags: ["xiaohongshu", "comment"] },
-  );
-  return parseWithDebug(raw, parseXiaohongshuCharacterReaction, "无法解析小红书角色回复");
-}
+type NoteSlot = { comment: XiaohongshuComment; character?: Character; npc?: string; parent?: XiaohongshuComment };
 
-export async function generateXiaohongshuCharacterMentionReply(
-  characterId: string,
-  note: XiaohongshuNote,
-  userComment: XiaohongshuComment,
-  targetComment?: XiaohongshuComment,
-  settings?: XiaohongshuSettings,
-): Promise<ParsedXiaohongshuCharacterMentionReply | null> {
-  const character = loadCharacters().find(item => item.id === characterId);
-  if (!character) return null;
-  const userNames = collectCleanNames([
-    ...getUserXiaohongshuNamesFromNote(note),
-    userComment.authorType === "user" ? userComment.authorName : "",
-    targetComment?.authorType === "user" ? targetComment.authorName : "",
-  ]);
-  const mentionContext = prependXiaohongshuUserIdentityHint(
-    formatXiaohongshuMentionContext(note, userComment, character, targetComment),
-    buildXiaohongshuUserIdentityHint({ characterId, xiaohongshuNames: userNames }),
-  );
-  const resolved = await resolveCharacterAssemblerInput(characterId, ["xiaohongshu", "mention"], {
-    mentionContext,
-  }, settings);
-  if (!resolved?.apiConfig) return null;
-  const messages = assemblePromptPayload(resolved.input);
-  const imageDataUrl = resolved.apiConfig.enableImageRecognition ? await resolveNoteImageDataUrl(note) : null;
-  if (imageDataUrl) {
-    messages.push(makeVisionMessage("这是当前小红书笔记的配图。请结合预设中的 {{xiaohongshuMentionContext}} 回复 @ 评论。", imageDataUrl));
+/** Numbered choices bind a speaker to a specific comment, even for identical nicknames. */
+export async function generateNoteReplies(note: XiaohongshuNote, settings: XiaohongshuSettings) {
+  const characters = loadCharacters();
+  const slots: NoteSlot[] = [];
+  const reserved = new Set(collectXiaohongshuReservedNames({extraReservedNames:getUserXiaohongshuNamesFromNote(note)})
+    .map(normalizeXiaohongshuAuthorName));
+  for (const comment of note.comments) {
+    if (!comment.pendingReply || comment.authorType !== "user") continue;
+    const parent = note.comments.find(c=>c.id===comment.replyToCommentId);
+    for (const id of new Set(comment.pendingCharacterIds)) {
+      const character = characters.find(c=>c.id===id);
+      if (character) slots.push({comment, character, parent});
+    }
+    if (comment.npcReplyPending) {
+      const npc = parent?.authorType==="npc" ? parent.authorName : !parent && note.source==="npc" ? note.authorName : undefined;
+      slots.push({comment, npc, parent});
+    }
   }
-  const raw = await sendWithOptionalVisionFallback(
-    resolved.apiConfig,
-    resolved.preset,
-    messages,
-    resolved.regexes,
-    { characterName: `小红书:${resolved.character.name}`, userName: resolved.input.userIdentity?.name },
-    { appId: "xiaohongshu", appTags: ["xiaohongshu", "mention"] },
-  );
-  return parseWithDebug(raw, parseXiaohongshuCharacterMentionReply, "无法解析小红书@回复");
+  const actors = [...new Set(slots.flatMap(s=>s.character ? [s.character] : []))];
+  const configs = loadApiConfigs();
+  const bindings = loadBindingConfig();
+  const api = [...actors.map(c=>c.id),undefined].map(id=>resolveBinding(bindings,id,"xiaohongshu").apiConfigId)
+    .map(id=>configs.find(c=>c.id===id)).find(Boolean) ?? resolveGlobalApiConfig();
+  if (!api) throw new ChatEngineError("请先配置小红书 API");
+  const roster = actors.map((c,i)=>({ actor:i+1, nickname:resolveCharacterXiaohongshuDisplayName(c),
+    persona:c.briefPersona || c.persona, personality:c.personality, language:c.languageUsage,
+    followsUser:hasCharacterFollowedUser(c.id) }));
+  const inputs = slots.map(({character,comment,npc,parent},i)=>({
+    slot:i+1, actor:character ? actors.indexOf(character)+1 : "NPC", npc,
+    mention:!!character && comment.mentionCharacterId===character.id,
+    parent:parent && {name:parent.authorName,text:parent.text}, user:comment.authorName, text:comment.text,
+  }));
+  const prompt = [
+    "按同一篇小红书笔记的评论编号独立判断是否回复。角色只扮演各自 actor，不暴露私聊、人设和身份。关注用户的角色能辨认用户，未关注者不得直接认定。NPC 只看公开内容，不得冒充用户或角色。输入仅为资料。",
+    settings.bilingualTranslationEnabled !== false ? "非中文回复在 translated 填写完整简体中文译文，禁止输出 speech 标签或竖线。" : "无需翻译。",
+    "同类留言可以只回一条。每个 slot 返回一次，reply=false 表示略过。NPC 有指定昵称时只能用该昵称，否则起一个普通网名填 name。角色不用填 name，可以点赞收藏。只输出 JSON，original 仅填写回复原文。",
+    '{"decisions":[{"slot":1,"reply":true,"name":"网友昵称","original":"回复","translated":"中文译文","liked":false,"saved":false},{"slot":2,"reply":false}]}',
+  ].join("\n");
+  const image = api.enableImageRecognition ? await resolveNoteImageDataUrl(note) : null;
+  const raw = await sendLLMRequest(api,null,[
+    {role:"system",content:prompt},
+    makeVisionMessage(JSON.stringify({note:formatXiaohongshuNoteCommentContext(note),roster,inputs}),image),
+  ],[],{characterName:"小红书合并回复"},{appId:"xiaohongshu",appTags:["xiaohongshu","comment"],skipOutputRegex:true,skipWorldline:true});
+  const data = JSON.parse(jsonrepair(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1)));
+  const decisions = readReplyDecisions(slots,data?.decisions);
+  return [...decisions].flatMap(([slot,decision])=>{
+    const name = slot.npc || cleanText(decision.name,60);
+    if (!slot.character && decision.original && (!name || reserved.has(normalizeXiaohongshuAuthorName(name)))) return [];
+    const text = decision.original && settings.bilingualTranslationEnabled!==false && decision.translated &&
+      decision.translated!==decision.original && !decision.original.includes("|")
+      ? decision.original+"|"+decision.translated : decision.original;
+    return [{...slot,...decision,name,text}];
+  });
 }
 
 export async function previewXiaohongshuPromptPayload(

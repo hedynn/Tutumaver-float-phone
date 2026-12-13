@@ -1,3 +1,5 @@
+import { translateSocialPost } from "./social-publication";
+import { contentLanguageRule } from "./content-language";
 import {withBatchReport} from './generation-batch-result';
 import {commentTotal,generatedViews} from './ytb-engagement';
 import {contentPrompt} from  './content-prompt-settings';
@@ -21,7 +23,7 @@ export async function translateVideoTexts(texts:string[],language:string,charact
  if(!Array.isArray(r.texts)||r.texts.length!==texts.length||r.texts.some((v:unknown,i:number)=>typeof v!=='string'||(texts[i].trim()&&!v.trim())))throw Error('翻译结果不完整，草稿已保留');return r.texts as string[];
 }
 /** Translate only missing/stale sides; edits on both sides are kept exactly. */
-export async function translateVideoDraft(d:VideoDraft,characterId?:string):Promise<VideoDraft>{
+export async function translateVideoDraft(d:VideoDraft,characterId?:string,publication?:{channel:YtbChannel; combined:boolean}):Promise<VideoDraft>{
  const original=videoOriginal(d),chinese=videoChinese(d),forward:number[]=[],back:number[]=[];const language=d.translationLanguage.trim();const target=language&&language!=='none'?(({ko:'韩语',ja:'日语',en:'英语'} as Record<string,string>)[language]||language.slice(0,60)):'';
  for(let i=0;i<3;i++){
  if(!original[i].trim()&&!chinese[i].trim())continue;
@@ -32,8 +34,28 @@ export async function translateVideoDraft(d:VideoDraft,characterId?:string):Prom
  else if(target&&(!chinese[i].trim()||oDirty)){chinese[i]=original[i];back.push(i);}
  else if(!target&&!foreignVideoText(original[i]))chinese[i]='';
  }
+ if(publication && !d.editingId && !d.generated && !d.comments.length && (forward.length || back.length)){
+   const indices = [...forward,...back];
+   const fields = indices.map(i=>forward.includes(i) ? {text:original[i],target:"简体中文"} : {
+     text:chinese[i], target:d.baseline && foreignVideoText(d.baseline.original[i]) ? "参考语言" : target || "参考语言",
+     reference:d.baseline?.original[i]||original[i],
+   });
+   const result = await translateSocialPost({
+     app:"ytb", fields, characterId, range:contentQuantity("yInitialComments"),
+     audience:contentPrompt("ytb.comments")+"\n"+contentLanguageRule("ytb"),
+     context:{channel:channelPublic(publication.channel,false),title:original[0]||chinese[0],
+       description:original[1]||chinese[1],content:original[2]||chinese[2],duration:d.duration},
+   });
+   indices.forEach((i,n)=>{(forward.includes(i)?chinese:original)[i]=result.items[n].original;});
+   publication.combined = true;
+   const at = d.customDate ? d.publishedAt : Date.now();
+   d = {...d,comments:result.comments.map(({name,original,translated},i)=>({
+     id:ytbId(),avatar:YTB_STRANGER_AVATAR,name,original,translated,at:at+i,
+   }))};
+ } else {
  if(forward.length){const out=await translateVideoTexts(forward.map(i=>original[i]),'简体中文',characterId);forward.forEach((i,n)=>chinese[i]=out[n]);}
  for(const useReference of [true,false]){const indices=back.filter(i=>!!(d.baseline&&foreignVideoText(d.baseline.original[i]))===useReference);if(!indices.length)continue;const refs=indices.map(i=>d.baseline?.original[i]||original[i]);const out=await translateVideoTexts(indices.map(i=>chinese[i]),useReference?'reference 原文所使用的语言':target||'reference 原文所使用的语言',characterId,refs);indices.forEach((i,n)=>original[i]=out[n]);}
+ }
  return {...d,title:original[0],description:original[1],content:original[2],titleZh:chinese[0],descriptionZh:chinese[1],contentZh:chinese[2],baseline:{original:[...original],chinese:[...chinese]}};
 }
 export async function translateVideoTitle(title:string,titleZh:string,language:string,characterId?:string){const d={...newVideoDraft('title'),title,titleZh,translationLanguage:language};const out=await translateVideoDraft(d,characterId);return {title:out.title,titleZh:out.titleZh};}

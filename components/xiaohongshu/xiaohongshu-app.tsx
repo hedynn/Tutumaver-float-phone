@@ -49,8 +49,7 @@ import {
   applyNpcMoreComments,
   applyNpcReaction,
   generateXiaohongshuCharacterActivity,
-  generateXiaohongshuCharacterMentionReply,
-  generateXiaohongshuCharacterReplyToUserComment,
+  generateNoteReplies,
   generateXiaohongshuCharacterReactionToUserPost,
   generateXiaohongshuNpcFeed,
   generateXiaohongshuNpcDmReply,
@@ -1848,47 +1847,60 @@ export function XiaohongshuApp({ onClose, onNotice: externalNotice, visible = tr
 
   function handleSubmitUserComment(){void submitUserComment();}
 
-  /** Snapshot one note's pending IDs. Each successful batch commits independently from fresh storage. */
+  const processingNotes = useRef(new Set<string>());
   async function processNoteComments(noteId:string,includeIdle=false):Promise<void>{
-    const snapshot=loadXiaohongshuState().notes.find(n=>n.id===noteId);if(!snapshot)return;
-    const pending=snapshot.comments.filter(c=>c.authorType==='user'&&c.pendingReply);
-    const ids=new Set(pending.map(c=>c.id));
-    const issues:unknown[]=[];
-    const characterIds=[...new Set(pending.flatMap(c=>c.pendingCharacterIds||[]))];
-    for(const characterId of characterIds){
-      try{
-        const base=loadXiaohongshuState(),note=base.notes.find(n=>n.id===noteId);if(!note)continue;
-        const character=characters.find(c=>c.id===characterId);if(!character)throw Error('待回复角色已不存在');
-        const group=note.comments.filter(c=>ids.has(c.id)&&c.pendingCharacterIds?.includes(characterId));if(!group.length)continue;
-        const last=group[group.length-1],target=note.comments.find(c=>c.id===last.replyToCommentId);
-        // The original comment IDs remain intact; a single request sees every pending input in this character's group.
-        const batch={...last,text:group.map(c=>`[评论ID ${c.id}] ${c.text}`).join('\n')};
-        const mention=group.some(c=>c.mentionCharacterId===characterId);
-        const reaction=mention?await generateXiaohongshuCharacterMentionReply(characterId,note,batch,target,base.settings):await generateXiaohongshuCharacterReplyToUserComment(characterId,note,batch,target,base.settings);
-        if(!reaction)throw Error('角色没有可用的小红书回复配置');
-        const latest=loadXiaohongshuState(),current=latest.notes.find(n=>n.id===noteId);if(!current)continue;
-        const applied=mention?applyCharacterMentionReply(current,character,reaction,last.id):applyCharacterCommentReply(current,character,{...reaction,liked:"liked" in reaction&&reaction.liked===true,saved:"saved" in reaction&&reaction.saved===true,followedAuthor:"followedAuthor" in reaction&&reaction.followedAuthor===true},last.id);
-        const added=findAddedCharacterComment(current,applied.note,character);
-        if(added){recordXiaohongshuReplyEvent({characterId:character.id,characterName:character.name,note:current,comment:added,targetComment:last});recordCharacterThreadCommentEvents(character,current,applied.note,applied.threadComments,added.id);}
-        const groupIds=new Set(group.map(c=>c.id));
-        const updated={...applied.note,comments:applied.note.comments.map(c=>{if(!groupIds.has(c.id))return c;const rest=(c.pendingCharacterIds||[]).filter(id=>id!==characterId);return {...c,pendingCharacterIds:rest,pendingReply:rest.length>0||c.npcReplyPending===true};})};
-        setState(saveXiaohongshuState({...latest,notes:latest.notes.map(n=>n.id===noteId?updated:n),notifications:[...applied.notifications,...latest.notifications]}));
-      }catch(e){issues.push(e);}
-    }
-    const npcIds=new Set(pending.filter(c=>c.npcReplyPending).map(c=>c.id));
-    if(npcIds.size||(includeIdle&&!pending.length)){
-      try{
-        const base=loadXiaohongshuState(),note=base.notes.find(n=>n.id===noteId);if(!note)return;
-        const reaction=await generateXiaohongshuNpcMoreComments(note,base.settings);
-        if(!reaction.comments.some(c=>c.text.trim()))throw Error('没有解析到新的评论，待回应内容已保留');
-        const latest=loadXiaohongshuState(),current=latest.notes.find(n=>n.id===noteId);if(!current)return;
-        const applied=applyNpcMoreComments(current,reaction);
-        const notifications=applied.comments.filter(c=>!current.comments.some(old=>old.id===c.id)&&c.replyToCommentId&&current.comments.some(old=>old.id===c.replyToCommentId&&old.authorType==='user')).map(c=>makeXiaohongshuNotification({type:'comment',noteId,actorName:c.authorName,text:c.text,unread:true}));
-        const updated={...applied,comments:applied.comments.map(c=>npcIds.has(c.id)?{...c,npcReplyPending:false,pendingReply:(c.pendingCharacterIds?.length||0)>0}:c)};
-        setState(saveXiaohongshuState({...latest,notes:latest.notes.map(n=>n.id===noteId?updated:n),notifications:[...notifications,...latest.notifications]}));
-      }catch(e){issues.push(e);}
-    }
-    if(issues.length)throw issues[0];
+    if (processingNotes.current.has(noteId)) return;
+    processingNotes.current.add(noteId);
+    try {
+      const base = loadXiaohongshuState();
+      const snapshot = base.notes.find(n=>n.id===noteId);
+      if (!snapshot) return;
+      const pending = snapshot.comments.some(c=>c.authorType==="user" && c.pendingReply);
+      if (!pending && !includeIdle) return;
+      const decisions = pending ? await generateNoteReplies(snapshot,base.settings) : [];
+      const extra = pending ? null : await generateXiaohongshuNpcMoreComments(snapshot,base.settings);
+      const latest = loadXiaohongshuState();
+      const current = latest.notes.find(n=>n.id===noteId);
+      if (!current || current.title!==snapshot.title || current.body!==snapshot.body) return;
+      let updated = current;
+      const notifications: XiaohongshuNotification[] = [];
+      const events: Parameters<typeof recordXiaohongshuReplyEvent>[0][] = [];
+      const memoryBatchId = noteId+"_"+Date.now();
+      if (extra) {
+        updated = applyNpcMoreComments(current,extra);
+        for (const c of updated.comments.slice(current.comments.length)) {
+          if (current.comments.some(old=>old.id===c.replyToCommentId && old.authorType==="user"))
+            notifications.push(makeXiaohongshuNotification({type:"comment",noteId,actorName:c.authorName,text:c.text,unread:true}));
+        }
+      }
+      for (const {character,comment,parent,name,text,liked,saved} of decisions) {
+        const target = updated.comments.find(c=>c.id===comment.id);
+        if (!target?.pendingReply || target.authorType!=="user" || target.text!==comment.text ||
+            target.replyToCommentId!==comment.replyToCommentId ||
+            (parent && !updated.comments.some(c=>c.id===parent.id && c.text===parent.text))) continue;
+        if (character ? !target.pendingCharacterIds?.includes(character.id) : !target.npcReplyPending) continue;
+        if (character && (text || liked || saved)) {
+          const applied = target.mentionCharacterId===character.id
+            ? applyCharacterMentionReply(updated,character,{comment:text},target.id)
+            : applyCharacterCommentReply(updated,character,{comment:text,liked,saved,followedAuthor:false},target.id);
+          updated = applied.note;
+          notifications.push(...applied.notifications);
+          if (text) events.push({characterId:character.id,characterName:character.name,note:current,
+            comment:applied.mainComment,targetComment:target,memoryBatchId});
+        } else if (!character && text) {
+          const reply = makeXiaohongshuComment({noteId,authorType:"npc",authorId:parent?.authorType==="npc"?parent.authorId:"",
+            authorName:name,text,replyTo:target.authorName,replyToCommentId:target.id,unread:true});
+          updated = {...updated,comments:[...updated.comments,reply],commentCount:updated.commentCount+1,updatedAt:reply.createdAt};
+          notifications.push(makeXiaohongshuNotification({type:"comment",noteId,actorName:name,text,unread:true}));
+        }
+        const rest = (target.pendingCharacterIds??[]).filter(id=>id!==character?.id);
+        const npc = !!character && target.npcReplyPending===true;
+        updated = {...updated,comments:updated.comments.map(c=>c.id===target.id ?
+          {...c,pendingCharacterIds:rest,npcReplyPending:npc,pendingReply:npc||rest.length>0} : c)};
+      }
+      setState(saveXiaohongshuState({...latest,notes:latest.notes.map(n=>n.id===noteId?updated:n),notifications:[...notifications,...latest.notifications]}));
+      events.forEach(e=>recordXiaohongshuReplyEvent(e));
+    } finally { processingNotes.current.delete(noteId); }
   }
 
   async function handleLoadMoreComments(note:XiaohongshuNote){

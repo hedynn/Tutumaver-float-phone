@@ -6,7 +6,7 @@ import {TextImage} from '@/components/media/text-image';
 
 import { useAppBack } from "@/lib/back-navigation";
 import { AppNotificationSetting } from "@/components/social/app-notifications";
-import {syncBilingualEdit,isForeignOriginal,translatePublication} from "@/lib/bilingual-edit";
+import {syncBilingualEdit,isForeignOriginal} from "@/lib/bilingual-edit";
 import {getWvsBackground,setWvsBackground,getWvsBackgroundStartedAt} from "@/lib/weverse-background";
 import {calendarForWeverseProjection} from "@/lib/weverse-schedule-sync";
 import { hasPhotoMatchDescription } from "@/lib/photo-library-usage";
@@ -101,6 +101,7 @@ import {
   generateWeverseCommunities,
   generateWeverseArtistReply,
   generateWeverseFanBatch,
+  translateCommunityPost,
   generateWeverseOfficialPost,
   generateWeverseOfficialNotice,
   generateWeverseLiveOpening,
@@ -1893,8 +1894,11 @@ ${error instanceof Error ? error.message : "请重试"}`);
       }
       setComposerOpen(false); setEditingPostId(null); setDraftText(""); setDraftImageUrl(""); setDraftPhotoLibraryId(null); onNotice?.("贴文已更新"); return;
     }
+    const result = body && publishLanguage.trim()
+      ? await translateCommunityPost(community,body,publishLanguage.trim(),composerAuthorType) : null;
+    const now = Date.now();
     const post: WeversePost = {
-      originalBody: body && publishLanguage.trim() ? await translatePublication(body, publishLanguage, "weverse") : draftOriginalText.trim() || undefined,
+      originalBody: result?.original || draftOriginalText.trim() || undefined,
       id: createWeverseId("wvs_post"),
       communityId: community.id,
       postType:composerAuthorType === "artist" && voicePost ? "voice" : "text",
@@ -1905,10 +1909,14 @@ ${error instanceof Error ? error.message : "请重试"}`);
       imageUrl: draftImageUrl || undefined,
       photoLibraryId: draftPhotoLibraryId || undefined,
       photoSource: draftImageUrl ? (draftPhotoLibraryId ? "album" : "manual") : undefined,
-      createdAt: Date.now(),
+      createdAt: now,
       ...createWeverseEngagement(community, composerAuthorType, { hasImage: Boolean(draftImageUrl) }),
-      comments: [],
+      comments: result?.comments.map((c,i)=>({
+        id:createWeverseId("wvs_fan_comment"), authorType:"fan", authorId:createWeverseId("fan"),
+        authorName:c.name, body:c.translated, originalBody:c.original, createdAt:now+i,
+      })) ?? [],
     };
+    post.commentCount = Math.max(post.commentCount,post.comments.length);
     setState(addWeversePost(post));
     setPublishLanguage("");
     setComposerOpen(false); setDraftText(""); setDraftImageUrl(""); setDraftPhotoLibraryId(null);

@@ -1,3 +1,4 @@
+import { translateSocialPost } from "./social-publication";
 import {contentQuantity,quantityPrompt} from "./content-quantity";
 import { loadTheqooPrompt } from "./theqoo-prompt-settings";
 import { forumMaterialCandidates, forumMaterialText } from "./theqoo-materials";
@@ -378,3 +379,20 @@ function parseTheqooFollowups(threads: unknown[], pending: TheqooPost[], limit: 
 }
 
 
+
+export async function translateForumPost(draft: {title:string;body:string;category:string}, language:TheqooForumLanguage, state:TheqooSourceSettings & {worldBookIds:string[]}) {
+  if (draft.title.length > 4000 || draft.body.length > 4000) throw Error("翻译输入过长");
+  const target = language === "ja" ? "日语" : "韩语";
+  const focus = draft.title+" "+draft.body;
+  const result = await translateSocialPost({
+    app:"theqoo", fields:[draft.title,draft.body].map(text=>({text,target})), range:contentQuantity("forumInitial"),
+    fallback:loadApiConfigs().find(c=>c.apiKey?.trim()),
+    audience:theqooLanguagePrompt("只生成匿名网友评论，禁止楼主自答。评论原文使用韩语。"+loadTheqooPrompt(),language),
+    context:{ category:draft.category, background:selectedWorldBookText(state.worldBookIds,focus),
+      schedule:scheduleContext(state), world:worldlineContextForApp("theqoo",{publicEvents:true,focusText:focus}) },
+  });
+  const now=Date.now();
+  return { title:result.items[0], body:result.items[1], comments:result.comments.map(({original,translated},i)=>({
+    id:'tq_initial_'+now+'_'+i, original, translated, createdAt:now+i, authoredByOP:false,
+  })) };
+}

@@ -58,7 +58,7 @@ import { appendPhotoRecords, createPhotoId, loadPhotoLibrary } from "@/lib/photo
 import { generateImageFromConfiguredApi, type ImageGenerationResult } from "@/lib/image-generation-service";
 import { recordPreparedPhotoUse, resolveMediaForUse } from "@/lib/media-resolver";
 import { generateTwitterText, type TwitterGeneratedLine, type TwitterCommentDraft } from "@/lib/twitter-engine";
-import { generateTwitterComments, generateTwitterCommunityText, generateTwitterDelayedReply, generateTwitterStrangerDms, generateTwitterStrangerReply, generateTwitterTrends, generateTwitterWorldBatch, translateTwitterLegacy, type TwitterWorldComment } from "@/lib/twitter-world-engine";
+import { translatePublicTweet, generateTwitterComments, generateTwitterCommunityText, generateTwitterDelayedReplies, generateTwitterStrangerDms, generateTwitterStrangerReply, generateTwitterTrends, generateTwitterWorldBatch, translateTwitterLegacy, type TwitterWorldComment } from "@/lib/twitter-world-engine";
 import { TwitterManagement } from "./twitter-management";
 import { refreshCommentTimes, refreshPostTimes } from "@/lib/social-post-time";
 import {
@@ -314,23 +314,33 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
   };
   const processPendingReplies = async () => {
     const snapshot = stateRef.current;
-    const pending = snapshot.pendingReplies.find(item => snapshot.posts.some(p => p.id === item.commentId));
-    if (!pending) return;
-    const comment = snapshot.posts.find(p => p.id === pending.commentId);
-    const target = snapshot.posts.find(p => p.id === pending.targetPostId);
-    if (!comment || !target) { commit(current => ({ ...current, pendingReplies: current.pendingReplies.filter(row => row.id !== pending.id) })); return; }
+    if (!snapshot.pendingReplies.length) return;
     try {
-      const response = await generateTwitterDelayedReply(snapshot, target, comment, display(target.authorId).name);
+      const decisions = await generateTwitterDelayedReplies(snapshot,id=>display(id).name);
       commit(current => {
-        if (!current.pendingReplies.some(row => row.id === pending.id) || !current.posts.some(p => p.id === comment.id)) return current;
-        const next = { ...current, pendingReplies: current.pendingReplies.filter(row => row.id !== pending.id) };
-        if (!response) return next;
-        const authorId = target.authorId.startsWith("user") ? `npc:${createTwitterId()}` : target.authorId;
-        const accounts = authorId.startsWith("npc:") && !next.accounts[authorId] ? { ...next.accounts, [authorId]: { name: "路人", handle: "visitor", bio: "", visibility: "public" as const, avatarUrl: STRANGER_AVATAR } } : next.accounts;
-        const reply: TwitterPost = { id: createTwitterId(),memoryBatchId:comment.memoryBatchId||comment.id, authorId, replyToId: comment.id, original: response.original, translated: response.translated, createdAt: Date.now() };
-        return { ...next, accounts, posts: [...next.posts, reply], notices: [{ id: createTwitterId(), kind: "reply", actorId: authorId, postId: comment.id, text: reply.original, createdAt: reply.createdAt }, ...next.notices] };
+        const posts = new Map(current.posts.map(p=>[p.id,p]));
+        const pending = new Set(current.pendingReplies.map(t=>t.id));
+        const consumed = new Set<string>();
+        const accounts = {...current.accounts};
+        const replies: TwitterPost[] = [];
+        const notices = [...current.notices];
+        for (const {task,comment,target,original,translated} of decisions) {
+          if (!pending.has(task.id) || consumed.has(task.id) || posts.get(comment.id)?.original !== comment.original ||
+              posts.get(target.id)?.original !== target.original || posts.get(comment.id)?.replyToId !== target.id) continue;
+          consumed.add(task.id);
+          if (!original) continue;
+          const actorId = target.authorId.startsWith("user") ? "npc:"+createTwitterId() : target.authorId;
+          if (actorId.startsWith("npc:") && !accounts[actorId]) {
+            accounts[actorId] = {name:"路人",handle:"visitor",bio:"",visibility:"public",avatarUrl:STRANGER_AVATAR};
+          }
+          const createdAt = Date.now();
+          replies.push({id:createTwitterId(),memoryBatchId:comment.memoryBatchId||comment.id,authorId:actorId,replyToId:comment.id,original,translated,createdAt});
+          notices.unshift({id:createTwitterId(),kind:"reply",actorId,postId:comment.id,text:original,createdAt});
+        }
+        return {...current,accounts,posts:[...current.posts,...replies],notices,
+          pendingReplies:current.pendingReplies.filter(t=>!consumed.has(t.id)&&posts.has(t.commentId)&&posts.has(t.targetPostId))};
       });
-    } catch { commit(current => ({ ...current, pendingReplies: current.pendingReplies.map(row => row.id === pending.id ? { ...row, attempts: row.attempts + 1 } : row) })); }
+    } catch { onNotice?.("评论合并回复失败，已保留待回复评论"); }
   };
   const addComments = (current: TwitterState, parentId: string, entries: TwitterWorldComment[], createdAt: number,memoryBatchId=createTwitterId()): TwitterState => {
     const accounts = { ...current.accounts };
@@ -539,14 +549,31 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     const authorId = activeAccount === "user" || stateRef.current.accounts[activeAccount] ? activeAccount : "user";
     const target = composeTarget;
     const kind = composeKind;
-    let original = text;
+    const snapshot = stateRef.current;
+    const post: TwitterPost = { id,memoryBatchId:id, authorId, original:text, media:composeMedia || undefined, imageRef: imageRefs[0] || imageRef || undefined, imageRefs: imageRefs.length ? imageRefs : undefined, imageDescription: textImageDescription || undefined, communityId: composeCommunityId || undefined, replyToId: kind === "reply" ? target || undefined : undefined, quotePostId: kind === "quote" ? target || undefined : undefined, replyPermission, location: locationDraft.trim() || undefined, poll: pollEnabled && pollOptions.filter(Boolean).length >= 2 ? { options: pollOptions.filter(Boolean), votes: pollOptions.filter(Boolean).map(() => 0) } : undefined, createdAt: Date.now(), engagement: kind === "reply" ? undefined : engagementFor(id, (authorId === "user" ? snapshot.profile : snapshot.accounts[authorId])?.followers), commentsGenerated: false };
+    const allowComments = (state:TwitterState) => replyPermission === "everyone" &&
+      (authorId === "user" ? state.profile : state.accounts[authorId])?.visibility !== "protected";
+    let initial: TwitterWorldComment[] = [];
     if (text && publishLanguage.trim() && kind !== "reply") {
       setTranslationBusy(true);
-      try { original = await translatePublication(text, publishLanguage, "twitter"); }
-      catch(error) { onNotice?.(error instanceof Error ? error.message : "翻译失败"); return; }
+      try {
+        if (allowComments(snapshot)) {
+          const result = await translatePublicTweet(snapshot, post, publishLanguage.trim());
+          post.original = result.items[0].original;
+          initial = result.comments;
+          if (!initial.length) onNotice?.("译文已生成，首批评论为空，可手动刷新");
+        } else post.original = await translatePublication(text, publishLanguage, "twitter");
+        if (post.original !== text) post.translated = text;
+      } catch(error) { onNotice?.(error instanceof Error ? error.message : "翻译失败"); return; }
       finally { setTranslationBusy(false); }
     }
-    commit(current => ({ ...current, posts: [...current.posts, { id,memoryBatchId:id, authorId, original, translated: original !== text ? text : undefined, media:composeMedia || undefined, imageRef: imageRefs[0] || imageRef || undefined, imageRefs: imageRefs.length ? imageRefs : undefined, imageDescription: textImageDescription || undefined, communityId: composeCommunityId || undefined, replyToId: kind === "reply" ? target || undefined : undefined, quotePostId: kind === "quote" ? target || undefined : undefined, replyPermission, location: locationDraft.trim() || undefined, poll: pollEnabled && pollOptions.filter(Boolean).length >= 2 ? { options: pollOptions.filter(Boolean), votes: pollOptions.filter(Boolean).map(() => 0) } : undefined, createdAt: Date.now(), engagement: kind === "reply" ? undefined : engagementFor(id, (authorId === "user" ? current.profile : current.accounts[authorId])?.followers), commentsGenerated: false }], pendingReplies: kind === "reply" && target ? [...current.pendingReplies, { id: createTwitterId(), commentId: id, targetPostId: target, createdAt: Date.now(), attempts: 0 }] : current.pendingReplies }));
+    post.createdAt = Date.now();
+    commit(current => {
+      const next = { ...current, posts:[...current.posts,post], pendingReplies: kind === "reply" && target
+        ? [...current.pendingReplies, { id: createTwitterId(), commentId:id, targetPostId:target, createdAt:post.createdAt, attempts:0 }]
+        : current.pendingReplies };
+      return initial.length && allowComments(current) ? addComments(next,id,initial,post.createdAt,id) : next;
+    });
     if(composeMedia)markMediaSent(id);setComposeMedia(null);
     setDraft(""); setImageRef(""); setImageRefs([]); setTextImageDescription(""); setPollEnabled(false); setPollOptions(["", ""]); setLocationDraft(""); setCompose(false); setComposeTarget(null); setComposeCommunityId(null);
     if (kind !== "reply") { setTab("home"); setFeedMode("forYou"); }

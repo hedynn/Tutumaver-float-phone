@@ -1,3 +1,4 @@
+import { translateSocialPost } from "./social-publication";
 import {contentQuantity,quantityPrompt} from "./content-quantity";
 import { liveInteractionHints } from "./live-interaction-hints";
 import {contentPrompt} from './content-prompt-settings';
@@ -994,3 +995,15 @@ export async function generateWeverseLiveContinuation(
   return { segments, comments, artistComments, viewerJoins, viewerLeaves, participantJoins, participantLeaves, shouldEnd, endingReason };
 }
 
+
+export async function translateCommunityPost(community: WeverseCommunity, body: string, target: string, authorType: WeversePost["authorType"]) {
+  const { posts, settings } = loadWeverseState();
+  const range = contentQuantity(settings.fanActivity === "quiet" ? "wQuietComments" : settings.fanActivity === "lively" ? "wLivelyComments" : "wNormalComments");
+  const result = await translateSocialPost({
+    app:"weverse", fields:[{text:body,target}], range,
+    audience:["只扮演普通粉丝，不冒充艺人。", contentPrompt("weverse.comments"), ...fanLanguageRules(settings.fanLanguagePreset)].join("\n"),
+    context:{ community:community.name, authorType, members:community.memberCharacterIds.map(id=>liveMemberName(community,id)),
+      recent:recentCommunityContext(posts,community).slice(0,2400), time:communityTimeContext(community) },
+  });
+  return { original:result.items[0].original, comments:result.comments };
+}

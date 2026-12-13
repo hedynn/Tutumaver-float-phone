@@ -22,7 +22,7 @@ import { pushChatMessage } from "@/lib/chat-storage";
 import { generateImageFromConfiguredApi } from "@/lib/image-generation-service";
 import { isMediaStoreRef, loadMediaObjectUrl } from "@/lib/media-cache-storage";
 import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
-import { dedupeTheqooPosts, generateTheqooMoreComments, generateTheqooPosts } from "@/lib/theqoo-engine";
+import { translateForumPost, dedupeTheqooPosts, generateTheqooMoreComments, generateTheqooPosts } from "@/lib/theqoo-engine";
 import { translateTheqooTexts } from "@/lib/theqoo-translation";
 import { loadTheqooState, saveTheqooState, theqooPostLanguage, type TheqooImage, type TheqooPost, type TheqooState, type TheqooTranslationMode, type TheqooForumLanguage } from "@/lib/theqoo-storage";
 import styles from "./theqoo-app.module.css";
@@ -255,12 +255,15 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
     if (publishing) return;
     setPublishing(true);
     try {
+      let initial: TheqooPost["comments"] = [];
       let patch: Pick<TheqooPost, "category" | "titleOriginal" | "titleTranslated" | "bodyOriginal" | "bodyTranslated">;
       if(selected){
         const pair=await syncBilingualEdit({appId:'theqoo',beforeOriginal:[selected.titleOriginal,selected.bodyOriginal],beforeChinese:[selected.titleTranslated,selected.bodyTranslated],original:postTranslation==='none'?[draft.title,draft.body]:[originalDraft.title,originalDraft.body],chinese:[draft.title,draft.body],bilingual:postTranslation!=='none'});
         patch={category:draft.category,titleOriginal:pair.original[0],bodyOriginal:pair.original[1],titleTranslated:pair.chinese[0],bodyTranslated:pair.chinese[1]};
       }else if (postTranslation !== "none") {
-        const result = await translateTheqooTexts({ title: draft.title, body: draft.body }, postTranslation);
+        const result = await translateForumPost(draft, postTranslation, state);
+        initial = result.comments;
+        if (!initial.length) onNotice?.("译文已生成，首批评论为空，可手动刷新");
         patch = {
           category: draft.category,
           titleOriginal: result.title.original,
@@ -288,7 +291,7 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
           ...patch, forumLanguage: postTranslation === "none" ? "zh" : postTranslation,
           views: 0,
           createdAt: Date.now(),
-          comments: [],
+          comments: initial,
           favorite: false,
           authoredByUser: true,
           images: [],
