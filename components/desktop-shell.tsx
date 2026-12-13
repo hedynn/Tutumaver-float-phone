@@ -185,7 +185,7 @@ import { installChatSoundListener, playChatSoundOnce, setMiniChatSoundSessionId,
 import { setMascotContext } from "@/lib/mascot-context";
 import { DESKTOP_WIDGETS_CHANGED_EVENT } from "@/lib/mascot-events";
 import { BrowserApp } from "@/components/browser/browser-app";
-import {captureRecentPreview,DesktopRecents,DesktopHomeBar,type RecentApp,type RecentPreview} from "./desktop-recents";
+import {captureRecentPreview,DesktopRecents,DesktopHomeBar,type RecentApp} from "./desktop-recents";
 import { sendBrowserNotification } from "@/lib/browser-notification";
 import type { ChatSharePayload } from "@/lib/chat-share";
 import { completePendingMcpOAuthCallback } from "@/lib/tool-executor";
@@ -1148,13 +1148,10 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   const [recentApps,setRecentApps]=useState<RecentApp[]>([]);
   const [showRecents,setShowRecents]=useState(false);
   const currentRecentApp=useRef<DesktopIconId|null>(null);
-  const recentDesktopPreview=useRef<RecentPreview|undefined>(undefined);
   const setActiveApp=useCallback((value:DesktopIconId|null|((previous:DesktopIconId|null)=>DesktopIconId|null))=>{
     const previous=currentRecentApp.current;
     const next=typeof value==="function"?value(previous):value;
     if(previous===next)return;
-    if(!previous&&next&&shellRef.current?.dataset.recentsEnabled==="true")
-      recentDesktopPreview.current=captureRecentPreview(shellRef.current,true);
     if(previous&&!isFolderIconId(previous)&&shellRef.current?.dataset.recentsEnabled==="true"&&!shellRef.current.querySelector(".desktop-recents")){
       const root=shellRef.current;
       const preview=root?captureRecentPreview(root):undefined;
@@ -1165,6 +1162,13 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     setShowRecents(false);
     setActiveAppState(next);
   },[]);
+  const removeRecentApp = useCallback((id: string) => {
+    setRecentApps(items => items.filter(item => item.id !== id));
+    if (currentRecentApp.current === id) {
+      currentRecentApp.current = null;
+      setActiveAppState(null);
+    }
+  }, []);
   const openRecents=useCallback(()=>{
     const root=shellRef.current;
     if(!root||root.dataset.recentsEnabled!=="true")return;
@@ -1172,7 +1176,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     if(current&&!isFolderIconId(current)){
       const saved:RecentApp={id:current,preview:captureRecentPreview(root)};
       setRecentApps(items=>[saved,...items.filter(item=>item.id!==current)].slice(0,5));
-    }else recentDesktopPreview.current=captureRecentPreview(root,true);
+    }
     setShowRecents(true);
   },[]);
   useAppBack(()=>setShowRecents(false),()=>showRecents,100);
@@ -1874,14 +1878,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   const phoneThemeStyle = useMemo<CSSProperties>(() => {
     return {} as CSSProperties;
   }, []);
-  useEffect(()=>{
-    if(activeApp||showRecents||!desktopReady||draftTheme.showDesktopRecents!==true)return;
-    const frame=requestAnimationFrame(()=>{
-      const root=shellRef.current;
-      if(root&&!currentRecentApp.current)recentDesktopPreview.current=captureRecentPreview(root,true);
-    });
-    return()=>cancelAnimationFrame(frame);
-  },[activeApp,showRecents,desktopReady,draftTheme,themeAssets,layout,dock,currentPageIndex]);
   const wallpaperStyle = useMemo<CSSProperties>(() => {
     if (!wallpaperDataUrl) {
       return { backgroundColor: "#ffffff" };
@@ -4113,7 +4109,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     // 监听 workspace 内 DOM 变化（如：进入聊天室、切换子页面）
     // 修复：仅当进入 App 时才监听，防止桌面组件（如时钟秒针更新）疯狂触发画布亮度计算导致严重发烫
     let observer: MutationObserver | null = null;
-    if (activeApp !== null) {
+    if (activeApp !== null && !showRecents) {
       const workspace = shell.querySelector(".phone-workspace");
       if (workspace) {
         observer = new MutationObserver(detect);
@@ -4127,6 +4123,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     };
   }, [
     activeApp,
+    showRecents,
     renderTheme.wallpaperBlur,
     renderTheme.wallpaperOpacity,
     renderTheme.wallpaperScale,
@@ -4571,6 +4568,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
               className={activeApp ? "phone-shell app-open-shell" : "phone-shell"}
               data-ui="phone-screen"
               data-active-app={activeApp || ""}
+              data-recents-open={showRecents&&draftTheme.showDesktopRecents===true?true:undefined}
               data-recents-enabled={draftTheme.showDesktopRecents===true?"true":"false"}
               data-app={activeApp || ""}
               data-shadows={Number(renderTheme.cssOverrides["--desktop-global-shadow"] ?? (renderTheme.enableGlobalShadows ? "0.5" : "0")) > 0 ? "on" : "off"}
@@ -5341,8 +5339,8 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                   })}
                 </footer>
               ) : null}
-              {draftTheme.showDesktopRecents===true&&!editMode&&<DesktopHomeBar lift={draftTheme.desktopHomeBarLift??0} onHome={()=>{setShowRecents(false);setActiveApp(null);}} onRecents={openRecents}/>}
-              {showRecents&&draftTheme.showDesktopRecents===true&&<DesktopRecents openingAppId={activeApp??undefined} background={recentDesktopPreview.current} backgroundStyle={wallpaperStyle} apps={recentApps.filter(item=>!!getDesktopIconMeta(item.id as DesktopIconId))} label={id=>getDesktopIconMeta(id as DesktopIconId)?.label||id} renderIcon={id=>{const iconId=id as DesktopIconId;const icon=getDesktopIconMeta(iconId);if(!icon)return null;const skin=activeIconSkins[iconId];const url=(skin?themeAssets[skin]:null)||(icon.customApp&&customAppIconStyles[icon.customApp.id]!=="global"?icon.customApp.iconDataUrl:null);return <span className="recent-icon icon-glyph-box" style={{"--icon-tone":icon.tone} as CSSProperties}>{url?<span className="icon-skin-layer" style={{backgroundImage:`url("${url}")`}}/>:icon.customApp?<CustomAppGlyph seed={icon.label} className="icon-glyph"/>:<IconGlyph id={iconId as IconId} className="icon-glyph"/>}</span>;}} onClose={()=>setShowRecents(false)} onClear={()=>{setRecentApps([]);setShowRecents(false);}} onRemove={id=>setRecentApps(items=>items.filter(item=>item.id!==id))} onOpen={item=>{setShowRecents(false);const id=item.id as DesktopIconId;if(customAppIdFromIconId(id))openApp(id);else setActiveApp(id);}}/>}
+              {draftTheme.showDesktopRecents===true&&!editMode&&<DesktopHomeBar width={draftTheme.desktopHomeBarWidth} lift={draftTheme.desktopHomeBarLift??0} onHome={()=>{setShowRecents(false);setActiveApp(null);}} onRecents={openRecents}/>}
+              {showRecents&&draftTheme.showDesktopRecents===true&&<DesktopRecents backgroundStyle={wallpaperStyle} apps={recentApps.filter(item=>!!getDesktopIconMeta(item.id as DesktopIconId))} label={id=>getDesktopIconMeta(id as DesktopIconId)?.label||id} renderIcon={id=>{const iconId=id as DesktopIconId;const icon=getDesktopIconMeta(iconId);if(!icon)return null;const skin=activeIconSkins[iconId];const url=(skin?themeAssets[skin]:null)||(icon.customApp&&customAppIconStyles[icon.customApp.id]!=="global"?icon.customApp.iconDataUrl:null);return <span className="recent-icon icon-glyph-box" style={{"--icon-tone":icon.tone} as CSSProperties}>{url?<span className="icon-skin-layer" style={{backgroundImage:`url("${url}")`}}/>:icon.customApp?<CustomAppGlyph seed={icon.label} className="icon-glyph"/>:<IconGlyph id={iconId as IconId} className="icon-glyph"/>}</span>;}} onClose={()=>setShowRecents(false)} onRemove={removeRecentApp} onOpen={item=>{setShowRecents(false);const id=item.id as DesktopIconId;if(customAppIdFromIconId(id))openApp(id);else setActiveApp(id);}}/>}
               <DebugPromptPanel />
               <QuickActionFloat />
               <ErrorDiagnosticsFloat />

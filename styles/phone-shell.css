@@ -1835,55 +1835,88 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .desktop-icon-size-control input { width:100%; max-width:112px; min-width:40px; }
 .desktop-icon-size-control .menu-desc { min-width:38px; text-align:right; white-space:nowrap; }
 
-/* LAB recent apps: use the existing desktop glass palette and preserve Dock geometry. */
-.desktop-recents-entry{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:22px;padding:0 10px;border:1px solid rgba(255,255,255,.19);border-radius:999px;background:var(--c-home-glass);color:var(--c-home-text,#fff);font:inherit;font-size:calc(11px * var(--app-text-scale,1));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 #ffffff20;text-shadow:0 1px 3px #0004;touch-action:manipulation;}
-.desktop-recents{position:absolute;inset:0;z-index:450;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:transparent;overflow:hidden;}
-@keyframes recent-appear{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
-.recent-strip{display:flex;width:100%;box-sizing:border-box;gap:16px;overflow-x:auto;overflow-y:hidden;padding:18px 18%;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:center;touch-action:pan-x;}
-.recent-strip::-webkit-scrollbar{display:none}
-.recent-card{flex:0 0 100%;min-width:0;scroll-snap-align:center;display:flex;flex-direction:column;gap:8px;transition:transform .2s,opacity .2s;}
-.recent-title{display:flex;gap:8px;align-items:center;color:#fff;font-size:calc(13px * var(--app-text-scale,1));text-shadow:0 1px 4px #0008;}
-.recent-title .recent-icon{width:26px!important;height:26px!important;min-width:26px!important;border-radius:8px!important;margin:0!important;}
-.recent-shot{position:relative;display:block;overflow:hidden;width:100%;height:min(52dvh,430px);border-radius:22px;border:1px solid #ffffff30;background:var(--c-bg,#eee);padding:0;box-shadow:none;text-align:left;touch-action:pan-x;}
-.recent-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
-.recent-placeholder,.recent-empty{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;height:100%;color:var(--c-text,#555);font-size:calc(13px * var(--app-text-scale,1));}
-.recent-empty{width:100%;min-height:180px;color:#fff;text-shadow:0 1px 4px #0006;}
-.recent-clear{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:var(--c-home-glass);border:1px solid #ffffff45;color:#fff;box-shadow:inset 0 1px 1px #fff3,0 3px 12px #0002;touch-action:manipulation;}
+/* Keep the thumbnail radius proportional to its width. */
+.recent-shot.phone-screen-thumbnail {
+  aspect-ratio: var(--phone-preview-ratio, 393 / 852);
+  border-radius: 13.5% / calc(13.5% * (var(--phone-preview-ratio, 393 / 852)));
+  overflow: hidden;
+}
 
-/* Optional recents entry overlays the space above page dots; no grid or Dock reflow. */
+/* LAB recent apps: use the existing desktop glass palette and preserve Dock geometry. */
+/* The opaque switcher covers these layers. Keep the live app mounted without painting it. */
+.phone-shell[data-recents-open] > :is(.phone-workspace,.phone-wallpaper,.dock){visibility:hidden;content-visibility:hidden;}
+.desktop-recents{position:absolute;inset:0;z-index:452;background:#e4e7eb;overflow:hidden;container-type:size;isolation:isolate;}
+.recent-strip {
+  --recent-card-width: min(70cqw, calc(min(69cqh, 600px) * (var(--phone-preview-ratio, 393 / 852))));
+  --recent-snap-step: 64cqw;
+  position: absolute;
+  inset: 0 0 52px;
+  z-index: 2;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.recent-strip::-webkit-scrollbar { display: none; }
+.recent-track {
+  position: relative;
+  width: calc(100% + var(--recent-spaces) * var(--recent-snap-step));
+  height: 100%;
+}
+.recent-snap-point {
+  position: absolute;
+  left: calc(var(--recent-index) * var(--recent-snap-step));
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  scroll-snap-align: start;
+}
+.recent-stage {
+  position: sticky;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 100cqw;
+  height: 100%;
+  overflow: clip;
+}
+.recent-slot {
+  position: absolute;
+  left: 50%;
+  width: var(--recent-card-width);
+  will-change: transform;
+}
+.recent-slot[data-releasing] > .recent-card { transition: transform .23s cubic-bezier(.2,.72,.25,1); }
+.recent-slot[data-lifting] { z-index: 12 !important; }
+.recent-slot:not([data-front]):not([data-front] ~ .recent-slot) .recent-title > span:last-child{visibility:hidden;}
+.recent-card{display:flex;flex-direction:column;gap:9px;}
+.recent-title{display:flex;gap:8px;align-items:center;margin-inline:8px;color:#fff;font-size:calc(14px * var(--app-text-scale,1));font-weight:600;text-shadow:0 1px 4px #0008;}
+.recent-title .recent-icon{width:26px!important;height:26px!important;min-width:26px!important;border-radius:8px!important;margin:0!important;}
+.recent-shot{position:relative;display:block;width:100%;border:0;background:#fff;padding:0;box-shadow:0 8px 25px #0003;isolation:isolate;text-align:left;}
+.recent-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;contain:paint;}
+.recent-placeholder{display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;height:100%;color:var(--c-text,#555);font-size:calc(13px * var(--app-text-scale,1));}
+
 .page-controls{position:relative;}
-.page-controls>.desktop-recents-entry{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);z-index:2;white-space:nowrap;}
 
 /* Local Home control, distinct from the real operating system navigation. */
-.desktop-home-bar{position:absolute;left:50%;transform:translateX(-50%);z-index:451;width:126px;height:18px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--c-text,#555);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
-.desktop-home-bar>span{width:92px;height:4px;background:currentColor;border-radius:99px;opacity:.28;transition:opacity .12s;}
+.desktop-home-bar{position:absolute;left:50%;transform:translateX(-50%);z-index:451;height:18px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--c-text,#555);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+.desktop-home-bar>span{height:4px;background:currentColor;border-radius:99px;opacity:.28;transition:opacity .12s;}
 .desktop-home-bar[data-pressed=true]>span{opacity:.85;}
 .phone-shell[data-recents-enabled=true] .desktop-home-bar:focus-visible{outline:1px solid currentColor;}
-.desktop-recents{z-index:452;padding-bottom:60px;}
-.recent-shot{border:0;}
-.recent-clear{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);}
-.recent-drag-ghost{position:absolute;z-index:3;pointer-events:none;will-change:transform;}
+/* The backdrop is opaque before the wallpaper is painted, including at screen edges. */
+.recent-desktop-backdrop{position:absolute;inset:0;pointer-events:none;background:#e4e7eb;overflow:hidden;contain:paint;}
+.recent-desktop-wallpaper{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(20px);}
+.desktop-recents::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0002,#0005);pointer-events:none;}
+@media(prefers-reduced-motion:reduce){.recent-slot[data-releasing] > .recent-card{transition:none;}}
 
-/* Recents covers the current app; only the inert desktop copy is blurred. */
-.recent-desktop-backdrop{position:absolute;inset:0;pointer-events:none;filter:blur(20px);transform:scale(1.08);overflow:hidden;animation:recent-background-enter .26s ease-out;}
-.recent-desktop-wallpaper{position:absolute;inset:0;background-size:cover;background-position:center;}
-.desktop-recents::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0002,#0005);pointer-events:none;animation:recent-background-enter .26s ease-out;}
-.desktop-recents>.recent-strip,.desktop-recents>.recent-clear{position:relative;z-index:2;}
-.desktop-recents>.recent-clear{position:absolute;}
-.desktop-recents .recent-card{animation:recent-card-enter .26s ease-out;}
-@keyframes recent-card-enter{from{opacity:0}to{opacity:1}}
-@keyframes recent-background-enter{from{opacity:0}to{opacity:1}}
-.recent-transitioning .recent-strip,.recent-transitioning .recent-clear{pointer-events:none;}
-.recent-transition-ghost{will-change:transform;contain:layout paint;}
-@media(prefers-reduced-motion:reduce){.desktop-recents,.desktop-recents .recent-card,.recent-desktop-backdrop,.desktop-recents::after{animation:none;}}
+.recent-preview [data-recent-frozen]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
 
 /* Pseudo-elements are frozen into explicit spans; do not generate them twice. */
 .recent-preview [data-recent-frozen]::before,.recent-preview [data-recent-frozen]::after{content:none!important;display:none!important;}
-
-/* Keep offscreen cards intact while allowing the renderer to skip their painting. */
-.desktop-recents .recent-shot{content-visibility:auto;contain-intrinsic-size:auto 430px;}
-.desktop-recents .recent-transition-ghost{content-visibility:visible;}
-.recent-desktop-backdrop{contain:strict;will-change:transform;}
 
 /* LAB 012: nested glass keeps highlights but does not blur the same backdrop again. */
 :is(.phone-shell[data-icon-effect="glass"],.theme-glass-preview) .folder-mini,.phone-shell[data-icon-effect="glass"] .folder-app .icon-glyph-box{background:linear-gradient(135deg,#ffffff0a,#ffffff05);box-shadow:inset 0 0 0 var(--widget-glass-edge,1px) #ffffff18;backdrop-filter:none;-webkit-backdrop-filter:none}
