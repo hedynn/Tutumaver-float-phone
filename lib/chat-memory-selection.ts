@@ -44,7 +44,7 @@ export async function draftChatMemory(characterId: string, rows: readonly ChatMe
   const prompt = (loadMemoryConfig().summarizationPrompt || DEFAULT_SUMMARIZATION_PROMPT)
     .replace(/\{\{char\}\}/gi, name).replace(/\{\{earliest\}\}/gi, rows[0].at)
     .replace(/\{\{latest\}\}/gi, rows.at(-1)!.at).replace(/\{\{events\}\}/gi, events);
-  const result = await simpleLLMCall(api, [{role:'user',content:prompt}], {temperature:.3,label:`手动选择提炼·${name}`});
+  const result = await simpleLLMCall(api, [{role:'user',content:prompt}], {appId:"memory",temperature:.3,label:`手动选择提炼·${name}`});
   if (!result.content?.trim() || result.wasTruncated || result.error) throw Error(result.error || '总结为空或被截断，请缩小范围重试');
   const now = new Date().toISOString();
   return {id:`mem_manual_${crypto.randomUUID()}`,characterId,sourceApp:'chat',type:'long_term',content:result.content.trim(),importance:.8,createdAt:now,updatedAt:now,sourceMessageIds:rows.map(r=>r.id),

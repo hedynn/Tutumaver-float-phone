@@ -8520,6 +8520,9 @@
   .followup-menu .schedule-value { width: 2.8em; }
 }
 
+.log-inactive-apps { margin: 6px 4px 0; color: var(--c-text); font-size: calc(11px * var(--app-text-scale,1)); }
+.log-inactive-apps summary { cursor: pointer; padding: 6px 0; }
+.log-inactive-apps p { margin: 0; line-height: 1.8; }
 .log-source-group { --chip-accent: var(--c-icon-active); }
 .log-source-group + .log-source-group { margin-top: 12px; }
 .log-source-heading { display:flex; align-items:center; justify-content:space-between; padding:0 4px; }

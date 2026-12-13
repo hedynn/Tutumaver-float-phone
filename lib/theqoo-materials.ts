@@ -39,7 +39,7 @@ export async function planForumMaterials(api: ApiConfig, books: WorldBookConfig[
       `内容方向：${direction.slice(0,3000)}`,`当前公开素材：${context.slice(0,9000)}`,
       `可查的世界书目录（仅限绑定给论坛的公开资料）：\n${directory || "无"}`,
       '需要细节支持时选择目录中的准确ID，最多8个。只输出JSON：{"topics":["简短选题"],"entryIds":["目录ID"]}。',
-    ].join("\n\n")}],{max_tokens:1200,signal:abort.signal,label:"Theqoo 选题与资料检索"});
+    ].join("\n\n")}],{appId:"theqoo",max_tokens:1200,signal:abort.signal,label:"韩网论坛选题与资料检索"});
     if(result.wasTruncated || !result.content)throw new Error("planner unavailable");
     const raw=result.content;const parsed=JSON.parse(raw.slice(raw.indexOf("{"),raw.lastIndexOf("}")+1));
     const ids=Array.isArray(parsed.entryIds)?parsed.entryIds.filter((id:unknown)=>typeof id==="string" && candidates.some(e=>e.id===id)).slice(0,8):[];

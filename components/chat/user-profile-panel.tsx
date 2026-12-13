@@ -1,5 +1,5 @@
 "use client";
-import {apiLogSource} from "@/lib/api-log-source";
+import {apiLogSource, logAppLabels} from "@/lib/api-log-source";
 import {integerField} from "./number-field";
 import {isAndroidApp,nativeNotificationGranted,refreshNativeNotificationPermission} from "@/lib/android-notifications";
 import {SwipeActionRow, useSwipeActions} from "@/components/ui/swipe-actions";
@@ -1034,7 +1034,13 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
             if (!byGroup.has(src.group)) byGroup.set(src.group, []);
             byGroup.get(src.group)!.push(src);
         }
+        if (!byGroup.has("应用")) byGroup.set("应用", []);
         return [...byGroup];
+    }, [entries]);
+
+    const inactiveApps = useMemo(() => {
+        const active = new Set(entries.filter(({src}) => src.group === "应用").map(({src}) => src.label));
+        return logAppLabels.filter(label => !active.has(label));
     }, [entries]);
 
     const toggleSources = (keys: string[]) => {
@@ -1112,9 +1118,9 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                                             return <section key={group} aria-label={group} className="log-source-group">
                                                 <div className="log-source-heading">
                                                     <h4>{group}</h4>
-                                                    <button type="button" className="ui-bare-btn" onClick={() => toggleSources(sources.map(src => src.key))}>
+                                                    {sources.length > 0 && <button type="button" className="ui-bare-btn" onClick={() => toggleSources(sources.map(src => src.key))}>
                                                         {selected === sources.length ? "取消本组" : "全选本组"}
-                                                    </button>
+                                                    </button>}
                                                 </div>
                                                 <div className="memory-source-chips">
                                                     {sources.map(({key,label}) => (
@@ -1124,6 +1130,12 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                                                             onClick={() => toggleSources([key])}>{label}</button>
                                                     ))}
                                                 </div>
+                                                {group === "应用" && inactiveApps.length > 0 && (
+                                                    <details className="log-inactive-apps">
+                                                        <summary>暂无记录的应用（{inactiveApps.length}）</summary>
+                                                        <p>{inactiveApps.join("、")}</p>
+                                                    </details>
+                                                )}
                                             </section>;
                                         })}
                                     </div>

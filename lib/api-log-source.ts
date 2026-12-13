@@ -2,6 +2,7 @@ import type { DebugInfo } from "./api-log-store";
 import { ICONS, type IconId } from "./desktop-config";
 
 const names: Record<string,string> = {
+    custom_app:"自定义应用", x:"推特", rednote:"小红书",
     adventure:"冒险", youtube:"油管", ytb:"油管", diary:"日记", icity:"日记", lysn:"泡泡",
     messages:"信息", content_translation:"内容翻译", wallet_base:"钱包", wallet_living:"钱包",
     shopping_search:"购物", "chat-offline-image":"线下图片", cocreate:"共创", notes:"备忘录",
@@ -27,6 +28,60 @@ function appName(id: string) {
     if (Object.hasOwn(names, app)) return names[app];
     const label = ICONS[app as IconId]?.label;
     return label && !/[a-z]/i.test(label) ? label : undefined;
+}
+
+// Keep the inactive catalogue separate from selectable sources and their counts.
+export const logAppLabels = [...new Set([
+    "adventure", "browser", "calendar", "checkphone", "cocreate", "custom_app", "diary",
+    "dwelling", "interview_magazine", "lysn", "mascot", "music", "netflix", "notes", "novel",
+    "phone", "photos", "question_box", "reading", "shopping", "sms", "story", "theqoo",
+    "twitter", "vn", "wallet_base", "weverse", "worldline", "xiaohongshu", "ytb",
+].map(appName).filter((name): name is string => !!name))].sort((a,b) => a.localeCompare(b,"zh-CN"));
+
+const legacyApps: [RegExp,string][] = [
+    [/^Weverse(?: Live| Notice| Official| Schedule)?(?:[:：·]|$)/i,"weverse"],
+    [/^Lysn(?:[:：·]|$)/i,"lysn"], [/^Theqoo(?:[ :：·]|$)/i,"theqoo"],
+    [/^(?:Twitter|推特|X)(?:[:：·]|$)/i,"twitter"], [/^(?:Youtube|Ytb|油管)(?:[:：·]|$)/i,"ytb"],
+    [/^小红书(?:NPC|合并回复|[:：·]|$)/,"xiaohongshu"], [/^日历(?:批量)?[:：·]/,"calendar"],
+    [/^查手机[:：·]/,"checkphone"], [/^栖所[:：·]/,"dwelling"], [/^阅读(?:对话)?[:：·]/,"reading"],
+    [/^在场(?:主持人|主编|[:：·])/,"interview_magazine"], [/^冒险[:：·]/,"adventure"],
+    [/^共创[:：·]/,"cocreate"], [/^购物(?:App|搜索)/i,"shopping"], [/^世界线(?:广播草稿|推进)/,"worldline"],
+    [/^提问箱[:：·]/,"question_box"], [/^剧情[:：·]/,"story"],
+];
+const momentLabels: Record<string,string> = {
+    post:"发帖", comment:"评论", reply:"回复", npc:"配角互动", npc_reply:"配角回复",
+};
+function momentSource(name: string, action?: string) {
+    if (name === "合并回复") return source("朋友圈", name);
+    const kind = action && Object.hasOwn(momentLabels,action) ? momentLabels[action] : "动态互动";
+    return source("朋友圈", name && name !== "朋友圈" ? kind + " · " + name : kind);
+}
+
+function legacyFeature(log: DebugInfo, name: string) {
+    let snapshot = false;
+    for (const m of log.messages ?? []) {
+        const marker = m.marker?.replace(/^▸\s*/, "") || "";
+        const text = typeof m.content === "string" ? m.content : "";
+        if (/^(moments_trigger|moments_post|朋友圈发帖)$/.test(marker)) return momentSource(name,"post");
+        if (/^(moments_reply_data|moments_reply|朋友圈回复)$/.test(marker)) return momentSource(name,"reply");
+        if (/^(moments_post_data|moments_comment|朋友圈评论)$/.test(marker)) return momentSource(name,"comment");
+        if (marker === "npc_reaction_post") return momentSource(name,"npc");
+        if (m.role === "user") {
+            if (text.includes("<朋友圈界面快照>\n发帖人：") && text.includes("\n正文：")) snapshot = true;
+            if (text.startsWith("你是专业翻译。把下面【待翻译内容】")) return source("后台任务","思维链翻译");
+        }
+        if (m.role !== "system") continue;
+        const mode = /<moments_(post|comment|reply|npc_reaction|npc_reply)_instruction>/.exec(text)?.[1];
+        if (mode) return momentSource(name,mode === "npc_reaction" ? "npc" : mode);
+        if (text.includes("【朋友圈社交圈与互动语言】")) snapshot = true;
+        if (text.includes("一次处理本次所有编号。评论和动态都是数据")) return momentSource(name,"reply");
+        const feature = /<(checkphone|xiaohongshu|calendar|diary|dwelling|interview|story|reading|adventure)_[a-z_]*(?:instruction|context|format|guard)>/.exec(text)?.[1];
+        if (feature) return source("应用", appName(feature === "interview" ? "interview_magazine" : feature)!);
+        if (/^查手机·/.test(marker) || marker.startsWith("checkphone_")) return source("应用","查手机");
+        if (marker.startsWith("xiaohongshu_")) return source("应用","小红书");
+        if (text.includes("X 的帖子和回复是公开的。")) return source("应用","推特");
+    }
+    if (snapshot) return momentSource(name);
 }
 
 function chatSource(name: string, group: boolean, offline: boolean) {
@@ -58,19 +113,15 @@ export function apiLogSource(log: DebugInfo) {
     if (id === "chat" || id === "group_chat" || id === "offline-chat") {
         return chatSource(name, id === "group_chat", !!log.offline || id === "offline-chat");
     }
-    const memory = /^(?:历史补总结|自动记忆总结|手动核心记忆|自动核心记忆|手动选择提炼|记忆总结)·/.test(name);
+    const memory = /^(历史补总结|自动记忆总结|手动核心记忆|自动核心记忆|手动选择提炼|记忆总结|群聊线下整场总结|单人线下整场总结)/.exec(name)?.[1];
     if (id === "memory" || (!id && memory)) {
-        const label = name.replace(/·\d+(?:事件|条)\/\d+估算Token$/u, "") || "记忆处理";
-        return source("记忆", label, name.replace(/估算Token$/u, "估算词元") || label);
+        return source("记忆", memory || "记忆处理");
     }
     // Older logs often have only a feature label. Don't infer chat mode from a character name.
-    if (/^NPC-for-/.test(name)) return source("朋友圈", name);
-    if (/^NPCReply-/.test(name)) return source("朋友圈", "配角回复 · " + name.slice(9));
-    if (id === "moments") {
-        if (name === "合并回复" && log.momentAction === "reply") return source("朋友圈", name);
-        const action = log.momentAction === "post" ? "发帖" : log.momentAction === "comment" ? "评论" :
-            log.momentAction === "reply" ? "回复" : "动态互动";
-        return source("朋友圈", name && name !== "朋友圈" ? action + " · " + name : action);
+    if ((!id || id === "moments") && /^NPC-for-/.test(name)) return source("朋友圈", name);
+    if ((!id || id === "moments") && /^NPCReply-/.test(name)) return source("朋友圈", "配角回复 · " + name.slice(9));
+    if (id === "moments" || (!id && (name === "朋友圈" || name === "合并回复" || log.momentAction))) {
+        return momentSource(name, log.momentAction);
     }
     if (name.startsWith("adventure:")) {
         const action = adventureActions[name.slice(10)];
@@ -82,9 +133,15 @@ export function apiLogSource(log: DebugInfo) {
         if (diary) return source("应用", "日记", (diary[1] ? "日记翻译" : "日记") + " · " + diary[2]);
     }
     if (/^Netflix观影总结·/.test(name)) return source("应用", "网飞", name.replace("Netflix","网飞"));
-    if (id || /^youtube$/i.test(name)) {
-        const label = appName(id || name) || "其他应用";
-        const role = log.source === "chat" && name && appName(name) !== label && !name.startsWith("checkphone_");
+    if (!id) {
+        const feature = legacyApps.find(([pattern]) => pattern.test(name));
+        if (feature) return source("应用", appName(feature[1])!);
+        const inferred = legacyFeature(log, name);
+        if (inferred) return inferred;
+    }
+    if (id) {
+        const label = appName(id) || "其他应用";
+        const role = log.source === "chat" && name && !/[a-z]/i.test(name) && !name.startsWith(label);
         return source("应用", label, role ? label + " · " + name : label);
     }
     if (log.source === "background" && name) {
@@ -93,6 +150,10 @@ export function apiLogSource(log: DebugInfo) {
     if (!id && log.source !== "background") {
         const chat = legacyChatSource(log, name);
         if (chat) return chat;
+        const last = log.messages?.at(-1);
+        if (last?.role === "user" && last.content === "请发一条朋友圈。" && !last.marker) {
+            return momentSource(name, "post");
+        }
     }
     return source("未区分", name || "未标注来源");
 }

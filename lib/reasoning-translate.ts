@@ -48,7 +48,7 @@ export async function translateReasoningText(
     try {
         const result = await simpleLLMCall(apiConfig, [
             { role: "user", content: buildTranslateUserMessage(trimmed) },
-        ], { temperature: 0.2, signal: options?.signal ?? controller?.signal });
+        ], { label: "思维链翻译", temperature: 0.2, signal: options?.signal ?? controller?.signal });
 
         if (!result.content?.trim()) {
             return { error: result.error || "翻译失败，请重试" };
