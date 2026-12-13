@@ -550,10 +550,13 @@ function isBlacklistEventHistoryMessage(message: ChatMessage): boolean {
 /** 日志分流：工坊（appId === "qa"）经聊天引擎发出的调用（答疑 Agent 原生工具循环）归工坊环，
  *  其余归底层调用日志环。channel 不能硬编码——工坊的 Agent 循环复用 sendLLMToolStreamRequest，
  *  旧逻辑靠 characterName === "工坊" 分流，改成显式字段后必须从 appId 派生，否则工坊记录漏进主环。 */
-function apiLogChannelFor(options?: { appId?: string }): { source: "chat" | "qa"; channel: "chat" | "qa" } {
-    return options?.appId === "qa"
-        ? { source: "qa", channel: "qa" }
-        : { source: "chat", channel: "chat" };
+function apiLogChannelFor(options?: { appId?: string; appTags?: string[] }) {
+    const appId = options?.appId || options?.appTags?.find(tag => tag === "chat" || tag === "group_chat");
+    const channel = appId === "qa" ? "qa" as const : "chat" as const;
+    const momentAction = appId === "moments"
+        ? options?.appTags?.find(tag => ["post", "comment", "reply", "npc", "npc_reply"].includes(tag))
+        : undefined;
+    return { source: channel, channel, appId, momentAction, offline: options?.appTags?.includes("offline") ?? false };
 }
 
 export function appendEmptyGenerateGuardMessage(

@@ -1485,6 +1485,17 @@ export function reassignChatSessionMessages(fromSessionId: string, toSessionId: 
 }
 
 // ── CRUD for Messages ─────────────────────────
+// The idle scheduler only needs the anchor, not a sorted copy of the conversation.
+export function latestUserMessageAt(sessionId: string): number | undefined {
+    let latest: ChatMessage | undefined;
+    for (const message of _messagesCache) {
+        if (message.sessionId !== sessionId || message.role !== "user") continue;
+        if (!latest || compareChatMessages(latest, message) < 0) latest = message;
+    }
+    const at = latest && Date.parse(latest.createdAt);
+    return Number.isFinite(at) ? at : undefined;
+}
+
 export function loadChatMessages(sessionId: string, limit?: number): ChatMessage[] {
     const all = getSortedSessionMessages(sessionId);
     if (limit && limit < all.length) return all.slice(-limit);

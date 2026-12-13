@@ -1,4 +1,5 @@
 "use client";
+import {integerField} from "./number-field";
 
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -77,13 +78,13 @@ function LettersSettings(p: Props) {
             <div className="menu-right"><Toggle checked={!!s[key]} onChange={v => save(key, v)}/></div>
         </div>;
     }
-    function number(key: string, label: string, unit: string, min: number) {
+    function number(key: string, label: string, unit: string, min: number, max: number) {
         return <label className="menu-item">
             <span className="menu-label-group"><span className="menu-label">{label}</span>{min === 0 && <span className="menu-desc">设为 0 关闭追问</span>}</span>
-            <span className="letters-value"><input key={p.role + String(s[key])} type="number" inputMode="numeric" min={min} defaultValue={String(s[key])}
+            <span className="letters-value"><input key={p.role + String(s[key])} {...integerField(max)} aria-label={label} defaultValue={String(s[key])}
                 onBlur={e => {
-                    const v = e.currentTarget.valueAsNumber;
-                    if (!Number.isSafeInteger(v) || v < min) e.currentTarget.value = String(s[key]);
+                    const v = e.currentTarget.value ? Number(e.currentTarget.value) : NaN;
+                    if (!Number.isSafeInteger(v) || v < min || v > max) e.currentTarget.value = String(s[key]);
                     else if (v !== s[key]) save(key, v);
                 }}/>{unit}</span>
         </label>;
@@ -102,8 +103,8 @@ function LettersSettings(p: Props) {
                 {choice("contextFollowupSensitivity","识别灵敏度",[["strict","严格"],["balanced","平衡"],["sensitive","灵敏"]],"越灵敏，越容易识别含蓄的跟进意图")}
                 {choice("contextFollowupTiming","跟进时机",[["natural","自然"],["conservative","保守"]],"保守模式会晚些联系")}
             </>}
-            {number("maxHistory","参考最近聊天","条",1)}
-            {number("followUpThresholdMinutes","逾期后追问","分钟",0)}
+            {number("maxHistory","参考最近聊天","条",5,100)}
+            {number("followUpThresholdMinutes","逾期后追问","分钟",0,99999)}
         </>}
     </>;
     return <div className="letters-groups">

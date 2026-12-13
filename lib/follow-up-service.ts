@@ -14,6 +14,7 @@ import {
     saveChatSessions,
     loadChatAppSettings,
     loadChatMessages,
+    latestUserMessageAt,
     pushChatMessage,
     loadAllFollowUpSchedules,
     saveFollowUpSchedule,
@@ -651,10 +652,8 @@ function pollIdleReconnect(now: number) {
         // 追问链正在管这个会话时不叠加打扰
         if (loadAllFollowUpSchedules().some(sched => sched.sessionId === rule.sessionId)) continue;
 
-        const messages = loadChatMessages(rule.sessionId);
-        const lastUser = [...messages].reverse().find(m => m.role === "user");
-        if (!lastUser) continue;
-        const lastUserAt = new Date(lastUser.createdAt).getTime();
+        const lastUserAt = latestUserMessageAt(rule.sessionId);
+        if (lastUserAt === undefined) continue;
 
         const effectiveConsecutive = rule.lastFiredAt && rule.lastFiredAt > lastUserAt ? rule.consecutiveCount : 0;
         if (effectiveConsecutive >= IDLE_RECONNECT_MAX_CONSECUTIVE) continue;

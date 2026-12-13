@@ -1,5 +1,8 @@
 "use client";
+import {apiLogSource} from "@/lib/api-log-source";
+import {integerField} from "./number-field";
 import {isAndroidApp,nativeNotificationGranted,refreshNativeNotificationPermission} from "@/lib/android-notifications";
+import {SwipeActionRow, useSwipeActions} from "@/components/ui/swipe-actions";
 import {RoutineSettings, TimeField} from "./routine-settings";
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
@@ -42,8 +45,8 @@ import { isPersonalPushCloudActive, setPersonalPushCloudScheduled } from "@/lib/
 import { loadPushCloudScheduled, savePushCloudScheduled } from "@/lib/cloud-deploy-status";
 import { armIdleReconnectBailout, armTimedWakeBailout, cancelBailoutKey, cancelBailoutPrefix } from "@/lib/push-bailout-client";
 import { loadTimedWakeSchedules, makeTimedWakeId, removeTimedWakeSchedule, saveTimedWakeSchedule, type TimedWakeSchedule } from "@/lib/timed-wake-storage";
-import { IDLE_RECONNECT_MAX_CONSECUTIVE, loadIdleReconnectRules, removeIdleReconnectRule, upsertIdleReconnectRule, type IdleReconnectRule } from "@/lib/idle-reconnect-storage";
-import { addChatContact, createOrGetSession } from "@/lib/chat-storage";
+import { IDLE_RECONNECT_MAX_CONSECUTIVE, randomIdleDue, loadIdleReconnectRules, removeIdleReconnectRule, upsertIdleReconnectRule, type IdleReconnectRule } from "@/lib/idle-reconnect-storage";
+import { addChatContact, createOrGetSession, latestUserMessageAt } from "@/lib/chat-storage";
 import { kvGet, kvSet, kvSetAsync, kvRemove } from "@/lib/kv-db";
 import { formatCurrencyAmount, getWalletAssetEstimate, loadWalletState, WALLET_UPDATED_EVENT } from "@/lib/wallet-storage";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
@@ -1023,17 +1026,24 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
         setLogs([...getApiLogs()].reverse());
     }, []);
 
-    // 从日志里提取所有来源（聊天角色名 / 记忆总结·角色名 等标签）
-    const allSources = useMemo(() => {
-        const set = new Set<string>();
-        for (const log of logs) set.add(log.characterName || "未标注来源");
-        return [...set].sort();
-    }, [logs]);
+    const entries = useMemo(() => logs.map(log => ({log, src: apiLogSource(log)})), [logs]);
+    const groups = useMemo(() => {
+        const unique = new Map(entries.map(({src}) => [src.key, src]));
+        const byGroup = new Map<string, ReturnType<typeof apiLogSource>[]>();
+        for (const src of [...unique.values()].sort((a,b) => a.order-b.order || a.label.localeCompare(b.label,"zh-CN"))) {
+            if (!byGroup.has(src.group)) byGroup.set(src.group, []);
+            byGroup.get(src.group)!.push(src);
+        }
+        return [...byGroup];
+    }, [entries]);
 
-    const toggleSource = (source: string) => {
+    const toggleSources = (keys: string[]) => {
         setHiddenSources(prev => {
             const next = new Set(prev);
-            if (next.has(source)) next.delete(source); else next.add(source);
+            const hide = keys.every(key => !prev.has(key));
+            for (const key of keys) {
+                if (hide) next.add(key); else next.delete(key);
+            }
             return next;
         });
     };
@@ -1041,14 +1051,11 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
     // 全部勾选 = 清空隐藏集；全部取消 = 隐藏所有来源
     const allChecked = hiddenSources.size === 0;
     const toggleAll = () => {
-        if (allChecked) setHiddenSources(new Set(allSources));
+        if (allChecked) setHiddenSources(new Set(entries.map(({src}) => src.key)));
         else setHiddenSources(new Set());
     };
 
-    const visibleLogs = useMemo(() => {
-        if (hiddenSources.size === 0) return logs;
-        return logs.filter(log => !hiddenSources.has(log.characterName || "未标注来源"));
-    }, [logs, hiddenSources]);
+    const visibleLogs = useMemo(() => entries.filter(({src}) => !hiddenSources.has(src.key)), [entries, hiddenSources]);
 
     const handleClear = () => {
         clearApiLogs();
@@ -1100,24 +1107,25 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                                         <button className="modal-header-btn modal-header-btn-muted" onClick={() => setSourcePickerOpen(false)}><X size={18} /></button>
                                     </div>
                                     <div className="modal-body modal-body-tight" data-ui="modal-body">
-                                        <div className="memory-source-chips" style={{ "--chip-accent": "var(--c-icon-active)" } as CSSProperties}>
-                                            {allSources.map(src => {
-                                                const isChecked = !hiddenSources.has(src);
-                                                return (
-                                                    <button
-                                                        key={src}
-                                                        type="button"
-                                                        className="memory-source-chip"
-                                                        data-off={isChecked ? undefined : ""}
-                                                        aria-pressed={isChecked}
-                                                        title={src}
-                                                        onClick={() => toggleSource(src)}
-                                                    >
-                                                        {src}
+                                        {groups.map(([group, sources]) => {
+                                            const selected = sources.filter(src => !hiddenSources.has(src.key)).length;
+                                            return <section key={group} aria-label={group} className="log-source-group">
+                                                <div className="log-source-heading">
+                                                    <h4>{group}</h4>
+                                                    <button type="button" className="ui-bare-btn" onClick={() => toggleSources(sources.map(src => src.key))}>
+                                                        {selected === sources.length ? "取消本组" : "全选本组"}
                                                     </button>
-                                                );
-                                            })}
-                                        </div>
+                                                </div>
+                                                <div className="memory-source-chips">
+                                                    {sources.map(({key,label}) => (
+                                                        <button key={key} type="button" className="memory-source-chip"
+                                                            data-off={hiddenSources.has(key) ? "" : undefined}
+                                                            aria-pressed={!hiddenSources.has(key)}
+                                                            onClick={() => toggleSources([key])}>{label}</button>
+                                                    ))}
+                                                </div>
+                                            </section>;
+                                        })}
                                     </div>
                                 </div>
                             </div>
@@ -1129,7 +1137,7 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                             </div>
                         ) : (
                         <div className="flex flex-col gap-3">
-                            {visibleLogs.map(log => {
+                            {visibleLogs.map(({log, src}) => {
                                 const isOpen = expandedId === log.id;
                                 return (
                                     <div key={log.id} className="menu-group">
@@ -1139,11 +1147,7 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                                         >
                                             <div className="menu-label-group">
                                                 <div className="flex items-center gap-2 flex-wrap">
-                                                    {log.characterName && (
-                                                        <span className="ts-11 font-semibold text-white bg-[var(--c-icon-active)] rounded-[4px] px-[6px] py-[1px] shrink-0">
-                                                            {log.characterName}
-                                                        </span>
-                                                    )}
+                                                    <span className="log-source-label">{src.title}</span>
                                                     <span className="menu-label font-semibold">{formatTime(log.timestamp)}</span>
                                                     <span className="menu-desc">{log.messages.length} 条消息</span>
                                                 </div>
@@ -1287,6 +1291,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
     return (
         <PageShell title="朋友圈互动设置" onBack={onBack} className="absolute inset-0 z-[100]">
             <div className="page-menu profile-settings-menu followup-menu">
+                <h3>自动发帖</h3>
                 <div className="menu-group">
                     <ProfileSettingsSliderItem
                         icon={Radio}
@@ -1314,6 +1319,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                     />
                 </div>
 
+                <h3>评论节奏</h3>
                 <div className="menu-group">
                     <ProfileSettingsSliderItem
                         icon={MessageSquare}
@@ -1341,6 +1347,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                     />
                 </div>
 
+                <h3>互动概率</h3>
                 <div className="menu-group">
                     <ProfileSettingsSliderItem
                         icon={MessageSquare}
@@ -1368,6 +1375,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                     />
                 </div>
 
+                <h3>NPC 互动与回复</h3>
                 <div className="menu-group">
                     <ProfileSettingsSliderItem
                         icon={Clock}
@@ -1384,17 +1392,18 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                     <ProfileSettingsSliderItem
                         icon={Bell}
                         color={BINDING_ACCENTS.embedding}
-                        label="评论回复延迟"
-                        desc="角色和 NPC 回复前的等待"
+                        label="评论合并等待"
+                        desc="从首条计时，同帖合并回复"
                         value={config.replyDelaySec}
-                        valueLabel={`${config.replyDelaySec}秒`}
-                        min={1}
-                        max={30}
-                        step={1}
+                        valueLabel={config.replyDelaySec === 120 ? "2分钟" : `${config.replyDelaySec}秒`}
+                        min={15}
+                        max={120}
+                        step={5}
                         onChange={v => update({ replyDelaySec: v })}
                     />
                 </div>
 
+                <h3>双语翻译</h3>
                 <div className="menu-group">
                     <div className="menu-item">
                         <ProfileSettingsIcon icon={MessageSquare} color={CONTENT_APP_ACCENTS.moments} />
@@ -1440,6 +1449,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                     )}
                 </div>
 
+                <h3>发帖管理</h3>
                 <div className="menu-group">
                     <div className="menu-item" onClick={() => setShowAutoPostList(!showAutoPostList)} style={{ cursor: "pointer" }}>
                         <ProfileSettingsIcon icon={Radio} color={CONTENT_APP_ACCENTS.moments} />
@@ -1743,11 +1753,24 @@ function ContactScheduleSettings() {
     </>;
 }
 
+function scheduleTime(at: number) {
+    return new Date(at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function durationLabel(minutes: number) {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return (hours ? hours + " 小时" : "") + (rest ? rest + " 分钟" : "");
+}
+
 function ScheduledMessages({children}: {children: ReactNode}) {
     const [open, setOpen] = useState(false);
     const characters = useMemo(() => loadCharacters(), []);
-    const [timedSchedules, setTimedSchedules] = useState<TimedWakeSchedule[]>(loadTimedWakeSchedules);
+    const [timedSchedules, setTimedSchedules] = useState(() => loadTimedWakeSchedules().sort((a,b) => a.fireAt - b.fireAt));
     const [idleRules, setIdleRules] = useState<IdleReconnectRule[]>(loadIdleReconnectRules);
+    const swipe = useSwipeActions(62);
+    const [adding, setAdding] = useState(!idleRules.length && !timedSchedules.length);
+    const [expanded, setExpanded] = useState({idle: true, once: true});
     const [tmMode, setTmMode] = useState<"idle" | "once">("idle");
     const [tmCharId, setTmCharId] = useState("");
     const [tmValue, setTmValue] = useState("60");
@@ -1770,7 +1793,23 @@ function ScheduledMessages({children}: {children: ReactNode}) {
     }, []);
 
     const UNIT_MS = { minute: 60_000, hour: 3_600_000, day: 86_400_000 } as const;
-    const UNIT_LABEL = { minute: "分钟", hour: "小时", day: "天" } as const;
+    const onceMax = 7 * 86400000 / UNIT_MS[tmUnit];
+    const idleMax = 3 * 86400000 / UNIT_MS[tmIdleUnit];
+    const [now, setNow] = useState(Date.now);
+    useEffect(() => {
+        if (!open) return;
+        setNow(Date.now());
+        const timer = window.setInterval(() => setNow(Date.now()), 15000);
+        return () => window.clearInterval(timer);
+    }, [open]);
+
+    const showSaved = (mode: "idle" | "once") => {
+        setNow(Date.now());
+        setAdding(false);
+        setExpanded(prev => ({...prev, [mode]: true}));
+        setTmBusy(true);
+        setTmHint("本机已保存，正在预约离线推送…");
+    };
 
     const handleCreateIdleRule = async () => {
         if (tmBusy) return;
@@ -1794,16 +1833,16 @@ function ScheduledMessages({children}: {children: ReactNode}) {
             consecutiveCount: 0,
             createdAt: Date.now(),
         };
+        const lastUserAt = latestUserMessageAt(session.id);
+        if (lastUserAt !== undefined) rule.nextCheckAt = randomIdleDue(rule, lastUserAt);
         const previous = idleRules.find(item => item.characterId === tmCharId);
         upsertIdleReconnectRule(rule);
         if (previous) void cancelBailoutPrefix(`idle:${previous.id}:`);
-        setTmBusy(true);
-        setTmHint("已保存本地规则，正在预约离线推送...");
-        const armResult = await armIdleReconnectBailout(rule);
+        showSaved("idle");
+        const result = await armIdleReconnectBailout(rule);
         setTmBusy(false);
-        setTmHint(armResult.ok
-            ? `已创建：每次在 ${amount}～${tmIdleMax}${UNIT_LABEL[tmIdleUnit]}内随机等待，再决定是否联系；服务端离线推送已预约。`
-            : `已创建本地规则，但离线推送未预约成功：${armResult.reason}`);
+        setTmHint(result.ok ? "本机已保存，离线推送已预约。" :
+            !isPersonalPushCloudActive() ? "仅本机生效，关闭应用后无法推送。" : "本机已保存，离线未预约。" + result.reason);
     };
 
     const handleDeleteIdleRule = (rule: IdleReconnectRule) => {
@@ -1834,13 +1873,11 @@ function ScheduledMessages({children}: {children: ReactNode}) {
             source: "user",
         };
         saveTimedWakeSchedule(schedule);
-        setTmBusy(true);
-        setTmHint("已保存本地定时，正在预约离线推送...");
-        const armResult = await armTimedWakeBailout(schedule);
+        showSaved("once");
+        const result = await armTimedWakeBailout(schedule);
         setTmBusy(false);
-        setTmHint(armResult.ok
-            ? `已创建：${amount}${UNIT_LABEL[tmUnit]}后 TA 会主动来找你；服务端离线推送已预约。`
-            : `已创建本地定时，但离线推送未预约成功：${armResult.reason}`);
+        setTmHint(result.ok ? "本机已保存，离线推送已预约。" :
+            !isPersonalPushCloudActive() ? "仅本机生效，关闭应用后无法推送。" : "本机已保存，离线未预约。" + result.reason);
     };
 
     const handleDeleteTimedMsg = (schedule: TimedWakeSchedule) => {
@@ -1849,10 +1886,49 @@ function ScheduledMessages({children}: {children: ReactNode}) {
         cancelBailoutKey(`timedwake:${schedule.id}`);
     };
 
-    const formatFireAt = (fireAt: number) => {
-        const time = new Date(fireAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-        return (fireAt <= Date.now() ? "待处理" : "已排期") + " · " + time;
-    };
+    function scheduleGroup(mode: "idle" | "once", count: number, records: ReactNode) {
+        const idle = mode === "idle";
+        return <>
+            <button type="button" className="menu-item schedule-summary" aria-expanded={expanded[mode]}
+                onClick={() => {swipe.close(); setExpanded(prev => ({...prev, [mode]: !prev[mode]}));}}>
+                <ProfileSettingsIcon icon={idle ? RotateCcw : Clock} color={idle ? BINDING_ACCENTS.api : BINDING_ACCENTS.voice}/>
+                <span className="menu-label-group"><span className="menu-label">{idle ? "久未联系" : "延时发送"}</span></span>
+                <span className="menu-right">{count} 项<ChevronRight size={16} style={expanded[mode] ? {transform:"rotate(90deg)"} : undefined}/></span>
+            </button>
+            {expanded[mode] && <div className="letters-details">
+                {count ? <div className="letters-list">{records}</div> : <span className="menu-desc">{idle ? "暂无重复联系规则" : "暂无待发送消息"}</span>}
+            </div>}
+        </>;
+    }
+
+    function record(task: IdleReconnectRule | TimedWakeSchedule) {
+        const name = characters.find(c => c.id === task.characterId)?.name;
+        const idle = "intervalMinutes" in task;
+        const at = idle ? Math.max(task.nextCheckAt || 0, task.suppressedUntil || 0) : task.fireAt;
+        const paused = idle && task.consecutiveCount >= IDLE_RECONNECT_MAX_CONSECUTIVE;
+        const status = !name ? "角色不存在" : paused ? "等待你回复" : !at ? "待计时" :
+            at <= now ? (idle ? "待检查" : "待处理") : idle ? "计时中" : "已排期";
+        return <div className="letters-record" key={task.id}>
+            <SwipeActionRow controller={swipe} id={task.id} disabled={tmBusy} actions={
+                <button type="button" className="ui-swipe-action" data-variant="delete" onClick={()=>{
+                    swipe.close();
+                    if (!window.confirm(`删除${name || "该角色"}的${idle ? "久未联系规则" : "延时消息"}？`)) return;
+                    if (idle) handleDeleteIdleRule(task); else handleDeleteTimedMsg(task);
+                }}>删除</button>
+            }>
+                <div onClick={swipe.close}>
+                    <div className="schedule-record-header">
+                        <span className="letters-record-title">{name || "未知角色"}</span>
+                        <span className="menu-desc">{status}</span>
+                    </div>
+                    {idle && <div className="menu-desc">随机等待 {durationLabel(task.intervalMinutes)}
+                        {task.maxIntervalMinutes && task.maxIntervalMinutes !== task.intervalMinutes ? " 至 " + durationLabel(task.maxIntervalMinutes) : ""}
+                        {" · "}已连发 {task.consecutiveCount}/{IDLE_RECONNECT_MAX_CONSECUTIVE} 次</div>}
+                    {!paused && <div className="menu-desc">{at ? (idle ? (at <= now ? "已到检查时间 " : "下次检查 ") : "计划发送 ") + scheduleTime(at) : "等待单聊消息或下一轮检查"}</div>}
+                </div>
+            </SwipeActionRow>
+        </div>;
+    }
 
     const tasks = [...idleRules, ...timedSchedules];
     const names = [...new Set(tasks.map(task => task.characterId))]
@@ -1860,7 +1936,7 @@ function ScheduledMessages({children}: {children: ReactNode}) {
     return <>
         <div className="menu-group">
             {children}
-            <button type="button" className="menu-item schedule-summary" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button type="button" className="menu-item schedule-summary" aria-expanded={open} onClick={() => {swipe.close();setOpen(!open);}}>
                 <ProfileSettingsIcon icon={Clock} color={BINDING_ACCENTS.voice} />
                 <span className="menu-label-group">
                     <span className="menu-label">定时主动消息</span>
@@ -1873,42 +1949,19 @@ function ScheduledMessages({children}: {children: ReactNode}) {
             </button>
         </div>
         {open && <>
-        {(timedSchedules.length > 0 || idleRules.length > 0) && (
-            <>
-                <h3>本机排期</h3>
-                <div className="menu-group">
-                    {idleRules.map(rule => {
-                        const charName = characters.find(c => c.id === rule.characterId)?.name ?? "未知角色";
-                        const hours = Math.floor(rule.intervalMinutes / 60);
-                        const minutes = rule.intervalMinutes % 60;
-                        const intervalLabel = `${hours ? `${hours}小时` : ""}${minutes ? `${minutes}分钟` : hours ? "" : "0分钟"}`;
-                        const max=rule.maxIntervalMinutes??rule.intervalMinutes;const maxLabel=`${Math.floor(max/60)?`${Math.floor(max/60)}小时`:""}${max%60?`${max%60}分钟`:max>=60?"":"0分钟"}`;
-                        return (
-                            <div key={rule.id} className="menu-item">
-                                <div className="menu-label-group" style={{ minWidth: 0, flex: 1 }}>
-                                    <span className="menu-label">{charName} · 久未联系</span>
-                                    <span className="menu-desc">{rule.consecutiveCount >= IDLE_RECONNECT_MAX_CONSECUTIVE ? "等待你回复" : "已启用"} · {intervalLabel}～{maxLabel} · {rule.consecutiveCount}/{IDLE_RECONNECT_MAX_CONSECUTIVE} 次</span>
-                                </div>
-                                <button className="ui-btn ui-btn-outline py-1 px-3 ts-12" disabled={tmBusy} style={{ whiteSpace: "nowrap", color: "var(--c-danger)" }} onClick={() => handleDeleteIdleRule(rule)}>删除</button>
-                            </div>
-                        );
-                    })}
-                    {timedSchedules.map(schedule => {
-                        const charName = characters.find(c => c.id === schedule.characterId)?.name ?? "未知角色";
-                        return (
-                            <div key={schedule.id} className="menu-item">
-                                <div className="menu-label-group" style={{ minWidth: 0, flex: 1 }}>
-                                    <span className="menu-label">{charName} · 延时发送</span>
-                                    <span className="menu-desc">{formatFireAt(schedule.fireAt)}</span>
-                                </div>
-                                <button className="ui-btn ui-btn-outline py-1 px-3 ts-12" disabled={tmBusy} style={{ whiteSpace: "nowrap", color: "var(--c-danger)" }} onClick={() => handleDeleteTimedMsg(schedule)}>删除</button>
-                            </div>
-                        );
-                    })}
-                </div>
-            </>
-        )}
-        <h3>新建定时消息</h3>
+        <h3>本机排期</h3>
+        <div className="menu-group">
+            {scheduleGroup("idle", idleRules.length, idleRules.map(record))}
+            {scheduleGroup("once", timedSchedules.length, timedSchedules.map(record))}
+            <button type="button" disabled={tmBusy} className="menu-item schedule-summary" aria-expanded={adding}
+                onClick={() => {setAdding(!adding);setTmHint(null);swipe.close();}}>
+                <ProfileSettingsIcon icon={Send} color={BINDING_ACCENTS.preset}/>
+                <span className="menu-label-group"><span className="menu-label">新建定时消息</span></span>
+                <span className="menu-right"><ChevronRight size={16} style={adding ? {transform:"rotate(90deg)"} : undefined}/></span>
+            </button>
+        </div>
+        {!adding && <p className="menu-group-desc" role="status">{tmHint || (tasks.length ? "左滑排期可删除" : "")}</p>}
+        {adding && <>
         <div className="menu-group">
             <div className="menu-item">
                 <ProfileSettingsIcon icon={Send} color={BINDING_ACCENTS.preset} />
@@ -1952,8 +2005,7 @@ function ScheduledMessages({children}: {children: ReactNode}) {
                     </div>
                     <div className="menu-right flex items-center gap-1">
                         <input
-                            type="number"
-                            min={1}
+                            {...integerField(onceMax)} aria-label="延时长度"
                             className="schedule-value text-right border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                             value={tmValue}
                             onChange={e => setTmValue(e.target.value)}
@@ -1961,7 +2013,7 @@ function ScheduledMessages({children}: {children: ReactNode}) {
                         <select
                             className="border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                             value={tmUnit}
-                            onChange={e => setTmUnit(e.target.value as "minute" | "hour" | "day")}
+                            onChange={e => {setTmUnit(e.target.value as typeof tmUnit); setTmValue(""); setTmHint(null);}}
                         >
                             <option value="minute">分钟</option>
                             <option value="hour">小时</option>
@@ -1977,16 +2029,15 @@ function ScheduledMessages({children}: {children: ReactNode}) {
                     </div>
                     <div className="menu-right schedule-range">
                         <input
-                            type="number"
-                            min={1}
+                            {...integerField(idleMax)}
                             className="schedule-value text-right border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                             aria-label="最短等待" value={tmIdleValue}
                             onChange={e => setTmIdleValue(e.target.value)}
-                        /><span>至</span><input type="number" min={1} aria-label="最长等待" style={{width: Math.min(5, Math.max(3, tmIdleMax.length + 0.5)) + "ch"}} className="schedule-value text-left border-none outline-none ts-13 text-[var(--c-text)] bg-transparent" value={tmIdleMax} onChange={e=>setTmIdleMax(e.target.value)}/>
+                        /><span>至</span><input {...integerField(idleMax)} aria-label="最长等待" className="schedule-value text-left border-none outline-none ts-13 text-[var(--c-text)] bg-transparent" value={tmIdleMax} onChange={e=>setTmIdleMax(e.target.value)}/>
                         <select
                             className="border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                             value={tmIdleUnit}
-                            onChange={e => setTmIdleUnit(e.target.value as "minute" | "hour" | "day")}
+                            onChange={e => {setTmIdleUnit(e.target.value as typeof tmIdleUnit); setTmIdleValue(""); setTmIdleMax(""); setTmHint(null);}}
                         >
                             <option value="minute">分钟</option>
                             <option value="hour">小时</option>
@@ -2006,7 +2057,7 @@ function ScheduledMessages({children}: {children: ReactNode}) {
                 ? `每个角色一条规则，最多连发 ${IDLE_RECONNECT_MAX_CONSECUTIVE} 次。启用后替代该单聊的随机主动联系。`
                 : "每个角色保留一条定时消息。关闭应用后需开启离线推送。")}
         </p>
-
+        </>}
         </>}
     </>;
 }

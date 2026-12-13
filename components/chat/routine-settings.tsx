@@ -1,4 +1,5 @@
 "use client";
+import {integerField} from "./number-field";
 import {UserRound} from "lucide-react";
 import styles from "./routine-settings.module.css";
 import {Toggle} from "@/components/ui/form";
@@ -16,10 +17,13 @@ export function TimeField({label,value,onChange}:{label:string;value:string;onCh
 }
 export function RoutineSettings(){
  const characters=loadCharacters();const [id,setId]=useState('');const [r,setR]=useState<CharacterRoutine>({...DEFAULT_ROUTINE});const [notice,setNotice]=useState('');
+ const [low,setLow]=useState("");
+ const [high,setHigh]=useState("");
  const update=(patch:Partial<CharacterRoutine>)=>{const next={...r,...patch};setR(next);setNotice('');};
  const save=()=>{
-  if(!r.sleepFrom||!r.sleepTo||!Number.isFinite(r.minHours)||!Number.isFinite(r.maxHours)||r.minHours<1||r.maxHours>16||r.maxHours<r.minHours){setNotice('请填写有效时间和1～16小时的睡眠范围。');return;}
-  saveCharacterRoutine(id,r);
+  const minHours=Number(low), maxHours=Number(high);
+  if(!r.sleepFrom||!r.sleepTo||!Number.isInteger(minHours)||!Number.isInteger(maxHours)||minHours<1||maxHours>16||maxHours<minHours){setNotice('请填写有效时间和1～16小时的睡眠范围。');return;}
+  saveCharacterRoutine(id,{...r,minHours,maxHours});
   if(r.enabled){for(const rule of loadIdleReconnectRules().filter(x=>x.characterId===id))void cancelBailoutPrefix(`idle:${rule.id}:`);for(const session of getChatDirectory().sessions.filter(x=>x.contactId===id&&!x.isGroup))cancelFollowUpBailout(session.id);}
   setNotice('已保存；当前睡眠周期保留，新的范围从后续周期生效。');
  };
@@ -29,7 +33,7 @@ export function RoutineSettings(){
    <span className="menu-label-group"><span className="menu-label">角色作息</span>
     {id && <span className="menu-desc">{characters.find(c=>c.id===id)?.timeZone || "设备时区"}</span>}
    </span>
-   <select className={styles.select} value={id} onChange={e=>{setId(e.target.value);setR(loadCharacterRoutine(e.target.value));setNotice('');}}>
+   <select className={styles.select} value={id} onChange={e=>{setId(e.target.value);const routine=loadCharacterRoutine(e.target.value);setR(routine);setLow(String(routine.minHours));setHigh(String(routine.maxHours));setNotice('');}}>
     <option value="">选择角色</option>{characters.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
    </select>
   </label>
@@ -40,8 +44,8 @@ export function RoutineSettings(){
     <TimeField label="最晚入睡" value={r.sleepTo} onChange={value=>update({sleepTo:value})}/>
    </div></div>
    <div className="menu-item"><span className="menu-label-group"><span className="menu-label">睡眠时长</span></span><div className={styles.range}>
-    <input aria-label="最短睡眠小时" type="number" min={1} max={16} value={r.minHours} onChange={e=>update({minHours:Number(e.target.value)})}/>至
-    <input aria-label="最长睡眠小时" type="number" min={1} max={16} value={r.maxHours} onChange={e=>update({maxHours:Number(e.target.value)})}/>小时
+    <input aria-label="最短睡眠小时" {...integerField(16)} value={low} onChange={e=>{setLow(e.target.value);setNotice("");}}/>至
+    <input aria-label="最长睡眠小时" {...integerField(16)} value={high} onChange={e=>{setHigh(e.target.value);setNotice("");}}/>小时
    </div></div>
    <label className="menu-item"><span className="menu-label-group"><span className="menu-label">规律程度</span></span>
     <select className={styles.select} value={r.regularity} onChange={e=>update({regularity:e.target.value as CharacterRoutine['regularity']})}>

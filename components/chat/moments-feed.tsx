@@ -243,7 +243,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         const target = activeComposer;
         if (!text || !target) return;
 
-        addMomentComment({
+        const submitted = addMomentComment({
             postId: target.postId,
             authorType: "user",
             authorId: "user",
@@ -256,7 +256,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         closeComposer();
         refreshPosts();
         window.dispatchEvent(new CustomEvent("moments-updated"));
-        onUserComment(target.postId);
+        onUserComment(target.postId, submitted.id);
     }, [activeComposer, closeComposer, composerText, refreshPosts]);
 
     useEffect(() => {

@@ -10,9 +10,9 @@
 }
 .select { max-width: 52%; text-overflow: ellipsis; }
 .range { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
-.range input[type=number] { width: 2.4em; padding: 0; appearance: textfield; }
-.range input[type=number]:last-of-type { text-align: left; text-align-last: left; width: 2ch; }
-.range input::-webkit-inner-spin-button { appearance: none; }
+.range input[inputmode=numeric] { width: 2.4em; padding: 0; appearance: textfield; }
+.range input[inputmode=numeric]:last-of-type { text-align: left; text-align-last: left; width: 2.6ch; }
+
 .time {
   position: relative;
   display: inline-grid;

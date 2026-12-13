@@ -365,7 +365,7 @@ export type MomentsInteractionConfig = {
     firstCommentDelaySec: number;   // 首条评论延迟（秒）
     commentGapSec: number;          // 后续评论间隔（秒）
     npcReactionDelayMin: number;    // NPC互动延迟（分钟）
-    replyDelaySec: number;          // 回复评论延迟（秒）
+    replyDelaySec: number;          // 同一动态评论合并窗口（秒）
     commentProb: number;            // 评论概率 0-1
     likeProb: number;               // 点赞概率 0-1
     bilingualTranslationEnabled: boolean;   // 朋友圈外语正文自动附简中译文
@@ -381,7 +381,7 @@ export const DEFAULT_MOMENTS_CONFIG: MomentsInteractionConfig = {
     firstCommentDelaySec: 120,
     commentGapSec: 60,
     npcReactionDelayMin: 20,
-    replyDelaySec: 3,
+    replyDelaySec: 15,
     commentProb: 0.5,
     likeProb: 0.75,
     bilingualTranslationEnabled: true,
@@ -397,6 +397,7 @@ export function loadMomentsConfig(): MomentsInteractionConfig {
         if (!raw) return DEFAULT_MOMENTS_CONFIG;
         const merged = { ...DEFAULT_MOMENTS_CONFIG, ...JSON.parse(raw) };
         if (!Array.isArray(merged.autoPostDisabledCharacterIds)) merged.autoPostDisabledCharacterIds = [];
+        merged.replyDelaySec = Math.max(15, Math.min(120, Math.round(Number(merged.replyDelaySec) / 5) * 5 || 15));
         return merged;
     } catch { return DEFAULT_MOMENTS_CONFIG; }
 }

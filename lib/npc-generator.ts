@@ -224,7 +224,11 @@ async function runGeneration(
         ],
         // 每位配角约 600~900 token；思考模型还会先烧隐藏思考 token，
         // 上限不足会 finishReason=length 且正文为空——按数量给足余量
-        { temperature: 0.85, max_tokens: Math.max(8192, safeCount * 2000) },
+        {
+            appId: options.fixedName ? "contact_card" : "supporting_character",
+            label: options.fixedName ? "名片建档" : "生成配角",
+            temperature: 0.85, max_tokens: Math.max(8192, safeCount * 2000),
+        },
     );
 
     if (result.error || !result.content) {

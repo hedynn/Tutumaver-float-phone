@@ -8,6 +8,9 @@ import { kvGet, kvSet, kvRemove, registerKvMigration } from "./kv-db";
 export type DebugInfo = {
     id: string;
     characterName?: string;
+    appId?: string;
+    offline?: boolean;
+    momentAction?: string;
     model?: string;
     messages: { role: string; content: string; marker?: string }[];
     rawResponse: string;

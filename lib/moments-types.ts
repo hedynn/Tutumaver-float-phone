@@ -58,9 +58,17 @@ export type AIMomentSchedule = {
     nextPostAfter: number;          // timestamp ms (randomized interval)
 };
 
+export type MomentReplyTarget = {
+    characterId: string;
+    commentId: string;
+    npcName?: string;
+    initial?: boolean;
+};
+
 export type PendingReaction = {
+    replyTargets?: MomentReplyTarget[];
     id: string;
-    type: "npc_reaction" | "ai_comment" | "character_reply" | "npc_reply";
+    type: "npc_reaction" | "ai_comment" | "reply_batch" | "character_reply" | "npc_reply";
     postId: string;
     characterId: string;
     fireAt: number;                   // 触发时间戳 ms
