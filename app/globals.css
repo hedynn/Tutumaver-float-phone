@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "../styles/call-visual-video-plugin.css";
+@import "../styles/call-visual-voice-plugin.css";
 @import "../styles/tokens.css";
 @import "../styles/base.css";
 @import "../styles/builtin-apple-font.css";

@@ -4,11 +4,11 @@ import { loadCallFirstSpeaker } from "@/lib/call-first-speaker";
 import {DraggableMediaWindow} from "@/components/ui/draggable-media-window";
 import { VoiceFavoriteDialog } from "./voice-favorite-dialog";
 import { useEffect, useState, useRef, useCallback } from "react";
-import { ChevronLeft, Users, X, Send, Sparkles, MessageSquare, MessageSquareOff, Mic, PhoneOff, Phone, Volume2, Video, VideoOff, Upload } from "lucide-react";
+import { ChevronLeft, Users, X, Sparkles, MessageSquare, MessageSquareOff, Mic, PhoneOff, Phone, Volume2, Video, VideoOff, Upload } from "lucide-react";
 import {Call039Transcript, type Call039Command} from "./call039-transcript";
 import type {Call039Line} from "./call039-shared-ui";
 import { useGlobalCallAppearance, useChatUserAvatar } from "./use-chat-user-avatar";
-import { VoiceCallLayout, type VoiceCallLine } from "./voice-call-layout";
+import { VoiceInputDialog, VoiceCallLayout, type VoiceCallLine } from "./voice-call-layout";
 import { ChatSession, ChatMessage, loadChatMessages, pushChatMessage, deleteChatMessagesByIds, editChatMessage, getLatestCharacterStateValues } from "@/lib/chat-storage";
 import { generateGroupChatCompletion } from "@/lib/group-chat-engine";
 import { parseAIResponse } from "@/lib/rich-message-parser";
@@ -110,7 +110,6 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
         videosRef039.current[key]=u;setVideos039(prev=>({...prev,[key]:u}));};
     const openUpload039=(key:string)=>{uploadTarget039.current=key;setUploadPicker039(false);if(!approved039.current)setUploadNotice039(true);else uploadFile039.current?.click();};
 
-    const [roundStarts, setRoundStarts] = useState<Record<string, string>>({});
     const scrollPositions = useRef(new Map<string, number>());
     const [newSpeakerIds, setNewSpeakerIds] = useState<string[]>([]);
     const [queuedTurns, setQueuedTurns] = useState(0);
@@ -256,7 +255,7 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
             if(results.length&&dropped039.length){deleteChatMessagesByIds(session.id,dropped039);messagesRef.current=messagesRef.current.filter(m=>!dropped039.includes(m.id));
                dropped039.forEach(id=>subtitleAudioCacheRef.current.delete(id));setSubtitles(prev=>prev.filter(m=>!dropped039.includes(m.id)));}
             pendingReroll039.current=[];
-            const added: SubtitleEntry[] = [], firsts: Record<string, string> = {}, spoke = new Set<string>();
+            const added: SubtitleEntry[] = [], spoke = new Set<string>();
             const currentBatch039="group-call-039-"+Date.now();
             for (const result of results) {
                 if (request.signal.aborted || (stateRef.current as string) === "ENDED")
@@ -285,12 +284,10 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
                         continue;
                     const parsed = parseAIResponse(output.text, getLatestCharacterStateValues(result.characterId));
                     const lines = parsed.parts.flatMap(part => part.mediaType === "audio" ? splitCallTranscript(part.mediaData?.label || part.content, isVideo) : !part.mediaType ? splitCallTranscript(part.content, isVideo) : []).filter(line => line.text.trim());
-                    lines.forEach((line, index) => { const message = pushChatMessage({ sessionId: session.id, role: "assistant", content: line.kind === "action" ? `【动作】${line.text}` : line.text, senderCharacterId: result.characterId, senderName: result.characterName, mediaData: { callId: callIdRef.current, callType: type, callLineKind: line.kind, callAudienceIds: [...presentRef.current] }, statusPanel: index === 0 ? parsed.statusPanel : undefined, statusRegionMode: index === 0 && parsed.statusPanel && isCustomStatusRegionActive(getStatusRegionConfig(session.id, false)) ? "custom" : undefined, innerMonologue: index === 0 ? parsed.innerMonologue : undefined, stateValues: index === 0 ? parsed.stateValues : undefined, freshStateValues: index === 0 ? parsed.freshStateValues : undefined }); appendStored(message); added.push({ id: message.id, role: "assistant", text: line.kind === "action" ? displayCallAction(line.text) : line.text, kind: line.kind, senderCharacterId: result.characterId, senderName: groupMemberName(session, result.characterId, characters.find(c => c.id === result.characterId)) }); if (!firsts[result.characterId])
-                        firsts[result.characterId] = message.id; spoke.add(result.characterId); });
+                    lines.forEach((line, index) => { const message = pushChatMessage({ sessionId: session.id, role: "assistant", content: line.kind === "action" ? `【动作】${line.text}` : line.text, senderCharacterId: result.characterId, senderName: result.characterName, mediaData: { callId: callIdRef.current, callType: type, callLineKind: line.kind, callAudienceIds: [...presentRef.current] }, statusPanel: index === 0 ? parsed.statusPanel : undefined, statusRegionMode: index === 0 && parsed.statusPanel && isCustomStatusRegionActive(getStatusRegionConfig(session.id, false)) ? "custom" : undefined, innerMonologue: index === 0 ? parsed.innerMonologue : undefined, stateValues: index === 0 ? parsed.stateValues : undefined, freshStateValues: index === 0 ? parsed.freshStateValues : undefined }); appendStored(message); added.push({ id: message.id, role: "assistant", text: line.kind === "action" ? displayCallAction(line.text) : line.text, kind: line.kind, senderCharacterId: result.characterId, senderName: groupMemberName(session, result.characterId, characters.find(c => c.id === result.characterId)) }); spoke.add(result.characterId); });
                 }
             }
             setSubtitles(previous => [...previous, ...added]);
-            setRoundStarts(previous => ({ ...previous, ...firsts }));
             setNewSpeakerIds([...spoke]);
             setQueuedTurns(0);
             if (!results.length)
@@ -543,28 +540,6 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
         const ids=subtitles.slice(start).map(item=>item.id);
         pendingReroll039.current=ids;void runConversationTurn(undefined,false);
     };
-    const renderTextInputPanel = (floating = false) => {
-        if (inputMode !== "text" || callState === "CONNECTING" || callState === "ENDED")
-            return null;
-        return (<form className={`call-text-input-panel ${floating ? "videocall-text-input-panel gcall-video-text-input-panel" : "voicecall-text-input-panel gcall-text-input-panel"}`} onSubmit={(e) => {
-                e.preventDefault();
-                handleTextSubmit();
-            }}>
-                {isVideo && <div className="call-compose-modes" role="group" aria-label="输入内容类型">
-                    <button type="button" className={composeKind === "speech" ? "selected" : ""} onClick={() => setComposeKind("speech")} aria-pressed={composeKind === "speech"}>消息</button>
-                    <button type="button" className={composeKind === "action" ? "selected" : ""} onClick={() => setComposeKind("action")} aria-pressed={composeKind === "action"}>动作</button>
-                </div>}
-                <div className="call-text-input-shell">
-                    <input value={typedText} onChange={e => setTypedText(e.target.value)} className="call-text-input" placeholder={callState === "IDLE" ? (isVideo && composeKind === "action" ? "输入你要做的动作..." : "输入你想说的话...") : "稍等对方说完..."} disabled={callState !== "IDLE"}/>
-                    <button type="submit" className="call-text-send-btn" disabled={!typedText.trim() || callState !== "IDLE"} aria-label="发送">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M12 19V5"/>
-                            <path d="M5 12l7-7 7 7"/>
-                        </svg>
-                    </button>
-                </div>
-            </form>);
-    };
     const membersDialog = membersOpen && <div className="chat-call-dialog-backdrop" onClick={() => setMembersOpen(false)}><div className="chat-call-dialog chat-call-member-dialog" role="dialog" aria-modal="true" aria-label="通话成员" onClick={e => e.stopPropagation()}><header><strong>通话成员 · {participantIds.length + 1}</strong><button onClick={() => setMembersOpen(false)} aria-label="关闭成员列表"><X /></button></header><p>已加入的成员继续通话 邀请其他群成员加入</p>{characters.map(char => <div key={char.id} className="chat-call-member-row"><span className="chat-call-member-avatar">{groupMemberAvatar(char) ? <img src={groupMemberAvatar(char) || ""} alt=""/> : char.name[0]}</span><span>{groupMemberName(session, char.id, char)}</span>{participantIds.includes(char.id) ? <small>通话中</small> : <button disabled={callState !== "IDLE"} onClick={() => addMember(char.id)}>邀请</button>}</div>)}</div></div>;
     const renderControls = () => callState === "CONNECTING" ? <><button className="ui-call-btn ui-call-btn-danger" aria-label="取消通话" onClick={() => endCall(true)}><PhoneOff /></button>{initiator === "character" && <button className="ui-call-btn" aria-label="接听通话" onClick={() => setCallState("IDLE")}><Phone /></button>}</> : callState !== "ENDED" ? <><button className="ui-call-btn ui-call-btn-sm" aria-label="召唤回复" disabled={callState !== "IDLE"} onClick={() => void runConversationTurn()}><Sparkles /></button><button className="ui-call-btn ui-call-btn-sm" aria-label={inputMode === "text" ? "切换到语音输入" : "切换到文字输入"} onClick={handleInputModeToggle}>{inputMode === "text" ? <MessageSquare /> : <Mic />}</button>{holdToTalk && inputMode === "voice" && <button className="ui-call-btn ui-call-btn-sm" aria-label="按住说话" {...holdInput.pressHandlers}><Mic /></button>}<button className="ui-call-btn ui-call-btn-sm ui-call-btn-danger" aria-label="挂断" onClick={handleHangup}><PhoneOff /></button><button className="ui-call-btn ui-call-btn-sm" aria-label="麦克风静音" onClick={() => setIsMuted(v => !v)}><Mic opacity={isMuted ? .4 : 1}/></button></> : <span>通话已结束</span>;
     if (!started)
@@ -576,7 +551,7 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
         const totalSlots = activeCharacters.length + 1; // +1 for self
         // Decide columns: 1 col for ≤2, 2 cols for ≤6, 3 cols for more
         const cols = totalSlots <= 2 ? 1 : totalSlots <= 6 ? 2 : 3;
-        return (<div className="gcall-video-root voicecall-controls call-keyboard-shift" data-call-visual={videoVisual.enabled?"video":undefined} style={{...keyboardOffsetStyle,...videoVisual.style}}>
+        return (<div className="gcall-video-root voicecall-controls call-keyboard-shift" data-call-visual={videoVisual.enabled?"video":undefined} data-hide-call-toasts={videoVisual.hideCallToasts || undefined} style={{...keyboardOffsetStyle,...videoVisual.style}}>
                 {favoriteLine&&<VoiceFavoriteDialog key={favoriteLine.id} draft={{kind:"call",sourceKey:`${session.id}:group:${favoriteLine.id}`,text:originalCallSpeech(favoriteLine.text),characterId:favoriteLine.senderCharacterId||session.contactId,role:favoriteLine.role,getAudio:async()=>subtitleAudioCacheRef.current.get(favoriteLine.id)}} onClose={()=>setFavoriteLine(null)}/>}
                 <input type="file" accept="video/*" hidden ref={uploadFile039} onChange={e=>{void uploadThisVideo039(e.target.files?.[0]);e.target.value="";}}/>
                 {uploadNotice039&&<div className="call039-disclaimer"><section role="dialog" aria-modal="true" aria-label="视频素材使用须知">
@@ -660,9 +635,6 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
     const selectedLines = subtitles.filter(line => line.role === "user" || line.senderCharacterId === selectedCharacter?.id);
     const deleteSubtitle = (id: string) => { if (callState !== "IDLE" || !subtitles.some(line => line.id === id))
         return; deleteChatMessagesByIds(session.id, [id]); messagesRef.current = messagesRef.current.filter(message => message.id !== id); subtitleAudioCacheRef.current.delete(id); setSubtitles(lines => lines.filter(line => line.id !== id)); };
-    return <div className="gcall-voice-cards voicecall-cards" data-call-visual={voiceVisual.enabled?"voice":undefined} style={voiceVisual.enabled?{...keyboardOffsetStyle,...voiceVisual.style}:voiceBgResolved ? { ...keyboardOffsetStyle, background: `url(${voiceBgResolved}) center/cover no-repeat` } : keyboardOffsetStyle}>{voiceVisual.enabled&&voiceBgResolved&&<div className="chat-call-visual-background" aria-hidden="true" style={{backgroundImage:`url(${voiceBgResolved})`}}/>}{favoriteLine&&<VoiceFavoriteDialog key={favoriteLine.id} draft={{kind:"call",sourceKey:`${session.id}:group:${favoriteLine.id}`,text:originalCallSpeech(favoriteLine.text),characterId:favoriteLine.senderCharacterId || session.contactId,role:favoriteLine.role,getAudio:async()=>subtitleAudioCacheRef.current.get(favoriteLine.id)}} onClose={()=>setFavoriteLine(null)}/>}{callState !== "ENDED" && <SpeechFailureNotice failure={speechFailure} onClose={clearSpeechFailure} busy={callState !== "IDLE"}/>}<VoiceCallLayout name={selectedCharacter ? groupMemberName(session, selectedCharacter.id, selectedCharacter) : "通话成员"} avatar="" userName={groupMemberName(session, "self", null, userNameRef.current)} userAvatar={effectiveUserAvatar} lines={selectedLines} roundStart={roundStarts[selectedCharacter?.id || ""] || null} playingId={playingSubtitleId} state={callState} duration={formatTime(callDuration)} queued={queuedTurns} error={replyError} onClearError={() => setReplyError(null)} onMinimize={onMinimize} onSummon={() => void runConversationTurn()} onInput={() => setInputOpen(true)} onHangup={handleHangup} onAccept={() => setCallState("IDLE")} onDecline={() => endCall(true)} incoming={initiator === "character"} onPlay={line => { const subtitle = subtitles.find(item => item.id === line.id); if (subtitle)
-        void playSubtitle(subtitle); }} onFavorite={id=>setFavoriteLine(subtitles.find(line=>line.id===id)||null)} onDelete={deleteSubtitle} outputName={outputName} onOutput={() => { void selectCallAudioOutput().then(() => setOutputName("已选设备")).catch(error => setReplyError(error instanceof Error ? error.message : "请在系统中选择播放设备")); }} group={{ count: participantIds.length + 1, title: session.groupName || "群聊", selectedId: selectedCharacter?.id || "", avatars: avatarStrip, onMembers: () => setMembersOpen(true), positions: scrollPositions.current }} settings={<><CallVolumeControl /><p>点击头像切换台词 点击喇叭播放原文</p><p>输入后点击召唤生成回复</p></>} input={<>{membersDialog}{inputOpen && <div className="chat-call-dialog-backdrop chat-call-input-backdrop" onClick={() => setInputOpen(false)}><div className="chat-call-dialog chat-call-input-dialog" role="dialog" aria-modal="true" aria-label="通话输入" style={keyboardOffsetStyle} onClick={e => e.stopPropagation()}><header><strong>输入消息</strong><button aria-label="关闭输入" onClick={() => setInputOpen(false)}><X /></button></header><form onSubmit={e => { e.preventDefault(); handleTextSubmit(); }}><textarea autoFocus rows={3} value={typedText} onChange={e => setTypedText(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-        e.preventDefault();
-        handleTextSubmit();
-    } }} placeholder="说点什么…"/><button type="submit" disabled={!typedText.trim() || callState !== "IDLE"}><Send size={16}/>发送</button></form></div></div>}</>}/></div>;
+    return <div className="gcall-voice-cards voicecall-cards" data-call-visual={voiceVisual.enabled?"voice":undefined} data-hide-call-toasts={voiceVisual.hideCallToasts || undefined} style={voiceVisual.enabled?{...keyboardOffsetStyle,...voiceVisual.style}:voiceBgResolved ? { ...keyboardOffsetStyle, background: `url(${voiceBgResolved}) center/cover no-repeat` } : keyboardOffsetStyle}>{voiceVisual.enabled&&voiceBgResolved&&<div className="chat-call-visual-background" aria-hidden="true" style={{backgroundImage:`url(${voiceBgResolved})`}}/>}{favoriteLine&&<VoiceFavoriteDialog key={favoriteLine.id} draft={{kind:"call",sourceKey:`${session.id}:group:${favoriteLine.id}`,text:originalCallSpeech(favoriteLine.text),characterId:favoriteLine.senderCharacterId || session.contactId,role:favoriteLine.role,getAudio:async()=>subtitleAudioCacheRef.current.get(favoriteLine.id)}} onClose={()=>setFavoriteLine(null)}/>}{callState !== "ENDED" && <SpeechFailureNotice failure={speechFailure} onClose={clearSpeechFailure} busy={callState !== "IDLE"}/>}<VoiceCallLayout name={selectedCharacter ? groupMemberName(session, selectedCharacter.id, selectedCharacter) : "通话成员"} avatar="" userName={groupMemberName(session, "self", null, userNameRef.current)} userAvatar={effectiveUserAvatar} lines={selectedLines} playingId={playingSubtitleId} state={callState} duration={formatTime(callDuration)} queued={queuedTurns} error={replyError} onClearError={() => setReplyError(null)} onMinimize={onMinimize} onSummon={() => void runConversationTurn()} onInput={() => setInputOpen(true)} onHangup={handleHangup} onAccept={() => setCallState("IDLE")} onDecline={() => endCall(true)} incoming={initiator === "character"} onPlay={line => { const subtitle = subtitles.find(item => item.id === line.id); if (subtitle)
+        void playSubtitle(subtitle); }} onFavorite={id=>setFavoriteLine(subtitles.find(line=>line.id===id)||null)} onDelete={deleteSubtitle} outputName={outputName} onOutput={() => { void selectCallAudioOutput().then(() => setOutputName("已选设备")).catch(error => setReplyError(error instanceof Error ? error.message : "请在系统中选择播放设备")); }} group={{ count: participantIds.length + 1, title: session.groupName || "群聊", selectedId: selectedCharacter?.id || "", avatars: avatarStrip, onMembers: () => setMembersOpen(true), positions: scrollPositions.current }} settings={<><CallVolumeControl /><p>点击头像切换台词 点击喇叭播放原文</p><p>输入后点击召唤生成回复</p></>} input={<>{membersDialog}{inputOpen && <VoiceInputDialog style={keyboardOffsetStyle} value={typedText} onChange={setTypedText} busy={callState !== "IDLE"} onSend={handleTextSubmit} onClose={() => setInputOpen(false)}/>}</>}/></div>;
 }

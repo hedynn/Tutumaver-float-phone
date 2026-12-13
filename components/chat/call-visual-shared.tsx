@@ -1,11 +1,15 @@
 "use client";
-import type {ReactNode} from "react";
+import type {CSSProperties,ReactNode} from "react";
 import {Video,VideoOff,PhoneOff,MessageSquare,MessageSquareOff} from "lucide-react";
 import type {Call039ComposeKind} from "./call039-shared-ui";
 
 /** Presentation only: used by both the connected screen and the offline preview. */
 export function VideoCallBackdrop({background,avatar}:{background?:string|null;avatar?:string|null}){
-  return <div className="videocall-bg-blur" style={{backgroundImage:background?`url(${background})`:avatar?`url(${avatar})`:"linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)"}}/>;
+  const image = background || avatar;
+  const backgroundImage = image
+    ? `url(${JSON.stringify(image)})`
+    : "linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)";
+  return <div className="videocall-bg-blur" style={{ backgroundImage, "--tvc-bg-image": backgroundImage } as CSSProperties} />;
 }
 export function VideoCallSelfPicture({src,name,children}:{src?:string|null;name:string;children?:ReactNode}){
   return <div className="videocall-self-cam" aria-label="我的通话画面">{children || (src?<img src={src} alt={name} className="w-full h-full object-cover"/>:<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--c-text)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>)}</div>;

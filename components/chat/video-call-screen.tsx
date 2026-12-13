@@ -747,7 +747,7 @@ export function VideoCallScreen({ session, character, onEnd, onConnect, initiato
     }
 
     return (
-        <div className="absolute inset-0 z-[100] flex flex-col bg-black text-white overflow-hidden call-keyboard-shift videocall-redesign" data-call-visual={callVisual.enabled?"video":undefined} style={{...keyboardOffsetStyle,...callVisual.style}}>
+        <div className="absolute inset-0 z-[100] flex flex-col bg-black text-white overflow-hidden call-keyboard-shift videocall-redesign" data-call-visual={callVisual.enabled?"video":undefined} data-hide-call-toasts={callVisual.hideCallToasts || undefined} style={{...keyboardOffsetStyle,...callVisual.style}}>
             {favoriteLine && <VoiceFavoriteDialog key={favoriteLine.id} draft={{kind:"call",sourceKey:`${session.id}:video:${favoriteLine.id}`,text:originalCallSpeech(favoriteLine.text),characterId:session.contactId,role:favoriteLine.role,getAudio:async()=>subtitleAudioCacheRef.current.get(favoriteLine.id)}} onClose={()=>setFavoriteLine(null)}/> }
             <UploadedVideoVolumeControl volume={uploadedVideoVolume} onChange={adjustUploadedVideoVolume} />
 

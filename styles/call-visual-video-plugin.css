@@ -1,0 +1,133 @@
+[data-call-visual="video"].videocall-redesign .videocall-bg-blur {
+        background-image:none !important;
+        filter:none !important;-webkit-filter:none !important;
+        transform:none !important;opacity:1 !important;
+      }
+[data-call-visual="video"].videocall-redesign .videocall-bg-blur::before {
+        content:"";position:absolute;inset:0;
+        background-image:var(--tvc-bg-image,none);
+        background-size:var(--tvc-bg-fit,cover);background-position:var(--tvc-bg-position,center);
+        background-repeat:no-repeat;filter:var(--tvc-bg-filter,none);-webkit-filter:var(--tvc-bg-filter,none);
+        transform:scale(var(--tvc-bg-zoom,1));opacity:var(--tvc-bg-opacity,1);pointer-events:none;
+      }
+[data-call-visual="video"].videocall-redesign .videocall-bg-blur::after { content:"";position:absolute;inset:0;background:var(--tvc-bg-overlay,transparent);pointer-events:none; }
+[data-call-visual="video"].gcall-video-root :is(.gcall-video-tile,.gcall-video-tile-self) > .chat-call-visual-background {
+  background-size: var(--tvc-bg-fit, cover);
+  background-position: var(--tvc-bg-position, center);
+  background-repeat: no-repeat;
+  filter: var(--tvc-bg-filter, none);
+  transform: scale(var(--tvc-bg-zoom, 1));
+  opacity: var(--tvc-bg-opacity, 1);
+}
+[data-call-visual="video"].gcall-video-root .chat-call-visual-background::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tvc-bg-overlay, transparent);
+}
+
+/* A mask on the scrolling ancestor isolates the bubbles from the camera/wallpaper. */
+[data-call-visual="video"] .call039-video-overlay {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-transcript .vc-glass-bubble {
+        border-radius: var(--tvc-bubble-radius, 17px) !important;
+        border: 1px solid var(--tvc-border, rgba(255,255,255,.22)) !important;
+        box-shadow: var(--tvc-shadow, 0 4px 16px rgba(0,0,0,.16)) !important;
+        backdrop-filter: blur(var(--tvc-blur, 10px)) !important;
+        -webkit-backdrop-filter: blur(var(--tvc-blur, 10px)) !important;
+      }
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-transcript .vc-line[data-role="assistant"] .vc-glass-bubble {
+        background: var(--tvc-other-bg) !important;
+        color: var(--tvc-other-text) !important;
+      }
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-transcript .vc-line[data-role="user"] .vc-glass-bubble {
+        background: var(--tvc-mine-bg) !important;
+        color: var(--tvc-mine-text) !important;
+        border-color: var(--tvc-mine-border) !important;
+      }
+
+[data-call-visual="video"] .vc-glass-bubble :is(.vc-original,.vc-translation,.vc-bubble-right,.vc-play) {
+  color: inherit !important;
+}
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-transcript .vc-speaker-label { color: var(--tvc-other-text) !important; }
+[data-call-visual="video"] .call039-transcript .vc-line[data-role="user"] .vc-speaker-label { color: var(--tvc-mine-text) !important; }
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-transcript .vc-translation { color: inherit !important; border-top-color: var(--tvc-border) !important; }
+[data-call-visual="video"][data-hide-call-toasts] .videocall-toast { display: none !important; }
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-transcript .vc-action-text {
+        color: var(--tvc-system-text) !important;
+        text-shadow: 0 1px 5px rgba(0,0,0,.55) !important;
+      }
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .videocall-toast,
+[data-call-visual="video"].gcall-video-root .gcall-video-error {
+        background: var(--tvc-system-bg) !important;
+        color: var(--tvc-system-text) !important;
+        border: 1px solid var(--tvc-border) !important;
+        border-radius: var(--tvc-bubble-radius, 17px) !important;
+        box-shadow: var(--tvc-shadow, none) !important;
+        backdrop-filter: blur(var(--tvc-blur, 10px)) !important;
+        -webkit-backdrop-filter: blur(var(--tvc-blur, 10px)) !important;
+      }
+
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-voice-compose {
+        background: var(--tvc-input-bg) !important;
+        border-radius: var(--tvc-input-radius, 17px) !important;
+        border: 1px solid var(--tvc-input-border) !important;
+        box-shadow: var(--tvc-shadow, none) !important;
+        backdrop-filter: blur(var(--tvc-input-blur, 10px)) !important;
+        -webkit-backdrop-filter: blur(var(--tvc-input-blur, 10px)) !important;
+      }
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-voice-compose input {
+        font-size: calc(12px * var(--app-text-scale, 1));
+        color: var(--tvc-input-text) !important;
+        caret-color: var(--tvc-input-text) !important;
+        background: transparent !important;
+      }
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-voice-compose input::placeholder {
+        color: var(--tvc-input-placeholder) !important;
+        opacity: 1 !important;
+      }
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-voice-compose > button:not(.call039-kind) {
+        background: var(--tvc-input-send-bg) !important;
+        color: var(--tvc-input-send-text) !important;
+      }
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-voice-compose > button.call039-kind {
+        background: var(--tvc-input-mode-bg) !important;
+        color: var(--tvc-input-text) !important;
+        border: 1px solid var(--tvc-input-border) !important;
+      }
+
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-video-controls > button,
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-temp-upload {
+  background:var(--tvc-action-bg)!important;color:var(--tvc-action-text)!important;border:1px solid var(--tvc-dialog-border)!important;
+}
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-video-controls > button.hang {background:var(--tvc-hangup-bg)!important;color:#fff!important;}
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-video-controls > button[aria-label="接听"] {background:var(--tvc-accept-bg)!important;color:#fff!important;}
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-disclaimer {background:var(--tvc-dialog-backdrop)!important;}
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-disclaimer > section {background:var(--tvc-dialog-bg)!important;color:var(--tvc-dialog-text)!important;border:1px solid var(--tvc-dialog-border)!important;border-radius:var(--tvc-dialog-radius)!important;}
+[data-call-visual="video"]:is(.videocall-redesign,.gcall-video-root) .call039-disclaimer section button {background:var(--tvc-dialog-button-bg)!important;color:var(--tvc-dialog-button-text)!important;}
+[data-call-visual="video"].gcall-video-root .chat-call-dialog-backdrop { background:var(--tvc-dialog-backdrop) !important; }
+[data-call-visual="video"].gcall-video-root .chat-call-dialog { background:var(--tvc-dialog-bg) !important;color:var(--tvc-dialog-text) !important;border:1px solid var(--tvc-dialog-border) !important;border-radius:var(--tvc-dialog-radius) !important; }
+[data-call-visual="video"].gcall-video-root .chat-call-dialog button:not(:where(header>button:has(>svg:only-child))) { background:var(--tvc-dialog-button-bg) !important;color:var(--tvc-dialog-button-text) !important; }
+
+[data-call-visual="video"] .call039-disclaimer > section,
+[data-call-visual="video"].gcall-video-root .chat-call-dialog,
+.call039-edit-backdrop[data-call-visual="video"] .call039-edit {
+  -webkit-backdrop-filter: blur(var(--tvc-dialog-blur, 10px)) !important;
+  backdrop-filter: blur(var(--tvc-dialog-blur, 10px)) !important;
+  box-shadow: var(--tvc-shadow, none) !important;
+}
+/* The transcript editor is portaled to body; mirror the video theme on that portal. */
+.call039-edit-backdrop[data-call-visual="video"] { background:var(--tvc-dialog-backdrop,rgba(0,0,0,.6)) !important; }
+.call039-edit-backdrop[data-call-visual="video"] .call039-edit {
+  background: var(--tvc-dialog-bg) !important;
+  color: var(--tvc-dialog-text) !important;
+  border: 1px solid var(--tvc-dialog-border) !important;
+  border-radius: var(--tvc-dialog-radius) !important;
+}
+.call039-edit-backdrop[data-call-visual="video"] .call039-edit-actions button {
+  font-size: 15px !important;
+  background: var(--tvc-dialog-button-bg) !important;
+  color: var(--tvc-dialog-button-text) !important;
+}

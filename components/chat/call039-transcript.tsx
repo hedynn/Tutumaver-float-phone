@@ -38,6 +38,7 @@ export function Call039Transcript({
   const [editing, setEditing] = useState<Call039Line | null>(null);
   const [original, setOriginal] = useState("");
   const [translation, setTranslation] = useState("");
+  const [editVisual, setEditVisual] = useState<{kind: string | null; vars: React.CSSProperties}>({kind: null, vars: {}});
 
   const closeMenu = useCallback(() => {
     setMenu(null);
@@ -46,7 +47,7 @@ export function Call039Transcript({
 
   const openMenu = (line: Call039Line, bubble: DOMRect) => {
     const host = container.current?.closest(
-      ".videocall-redesign,.gcall-video-root,[class*='phone039Call'],[class*='callScreen']"
+      "[data-call-visual],.videocall-redesign,.gcall-video-root,.voicecall-dark,.gcall-voice-cards,[class*='phone039Call'],[class*='callScreen']"
     ) as HTMLElement | null;
     setAnchor({ x: bubble.left + bubble.width / 2, y: bubble.top + bubble.height / 2, top: bubble.top, bottom: bubble.bottom, host });
     setMenu(line);
@@ -74,6 +75,19 @@ export function Call039Transcript({
       const parsed = splitBilingualText(selected.text);
       setOriginal(selected.kind === "action" ? selected.text : parsed?.original || selected.text);
       setTranslation(selected.kind === "action" ? "" : parsed?.translated || "");
+      // The editor is portaled to document.body to avoid clipping. Copy the active
+      // call's visual variables onto that portal so its scoped theme remains available.
+      const visualHost = anchor?.host;
+      const visualKind = visualHost?.getAttribute("data-call-visual") || null;
+      const visualVars: Record<string, string> = {};
+      if (visualHost && visualKind && typeof window !== "undefined") {
+        const computed = window.getComputedStyle(visualHost);
+        for (let i = 0; i < computed.length; i++) {
+          const name = computed.item(i);
+          if (name.startsWith("--tvc")) visualVars[name] = computed.getPropertyValue(name).trim();
+        }
+      }
+      setEditVisual({kind: visualKind, vars: visualVars as React.CSSProperties});
       setEditing(selected);
     } else {
       onCommand(id as Call039Command, selected);
@@ -118,7 +132,7 @@ export function Call039Transcript({
     )}
 
     {editing && createPortal(
-      <div className="call039-edit-backdrop" onPointerDown={e => {
+      <div className="call039-edit-backdrop" data-call-visual={editVisual.kind || undefined} style={editVisual.vars} onPointerDown={e => {
         if (e.target === e.currentTarget) setEditing(null);
       }}>
         <div className="call039-edit" role="dialog" aria-modal="true" aria-label="编辑通话内容">

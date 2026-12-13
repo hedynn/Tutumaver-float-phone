@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {Phone,Video} from "lucide-react";
+import {Phone,Upload,Video} from "lucide-react";
 import {loadChatSessions,getActiveChatSessionId,type ChatSession} from "@/lib/chat-storage";
 import {loadCharacters} from "@/lib/character-storage";
 import {resolveChatCharacterAvatar} from "@/lib/chat-profile-storage";
@@ -26,10 +26,10 @@ function PreviewSurface({kind,group,session}:{kind:CallVisualKind;group:CallVisu
   const avatar=character?resolveChatCharacterAvatar(character)||"":"";
   const name=character&&session?chatContactDisplayName(character.id,session):"对方";
   const myName=(session?resolveUserIdentity(session.contactId,"chat"):resolveUserIdentity())?.name||"我方";
-  const style=callVisualStyle(kind,group);
-  if(kind==="voice") return <div className="absolute inset-0 overflow-hidden voicecall-dark voicecall-cards" data-call-visual={group.enabled?"voice":undefined} style={group.enabled?style:background?{background:`url(${background}) center/cover no-repeat`}:{}}>
+  const style = callVisualStyle(kind, group);
+  if(kind==="voice") return <div className="absolute inset-0 overflow-hidden voicecall-dark voicecall-cards" data-call-visual={group.enabled?"voice":undefined} style={group.enabled?style:background?{background:`url(${JSON.stringify(background)}) center/cover no-repeat`}:{}}>
     {group.enabled&&background&&<div className="chat-call-visual-background" aria-hidden="true" style={{backgroundImage:`url(${background})`}}/>}
-    <VoiceCallLayout name={name} avatar={avatar} userName={myName} userAvatar={myAvatar} lines={voiceLines} roundStart={null} playingId={null} state="IDLE" duration="00:32" queued={0} error={null} onClearError={noop} onMinimize={noop} onSummon={noop} onInput={noop} onHangup={noop} incoming={false} onAccept={noop} onDecline={noop} onPlay={noop} onFavorite={noop} onRetry={noop} onDelete={noop} onOutput={noop} outputName="播放设备" input={null} settings={null}/>
+    <VoiceCallLayout name={name} avatar={avatar} userName={myName} userAvatar={myAvatar} lines={voiceLines} playingId={null} state="IDLE" duration="00:32" queued={0} error={null} onClearError={noop} onMinimize={noop} onSummon={noop} onInput={noop} onHangup={noop} incoming={false} onAccept={noop} onDecline={noop} onPlay={noop} onFavorite={noop} onRetry={noop} onDelete={noop} onOutput={noop} outputName="播放设备" input={null} settings={null}/>
   </div>;
   const lines:Call039Line[]=[
     {id:"preview-other",role:"assistant",kind:"speech",speakerName:name,text:"这是一段通话内容。"},
@@ -39,6 +39,7 @@ function PreviewSurface({kind,group,session}:{kind:CallVisualKind;group:CallVisu
   ];
   return <div className="absolute inset-0 flex flex-col bg-black text-white overflow-hidden call-keyboard-shift videocall-redesign" data-call-visual={group.enabled?"video":undefined} style={style}>
     <VideoCallBackdrop background={background} avatar={avatar}/><VideoCallSelfPicture src={appearance||myAvatar} name={myName}/><VideoCallInfo name={name} label="00:32 · 通话中"/>
+    <button type="button" className="call039-temp-upload" tabIndex={-1} aria-hidden="true"><Upload size={18}/></button>
     <div className="call039-video-overlay"><div className="call039-transcript">{lines.map(line=><Call039LineView key={line.id} line={line} showSpeaker onPlay={noop} onMenu={noop}/>)}</div></div>
     <VideoConnectedComposer kind="speech" draft="" busy={false} onKind={noop} onDraft={noop} onSend={noop} onSummon={noop}/>
     <div className="call039-video-controls"><VideoConnectedButtons camera={false} visible onCamera={noop} onHangup={noop} onVisibility={noop}/></div>
