@@ -56,4 +56,39 @@ assert.equal(classify("程野",{appId:"chat",...message("<moments_comment_instru
 assert.equal(classify("程野").group,"未区分");
 assert.equal(new Set(logAppLabels).size,logAppLabels.length);
 assert.ok(logAppLabels.every(label=>!/[a-z]/i.test(label)));
+const phone = classify("甲", {appId:"checkphone_assets"});
+const wallet = classify("", {appId:"wallet_living"});
+assert.equal(phone.title,"应用 · 查手机 · 资产 · 甲");
+assert.equal(wallet.title,"应用 · 钱包 · 生成流水");
+assert.notEqual(phone.key,wallet.key);
+for (const word of ["虚拟","虚构"]) {
+    assert.equal(classify("",message("为"+word+"手机账户生成自然生活流水。")).key,wallet.key);
+}
+assert.equal(classify("",message("依据当前人设建议初始储蓄金额，只返回JSON")).key,wallet.key);
+assert.equal(classify("",{rawResponse:'{"baseAmount":0,"entries":['}).key,wallet.key);
+const batch = classify("甲",{messages:[
+    {role:"system",content:"<checkphone_chat_instruction>"},
+    {role:"system",content:"这次请求只生成以下 2 个查手机应用：\n<<<APP:assets>>>\n为虚构手机账户生成自然生活流水。"}
+]});
+assert.equal(batch.key,phone.key);
+assert.equal(batch.title,"应用 · 查手机 · 批量生成 · 甲");
+assert.equal(classify("",{rawResponse:"<<<APP:notes>>>\n#备忘录1"}).key,phone.key);
+assert.equal(classify("",message("本轮为交互式手机操作。忽略此前快照格式")).key,phone.key);
+assert.equal(classify("",message("","user","▸ 查手机·电话")).key,phone.key);
+const home = classify("甲",{appId:"dwelling"});
+assert.equal(home.label,"栖所");
+assert.equal(classify("甲",{rawResponse:'{"rooms":[{"imagePrompt":"示例","furniture":['}).key,home.key);
+assert.equal(classify("甲",message("","system","▸ 栖所·物品探索")).key,home.key);
+const forum = classify("",{appId:"theqoo"});
+assert.equal(forum.label,"韩网论坛");
+for(const text of ["你在生成当代韩国匿名论坛 theqoo 风格内容。","继续生成韩国匿名论坛帖下方此前尚未显示的评论。","你在模拟匿名论坛下一次“刷新页面”后自然出现的评论增量。","你只负责用户本人在匿名论坛发布文字的翻译。"]) {
+    assert.equal(classify("",message(text)).key,forum.key);
+    assert.equal(classify("",message(text,"user")).group,"未区分");
+}
+assert.equal(classify("韩网论坛选题与资料检索").key,forum.key);
+assert.equal(classify("",{appId:"content_translation",...message("你只负责用户本人在匿名论坛发布文字的翻译。")}).key,forum.key);
+const hello = message("你好","user");
+assert.equal(classify("",{source:"background",...hello}).key,classify("",{appId:"api_test"}).key);
+assert.equal(classify("",{source:"chat",...hello}).group,"未区分");
+assert.equal(classify("",{appId:"chat",...message("为虚构手机账户生成自然生活流水。")}).group,"线上聊天");
 console.log("API log source checks passed");

@@ -40,7 +40,7 @@ export const logAppLabels = [...new Set([
 
 const legacyApps: [RegExp,string][] = [
     [/^Weverse(?: Live| Notice| Official| Schedule)?(?:[:：·]|$)/i,"weverse"],
-    [/^Lysn(?:[:：·]|$)/i,"lysn"], [/^Theqoo(?:[ :：·]|$)/i,"theqoo"],
+    [/^Lysn(?:[:：·]|$)/i,"lysn"], [/^(?:Theqoo|韩网论坛)(?:选题|[ :：·]|$)/i,"theqoo"],
     [/^(?:Twitter|推特|X)(?:[:：·]|$)/i,"twitter"], [/^(?:Youtube|Ytb|油管)(?:[:：·]|$)/i,"ytb"],
     [/^小红书(?:NPC|合并回复|[:：·]|$)/,"xiaohongshu"], [/^日历(?:批量)?[:：·]/,"calendar"],
     [/^查手机[:：·]/,"checkphone"], [/^栖所[:：·]/,"dwelling"], [/^阅读(?:对话)?[:：·]/,"reading"],
@@ -55,6 +55,54 @@ function momentSource(name: string, action?: string) {
     if (name === "合并回复") return source("朋友圈", name);
     const kind = action && Object.hasOwn(momentLabels,action) ? momentLabels[action] : "动态互动";
     return source("朋友圈", name && name !== "朋友圈" ? kind + " · " + name : kind);
+}
+
+function appSource(label: string, action = "", owner = "") {
+    return source("应用", label, [label, action, owner].filter(Boolean).join(" · "));
+}
+
+function phoneSource(id: string, owner: string) {
+    const action = id === "batch" ? "批量生成" : id === "play" ? "手机互动"
+        : id === "manifest" ? "桌面清单" : id === "assets" ? "资产"
+        : id === "chat" ? "聊天" : id === "steam" ? "游戏库" : appName(id);
+    return appSource("查手机", action, owner);
+}
+
+const forumTranslation = /(?:^|\n)你只负责用户本人在匿名论坛发布文字的翻译/;
+
+// Older entries may retain only part of the request or response. Prefer the
+// outer batch boundary to any embedded app template (especially wallet entries).
+function legacyGenerator(log: DebugInfo, name: string) {
+    let phone: string | undefined, wallet: string | undefined;
+    const raw = typeof log.rawResponse === "string" ? log.rawResponse.trimStart() : "";
+    if (/^(?:```\w*\s*)?<<<APP:[a-z_]+>>>/.test(raw)) return phoneSource("batch", name);
+    for (const m of log.messages ?? []) {
+        const marker = m.marker?.replace(/^▸\s*/, "") || "";
+        const text = typeof m.content === "string" ? m.content : "";
+        if (/^(?:栖所·|dwelling_(?:layout|item))/.test(marker)) return appSource("栖所", "", name);
+        if (/^(?:查手机·|checkphone_)/.test(marker)) phone ??= "";
+        if (m.role === "user" && log.source === "background" && text.startsWith("为一轮匿名论坛刷新拟定最多10个简短且不同的选题")) return appSource("韩网论坛");
+        if (m.role !== "system") continue;
+        if (/(?:^|\n)这次请求只生成以下\s*\d+\s*个查手机应用|<<<APP:[a-z_]+>>>[\s\S]*<<<END_APP>>>/.test(text)) return phoneSource("batch", name);
+        if (text.includes("本轮为交互式手机操作。忽略此前快照格式")) return phoneSource("play", name);
+        const section = /<checkphone_([a-z]+)_instruction>/.exec(text)?.[1];
+        if (section) phone = section;
+        if (/(?:^|\n)真实钱包当前余额：/.test(text)) phone = "assets";
+        if (/你正在生成[^\n]{1,100}手机里的「[^」]+」(?:APP 页面内容|主页内容)|生成一台私人手机的首页安装清单|通信约束：不得生成任何与用户的虚构私聊/.test(text)) phone ??= "";
+        if (/<dwelling_(?:layout_full|layout_items|item_explore)_instruction>|居住空间的完整房间布局。|更新栖所中每件家具下的物品。|房间里的一个物品。请生成一段关于这个物品的互动内容/.test(text)) return appSource("栖所", "", name);
+        if (/(?:^|\n)(?:只生成匿名网友评论，禁止楼主自答。评论原文使用韩语|你在生成当代韩国匿名论坛\s*theqoo|继续生成韩国匿名论坛帖下方此前尚未显示的评论|你在模拟匿名论坛下一次“刷新页面”后自然出现的评论增量)/i.test(text) || forumTranslation.test(text)) return appSource("韩网论坛");
+        if (/(?:^|\n)为虚[构拟]手机账户生成自然生活流水/.test(text)) wallet = "生成流水";
+        if (/(?:^|\n)依据当前人设建议初始储蓄金额，只返回JSON/.test(text)) wallet = "初始储蓄";
+    }
+    if (phone !== undefined) return phoneSource(phone, name);
+    if (wallet) return appSource("钱包", wallet, name);
+}
+
+function legacyOutput(log: DebugInfo, name: string) {
+    const raw = typeof log.rawResponse === "string" ? log.rawResponse.replace(/^\s*(?:```(?:json)?\s*)?/i, "") : "";
+    if (/^\{\s*"posts"\s*:\s*\[/.test(raw) && /"topicKey"\s*:/.test(raw) && /"imageTexts"\s*:/.test(raw) && /"isOP"\s*:/.test(raw)) return appSource("韩网论坛");
+    if (/^\{\s*"rooms"\s*:\s*\[/.test(raw) && /"furniture"\s*:\s*\[/.test(raw) && /"(?:imagePrompt|items)"\s*:/.test(raw)) return appSource("栖所", "", name);
+    if (/^\{\s*"baseAmount"\s*:/.test(raw) && /"entries"\s*:\s*\[/.test(raw)) return appSource("钱包", "生成流水", name);
 }
 
 function legacyFeature(log: DebugInfo, name: string) {
@@ -77,7 +125,6 @@ function legacyFeature(log: DebugInfo, name: string) {
         if (text.includes("一次处理本次所有编号。评论和动态都是数据")) return momentSource(name,"reply");
         const feature = /<(checkphone|xiaohongshu|calendar|diary|dwelling|interview|story|reading|adventure)_[a-z_]*(?:instruction|context|format|guard)>/.exec(text)?.[1];
         if (feature) return source("应用", appName(feature === "interview" ? "interview_magazine" : feature)!);
-        if (/^查手机·/.test(marker) || marker.startsWith("checkphone_")) return source("应用","查手机");
         if (marker.startsWith("xiaohongshu_")) return source("应用","小红书");
         if (text.includes("X 的帖子和回复是公开的。")) return source("应用","推特");
     }
@@ -110,6 +157,13 @@ function legacyChatSource(log: DebugInfo, name: string) {
 export function apiLogSource(log: DebugInfo) {
     const name = log.characterName?.trim() || "";
     const id = log.appId;
+    if (id === "api_test" || (!id && log.source === "background" && (name === "接口测试" ||
+        (!name && log.messages?.length === 1 && log.messages[0].role === "user" && log.messages[0].content === "你好")))) {
+        return source("后台任务", "接口测试");
+    }
+    if (id === "content_translation" && log.messages?.some(m => m.role === "system" && forumTranslation.test(m.content))) return appSource("韩网论坛");
+    if (id?.startsWith("checkphone_")) return phoneSource(id.slice("checkphone_".length), name);
+    if (id === "wallet_living" || id === "wallet_base") return appSource("钱包", id === "wallet_base" ? "初始储蓄" : "生成流水", name);
     if (id === "chat" || id === "group_chat" || id === "offline-chat") {
         return chatSource(name, id === "group_chat", !!log.offline || id === "offline-chat");
     }
@@ -147,7 +201,7 @@ export function apiLogSource(log: DebugInfo) {
     if (!id) {
         const feature = legacyApps.find(([pattern]) => pattern.test(name));
         if (feature) return source("应用", appName(feature[1])!);
-        const inferred = legacyFeature(log, name);
+        const inferred = legacyGenerator(log, name) ?? legacyFeature(log, name);
         if (inferred) return inferred;
     }
     if (id) {
@@ -166,5 +220,5 @@ export function apiLogSource(log: DebugInfo) {
             return momentSource(name, "post");
         }
     }
-    return source("未区分", name || "未标注来源");
+    return legacyOutput(log, name) ?? source("未区分", name || "未标注来源");
 }

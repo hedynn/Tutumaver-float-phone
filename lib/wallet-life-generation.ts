@@ -200,14 +200,14 @@ function withOpeningBalance(w: WalletState, value: unknown): WalletState {
   };
 }
 
-async function requestWalletGeneration(t: WalletTarget, w: WalletState, start: number, now: number, fresh: boolean, isCooldown = false, accountStarts?: ReadonlyMap<string, number>) {
+async function requestWalletGeneration(t: WalletTarget, w: WalletState, start: number, now: number, fresh: boolean, isCooldown = false, accountStarts?: ReadonlyMap<string, number>, logAppId?: "checkphone_assets") {
   const p = person(t), { api, preset } = apiFor(t);
   const section = fresh || Boolean(t.ownerId);
   const prompt = section ? walletSectionPrompt(t, w, start, now, fresh, isCooldown, accountStarts) : livingPrompt(t, w, start, now, false);
   const raw = await sendLLMRequest(api, preset, [
     { role: "system", content: prompt },
     { role: "user", content: fresh ? "一次给出初始储蓄金额与新流水。" : section ? "按指定账户 ID 返回新流水 JSON 对象。" : "给出这个账户的新流水 JSON 数组。" },
-  ], [], { characterName: p.character?.name, userName: p.identity?.name }, { skipOutputRegex: true, appId: "wallet_living" });
+  ], [], { characterName: p.character?.name, userName: p.identity?.name }, { skipOutputRegex: true, appId: "wallet_living", logAppId });
   return section
     ? parseWalletSection(raw, fresh)
     : { baseAmount: undefined, accounts: undefined, entries: parseWalletJson(raw, /\[[\s\S]*\]/, "生成的流水格式有误，请重试。") };
@@ -283,7 +283,7 @@ function walletRefreshWindow(w: WalletState, now: number, role: boolean) {
 }
 
 function assertUnchanged(t:WalletTarget,snapshot:string,persona:string){if(JSON.stringify(read(t))!==snapshot||person(t).text!==persona)throw Error('生成期间账户、设定或交易已变化，未覆盖已有钱包，请重试。');}
-export async function refreshWalletLiving(ownerId?:string):Promise<{count:number;skipped:number}>{
+export async function refreshWalletLiving(ownerId?:string, logAppId?: "checkphone_assets"):Promise<{count:number;skipped:number}>{
  const t=captureWalletTarget(ownerId),key=targetKey(t);if(running.has(key))throw Error('该账户正在生成，请稍后重试。');running.add(key);
  try{
   withdrawYtbIncome(t.ownerId,t.userIdentityId);
@@ -293,7 +293,7 @@ export async function refreshWalletLiving(ownerId?:string):Promise<{count:number
   let draft: WalletState = { ...original, roleAssetsInitialized: true };
   if (!fresh) draft = settleFixedWalletDraft(draft, now, roundWalletMoney);
   const needsAccounts = t.ownerId && ROLE_ACCOUNT_DEFAULTS.some(account => !draft.cards.some(card => card.id === account.id));
-  const generation = fresh || needsAccounts || !isCooldown ? await requestWalletGeneration(t, draft, start, now, fresh, isCooldown, accountStarts) : null;
+  const generation = fresh || needsAccounts || !isCooldown ? await requestWalletGeneration(t, draft, start, now, fresh, isCooldown, accountStarts, logAppId) : null;
   if (fresh && generation) draft = settleFixedWalletDraft(withOpeningBalance(draft, generation.baseAmount), now, roundWalletMoney);
   if (t.ownerId && generation) draft = prepareRoleAccounts(draft, generation.accounts, now);
   assertUnchanged(t, snapshot, persona);

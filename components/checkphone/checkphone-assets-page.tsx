@@ -12,7 +12,7 @@ export function CheckPhoneAssetsPage({ character, onBack }: { character: Charact
     if (loading) return;
     setLoading(true); setError("");
     try {
-      const result = await refreshWalletLiving(character.id);
+      const result = await refreshWalletLiving(character.id, "checkphone_assets");
       if (result.skipped) setError(`${result.skipped} 条流水的账户、币种或余额不符合要求，已跳过。`);
       else if (!result.count) setError("账户已同步，本次没有新增流水。");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "刷新失败"); }
