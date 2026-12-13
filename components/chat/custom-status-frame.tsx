@@ -4,7 +4,7 @@
 // AI 的 [状态栏] 壳内原文通过 window.STATUS_RAW（JS 取用）与 {{RAW}}（模板直插，已转义）注入。
 // 高度自适应桥与剧场画布同款；allow-scripts 无 same-origin，碰不到宿主页面与数据。
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 const FRAME_MIN_HEIGHT = 36;
 const FRAME_MAX_HEIGHT = 5000;
@@ -43,14 +43,18 @@ export function CustomStatusFrame({ html, raw, kind = "status", title = "自定�
     var nodes=b.querySelectorAll('*');for(var i=0;i<nodes.length;i++){var c=nodes[i].getBoundingClientRect();if(c.width||c.height)h=Math.max(h,c.bottom-Math.min(br.top,dr.top));}
     return Math.max(Math.ceil(h),${FRAME_MIN_HEIGHT});}
   function send(){var h=measure();if(h===lastHeight)return;lastHeight=h;parent.postMessage({source:'chat-status-frame',type:'resize',id:frameId,height:h},'*');}
-  function sched(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;send();requestAnimationFrame(send);});}
+  function sched(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;send();${kind === "status" ? "" : "requestAnimationFrame(send);"}});}
   window.addEventListener('load',sched);window.addEventListener('resize',sched);
   if(window.MutationObserver)new MutationObserver(sched).observe(document.documentElement,{attributes:true,childList:true,subtree:true,characterData:true});
   if(window.ResizeObserver){var ro=new ResizeObserver(sched);ro.observe(document.documentElement);ro.observe(document.body);}
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(sched);
   for(var i=0;i<document.images.length;i++){document.images[i].addEventListener('load',sched);document.images[i].addEventListener('error',sched);}
   document.addEventListener('click',function(event){var target=event.target&&event.target.closest?event.target.closest('[data-meeting-action]'):null;if(!target)return;var action=target.getAttribute('data-meeting-action');if(action==='accept'||action==='decline'){event.preventDefault();parent.postMessage({source:'chat-status-frame',type:'meeting-action',id:frameId,action:action},'*')}});
-  setTimeout(sched,30);setTimeout(sched,120);setTimeout(sched,500);setTimeout(sched,1500);
+  ${kind === "status" ? `sched();
+  document.addEventListener('transitionend',sched);
+  document.addEventListener('animationend',sched);
+  if(!window.ResizeObserver)setTimeout(sched,500);` :
+  "setTimeout(sched,30);setTimeout(sched,120);setTimeout(sched,500);setTimeout(sched,1500);"}
 })();</` + `script>`;
         return /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, `${bridge}</body>`) : doc + bridge;
     }, [html, raw, frameId, kind]);
@@ -60,7 +64,7 @@ export function CustomStatusFrame({ html, raw, kind = "status", title = "自定�
         setHeight(FRAME_MIN_HEIGHT);
     }, [html, raw, kind]);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const handleMessage = (event: MessageEvent) => {
             if (iframeRef.current && event.source !== iframeRef.current.contentWindow) return;
             const data = event.data as Record<string, unknown> | null;

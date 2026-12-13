@@ -48,7 +48,7 @@ import { EmojiPanel, StickerPanel } from "./emoji-panel";
 import { StickerSearchSuggest } from "./sticker-search-suggest";
 import { StateValuesPanel } from "./state-values-panel";
 import {FACE_SCENE_ID,faceActionText,parseUserFaceAction,canQuoteChatMessage} from "@/lib/chat-face-to-face";
-import { ChatStateDialog } from "./chat-state-dialog";
+import { ChatStateTrigger } from "./chat-state-dialog";
 import { generateChatCompletion, generateOfflineChatCompletion, flattenCompletionResult } from "@/lib/chat-engine";
 import { offlineSpeakerMap } from "@/lib/offline-speakers";
 import { RotateCcw, Volume2, History } from "lucide-react";
@@ -1466,7 +1466,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     },[forwardDraft,forwardSending]);
 
     const [showConfirmMultiDelete, setShowConfirmMultiDelete] = useState(false);
-    const [expandedMonologueId, setExpandedThinkingId] = useState<string | null>(null);
     // 思维链底部弹窗：存当前查看的 reasoning 文本，null = 关闭
     const [reasoningSheetText, setReasoningSheetText] = useState<string | null>(null);
     // 思维链翻译（弹窗内点击翻译按钮生成，切换弹窗内容时重置）
@@ -6224,6 +6223,51 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     const isVisualMedia = isChatVisualMedia(renderMsg);
                     const hiddenEmpty = isHiddenChatFlowMessage(renderMsg, bubbleDisplayContent);
                     const hasFoldedPanel = !(session.isGroup && statusRegionCfg.mode === "off") && !!(renderMsg.statusPanel || renderMsg.innerMonologue);
+                    const renderStateCard = () => (
+                        <>
+                            {/* 状态栏：一律裸渲染，不套便利贴外框（自定义模式下交给用户的渲染代码，
+                                否则 [状态栏] 原文直接走 markdown/内联 HTML，让 AI 直出的卡片自己当外框）。
+                                状态值跟内心独白走（留在便利贴里）；这轮没有内心独白时便利贴不出现，
+                                数值裸放在状态栏上方。 */}
+                            { (renderMsg.statusPanel || (!renderMsg.innerMonologue && cardStateValues && cardStateValues.length > 0)) && (
+                                <div className="chat-status-bare">
+                                    {!renderMsg.innerMonologue && cardStateValues && cardStateValues.length > 0 && (
+                                        <StateValuesPanel stateValues={cardStateValues} />
+                                    )}
+                                    {renderMsg.statusPanel && (
+                                        msg.statusRegionMode === "custom" && statusRegionCfg.renderHtml.trim() ? (
+                                            <CustomStatusFrame html={statusRegionCfg.renderHtml} raw={renderMsg.statusPanel} />
+                                        ) : (
+                                            <BilingualTextBlock text={msg.displayProjected ? renderMsg.statusPanel : renderDisplayText(renderMsg.statusPanel, 6, false)} mode="markdown" defaultExpanded={session.collapseBilingualTranslation !== false ? false : true} />
+                                        )
+                                    )}
+                                </div>
+                            )}
+                            {/* Inner monologue card (sticky note / journal style) */}
+                            {renderMsg.innerMonologue && (
+                                <div className="chat-thought-card">
+                                    {/* Decorative washi tape */}
+                                    <div className="chat-thought-tape-left" />
+                                    <div className="chat-thought-tape-right" />
+                                    {/* Title */}
+                                    <div className="chat-thought-title">
+                                        💭 内心独白
+                                    </div>
+                                    {/* State values panel */}
+                                    {cardStateValues && cardStateValues.length > 0 && (
+                                        <StateValuesPanel stateValues={cardStateValues} />
+                                    )}
+                                    <div className="chat-thought-body">
+                                        <BilingualTextBlock text={msg.displayProjected ? renderMsg.innerMonologue : renderDisplayText(renderMsg.innerMonologue, 6, false)} mode="markdown" defaultExpanded={session.collapseBilingualTranslation !== false ? false : true} />
+                                    </div>
+                                    {/* Signature */}
+                                    <div className="chat-thought-sig">
+                                        — {session.isGroup ? groupMemberName(session, msg.senderCharacterId || "", msg.senderCharacterId ? groupCharMap.get(msg.senderCharacterId) : null, msg.senderName || "群成员") : (character?.name || "TA")}
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    );
                     // 内心卡片只展示本轮实际输出的状态值；旧数据没有 freshStateValues 时回退到合并快照
                     const cardStateValues = msg.freshStateValues ?? msg.stateValues;
                     const isSilentThought = !visibleContent && !renderMsg.mediaType && hasFoldedPanel && msg.role !== "user";
@@ -6395,32 +6439,36 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                         {msg.role !== "user" && !isEmptyBubble && (
                                             isSilentThought ? (
                                                 /* Silent + inner monologue: no avatar, just heart */
-                                                <div
-                                                    onPointerDown={(e) => { e.stopPropagation(); handleMessagePointerDown(e, msg.id); }}
-                                                    onPointerUp={(e) => handleMessagePointerUp(e)}
-                                                    onPointerCancel={handleMessagePointerCancel}
-                                                    onPointerLeave={handleMessagePointerCancel}
-                                                    onPointerMove={(e) => {
-                                                        if (startPosRef.current) {
-                                                            const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                                            const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                                            if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                                        }
-                                                    }}
-                                                    onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
-                                                    onClick={(e) => {
-                                                        if (activeMessageId === msg.id) return;
-                                                        e.stopPropagation();
-                                                        setExpandedThinkingId(prev => prev === msg.id ? null : msg.id);
-                                                    }}
-                                                    className="chat-monologue-heart flex items-center justify-center shrink-0 w-[40px] h-[24px] relative cursor-pointer"
-                                                    title={session.isGroup ? `${msg.senderName || "群成员"}的折叠状态` : "查看折叠状态"}
-                                                    aria-label={session.isGroup ? `${msg.senderName || "群成员"}的折叠状态` : "查看折叠状态"}
-                                                    {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
-                                                >
-                                                    <span className="chat-monologue-heart ts-18 leading-none inline-block" {...(expandedMonologueId === msg.id ? { "data-active": "" } : {})}><svg viewBox="0 0 16 16" width="18" height="18" style={{display:"block"}}><path d="M8 14s-6-4-6-8c0-2.5 1.5-4 3.5-4 1 0 2 .5 2.5 1.5C8.5 2.5 9.5 2 10.5 2 12.5 2 14 3.5 14 6c0 4-6 8-6 8z" fill="currentColor"/></svg></span>
-                                                    {activeMessageId === msg.id && renderDeleteOnlyContextMenu(() => handleDeleteMessage(getStoredActionMessageId(msg)), () => startMultiSelectFromMessage(msg))}
-                                                </div>
+                                                <ChatStateTrigger container={wrapperRef} renderCard={renderStateCard}>
+                                                    {(open, expanded) => (
+                                                        <div
+                                                            onPointerDown={(e) => { e.stopPropagation(); handleMessagePointerDown(e, msg.id); }}
+                                                            onPointerUp={(e) => handleMessagePointerUp(e)}
+                                                            onPointerCancel={handleMessagePointerCancel}
+                                                            onPointerLeave={handleMessagePointerCancel}
+                                                            onPointerMove={(e) => {
+                                                                if (startPosRef.current) {
+                                                                    const dx = Math.abs(e.clientX - startPosRef.current.x);
+                                                                    const dy = Math.abs(e.clientY - startPosRef.current.y);
+                                                                    if (dx > 10 || dy > 10) handleMessagePointerCancel();
+                                                                }
+                                                            }}
+                                                            onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
+                                                            onClick={(e) => {
+                                                                if (activeMessageId === msg.id) return;
+                                                                e.stopPropagation();
+                                                                open();
+                                                            }}
+                                                            className="chat-monologue-heart flex items-center justify-center shrink-0 w-[40px] h-[24px] relative cursor-pointer"
+                                                            title={session.isGroup ? `${msg.senderName || "群成员"}的折叠状态` : "查看折叠状态"}
+                                                            aria-label={session.isGroup ? `${msg.senderName || "群成员"}的折叠状态` : "查看折叠状态"}
+                                                            {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
+                                                        >
+                                                            <span className="chat-monologue-heart ts-18 leading-none inline-block" {...(expanded ? { "data-active": "" } : {})}><svg viewBox="0 0 16 16" width="18" height="18" style={{display:"block"}}><path d="M8 14s-6-4-6-8c0-2.5 1.5-4 3.5-4 1 0 2 .5 2.5 1.5C8.5 2.5 9.5 2 10.5 2 12.5 2 14 3.5 14 6c0 4-6 8-6 8z" fill="currentColor"/></svg></span>
+                                                            {activeMessageId === msg.id && renderDeleteOnlyContextMenu(() => handleDeleteMessage(getStoredActionMessageId(msg)), () => startMultiSelectFromMessage(msg))}
+                                                        </div>
+                                                    )}
+                                                </ChatStateTrigger>
                                             ) : (
                                                 <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0">
                                                     {(() => {
@@ -6533,17 +6581,21 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                         )}
                                         </div>}
                                         {msg.role !== "user" && !isSilentThought && !isEmptyBubble && hasFoldedPanel && (
-                                            <button
-                                                onClick={(e) => { e.stopPropagation(); setExpandedThinkingId(prev => prev === msg.id ? null : msg.id); }}
-                                                className="chat-monologue-heart bg-none border-none cursor-pointer p-1 ts-14 leading-none self-end shrink-0 -ml-2"
-                                                {...(expandedMonologueId === msg.id ? { "data-active": "" } : {})}
-                                                title="查看折叠状态"
-                                                aria-label="查看折叠状态"
-                                            >
-                                                <svg viewBox="0 0 16 16" width="14" height="14" style={{display:"block"}}>
-                                                    <path d="M8 14s-6-4-6-8c0-2.5 1.5-4 3.5-4 1 0 2 .5 2.5 1.5C8.5 2.5 9.5 2 10.5 2 12.5 2 14 3.5 14 6c0 4-6 8-6 8z" fill="currentColor"/>
-                                                </svg>
-                                            </button>
+                                            <ChatStateTrigger container={wrapperRef} renderCard={renderStateCard}>
+                                                {(open, expanded) => (
+                                                    <button
+                                                        onClick={(e) => { e.stopPropagation(); open(); }}
+                                                        className="chat-monologue-heart bg-none border-none cursor-pointer p-1 ts-14 leading-none self-end shrink-0 -ml-2"
+                                                        {...(expanded ? { "data-active": "" } : {})}
+                                                        title="查看折叠状态"
+                                                        aria-label="查看折叠状态"
+                                                    >
+                                                        <svg viewBox="0 0 16 16" width="14" height="14" style={{display:"block"}}>
+                                                            <path d="M8 14s-6-4-6-8c0-2.5 1.5-4 3.5-4 1 0 2 .5 2.5 1.5C8.5 2.5 9.5 2 10.5 2 12.5 2 14 3.5 14 6c0 4-6 8-6 8z" fill="currentColor"/>
+                                                        </svg>
+                                                    </button>
+                                                )}
+                                            </ChatStateTrigger>
                                         )}
                                         {/* 仿真拉黑：角色消息被用户拒收的仿微信红色感叹号（角色气泡右侧） */}
                                         {msg.role === "assistant" && !isSilentThought && !isEmptyBubble && msg.status === "rejected" && (
@@ -6577,50 +6629,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 <div className="chat-msg-rejected-note">消息已发出，但被对方拒收了</div>
                             )}
 
-                            {!offlineMode && hasFoldedPanel && expandedMonologueId === msg.id && wrapperRef.current && createPortal(
-                                <ChatStateDialog container={wrapperRef.current} onClose={()=>setExpandedThinkingId(null)}>
-                            {/* 状态栏：一律裸渲染，不套便利贴外框（自定义模式下交给用户的渲染代码，
-                                否则 [状态栏] 原文直接走 markdown/内联 HTML，让 AI 直出的卡片自己当外框）。
-                                状态值跟内心独白走（留在便利贴里）；这轮没有内心独白时便利贴不出现，
-                                数值裸放在状态栏上方。 */}
-                            { (renderMsg.statusPanel || (!renderMsg.innerMonologue && cardStateValues && cardStateValues.length > 0)) && (
-                                <div className="chat-status-bare">
-                                    {!renderMsg.innerMonologue && cardStateValues && cardStateValues.length > 0 && (
-                                        <StateValuesPanel stateValues={cardStateValues} />
-                                    )}
-                                    {renderMsg.statusPanel && (
-                                        msg.statusRegionMode === "custom" && statusRegionCfg.renderHtml.trim() ? (
-                                            <CustomStatusFrame html={statusRegionCfg.renderHtml} raw={renderMsg.statusPanel} />
-                                        ) : (
-                                            <BilingualTextBlock text={msg.displayProjected ? renderMsg.statusPanel : renderDisplayText(renderMsg.statusPanel, 6, false)} mode="markdown" defaultExpanded={session.collapseBilingualTranslation !== false ? false : true} />
-                                        )
-                                    )}
-                                </div>
-                            )}
-                            {/* Inner monologue card (sticky note / journal style) */}
-                            {renderMsg.innerMonologue && (
-                                <div className="chat-thought-card">
-                                    {/* Decorative washi tape */}
-                                    <div className="chat-thought-tape-left" />
-                                    <div className="chat-thought-tape-right" />
-                                    {/* Title */}
-                                    <div className="chat-thought-title">
-                                        💭 内心独白
-                                    </div>
-                                    {/* State values panel */}
-                                    {cardStateValues && cardStateValues.length > 0 && (
-                                        <StateValuesPanel stateValues={cardStateValues} />
-                                    )}
-                                    <div className="chat-thought-body">
-                                        <BilingualTextBlock text={msg.displayProjected ? renderMsg.innerMonologue : renderDisplayText(renderMsg.innerMonologue, 6, false)} mode="markdown" defaultExpanded={session.collapseBilingualTranslation !== false ? false : true} />
-                                    </div>
-                                    {/* Signature */}
-                                    <div className="chat-thought-sig">
-                                        — {session.isGroup ? groupMemberName(session, msg.senderCharacterId || "", msg.senderCharacterId ? groupCharMap.get(msg.senderCharacterId) : null, msg.senderName || "群成员") : (character?.name || "TA")}
-                                    </div>
-                                </div>
-                            )}
-                                </ChatStateDialog>, wrapperRef.current)}
 
                         </div>
                     );
