@@ -10,6 +10,10 @@ export type CharacterRoutine={enabled:boolean;sleepFrom:string;sleepTo:string;mi
 export const DEFAULT_ROUTINE:CharacterRoutine={enabled:false,sleepFrom:'00:00',sleepTo:'02:00',minHours:6,maxHours:8,regularity:'flexible'};
 export function loadCharacterRoutine(id:string):CharacterRoutine {try{return {...DEFAULT_ROUTINE,...JSON.parse(kvGet(ROUTINE_KEY)||'{}')[id]};}catch{return {...DEFAULT_ROUTINE};}}
 export function saveCharacterRoutine(id:string,value:CharacterRoutine){let all:Record<string,CharacterRoutine>={};try{all=JSON.parse(kvGet(ROUTINE_KEY)||'{}');}catch{}all[id]=value;kvSet(ROUTINE_KEY,JSON.stringify(all));try{const cycles=JSON.parse(kvGet(CYCLE_KEY)||'{}');for(const key of Object.keys(cycles))if(key.startsWith(id+':')&&cycles[key].start>Date.now())delete cycles[key];kvSet(CYCLE_KEY,JSON.stringify(cycles));}catch{}}
+export function resetCharacterRoutines() {
+  kvSet(ROUTINE_KEY, "{}");
+  kvSet(CYCLE_KEY, "{}");
+}
 function minute(s:string){const [h,m]=s.split(':').map(Number);return (Number.isFinite(h)&&Number.isFinite(m))?h*60+m:0;}
 export function zonedEpoch(stamp:number,zone:string){let real=stamp;for(let i=0;i<4;i++){const local=Date.parse(formatZonedPromptTimestamp(new Date(real),zone).replace(' ','T')+':00Z');real+=stamp-local;}return real;}
 export type SleepState={sleeping:boolean;briefAwake:boolean;endsAt:number;cycleId:string};

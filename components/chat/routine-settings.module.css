@@ -1,19 +1,15 @@
-.section{font-family:inherit;color:var(--c-text)}
-.heading{font-family:inherit;font-weight:500;margin:18px 4px 8px;color:var(--c-text);opacity:.65;font-size:calc(12px * var(--app-text-scale,1));line-height:1.5}
-.group{overflow:hidden;border-radius:16px;background:var(--c-card)}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;min-height:54px;margin:0;padding:14px 16px;border-bottom:1px solid var(--c-border,rgba(127,127,127,.13))}
-.row:last-child{border-bottom:0}
-.label{flex:none;white-space:nowrap;font-size:calc(14px * var(--app-text-scale,1));font-weight:500;line-height:1.5}
-.field{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid var(--c-border,rgba(127,127,127,.18));border-radius:11px;background:var(--c-surface);color:var(--c-text);font-family:inherit;font-size:calc(14px * var(--app-text-scale,1));line-height:1.4;box-sizing:border-box}
-.select{flex:1;width:auto;max-width:72%;text-overflow:ellipsis}
-.block{padding:14px 16px;border-bottom:1px solid var(--c-border,rgba(127,127,127,.13))}
-.block>.label{display:block;margin-bottom:10px;white-space:normal}
-.range{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
-.separator{opacity:.6;font-size:calc(13px * var(--app-text-scale,1))}
-.range input{text-align:center}
-.range input[type=time]{appearance:none;-webkit-appearance:none;display:block;max-width:100%;font-variant-numeric:tabular-nums}
-.range input[type=time]::-webkit-date-and-time-value{min-width:0;text-align:center}
-.note{margin:9px 4px 0;color:var(--c-text);opacity:.6;font-size:calc(11px * var(--app-text-scale,1));line-height:1.7}
-.save{display:block;width:100%;margin:14px 0 0;padding:13px 16px;border:0;border-radius:13px;background:var(--c-text-title,var(--c-text));color:var(--c-card);font-family:inherit;font-size:calc(14px * var(--app-text-scale,1));font-weight:600;cursor:pointer}
-.notice{margin:10px 4px 0;font-size:calc(12px * var(--app-text-scale,1));line-height:1.6}
-@media(max-width:340px){.row{flex-wrap:wrap}.select{max-width:100%;flex-basis:100%}.range{gap:7px}.field{padding:10px 7px}}
+.select,.range,.range input {
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font-size: calc(12px * var(--app-text-scale,1));
+  min-width: 0;
+  text-align: right;
+  text-align-last: right;
+  min-height: 36px;
+}
+.select { max-width: 52%; text-overflow: ellipsis; }
+.range { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.range input[type=number] { width: 2.4em; text-align: center; text-align-last: center; }
+.range input[type=time] { width: 5em; appearance: none; -webkit-appearance: none; }
+.range input[type=time]::-webkit-date-and-time-value { text-align: center; }

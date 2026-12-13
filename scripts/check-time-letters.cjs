@@ -63,6 +63,12 @@ assert.equal(api.loadChatPlugins().filter(p=>p.manifest.id===LETTERS_ID).length,
 assert.equal(api.lettersEnabled(),true);
 await api.setNativeLetters(false);
 assert.equal(api.lettersEnabled(),false);
+api.writeLettersData({...store,[stateKey]:{...store[stateKey],roleSettings:{a:{enabled:false},b:{maxHistory:14}}}, logs:["keep"]});
+await api.resetLettersPreferences();
+assert.deepEqual(api.lettersConfig().settings,{});
+assert.deepEqual(api.readLettersData()[stateKey].roleSettings,{});
+assert.deepEqual(api.readLettersData()[stateKey].pendingNativeReplies.s,pending);
+assert.deepEqual(api.readLettersData().logs,["keep"]);
 const on=(name,fn)=>handlers[name]=fn;
 const mount=letters.setup({
   hooks:{on,transform:on},ui:{slot:on,toast:noop},prompts:{clear:noop},
@@ -86,7 +92,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,40));
 await tick();
 const button = name => [...host.querySelectorAll("button")].find(b=>b.textContent.includes(name));
 assert.ok(button("角色独立设置"));
-const scan = host.querySelector("button.letters-scan");
+const scan = host.querySelector(".letters-scan-row button");
 assert.equal(scan.disabled,false);
 let scans=0;
 scan.addEventListener("click",()=>scans++);
@@ -108,7 +114,7 @@ const role=host.querySelector("select");
 role.value="character:d";
 role.dispatchEvent(new window.Event("change",{bubbles:true}));
 await tick();
-assert.equal(host.querySelector("button.letters-scan").disabled,true);
+assert.equal(host.querySelector(".letters-scan-row button").disabled,true);
 assert.equal(switches()[1].getAttribute("aria-checked"),"false");
 dispose();
 await tick();

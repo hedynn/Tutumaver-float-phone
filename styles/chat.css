@@ -8379,7 +8379,7 @@
   flex-direction: column;
   gap: 12px;
 }
-.followup-menu .letters-groups h3 {
+.followup-menu h3 {
   margin: 0 6px -6px;
   font-size: calc(13px * var(--app-text-scale, 1));
   font-weight: 600;
@@ -8419,7 +8419,7 @@
   text-align-last: right;
   font-size: calc(12px * var(--app-text-scale, 1));
 }
-.followup-menu .letters-groups input[type=number] { width: 5em; }
+.followup-menu .letters-value input[type=number] { width: 4.5em; max-width: none; padding: 0; }
 
 .followup-menu .letters-scan-row { cursor: default; }
 .followup-menu .letters-scan {
@@ -8435,3 +8435,62 @@
   touch-action: manipulation;
 }
 .followup-menu .letters-scan:disabled { opacity: .45; }
+.followup-menu .letters-value,
+.followup-menu .schedule-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.followup-menu .schedule-value {
+  min-width: 0;
+  width: 3.6em;
+  padding: 0;
+}
+.followup-menu .schedule-range .schedule-value:first-child { text-align: right; }
+.followup-menu .schedule-range .schedule-value:last-of-type { text-align: left; }
+.followup-menu .menu-right select,
+.followup-menu .schedule-value {
+  font-size: calc(12px * var(--app-text-scale,1));
+  min-height: 36px;
+  color: var(--c-text);
+}
+.followup-menu .menu-right select { max-width: 42vw; text-overflow: ellipsis; }
+.followup-menu .menu-right input[type=time] { width: 5.4em; min-width: 0; padding: 0; }
+.followup-menu .letters-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0 4px;
+}
+.followup-menu .menu-desc,
+.followup-menu .menu-group-desc {
+  color: var(--c-text);
+  font-size: calc(10.8px * var(--app-text-scale,1));
+  line-height: 1.45;
+  font-weight: 500;
+}
+.followup-menu .menu-group-desc { margin: -4px 0 0; }
+.followup-menu .menu-group-desc:empty { display: none; }
+.followup-menu .letters-list {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.followup-menu .letters-record { margin-top: 6px; border-radius: 10px; }
+.followup-menu .letters-record .ui-swipe-content {
+  padding: 10px 12px;
+  background: var(--c-page-body-bg);
+}
+.followup-menu .letters-record-title {
+  font-weight: 600;
+  font-size: calc(12.6px * var(--app-text-scale,1));
+  line-height: 1.45;
+  color: var(--c-text-title);
+}
+.followup-menu .letters-record .ui-swipe-action { white-space: nowrap; }
+@media (max-width: 360px) {
+  .followup-menu .menu-item { gap: 8px; padding-inline: 12px; }
+  .followup-menu .schedule-value { width: 2.8em; }
+}

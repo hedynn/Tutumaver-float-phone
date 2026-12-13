@@ -52,7 +52,10 @@ function LettersSettings(p: Props) {
             </button>
             {p.open[key] && <div className="letters-details">
                 {key === "role" ? controls : <>
-                    {key === "pending" && <button type="button" onClick={p.refresh}>刷新本地记录</button>}
+                    {key === "pending" && <div className="letters-refresh">
+                        <span className="menu-desc">仅更新本地记录</span>
+                        <button type="button" className="letters-scan" aria-label="刷新本地记录" onClick={p.refresh}>刷新</button>
+                    </div>}
                     {key === "logs" && <button type="button" onClick={p.copy}>复制全部日志</button>}
                     <Records node={p.details[key]}/>
                 </>}
@@ -77,12 +80,12 @@ function LettersSettings(p: Props) {
     function number(key: string, label: string, unit: string, min: number) {
         return <label className="menu-item">
             <span className="menu-label-group"><span className="menu-label">{label}</span>{min === 0 && <span className="menu-desc">设为 0 关闭追问</span>}</span>
-            <input key={p.role + String(s[key])} type="number" inputMode="numeric" min={min} defaultValue={String(s[key])}
+            <span className="letters-value"><input key={p.role + String(s[key])} type="number" inputMode="numeric" min={min} defaultValue={String(s[key])}
                 onBlur={e => {
                     const v = e.currentTarget.valueAsNumber;
                     if (!Number.isSafeInteger(v) || v < min) e.currentTarget.value = String(s[key]);
                     else if (v !== s[key]) save(key, v);
-                }}/>{unit}
+                }}/>{unit}</span>
         </label>;
     }
     const controls = <>

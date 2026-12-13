@@ -1,8 +1,9 @@
 "use client";
+import {UserRound} from "lucide-react";
 import styles from "./routine-settings.module.css";
 import {Toggle} from "@/components/ui/form";
 import {cancelBailoutPrefix,cancelFollowUpBailout} from "@/lib/push-bailout-client";
-import {loadChatSessions} from "@/lib/chat-storage";
+import {getChatDirectory} from "@/lib/chat-storage";
 import {loadIdleReconnectRules} from "@/lib/idle-reconnect-storage";
 import {useState} from 'react';
 import {loadCharacters} from '@/lib/character-storage';
@@ -13,23 +14,37 @@ export function RoutineSettings(){
  const save=()=>{
   if(!r.sleepFrom||!r.sleepTo||!Number.isFinite(r.minHours)||!Number.isFinite(r.maxHours)||r.minHours<1||r.maxHours>16||r.maxHours<r.minHours){setNotice('请填写有效时间和1～16小时的睡眠范围。');return;}
   saveCharacterRoutine(id,r);
-  if(r.enabled){for(const rule of loadIdleReconnectRules().filter(x=>x.characterId===id))void cancelBailoutPrefix(`idle:${rule.id}:`);for(const session of loadChatSessions().filter(x=>x.contactId===id&&!x.isGroup))cancelFollowUpBailout(session.id);}
+  if(r.enabled){for(const rule of loadIdleReconnectRules().filter(x=>x.characterId===id))void cancelBailoutPrefix(`idle:${rule.id}:`);for(const session of getChatDirectory().sessions.filter(x=>x.contactId===id&&!x.isGroup))cancelFollowUpBailout(session.id);}
   setNotice('已保存；当前睡眠周期保留，新的范围从后续周期生效。');
  };
- return <section className={styles.section} aria-label="角色作息">
-  <h3 className={styles.heading}>角色 · {characters.find(character => character.id === id)?.timeZone || "设备时区"}</h3>
-  <div className={styles.group}><label className={styles.row}><span className={styles.label}>角色</span><select className={`${styles.field} ${styles.select}`} value={id} onChange={e=>{setId(e.target.value);setR(loadCharacterRoutine(e.target.value));setNotice('');}}><option value="">选择角色</option>{characters.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label></div>
-  {id&&<>
-   <h3 className={styles.heading}>作息</h3>
-   <div className={styles.group}>
-    <label className={styles.row}><span className={styles.label}>启用作息</span><Toggle checked={r.enabled} onChange={enabled=>update({enabled})}/></label>
-    <div className={styles.block}><span className={styles.label}>通常入睡范围</span><div className={styles.range}><input className={styles.field} aria-label="最早入睡" type="time" value={r.sleepFrom} onChange={e=>update({sleepFrom:e.target.value})}/><span className={styles.separator}>至</span><input className={styles.field} aria-label="最晚入睡" type="time" value={r.sleepTo} onChange={e=>update({sleepTo:e.target.value})}/></div></div>
-    <div className={styles.block}><span className={styles.label}>睡眠时长（小时）</span><div className={styles.range}><input className={styles.field} aria-label="最短睡眠小时" type="number" min={1} max={16} value={r.minHours} onChange={e=>update({minHours:Number(e.target.value)})}/><span className={styles.separator}>至</span><input className={styles.field} aria-label="最长睡眠小时" type="number" min={1} max={16} value={r.maxHours} onChange={e=>update({maxHours:Number(e.target.value)})}/></div></div>
-    <label className={styles.row}><span className={styles.label}>规律程度</span><select className={`${styles.field} ${styles.select}`} value={r.regularity} onChange={e=>update({regularity:e.target.value as CharacterRoutine['regularity']})}><option value="regular">比较规律</option><option value="flexible">经常浮动</option></select></label>
+ return <section className="menu-group" aria-label="角色作息">
+  <label className="menu-item">
+   <span className="chat-info-icon" style={{color:"var(--c-text-title)"}}><UserRound size={22} strokeWidth={1.75}/></span>
+   <span className="menu-label-group"><span className="menu-label">角色作息</span>
+    {id && <span className="menu-desc">{characters.find(c=>c.id===id)?.timeZone || "设备时区"}</span>}
+   </span>
+   <select className={styles.select} value={id} onChange={e=>{setId(e.target.value);setR(loadCharacterRoutine(e.target.value));setNotice('');}}>
+    <option value="">选择角色</option>{characters.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+   </select>
+  </label>
+  {id && <>
+   <div className="menu-item"><span className="menu-label">启用作息</span><Toggle checked={r.enabled} onChange={enabled=>update({enabled})}/></div>
+   <div className="menu-item"><span className="menu-label">入睡时间</span><div className={styles.range}>
+    <input aria-label="最早入睡" type="time" value={r.sleepFrom} onChange={e=>update({sleepFrom:e.target.value})}/>至
+    <input aria-label="最晚入睡" type="time" value={r.sleepTo} onChange={e=>update({sleepTo:e.target.value})}/>
+   </div></div>
+   <div className="menu-item"><span className="menu-label">睡眠时长</span><div className={styles.range}>
+    <input aria-label="最短睡眠小时" type="number" min={1} max={16} value={r.minHours} onChange={e=>update({minHours:Number(e.target.value)})}/>至
+    <input aria-label="最长睡眠小时" type="number" min={1} max={16} value={r.maxHours} onChange={e=>update({maxHours:Number(e.target.value)})}/>小时
+   </div></div>
+   <label className="menu-item"><span className="menu-label">规律程度</span>
+    <select className={styles.select} value={r.regularity} onChange={e=>update({regularity:e.target.value as CharacterRoutine['regularity']})}>
+     <option value="regular">比较规律</option><option value="flexible">经常浮动</option>
+    </select>
+   </label>
+   <div className="menu-item"><span className="menu-label-group"><span className="menu-desc">{notice || "日历安排优先。单聊延迟回复需开启「忙时挂起」。"}</span></span>
+    <button type="button" className="letters-scan" onClick={save}>保存</button>
    </div>
-   <p className={styles.note}>日历工作优先调整睡眠；偶尔夜醒仅提供简短回复机会。需在对应单聊开启「忙时挂起」。</p>
-   <button type="button" className={styles.save} onClick={save}>保存作息</button>
-   {notice&&<p className={styles.notice} role="status">{notice}</p>}
   </>}
  </section>;
 }

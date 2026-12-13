@@ -132,6 +132,17 @@ export async function setNativeLetters(enabled: boolean) {
     kvSet(CONFIG, JSON.stringify({...lettersConfig(), enabled}));
     emit(LETTERS_CHANGED_EVENT);
 }
+export async function resetLettersPreferences() {
+    await setNativeLetters(false);
+    const data = readLettersData();
+    const state = data["character-time-state-v2"];
+    if (state && typeof state === "object") {
+        data["character-time-state-v2"] = {...state, roleSettings: {}};
+        writeLettersData(data);
+    }
+    writeJson(CONFIG, {...lettersConfig(), enabled: false, settings: {}});
+}
+
 export function setLettersSetting(key: string, value: unknown) {
     const config = lettersConfig();
     if (!config) throw new Error("时间来信未初始化");
