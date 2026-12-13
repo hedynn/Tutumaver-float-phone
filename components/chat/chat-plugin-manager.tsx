@@ -14,9 +14,9 @@ import {
     CHAT_PLUGIN_ERROR_EVENT,
     clearChatPluginErrors,
     loadChatPluginErrors,
-    loadChatPlugins, LETTERS_NATIVE, LETTERS_ID, lettersConfig,
+    loadChatPlugins, LETTERS_ID, lettersConfig,
     setChatPluginEnabled,
-    uninstallChatPlugin, hasLegacyLettersCopy,
+    uninstallChatPlugin,
     updateChatPluginSettings,
 } from "@/lib/chat-plugin-storage";
 import { installChatPluginFromCode } from "@/lib/chat-plugin-loader";
@@ -31,8 +31,7 @@ function iconWrap(color: string) {
 }
 
 export function ChatPluginManager({ onBack }: { onBack: () => void }) {
-    const [legacyCopy, setLegacyCopy] = useState(hasLegacyLettersCopy);
-    const [plugins, setPlugins] = useState<InstalledChatPlugin[]>(() => loadChatPlugins().filter(p => p.code !== LETTERS_NATIVE));
+    const [plugins, setPlugins] = useState<InstalledChatPlugin[]>(() => loadChatPlugins("manager"));
     const [errors, setErrors] = useState(() => loadChatPluginErrors());
     const [safeMode, setSafeMode] = useState(() => isChatPluginSafeMode());
     const [showGuide, setShowGuide] = useState(false);
@@ -60,10 +59,7 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
     }, []);
 
     useEffect(() => {
-        const refresh = () => {
-            setPlugins(loadChatPlugins().filter(p => p.code !== LETTERS_NATIVE));
-            setLegacyCopy(hasLegacyLettersCopy());
-        };
+        const refresh = () => setPlugins(loadChatPlugins("manager"));
         const refreshErrors = () => setErrors(loadChatPluginErrors());
         window.addEventListener(CHAT_PLUGINS_CHANGED_EVENT, refresh);
         window.addEventListener(CHAT_PLUGIN_ERROR_EVENT, refreshErrors);
@@ -309,27 +305,6 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
                         </div>
                     )}
                 </div>
-
-                {legacyCopy && !plugins.some(p => p.manifest.id === LETTERS_ID) && (
-                    <div>
-                        <div className="settings-menu-section-title">旧版插件</div>
-                        <div className="menu-group" style={{ marginTop: 10 }}>
-                            <div className="menu-item">
-                                <div className="menu-icon" style={iconWrap("#8b5cf6")}><Puzzle size={17} /></div>
-                                <div className="menu-label-group">
-                                    <span className="menu-label">时间来信</span>
-                                    <span className="menu-desc">只清理旧版副本，保留内置版设置和履约记录</span>
-                                </div>
-                                <button type="button" className="ui-btn ui-btn-outline"
-                                    style={{ color: "var(--c-danger)", whiteSpace: "nowrap" }}
-                                    onClick={() => handleDelete(LETTERS_ID)}
-                                    onBlur={() => setConfirmDeleteId(null)}>
-                                    {confirmDeleteId === LETTERS_ID ? "确认清理" : "清理"}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
 
                 {/* 安装 */}
                 <div>

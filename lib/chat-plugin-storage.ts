@@ -52,7 +52,7 @@ function writeJson(key: string, value: unknown): void {
 
 // ── 安装表 ────────────────────────────────────────────────
 
-export function loadChatPlugins(): InstalledChatPlugin[] {
+export function loadChatPlugins(view?: "manager"): InstalledChatPlugin[] {
     const raw = readJson<InstalledChatPlugin[]>(PLUGINS_KEY, []);
     const list = Array.isArray(raw) ? raw : [];
     const builtinRevision = "0.13.3-kakao-classic";
@@ -73,12 +73,25 @@ export function loadChatPlugins(): InstalledChatPlugin[] {
         // An intentionally deleted plugin is not installed again.
         kvSet(BUILTIN_SEED_KEY, builtinRevision);
     }
-    return list.filter(p =>
+    const plugins = list.filter(p =>
         !!p && typeof p === "object"
         && typeof p.manifest?.id === "string"
         && typeof p.code === "string"
-        && !(p.manifest.id === LETTERS_ID && p.code === LETTERS_NATIVE && kvGet(CONFIG)))
+        && !(view !== "manager" && p.manifest.id === LETTERS_ID && p.code === LETTERS_NATIVE && kvGet(CONFIG)))
         .map(p => p.manifest.id === LETTERS_ID && kvGet(CONFIG) ? {...p, enabled:false} : p);
+
+    // Older migrations removed the install row. Expose the remaining copy only
+    // to the existing uninstall UI. Never persist it or pass it to the runtime.
+    if (view === "manager" && !plugins.some(p => p.manifest.id === LETTERS_ID)
+        && lettersConfig()?.migrated && (kvGet(DATA_PREFIX + LETTERS_ID) !== null
+            || Object.prototype.hasOwnProperty.call(readJson(FRAGMENTS_KEY, {}) ?? {}, LETTERS_ID))) {
+        plugins.push({
+            manifest: { id: LETTERS_ID, name: "时间来信", apiVersion: CHAT_PLUGIN_API_VERSION,
+                description: "仅剩旧版数据，卸载后保留内置版设置和履约记录。" },
+            code: LETTERS_NATIVE, enabled: false, settings: {}, installedAt: "", updatedAt: "",
+        });
+    }
+    return plugins;
 }
 
 export function saveChatPlugins(plugins: InstalledChatPlugin[]): void {
@@ -217,15 +230,6 @@ export function persistChatPlugin(manifest: ChatPluginManifest, code: string): {
     }
     saveChatPlugins(plugins);
     return { ok: true };
-}
-
-// Older migrations retired the placeholder but left its private bucket behind.
-export function hasLegacyLettersCopy(): boolean {
-    if (!lettersConfig()?.migrated) return false;
-    const plugins = readJson<InstalledChatPlugin[]>(PLUGINS_KEY, []);
-    return kvGet(DATA_PREFIX + LETTERS_ID) !== null
-        || Object.prototype.hasOwnProperty.call(readJson(FRAGMENTS_KEY, {}) ?? {}, LETTERS_ID)
-        || (Array.isArray(plugins) && plugins.some(p => p?.manifest?.id === LETTERS_ID));
 }
 
 function canRemoveLegacyLetters(): boolean {
