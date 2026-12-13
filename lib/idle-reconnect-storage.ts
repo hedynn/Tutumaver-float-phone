@@ -55,6 +55,7 @@ export function loadIdleReconnectRules(): IdleReconnectRule[] {
 function saveRules(rules: IdleReconnectRule[]): void {
     if (typeof window === "undefined") return;
     kvSet(IDLE_RECONNECT_RULES_KEY, JSON.stringify(rules.slice(0, 100)));
+    window.dispatchEvent(new Event("contact-schedules-changed"));
 }
 
 /** 每角色一条：同角色再建即替换。 */

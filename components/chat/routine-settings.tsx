@@ -8,6 +8,12 @@ import {loadIdleReconnectRules} from "@/lib/idle-reconnect-storage";
 import {useState} from 'react';
 import {loadCharacters} from '@/lib/character-storage';
 import {DEFAULT_ROUTINE,loadCharacterRoutine,saveCharacterRoutine,type CharacterRoutine} from '@/lib/character-routine';
+export function TimeField({label,value,onChange}:{label:string;value:string;onChange:(value:string)=>void}){
+ return <label className={styles.time}>
+  <span aria-hidden="true">{value || "--:--"}</span>
+  <input type="time" aria-label={label} value={value} onChange={e=>onChange(e.target.value)}/>
+ </label>;
+}
 export function RoutineSettings(){
  const characters=loadCharacters();const [id,setId]=useState('');const [r,setR]=useState<CharacterRoutine>({...DEFAULT_ROUTINE});const [notice,setNotice]=useState('');
  const update=(patch:Partial<CharacterRoutine>)=>{const next={...r,...patch};setR(next);setNotice('');};
@@ -28,21 +34,21 @@ export function RoutineSettings(){
    </select>
   </label>
   {id && <>
-   <div className="menu-item"><span className="menu-label">启用作息</span><Toggle checked={r.enabled} onChange={enabled=>update({enabled})}/></div>
-   <div className="menu-item"><span className="menu-label">入睡时间</span><div className={styles.range}>
-    <input aria-label="最早入睡" type="time" value={r.sleepFrom} onChange={e=>update({sleepFrom:e.target.value})}/>至
-    <input aria-label="最晚入睡" type="time" value={r.sleepTo} onChange={e=>update({sleepTo:e.target.value})}/>
+   <div className="menu-item"><span className="menu-label-group"><span className="menu-label">启用作息</span></span><Toggle checked={r.enabled} onChange={enabled=>update({enabled})}/></div>
+   <div className="menu-item"><span className="menu-label-group"><span className="menu-label">入睡时间</span></span><div className={styles.range}>
+    <TimeField label="最早入睡" value={r.sleepFrom} onChange={value=>update({sleepFrom:value})}/>至
+    <TimeField label="最晚入睡" value={r.sleepTo} onChange={value=>update({sleepTo:value})}/>
    </div></div>
-   <div className="menu-item"><span className="menu-label">睡眠时长</span><div className={styles.range}>
+   <div className="menu-item"><span className="menu-label-group"><span className="menu-label">睡眠时长</span></span><div className={styles.range}>
     <input aria-label="最短睡眠小时" type="number" min={1} max={16} value={r.minHours} onChange={e=>update({minHours:Number(e.target.value)})}/>至
     <input aria-label="最长睡眠小时" type="number" min={1} max={16} value={r.maxHours} onChange={e=>update({maxHours:Number(e.target.value)})}/>小时
    </div></div>
-   <label className="menu-item"><span className="menu-label">规律程度</span>
+   <label className="menu-item"><span className="menu-label-group"><span className="menu-label">规律程度</span></span>
     <select className={styles.select} value={r.regularity} onChange={e=>update({regularity:e.target.value as CharacterRoutine['regularity']})}>
      <option value="regular">比较规律</option><option value="flexible">经常浮动</option>
     </select>
    </label>
-   <div className="menu-item"><span className="menu-label-group"><span className="menu-desc">{notice || "日历安排优先。单聊延迟回复需开启「忙时挂起」。"}</span></span>
+   <div className="menu-item"><span className="menu-label-group"><span className="menu-desc">{notice || "日历安排优先，单聊延迟回复需开启「忙时挂起」。"}</span></span>
     <button type="button" className="letters-scan" onClick={save}>保存</button>
    </div>
   </>}

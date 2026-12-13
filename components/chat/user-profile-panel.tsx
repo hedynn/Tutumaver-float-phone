@@ -1,6 +1,6 @@
 "use client";
 import {isAndroidApp,nativeNotificationGranted,refreshNativeNotificationPermission} from "@/lib/android-notifications";
-import {RoutineSettings} from "./routine-settings";
+import {RoutineSettings, TimeField} from "./routine-settings";
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
 import { useState, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
@@ -960,7 +960,7 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
     return (
         <PageShell title="时间来信与追发" onBack={onBack} className="absolute inset-0 z-[100]">
             <div className="page-menu profile-settings-menu followup-menu">
-                <div className="menu-group">
+                <ScheduledMessages key={resetKey}>
                     <div className="menu-item">
                         <ProfileSettingsIcon icon={Mail} color={BINDING_ACCENTS.api} />
                         <div className="menu-label-group">
@@ -979,7 +979,7 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
                         </div>
                         <div className="menu-right"><Toggle checked={!enabled && config.enabled !== false} disabled={saving} onChange={next => void switchMode(false, next)}/></div>
                     </div>
-                </div>
+                </ScheduledMessages>
                 {status === "loading" && <p className="menu-group-desc">正在读取本机记录…</p>}
                 {status === "error" && <button className="menu-group-desc" onClick={() => retry(n => n + 1)}>
                     读取失败，请保留旧插件。点此重试
@@ -1708,6 +1708,44 @@ function ContactScheduleSettings() {
     const [quietEnabled, setQuietEnabled] = useState(Boolean(storedQuiet));
     const [quietStart, setQuietStart] = useState(storedQuiet ? `${storedQuiet[1].padStart(2, "0")}:${storedQuiet[2]}` : "23:00");
     const [quietEnd, setQuietEnd] = useState(storedQuiet ? `${storedQuiet[3].padStart(2, "0")}:${storedQuiet[4]}` : "08:00");
+    const persistQuietHours = (enabled: boolean, start: string, end: string) => {
+        savePushQuietHours(enabled && start && end ? `${start}-${end}` : "");
+    };
+
+    return <>
+        <h3>联系与作息</h3>
+        <div className="menu-group">
+            <div className="menu-item">
+                <ProfileSettingsIcon icon={Moon} color={BINDING_ACCENTS.memory} />
+                <div className="menu-label-group">
+                    <span className="menu-label">安静时段</span>
+                    <span className="menu-desc">用于普通追发、久未联系和离线推送</span>
+                </div>
+                <Toggle
+                    checked={quietEnabled}
+                    onChange={enabled => { setQuietEnabled(enabled); persistQuietHours(enabled, quietStart, quietEnd); }}
+                />
+            </div>
+            {quietEnabled && (
+                <div className="menu-item">
+                    <div className="menu-label-group">
+                        <span className="menu-label">时段</span>
+                    </div>
+                    <div className="menu-right schedule-range">
+                        <TimeField label="安静开始" value={quietStart} onChange={value => { setQuietStart(value); persistQuietHours(true, value, quietEnd); }} />
+                        <span>至</span>
+                        <TimeField label="安静结束" value={quietEnd} onChange={value => { setQuietEnd(value); persistQuietHours(true, quietStart, value); }} />
+                    </div>
+                </div>
+            )}
+        </div>
+        <RoutineSettings />
+    </>;
+}
+
+function ScheduledMessages({children}: {children: ReactNode}) {
+    const [open, setOpen] = useState(false);
+    const characters = useMemo(() => loadCharacters(), []);
     const [timedSchedules, setTimedSchedules] = useState<TimedWakeSchedule[]>(loadTimedWakeSchedules);
     const [idleRules, setIdleRules] = useState<IdleReconnectRule[]>(loadIdleReconnectRules);
     const [tmMode, setTmMode] = useState<"idle" | "once">("idle");
@@ -1726,9 +1764,10 @@ function ContactScheduleSettings() {
     };
 
 
-    const persistQuietHours = (enabled: boolean, start: string, end: string) => {
-        savePushQuietHours(enabled && start && end ? `${start}-${end}` : "");
-    };
+    useEffect(() => {
+        window.addEventListener("contact-schedules-changed", refreshTimedSchedules);
+        return () => window.removeEventListener("contact-schedules-changed", refreshTimedSchedules);
+    }, []);
 
     const UNIT_MS = { minute: 60_000, hour: 3_600_000, day: 86_400_000 } as const;
     const UNIT_LABEL = { minute: "分钟", hour: "小时", day: "天" } as const;
@@ -1755,7 +1794,9 @@ function ContactScheduleSettings() {
             consecutiveCount: 0,
             createdAt: Date.now(),
         };
+        const previous = idleRules.find(item => item.characterId === tmCharId);
         upsertIdleReconnectRule(rule);
+        if (previous) void cancelBailoutPrefix(`idle:${previous.id}:`);
         setTmBusy(true);
         setTmHint("已保存本地规则，正在预约离线推送...");
         const armResult = await armIdleReconnectBailout(rule);
@@ -1763,13 +1804,12 @@ function ContactScheduleSettings() {
         setTmHint(armResult.ok
             ? `已创建：每次在 ${amount}～${tmIdleMax}${UNIT_LABEL[tmIdleUnit]}内随机等待，再决定是否联系；服务端离线推送已预约。`
             : `已创建本地规则，但离线推送未预约成功：${armResult.reason}`);
-        refreshTimedSchedules();
     };
 
     const handleDeleteIdleRule = (rule: IdleReconnectRule) => {
+        setTmHint(null);
         removeIdleReconnectRule(rule.id);
         void cancelBailoutPrefix(`idle:${rule.id}:`);
-        refreshTimedSchedules();
     };
 
     const handleCreateTimedMsg = async () => {
@@ -1801,65 +1841,74 @@ function ContactScheduleSettings() {
         setTmHint(armResult.ok
             ? `已创建：${amount}${UNIT_LABEL[tmUnit]}后 TA 会主动来找你；服务端离线推送已预约。`
             : `已创建本地定时，但离线推送未预约成功：${armResult.reason}`);
-        refreshTimedSchedules();
     };
 
     const handleDeleteTimedMsg = (schedule: TimedWakeSchedule) => {
+        setTmHint(null);
         removeTimedWakeSchedule(schedule.id);
         cancelBailoutKey(`timedwake:${schedule.id}`);
-        refreshTimedSchedules();
     };
 
     const formatFireAt = (fireAt: number) => {
-        const remainMinutes = Math.max(0, Math.round((fireAt - Date.now()) / 60000));
-        const remain = remainMinutes >= 1440
-            ? `${Math.round(remainMinutes / 1440 * 10) / 10} 天后`
-            : remainMinutes >= 60
-                ? `${Math.round(remainMinutes / 60 * 10) / 10} 小时后`
-                : `${remainMinutes} 分钟后`;
-        const absolute = new Date(fireAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-        return `${remain}（${absolute}）`;
+        const time = new Date(fireAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+        return (fireAt <= Date.now() ? "待处理" : "已排期") + " · " + time;
     };
 
+    const tasks = [...idleRules, ...timedSchedules];
+    const names = [...new Set(tasks.map(task => task.characterId))]
+        .map(id => characters.find(c => c.id === id)?.name ?? "未知角色");
     return <>
-        <h3>联系与作息</h3>
         <div className="menu-group">
-            <div className="menu-item">
-                <ProfileSettingsIcon icon={Moon} color={BINDING_ACCENTS.memory} />
-                <div className="menu-label-group">
-                    <span className="menu-label">安静时段</span>
-                    <span className="menu-desc">用于普通追发、久未联系和离线推送</span>
-                </div>
-                <Toggle
-                    checked={quietEnabled}
-                    onChange={enabled => { setQuietEnabled(enabled); persistQuietHours(enabled, quietStart, quietEnd); }}
-                />
-            </div>
-            {quietEnabled && (
-                <div className="menu-item">
-                    <div className="menu-label-group">
-                        <span className="menu-label">时段</span>
-                    </div>
-                    <div className="menu-right flex items-center gap-1">
-                        <input
-                            type="time"
-                            className="border-none outline-none bg-transparent ts-13 text-[var(--c-text)]"
-                            value={quietStart}
-                            onChange={e => { setQuietStart(e.target.value); persistQuietHours(true, e.target.value, quietEnd); }}
-                        />
-                        <span className="ts-13 opacity-60">至</span>
-                        <input
-                            type="time"
-                            className="border-none outline-none bg-transparent ts-13 text-[var(--c-text)]"
-                            value={quietEnd}
-                            onChange={e => { setQuietEnd(e.target.value); persistQuietHours(true, quietStart, e.target.value); }}
-                        />
-                    </div>
-                </div>
-            )}
+            {children}
+            <button type="button" className="menu-item schedule-summary" aria-expanded={open} onClick={() => setOpen(!open)}>
+                <ProfileSettingsIcon icon={Clock} color={BINDING_ACCENTS.voice} />
+                <span className="menu-label-group">
+                    <span className="menu-label">定时主动消息</span>
+                    <span className="menu-desc">{names.length ? names.join("、") : "久未联系或延时发送"}</span>
+                </span>
+                <span className="menu-right">
+                    {tasks.length ? `本机已设 ${tasks.length} 项` : "未设置"}
+                    <ChevronRight size={16} style={open ? { transform: "rotate(90deg)" } : undefined}/>
+                </span>
+            </button>
         </div>
-        <RoutineSettings />
-        <h3>定时主动消息</h3>
+        {open && <>
+        {(timedSchedules.length > 0 || idleRules.length > 0) && (
+            <>
+                <h3>本机排期</h3>
+                <div className="menu-group">
+                    {idleRules.map(rule => {
+                        const charName = characters.find(c => c.id === rule.characterId)?.name ?? "未知角色";
+                        const hours = Math.floor(rule.intervalMinutes / 60);
+                        const minutes = rule.intervalMinutes % 60;
+                        const intervalLabel = `${hours ? `${hours}小时` : ""}${minutes ? `${minutes}分钟` : hours ? "" : "0分钟"}`;
+                        const max=rule.maxIntervalMinutes??rule.intervalMinutes;const maxLabel=`${Math.floor(max/60)?`${Math.floor(max/60)}小时`:""}${max%60?`${max%60}分钟`:max>=60?"":"0分钟"}`;
+                        return (
+                            <div key={rule.id} className="menu-item">
+                                <div className="menu-label-group" style={{ minWidth: 0, flex: 1 }}>
+                                    <span className="menu-label">{charName} · 久未联系</span>
+                                    <span className="menu-desc">{rule.consecutiveCount >= IDLE_RECONNECT_MAX_CONSECUTIVE ? "等待你回复" : "已启用"} · {intervalLabel}～{maxLabel} · {rule.consecutiveCount}/{IDLE_RECONNECT_MAX_CONSECUTIVE} 次</span>
+                                </div>
+                                <button className="ui-btn ui-btn-outline py-1 px-3 ts-12" disabled={tmBusy} style={{ whiteSpace: "nowrap", color: "var(--c-danger)" }} onClick={() => handleDeleteIdleRule(rule)}>删除</button>
+                            </div>
+                        );
+                    })}
+                    {timedSchedules.map(schedule => {
+                        const charName = characters.find(c => c.id === schedule.characterId)?.name ?? "未知角色";
+                        return (
+                            <div key={schedule.id} className="menu-item">
+                                <div className="menu-label-group" style={{ minWidth: 0, flex: 1 }}>
+                                    <span className="menu-label">{charName} · 延时发送</span>
+                                    <span className="menu-desc">{formatFireAt(schedule.fireAt)}</span>
+                                </div>
+                                <button className="ui-btn ui-btn-outline py-1 px-3 ts-12" disabled={tmBusy} style={{ whiteSpace: "nowrap", color: "var(--c-danger)" }} onClick={() => handleDeleteTimedMsg(schedule)}>删除</button>
+                            </div>
+                        );
+                    })}
+                </div>
+            </>
+        )}
+        <h3>新建定时消息</h3>
         <div className="menu-group">
             <div className="menu-item">
                 <ProfileSettingsIcon icon={Send} color={BINDING_ACCENTS.preset} />
@@ -1870,7 +1919,7 @@ function ContactScheduleSettings() {
                     <select
                         className="text-right border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                         value={tmMode}
-                        onChange={e => setTmMode(e.target.value as "idle" | "once")}
+                        onChange={e => { setTmMode(e.target.value as "idle" | "once"); setTmHint(null); }}
                     >
                         <option value="idle">久未联系（重复）</option>
                         <option value="once">延时发送（一次）</option>
@@ -1886,10 +1935,10 @@ function ContactScheduleSettings() {
                     <select
                         className="text-right border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                         value={tmCharId}
-                        onChange={e => setTmCharId(e.target.value)}
+                        onChange={e => { setTmCharId(e.target.value); setTmHint(null); }}
                     >
                         <option value="">选择角色...</option>
-                        {loadCharacters().map(character => (
+                        {characters.map(character => (
                             <option key={character.id} value={character.id}>{character.name}</option>
                         ))}
                     </select>
@@ -1958,40 +2007,6 @@ function ContactScheduleSettings() {
                 : "每个角色保留一条定时消息。关闭应用后需开启离线推送。")}
         </p>
 
-        {(timedSchedules.length > 0 || idleRules.length > 0) && (
-            <>
-                <h3>已排期</h3>
-                <div className="menu-group">
-                    {idleRules.map(rule => {
-                        const charName = loadCharacters().find(c => c.id === rule.characterId)?.name ?? "未知角色";
-                        const hours = Math.floor(rule.intervalMinutes / 60);
-                        const minutes = rule.intervalMinutes % 60;
-                        const intervalLabel = `${hours ? `${hours}小时` : ""}${minutes ? `${minutes}分钟` : hours ? "" : "0分钟"}`;
-                        const max=rule.maxIntervalMinutes??rule.intervalMinutes;const maxLabel=`${Math.floor(max/60)?`${Math.floor(max/60)}小时`:""}${max%60?`${max%60}分钟`:max>=60?"":"0分钟"}`;
-                        return (
-                            <div key={rule.id} className="menu-item">
-                                <div className="menu-label-group" style={{ minWidth: 0, flex: 1 }}>
-                                    <span className="menu-label">{charName} · 随机 {intervalLabel}～{maxLabel}（连发 {rule.consecutiveCount}/{IDLE_RECONNECT_MAX_CONSECUTIVE}）</span>
-                                    <span className="menu-desc" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>每轮重新抽取机会，有待回复时优先处理</span>
-                                </div>
-                                <button className="ui-btn ui-btn-outline py-1 px-3 ts-12" style={{ whiteSpace: "nowrap", color: "var(--c-danger)" }} onClick={() => handleDeleteIdleRule(rule)}>删除</button>
-                            </div>
-                        );
-                    })}
-                    {timedSchedules.map(schedule => {
-                        const charName = loadCharacters().find(c => c.id === schedule.characterId)?.name ?? "未知角色";
-                        return (
-                            <div key={schedule.id} className="menu-item">
-                                <div className="menu-label-group" style={{ minWidth: 0, flex: 1 }}>
-                                    <span className="menu-label">{charName} · {formatFireAt(schedule.fireAt)}</span>
-                                    <span className="menu-desc" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>固定时间后主动来找你</span>
-                                </div>
-                                <button className="ui-btn ui-btn-outline py-1 px-3 ts-12" style={{ whiteSpace: "nowrap", color: "var(--c-danger)" }} onClick={() => handleDeleteTimedMsg(schedule)}>删除</button>
-                            </div>
-                        );
-                    })}
-                </div>
-            </>
-        )}
+        </>}
     </>;
 }

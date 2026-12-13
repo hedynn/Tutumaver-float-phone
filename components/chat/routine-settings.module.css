@@ -10,6 +10,26 @@
 }
 .select { max-width: 52%; text-overflow: ellipsis; }
 .range { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
-.range input[type=number] { width: 2.4em; text-align: center; text-align-last: center; }
-.range input[type=time] { width: 5em; appearance: none; -webkit-appearance: none; }
-.range input[type=time]::-webkit-date-and-time-value { text-align: center; }
+.range input[type=number] { width: 2.4em; padding: 0; appearance: textfield; }
+.range input[type=number]:last-of-type { text-align: left; text-align-last: left; width: 2ch; }
+.range input::-webkit-inner-spin-button { appearance: none; }
+.time {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-height: 40px;
+  font-variant-numeric: tabular-nums;
+  font-size: calc(12px * var(--app-text-scale,1));
+  color: var(--c-text);
+}
+.time input[type=time] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.time input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
