@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 // ── 微信式左滑操作 ──
 // 横向快滑露出操作按钮；竖向滚动、长按拖动等手势不受影响。
@@ -22,11 +22,22 @@ interface SwipeGesture {
     onSwipeRight: (() => void) | null;
 }
 
-export function useSwipeActions(width = DEFAULT_ACTIONS_WIDTH) {
+export function useSwipeActions(width = DEFAULT_ACTIONS_WIDTH, { dismissible = false } = {}) {
     const [swipingId, setSwipingId] = useState<string | null>(null);
     const [openId, setOpenId] = useState<string | null>(null);
     const gestureRef = useRef<SwipeGesture | null>(null);
     const suppressClickRef = useRef(false);
+
+    const openRow = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        if (!dismissible || !openId) return;
+        const dismiss = (event: PointerEvent) => {
+            if (!openRow.current?.contains(event.target as Node)) setOpenId(null);
+        };
+        document.addEventListener("pointerdown", dismiss, true);
+        return () => document.removeEventListener("pointerdown", dismiss, true);
+    }, [dismissible, openId]);
 
     const close = () => {
         setOpenId(null);
@@ -37,9 +48,16 @@ export function useSwipeActions(width = DEFAULT_ACTIONS_WIDTH) {
         wrapper.querySelector(":scope > .ui-swipe-content") as HTMLElement | null;
 
     const onPointerDown = (e: React.PointerEvent<HTMLDivElement>, id: string, opts?: { left?: boolean; right?: boolean; onSwipeRight?: () => void }) => {
+        if (dismissible && (!e.isPrimary || e.button !== 0)) return;
         suppressClickRef.current = false;
         if (openId && openId !== id) close();
-        const base = openId === id ? -width : 0;
+        let base = openId === id ? -width : 0;
+        // Pick up an in-flight snap at its visible position.
+        if (dismissible) {
+            const content = getContent(e.currentTarget);
+            const matrix = content && getComputedStyle(content).transform;
+            if (matrix && matrix !== "none") base = new DOMMatrixReadOnly(matrix).m41;
+        }
         gestureRef.current = {
             id, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, base,
             locked: false, offset: base, direction: null,
@@ -63,10 +81,11 @@ export function useSwipeActions(width = DEFAULT_ACTIONS_WIDTH) {
             if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
             // 方向约束：左滑需该行允许左滑，右滑需该行允许右滑
             if (dx < 0 && !g.left) return;
-            if (dx > 0 && !g.right) return;
+            if (dx > 0 && !g.right && !(dismissible && g.base < 0)) return;
             g.locked = true;
-            g.direction = dx < 0 ? "left" : "right";
-            setSwipingId(g.id);
+            g.direction = dx < 0 || (dismissible && g.base < 0) ? "left" : "right";
+            // Dismissible rows keep actions mounted, so dragging needs no list render.
+            if (!dismissible) setSwipingId(g.id);
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         }
         if (e.cancelable) e.preventDefault();
@@ -87,6 +106,18 @@ export function useSwipeActions(width = DEFAULT_ACTIONS_WIDTH) {
         if (!g.locked) return;
         suppressClickRef.current = true;
         const content = getContent(e.currentTarget);
+        if (dismissible) {
+            const dx = e.clientX - g.startX;
+            const open = e.type !== "pointerup" ? openId === g.id
+                : Math.abs(dx) >= 28 ? dx < 0 : g.offset < -width / 2;
+            if (content) {
+                content.style.transition = "transform 180ms cubic-bezier(.2,.8,.2,1)";
+                content.style.transform = `translateX(${open ? -width : 0}px)`;
+            }
+            openRow.current = open ? e.currentTarget : null;
+            setOpenId(open ? g.id : null);
+            return;
+        }
         // 右滑超过阈值 → 触发右滑回调（多选选中），随后回弹
         if (g.direction === "right" && g.offset > width / 2) {
             const onRight = g.onSwipeRight;
@@ -124,6 +155,7 @@ export function useSwipeActions(width = DEFAULT_ACTIONS_WIDTH) {
 
     return {
         width,
+        dismissible,
         openId,
         swipingId,
         close,
@@ -158,13 +190,26 @@ export function SwipeActionRow({ controller, id, disabled, actions, onTouchStart
             onPointerMove={disabled ? undefined : controller.onPointerMove}
             onPointerUp={disabled ? undefined : controller.onPointerEnd}
             onPointerCancel={disabled ? undefined : controller.onPointerEnd}
+            onLostPointerCapture={controller.dismissible ? e => {
+                if (e.target === e.currentTarget) controller.onPointerEnd(e);
+            } : undefined}
+            onClickCapture={controller.dismissible ? e => {
+                if (e.detail && controller.consumeClickSuppression()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            } : undefined}
         >
-            {controller.isRevealed(id) && <div className="ui-swipe-actions">{actions}</div>}
+            {(controller.dismissible || controller.isRevealed(id)) && (
+                <div className="ui-swipe-actions" inert={controller.dismissible && (!controller.isOpen(id) || disabled)}>
+                    {actions}
+                </div>
+            )}
             <div
                 className="ui-swipe-content"
                 style={{
                     transform: `translateX(${controller.isOpen(id) ? -controller.width : 0}px)`,
-                    transition: "transform 0.2s ease",
+                    transition: controller.dismissible ? "transform 180ms cubic-bezier(.2,.8,.2,1)" : "transform 0.2s ease",
                 }}
             >
                 {children}

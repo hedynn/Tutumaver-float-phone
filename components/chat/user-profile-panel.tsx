@@ -1768,7 +1768,7 @@ function ScheduledMessages({children}: {children: ReactNode}) {
     const characters = useMemo(() => loadCharacters(), []);
     const [timedSchedules, setTimedSchedules] = useState(() => loadTimedWakeSchedules().sort((a,b) => a.fireAt - b.fireAt));
     const [idleRules, setIdleRules] = useState<IdleReconnectRule[]>(loadIdleReconnectRules);
-    const swipe = useSwipeActions(62);
+    const swipe = useSwipeActions(62, { dismissible: true });
     const [adding, setAdding] = useState(!idleRules.length && !timedSchedules.length);
     const [expanded, setExpanded] = useState({idle: true, once: true});
     const [tmMode, setTmMode] = useState<"idle" | "once">("idle");

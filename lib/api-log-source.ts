@@ -29,12 +29,34 @@ function appName(id: string) {
     return label && !/[a-z]/i.test(label) ? label : undefined;
 }
 
+function chatSource(name: string, group: boolean, offline: boolean) {
+    const kind = group ? "群聊" : "单聊";
+    const role = group ? name.replace(/^群聊\s*[:：]\s*/, "") : name;
+    return source(offline ? "线下聊天" : "线上聊天", role && role !== kind ? kind + " · " + role : kind);
+}
+
+// Legacy logs may predate appId. Only trust known system templates, never user text.
+function legacyChatSource(log: DebugInfo, name: string) {
+    let online = false, offline = log.offline === true, group = /^群聊[:：]/.test(name);
+    for (const message of log.messages ?? []) {
+        if (message.role !== "system") continue;
+        const marker = message.marker?.replace(/^▸\s*/, "");
+        const text = typeof message.content === "string" ? message.content : "";
+        if (marker === "群聊线下模式" || marker === "group_chat_offline_format" ||
+            /<group_chat_offline_format>|【群聊线下模式】场景/.test(text)) group = offline = true;
+        if (marker === "聊天线下模式" || marker === "chat_offline_format" ||
+            /<chat_offline_format>|进行【线下模式】角色扮演|本轮只输出 <content> 包裹的连续线下正文/.test(text)) offline = true;
+        if (marker === "群聊输出格式与富媒体" || marker === "group_chat_format" || text.includes("<group_chat_format>")) group = online = true;
+        if (marker === "聊天输出格式与富媒体" || marker === "chat_output_format" || text.includes("<chat_output_format>")) online = true;
+    }
+    if (offline || online) return chatSource(name, group, offline);
+}
+
 export function apiLogSource(log: DebugInfo) {
     const name = log.characterName?.trim() || "";
     const id = log.appId;
     if (id === "chat" || id === "group_chat" || id === "offline-chat") {
-        const kind = id === "group_chat" ? "群聊" : "单聊";
-        return source(log.offline || id === "offline-chat" ? "线下聊天" : "线上聊天", name ? kind + " · " + name : kind);
+        return chatSource(name, id === "group_chat", !!log.offline || id === "offline-chat");
     }
     const memory = /^(?:历史补总结|自动记忆总结|手动核心记忆|自动核心记忆|手动选择提炼|记忆总结)·/.test(name);
     if (id === "memory" || (!id && memory)) {
@@ -55,7 +77,10 @@ export function apiLogSource(log: DebugInfo) {
         return source("应用", "冒险", action ? "冒险 · " + action : "冒险");
     }
     if (/^时间来信\s*·/.test(name)) return source("后台任务", "时间来信", name);
-    if (/^日记·/.test(name)) return source("应用", "日记", name);
+    if (!id || id === "diary") {
+        const diary = /^日记(翻译)?\s*[:：·]\s*(.+)$/.exec(name);
+        if (diary) return source("应用", "日记", (diary[1] ? "日记翻译" : "日记") + " · " + diary[2]);
+    }
     if (/^Netflix观影总结·/.test(name)) return source("应用", "网飞", name.replace("Netflix","网飞"));
     if (id || /^youtube$/i.test(name)) {
         const label = appName(id || name) || "其他应用";
@@ -64,6 +89,10 @@ export function apiLogSource(log: DebugInfo) {
     }
     if (log.source === "background" && name) {
         return source("后台任务", /^[a-z][a-z0-9_:.-]*$/i.test(name) ? "其他任务" : name);
+    }
+    if (!id && log.source !== "background") {
+        const chat = legacyChatSource(log, name);
+        if (chat) return chat;
     }
     return source("未区分", name || "未标注来源");
 }
