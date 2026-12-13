@@ -1769,13 +1769,6 @@
     background 200ms ease;
 }
 
-.xhs-form-sheet input:focus,
-.xhs-form-sheet textarea:focus {
-  border-color: #ff2442;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(255, 36, 66, 0.12);
-}
-
 .xhs-form-sheet textarea {
   min-height: 42px;
   resize: vertical;
@@ -2161,10 +2154,6 @@ button.xhs-secondary-btn:hover {
 .xhs-publish-title-input::placeholder {
   color: #c4c7ce;
   font-weight: 400;
-}
-
-.xhs-publish-title-input:focus {
-  border-color: #14161a;
 }
 
 .xhs-publish-body-input {

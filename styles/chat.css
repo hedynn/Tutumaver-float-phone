@@ -156,9 +156,6 @@
   border-radius: 999px;
   transition: background 0.2s;
 }
-.chat-search-bar:focus-within {
-  background: color-mix(in srgb, var(--c-icon-active) 8%, transparent);
-}
 
 .chat-list-tabs {
   display: flex;

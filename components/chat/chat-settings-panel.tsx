@@ -76,6 +76,7 @@ import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { CHAT_SESSION_CSS_EXAMPLE } from "@/lib/css-examples";
 import { Toggle, Input } from "@/components/ui/form";
+import { OfflineRecordSearch, type OfflineHit } from "./offline-record-search";
 import { PageShell } from "@/components/ui/page-shell";
 
 // 自定义状态栏预填模板：微博主页（契约=「状态栏」章节整段正文，含【逻辑】【格式】与包裹要求）
@@ -211,6 +212,7 @@ import { ScreenEffectSettingsModal } from "./screen-effect-settings-modal";
 type ChatSettingsPanelProps = {
     session: ChatSession;
     onClose: () => void;
+    onOfflineJump?: (hit: OfflineHit) => void;
     onJumpToMessage?: (messageId: string) => void;
     onDeleteFriend?: () => void;
     onSessionDeleted?: () => void;
@@ -335,6 +337,7 @@ function fileToAvatarDataUrl(file: File, maxSize = 640, quality = 0.86): Promise
 export function ChatSettingsPanel({
     session,
     onClose,
+    onOfflineJump,
     onJumpToMessage,
     onDeleteFriend,
     onSessionDeleted,
@@ -531,6 +534,7 @@ export function ChatSettingsPanel({
         return () => window.removeEventListener("chat-session-css-updated", sync);
     }, [editingCSS, session.id]);
     const [showScreenEffects, setShowScreenEffects] = useState(false);
+    const [showOfflineSearch, setShowOfflineSearch] = useState(false);
     const [showSearch, setShowSearch] = useState(false);
     // TA 的电脑：翻看角色云端电脑（连接了角色电脑才显示入口）
     const [showComputer, setShowComputer] = useState(false);
@@ -1242,6 +1246,13 @@ export function ChatSettingsPanel({
                         <div className="menu-label-group"><span className="menu-label">查找聊天记录</span></div>
                         <div className="menu-right"><ChevronRight size={16} /></div>
                     </button>
+                    {onOfflineJump && (
+                        <button className="menu-item" onClick={() => setShowOfflineSearch(true)}>
+                            <ChatInfoIcon icon={Search} color={BINDING_ACCENTS.memory} />
+                            <div className="menu-label-group"><span className="menu-label">查找线下记录</span></div>
+                            <div className="menu-right"><ChevronRight size={16} /></div>
+                        </button>
+                    )}
                     {!session.isGroup && isAgentComputerConfigured() && (
                         <button className="menu-item" onClick={() => setShowComputer(true)}>
                             <ChatInfoIcon icon={Laptop} color={BINDING_ACCENTS.memory} />
@@ -2222,6 +2233,10 @@ export function ChatSettingsPanel({
             )}
 
             {/* Sub-page: Search History */}
+            {showOfflineSearch && onOfflineJump && (
+                <OfflineRecordSearch sessionId={session.id} user={userName} character={characterName}
+                    onBack={() => setShowOfflineSearch(false)} onJump={onOfflineJump} />
+            )}
             {showSearch && (
                 <div style={{ position: "absolute", inset: 0, zIndex: 9999, background: "#ffffff" }}>
                 <div style={{ position: "absolute", inset: 0, background: "var(--c-page-body-bg)" }}>

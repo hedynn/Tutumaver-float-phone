@@ -1644,10 +1644,6 @@
     transition: border-color 0.2s;
 }
 
-.music-settings-input:focus {
-    border-color: var(--c-music-accent);
-}
-
 .music-settings-input::placeholder {
     color: var(--c-music-accent);
     opacity: 0.5;

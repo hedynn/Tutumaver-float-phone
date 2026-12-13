@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import type { OfflineHit } from "./offline-record-search";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Clock, Folder, ChevronRight, X } from "lucide-react";
 import type { ChatSession } from "@/lib/chat-storage";
@@ -14,7 +15,7 @@ const OFFLINE_SUMMARY_DIRECT_LIMIT_KEY = "ai_phone_offline_summary_direct_char_l
 const OFFLINE_SUMMARY_CHUNK_LIMIT_KEY = "ai_phone_offline_summary_chunk_char_limit";
 
 export const OFFLINE_SCENE_ACTION = "chat-offline-scene-action";
-export function requestOfflineSceneAction(element: HTMLElement, action: "archive" | "history" | "clock") {
+export function requestOfflineSceneAction(element: HTMLElement, action: "archive" | "history" | "clock" | OfflineHit) {
     element.closest(".chat-room-wrapper")?.dispatchEvent(new CustomEvent(OFFLINE_SCENE_ACTION, { detail: action }));
 }
 function localTime(value: string) {
@@ -42,6 +43,14 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
     const [busy, setBusy] = useState(false); const [error, setError] = useState("");
     const [archives, setArchives] = useState<ChatOfflineArchive[]>([]);
     const [selected, setSelected] = useState<ChatOfflineArchive | null>(null);
+    const [jump, setJump] = useState<OfflineHit | null>(null);
+    useLayoutEffect(() => {
+        if (!jump) return;
+        const target = getContainer()?.querySelector<HTMLElement>("[data-archive-hit]");
+        target?.scrollIntoView({ block: "center" });
+        target?.animate?.([{ opacity: 0.45 }, { opacity: 1 }], 450);
+        setJump(null);
+    }, [jump, getContainer]);
     const roster = loadCharacters().filter(c => session.participantIds?.includes(c.id) || (view === "edit" && selected?.participantIds?.includes(c.id)));
     const request = useRef<AbortController | null>(null); const locked = useRef(false); const saving = useRef(false); const alive = useRef(true);
     const latest = useRef({ generating, turnCount, getContainer }); latest.current = { generating, turnCount, getContainer };
@@ -51,7 +60,17 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
         const root = getContainer();
         const open = (event: Event) => {
             if (locked.current || latest.current.generating) return;
-            const action = (event as CustomEvent<string>).detail;
+            const action = (event as CustomEvent<string | OfflineHit>).detail;
+            if (action && typeof action === "object") {
+                const list = loadChatOfflineSceneState(session.id)?.archives ?? [];
+                const archive = list.find(a => a.id === action.archiveId);
+                setArchives(list);
+                setSelected(archive ?? null);
+                setJump(action);
+                setError("");
+                setView("archives");
+                return;
+            }
             const scene = ensureChatOfflineScene(session.id, session.contactId);
             setError(""); setSelected(null); setStart(localTime(scene.storyStartedAt || scene.startedAt)); setEnd(scene.storyEndedAt ? localTime(scene.storyEndedAt) : ""); setStatus(scene.status || "active");
             if (action === "history") { refresh(); setView("archives"); return; }
@@ -164,12 +183,12 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
                     </button>
                 </footer>
             </> : selected ? <>
-                <p>{offlineStoryLabel(selected.storyStartedAt || selected.startedAt, selected.storyEndedAt)}</p><div className="offline-archive-summary"><h3>线下总结</h3><div className="chat-offline-archive-text">{selected.summary}</div><button type="button" onClick={editArchive}>{selected.memoryTarget === "short_term" ? "编辑归档与短期总结" : "编辑归档与长期记忆"}</button></div><button type="button" className="offline-archive-delete" onClick={() => {
+                <p>{offlineStoryLabel(selected.storyStartedAt || selected.startedAt, selected.storyEndedAt)}</p><div className="offline-archive-summary" data-archive-hit={jump?.role === "summary" || undefined}><h3>线下总结</h3><div className="chat-offline-archive-text">{selected.summary}</div><button type="button" onClick={editArchive}>{selected.memoryTarget === "short_term" ? "编辑归档与短期总结" : "编辑归档与长期记忆"}</button></div><button type="button" className="offline-archive-delete" onClick={() => {
                     if (!window.confirm("删除这份归档及其原文？对应短期总结会移除，已经提炼的长期记忆会保留。")) return;
                     try { deleteChatOfflineArchive(session.id, selected.id); setSelected(null); setError(""); refresh(); }
                     catch(e) { setError(e instanceof Error ? e.message : "删除失败，请重试。"); }
                 }}>删除归档</button>{error ? <p role="alert" className="chat-offline-scenes-error">{error}</p> : null}<h3>原文</h3>
-                {selected.turns.map(turn => <article className="chat-offline-archive-turn" key={turn.id}>{turn.userContent ? <><small>{userName}</small><OfflineDialogueText text={turn.userContent} role="user" characterId={session.contactId} speakers={speakers} defaultExpanded={session.collapseBilingualTranslation === false} /></> : null}<small>{characterName}</small><OfflineDialogueText text={turn.assistantContent} role="assistant" characterId={session.contactId} speakers={speakers} defaultExpanded={session.collapseBilingualTranslation === false} /></article>)}
+                {(selected.turns ?? []).map(turn => <article className="chat-offline-archive-turn" key={turn.id}>{turn.userContent ? <><small data-archive-hit={jump?.turnId === turn.id && jump?.role === "user" || undefined}>{userName}</small><OfflineDialogueText text={turn.userContent} role="user" characterId={session.contactId} speakers={speakers} defaultExpanded={session.collapseBilingualTranslation === false} /></> : null}<small data-archive-hit={jump?.turnId === turn.id && jump?.role === "assistant" || undefined}>{characterName}</small><OfflineDialogueText text={turn.assistantContent} role="assistant" characterId={session.contactId} speakers={speakers} defaultExpanded={session.collapseBilingualTranslation === false} /></article>)}
             </> : <>{archives.length ? <div className="offline-archive-list">{[...archives].sort((a,b) => (b.storyStartedAt || b.startedAt).localeCompare(a.storyStartedAt || a.startedAt)).map(a => <button type="button" className="chat-offline-archive-row" key={a.id} onClick={() => setSelected(a)}><Folder size={20} /><span><strong>{a.title}</strong><small>{offlineStoryLabel(a.storyStartedAt || a.startedAt, a.storyEndedAt)}</small></span><ChevronRight size={16} /></button>)}</div> : <p>还没有归档的见面。</p>}</>}
         </section>
     </div>;

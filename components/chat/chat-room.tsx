@@ -59,6 +59,7 @@ import {loadOfflineImageDraft,saveOfflineImageDraft} from "@/lib/chat-offline-st
 import {offlineMusicContext} from "@/lib/offline-music-state";
 import { OfflineIcon } from "./offline-icons";
 import { offlineTextCount } from "@/lib/offline-dialogue";
+import type { OfflineHit } from "./offline-record-search";
 import { OfflineSceneClock, requestOfflineSceneAction, OfflineSceneControls } from "./offline-scene-controls";
 import { formatOfflineTurnXml as formatOfflineTurnXmlShared, buildOfflinePromptHistory as buildOfflinePromptHistoryShared } from "@/lib/offline-prompt-builder";
 import { GLOBAL_CHAT_STATUS_REGION_ID, getStatusRegionConfig, isCustomStatusRegionActive, STATUS_REGION_UPDATED_EVENT } from "@/lib/chat-status-region";
@@ -1282,6 +1283,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const setPendingOfflineImage=(image:ChatOfflineImage|null)=>{saveOfflineImageDraft(session.id,image);updatePendingOfflineImage(image);};
     useEffect(()=>{updatePendingOfflineImage(loadOfflineImageDraft(session.id));},[session.id]);
 
+    const [offlineHit, setOfflineHit] = useState<OfflineHit | null>(null);
     const [offlineVisibleCount, setOfflineVisibleCount] = useState(OFFLINE_INITIAL_LOAD);
     const [pendingOfflineUserText, setPendingOfflineUserText] = useState("");
     const [isOfflineGenerating, setIsOfflineGenerating] = useState(false);
@@ -4445,6 +4447,14 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         offlineLoadMoreRestoreRef.current = null;
     }, [visibleOfflineTurns.length]);
 
+    useLayoutEffect(() => {
+        if (!offlineHit) return;
+        const target = scrollRef.current?.querySelector<HTMLElement>("[data-offline-hit]");
+        target?.scrollIntoView({ block: "start" });
+        target?.animate?.([{ opacity: 0.45 }, { opacity: 1 }], 450);
+        setOfflineHit(null);
+    }, [offlineHit]);
+
     const handleOfflinePointerDown = (e: React.PointerEvent, target: OfflineActionTarget) => {
         if ((e.target as HTMLElement).closest("button, a, input, textarea")) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -5920,7 +5930,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                             <Fragment key={turn.id}>
                             
                             <div className="chat-offline-turn">
-                                <div className="chat-offline-entry" data-role="user" style={offlineDisplay.userContent.trim() ? undefined : { display: "none" }}>
+                                <div className="chat-offline-entry" data-role="user" data-offline-hit={offlineHit?.turnId === turn.id && offlineHit?.role === "user" || undefined} style={offlineDisplay.userContent.trim() ? undefined : { display: "none" }}>
                                     {/* 头像占位：默认 display:none（见 chat.css），供自定义 CSS 显示 */}
                                     <div className="chat-offline-avatar" aria-hidden="true">
                                         {effectiveUserAvatar ? <img src={effectiveUserAvatar} alt="" /> : <User size={18} color="var(--c-text)" />}
@@ -5948,7 +5958,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                     {turn.userImage&&<OfflineImageAttachment image={turn.userImage} turnId={turn.id} role="user" characterId={session.contactId} onChange={image=>setOfflineImage({turnId:turn.id,role:"user"},image)}/>}
                                     {offlineFooter(turn, "user", (offlineTurns.indexOf(turn) * 2) + 1)}
                                 </div>
-                                <div className="chat-offline-entry" data-role="assistant" style={offlineDisplay.assistantContent.trim() ? undefined : { display: "none" }}>
+                                <div className="chat-offline-entry" data-role="assistant" data-offline-hit={offlineHit?.turnId === turn.id && offlineHit?.role === "assistant" || undefined} style={offlineDisplay.assistantContent.trim() ? undefined : { display: "none" }}>
                                     {/* 头像占位：默认 display:none（见 chat.css），供自定义 CSS 显示 */}
                                     <div className="chat-offline-avatar" aria-hidden="true">
                                         {chatAvatar ? <img src={chatAvatar} alt="" /> : <ChatFallbackAvatar />}
@@ -6831,7 +6841,29 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                             // Reload messages in case history was cleared
                             syncMessagesFromStorage();
                         }}
+                        onOfflineJump={offlineMode ? hit => {
+                            if (hit.archiveId) {
+                                if (isOfflineGenerating || offlineSceneBusy || !wrapperRef.current) {
+                                    showChatToast("请等待本场生成结束后再查看归档");
+                                    return;
+                                }
+                                requestOfflineSceneAction(wrapperRef.current, hit);
+                            } else {
+                                const index = offlineTurns.findIndex(turn => turn.id === hit.turnId);
+                                if (index < 0) { showChatToast("这条记录已变更"); return; }
+                                setOfflineVisibleCount(count => Math.max(count, offlineTurns.length - index));
+                                setOfflineHit(hit);
+                            }
+                            setShowSettings(false);
+                        } : undefined}
                         onJumpToMessage={(messageId) => {
+                            if (offlineMode) {
+                                if (isOfflineGenerating || offlineSceneBusy) {
+                                    showChatToast("请等待线下操作完成后再跳转");
+                                    return;
+                                }
+                                toggleOfflineMode();
+                            }
                             setShowSettings(false);
                             jumpToStoredMessage(messageId);
                         }}
