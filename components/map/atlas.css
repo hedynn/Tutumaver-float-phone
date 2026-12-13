@@ -15,8 +15,8 @@
   --c-adv-icon-active:#126761;
   --c-adv-npc-name:#176a64;
   --c-adv-npc-border:#a1cfc3;
-  --c-adv-player-name:#995834;
-  --c-adv-player-border:#e8b38a;
+  --c-adv-player-name:#335654;
+  --c-adv-player-border:#b9ceca;
   --c-adv-narration:#465956;
   --c-adv-system:#627471;
   --c-adv-location:#176a64;
@@ -29,7 +29,7 @@
   --c-adv-msg-padding:12px 14px;
   --c-adv-msg-border-style:solid;
   --c-adv-font:'PingFang SC',system-ui,sans-serif;
-  --c-adv-character-name:#375a85;
+  --c-adv-character-name:#315a57;
   --c-adv-debug-overlay: rgba(16,54,78,0.32);
   --c-adv-debug-panel-bg: #fff;
   --c-adv-debug-header-bg: rgba(23,109,104,0.09);
@@ -84,3 +84,44 @@
 .atlas-scroll section>input {margin-top:8px;padding:10px 2px;font-size:13px;width:100%;border-bottom:1px solid #e6edec}
 .atlas-grid input {width:100%;accent-color:#175e57}
 .atlas-scroll [role=alert] {margin-top:16px;color:#a1372b}
+
+.adventure-shell svg.lucide {
+  display:inline-block;
+  vertical-align:middle;
+  flex-shrink:0;
+  stroke-width:1.8;
+}
+.adventure-shell .roll-btn svg { margin-right:4px; }
+
+.adv-dialogue { padding:6px 4px; min-width:0; flex:none; }
+.adv-speaker {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  color:var(--c-adv-accent);
+  font-size:calc(12px * var(--app-text-scale,1));
+}
+.adv-speaker strong { font-weight:600; overflow-wrap:anywhere; }
+.adv-dialogue blockquote {
+  position:relative;
+  width:fit-content;
+  max-width:100%;
+  box-sizing:border-box;
+  padding:0 1.55em;
+  margin:7px 0 0;
+  color:var(--c-adv-body);
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.adv-quote {
+  position:absolute;
+  width:1.15em;
+  height:.88em;
+  color:var(--c-adv-accent);
+  opacity:.45;
+  pointer-events:none;
+}
+.adv-dialogue blockquote > .adv-quote:first-child { top:.12em; left:0; }
+.adv-quote:last-child { bottom:.12em; right:0; transform:rotate(180deg); }
+.adv-quote-end { position:relative; }
+.adv-quote-end .adv-quote { left:.25em; top:auto; bottom:-.18em; }

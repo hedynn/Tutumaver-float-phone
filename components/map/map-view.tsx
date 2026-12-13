@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useMemo, useCallback, useRef, useEffect } from "react";
-import { Activity, Users, Tent, Search, Flag, Footprints, ChevronLeft, BookOpen, LogOut, Bug, Map as MapIcon, MessageCircle, Save, Send, Palette, MoreHorizontal, X } from "lucide-react";
+import { Dice5, Earth, Heart, MapPin, RefreshCw, Skull, Swords, ClipboardList, Zap, Lock, Check, TriangleAlert, ChevronDown, ChevronUp, Activity, Users, Tent, Search, Flag, Footprints, ChevronLeft, BookOpen, LogOut, Bug, Map as MapIcon, MessageCircle, Save, Send, Palette, MoreHorizontal, X } from "lucide-react";
 import type { MapWorld, GameSave, NodeInteraction, EventScene, EventChoice, StreamMessage, Declaration } from "@/lib/map-types";
 import {
   saveGame,
@@ -258,7 +258,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
     const stage = skeleton.mainQuest.stages[save.mainQuestStage];
     if (stage) {
       if (stage.locationHint === nodeName || stage.locationHint.includes(nodeName) || nodeName.includes(stage.locationHint)) {
-        interactions.push({ type: "quest", label: `主线：${skeleton.mainQuest.title}`, questId: skeleton.mainQuest.id, available: true, icon: "📋" });
+        interactions.push({ type: "quest", label: `主线：${skeleton.mainQuest.title}`, questId: skeleton.mainQuest.id, available: true });
       }
     }
 
@@ -268,7 +268,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
     for (const sq of skeleton.sideQuests) {
       if (allCompleted.includes(sq.id)) continue;
       if (allActive.includes(sq.id) || regionId === sq.triggerRegion) {
-        interactions.push({ type: "sidequest", label: `支线：${sq.title}`, questId: sq.id, available: true, icon: "📋" });
+        interactions.push({ type: "sidequest", label: `支线：${sq.title}`, questId: sq.id, available: true });
       }
     }
 
@@ -280,18 +280,18 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       return false;
     });
     for (const npc of nodeNpcs) {
-      interactions.push({ type: "talk", label: `和${npc.name}交谈`, available: true, icon: "💬" });
+      interactions.push({ type: "talk", label: `和${npc.name}交谈`, available: true });
     }
 
     const searchCount = save.searchedNodes[nodeId] || 0;
     if (searchCount < 3) {
-      interactions.push({ type: "search", label: "搜索周围", available: true, icon: "🔍" });
+      interactions.push({ type: "search", label: "搜索周围", available: true });
     }
 
     if (node.type === "l1") {
-      interactions.push({ type: "rest", label: "休息", available: true, icon: "🏕" });
+      interactions.push({ type: "rest", label: "休息", available: true });
     } else {
-      interactions.push({ type: "rest", label: "扎营", available: true, icon: "⛺" });
+      interactions.push({ type: "rest", label: "扎营", available: true });
     }
 
     return interactions;
@@ -929,7 +929,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
     if (growthMessages.length > 0) {
       pushMessages({
         id: mkId(), type: "system",
-        text: `📈 属性成长：${growthMessages.join("、")}`,
+        symbol: "growth", text: `属性成长：${growthMessages.join("、")}`,
       });
     } else if (checked.length > 0) {
       pushMessages({
@@ -1050,7 +1050,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       chosen = candidates.find(c =>
         specifiedWho === "你" ? c.isPlayer : c.name === specifiedWho
       ) || candidates[0];
-      const pickerMsg: StreamMessage = { id: mkId(), type: "system", text: `🎲 ${chosen.name} 掷骰` };
+      const pickerMsg: StreamMessage = { id: mkId(), type: "system", symbol: "roll", text: `${chosen.name} 掷骰` };
       pushMessages(pickerMsg);
       streamRef.current = [...streamRef.current, pickerMsg];
     } else if (candidates.length === 1) {
@@ -1070,7 +1070,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         setTimeout(() => {
           clearInterval(interval);
           setPickerOverlay(prev => prev ? { ...prev, current: chosen.name, settled: true } : null);
-          const rpMsg: StreamMessage = { id: mkId(), type: "system", text: `🎲 本轮由 ${chosen.name} 掷骰` };
+          const rpMsg: StreamMessage = { id: mkId(), type: "system", symbol: "roll", text: `本轮由 ${chosen.name} 掷骰` };
           pushMessages(rpMsg);
           streamRef.current = [...streamRef.current, rpMsg];
           setTimeout(() => { setPickerOverlay(null); resolve(); }, 1000);
@@ -1521,7 +1521,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             fontFamily: "monospace", letterSpacing: "0.1em",
             textAlign: "center",
           }}>
-            🌍 世界动态 {showWorldEvents ? "▲" : "▼"}
+            <Earth size={12} /> 世界动态 {showWorldEvents ? <ChevronUp size={11}/> : <ChevronDown size={11}/>}
           </button>
           {showWorldEvents && (
             <div style={{ padding: "0 4px 8px", maxHeight: 120, overflowY: "auto" }}>
@@ -1584,8 +1584,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           }
           .map-choice-btn:active:not(:disabled) {
             transform: scale(0.97);
-            background: rgba(200,160,100,0.12) !important;
-            border-color: rgba(200,160,100,0.3) !important;
+            background: var(--c-adv-input-bg) !important;
+            border-color: var(--c-adv-choice-border) !important;
           }
         `}</style>
           {/* Retry button after API error (shows above choices) */}
@@ -1596,13 +1596,13 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
               handlePlayerAction(action, true);
             }} style={{
               width: "100%", padding: "8px 0", borderRadius: 8, marginBottom: 5,
-              border: "1px solid rgba(255,160,80,0.2)",
-              background: "rgba(255,160,80,0.08)",
-              color: "rgba(255,180,100,0.8)",
+              border: "1px solid var(--c-adv-choice-border)",
+              background: "var(--c-adv-choice-bg)",
+              color: "var(--c-adv-accent)",
               fontSize: "calc(12px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
             }}>
-              <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))" }}>🔄</span> 重新生成（原操作）
+              <RefreshCw size={14} /> 重新生成（原操作）
             </button>
           )}
           {inEvent && !freeMode && currentChoices && currentChoices.length > 0 && (
@@ -1623,8 +1623,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     disabled={eventContinueLoading}
                     style={{
                       width: "100%", padding: "11px 14px", borderRadius: 14,
-                      border: `1px solid ${missingItem ? "rgba(255,80,60,0.15)" : "var(--c-adv-choice-border)"}`,
-                      background: missingItem ? "rgba(255,80,60,0.04)" : "var(--c-adv-choice-bg)",
+                      border: `1px solid ${missingItem ? "var(--c-adv-input-border)" : "var(--c-adv-choice-border)"}`,
+                      background: missingItem ? "var(--c-adv-input-bg)" : "var(--c-adv-choice-bg)",
                       color: eventContinueLoading ? "var(--c-adv-text-muted)" : missingItem ? "var(--c-adv-icon)" : "var(--c-adv-body)",
                       fontSize: "calc(13px*var(--app-text-scale,1))", fontFamily: "inherit", cursor: "pointer",
                       lineHeight: 1.4, textAlign: "left",
@@ -1634,16 +1634,16 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                         fontSize: "calc(9px*var(--app-text-scale,1))", padding: "1px 5px", borderRadius: 3, marginRight: 5,
                         background: "var(--c-adv-choice-bg)", color: "var(--c-adv-accent-dim)",
                       }}>
-                        🎲 {STAT_LABELS[choice.statCheck.stat] || choice.statCheck.stat}{choice.statCheck.who ? ` · ${choice.statCheck.who}` : ""}
+                        <Dice5 size={14} /> {STAT_LABELS[choice.statCheck.stat] || choice.statCheck.stat}{choice.statCheck.who ? ` · ${choice.statCheck.who}` : ""}
                       </span>
                     )}
                     {choice.requires && (
                       <span style={{
                         fontSize: "calc(9px*var(--app-text-scale,1))", padding: "1px 5px", borderRadius: 3, marginRight: 5,
-                        background: missingItem ? "rgba(255,80,60,0.12)" : "rgba(100,200,100,0.12)",
-                        color: missingItem ? "rgba(255,100,80,0.7)" : "rgba(100,200,100,0.7)",
+                        background: missingItem ? "var(--c-adv-input-bg)" : "var(--c-adv-choice-bg)",
+                        color: missingItem ? "var(--c-adv-text-dim)" : "var(--c-adv-accent)",
                       }}>
-                        {missingItem ? "🔒" : "✓"} {choice.requires}
+                        {missingItem ? <Lock size={11}/> : <Check size={11}/>} {choice.requires}
                       </span>
                     )}
                     {choice.label}
@@ -1687,13 +1687,13 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
               triggerEvent(type as "main_quest" | "side_quest" | "encounter" | "search" | "talk", brief, meta);
             }} style={{
               width: "100%", padding: "8px 0", borderRadius: 8, marginBottom: 5,
-              border: "1px solid rgba(255,160,80,0.2)",
-              background: "rgba(255,160,80,0.08)",
-              color: "rgba(255,180,100,0.8)",
+              border: "1px solid var(--c-adv-choice-border)",
+              background: "var(--c-adv-choice-bg)",
+              color: "var(--c-adv-accent)",
               fontSize: "calc(12px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
             }}>
-              <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))" }}>🔄</span> 重新生成
+              <RefreshCw size={14} /> 重新生成
             </button>
           )}
 
@@ -1711,13 +1711,13 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     handlePlayerAction(action, true);
                   }} style={{
                     flex: 1, padding: "8px 0", borderRadius: 8,
-                    border: "1px solid rgba(255,160,80,0.2)",
-                    background: "rgba(255,160,80,0.08)",
-                    color: "rgba(255,180,100,0.8)",
+                    border: "1px solid var(--c-adv-choice-border)",
+                    background: "var(--c-adv-choice-bg)",
+                    color: "var(--c-adv-accent)",
                     fontSize: "calc(12px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
                     display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                   }}>
-                    <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))" }}>🔄</span> 继续生成
+                    <RefreshCw size={14} /> 继续生成
                   </button>
                 ) : (
                   <button onClick={() => {
@@ -1735,7 +1735,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     fontSize: "calc(11px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
                     display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
                   }}>
-                    ⚠ 生成中断了，点击恢复探索
+                    <TriangleAlert size={13} /> 生成中断了，点击恢复探索
                   </button>
                 )}
               </div>
@@ -1744,7 +1744,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           {/* ── Mode indicator ── */}
           {!eventLoading && !eventContinueLoading && (
             <div style={{
-              fontSize: "calc(9px*var(--app-text-scale,1))", color: freeMode ? "rgba(100,180,255,0.5)" : "var(--c-adv-accent-dim)",
+              fontSize: "calc(9px*var(--app-text-scale,1))", color: freeMode ? "var(--c-adv-accent)" : "var(--c-adv-accent-dim)",
               fontFamily: "monospace", letterSpacing: "0.1em", marginBottom: 4,
               textAlign: "center",
             }}>
@@ -1757,7 +1757,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
               {/* Speech input */}
               <div style={{ display: "flex", gap: 6 }}>
-                <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)", lineHeight: "32px", flexShrink: 0, width: 20, textAlign: "center" }}><MessageCircle size={16}/></span>
+                <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)", display: "grid", placeItems: "center", flexShrink: 0, width: 20 }}><MessageCircle size={16}/></span>
                 <input
                   ref={inputRef}
                   value={freeText}
@@ -1769,7 +1769,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                   disabled={eventContinueLoading || eventLoading || freeModeReplying}
                   style={{
                     flex: 1, minWidth: 0, padding: "7px 10px", borderRadius: 8,
-                    border: `1px solid ${freeMode ? "rgba(100,180,255,0.12)" : "var(--c-adv-input-border)"}`,
+                    border: "1px solid var(--c-adv-input-border)",
                     background: "var(--c-adv-input-bg)",
                     color: "var(--c-adv-body)",
                     fontSize: "calc(13px*var(--app-text-scale,1))", fontFamily: "inherit", outline: "none",
@@ -1779,7 +1779,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
 
               {/* Action input */}
               <div style={{ display: "flex", gap: 6 }}>
-                <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)", lineHeight: "32px", flexShrink: 0, width: 20, textAlign: "center" }}><Footprints size={16}/></span>
+                <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)", display: "grid", placeItems: "center", flexShrink: 0, width: 20 }}><Footprints size={16}/></span>
                 <input
                   value={freeAction}
                   onChange={e => setFreeAction(e.target.value)}
@@ -1790,7 +1790,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                   disabled={eventContinueLoading || eventLoading || freeModeReplying}
                   style={{
                     flex: 1, minWidth: 0, padding: "7px 10px", borderRadius: 8,
-                    border: `1px solid ${freeMode ? "rgba(100,180,255,0.12)" : "var(--c-adv-input-border)"}`,
+                    border: "1px solid var(--c-adv-input-border)",
                     background: "var(--c-adv-input-bg)",
                     color: "var(--c-adv-body)",
                     fontSize: "calc(13px*var(--app-text-scale,1))", fontFamily: "inherit", outline: "none",
@@ -1852,7 +1852,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     })}
                 </div>
                 {freeModeReplying && (
-                  <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "rgba(100,180,255,0.5)", textAlign: "center", fontFamily: "monospace" }}>
+                  <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent)", textAlign: "center", fontFamily: "monospace" }}>
                     思考中...
                   </div>
                 )}
@@ -1868,7 +1868,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       {pickerOverlay && (
         <div style={{
           position: "absolute", inset: 0, zIndex: 55,
-          background: "rgba(5,5,10,0.7)", backdropFilter: "blur(6px)",
+          background: "rgba(8,16,18,0.40)", backdropFilter: "blur(6px)",
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
           <div style={{
@@ -1876,7 +1876,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             background: "var(--c-adv-panel-bg)",
             borderRadius: 24,
             border: "1px solid var(--c-adv-accent-dim)",
-            boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+            boxShadow: "0 24px 64px rgba(0,0,0,0.22)",
             display: "flex", flexDirection: "column", alignItems: "center", gap: 20,
           }}>
             <div style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "var(--c-adv-text-muted)", letterSpacing: "0.2em", fontFamily: "monospace" }}>
@@ -1903,7 +1903,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             </div>
             {pickerOverlay.settled && (
               <div style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)", letterSpacing: "0.15em" }}>
-                🎲 就是你了！
+                <Dice5 size={14} /> 就是你了！
               </div>
             )}
           </div>
@@ -1914,7 +1914,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       {diceOverlay && (
         <div style={{
           position: "absolute", inset: 0, zIndex: 50,
-          background: "rgba(5,5,10,0.7)", backdropFilter: "blur(6px)",
+          background: "rgba(8,16,18,0.40)", backdropFilter: "blur(6px)",
           display: "flex", alignItems: "center", justifyContent: "center",
           animation: "overlay-fade-in 0.3s ease-out",
         }}>
@@ -1923,7 +1923,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             background: "var(--c-adv-panel-bg)",
             borderRadius: 24,
             border: "1px solid var(--c-adv-accent-dim)",
-            boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+            boxShadow: "0 24px 64px rgba(0,0,0,0.22)",
             display: "flex", flexDirection: "column", alignItems: "center", gap: 16,
             animation: "popup-zoom-in 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards",
           }}>
@@ -2005,7 +2005,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
               {/* Player: manual roll button */}
               {diceOverlay.isPlayer && diceWaitingClick && (
                 <button className="roll-btn" onClick={() => { if (diceResolveRef.current) diceResolveRef.current({ roll: 0, level: "" }); }}>
-                  🎲 掷骰子
+                  <Dice5 size={14} /> 掷骰子
                 </button>
               )}
 
@@ -2089,7 +2089,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             </label>
             {worldTheme.customFont && (
               <button onClick={() => { const t = { ...worldTheme, customFont: undefined, customFontName: undefined }; setWorldTheme(t); saveWorldTheme(world.id, t); }}
-                style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid rgba(255,100,80,0.2)", background: "transparent", color: "rgba(255,100,80,0.6)", fontSize: "calc(10px*var(--app-text-scale,1))", cursor: "pointer" }}>
+                style={{ padding: "6px 10px", borderRadius: 6, border: "1px solid var(--c-adv-input-border)", background: "transparent", color: "var(--c-adv-text-dim)", fontSize: "calc(10px*var(--app-text-scale,1))", cursor: "pointer" }}>
                 清除
               </button>
             )}
@@ -2115,8 +2115,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           <button onClick={handleDirectResolve} style={{
             position: "absolute", right: 10, bottom: 282, zIndex: 40,
             width: 44, height: 44, borderRadius: "50%",
-            background: "rgba(255,180,80,0.2)",
-            border: "1px solid rgba(255,180,80,0.4)",
+            background: "var(--c-adv-choice-bg)",
+            border: "1px solid var(--c-adv-choice-border)",
             backdropFilter: "blur(8px)",
             boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
             color: "var(--c-adv-accent)",
@@ -2194,8 +2194,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     width: "100%",
                     padding: "10px 11px",
                     borderRadius: 12,
-                    border: `1px solid ${freeMode ? "rgba(100,180,255,0.35)" : "var(--c-adv-input-border)"}`,
-                    background: freeMode ? "rgba(100,180,255,0.12)" : "var(--c-adv-input-bg)",
+                    border: `1px solid ${freeMode ? "var(--c-adv-choice-border)" : "var(--c-adv-input-border)"}`,
+                    background: freeMode ? "var(--c-adv-choice-bg)" : "var(--c-adv-input-bg)",
                     color: "var(--c-adv-text)",
                     cursor: "pointer",
                     fontFamily: "inherit",
@@ -2205,7 +2205,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     alignItems: "flex-start",
                   }}
                 >
-                  <MessageCircle size={17} color={freeMode ? "rgba(100,180,255,0.9)" : "var(--c-adv-accent)"} style={{ marginTop: 1, flexShrink: 0 }} />
+                  <MessageCircle size={17} color={"var(--c-adv-accent)"} style={{ marginTop: 1, flexShrink: 0 }} />
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: "block", fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 700, lineHeight: 1.25 }}>
                       {freeMode ? "结束自由交流" : "自由交流"}
@@ -2227,8 +2227,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     width: "100%",
                     padding: "10px 11px",
                     borderRadius: 12,
-                    border: "1px solid rgba(255,80,60,0.18)",
-                    background: "rgba(255,80,60,0.06)",
+                    border: "1px solid var(--c-adv-input-border)",
+                    background: "var(--c-adv-input-bg)",
                     color: "var(--c-adv-text)",
                     cursor: "pointer",
                     fontFamily: "inherit",
@@ -2238,7 +2238,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     alignItems: "flex-start",
                   }}
                 >
-                  <LogOut size={17} color="rgba(255,90,70,0.62)" style={{ marginTop: 1, flexShrink: 0 }} />
+                  <LogOut size={17} color="var(--c-adv-text-dim)" style={{ marginTop: 1, flexShrink: 0 }} />
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: "block", fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 700, lineHeight: 1.25 }}>退出事件</span>
                     <span style={{ display: "block", marginTop: 4, fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-text-muted)", lineHeight: 1.45 }}>
@@ -2343,7 +2343,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
               <button onClick={() => setShowToolPanel(false)} style={{
                 padding: "10px 14px", background: "none", border: "none",
                 color: "var(--c-adv-text-muted)", fontSize: "calc(13px*var(--app-text-scale,1))", cursor: "pointer",
-              }}>✕</button>
+              }} aria-label="关闭"><X size={15}/></button>
             </div>
 
             {/* Tab content */}
@@ -2411,26 +2411,26 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                           <button onClick={() => setSelectedNodeId(null)} style={{
                             background: "none", border: "none", color: "var(--c-adv-text-muted)",
                             fontSize: "calc(12px*var(--app-text-scale,1))", cursor: "pointer",
-                          }}>✕</button>
+                          }} aria-label="关闭"><X size={15}/></button>
                         </div>
                       </div>
                       {/* Details */}
                       <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                         {npc && (
                           <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-text-dim)", lineHeight: 1.4 }}>
-                            <span style={{ color: "var(--c-adv-accent-dim)" }}>💬 {npc.name}</span>
+                            <span style={{ color: "var(--c-adv-accent-dim)" }}><MessageCircle size={12} /> {npc.name}</span>
                             <span style={{ color: "var(--c-adv-text-muted)", marginLeft: 4 }}>{npc.personality.length > 40 ? npc.personality.slice(0, 40) + "..." : npc.personality}</span>
                           </div>
                         )}
                         {quest && (
                           <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-text-dim)" }}>
-                            <span style={{ color: "rgba(140,200,140,0.6)" }}>📋 {quest.title}</span>
+                            <span style={{ color: "var(--c-adv-accent)" }}><ClipboardList size={12} /> {quest.title}</span>
                             <span style={{ color: "var(--c-adv-text-muted)", marginLeft: 4 }}>{quest.brief}</span>
                           </div>
                         )}
                         {encounter && (
                           <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-text-dim)" }}>
-                            <span style={{ color: "rgba(200,140,140,0.6)" }}>⚡ {encounter.mood}</span>
+                            <span style={{ color: "var(--c-adv-accent)" }}><Zap size={12} /> {encounter.mood}</span>
                             <span style={{ color: "var(--c-adv-text-muted)", marginLeft: 4 }}>{encounter.brief}</span>
                           </div>
                         )}
@@ -2542,7 +2542,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     }}>
                       <div style={{ fontWeight: 500, fontSize: "calc(12px*var(--app-text-scale,1))", color: "var(--c-adv-text)" }}>{name}</div>
                       <div style={{ fontSize: "calc(9px*var(--app-text-scale,1))", color: "var(--c-adv-text-muted)", marginTop: 2 }}>
-                        📍 {nodeName} · HP {a.hp}/{a.maxHp} · ❤️ {a.affinity}
+                        <MapPin size={11} /> {nodeName} · HP {a.hp}/{a.maxHp} · <Heart size={11} /> {a.affinity}
                       </div>
                       <div style={{ fontSize: "calc(9px*var(--app-text-scale,1))", color: "var(--c-adv-text-muted)", marginTop: 1 }}>
                         {ALL_STATS.map(k => `${STAT_LABELS[k]}${a.stats?.[k] ?? "?"}`).join(" ")}
@@ -2803,7 +2803,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           }}
           style={{
             position: "absolute", inset: 0, zIndex: 70,
-            background: "rgba(5,5,10,0.7)", backdropFilter: "blur(4px)",
+            background: "rgba(8,16,18,0.40)", backdropFilter: "blur(4px)",
             display: "flex", alignItems: "center", justifyContent: "center",
             padding: 20,
             cursor: showFireworks ? "default" : "pointer",
@@ -2812,16 +2812,16 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           {/* Card popup */}
           <div ref={endingScrollRef} style={{
             maxWidth: 320, width: "100%", maxHeight: "75vh", overflowY: "auto",
-            background: "radial-gradient(circle at top, rgba(30,25,20,0.97) 0%, rgba(12,10,15,0.98) 100%)",
-            borderRadius: 20, border: "1px solid rgba(220,180,120,0.15)",
-            boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+            background: "var(--c-adv-panel-bg)",
+            borderRadius: 20, border: "1px solid var(--c-adv-input-border)",
+            boxShadow: "0 24px 64px rgba(0,0,0,0.22)",
             padding: "28px 22px",
             display: "flex", flexDirection: "column", gap: 16,
             position: "relative", zIndex: 1,
           }}>
             {endingData.paragraphs.slice(0, endingStep + 1).map((p, i) => (
               <div key={i} style={{
-                fontSize: "calc(14px*var(--app-text-scale,1))", lineHeight: 1.8, color: "rgba(255,255,255,0.75)",
+                fontSize: "calc(14px*var(--app-text-scale,1))", lineHeight: 1.8, color: "var(--c-adv-body)",
                 opacity: i === endingStep ? 1 : 0.4,
                 transition: "opacity 0.5s",
                 whiteSpace: "pre-wrap",
@@ -2833,10 +2833,10 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             {/* Closing */}
             {endingStep > endingData.paragraphs.length - 1 && (
               <div style={{
-                fontSize: "calc(18px*var(--app-text-scale,1))", fontWeight: 600, color: "#f0c060",
+                fontSize: "calc(18px*var(--app-text-scale,1))", fontWeight: 600, color: "var(--c-adv-accent)",
                 textAlign: "center", marginTop: 12,
                 letterSpacing: "0.15em",
-                textShadow: "0 0 20px rgba(240,192,96,0.3)",
+                textShadow: "none",
               }}>
                 {endingData.closing}
               </div>
@@ -2844,7 +2844,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
 
             {/* Tap hint */}
             {!showFireworks && endingStep <= endingData.paragraphs.length && (
-              <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "rgba(255,255,255,0.15)", marginTop: 12, letterSpacing: "0.2em", textAlign: "center" }}>
+              <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-text-muted)", marginTop: 12, letterSpacing: "0.2em", textAlign: "center" }}>
                 点击继续
               </div>
             )}
@@ -2856,9 +2856,9 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                 handleArchive();
               }} style={{
                 marginTop: 12, padding: "12px 32px", borderRadius: 100, width: "100%",
-                background: "linear-gradient(135deg, rgba(220,180,120,0.25), rgba(180,130,70,0.15))",
-                border: "1px solid rgba(220,180,120,0.4)",
-                color: "#f4dca8", fontSize: "calc(14px*var(--app-text-scale,1))", fontWeight: 600,
+                background: "var(--c-adv-choice-bg)",
+                border: "1px solid var(--c-adv-choice-border)",
+                color: "var(--c-adv-accent)", fontSize: "calc(14px*var(--app-text-scale,1))", fontWeight: 600,
                 letterSpacing: "0.2em", cursor: "pointer", fontFamily: "inherit",
               }}>
                 完结
@@ -3070,10 +3070,10 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       {/* Death dialog */}
       {showDeathDialog && (
         <div style={{ position: "absolute", inset: 0, zIndex: 60, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-          <div style={{ background: "rgba(15,12,18,0.98)", borderRadius: 16, border: "1px solid rgba(200,60,60,0.2)", padding: 24, maxWidth: 280, width: "100%", textAlign: "center" }}>
-            <div style={{ fontSize: "calc(32px*var(--app-text-scale,1))", marginBottom: 12 }}>💀</div>
-            <div style={{ fontSize: "calc(16px*var(--app-text-scale,1))", fontWeight: 600, color: "#e0dcd5", marginBottom: 6 }}>你倒下了</div>
-            <div style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "rgba(255,255,255,0.35)", marginBottom: 20, lineHeight: 1.5 }}>
+          <div style={{ background: "var(--c-adv-panel-bg)", borderRadius: 16, border: "1px solid var(--c-adv-input-border)", padding: 24, maxWidth: 280, width: "100%", textAlign: "center" }}>
+            <div style={{ fontSize: "calc(32px*var(--app-text-scale,1))", marginBottom: 12 }}><Skull size={24} /></div>
+            <div style={{ fontSize: "calc(16px*var(--app-text-scale,1))", fontWeight: 600, color: "var(--c-adv-text)", marginBottom: 6 }}>你倒下了</div>
+            <div style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "var(--c-adv-text-dim)", marginBottom: 20, lineHeight: 1.5 }}>
               {save.checkpoint ? "黑暗笼罩了你的意识..." : "没有存档点，冒险到此为止了..."}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -3106,8 +3106,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                   }
                   setShowDeathDialog(false);
                 }} style={{
-                  padding: "10px 0", borderRadius: 8, border: "1px solid rgba(200,160,100,0.3)",
-                  background: "rgba(200,160,100,0.15)", color: "#e8d0a0",
+                  padding: "10px 0", borderRadius: 8, border: "1px solid var(--c-adv-choice-border)",
+                  background: "var(--c-adv-choice-bg)", color: "var(--c-adv-accent)",
                   fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
                 }}>
                   回到存档点
@@ -3117,8 +3117,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                 setShowDeathDialog(false);
                 onBack();
               }} style={{
-                padding: "10px 0", borderRadius: 8, border: "1px solid rgba(255,255,255,0.08)",
-                background: "rgba(255,255,255,0.03)", color: "rgba(255,255,255,0.4)",
+                padding: "10px 0", borderRadius: 8, border: "1px solid var(--c-adv-input-border)",
+                background: "var(--c-adv-input-bg)", color: "var(--c-adv-text-dim)",
                 fontSize: "calc(13px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
               }}>
                 放弃冒险
@@ -3130,7 +3130,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
 
       {/* Save checkpoint confirm */}
       {showSaveConfirm && (
-        <div style={{ position: "absolute", inset: 0, zIndex: 60, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}
+        <div style={{ position: "absolute", inset: 0, zIndex: 60, background: "rgba(0,0,0,0.22)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}
           onClick={() => setShowSaveConfirm(false)}>
           <div style={{ background: "var(--c-adv-panel-bg)", borderRadius: 12, border: `1px solid var(--c-adv-input-border)`, padding: 20, maxWidth: 280, width: "100%" }}
             onClick={e => e.stopPropagation()}>
@@ -3142,7 +3142,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
               {formatGameTime(save.gameDay, save.gameTime)} · {save.director.keyItems.length}件物品
             </div>
             {save.checkpoint && (
-              <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "rgba(255,160,80,0.6)", marginBottom: 12, textAlign: "center", padding: "6px 0", borderRadius: 6, background: "rgba(255,160,80,0.06)" }}>
+              <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-accent)", marginBottom: 12, textAlign: "center", padding: "6px 0", borderRadius: 6, background: "var(--c-adv-choice-bg)" }}>
                 已有存档点，保存将覆盖
               </div>
             )}
@@ -3212,8 +3212,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                   setShowSaveConfirm(false);
                 }} style={{
                   width: "100%", padding: "10px 0", borderRadius: 8,
-                  border: "1px solid rgba(255,160,80,0.2)", background: "rgba(255,160,80,0.06)",
-                  color: "rgba(255,160,80,0.7)", fontSize: "calc(12px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
+                  border: "1px solid var(--c-adv-choice-border)", background: "var(--c-adv-choice-bg)",
+                  color: "var(--c-adv-accent)", fontSize: "calc(12px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
                 }}>
                   回到存档点
                 </button>
@@ -3234,7 +3234,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             padding: "24px 20px", maxWidth: 300, width: "100%",
           }} onClick={e => e.stopPropagation()}>
             <div style={{ textAlign: "center", marginBottom: 20 }}>
-              <div style={{ fontSize: "calc(28px*var(--app-text-scale,1))", marginBottom: 8 }}>⚔️</div>
+              <div style={{ fontSize: "calc(28px*var(--app-text-scale,1))", marginBottom: 8 }}><Swords size={23} /></div>
               <div style={{ fontSize: "calc(15px*var(--app-text-scale,1))", fontWeight: 600, color: "var(--c-adv-text)", marginBottom: 4 }}>
                 暂离冒险
               </div>
@@ -3270,7 +3270,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       {showJournal && (
         <div style={{
           position: "absolute", inset: 0, zIndex: 30,
-          background: "rgba(0,0,0,0.6)",
+          background: "rgba(0,0,0,0.22)",
           display: "flex", alignItems: "center", justifyContent: "center",
           padding: 20,
         }} onClick={() => setShowJournal(false)}>

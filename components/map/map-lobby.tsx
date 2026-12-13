@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo, useEffect } from "react";
-import { ChevronLeft, ChevronDown, MoreHorizontal, Plus, ArrowUpRight, Trash2 } from "lucide-react";
+import { TriangleAlert, ChevronLeft, ChevronDown, MoreHorizontal, Plus, ArrowUpRight, Trash2 } from "lucide-react";
 import { loadCharacters } from "@/lib/character-storage";
 import {
   loadMapWorlds,
@@ -595,7 +595,7 @@ export default function MapLobby({ onClose, onStartGame }: Props) {
             }}
           >
             <div style={{ padding: "16px 18px 12px", borderBottom: "1px solid var(--c-adv-accent-dim)" }}>
-              <div style={{ color: "var(--c-adv-accent)", fontSize: "calc(15px*var(--app-text-scale,1))", fontWeight: 600, letterSpacing: "0.04em" }}>⚠ 世界生成失败</div>
+              <div style={{ color: "var(--c-adv-accent)", fontSize: "calc(15px*var(--app-text-scale,1))", fontWeight: 600, letterSpacing: "0.04em" }}><TriangleAlert size={15} /> 世界生成失败</div>
               <div style={{ color: "var(--c-adv-text-dim)", fontSize: "calc(12px*var(--app-text-scale,1))", marginTop: 6, lineHeight: 1.6 }}>{genError.reason}</div>
             </div>
             {genError.raw ? (

@@ -1100,26 +1100,53 @@
 
         .story-floating-phone-ball { position: absolute; right: 14px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 15; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb,var(--c-story-heading,#1e293b) 88%,transparent); color: #fff; box-shadow: 0 8px 25px rgba(15,23,42,.23); display: flex; align-items: center; justify-content: center; }
         .story-mini-phone-overlay { position: absolute; inset: 0; z-index: 330; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15,23,42,.22); backdrop-filter: blur(5px); }
-        .story-mini-phone { width: min(286px, 82vw); height: min(520px, 72vh); border: 7px solid #171717; border-radius: 34px; overflow: hidden; display: flex; flex-direction: column; background: #f8fafc; box-shadow: 0 25px 80px rgba(15,23,42,.3); }
-        .story-mini-phone > header { min-height: 54px; display: grid; grid-template-columns: 34px 1fr 34px; align-items: center; padding: 9px 10px 5px; background: #fff; border-bottom: 1px solid #eef2f7; }
-        .story-mini-phone > header button { border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
-        .story-mini-phone > header div { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 11px; }
-        .story-mini-phone-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 13px 10px; display: flex; flex-direction: column; gap: 10px; }
-        .story-mini-phone-messages > div { max-width: 82%; }
-        .story-mini-phone-messages > div[data-role="user"] { align-self: flex-end; text-align: right; }
-        .story-mini-phone-messages small { color: #94a3b8; font-size: 8px; }
-        .story-mini-phone-messages p { margin: 3px 0 0; padding: 7px 9px; border-radius: 12px; background: #fff; color: #334155; font-size: 10px; line-height: 1.55; text-align: left; white-space: pre-wrap; }
-        .story-mini-phone-messages > div[data-role="user"] p { background: #e2e8f0; }
-        .story-mini-phone-empty { margin: auto; color: #94a3b8; font-size: 10px; }
+        button.story-header-person { background:transparent; border:none; padding:0; box-shadow:none; }
+        .story-header-person > svg { flex:none; opacity:.58; }
+        .story-floating-phone-ball { touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; cursor:grab; }
+        .story-floating-phone-ball[data-dragging] { transform:scale(1.1); cursor:grabbing; opacity:.85; }
+        .story-mini-phone {
+          width:min(82vw, 34vh, 302px); width:min(82vw, 34dvh, 302px);
+          aspect-ratio:393 / 852; max-height:100%; max-width:100%; box-sizing:border-box;
+          display:flex; flex-direction:column; overflow:hidden; isolation:isolate;
+          background:white; color:#19191b; font:400 12px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+          border:2.5px solid #202123; border-radius:12.5% / 5.77%;
+          box-shadow:0 0 0 1px #c7c8cc,0 0 0 1.5px #67676a,0 18px 55px #1d203137;
+        }
+        .story-mini-phone::after { content:""; flex:none; width:35%; height:3px; margin:9px auto 6px; border-radius:9px; background:#151515; }
+        .story-phone-status { display:grid; grid-template-columns:1fr 32% 1fr; align-items:center; flex:none; height:6.5%; font-size:11px; font-weight:600; }
+        .story-phone-status i { background:black; border-radius:20px; height:55%; }
+        .story-phone-status span { display:flex; justify-content:center; gap:2px; align-items:center; }
+        .story-mini-phone > header { flex:none; height:39px; display:grid; grid-template-columns:40px minmax(0,1fr) 40px; align-items:center; }
+        .story-mini-phone > header button { padding:0; height:100%; border:0; background:none; color:inherit; display:grid; place-items:center; }
+        .story-mini-phone > header div { display:flex; align-items:center; justify-content:center; gap:6px; font-size:13px; }
+        .story-mini-phone > header strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .story-phone-room { flex:1; min-height:0; position:relative; background:linear-gradient(165deg,#efeff8,#f6f6fa); overflow:hidden; }
+        .story-phone-wallpaper { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+        .story-mini-phone-messages { position:relative; height:100%; box-sizing:border-box; overflow-y:auto; overflow-x:hidden; padding:12px 9px; overscroll-behavior:contain; }
+        .story-mini-phone-messages .chat-msg-wrapper { gap:6px; margin-bottom:9px; }
+        .story-mini-phone-messages .chat-msg-wrapper[data-consecutive] { margin-top:-5px; }
+        .story-mini-phone-messages .chat-msg-avatar { flex:none; width:26px; }
+        .story-mini-phone .ui-avatar { width:26px !important; height:26px !important; border-radius:50% !important; box-shadow:none !important; background:white; color:#222; }
+        .story-mini-phone-messages .chat-msg-content-wrap { display:flex; flex-direction:column; align-items:flex-start; min-width:0; max-width:73%; overflow-wrap:anywhere; }
+        .story-mini-phone-messages .chat-msg-content-wrap > span { font-size:10px; margin:0 0 3px; color:#484951; }
+        .story-mini-phone-messages time { align-self:flex-end; flex:none; font-size:8px; color:#777983; }
+        .story-mini-phone-messages [data-role="user"] > time { order:-1; }
+        .story-mini-phone-messages [data-ui] { max-width:100%; padding:7px 9px; color:#202024; font-size:11.5px; line-height:1.48; border-radius:11px; background:white; box-shadow:none; }
+        .story-mini-phone-messages [data-ui="bubble-user"] { background:#ffe500; }
+        .story-mini-phone-messages [data-ui]:has(.chat-sticker) { background:transparent !important; padding:0 !important; box-shadow:none !important; }
+        .story-mini-phone-messages .chat-sticker img { width:90px; height:90px; object-fit:contain; }
+        .story-mini-phone-empty { text-align:center; color:#72737a; font-size:11px; }
         .story-mini-phone-typing { align-self: flex-start; display: flex; align-items: center; gap: 3px; min-width: 42px; padding: 10px; border-radius: 12px; background: #fff; }
         .story-mini-phone-typing i { width: 4px; height: 4px; border-radius: 50%; background: #94a3b8; animation: story-mini-phone-dot 1s ease-in-out infinite; }
         .story-mini-phone-typing i:nth-child(2) { animation-delay: .13s; }
         .story-mini-phone-typing i:nth-child(3) { animation-delay: .26s; }
         @keyframes story-mini-phone-dot { 0%,70%,100% { opacity: .25; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-2px); } }
-        .story-mini-phone-composer { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 7px; padding: 8px 9px calc(8px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid #eef2f7; }
-        .story-mini-phone-composer textarea { flex: 1; min-width: 0; min-height: 31px; max-height: 72px; padding: 7px 9px; box-sizing: border-box; resize: none; border: 1px solid #e2e8f0; border-radius: 13px; outline: 0; background: #f8fafc; color: #334155; font: 400 10px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-        .story-mini-phone-composer button { width: 31px; height: 31px; flex: 0 0 auto; padding: 0; border: 0; border-radius: 50%; background: #1e293b; color: #fff; display: flex; align-items: center; justify-content: center; }
-        .story-mini-phone-composer button:disabled { opacity: .35; }
+        .story-mini-phone-composer { flex:none; display:flex; align-items:center; gap:6px; padding:8px 10px 4px; background:white; }
+        .story-mini-phone-composer textarea { flex:1; min-width:0; height:32px; padding:7px 10px; resize:none; border:0; border-radius:16px; outline:none; background:#f4f4f6; color:#222; font:inherit; }
+        .story-mini-phone-composer button { width:30px; height:30px; flex:none; padding:0; border:0; border-radius:50%; background:#202022; color:white; display:grid; place-items:center; }
+        .story-mini-phone-composer button:first-child { width:24px; background:none; color:#414145; }
+        .story-mini-phone-composer button:disabled { opacity:.32; }
+        .story-phone-stickers > div { height: min(165px, 23vh); }
         .story-composer:focus-within textarea {
           background: var(--c-story-input-inner-focus, rgba(248, 250, 252, 0.94));
         }
@@ -1553,8 +1580,9 @@
         .story-catalog-overlay { position:absolute; inset:0; z-index:430; display:flex; flex-direction:column; background:linear-gradient(165deg,var(--c-story-bg-top,#fff),var(--c-story-bg-bottom,#f5f6f8)); overflow:hidden; }
         .story-catalog-scroll { flex:1; min-height:0; overflow-y:auto; padding:18px 15px calc(32px + env(safe-area-inset-bottom,0px)); overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
         .story-book-hero { display:grid; grid-template-columns:112px minmax(0,1fr); gap:18px; align-items:start; margin-bottom:25px; }
-        .story-book-cover { width:112px; aspect-ratio:3 / 4; padding:5px; border-radius:20px; background:var(--c-story-card,#fff); box-shadow:0 14px 34px rgba(15,23,42,.14); overflow:hidden; }
-        .story-book-cover > .ui-avatar,.story-book-cover > .story-group-avatar-grid { width:100% !important; height:100% !important; border-radius:15px !important; }
+        .story-book-cover { width:112px; aspect-ratio:3 / 4; padding:0; border-radius:20px; background:var(--c-story-card,#fff); box-shadow:0 14px 34px rgba(15,23,42,.14); overflow:hidden; }
+        .story-book-cover > .ui-avatar,.story-book-cover > .story-group-avatar-grid { width:100% !important; height:100% !important; border-radius:0 !important; }
+        .story-book-cover img { display:block; width:100%; height:100%; object-fit:cover; object-position:center; }
         .story-book-meta { min-width:0; padding-top:8px; }
         .story-book-meta h1 { margin:0 0 13px; color:var(--c-story-heading,#1e293b); font-size:calc(21px*var(--app-text-scale,1)); line-height:1.25; overflow-wrap:anywhere; }
         .story-book-meta > p { margin:5px 0; color:var(--c-story-sub,#64748b); font-size:calc(10.5px*var(--app-text-scale,1)); line-height:1.45; }

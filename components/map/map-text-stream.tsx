@@ -1,17 +1,12 @@
 "use client";
+import { Smile, Frown, Angry, SmilePlus, Meh, Dice5, TrendingUp, type LucideIcon } from "lucide-react";
 import { AdventureVoice } from "./adventure-voice";
-import { splitBilingualText } from "@/lib/bilingual-text";
 import { useRef, useEffect } from "react";
 import type { StreamMessage } from "@/lib/map-types";
 import { BilingualTextBlock } from "@/components/chat/message-bubble";
 
-const emotionColor: Record<string, string> = {
-  happy: "#f0c060", sad: "#6888b8", angry: "#c44040", shy: "#c89aaa", worried: "#8090a0",
-  neutral: "var(--c-adv-character-name, rgba(255,255,255,0.7))",
-};
-
-const emotionEmoji: Record<string, string> = {
-  happy: "😊", sad: "😢", angry: "😠", shy: "😳", worried: "😟",
+const emotionIcons: Record<string, LucideIcon> = {
+  happy: Smile, sad: Frown, angry: Angry, shy: SmilePlus, worried: Meh,
 };
 
 export const ADVENTURE_THEMES = [
@@ -131,6 +126,14 @@ function SpeakerAvatar({ src, fallback, size = 20 }: { src?: string; fallback?: 
   );
 }
 
+function QuoteMark() {
+  return (
+    <svg aria-hidden="true" className="adv-quote" viewBox="0 0 24 18" fill="currentColor">
+      <path d="M10 0C4 2 1 6 1 12a5 5 0 1 0 5-5c.4-2 2-4 5-5zM22 0c-6 2-9 6-9 12a5 5 0 1 0 5-5c.4-2 2-4 5-5z" />
+    </svg>
+  );
+}
+
 function MessageItem({
   msg,
   avatarMap,
@@ -163,93 +166,35 @@ function MessageItem({
       );
 
     case "npc":
-      return (
-        <div style={{
-          padding: "var(--c-adv-msg-padding)", borderLeft: `2px var(--c-adv-msg-border-style) var(--c-adv-npc-border)`,
-          borderRadius: "var(--c-adv-msg-radius)",
-        }}>
-          <div style={{
-            display: "flex", alignItems: "center", gap: 6, marginBottom: 3,
-          }}>
-            <SpeakerAvatar src={avatar} fallback={msg.speaker?.[0]} size={18} />
-            <span style={{
-              fontSize: "calc(11px*var(--app-text-scale,1))", fontWeight: 600, letterSpacing: "0.05em",
-              color: "var(--c-adv-npc-name)",
-            }}>
-              {msg.speaker}
-            </span>
-          </div>
-          <div style={{ fontSize, lineHeight, color: "var(--c-adv-body)", whiteSpace: "pre-wrap" }}>
-            {msg.text}
-          </div>
-        </div>
-      );
-
     case "player":
-      return (
-        <div style={{
-          padding: "var(--c-adv-msg-padding)", borderLeft: `2px var(--c-adv-msg-border-style) var(--c-adv-player-border)`,
-          borderRadius: "var(--c-adv-msg-radius)",
-        }}>
-          <div style={{
-            display: "flex", alignItems: "center", gap: 6, marginBottom: 3,
-          }}>
-            <SpeakerAvatar src={avatar} fallback="你" size={18} />
-            <span style={{
-              fontSize: "calc(11px*var(--app-text-scale,1))", fontWeight: 600, letterSpacing: "0.05em",
-              color: "var(--c-adv-player-name)",
-            }}>
-              {msg.speaker || "你"}
-            </span>
-          </div>
-          <div style={{ fontSize, lineHeight, color: "var(--c-adv-body)", whiteSpace: "pre-wrap" }}>
-            {msg.text}
-          </div>
-        </div>
-      );
-
     case "character": {
-      const color = emotionColor[msg.emotion || "neutral"] || emotionColor.neutral;
-      const borderColor = color.startsWith("rgba(")
-        ? color.replace(/[\d.]+\)$/, "0.35)")
-        : `${color}60`;
+      const speaker = msg.speaker || (msg.type === "player" ? "你" : "角色");
+      const voiceId = msg.type === "character" && voiceCharacterMap?.[speaker];
+      const Emotion = msg.type === "character" && emotionIcons[msg.emotion || ""];
+      const text = msg.text.trim().replace(/^“([^“”]*)”$/u, "$1");
       return (
-        <div style={{
-          padding: "var(--c-adv-msg-padding)",
-          borderLeft: `2px var(--c-adv-msg-border-style) ${borderColor}`,
-          borderRadius: "var(--c-adv-msg-radius)",
-        }}>
-          <div style={{
-            display: "flex", alignItems: "center", gap: 6, marginBottom: 3,
-          }}>
-            <SpeakerAvatar src={avatar} fallback={msg.speaker?.[0]} size={18} />
-            <span style={{
-              fontSize: "calc(11px*var(--app-text-scale,1))", fontWeight: 600, letterSpacing: "0.05em",
-              color,
-            }}>
-              {msg.speaker}
-            </span>
-            {msg.emotion && emotionEmoji[msg.emotion] && (
-              <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))" }}>{emotionEmoji[msg.emotion]}</span>
-            )}
+        <div className="adv-dialogue">
+          <div className="adv-speaker">
+            <SpeakerAvatar src={avatar} fallback={speaker[0]} size={19} />
+            <strong>{speaker}</strong>
+            {Emotion && <Emotion size={13} aria-label={msg.emotion} />}
+            {voiceId && <AdventureVoice characterId={voiceId} text={msg.text} />}
           </div>
-          <div style={{ fontSize, lineHeight, color: "var(--c-adv-body)", whiteSpace: "pre-wrap" }}>
-            {bilingualTranslationEnabled ? (
-              <BilingualTextBlock
-                text={msg.text}
-                mode="plain"
-                defaultExpanded={defaultTranslationExpanded}
-                originalLeading={msg.speaker&&voiceCharacterMap?.[msg.speaker]?<AdventureVoice characterId={voiceCharacterMap[msg.speaker]} text={msg.text}/>:undefined}
-              />
-            ) : (
-              <span style={{display:"inline-flex",alignItems:"center",gap:6}}>{msg.speaker&&voiceCharacterMap?.[msg.speaker]&&<AdventureVoice characterId={voiceCharacterMap[msg.speaker]} text={msg.text}/>}<span>{msg.text}</span></span>
-            )}
-          </div>
+          <blockquote style={{ fontSize, lineHeight }}>
+            <QuoteMark />
+            {msg.type === "character" && bilingualTranslationEnabled
+              ? <BilingualTextBlock text={text} mode="plain" defaultExpanded={defaultTranslationExpanded} />
+              : <>{text}<span className="adv-quote-end"><QuoteMark /></span></>}
+            {msg.type === "character" && bilingualTranslationEnabled && <QuoteMark />}
+          </blockquote>
         </div>
       );
     }
 
-    case "system":
+    case "system": {
+      // Older saves stored the icon in the text itself.
+      const Icon = msg.symbol === "roll" || msg.text.startsWith("\u{1F3B2}") ? Dice5
+        : msg.symbol === "growth" || msg.text.startsWith("\u{1F4C8}") ? TrendingUp : null;
       return (
         <div style={{
           textAlign: "center", padding: "2px 0",
@@ -257,9 +202,10 @@ function MessageItem({
           fontFamily: "monospace", letterSpacing: "0.1em",
           overflowWrap: "break-word", wordBreak: "break-all",
         }}>
-          {msg.text}
+          {Icon && <Icon size={13} />} {msg.text.replace(/^[\u{1F3B2}\u{1F4C8}]\s*/u, "")}
         </div>
       );
+    }
 
     case "location":
       return (
@@ -284,8 +230,8 @@ function MessageItem({
             {msg.speaker}
           </div>
           <div style={{
-            fontSize: "calc(22px*var(--app-text-scale,1))", fontWeight: 700, letterSpacing: "0.15em",
-            color: msg.emotion === "success" ? "#f0c060" : "#c44040",
+            fontSize: "calc(17px*var(--app-text-scale,1))", fontWeight: 600, letterSpacing: "0.04em",
+            color: msg.emotion === "success" ? "var(--c-adv-accent)" : "var(--c-adv-text-dim)",
           }}>
             {msg.text}
           </div>

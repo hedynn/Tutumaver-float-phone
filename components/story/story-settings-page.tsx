@@ -20,6 +20,7 @@ import {
 export { STORY_DEFAULT_STATUS_RENDER, STORY_DEFAULT_THEATER_RENDER };
 
 type StorySettingsPageProps = {
+  directCatalog?: boolean;
   characters: Character[];
   activeCharacterId: string;
   activeGroupId: string;
@@ -500,6 +501,7 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
       </header>
       <main className="story-settings-scroll">
         <StoryPaginationManager
+          onDirectClose={props.directCatalog ? props.onClose : undefined}
           characters={props.characters}
           activeCharacterId={props.activeCharacterId}
           activeGroupId={props.activeGroupId}

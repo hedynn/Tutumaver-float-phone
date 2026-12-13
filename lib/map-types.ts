@@ -138,7 +138,7 @@ export type NodeInteraction = {
   label: string;
   questId?: string;
   available: boolean;
-  icon: string;
+  icon?: string;
 };
 
 export type JournalEntry = {
@@ -270,6 +270,7 @@ export type EventScene = {
 };
 
 export type StreamMessage = {
+  symbol?: "growth" | "roll";
   id: string;
   type: "narration" | "npc" | "player" | "character" | "system" | "location" | "roll";
   speaker?: string;

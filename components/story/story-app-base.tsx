@@ -1,5 +1,9 @@
 "use client";
 
+import { ChevronDown, ChevronLeft, Smile } from "lucide-react";
+import { MessageBubble } from "@/components/chat/message-bubble";
+import { StickerPanel } from "@/components/chat/emoji-panel";
+import { PhoneLauncher, PhoneStatus, PhoneSkin } from "./story-phone";
 import { placeChatContextMenu } from "../chat/chat-context-menu-position";
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -496,7 +500,8 @@ export function StoryApp({ onClose }: StoryAppProps) {
   const [, setStorageVersion] = useState(0);
   // 公用方案仓库版本：仓库内容变化（设置页/小卷工具写入）时刷新方案相关 UI
   const [schemeRepoVersion, setSchemeRepoVersion] = useState(0);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean | "catalog">(false);
+  const [showStickers, setShowStickers] = useState(false);
   const [floatingPhoneOpen, setFloatingPhoneOpen] = useState(false);
   const [floatingGroupSessionId, setFloatingGroupSessionId] = useState("");
   const [floatingChatDraft, setFloatingChatDraft] = useState("");
@@ -611,14 +616,35 @@ export function StoryApp({ onClose }: StoryAppProps) {
     }
     return loadChatSessions().find((item) => item.contactId === activeCharacterId && !item.isGroup) || null;
   }, [activeCharacterId, activeGroup, floatingChatVersion, floatingGroupChatCandidates, floatingGroupSessionId]);
+  const phoneUser = useMemo(() => resolveUserIdentity(activeGroup ? undefined : activeCharacterId, activeGroup ? "group_chat" : "chat"), [activeGroup, activeCharacterId, floatingPhoneOpen]);
+  useEffect(() => {
+    if (!floatingPhoneOpen) return;
+    let active = true;
+    const refresh = () => { if (active) setFloatingChatVersion(v => v + 1); };
+    window.addEventListener("chat-messages-updated", refresh);
+    window.addEventListener("chat-message-pushed", refresh);
+    window.addEventListener("chat-messages-deleted", refresh);
+    window.addEventListener("chat-sessions-updated", refresh);
+    void hydrateChatStorage().then(refresh).catch(() => showVoiceNotice("读取聊天记录失败"));
+    return () => {
+      active = false;
+      window.removeEventListener("chat-messages-updated", refresh);
+      window.removeEventListener("chat-message-pushed", refresh);
+      window.removeEventListener("chat-messages-deleted", refresh);
+      window.removeEventListener("chat-sessions-updated", refresh);
+    };
+  }, [floatingPhoneOpen]);
   const floatingChatMessages = useMemo(() => floatingChatSession
-    ? loadChatMessages(floatingChatSession.id).filter((item) => item.role === "user" || item.role === "assistant").slice(-30)
+    ? loadChatMessages(floatingChatSession.id).filter(item =>
+      (item.role === "user" || item.role === "assistant") && !item.isRetracted &&
+      item.mediaType !== "tool_call" && item.mediaType !== "tool_result"
+    ).slice(-30)
     : [], [floatingChatSession, floatingChatVersion]);
   const floatingChatContext = useMemo(() => floatingChatMessages.map((message) => {
-    const name = message.role === "user" ? (userIdentity?.name || "用户") : (message.senderName || currentCharacter?.name || "角色");
-    const text = message.content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const name = message.role === "user" ? (phoneUser?.name || "用户") : (message.senderName || currentCharacter?.name || "角色");
+    const text = message.content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() || message.mediaData?.label || (message.mediaType ? `[${message.mediaType}]` : "");
     return `${new Date(message.createdAt).toLocaleString()} ${name}：${text}`;
-  }).join("\n"), [currentCharacter?.name, floatingChatMessages, userIdentity?.name]);
+  }).join("\n"), [currentCharacter?.name, floatingChatMessages, phoneUser?.name]);
   const isGenerating = Boolean(activeSessionId) && generatingSessionIds.has(activeSessionId);
   const latestAssistantMessageId = useMemo(
     () => [...messages].reverse().find((message) => message.role === "assistant")?.id || "",
@@ -671,7 +697,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
     const node = miniPhoneScrollRef.current;
     if (!node) return;
     node.scrollTop = node.scrollHeight;
-  }, [floatingChatGenerating, floatingChatVersion, floatingPhoneOpen]);
+  }, [floatingChatGenerating, floatingChatVersion, floatingPhoneOpen, floatingChatSession?.id, showStickers]);
 
   function activateStorySession(session: StorySession) {
     setActiveSessionId(session.id);
@@ -1554,20 +1580,21 @@ export function StoryApp({ onClose }: StoryAppProps) {
     });
   }, [activeCharacterId, activeSessionId, currentSession?.autoStartPrompt, ready]);
 
-  async function handleFloatingChatSend() {
-    const text = floatingChatDraft.trim();
+  async function handleFloatingChatSend(sticker?: { label: string; stickerUrl?: string }) {
+    const text = sticker ? `[表情包：${sticker.label}]` : floatingChatDraft.trim();
     if (!text || !activeCharacterId || floatingChatGenerating) return;
     const storySessionId = activeSessionId;
     const characterId = activeCharacterId;
     const characterName = currentCharacter?.name || "角色";
-    const userName = userIdentity?.name || "用户";
-    setFloatingChatDraft("");
+    const userName = phoneUser?.name || "用户";
+    if (!sticker) setFloatingChatDraft("");
+    setShowStickers(false);
     setFloatingChatGenerating(true);
     try {
       await hydrateChatStorage();
       const chatSession = activeGroup ? floatingChatSession : createOrGetSession(characterId);
       if (!chatSession) throw new Error("若没有群聊建议先建一个群聊");
-      pushChatMessage({ sessionId: chatSession.id, role: "user", content: text, origin: "story_floating_phone" });
+      pushChatMessage({ sessionId: chatSession.id, role: "user", content: sticker ? "" : text, mediaType: sticker ? "sticker" : undefined, mediaData: sticker, origin: "story_floating_phone" });
       setFloatingChatVersion((value) => value + 1);
 
       const history = loadChatMessages(chatSession.id);
@@ -1630,7 +1657,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
       setFloatingChatVersion((value) => value + 1);
     } catch (error) {
       const message = error instanceof Error ? error.message : "悬浮聊天发送失败";
-      const chatSession = floatingChatSession || loadChatSessions().find((item) => item.contactId === characterId && !item.isGroup);
+      const chatSession = activeGroup ? floatingChatSession : loadChatSessions().find((item) => item.contactId === characterId && !item.isGroup);
       if (chatSession) pushChatMessage({ sessionId: chatSession.id, role: "system", content: `⚠️ ${message}` });
       setFloatingChatVersion((value) => value + 1);
       showVoiceNotice(message);
@@ -1902,6 +1929,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
           boundPreset={boundPreset}
           foldTags={foldTagsDraft}
           contextExcludedTags={contextExcludedTagsDraft}
+          directCatalog={settingsOpen === "catalog"}
           onClose={() => setSettingsOpen(false)}
           onCharacterChange={handleStoryCharacterChange}
           onGroupSelect={handleStoryGroupSelect}
@@ -1975,10 +2003,10 @@ export function StoryApp({ onClose }: StoryAppProps) {
               <button className="story-top-btn" onClick={onClose} aria-label="关闭剧情模式">
                 <SolidBackIcon size={16} />
               </button>
-              <div className="story-header-person">
+              <button type="button" className="story-header-person" aria-label="打开剧情目录" onClick={() => setSettingsOpen("catalog")}>
                 <Avatar src={storyAvatar || undefined} name={storyDisplayName} size="sm" />
-                <span>{storyDisplayName}</span>
-              </div>
+                <span>{storyDisplayName}</span><ChevronDown size={13} />
+              </button>
             </div>
             <div className="story-header-center" />
             <div className="story-header-right" style={{ gap: 8 }}>
@@ -2209,33 +2237,58 @@ export function StoryApp({ onClose }: StoryAppProps) {
       />
 
       {storySettings.floatingPhoneEnabled ? (
-        <button className="story-floating-phone-ball" type="button" onClick={() => { setFloatingChatVersion((value) => value + 1); setFloatingPhoneOpen(true); }} aria-label="打开悬浮小手机"><MiniPhoneIcon size={18} /></button>
+        <PhoneLauncher onOpen={() => { setShowStickers(false); setFloatingPhoneOpen(true); }}><MiniPhoneIcon size={18} /></PhoneLauncher>
       ) : null}
       {floatingPhoneOpen ? (
         <div className="story-mini-phone-overlay" onClick={() => setFloatingPhoneOpen(false)}>
-          <section className="story-mini-phone" onClick={(event) => event.stopPropagation()}>
-            <header><button type="button" onClick={() => setFloatingPhoneOpen(false)}><XMarkIcon width={15} /></button><div><Avatar src={storyAvatar || undefined} name={storyDisplayName} size="sm" /><strong>{activeGroup ? (floatingChatSession?.groupName || "选择群聊") : currentCharacter.name}</strong></div><span /></header>
+          <section className="story-mini-phone" role="dialog" aria-label="悬浮小手机" onClick={(event) => event.stopPropagation()}>
+            <PhoneStatus />
+            <header>
+              <button type="button" aria-label="返回剧情" onClick={() => setFloatingPhoneOpen(false)}><ChevronLeft size={20} /></button>
+              <div>{activeGroup && <Avatar src={storyAvatar || undefined} name={storyDisplayName} size="sm" />}<strong>{activeGroup ? (floatingChatSession?.groupName || "选择群聊") : currentCharacter.name}</strong></div>
+            </header>
             {activeGroup ? (
               floatingGroupChatCandidates.length ? (
                 <label className="story-mini-phone-group-select"><span>悬浮小手机群聊</span><select value={floatingChatSession?.id || ""} onChange={(event) => setFloatingGroupSessionId(event.target.value)}>{floatingGroupChatCandidates.map((item) => <option key={item.id} value={item.id}>{item.groupName || "未命名群聊"}</option>)}</select></label>
               ) : <p className="story-mini-phone-group-empty">若没有群聊建议先建一个群聊</p>
             ) : null}
+            <div className="story-phone-room chat-room-wrapper">
+            <PhoneSkin session={floatingChatSession} />
             <div className="story-mini-phone-messages" ref={miniPhoneScrollRef}>
-              {floatingChatMessages.length ? floatingChatMessages.map((message) => (
-                <div key={message.id} data-role={message.role}>
-                  <small>{message.role === "user" ? (userIdentity?.name || "我") : (message.senderName || currentCharacter.name)} · {new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
-                  <p>{message.content || message.mediaData?.label || (message.mediaType ? `[${message.mediaType}]` : "")}</p>
-                </div>
-              )) : <p className="story-mini-phone-empty">{activeGroup && !floatingChatSession ? "若没有群聊建议先建一个群聊" : "还没有线上聊天记录"}</p>}
+              {floatingChatMessages.length ? floatingChatMessages.map((message, index) => {
+                const mine = message.role === "user";
+                const sender = activeGroup ? characters.find(c => c.id === message.senderCharacterId) : currentCharacter;
+                const name = message.senderName || sender?.name || "角色";
+                const previous = floatingChatMessages[index - 1];
+                const time = new Date(message.createdAt).toTimeString().slice(0, 5);
+                const consecutive = previous?.role === message.role && previous.senderCharacterId === message.senderCharacterId && previous.createdAt.slice(0, 16) === message.createdAt.slice(0, 16);
+                return (
+                  <div key={message.id} className="chat-msg-wrapper" data-role={message.role} data-consecutive={consecutive ? "" : undefined}>
+                    {!mine && <div className="chat-msg-avatar">{!consecutive && <Avatar src={sender?.avatar || undefined} name={name} size="sm" />}</div>}
+                    <div className="chat-msg-content-wrap">
+                      {!mine && !consecutive && <span className={activeGroup ? "chat-group-sender-name" : "chat-kkt-sender-name"}>{name}</span>}
+                      <div className="chat-kkt-bubble-line" data-role={message.role} data-chat-media-type={message.mediaType || "text"}>
+                        <div className={`chat-bubble-role-${message.role} ${message.mediaType === "sticker" ? "chat-bubble-media" : ""}`} data-ui={mine ? "bubble-user" : "bubble-bot"}>
+                          <MessageBubble msg={message} characterId={message.senderCharacterId || currentCharacter.id} isGroup={!!activeGroup} charName={name} userName={phoneUser?.name || "我"} />
+                        </div>
+                      </div>
+                    </div>
+                    <time>{time}</time>
+                  </div>
+                );
+              }) : <p className="story-mini-phone-empty">{activeGroup && !floatingChatSession ? "若没有群聊建议先建一个群聊" : "还没有线上聊天记录"}</p>}
               {floatingChatGenerating ? <div className="story-mini-phone-typing"><i /><i /><i /></div> : null}
             </div>
+            </div>
             <div data-keyboard-bar className="story-mini-phone-composer">
+              <button type="button" aria-label="表情包" aria-expanded={showStickers} disabled={floatingChatGenerating || Boolean(activeGroup && !floatingChatSession)} onClick={() => setShowStickers(v => !v)}><Smile size={20}/></button>
               <textarea
                 rows={1}
                 value={floatingChatDraft}
+                onFocus={() => setShowStickers(false)}
                 onChange={(event) => setFloatingChatDraft(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                     event.preventDefault();
                     void handleFloatingChatSend();
                   }
@@ -2247,6 +2300,10 @@ export function StoryApp({ onClose }: StoryAppProps) {
                 {floatingChatGenerating ? <span>···</span> : <PaperAirplaneIcon width={14} />}
               </button>
             </div>
+            {showStickers && <div className="story-phone-stickers">
+              <StickerPanel characterId={currentCharacter.id} characterIds={activeGroup ? floatingChatSession?.participantIds : undefined} userIdentityId={phoneUser?.id}
+                onSend={(label, stickerUrl) => void handleFloatingChatSend({ label, stickerUrl })} />
+            </div>}
           </section>
         </div>
       ) : null}
@@ -2258,7 +2315,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
           <section className="story-dialog story-quick-story-dialog" role="dialog" aria-modal="true" aria-label="快捷进入新剧情">
             <header><strong>快捷进入新剧情</strong><button type="button" onClick={() => setQuickStoryOpen(false)}><XMarkIcon width={16} /></button></header>
             <p className="story-quick-story-question">是否结束当前剧情，快捷进入新剧情？</p>
-            <p className="story-settings-note">新分线会按当前时间自动命名，之后可在剧情目录中修改。</p>
+            <p className="story-settings-note">新分线按当前时间命名。点左上角的名字，可在剧情目录中改名。</p>
             <label className="story-settings-toggle-row">
               <span><strong>独立剧情分线</strong></span>
               <input type="checkbox" checked={quickStoryIndependent} onChange={(event) => setQuickStoryIndependent(event.target.checked)} />
