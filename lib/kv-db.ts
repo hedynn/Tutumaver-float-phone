@@ -260,3 +260,17 @@ async function saveKvRecoveryCheckpoint(entries:Array<{key:string;value:string}>
  const version="float-1.0.1";const db=new Dexie("AiPhoneRecoveryDB");db.version(1).stores({snapshots:"id,createdAt"});
  try{const table=db.table("snapshots");if(await table.get(version))return;await table.put({id:version,createdAt:Date.now(),entries});const rows=await table.orderBy("createdAt").reverse().toArray();for(const old of rows.slice(2))await table.delete(old.id);}finally{db.close();}
 }
+
+// Publish a migration only after the whole transaction commits. A second tab
+// must never replace an already migrated store with its stale copy.
+export async function kvInitializeGroup(entries: { key: string; value: string }[]) {
+    if (!_hydrated || _hydrateError) throw new Error("本地数据未就绪");
+    const rows = await kvDb.transaction("rw", kvDb.entries, async () => {
+        const existing = await kvDb.entries.bulkGet(entries.map(row => row.key));
+        if (existing.every(Boolean)) return existing;
+        if (existing.some(Boolean)) throw new Error("迁移数据不完整");
+        await kvDb.entries.bulkAdd(entries);
+        return entries;
+    });
+    for (const row of rows) if (row) _cache.set(row.key, row.value);
+}

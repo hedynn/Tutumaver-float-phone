@@ -48,16 +48,23 @@ assert.equal(api.resolveAuxiliaryApiConfig(field),null);
 api.persistChatPlugin(letters.manifest,"old");
 api.writeChatPluginData(LETTERS_ID,store);
 api.updateChatPluginSettings(LETTERS_ID,{maxHistory:17});
-api.setNativeLetters(true);
+await api.prepareLetters();
+assert.equal(api.getInstalledChatPlugin(LETTERS_ID).enabled,false);
+await api.setNativeLetters(true);
 api.uninstallChatPlugin(LETTERS_ID);
-assert.equal(api.getInstalledChatPlugin(LETTERS_ID).settings.maxHistory,17);
-assert.deepEqual(api.readChatPluginData(LETTERS_ID),store);
-assert.equal(api.loadChatPlugins().filter(p=>p.manifest.id===LETTERS_ID).length,1);
+assert.equal(api.lettersConfig().settings.maxHistory,17);
+assert.deepEqual(api.readChatPluginData(LETTERS_ID),{});
+assert.deepEqual(api.readLettersData(),store);
+assert.equal(api.getInstalledChatPlugin(LETTERS_ID),null);
+api.writeLettersData({...store,newRecord:1});
+await api.prepareLetters();
+assert.equal(api.readLettersData().newRecord,1);
+assert.equal(api.loadChatPlugins().filter(p=>p.manifest.id===LETTERS_ID).length,0);
 assert.equal(api.lettersEnabled(),true);
-api.setNativeLetters(false);
+await api.setNativeLetters(false);
 assert.equal(api.lettersEnabled(),false);
 const on=(name,fn)=>handlers[name]=fn;
-letters.setup({
+const mount=letters.setup({
   hooks:{on,transform:on},ui:{slot:on,toast:noop},prompts:{clear:noop},
   data:{sessions:{get:()=>({id:"s",contactId:"c"}),list:()=>[{id:"s",contactId:"c"}]},contacts:{list},characters:{get:noop,list:()=>[{id:"c",name:"Alice"},{id:"d",name:"Bob"}]},messages:{list}},
   system:{log:noop,timers:{setTimeout:noop,setInterval:noop},
@@ -74,7 +81,7 @@ const dom = new (require("jsdom").JSDOM)("<main></main>");
 global.window=dom.window;
 global.document=window.document;
 const host=document.querySelector("main");
-const dispose=handlers["settings.section"](host);
+const dispose=mount(host);
 const tick=()=>new Promise(resolve=>setTimeout(resolve,40));
 await tick();
 const button = name => [...host.querySelectorAll("button")].find(b=>b.textContent.includes(name));

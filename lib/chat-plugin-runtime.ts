@@ -19,6 +19,7 @@ import { getChatPluginHookBus } from "./chat-plugin-hooks";
 import { loadChatPluginModule } from "./chat-plugin-loader";
 import {
     CHAT_PLUGINS_CHANGED_EVENT, LETTERS_ID, LETTERS_NATIVE,
+    prepareLetters, lettersConfig, readLettersData, writeLettersData, setLettersSetting,
     getChatPluginVar,
     setChatPluginVar,
     unsetChatPluginVar,
@@ -90,6 +91,53 @@ class ChatPluginRuntime {
     private started = false;
     private reloading = Promise.resolve();
 
+    private lettersTask: Promise<void> = Promise.resolve();
+    private lettersMount?: (el: HTMLElement) => Disposable;
+    private lettersOwner?: ActivePlugin;
+
+    // Native service shares chat hooks, never loads installed source or waits for plugin slots.
+    syncLetters() {
+        const task = this.lettersTask.catch(() => {}).then(async () => {
+            await prepareLetters();
+            if (!lettersConfig()?.enabled) {
+                this.stopLetters();
+                return;
+            }
+            if (this.lettersMount) return;
+            const [{default: letters}] = await Promise.all([import("./time-letters"), hydrateChatStorage()]);
+            if (!lettersConfig()?.enabled) return;
+            const installed: InstalledChatPlugin = {
+                manifest: {id: LETTERS_ID, name:"时间来信", version:"3.3.9", apiVersion:1},
+                code: LETTERS_NATIVE, enabled:true, installedAt:"", updatedAt:"", settings:lettersConfig()!.settings,
+            };
+            const owner: ActivePlugin = { installed, disposables:[], settingsListeners:new Set(), lastSettingsJson:"" };
+            this.lettersOwner = owner;
+            try {
+                this.lettersMount = letters.setup(this.buildCtx(owner), true);
+            } catch (err) {
+                this.stopLetters();
+                throw err;
+            }
+        });
+        this.lettersTask = task;
+        return task;
+    }
+
+    private stopLetters() {
+        if (!this.lettersOwner) return;
+        this.lettersMount = undefined;
+        for (const dispose of this.lettersOwner.disposables.reverse()) {
+            try { dispose(); } catch { /* continue removing hooks */ }
+        }
+        this.lettersOwner = undefined;
+        getChatPluginHookBus().removePlugin(LETTERS_ID);
+    }
+
+    mountLetters(el: HTMLElement) {
+        if (!this.lettersMount) throw new Error("时间来信未启动");
+        return this.lettersMount(el);
+    }
+
     /** 幂等启动：应用启动时由 ChatPluginBootstrap 调用一次 */
     ensureStarted(): Promise<void> {
         if (typeof window === "undefined") return Promise.resolve();
@@ -102,6 +150,9 @@ class ChatPluginRuntime {
     activePluginIds(): string[] { return [...this.active.keys()]; }
 
     private async start(): Promise<void> {
+        const sync = () => void this.syncLetters().catch(error => console.error("时间来信启动失败", error));
+        window.addEventListener(CHAT_PLUGINS_CHANGED_EVENT, sync);
+        sync();
         await Promise.allSettled([hydrateKvDb(), hydrateChatStorage()]);
 
         if (isChatPluginSafeMode()) {
@@ -130,7 +181,7 @@ class ChatPluginRuntime {
         bus.onAutoDisable = (pluginId) => { void this.stopPlugin(pluginId); };
 
         for (const installed of loadChatPlugins()) {
-            if (installed.enabled) await this.startPlugin(installed);
+            if (installed.manifest.id !== LETTERS_ID && installed.enabled) await this.startPlugin(installed);
         }
         kvRemove(BOOT_GUARD_KEY);
         this.finishStart();
@@ -147,7 +198,7 @@ class ChatPluginRuntime {
     /** 对齐"存储里的启用集合"与"内存里的运行集合"（免刷新启停/覆盖安装/设置变更） */
     private async applyPluginListChange(): Promise<void> {
         const installedList = loadChatPlugins();
-        const wanted = new Map(installedList.filter(p => p.enabled).map(p => [p.manifest.id, p]));
+        const wanted = new Map(installedList.filter(p => p.manifest.id !== LETTERS_ID && p.enabled).map(p => [p.manifest.id, p]));
         if (isChatPluginSafeMode()) return;
 
         for (const id of [...this.active.keys()]) {
@@ -188,13 +239,7 @@ class ChatPluginRuntime {
     private async startPlugin(installed: InstalledChatPlugin): Promise<void> {
         const pluginId = installed.manifest.id;
         if (this.active.has(pluginId)) return;
-        const { module, error } = pluginId === LETTERS_ID && installed.code === LETTERS_NATIVE
-            ? await import("./time-letters").then(({ default: letters }) => ({
-                module: { manifest: letters.manifest, setup: (ctx: ChatPluginContext) => letters.setup(ctx, this.started) },
-                error: "",
-            }))
-                .catch(() => ({module: undefined, error: "时间来信加载失败，请刷新重试"}))
-            : await loadChatPluginModule(installed.code);
+        const { module, error } = await loadChatPluginModule(installed.code);
         if (!module) {
             recordChatPluginLog({ pluginId, where: "setup", message: error ?? "加载失败", level: "error" });
             return;
@@ -317,6 +362,12 @@ class ChatPluginRuntime {
 
     private buildCtx(activePlugin: ActivePlugin): ChatPluginContext {
         const pluginId = activePlugin.installed.manifest.id;
+        const native = activePlugin === this.lettersOwner;
+        const readData = () => native ? readLettersData() : readChatPluginData(pluginId);
+        const writeData = (data: Record<string, unknown>) => {
+            if (!native) writeChatPluginData(pluginId, data);
+            else if (this.lettersOwner === activePlugin) writeLettersData(data);
+        };
         const bus = getChatPluginHookBus();
         const track = (dispose: Disposable): Disposable => {
             let done = false;
@@ -492,22 +543,22 @@ class ChatPluginRuntime {
             system: {
                 storage: {
                     get: <T,>(key: string): T | null => {
-                        const data = readChatPluginData(pluginId);
+                        const data = readData();
                         return (key in data ? data[key] : null) as T | null;
                     },
                     set: (key, value) => {
-                        const data = readChatPluginData(pluginId);
+                        const data = readData();
                         data[key] = value;
-                        writeChatPluginData(pluginId, data);
+                        writeData(data);
                     },
                     remove: (key) => {
-                        const data = readChatPluginData(pluginId);
+                        const data = readData();
                         if (key in data) {
                             delete data[key];
-                            writeChatPluginData(pluginId, data);
+                            writeData(data);
                         }
                     },
-                    keys: () => Object.keys(readChatPluginData(pluginId)),
+                    keys: () => Object.keys(readData()),
                 },
                 timers: {
                     setTimeout: (fn, ms) => {
@@ -546,15 +597,16 @@ class ChatPluginRuntime {
                 fetch: typeof window !== "undefined" ? window.fetch.bind(window) : fetch,
                 settings: {
                     get: <T,>(key: string): T | undefined => {
-                        const installed = loadChatPlugins().find(p => p.manifest.id === pluginId);
+                        const installed = native ? lettersConfig() : loadChatPlugins().find(p => p.manifest.id === pluginId);
                         return installed?.settings?.[key] as T | undefined;
                     },
                     all: () => {
-                        const installed = loadChatPlugins().find(p => p.manifest.id === pluginId);
+                        const installed = native ? lettersConfig() : loadChatPlugins().find(p => p.manifest.id === pluginId);
                         return { ...(installed?.settings ?? {}) };
                     },
                     set: (key, value) => {
-                        updateChatPluginSettings(pluginId, { [key]: value });
+                        if (native) setLettersSetting(key, value);
+                        else updateChatPluginSettings(pluginId, { [key]: value });
                     },
                     onChange: (fn) => {
                         activePlugin.settingsListeners.add(fn);

@@ -14,7 +14,7 @@ import {
     CHAT_PLUGIN_ERROR_EVENT,
     clearChatPluginErrors,
     loadChatPluginErrors,
-    loadChatPlugins, LETTERS_NATIVE,
+    loadChatPlugins, LETTERS_NATIVE, LETTERS_ID, lettersConfig,
     setChatPluginEnabled,
     uninstallChatPlugin,
     updateChatPluginSettings,
@@ -201,7 +201,8 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
                         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                             {plugins.map(p => {
                                 const errorCount = pluginErrors(p.manifest.id);
-                                const hasSettings = (p.manifest.settings?.length ?? 0) > 0;
+                                const legacy = p.manifest.id === LETTERS_ID;
+                                const hasSettings = !legacy && (p.manifest.settings?.length ?? 0) > 0;
                                 const settingsOpen = settingsOpenId === p.manifest.id;
                                 const running = p.enabled && !safeMode && runtimeState.activeIds.includes(p.manifest.id);
                                 const notRunning = p.enabled && !safeMode && !running;
@@ -233,7 +234,7 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
                                                         <Settings2 size={17} strokeWidth={1.6} />
                                                     </button>
                                                 )}
-                                                <Toggle checked={p.enabled} onChange={(v: boolean) => setChatPluginEnabled(p.manifest.id, v)} />
+                                                {legacy ? <span className="menu-desc">{lettersConfig()?.migrated ? "已迁移" : "待迁移"}</span> : <Toggle checked={p.enabled} onChange={(v: boolean) => setChatPluginEnabled(p.manifest.id, v)} />}
                                             </div>
                                         </div>
 
@@ -266,13 +267,13 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
                                         )}
                                         {confirmDeleteId === p.manifest.id && (
                                             <div style={{ padding: "10px 16px 0" }}>
-                                                <span className="menu-desc" style={{ color: "var(--c-danger)" }}>卸载将清除该插件的配置与数据；只是升级请点「更新」，配置会保留</span>
+                                                <span className="menu-desc" style={{ color: "var(--c-danger)" }}>{legacy ? "仅清除旧插件及其副本，系统中的设置与记录会保留。" : "卸载将清除该插件的配置与数据；只是升级请点「更新」，配置会保留"}</span>
                                             </div>
                                         )}
 
                                         {/* 底部：更新 + 卸载，双按钮撑满一排。更新 = 直接选新版 .js 文件 */}
                                         <div style={{ display: "flex", gap: 10, padding: "12px 16px 14px" }}>
-                                            <button
+                                            {!legacy && <button
                                                 className="ui-btn ui-btn-outline"
                                                 style={{ flex: 1, minHeight: 40, fontWeight: 600 }}
                                                 disabled={updating}
@@ -283,10 +284,11 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
                                                 }}
                                             >
                                                 {updating ? "更新中…" : "更新"}
-                                            </button>
+                                            </button>}
                                             <button
                                                 className={`ui-btn ${confirmDeleteId === p.manifest.id ? "ui-btn-danger" : "ui-btn-outline"}`}
                                                 style={{ flex: 1, minHeight: 40, fontWeight: 600, ...(confirmDeleteId === p.manifest.id ? {} : { color: "var(--c-danger)", borderColor: "color-mix(in srgb, var(--c-danger) 45%, transparent)" }) }}
+                                                disabled={legacy && !lettersConfig()?.migrated}
                                                 onClick={() => handleDelete(p.manifest.id)}
                                                 onBlur={() => setConfirmDeleteId(null)}
                                             >

@@ -23,8 +23,8 @@ import { PageShell } from "@/components/ui/page-shell";
 import { CHAT_APP_CSS_EXAMPLE } from "@/lib/css-examples";
 import { Toggle } from "@/components/ui/form";
 import { StickerManager } from "./sticker-manager";
-import { ChatPluginSlot } from "./chat-plugin-slot";
-import { getInstalledChatPlugin, LETTERS_ID, LETTERS_NATIVE, setNativeLetters } from "@/lib/chat-plugin-storage";
+import { getChatPluginRuntime } from "@/lib/chat-plugin-runtime";
+import { lettersConfig, lettersEnabled, setNativeLetters } from "@/lib/chat-plugin-storage";
 import { ChatPluginManager } from "./chat-plugin-manager";
 import { ChatPluginPageBoundary } from "./chat-plugin-page-boundary";
 import { GlobalChatInfoSettings } from "./global-chat-info-settings";
@@ -895,7 +895,30 @@ function ChatCSSEditor({ onBack }: { onBack: () => void }) {
    Follow-Up Settings Editor (sub-page)
    ══════════════════════════════════════════ */
 function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
-    const [letters, setLetters] = useState(() => getInstalledChatPlugin(LETTERS_ID));
+    const [enabled, setEnabled] = useState(lettersEnabled);
+    const [attempt, retry] = useState(0);
+    const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+    const host = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        let cancelled = false;
+        let dispose: (() => void) | undefined;
+        const runtime = getChatPluginRuntime();
+        setStatus("loading");
+        const timeout = window.setTimeout(() => setStatus("error"), 12000);
+        void runtime.syncLetters().then(() => {
+            if (cancelled) return;
+            if (enabled !== lettersEnabled()) {
+                setEnabled(lettersEnabled());
+                return;
+            }
+            if (enabled && host.current) dispose = runtime.mountLetters(host.current);
+            setStatus("ready");
+        }).catch(error => {
+            console.error("时间来信设置读取失败", error);
+            if (!cancelled) setStatus("error");
+        }).finally(() => window.clearTimeout(timeout));
+        return () => { cancelled = true; window.clearTimeout(timeout); dispose?.(); };
+    }, [enabled, attempt]);
     const defaults = getDefaultFollowUpConfig();
     const [config, setConfig] = useState<FollowUpConfig>(defaults);
 
@@ -922,27 +945,31 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
                         <ProfileSettingsIcon icon={Mail} color={BINDING_ACCENTS.api} />
                         <div className="menu-label-group">
                             <span className="menu-label">时间来信</span>
-                            <span className="menu-desc">{letters && letters.code !== LETTERS_NATIVE
-                                ? "开启后接管原插件，保留设置和记录"
-                                : "按角色主动联系、记住约定，开启后关闭普通追发"}</span>
+                            <span className="menu-desc">按角色主动联系、记住约定</span>
                         </div>
                         <div className="menu-right">
-                            <Toggle checked={letters?.code === LETTERS_NATIVE && letters.enabled} onChange={enabled => {
-                                setNativeLetters(enabled);
-                                updateConfig({enabled: false});
-                                setLetters(getInstalledChatPlugin(LETTERS_ID));
+                            <Toggle checked={enabled} onChange={async next => {
+                                if (status === "loading") return;
+                                try {
+                                    await setNativeLetters(next);
+                                    updateConfig({enabled: false});
+                                    setEnabled(next);
+                                } catch { setStatus("error"); }
                             }} />
                         </div>
                     </div>
                 </div>
-                {letters?.enabled && letters.code === LETTERS_NATIVE && <>
-                    <div className="letters-host">
-                        <ChatPluginSlot name="settings.section" pluginId={LETTERS_ID} />
-                        <p className="menu-group-desc">正在加载角色设置… 若长时间未显示，请检查插件安全模式或刷新页面。</p>
-                    </div>
-                    <p className="menu-group-desc">识别与扫描可在「设置 → 配置绑定 → 时间来信 API」单独指定模型，默认继承全局。发消息仍用聊天模型。</p>
+                {status === "loading" && <p className="menu-group-desc">正在读取本机记录…</p>}
+                {status === "error" && <button className="menu-group-desc" onClick={() => retry(n => n + 1)}>
+                    读取失败，请保留旧插件。点此重试
+                </button>}
+                {status === "ready" && lettersConfig()?.migrated &&
+                    <p className="menu-group-desc">旧数据已迁入本机，卸载原插件不影响记录。</p>}
+                {enabled && <>
+                    <div ref={host} className="letters-host" />
+                    <p className="menu-group-desc">在「设置 → 配置绑定 → 时间来信 API」选择识别与扫描模型。发消息仍用聊天模型。</p>
                 </>}
-                {!letters?.enabled && <>
+                {!enabled && status === "ready" && <>
                 <div className="menu-group">
                     <div className="menu-item">
                         <ProfileSettingsIcon icon={Send} color={BINDING_ACCENTS.preset} />

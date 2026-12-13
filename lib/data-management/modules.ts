@@ -57,6 +57,8 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "chat-screen-effect-builtins",
           "chat-screen-effects-master-enabled-v1",
           "chat_plugins_v3",
+          "time_letters_config_v1",
+          "time_letters_data_v1",
           "chat_plugin_vars_v2",
           "chat_plugin_fragments_v2",
           "chat_plugin_errors_v1",

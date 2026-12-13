@@ -3,7 +3,7 @@
 // 运行时（加载执行、hook 总线、ctx 构建）见 chat-plugin-runtime.ts。
 
 import { BUILTIN_KAKAO_PLUGIN_CODE, BUILTIN_KAKAO_PLUGIN_MANIFEST } from "./builtin-chat-plugin";
-import { kvGet, kvSet, kvRemove, registerKvMigration, isKvHydrated } from "./kv-db";
+import { kvInitializeGroup, hydrateKvDb, kvGet, kvSet, kvRemove, registerKvMigration, isKvHydrated } from "./kv-db";
 import type {
     ChatPluginErrorEntry,
     ChatPluginManifest,
@@ -76,7 +76,9 @@ export function loadChatPlugins(): InstalledChatPlugin[] {
     return list.filter(p =>
         !!p && typeof p === "object"
         && typeof p.manifest?.id === "string"
-        && typeof p.code === "string");
+        && typeof p.code === "string"
+        && !(p.manifest.id === LETTERS_ID && p.code === LETTERS_NATIVE && kvGet(CONFIG)))
+        .map(p => p.manifest.id === LETTERS_ID && kvGet(CONFIG) ? {...p, enabled:false} : p);
 }
 
 export function saveChatPlugins(plugins: InstalledChatPlugin[]): void {
@@ -87,22 +89,61 @@ export function saveChatPlugins(plugins: InstalledChatPlugin[]): void {
 export const LETTERS_ID = "character-time-companion";
 export const LETTERS_NATIVE = "builtin:letters-through-time:3.3.9";
 
-// Keep the same data bucket and role settings. A single record owns the engine,
-// so switching to the compiled implementation cannot start a second scheduler.
-export function setNativeLetters(enabled: boolean) {
-    if (!isKvHydrated()) throw new Error("聊天数据尚未载入，请稍后重试");
-    const plugins = loadChatPlugins();
-    const previous = plugins.find(p => p.manifest.id === LETTERS_ID);
-    const now = new Date().toISOString();
-    saveChatPlugins([...plugins.filter(p => p.manifest.id !== LETTERS_ID), {
-        manifest: { id: LETTERS_ID, name: "时间来信", version: "3.3.9", apiVersion: 1 },
-        code: LETTERS_NATIVE, enabled, settings: previous?.settings ?? {},
-        installedAt: previous?.installedAt ?? now, updatedAt: now,
-    }]);
-}
+const CONFIG = "time_letters_config_v1";
+const DATA = "time_letters_data_v1";
+registerKvMigration(DATA_PREFIX + LETTERS_ID);
+registerKvMigration(CONFIG);
+registerKvMigration(DATA);
 
+type LettersConfig = { enabled: boolean; settings: Record<string, unknown>; migrated: boolean };
+export function lettersConfig(): LettersConfig | null {
+    return readJson<LettersConfig | null>(CONFIG, null);
+}
 export function lettersEnabled() {
-    return getInstalledChatPlugin(LETTERS_ID)?.enabled === true;
+    return lettersConfig()?.enabled ?? getInstalledChatPlugin(LETTERS_ID)?.enabled === true;
+}
+let initializing: Promise<void> | undefined;
+export function prepareLetters() {
+    return initializing ??= initializeLetters().finally(() => { initializing = undefined; });
+}
+async function initializeLetters() {
+    await hydrateKvDb();
+    if (kvGet(CONFIG) !== null) {
+        if (!lettersConfig() || kvGet(DATA) === null) throw new Error("时间来信数据不完整");
+        return;
+    }
+    const previous = getInstalledChatPlugin(LETTERS_ID);
+    const raw = kvGet(DATA_PREFIX + LETTERS_ID);
+    if (!previous && raw === null) return;
+    const data = JSON.parse(raw ?? "{}");
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("无法读取旧记录");
+    const config: LettersConfig = { enabled: previous?.enabled === true, settings: previous?.settings ?? {}, migrated: true };
+    await kvInitializeGroup([{ key: CONFIG, value: JSON.stringify(config) }, { key: DATA, value: raw ?? "{}" }]);
+    // Retire the former built-in placeholder. Keep user-installed code disabled until uninstall.
+    const plugins = loadChatPlugins();
+    if (previous) saveChatPlugins(plugins);
+}
+export async function setNativeLetters(enabled: boolean) {
+    await prepareLetters();
+    if (!lettersConfig()) {
+        await kvInitializeGroup([{ key: CONFIG, value: JSON.stringify({enabled,settings:{},migrated:false}) }, {key: DATA,value:"{}"}]);
+    }
+    kvSet(CONFIG, JSON.stringify({...lettersConfig(), enabled}));
+    emit(CHAT_PLUGINS_CHANGED_EVENT);
+}
+export function setLettersSetting(key: string, value: unknown) {
+    const config = lettersConfig();
+    if (!config) throw new Error("时间来信未初始化");
+    config.settings[key] = value;
+    writeJson(CONFIG, config);
+}
+export function readLettersData(): Record<string, unknown> {
+    const raw = kvGet(DATA);
+    if (raw === null) throw new Error("时间来信数据未就绪");
+    return JSON.parse(raw);
+}
+export function writeLettersData(data: Record<string, unknown>) {
+    writeJson(DATA, data);
 }
 
 export function getInstalledChatPlugin(id: string): InstalledChatPlugin | null {
@@ -145,7 +186,7 @@ export function persistChatPlugin(manifest: ChatPluginManifest, code: string): {
     const plugins = loadChatPlugins();
     const now = new Date().toISOString();
     const idx = plugins.findIndex(p => p.manifest.id === manifest.id);
-    if (idx >= 0 && plugins[idx].code === LETTERS_NATIVE)
+    if (manifest.id === LETTERS_ID && (lettersConfig() || plugins[idx]?.code === LETTERS_NATIVE))
         return { ok: false, error: "时间来信已内置，请在聊天的追发设置中管理" };
     const defaults: Record<string, unknown> = {};
     for (const f of manifest.settings ?? []) {
@@ -167,7 +208,7 @@ export function persistChatPlugin(manifest: ChatPluginManifest, code: string): {
 }
 
 export function uninstallChatPlugin(id: string): void {
-    if (getInstalledChatPlugin(id)?.code === LETTERS_NATIVE) return;
+    if (id === LETTERS_ID && (!lettersConfig()?.migrated || kvGet(DATA) === null)) return;
     saveChatPlugins(loadChatPlugins().filter(p => p.manifest.id !== id));
     // 插件私有数据、提示词片段随卸载清除；共享变量池是世界状态，保留
     kvRemove(DATA_PREFIX + id);
@@ -176,6 +217,10 @@ export function uninstallChatPlugin(id: string): void {
 }
 
 export function setChatPluginEnabled(id: string, enabled: boolean): void {
+    if (id === LETTERS_ID && lettersConfig()) {
+        if (!enabled) void setNativeLetters(false);
+        return;
+    }
     const plugins = loadChatPlugins();
     const target = plugins.find(p => p.manifest.id === id);
     if (target && target.enabled !== enabled) {

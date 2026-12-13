@@ -88,9 +88,11 @@ function LettersSettings(p: Props) {
     const controls = <>
         {flag("enabled", "为此角色启用")}
         {!!s.enabled && <>
+            <h4>主动联系</h4>
             {choice("proactiveIntervalRange", "主动联系间隔", intervals)}
             {flag("enableQuietHours", "主动联系免打扰")}
             {!!s.enableQuietHours && <>{choice("quietHoursStart","开始时间",times)}{choice("quietHoursEnd","结束时间",times)}</>}
+            <h4>约定与跟进</h4>
             {flag("enableCommitments", "识别时间约定")}
             {flag("enableContextFollowups", "情境跟进")}
             {!!s.enableContextFollowups && <>
@@ -102,6 +104,7 @@ function LettersSettings(p: Props) {
         </>}
     </>;
     return <div className="letters-groups">
+        <h3>角色设置</h3>
         <div className="menu-group">
             <label className="menu-item">
                 <span className="chat-info-icon" style={{ "--icon-color": colors.api } as CSSProperties}><UserRound size={22} strokeWidth={1.75}/></span>
@@ -112,6 +115,7 @@ function LettersSettings(p: Props) {
             </label>
             {p.role && row("role", Bell, colors.voice, "角色独立设置", s.enabled ? "已开启" : "已关闭")}
         </div>
+        {p.role && <h3>约定与履约</h3>}
         {p.role && <div className="menu-group">
             {row("pending", CalendarCheck, colors.embedding, "待履约", <Records node={p.pendingCount}/>)}
             {row("recovery", RotateCcw, colors.regex, "履约补救")}
@@ -122,6 +126,7 @@ function LettersSettings(p: Props) {
                     <span className="menu-desc">{p.scanHint || "调用时间来信 API，仅扫描所选角色的单聊"}</span></span>
             </button>
         </div>}
+        <h3>运行诊断</h3>
         <div className="menu-group">{row("logs", ClipboardList, colors.preset, "运行日志", p.logs + " 条")}</div>
     </div>;
 }
