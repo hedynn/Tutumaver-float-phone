@@ -1323,6 +1323,7 @@ export async function runCustomAppAiChat(app: InstalledCustomApp, record: Record
   const result = await withOptionalCustomAppTimeout(timeoutMs, "ai.chat", signal => (
     simpleLLMCall(config, messages, {
       appId: "custom_app",
+      label: app.name,
       temperature: typeof record.temperature === "number" ? record.temperature : undefined,
       max_tokens: typeof record.maxTokens === "number" ? record.maxTokens : typeof record.max_tokens === "number" ? record.max_tokens : undefined,
       signal,

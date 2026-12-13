@@ -1,15 +1,16 @@
 import type { DebugInfo } from "./api-log-store";
 import { ICONS, type IconId } from "./desktop-config";
 
+// Prefer the desktop display name. Overrides cover aliases, casing and non-desktop tools.
 const names: Record<string,string> = {
-    custom_app:"自定义应用", x:"推特", rednote:"小红书",
-    adventure:"冒险", youtube:"油管", ytb:"油管", diary:"日记", icity:"日记", lysn:"泡泡",
-    messages:"信息", content_translation:"内容翻译", wallet_base:"钱包", wallet_living:"钱包",
+    custom_app:"自定义应用", x:"X", rednote:"小红书",
+    adventure:"冒险", youtube:"YouTube", ytb:"YouTube", icity:"iCity",
+    messages:"信息", content_translation:"内容翻译", wallet:"钱包", wallet_base:"钱包", wallet_living:"钱包",
     shopping_search:"购物", "chat-offline-image":"线下图片", cocreate:"共创", notes:"备忘录",
-    email:"邮件", "chat-remark":"聊天备注", add_friend:"添加好友", bilibili:"哔哩哔哩",
-    douban:"豆瓣", douyin:"抖音", instagram:"照片墙", mascot:"桌面宠物", netflix:"网飞",
-    novel:"小说", reddit:"社区论坛", steam:"游戏平台", takeout:"外卖", telegram:"电报",
-    theqoo:"韩网论坛", twitter:"推特", vn:"视觉小说", weibo:"微博", weverse:"粉丝社区",
+    email:"邮件", "chat-remark":"聊天备注", add_friend:"添加好友", bilibili:"B站",
+    douban:"豆瓣", douyin:"抖音", instagram:"Instagram", mascot:"桌面宠物",
+    reddit:"Reddit", steam:"Steam", takeout:"外卖", telegram:"Telegram",
+    vn:"漫卷", weibo:"微博", interview:"在场", map:"地图",
     supporting_character:"生成配角", contact_card:"名片建档",
 };
 const adventureActions: Record<string,string> = {
@@ -26,19 +27,20 @@ function source(group: Group, label: string, detail = label) {
 function appName(id: string) {
     const app = id.startsWith("checkphone_") ? "checkphone" : id.toLowerCase();
     if (Object.hasOwn(names, app)) return names[app];
-    const label = ICONS[app as IconId]?.label;
-    return label && !/[a-z]/i.test(label) ? label : undefined;
+    return Object.hasOwn(ICONS, app) ? ICONS[app as IconId].label : undefined;
 }
 
 // Keep the inactive catalogue separate from selectable sources and their counts.
 export const logAppLabels = [...new Set([
     "adventure", "browser", "calendar", "checkphone", "cocreate", "custom_app", "diary",
-    "dwelling", "interview_magazine", "lysn", "mascot", "music", "netflix", "notes", "novel",
+    "dwelling", "game", "interview_magazine", "lysn", "mascot", "music", "netflix", "notes", "novel",
     "phone", "photos", "question_box", "reading", "shopping", "sms", "story", "theqoo",
     "twitter", "vn", "wallet_base", "weverse", "worldline", "xiaohongshu", "ytb",
 ].map(appName).filter((name): name is string => !!name))].sort((a,b) => a.localeCompare(b,"zh-CN"));
 
 const legacyApps: [RegExp,string][] = [
+    [/^(?:iCity(?:浏览)?|手记互动|日记)(?:[:：·]|$)/i,"diary"], [/^NovelNow(?:[:：·]|$)/i,"novel"],
+    [/^Netflix(?:[:：·]|$)/i,"netflix"], [/^直播回放摘要$/,"weverse"],
     [/^Weverse(?: Live| Notice| Official| Schedule)?(?:[:：·]|$)/i,"weverse"],
     [/^Lysn(?:[:：·]|$)/i,"lysn"], [/^(?:Theqoo|韩网论坛)(?:选题|[ :：·]|$)/i,"theqoo"],
     [/^(?:Twitter|推特|X)(?:[:：·]|$)/i,"twitter"], [/^(?:Youtube|Ytb|油管)(?:[:：·]|$)/i,"ytb"],
@@ -81,7 +83,7 @@ function legacyGenerator(log: DebugInfo, name: string) {
         const text = typeof m.content === "string" ? m.content : "";
         if (/^(?:栖所·|dwelling_(?:layout|item))/.test(marker)) return appSource("栖所", "", name);
         if (/^(?:查手机·|checkphone_)/.test(marker)) phone ??= "";
-        if (m.role === "user" && log.source === "background" && text.startsWith("为一轮匿名论坛刷新拟定最多10个简短且不同的选题")) return appSource("韩网论坛");
+        if (m.role === "user" && log.source === "background" && text.startsWith("为一轮匿名论坛刷新拟定最多10个简短且不同的选题")) return appSource(appName("theqoo")!);
         if (m.role !== "system") continue;
         if (/(?:^|\n)这次请求只生成以下\s*\d+\s*个查手机应用|<<<APP:[a-z_]+>>>[\s\S]*<<<END_APP>>>/.test(text)) return phoneSource("batch", name);
         if (text.includes("本轮为交互式手机操作。忽略此前快照格式")) return phoneSource("play", name);
@@ -90,7 +92,7 @@ function legacyGenerator(log: DebugInfo, name: string) {
         if (/(?:^|\n)真实钱包当前余额：/.test(text)) phone = "assets";
         if (/你正在生成[^\n]{1,100}手机里的「[^」]+」(?:APP 页面内容|主页内容)|生成一台私人手机的首页安装清单|通信约束：不得生成任何与用户的虚构私聊/.test(text)) phone ??= "";
         if (/<dwelling_(?:layout_full|layout_items|item_explore)_instruction>|居住空间的完整房间布局。|更新栖所中每件家具下的物品。|房间里的一个物品。请生成一段关于这个物品的互动内容/.test(text)) return appSource("栖所", "", name);
-        if (/(?:^|\n)(?:只生成匿名网友评论，禁止楼主自答。评论原文使用韩语|你在生成当代韩国匿名论坛\s*theqoo|继续生成韩国匿名论坛帖下方此前尚未显示的评论|你在模拟匿名论坛下一次“刷新页面”后自然出现的评论增量)/i.test(text) || forumTranslation.test(text)) return appSource("韩网论坛");
+        if (/(?:^|\n)(?:只生成匿名网友评论，禁止楼主自答。评论原文使用韩语|你在生成当代韩国匿名论坛\s*theqoo|继续生成韩国匿名论坛帖下方此前尚未显示的评论|你在模拟匿名论坛下一次“刷新页面”后自然出现的评论增量)/i.test(text)) return appSource(appName("theqoo")!);
         if (/(?:^|\n)为虚[构拟]手机账户生成自然生活流水/.test(text)) wallet = "生成流水";
         if (/(?:^|\n)依据当前人设建议初始储蓄金额，只返回JSON/.test(text)) wallet = "初始储蓄";
     }
@@ -100,7 +102,7 @@ function legacyGenerator(log: DebugInfo, name: string) {
 
 function legacyOutput(log: DebugInfo, name: string) {
     const raw = typeof log.rawResponse === "string" ? log.rawResponse.replace(/^\s*(?:```(?:json)?\s*)?/i, "") : "";
-    if (/^\{\s*"posts"\s*:\s*\[/.test(raw) && /"topicKey"\s*:/.test(raw) && /"imageTexts"\s*:/.test(raw) && /"isOP"\s*:/.test(raw)) return appSource("韩网论坛");
+    if (/^\{\s*"posts"\s*:\s*\[/.test(raw) && /"topicKey"\s*:/.test(raw) && /"imageTexts"\s*:/.test(raw) && /"isOP"\s*:/.test(raw)) return appSource(appName("theqoo")!);
     if (/^\{\s*"rooms"\s*:\s*\[/.test(raw) && /"furniture"\s*:\s*\[/.test(raw) && /"(?:imagePrompt|items)"\s*:/.test(raw)) return appSource("栖所", "", name);
     if (/^\{\s*"baseAmount"\s*:/.test(raw) && /"entries"\s*:\s*\[/.test(raw)) return appSource("钱包", "生成流水", name);
 }
@@ -126,7 +128,9 @@ function legacyFeature(log: DebugInfo, name: string) {
         const feature = /<(checkphone|xiaohongshu|calendar|diary|dwelling|interview|story|reading|adventure)_[a-z_]*(?:instruction|context|format|guard)>/.exec(text)?.[1];
         if (feature) return source("应用", appName(feature === "interview" ? "interview_magazine" : feature)!);
         if (marker.startsWith("xiaohongshu_")) return source("应用","小红书");
-        if (text.includes("X 的帖子和回复是公开的。")) return source("应用","推特");
+        if (text.includes("这是虚构手机里的 YouTube 文字视频与直播平台。")) return appSource(appName("ytb")!);
+        if (text.includes("这是虚构的日记平台。只使用给定内容")) return appSource(appName("diary")!);
+        if (text.includes("X 的帖子和回复是公开的。")) return appSource(appName("twitter")!);
     }
     if (snapshot) return momentSource(name);
 }
@@ -161,7 +165,7 @@ export function apiLogSource(log: DebugInfo) {
         (!name && log.messages?.length === 1 && log.messages[0].role === "user" && log.messages[0].content === "你好")))) {
         return source("后台任务", "接口测试");
     }
-    if (id === "content_translation" && log.messages?.some(m => m.role === "system" && forumTranslation.test(m.content))) return appSource("韩网论坛");
+    if (id === "custom_app" && name) return appSource("自定义应用 · " + name);
     if (id?.startsWith("checkphone_")) return phoneSource(id.slice("checkphone_".length), name);
     if (id === "wallet_living" || id === "wallet_base") return appSource("钱包", id === "wallet_base" ? "初始储蓄" : "生成流水", name);
     if (id === "chat" || id === "group_chat" || id === "offline-chat") {
@@ -188,16 +192,24 @@ export function apiLogSource(log: DebugInfo) {
     if (id === "moments" || (!id && (name === "朋友圈" || name === "合并回复" || log.momentAction))) {
         return momentSource(name, log.momentAction);
     }
-    if (name.startsWith("adventure:")) {
+    if ((!id || id === "adventure") && name.startsWith("adventure:")) {
         const action = adventureActions[name.slice(10)];
         return source("应用", "冒险", action ? "冒险 · " + action : "冒险");
     }
-    if (/^时间来信\s*·/.test(name)) return source("后台任务", "时间来信", name);
+    if (!id && /^时间来信\s*·/.test(name)) return source("后台任务", "时间来信", name);
     if (!id || id === "diary") {
         const diary = /^日记(翻译)?\s*[:：·]\s*(.+)$/.exec(name);
-        if (diary) return source("应用", "日记", (diary[1] ? "日记翻译" : "日记") + " · " + diary[2]);
+        if (diary) return appSource(appName("diary")!, diary[1] ? "日记翻译" : "日记", diary[2]);
     }
-    if (/^Netflix观影总结·/.test(name)) return source("应用", "网飞", name.replace("Netflix","网飞"));
+    if ((!id || id === "netflix") && /^Netflix观影总结·/.test(name)) return appSource(appName("netflix")!, name.slice("Netflix".length));
+    if (!id || id === "content_translation") {
+        for (const m of log.messages ?? []) {
+            if (m.role !== "system" || typeof m.content !== "string") continue;
+            if (forumTranslation.test(m.content)) return appSource(appName("theqoo")!);
+            if (/^忠实翻译 texts 数组到.{1,50}，语言不明时根据 reference 逐项判断目标语言/m.test(m.content)) return appSource(appName("ytb")!);
+            if (/^将 texts 数组逐项忠实翻译为.{1,50}。保留人名、语气、段落、换行与标点；不添加情节/m.test(m.content)) return appSource(appName("novel")!);
+        }
+    }
     if (!id) {
         const feature = legacyApps.find(([pattern]) => pattern.test(name));
         if (feature) return source("应用", appName(feature[1])!);

@@ -55,7 +55,27 @@ assert.equal(classify("程野",message("<moments_comment_instruction>","user")).
 assert.equal(classify("程野",{appId:"chat",...message("<moments_comment_instruction>")}).group,"线上聊天");
 assert.equal(classify("程野").group,"未区分");
 assert.equal(new Set(logAppLabels).size,logAppLabels.length);
-assert.ok(logAppLabels.every(label=>!/[a-z]/i.test(label)));
+for (const [appId, label] of Object.entries({
+    ytb:"YouTube", youtube:"YouTube", twitter:"X", x:"X", diary:"iCity", icity:"iCity",
+    netflix:"Netflix", novel:"NovelNow", weverse:"Weverse", lysn:"Lysn", theqoo:"Theqoo",
+    shopping_search:"购物", game:"游戏", xiaohongshu:"小红书", vn:"漫卷",
+})) {
+    const item = classify("甲", {appId, source:"chat"});
+    assert.equal(item.label,label);
+    assert.equal(item.group,"应用");
+    assert.ok(logAppLabels.includes(label));
+    assert.equal(item.key,classify("乙",{appId,source:"background"}).key);
+}
+for (const [legacy,appId] of [["油管","ytb"],["Youtube","ytb"],["推特","twitter"],["Netflix观影总结·甲","netflix"],
+    ["手记互动","diary"],["iCity浏览","diary"],["NovelNow","novel"]]) {
+    assert.equal(classify(legacy).key,classify("",{appId}).key);
+}
+assert.equal(classify("频道",message("这是虚构手机里的 YouTube 文字视频与直播平台。")).label,"YouTube");
+assert.equal(classify("",{appId:"content_translation",...message("忠实翻译 texts 数组到日语，语言不明时根据 reference 逐项判断目标语言。")}).label,"YouTube");
+assert.equal(classify("",{appId:"content_translation",...message("将 texts 数组逐项忠实翻译为韩语。保留人名、语气、段落、换行与标点；不添加情节。")}).label,"NovelNow");
+assert.equal(classify("",{appId:"content_translation"}).label,"内容翻译");
+assert.equal(classify("甲",{appId:"checkphone_youtube"}).title,"应用 · 查手机 · YouTube · 甲");
+assert.notEqual(classify("甲",{appId:"custom_app"}).key,classify("乙",{appId:"custom_app"}).key);
 const phone = classify("甲", {appId:"checkphone_assets"});
 const wallet = classify("", {appId:"wallet_living"});
 assert.equal(phone.title,"应用 · 查手机 · 资产 · 甲");
@@ -80,7 +100,7 @@ assert.equal(home.label,"栖所");
 assert.equal(classify("甲",{rawResponse:'{"rooms":[{"imagePrompt":"示例","furniture":['}).key,home.key);
 assert.equal(classify("甲",message("","system","▸ 栖所·物品探索")).key,home.key);
 const forum = classify("",{appId:"theqoo"});
-assert.equal(forum.label,"韩网论坛");
+assert.equal(forum.label,"Theqoo");
 for(const text of ["你在生成当代韩国匿名论坛 theqoo 风格内容。","继续生成韩国匿名论坛帖下方此前尚未显示的评论。","你在模拟匿名论坛下一次“刷新页面”后自然出现的评论增量。","你只负责用户本人在匿名论坛发布文字的翻译。"]) {
     assert.equal(classify("",message(text)).key,forum.key);
     assert.equal(classify("",message(text,"user")).group,"未区分");
