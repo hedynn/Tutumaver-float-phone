@@ -84,7 +84,7 @@ for (const [name, data, label] of [
     ["小红书合并回复", {}, "小红书"], ["Youtube", {}, "YouTube"], ["iCity浏览", {}, "iCity"],
     ["韩网论坛选题与资料检索", {appId:"theqoo",source:"background"}, "Theqoo"],
     ["甲", {appId:"wallet_living"}, "钱包 · 甲"], ["甲", {appId:"adventure"}, "冒险 · 甲"],
-    ["adventure:dmResolve", {}, "冒险"], ["adventure:dmScene", {appId:"adventure"}, "冒险"],
+    ["adventure:dmResolve", {}, "冒险 · DM"], ["adventure:dmScene", {appId:"adventure"}, "冒险 · DM"],
     ["Netflix观影总结·甲", {}, "Netflix · 甲"], ["自制相册", {appId:"custom_app"}, "自制相册"],
 ]) assert.equal(classify(name,data).title,"应用 · " + label);
 const phone = classify("甲", {appId:"checkphone_assets"});
@@ -122,4 +122,39 @@ const hello = message("你好","user");
 assert.equal(classify("",{source:"background",...hello}).key,classify("",{appId:"api_test"}).key);
 assert.equal(classify("",{source:"chat",...hello}).group,"未区分");
 assert.equal(classify("",{appId:"chat",...message("为虚构手机账户生成自然生活流水。")}).group,"线上聊天");
-console.log("API log source checks passed");
+
+const config = fs.readFileSync("lib/checkphone-config.ts","utf8").split("export const CHECKPHONE_APP_SPECS:")[1].split("};")[0];
+const apps = [...config.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)];
+const engine = fs.readFileSync("lib/checkphone-engine.ts","utf8");
+const presets = fs.readFileSync("lib/builtin-preset.ts","utf8");
+assert.ok(apps.length >= 23);
+for (const [,id,label] of apps) {
+    const tag = "<checkphone_" + id + "_instruction>";
+    assert.ok(presets.includes(tag), id);
+    assert.equal(classify("甲",message(tag)).key,phone.key);
+    assert.equal(classify("甲",message("","system","▸ 查手机·" + label)).key,phone.key);
+    const template = presets.split(tag)[1].match(/你正在生成[^"\n]+/u)?.[0];
+    assert.ok(template,id);
+    assert.equal(classify("甲",message(template.replace("{{char}}","甲"))).key,phone.key,id);
+}
+for (const id of [...apps.map(a => a[1]), "manifest","batch","play"]) {
+    assert.ok(engine.includes('"checkphone_' + id + '"'), id);
+    assert.equal(classify("甲",{appId:"checkphone_" + id}).title,"应用 · 查手机 · 甲");
+}
+assert.equal(classify("甲",{rawResponse:"[昵称]小甲\n[抖音号]123\n#作品"}).key,phone.key);
+assert.equal(classify("甲",{appId:"douyin",...message("这是角色自己的抖音主页，页面有三栏")}).key,phone.key);
+assert.equal(classify("甲",{appId:"douyin"}).label,"抖音");
+assert.equal(classify("甲",message("今天刷了抖音","user")).group,"未区分");
+for (const data of [message("你是RPG世界架构师兼DM。用户描述世界观，你设计完整世界。"),
+    {appId:"adventure",...message("你是RPG世界的DM。")},{appId:"adventure",characterName:"adventure:dmWorld"}]) {
+    assert.equal(classify("",data).title,"应用 · 冒险 · DM");
+    assert.equal(classify("",data).key,classify("甲",{appId:"adventure"}).key);
+}
+assert.equal(classify("聊天插件").group,"插件");
+assert.equal(classify("示例",{appId:"chat_plugin"}).title,"插件 · 示例");
+const scan = {rawResponse:'{"events":[],"personalRoutines":[],"userCommitments":[],"contextFollowups":[]}'};
+assert.equal(classify("",scan).title,"插件 · 时间来信");
+assert.equal(classify("时间来信 · 识别与扫描",scan).group,"后台任务");
+assert.equal(classify("",{...scan,appId:"time_letters"}).group,"后台任务");
+assert.equal(classify("",message("你是严格的角色时间线识别器，只提取有明确依据的角色履约")).group,"插件");
+console.log("API log source checks passed:",apps.length,"phone apps");

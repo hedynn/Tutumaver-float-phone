@@ -369,7 +369,7 @@ export async function generateWorldSkeleton(
   const result = await simpleLLMCall(apiConfig, [
     { role: "system", content: prompt },
     { role: "user", content: userMsg },
-  ], {appId:"adventure",operation:"generateWorldSkeleton"});
+  ], {appId:"adventure",operation:"generateWorldSkeleton",label:"adventure:dmWorld"});
 
   // Failures carry the raw LLM output so the UI can show it (like the check-phone error card).
   const failWorldGen = (reason: string, raw: string): never => {

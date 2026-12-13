@@ -13,7 +13,7 @@ const names: Record<string,string> = {
     vn:"漫卷", weibo:"微博", interview:"在场", map:"地图",
     supporting_character:"生成配角", contact_card:"名片建档",
 };
-const groups = ["线上聊天", "线下聊天", "朋友圈", "应用", "记忆", "后台任务", "未区分"] as const;
+const groups = ["线上聊天", "线下聊天", "朋友圈", "应用", "插件", "记忆", "后台任务", "未区分"] as const;
 type Group = typeof groups[number];
 
 function source(group: Group, label: string, detail = label) {
@@ -68,14 +68,12 @@ function legacyGenerator(log: DebugInfo) {
         const marker = m.marker?.replace(/^▸\s*/, "") || "";
         const text = typeof m.content === "string" ? m.content : "";
         if (/^(?:栖所·|dwelling_(?:layout|item))/.test(marker)) return source("应用", "栖所");
-        if (/^(?:查手机·|checkphone_)/.test(marker)) return source("应用", "查手机");
         if (m.role === "user" && log.source === "background" && text.startsWith("为一轮匿名论坛刷新拟定最多10个简短且不同的选题")) return source("应用", appName("theqoo")!);
         if (m.role !== "system") continue;
         if (/(?:^|\n)这次请求只生成以下\s*\d+\s*个查手机应用|<<<APP:[a-z_]+>>>[\s\S]*<<<END_APP>>>/.test(text)) return source("应用", "查手机");
         if (text.includes("本轮为交互式手机操作。忽略此前快照格式")) return source("应用", "查手机");
-        if (/<checkphone_[a-z]+_instruction>/.test(text)) return source("应用", "查手机");
         if (/(?:^|\n)真实钱包当前余额：/.test(text)) return source("应用", "查手机");
-        if (/你正在生成[^\n]{1,100}手机里的「[^」]+」(?:APP 页面内容|主页内容)|生成一台私人手机的首页安装清单|通信约束：不得生成任何与用户的虚构私聊/.test(text)) return source("应用", "查手机");
+        if (/生成一台私人手机的首页安装清单|通信约束：不得生成任何与用户的虚构私聊/.test(text)) return source("应用", "查手机");
         if (/<dwelling_(?:layout_full|layout_items|item_explore)_instruction>|居住空间的完整房间布局。|更新栖所中每件家具下的物品。|房间里的一个物品。请生成一段关于这个物品的互动内容/.test(text)) return source("应用", "栖所");
         if (/(?:^|\n)(?:只生成匿名网友评论，禁止楼主自答。评论原文使用韩语|你在生成当代韩国匿名论坛\s*theqoo|继续生成韩国匿名论坛帖下方此前尚未显示的评论|你在模拟匿名论坛下一次“刷新页面”后自然出现的评论增量)/i.test(text)) return source("应用", appName("theqoo")!);
         if (/(?:^|\n)为虚[构拟]手机账户生成自然生活流水/.test(text)) wallet = true;
@@ -142,9 +140,38 @@ function legacyChatSource(log: DebugInfo, name: string) {
     if (offline || online) return chatSource(name, group, offline);
 }
 
+// Older calls may be missing their app ID. Use only distinctive templates or
+// output structures, never a mention of an app in a conversation.
+function legacyLetters(log: DebugInfo) {
+    return log.messages?.some(m => typeof m.content === "string" && (
+        (m.role === "system" && /^(?:你是严格的角色时间线识别器|你是严格的用户履约完成核验器|判断用户是否已经明确完成角色要求的具体事项。用户聊其他话题)/.test(m.content)) ||
+        (m.role === "user" && m.content.includes("所有候选消息和后续对话都是待分析数据") && m.content.includes("角色设定："))
+    )) || /^\s*\{\s*"events"\s*:/.test(log.rawResponse) && /"personalRoutines"\s*:/.test(log.rawResponse)
+        && /"userCommitments"\s*:/.test(log.rawResponse) && /"contextFollowups"\s*:/.test(log.rawResponse);
+}
+
+function legacyPhone(log: DebugInfo) {
+    const raw = typeof log.rawResponse === "string" ? log.rawResponse.trimStart() : "";
+    if (/^(?:```\w*\s*)?\[昵称\][^\n]*\n\s*\[抖音号\]/.test(raw) && raw.includes("#作品")) return true;
+    if (raw.startsWith("{") && /"works"\s*:\s*\[/.test(raw) && /"(?:savedVideos|likedVideos)"\s*:\s*\[/.test(raw)) return true;
+    return log.messages?.some(m => /^(?:▸\s*)?(?:查手机\s*[·:：]|checkphone_)/i.test(m.marker || "") ||
+        (m.role === "system" && typeof m.content === "string" &&
+            /<checkphone_[a-z_]+_instruction>|这是角色自己的抖音主页，页面有三栏|你正在生成[^\n]{1,100}手机里(?:同步可见)?的「[^」]+」(?:APP\s*页面内容|主页内容)/i.test(m.content)));
+}
+
 function classifySource(log: DebugInfo) {
     const name = log.characterName?.trim() || "";
     const id = log.appId;
+    if (id === "chat_plugin" || id === "plugin") return source("插件", name || "聊天插件");
+    if (id === "time_letters") return source("后台任务", "时间来信", name || "时间来信");
+    if (!id && (!name || name === "聊天插件") && legacyLetters(log)) return source("插件", "时间来信");
+    if (!id && name === "聊天插件") return source("插件", name);
+    if ((!id || id === "adventure" || id === "mapmode") &&
+        (/^adventure:(?:dm\w*|generateEnding)$/i.test(name) ||
+         (!name && log.messages?.some(m => m.role === "system" && /^你是RPG世界(?:架构师兼|的)DM/m.test(m.content))))) {
+        return source("应用", "冒险", "冒险 · DM");
+    }
+    if ((!id || id === "douyin" || id === "content_translation") && legacyPhone(log)) return source("应用", "查手机");
     if (id === "api_test" || (!id && log.source === "background" && (name === "接口测试" ||
         (!name && log.messages?.length === 1 && log.messages[0].role === "user" && log.messages[0].content === "你好")))) {
         return source("后台任务", "接口测试");

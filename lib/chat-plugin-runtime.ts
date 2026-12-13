@@ -445,7 +445,11 @@ class ChatPluginRuntime {
                     const messages: { role: string; content: string }[] = [];
                     if (system?.trim()) messages.push({ role: "system", content: system });
                     messages.push({ role: "user", content: prompt });
-                    const result = await simpleLLMCall(config, messages, { temperature, max_tokens: maxTokens, label: isLetters ? "时间来信 · 识别与扫描" : "聊天插件" });
+                    const result = await simpleLLMCall(config, messages, {
+                        temperature, max_tokens: maxTokens,
+                        appId: isLetters ? "time_letters" : "chat_plugin",
+                        label: isLetters ? "时间来信 · 识别与扫描" : activePlugin.installed.manifest.name.trim() || pluginId,
+                    });
                     if (result.error) {
                         if (isLetters) emitDom(CHAT_PLUGIN_TOAST_EVENT, {
                             id: "letters-config", text: "时间来信判断失败，请检查时间来信 API 或查看运行诊断",
