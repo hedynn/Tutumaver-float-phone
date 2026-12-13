@@ -531,21 +531,22 @@ export function resolveVisionImagePromptLimit(session: Pick<ChatSession, "vision
     if (session?.visionImagePromptLimitUsesGlobal === false) {
         return normalizeVisionImagePromptLimit(session.visionImagePromptLimit);
     }
-    return normalizeVisionImagePromptLimit(globalValue ?? session?.visionImagePromptLimit);
+    return normalizeVisionImagePromptLimit(globalValue ?? (session?.visionImagePromptLimitUsesGlobal === true ? undefined : session?.visionImagePromptLimit));
 }
 
 /** 聊天内用户头像：单独会话 > 全局聊天信息 > 用户资料头像，私聊与群聊通用。 */
 export function resolveChatUserAvatar(
     session: Pick<ChatSession, "userAvatarOverride" | "isGroup"> | null | undefined,
     identityAvatar?: string | null,
+    settings?: ChatAppSettings,
 ): string {
-    return session?.userAvatarOverride || loadChatAppSettings().globalChatUserAvatar || identityAvatar || "";
+    return session?.userAvatarOverride || (settings ?? loadChatAppSettings()).globalChatUserAvatar || identityAvatar || "";
 }
 
 /** 聊天背景：单独会话 > 全局聊天信息，私聊与群聊通用。 */
-export function resolveChatBackgroundImage(session: Pick<ChatSession, "backgroundImage" | "isGroup"> | null | undefined, night = loadChatNightMode()): string {
+export function resolveChatBackgroundImage(session: Pick<ChatSession, "backgroundImage" | "isGroup"> | null | undefined, night = loadChatNightMode(), snapshot?: ChatAppSettings): string {
     if (session?.backgroundImage) return session.backgroundImage;
-    const settings = loadChatAppSettings();
+    const settings = snapshot ?? loadChatAppSettings();
     return (night && settings.globalChatNightBackgroundImage) || settings.globalChatBackgroundImage || "";
 }
 

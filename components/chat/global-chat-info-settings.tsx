@@ -130,7 +130,7 @@ function ChatSoundsSection() {
 }
 
 export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
-    const initial = loadChatAppSettings();
+    const [initial] = useState(loadChatAppSettings);
     const [callAppearance, setCallAppearance] = useState(initial.globalUserCallAppearance || "");
     const [userVoiceId, setUserVoiceId] = useState(initial.globalUserVoiceConfigId || "");
     const voiceConfigs = loadVoiceConfigs();

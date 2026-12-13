@@ -61,7 +61,7 @@ import { OfflineIcon } from "./offline-icons";
 import { offlineTextCount } from "@/lib/offline-dialogue";
 import { OfflineSceneClock, requestOfflineSceneAction, OfflineSceneControls } from "./offline-scene-controls";
 import { formatOfflineTurnXml as formatOfflineTurnXmlShared, buildOfflinePromptHistory as buildOfflinePromptHistoryShared } from "@/lib/offline-prompt-builder";
-import { getStatusRegionConfig, isCustomStatusRegionActive, STATUS_REGION_UPDATED_EVENT } from "@/lib/chat-status-region";
+import { GLOBAL_CHAT_STATUS_REGION_ID, getStatusRegionConfig, isCustomStatusRegionActive, STATUS_REGION_UPDATED_EVENT } from "@/lib/chat-status-region";
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 import { sendBrowserNotification } from "@/lib/browser-notification";
 import { dispatchChatMessageNotice } from "@/lib/chat-notification-events";
@@ -556,6 +556,7 @@ function buildKktDisplayGroups(items: ChatMessage[], isGroup: boolean) {
 }
 
 type ChatRoomProps = {
+    isActive?: boolean;
     session: ChatSession;
     onBack: () => void;
     /** 会话在设置页被删除后回调：由外层卸载本聊天室并回到列表 */
@@ -1247,7 +1248,7 @@ const OfflineTextInputBar = memo(forwardRef<OfflineTextInputHandle, React.Compon
 }));
 
 
-export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
+export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRoomProps) {
     const [, refreshFaceMode] = useState(0);
     const reverseControl=useReverseVisit();
     const reverseWindow=reverseControl?.messageWindows?.[session.id]?.join("|");
@@ -1323,7 +1324,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [callInitiator, setCallInitiator] = useState<"user" | "character">("user");
     const [callInitiatorName, setCallInitiatorName] = useState<string>("");
     const [userIdentity, setUserIdentity] = useState<UserIdentity | null>(null);
-    const [enterToSendEnabled, setEnterToSendEnabled] = useState(() => loadChatAppSettings().enterToSendEnabled === true);
+    const pendingSettingsRefresh = useRef(false);
     const [chatAppSettingsRevision, setChatAppSettingsRevision] = useState(0);
     const chatDisplayName = character ? resolveChatCharacterDisplayName(character) : `User_${session.contactId.slice(-4)}`;
     const quoteCharacterName = session.alias?.trim()
@@ -1349,20 +1350,24 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const chatTextInputRef = useRef<ChatTextInputHandle | null>(null);
     const offlineTextInputRef = useRef<OfflineTextInputHandle | null>(null);
 
-    useEffect(() => {
-        const syncEnterToSend = () => {
-            setEnterToSendEnabled(loadChatAppSettings().enterToSendEnabled === true);
-            setChatAppSettingsRevision(value => value + 1);
+    // Cached rooms catch up before becoming visible, without rendering on every settings edit.
+    useLayoutEffect(() => {
+        const refresh = (event?: Event) => {
+            if (event?.type === STATUS_REGION_UPDATED_EVENT) {
+                const id = (event as CustomEvent).detail?.sessionId;
+                if (id && id !== session.id && (session.isGroup || id !== GLOBAL_CHAT_STATUS_REGION_ID)) return;
+            }
+            pendingSettingsRefresh.current = !isActive;
+            if (isActive) setChatAppSettingsRevision(value => value + 1);
         };
-        window.addEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, syncEnterToSend);
-        return () => window.removeEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, syncEnterToSend);
-    }, []);
-
-    useEffect(() => {
-        const syncStatusRegion = () => setChatAppSettingsRevision(value => value + 1);
-        window.addEventListener(STATUS_REGION_UPDATED_EVENT, syncStatusRegion);
-        return () => window.removeEventListener(STATUS_REGION_UPDATED_EVENT, syncStatusRegion);
-    }, []);
+        if (isActive && pendingSettingsRefresh.current) refresh();
+        window.addEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, refresh);
+        window.addEventListener(STATUS_REGION_UPDATED_EVENT, refresh);
+        return () => {
+            window.removeEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, refresh);
+            window.removeEventListener(STATUS_REGION_UPDATED_EVENT, refresh);
+        };
+    }, [isActive, session.id, session.isGroup]);
 
     useEffect(() => {
         const syncCustomPlusActions = () => setCustomPlusActions(loadCustomAppChatPlusActions());
@@ -1409,18 +1414,11 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         return () => window.removeEventListener(CHAT_PLUGIN_TOAST_EVENT, handler);
     }, []);
 
-    const effectiveBackgroundImage = useMemo(
-        () => resolveChatBackgroundImage(session),
-        [session.backgroundImage, session.isGroup, chatAppSettingsRevision],
-    );
-    const effectiveUserAvatar = useMemo(
-        () => resolveChatUserAvatar(session, userIdentity?.avatarUrl),
-        [session.userAvatarOverride, session.isGroup, userIdentity?.avatarUrl, chatAppSettingsRevision],
-    );
-    const globalChatCSS = useMemo(
-        () => loadChatAppSettings().globalChatCustomCSS || "",
-        [chatAppSettingsRevision],
-    );
+    const chatSettings = useMemo(loadChatAppSettings, [chatAppSettingsRevision]);
+    const enterToSendEnabled = chatSettings.enterToSendEnabled === true;
+    const effectiveBackgroundImage = resolveChatBackgroundImage(session, undefined, chatSettings);
+    const effectiveUserAvatar = resolveChatUserAvatar(session, userIdentity?.avatarUrl, chatSettings);
+    const globalChatCSS = chatSettings.globalChatCustomCSS || "";
     const [bgImageResolved, setBgImageResolved] = useState<string | null>(null);
     const [bgLoading, setBgLoading] = useState(!!effectiveBackgroundImage);
 
@@ -1643,6 +1641,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             window.removeEventListener("followup-fired", onFired);
         };
     }, [session.id, syncMessagesFromStorage]);
+
+    useLayoutEffect(() => {
+        setLiveCSS(session.customCSS ?? "");
+    }, [session.id, session.customCSS]);
 
     // Listen for live CSS updates from 小卷
     useEffect(() => {
@@ -4376,7 +4378,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     // 线下 XML 构造与提示词查看器共用 lib/offline-prompt-builder（社区 #108），
     // 保证「预览 = 真实发出的提示词」；此处仅包一层稳定引用。
     // 自定义状态栏：custom 生效时新消息盖戳，折叠区改走用户渲染代码；旧消息按原生渲染
-    const statusRegionCfg = getStatusRegionConfig(session.id, !session.isGroup);
+    const statusRegionCfg = useMemo(
+        () => getStatusRegionConfig(session.id, !session.isGroup),
+        [session.id, session.isGroup, chatAppSettingsRevision],
+    );
     const customStatusActive = isCustomStatusRegionActive(statusRegionCfg);
 
     const formatOfflineTurnXml = useCallback((turn: ChatOfflineTurn): string => formatOfflineTurnXmlShared(turn), []);

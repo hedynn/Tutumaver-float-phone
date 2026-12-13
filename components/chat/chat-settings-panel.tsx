@@ -23,6 +23,8 @@ import {
     removeChatContact,
     normalizeVisionImagePromptLimit,
     MAX_VISION_IMAGE_PROMPT_LIMIT,
+    CHAT_APP_SETTINGS_UPDATED_EVENT,
+    getChatDirectory,
     loadChatAppSettings,
     resolveChatUserAvatar,
     resolveVisionImagePromptLimit,
@@ -61,7 +63,7 @@ import {
 import { CharacterComputerPage } from "./character-computer-page";
 import { resolveUserIdentity, loadApiConfigs, loadBindingConfig, loadPresets, loadVoiceConfigs, getCharacterBinding, setCharacterBinding, saveBindingConfig, resolveBinding } from "@/lib/settings-storage";
 import { sendLLMRequest } from "@/lib/chat-engine";
-import { clearStatusRegionConfig, getStatusRegionConfig, hasOwnStatusRegionConfig, saveStatusRegionConfig, presetSupportsStatusRegion, isCustomStatusRegionActive, STATUS_REGION_SCHEME_TARGET, STATUS_REGION_UPDATED_EVENT, type StatusRegionConfig } from "@/lib/chat-status-region";
+import { GLOBAL_CHAT_STATUS_REGION_ID, clearStatusRegionConfig, getStatusRegionConfig, hasOwnStatusRegionConfig, saveStatusRegionConfig, presetSupportsStatusRegion, isCustomStatusRegionActive, STATUS_REGION_SCHEME_TARGET, STATUS_REGION_UPDATED_EVENT, type StatusRegionConfig } from "@/lib/chat-status-region";
 import { downloadFile } from "@/lib/download-utils";
 import { createChatRecordExport, importChatRecordFile } from "@/lib/chat-record-transfer";
 import { getSchemes, saveScheme, deleteScheme, type CSSScheme } from "@/lib/css-scheme-storage";
@@ -453,12 +455,14 @@ export function ChatSettingsPanel({
     useEffect(() => {
         const onExternalWrite = (event: Event) => {
             const detail = (event as CustomEvent<{ sessionId?: string }>).detail;
-            if (detail?.sessionId && detail.sessionId !== session.id) return;
+            const globalChange = detail?.sessionId === GLOBAL_CHAT_STATUS_REGION_ID;
+            if (globalChange && (session.isGroup || hasOwnStatusRegionConfig(session.id))) return;
+            if (!globalChange && detail?.sessionId && detail.sessionId !== session.id) return;
             const next = getStatusRegionConfig(session.id, !session.isGroup);
             if (session.isGroup && next.mode !== "off") setGroupStatusLastMode(next.mode);
             setStatusRegion(next);
             setStatusUsesGlobal(!session.isGroup && !hasOwnStatusRegionConfig(session.id));
-            if (showStatusRegionDialog) {
+            if (showStatusRegionDialog && !globalChange) {
                 setDraftContract(next.contract || STATUS_REGION_STARTER_CONTRACT);
                 setDraftRender(next.renderHtml || STATUS_REGION_STARTER_RENDER);
                 setStatusPreviewRaw(next.previewRaw || STATUS_REGION_STARTER_PREVIEW);
@@ -478,6 +482,12 @@ export function ChatSettingsPanel({
     };
     const [visionImagePromptLimit, setVisionImagePromptLimit] = useState(() => resolveVisionImagePromptLimit(session));
     const [visionLimitUsesGlobal, setVisionLimitUsesGlobal] = useState(session.visionImagePromptLimitUsesGlobal !== false);
+    useEffect(() => {
+        if (!visionLimitUsesGlobal) return;
+        const refresh = () => setVisionImagePromptLimit(resolveVisionImagePromptLimit(session));
+        window.addEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, refresh);
+        return () => window.removeEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, refresh);
+    }, [session, visionLimitUsesGlobal]);
     const [bilingualTranslationEnabled, setBilingualTranslationEnabled] = useState(session.bilingualTranslationEnabled !== false);
     const [faceActions,setFaceActions]=useState(!!session.faceToFaceActions);
     const [faceColor,setFaceColor]=useState(session.faceToFaceActionColor||"");
@@ -497,10 +507,8 @@ export function ChatSettingsPanel({
     const [offlineBilingualTranslationPrompt, setOfflineBilingualTranslationPrompt] = useState(session.offlineBilingualTranslationPrompt || defaultOfflineBilingualPrompt);
     const [offlineBilingualPromptDraft, setOfflineBilingualPromptDraft] = useState(session.offlineBilingualTranslationPrompt || defaultOfflineBilingualPrompt);
     const [customCSS, setCustomCSS] = useState(() => {
-        // Read latest CSS from storage (in case 小卷 updated it)
-        const sessions = loadChatSessions();
-        const latest = sessions.find(s => s.id === session.id);
-        return (latest as Record<string, unknown>)?.customCSS as string || session.customCSS || "";
+        const latest = getChatDirectory().sessions.find(s => s.id === session.id);
+        return (latest ?? session).customCSS ?? "";
     });
 
     const [showConfirmClear, setShowConfirmClear] = useState(false);
@@ -513,6 +521,15 @@ export function ChatSettingsPanel({
     const [groupIntroductionDraft, setGroupIntroductionDraft] = useState(session.groupIntroduction || "");
     const [editingBilingualPrompt, setEditingBilingualPrompt] = useState(false);
     const [editingCSS, setEditingCSS] = useState(false);
+    useEffect(() => {
+        if (editingCSS) return;
+        const sync = (event: Event) => {
+            const detail = (event as CustomEvent).detail;
+            if (detail?.sessionId === session.id) setCustomCSS(detail.css ?? "");
+        };
+        window.addEventListener("chat-session-css-updated", sync);
+        return () => window.removeEventListener("chat-session-css-updated", sync);
+    }, [editingCSS, session.id]);
     const [showScreenEffects, setShowScreenEffects] = useState(false);
     const [showSearch, setShowSearch] = useState(false);
     // TA 的电脑：翻看角色云端电脑（连接了角色电脑才显示入口）

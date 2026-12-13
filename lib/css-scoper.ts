@@ -158,6 +158,17 @@ function splitSelectorList(value: string): string[] {
 
 function scopeSingleSelector(sel: string, scope: string): string {
   if (!sel) return sel;
+  // The app is an ancestor, but the room wrapper and session share a node.
+  if (scope.startsWith(".session-")) {
+    const selector = sel.replace(/^(?:(?:body|html|:root)\s+)+/i, "");
+    const app = selector.match(/^\.chat-app(?:\[data-chat-theme[^\]]*\])?(?=\s|$)/);
+    const rest = app ? selector.slice(app[0].length).trimStart() : selector;
+    const prefix = app ? app[0] + " " : "";
+    if (/^\.chat-room-wrapper(?![\w-])/.test(rest)) {
+      return prefix + scope + rest;
+    }
+    if (app) return prefix + scope + (rest ? " " + rest : "");
+  }
   // Story and its active session share one DOM node.
   if (scope.startsWith(".story-session-") && /^(?:(?:body|html|:root)\s+)*\.story-app-shell(?![\w-])/i.test(sel)) {
     return sel.replace(/^(?:(?:body|html|:root)\s+)*\.story-app-shell/i, ".story-app-shell" + scope);

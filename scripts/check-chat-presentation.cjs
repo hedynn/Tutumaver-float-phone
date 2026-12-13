@@ -7,6 +7,9 @@ const widths=[1,5,10,30,60,120].map(voiceBubbleWidth);assert(widths.slice(0,5).e
 assert.equal(cssGeneratedText('"Reply to " attr(data-name)',()=> '备注名'),'Reply to 备注名');assert.equal(cssGeneratedText('"a\\a b"',()=>null),'a\nb');assert.equal(cssGeneratedText('none',()=>null),'');
 const {scopeSessionCSS}=load('lib/css-scoper.ts');
 assert.equal(scopeSessionCSS(':root:where(.chat-app[data-chat-theme="dark"] *) {color:white}', '.session-x'),'.session-x:where(.chat-app[data-chat-theme="dark"] *) {color:white}');
+assert.equal(scopeSessionCSS('.chat-room-wrapper .page-header {color:red}', '.session-x'),'.session-x.chat-room-wrapper .page-header {color:red}');
+assert.equal(scopeSessionCSS('.chat-app[data-chat-theme="dark"] .chat-room-wrapper {color:red}', '.session-x'),'.chat-app[data-chat-theme="dark"] .session-x.chat-room-wrapper {color:red}');
+assert.equal(scopeSessionCSS('.chat-app-card {color:red}', '.session-x'),'.session-x .chat-app-card {color:red}');
 const scoped=scopeSessionCSS(':root .a:is(.b,.c), :root [data-label="a,b"] {color:red}', '.session-x');assert(scoped.includes('.a:is(.b,.c)'));assert(scoped.includes('[data-label="a,b"]'));assert(!scoped.includes('.b,.session'));
 const ordered=scopeSessionCSS('@layer skin.layout, skin.translation; :root {--gap:4px} @layer skin.layout {:root .a {margin:0}}','.session-x');
 assert(ordered.includes('@layer skin.layout, skin.translation;'));

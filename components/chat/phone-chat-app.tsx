@@ -11,7 +11,7 @@ import { MomentsFeed } from "./moments-feed";
 import { ChatRoom } from "./chat-room";
 import { MascotChatRoom } from "./mascot-chat-room";
 import { UserProfilePanel } from "./user-profile-panel";
-import { ChatSession, loadChatSessions, pushChatMessage, hydrateChatStorage, markChatSessionRead, setActiveChatSessionId } from "@/lib/chat-storage";
+import { ChatSession, getChatDirectory, loadChatSessions, pushChatMessage, hydrateChatStorage, markChatSessionRead, setActiveChatSessionId } from "@/lib/chat-storage";
 import { notifyMascotPageContext } from "@/lib/mascot-events";
 import { loadCharacters } from "@/lib/character-storage";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
@@ -150,9 +150,10 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
         if (activeSession) {
             setActiveMascot(false);
             setVisitedSessions(prev => {
-                if (prev.has(activeSession.id)) return prev;
+                const latest = getChatDirectory().sessions.find(s => s.id === activeSession.id) ?? activeSession;
+                if (prev.get(activeSession.id) === latest) return prev;
                 const next = new Map(prev);
-                next.set(activeSession.id, activeSession);
+                next.set(activeSession.id, latest);
                 return next;
             });
             // Push session info to mascot context so 小卷 can access sessionId
@@ -338,6 +339,7 @@ export const PhoneChatApp = memo(function PhoneChatApp({ onClose, initialSession
                 <div key={sess.id} style={{ display: activeSession?.id === sess.id ? undefined : 'none' }} className="chat-room-layer absolute inset-0">
                     <ChatRoom
                         session={sess}
+                        isActive={activeSession?.id === sess.id}
                         onBack={() => setActiveSession(null)}
                         onDeleted={() => {
                             // 会话已删除：把缓存的聊天室一并卸载，避免僵尸挂载

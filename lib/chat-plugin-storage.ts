@@ -219,13 +219,33 @@ export function persistChatPlugin(manifest: ChatPluginManifest, code: string): {
     return { ok: true };
 }
 
-export function uninstallChatPlugin(id: string): void {
-    if (id === LETTERS_ID && (!lettersConfig()?.migrated || kvGet(DATA) === null)) return;
-    saveChatPlugins(loadChatPlugins().filter(p => p.manifest.id !== id));
+// Older migrations retired the placeholder but left its private bucket behind.
+export function hasLegacyLettersCopy(): boolean {
+    if (!lettersConfig()?.migrated) return false;
+    const plugins = readJson<InstalledChatPlugin[]>(PLUGINS_KEY, []);
+    return kvGet(DATA_PREFIX + LETTERS_ID) !== null
+        || Object.prototype.hasOwnProperty.call(readJson(FRAGMENTS_KEY, {}) ?? {}, LETTERS_ID)
+        || (Array.isArray(plugins) && plugins.some(p => p?.manifest?.id === LETTERS_ID));
+}
+
+function canRemoveLegacyLetters(): boolean {
+    if (!isKvHydrated() || !lettersConfig()?.migrated) return false;
+    const data = readJson<Record<string, unknown> | null>(DATA, null);
+    if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+    const old = readJson<Record<string, unknown> | null>(DATA_PREFIX + LETTERS_ID, null);
+    if (kvGet(DATA_PREFIX + LETTERS_ID) !== null && (!old || typeof old !== "object" || Array.isArray(old))) return false;
+    return !old?.["character-time-state-v2"] || !!data["character-time-state-v2"];
+}
+
+export function uninstallChatPlugin(id: string): boolean {
+    if (id === LETTERS_ID && !canRemoveLegacyLetters()) return false;
+    const remaining = loadChatPlugins().filter(p => p.manifest.id !== id);
     // 插件私有数据、提示词片段随卸载清除；共享变量池是世界状态，保留
     kvRemove(DATA_PREFIX + id);
     const fragments = readJson<Record<string, Record<string, string>>>(FRAGMENTS_KEY, {});
     if (fragments[id]) { delete fragments[id]; writeJson(FRAGMENTS_KEY, fragments); }
+    saveChatPlugins(remaining);
+    return true;
 }
 
 export function setChatPluginEnabled(id: string, enabled: boolean): void {
