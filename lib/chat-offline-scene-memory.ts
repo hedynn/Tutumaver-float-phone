@@ -45,6 +45,7 @@ async function summarizeOfflineTurns(session: ChatSession, turns: ChatOfflineTur
     const character = loadCharacters().find(item => item.id === session.contactId);
     const user = resolveUserIdentity(session.contactId, "chat");
     const label = session.isGroup ? "群聊线下整场总结" : "单人线下整场总结";
+    const owner = (session.isGroup ? session.groupName : character?.name)?.trim();
     const storyTime = offlineStoryLabel(start, end);
     const instructions = [
         "将本场线下原文整理成简短的一段中文场次总结，不列固定栏目，不凑字数、不逐句复述。",
@@ -66,7 +67,7 @@ async function summarizeOfflineTurns(session: ChatSession, turns: ChatOfflineTur
             temperature: 0.25,
             max_tokens: maxTokens,
             signal,
-            label: label + step,
+            label: label + (owner ? "·" + owner : "") + step,
             nativeTransport: true,
         });
         if (result.error || !result.content?.trim() || result.wasTruncated) {

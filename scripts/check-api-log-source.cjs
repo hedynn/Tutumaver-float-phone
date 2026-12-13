@@ -16,16 +16,25 @@ const classify = (characterName, data = {}) => apiLogSource({characterName, mess
 const message = (content, role = "system", marker) => ({messages: [{role, content, marker}]});
 
 for (const kind of ["历史补总结", "手动核心记忆", "自动记忆总结", "自动核心记忆", "手动选择提炼"]) {
-    const expected = classify(kind);
-    assert.equal(expected.label, kind);
+    const expected = classify(kind + "·程野");
+    assert.equal(expected.label, kind + " · 程野");
     assert.equal(expected.group, "记忆");
-    for (const suffix of ["·程野", "·程野·本轮1组（80事件）", "·温蕴秋·12条/100估算Token"]) {
+    assert.notEqual(classify(kind + "·温蕴秋").key, expected.key);
+    assert.equal(classify(kind).label, kind);
+    for (const suffix of ["·本轮1组（80事件）", "·本轮2组", "·12条/100估算Token", "·7事件/123估算Token"]) {
         for (const appId of [undefined, "memory"]) {
-            const result = classify(kind + suffix, {appId});
+            const result = classify(kind + "·程野" + suffix, {appId});
             assert.equal(result.key, expected.key);
-            assert.equal(result.title, "记忆 · " + kind);
+            assert.equal(result.title, "记忆 · " + kind + " · 程野");
         }
     }
+}
+assert.equal(classify("手动核心记忆·安·李·本轮2组").label,"手动核心记忆 · 安·李");
+for (const suffix of ["·分段1/3", "·合并2", "·最终合并"]) {
+    assert.equal(classify("群聊线下整场总结·朋友" + suffix).label, "群聊线下整场总结 · 朋友");
+    assert.equal(classify("群聊线下整场总结" + suffix).label, "群聊线下整场总结");
+    assert.equal(classify("单人线下整场总结" + suffix, message("使用实际姓名、第三人称：程野、用户。")).key,
+        classify("单人线下整场总结·程野").key);
 }
 for (const [action, marker] of [["post","moments_trigger"],["comment","moments_post_data"],["reply","moments_reply_data"]]) {
     const current = classify("程野", {appId:"moments",momentAction:action});

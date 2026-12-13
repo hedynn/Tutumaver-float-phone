@@ -115,7 +115,18 @@ export function apiLogSource(log: DebugInfo) {
     }
     const memory = /^(历史补总结|自动记忆总结|手动核心记忆|自动核心记忆|手动选择提炼|记忆总结|群聊线下整场总结|单人线下整场总结)/.exec(name)?.[1];
     if (id === "memory" || (!id && memory)) {
-        return source("记忆", memory || "记忆处理");
+        if (!memory) return source("记忆", "记忆处理");
+        // Keep middle dots inside names. Only discard known batch/segment metadata.
+        let owner = name.slice(memory.length).trim()
+            .replace(/\s*·\s*(?:本轮\s*\d+\s*组|\d+\s*(?:事件|条)\s*\/|分段\d+\/\d+$|合并\d+$|最终合并$).*$/u, "")
+            .replace(/^[·:：]\s*/, "").trim();
+        if (!owner && memory === "单人线下整场总结") {
+            const instructions = log.messages?.find(m => m.role === "system")?.content;
+            owner = typeof instructions === "string"
+                ? /^使用实际姓名、第三人称：([^、\n]+)、[^、\n]+。$/m.exec(instructions)?.[1]?.trim() || "" : "";
+            if (owner === "角色") owner = "";
+        }
+        return source("记忆", owner ? memory + " · " + owner : memory);
     }
     // Older logs often have only a feature label. Don't infer chat mode from a character name.
     if ((!id || id === "moments") && /^NPC-for-/.test(name)) return source("朋友圈", name);
