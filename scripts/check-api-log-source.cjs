@@ -62,6 +62,7 @@ for (const [appId, label] of Object.entries({
 })) {
     const item = classify("甲", {appId, source:"chat"});
     assert.equal(item.label,label);
+    assert.equal(item.title,"应用 · " + label);
     assert.equal(item.group,"应用");
     assert.ok(logAppLabels.includes(label));
     assert.equal(item.key,classify("乙",{appId,source:"background"}).key);
@@ -74,12 +75,18 @@ assert.equal(classify("频道",message("这是虚构手机里的 YouTube 文字�
 assert.equal(classify("",{appId:"content_translation",...message("忠实翻译 texts 数组到日语，语言不明时根据 reference 逐项判断目标语言。")}).label,"YouTube");
 assert.equal(classify("",{appId:"content_translation",...message("将 texts 数组逐项忠实翻译为韩语。保留人名、语气、段落、换行与标点；不添加情节。")}).label,"NovelNow");
 assert.equal(classify("",{appId:"content_translation"}).label,"内容翻译");
-assert.equal(classify("甲",{appId:"checkphone_youtube"}).title,"应用 · 查手机 · YouTube · 甲");
+assert.equal(classify("甲",{appId:"checkphone_youtube"}).title,"应用 · 查手机");
 assert.notEqual(classify("甲",{appId:"custom_app"}).key,classify("乙",{appId:"custom_app"}).key);
+for (const [name, data, label] of [
+    ["甲", {appId:"dwelling",source:"chat"}, "栖所"],
+    ["日记:甲", {}, "iCity"], ["日记翻译:乙", {appId:"diary"}, "iCity"],
+    ["adventure:dmResolve", {}, "冒险"], ["adventure:dmScene", {appId:"adventure"}, "冒险"],
+    ["Netflix观影总结·甲", {}, "Netflix"], ["自制相册", {appId:"custom_app"}, "自制相册"],
+]) assert.equal(classify(name,data).title,"应用 · " + label);
 const phone = classify("甲", {appId:"checkphone_assets"});
 const wallet = classify("", {appId:"wallet_living"});
-assert.equal(phone.title,"应用 · 查手机 · 资产 · 甲");
-assert.equal(wallet.title,"应用 · 钱包 · 生成流水");
+assert.equal(phone.title,"应用 · 查手机");
+assert.equal(wallet.title,"应用 · 钱包");
 assert.notEqual(phone.key,wallet.key);
 for (const word of ["虚拟","虚构"]) {
     assert.equal(classify("",message("为"+word+"手机账户生成自然生活流水。")).key,wallet.key);
@@ -91,7 +98,7 @@ const batch = classify("甲",{messages:[
     {role:"system",content:"这次请求只生成以下 2 个查手机应用：\n<<<APP:assets>>>\n为虚构手机账户生成自然生活流水。"}
 ]});
 assert.equal(batch.key,phone.key);
-assert.equal(batch.title,"应用 · 查手机 · 批量生成 · 甲");
+assert.equal(batch.title,"应用 · 查手机");
 assert.equal(classify("",{rawResponse:"<<<APP:notes>>>\n#备忘录1"}).key,phone.key);
 assert.equal(classify("",message("本轮为交互式手机操作。忽略此前快照格式")).key,phone.key);
 assert.equal(classify("",message("","user","▸ 查手机·电话")).key,phone.key);
