@@ -8,10 +8,9 @@ import { isPublicCalendarItem } from "./calendar-master";
 import { theqooPostLanguage } from "./theqoo-storage";
 import { boundSocialWorldBooks, migrateSocialWorldBooks } from "./social-worldbook-bindings";
 import { sendLLMRequest } from "./chat-engine";
-import { loadApiConfigs, loadBindingConfig, loadPresets, loadWorldBooks, resolveBinding } from "./settings-storage";
+import { loadApiConfigs, loadBindingConfig, loadPresets, resolveBinding } from "./settings-storage";
 import { loadOwnerCalendarPlans } from "./calendar-storage";
 import { loadCharacters } from "./character-storage";
-import { loadWeverseState } from "./weverse-storage";
 import type { TheqooComment, TheqooPost, TheqooForumLanguage } from "./theqoo-storage";
 import { refreshCommentTimes, refreshPostTimes } from "./social-post-time";
 

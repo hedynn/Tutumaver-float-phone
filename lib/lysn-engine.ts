@@ -11,7 +11,6 @@ import { buildCharacterTimeContext } from "./character-time";
 import { loadLysn, type LysnMessage, type LysnQuote } from "./lysn-storage";
 import { lysnAutonomousProfilePrompt } from "./lysn-profile-autonomy";
 import { lysnPublicBoundary } from "./lysn-identity";
-import { lysnPublicContinuityPrompt } from "./lysn-cross-app-context";
 import { loadPhotoLibrary } from "./photo-library-storage";
 import { getPhotoSourceStrategy } from "./photo-library-resolver";
 import { canAutoUsePhoto, hasPhotoMatchDescription } from "./photo-library-usage";

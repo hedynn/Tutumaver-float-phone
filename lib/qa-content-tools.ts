@@ -36,7 +36,6 @@ import {
     UPSTREAM_REPO,
     compareForkWithUpstream,
     fetchForkFileText,
-    fetchUpstreamFileText,
     loadContribFork,
     normalizeForkRepo,
     saveContribFork,

@@ -1,5 +1,4 @@
 import { kvGet, kvKeysWithPrefix, kvRemove, kvSet, registerDynamicPrefix } from "./kv-db";
-import { revokeMemorySources } from "./memory-event-meta";
 import { formatChatTimestamp } from "./llm-prompt-assembler";
 import { loadCharacters } from "./character-storage";
 import { resolveUserIdentity } from "./settings-storage";

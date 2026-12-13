@@ -1,6 +1,6 @@
 import { createOrGetSession, loadChatMessages, loadChatSessions, pushChatMessage, updateMessageMediaData } from "./chat-storage";
 import { loadShoppingState, saveShoppingState } from "./shopping-storage";
-import type { ShoppingAddress, ShoppingOrder, ShoppingShipment, ShoppingState } from "./shopping-types";
+import type { ShoppingAddress, ShoppingOrder, ShoppingShipment } from "./shopping-types";
 
 export function shoppingAddressLabel(address: ShoppingAddress): string {
   return `${address.country} ${address.city} ${address.street} · ${address.name} ${address.phone}`.trim();

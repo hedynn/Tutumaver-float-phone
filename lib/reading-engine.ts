@@ -3,7 +3,7 @@
 
 import type { Book, BookChapter, ReadingAnnotation } from "./reading-types";
 import type { ChatSession } from "./chat-storage";
-import { loadChatMessages, pushChatMessage } from "./chat-storage";
+import { loadChatMessages } from "./chat-storage";
 import { loadCharacters } from "./character-storage";
 import { loadReadingInteractionConfig } from "./reading-storage";
 import {
@@ -13,7 +13,6 @@ import {
     loadPresets,
     loadWorldBooks,
     loadRegexes,
-    resolveUserIdentity,
 } from "./settings-storage";
 import {
     assemblePromptPayload,
@@ -154,15 +153,6 @@ async function callReadingLLM(
 }
 
 // ── Format helpers ──
-
-function formatChapterContent(paragraphs: string[]): string {
-    return paragraphs.map((p, i) => `[${i + 1}] ${p}`).join("\n\n");
-}
-
-function formatAnnotationHistory(annotations: ReadingAnnotation[]): string {
-    if (annotations.length === 0) return "（暂无批注）";
-    return annotations.map(a => `[批注:${a.paragraphIndex + 1}] ${a.content}`).join("\n");
-}
 
 function formatBatchChapterContent(targets: AnnotationTarget[]): string {
     return targets.map((target, index) => `[${index + 1}] ${target.text}`).join("\n\n");

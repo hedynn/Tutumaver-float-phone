@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import type { DIYWidgetTemplate, DIYTemplateSlot, WidgetSize, WidgetType } from "@/lib/widget-types";
+import type { DIYWidgetTemplate, DIYTemplateSlot, WidgetSize } from "@/lib/widget-types";
 import { WIDGET_SIZE_CELLS } from "@/lib/widget-types";
 import { saveThemeAssetFromBlob, getThemeAssetMap } from "@/lib/theme-storage";
 

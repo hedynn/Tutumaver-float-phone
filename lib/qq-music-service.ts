@@ -1,4 +1,4 @@
-import {openMusicEnabled,openMusicSearch,openMusicPlay,openMusicLyrics,openMusicProfile,openMusicLibrary,openMusicRequest,openMusicSongs,openMusicLibraryAll} from './openmusic-service';
+import {openMusicEnabled,openMusicSearch,openMusicPlay,openMusicLyrics,openMusicProfile,openMusicLibrary,openMusicLibraryAll} from './openmusic-service';
 // Private Go Music API adapter. Credentials belong to the user's own deployment.
 import {kvGet,kvSet,registerKvMigration} from './kv-db';
 import type {MusicTrack} from './music-storage';

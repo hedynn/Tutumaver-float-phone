@@ -133,7 +133,7 @@ export type ToolResult = {
     mediaAttachments?: MediaAttachment[];
 };
 
-import { extractBase64Blocks, storeMediaBase64, storeMediaBlob, detectMediaType, MEDIA_STORE_PROTOCOL } from "./media-cache-storage";
+import { extractBase64Blocks, storeMediaBase64, storeMediaBlob, detectMediaType } from "./media-cache-storage";
 
 const musicToolSearchTracks = new Map<string, MusicTrack>();
 const MAX_RESULT_LENGTH = 2000;
@@ -2396,11 +2396,6 @@ function clampToolInteger(value: unknown, min: number, max: number, fallback: nu
     return Math.max(min, Math.min(max, Math.floor(parsed)));
 }
 
-function getCurrentCharacter(characterId: string): { id: string; name: string } {
-    const character = loadCharacters().find(item => item.id === characterId);
-    return { id: characterId, name: character?.name || "角色" };
-}
-
 function cleanToolString(value: unknown, maxLength: number): string {
     return String(value ?? "")
         .replace(/\u0000/g, "")
@@ -2408,27 +2403,10 @@ function cleanToolString(value: unknown, maxLength: number): string {
         .slice(0, maxLength);
 }
 
-function cleanToolMultiline(value: unknown, maxLength: number): string {
-    return cleanToolString(value, maxLength)
-        .replace(/\r\n?/g, "\n")
-        .replace(/\\n/g, "\n")
-        .replace(/\n{5,}/g, "\n\n\n\n");
-}
-
-function boolArg(value: unknown): boolean {
-    if (typeof value === "boolean") return value;
-    const text = cleanToolString(value, 24).toLowerCase();
-    return text === "true" || text === "1" || text === "yes" || text === "y" || text === "匿名";
-}
-
 function numberArg(value: unknown, min: number, max: number, fallback: number): number {
     const parsed = typeof value === "number" ? value : Number(value);
     if (!Number.isFinite(parsed)) return fallback;
     return Math.max(min, Math.min(max, Math.round(parsed)));
-}
-
-function clipToolText(value: string, maxLength: number): string {
-    return value.length > maxLength ? `${value.slice(0, maxLength)}…` : value;
 }
 
 async function executeMemoryWriteTool(

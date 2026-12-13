@@ -1,7 +1,7 @@
 import {loadShorts} from './ytb-shorts';
 import {loadVideoState,videoSnapshot,type YtbVideo} from './ytb-video-storage';
 import {loadCharacters} from './character-storage';
-import {loadYtbState,makeYtbChannel,type YtbChannel} from './ytb-storage';
+import {loadYtbState,makeYtbChannel} from './ytb-storage';
 import {ytbRecognizes} from './ytb-policy';
 import {loadMemoryConfig} from './memory-storage';
 function publishedWorks():YtbVideo[]{

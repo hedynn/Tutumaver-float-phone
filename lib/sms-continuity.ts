@@ -1,6 +1,6 @@
 import { loadChatSessions, loadChatMessages, loadChatContacts } from "./chat-storage";
 import { loadFriendRequests } from "./friend-request-storage";
-import { loadSms, type SmsThread } from "./sms-storage";
+import { loadSms } from "./sms-storage";
 const compact = (text: string, n = 130) => text.replace(/\s+/g, " ").trim().slice(0, n);
 export function chatStatus(characterId: string): { blocked: boolean; recent: string[]; requests: string[] } {
   const contacts = loadChatContacts().filter(x => x.characterId === characterId);

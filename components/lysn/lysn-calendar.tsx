@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { loadLysn, localDay, subscriptionDays, type LysnState } from "@/lib/lysn-storage";
+import { localDay, subscriptionDays, type LysnState } from "@/lib/lysn-storage";
 import { LYSN_MILESTONES } from "@/lib/lysn-celebrations";
 import { getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import styles from "./lysn-calendar.module.css";

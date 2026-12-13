@@ -7,13 +7,12 @@ import { AudioSourcePicker } from "@/components/audio-source-picker";
 import { isRingtoneSource } from "@/lib/ringtone-source";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Clock3, ContactRound, Delete, Keyboard, MicOff, Volume2, MessageSquare, RotateCw, Send, Phone, PhoneOff, Search, Settings2, Star, Trash2, X } from "lucide-react";
+import { ChevronLeft, Clock3, ContactRound, Delete, Keyboard, Volume2, MessageSquare, Phone, PhoneOff, Search, Settings2, Star, Trash2, X } from "lucide-react";
 import { loadCharacters, CHARACTERS_UPDATED_EVENT } from "@/lib/character-storage";
 import { loadSms, smsContactDisplayName, SMS_EVENT } from "@/lib/sms-storage";
 import { resolveUserIdentity } from "@/lib/settings-storage";
-import { findChatSessionById, loadChatContacts, loadChatSessions } from "@/lib/chat-storage";
-import { resolveChatCharacterAvatar } from "@/lib/chat-profile-storage";
-import { resolveVoiceConfig, resolveUserVoiceConfig, synthesizeSpeech, playAudioBlobViaMediaElement } from "@/lib/tts-service";
+import { findChatSessionById, loadChatSessions } from "@/lib/chat-storage";
+import { resolveVoiceConfig, resolveUserVoiceConfig, synthesizeSpeech } from "@/lib/tts-service";
 import {Call039Transcript,type Call039Command} from "@/components/chat/call039-transcript";
 import type {Call039Line} from "@/components/chat/call039-shared-ui";
 import {VoiceFavoriteDialog} from "@/components/chat/voice-favorite-dialog";

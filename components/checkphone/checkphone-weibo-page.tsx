@@ -502,18 +502,6 @@ export function CheckPhoneWeiboPage({
     [payload, selectedThreadId],
   );
 
-  const subtitle = activePost
-    ? activePost.authorName
-    : activeThread
-      ? activeThread.tagLabel
-      : selectedTab === "trending"
-        ? "今天值得停留的话题"
-        : selectedTab === "messages"
-          ? "评论、@与站内私信"
-          : selectedTab === "profile"
-            ? payload?.profile.handle || "个人主页"
-            : payload?.headerSubtitle || "正在刷新的话题";
-
   const backAction = activePost
     ? () => setSelectedPostId(null)
     : activeThread

@@ -405,19 +405,6 @@ function serializeCustomAppBackgroundMessage(message: ChatMessage): Record<strin
   };
 }
 
-/** Convert an IconId array into absolute positions (flow left-to-right, top-to-bottom) */
-function flowIconsToPositions(icons: IconId[]): IconPosition[] {
-  const result: IconPosition[] = [];
-  let idx = 0;
-  for (let r = 0; r < GRID_ROWS && idx < icons.length; r++) {
-    for (let c = 0; c < GRID_COLS && idx < icons.length; c++) {
-      result.push({ id: icons[idx], row: r + 1, col: c + 1 });
-      idx++;
-    }
-  }
-  return result;
-}
-
 const DEFAULT_LAYOUT: DesktopLayout = createDefaultDesktopIconLayout(createDefaultWidgets());
 
 function getDesktopPageKeysForState(layout: DesktopLayout, widgets: WidgetInstance[] = []): DesktopPageKey[] {
@@ -719,8 +706,7 @@ function buildWidgetOccupancy(pageWidgets: WidgetInstance[]): boolean[][] {
 
 /** Convert IconPosition[] to the Map the renderer consumes */
 function computeIconPositions(
-  pageIcons: IconPosition[],
-  _pageWidgets: WidgetInstance[]
+  pageIcons: IconPosition[]
 ): Map<DesktopIconId, { row: number; col: number }> {
   const positions = new Map<DesktopIconId, { row: number; col: number }>();
   for (const icon of pageIcons) {
@@ -1516,7 +1502,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   const [musicCustomCss, setMusicCustomCss] = useState(() =>
     typeof window !== "undefined" ? kvGet("music-custom-css") || "" : ""
   );
-  const [savedTheme, setSavedTheme] = useState<ThemeProfile>(() => initialThemeProfile ?? readInitialThemeProfile());
   const [draftTheme, setDraftTheme] = useState<ThemeProfile>(() => initialThemeProfile ?? readInitialThemeProfile());
   const [systemNight, setSystemNight] = useState(false);
   useEffect(() => {
@@ -1983,7 +1968,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       const stored = readThemeProfile();
       const rawWidgets = loadWidgets();
       stored.desktopGrid = setDesktopGridDimensions(fitDesktopGridToWidgets(stored.desktopGrid, rawWidgets));
-      setSavedTheme(stored);
       setDraftTheme(stored);
       setCustomApps(loadInstalledCustomApps());
 
@@ -2636,12 +2620,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     [widgets, currentPage]
   );
 
-  // Compute explicit icon positions
-  const iconPositions = useMemo(
-    () => computeIconPositions(currentIcons, currentPageWidgets),
-    [currentIcons, currentPageWidgets]
-  );
-
   const customAppMap = useMemo(() => {
     const map = new Map<string, InstalledCustomApp>();
     for (const app of customApps) map.set(app.id, app);
@@ -2759,7 +2737,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       return;
     }
     const builtinIconId = iconId as IconId;
-    const meta = ICONS[builtinIconId];
     if (builtinIconId === "resources") setResourcesInitialPage("main");
     if (builtinIconId === "chat" && !recentApps.some(item=>item.id==="chat")) setChatInitSessionId(null);
     setActiveApp(builtinIconId);
@@ -3293,7 +3270,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     const gridEl = gridRefs.current[pageKey];
     if (!gridEl) return;
 
-    const pageNum = getDesktopPageNumber(pageKey) || 1;
     const ws = widgetsRef.current;
 
     if (drag.itemType === "icon") {
@@ -3914,7 +3890,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       kvSet(ICON_LAYOUT_STORAGE_KEY, JSON.stringify(packed.layout));
     }
     const persisted = writeThemeProfile(nextTheme);
-    setSavedTheme(persisted);
     setDraftTheme(persisted);
   }
 
@@ -5041,7 +5016,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                         const pageNum = getDesktopPageNumber(pageKey) || pageIndex + 1;
                         const pageIcons = layout[pageKey] ?? [];
                         const pageWidgets = widgets.filter((w) => w.page === pageNum);
-                        const pageIconPositions = computeIconPositions(pageIcons, pageWidgets);
+                        const pageIconPositions = computeIconPositions(pageIcons);
 
                         return (
                           <section
@@ -5480,7 +5455,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                     {widgetPickerTab === "freestyle" && mergedCatalog.filter(e => e.track === "freestyle").map(entry => {
                       const sizeClass = `wm-cat-size-${entry.size}`;
                       const dummyWidget: WidgetInstance = { id: `pick-${entry.type}`, type: entry.type, size: entry.size, page: 1, row: 1, col: 1 };
-                      const isDIY = entry.type.startsWith("diy-");
                       return (
                         <div
                           key={entry.type}

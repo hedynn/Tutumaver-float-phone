@@ -1,12 +1,10 @@
 import {liveEventReady} from "./worldline-storage";
 import {publicCalendarContext} from "./calendar-public-context";
-import { schedulePublicContentSuffix } from "./schedule-public-content";
 import {worldlineTimeLabel} from "./worldline-event-time";
 import { simpleLLMCall } from "./api-helpers";
 import { resolveAuxiliaryApiConfig } from "./settings-storage";
 import { loadCharacters } from "./character-storage";
 import type { Worldline, WorldlineEvent } from "./worldline-storage";
-import { loadWeverseState } from "./weverse-storage";
 
 /** Public broadcast draft. Private character events and internal schedules are intentionally excluded. */
 export async function proposeWorldlineProgress(world: Worldline, direction: string): Promise<string> {

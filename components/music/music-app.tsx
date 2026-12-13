@@ -16,8 +16,7 @@ import { useMusicControls, type MusicControlsValue } from "@/lib/music-context";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
 import {
     isNeteaseConfigured, loadMusicApiConfig, saveMusicApiConfig,
-    searchNetease, getNeteasePlayInfo, getNeteaseLyricsInfo, getNeteaseSongDetail,
-    testNeteaseConnection, getQrKey, getQrImage, checkQrStatus, checkLoginStatus,
+    searchNetease, testNeteaseConnection, getQrKey, getQrImage, checkQrStatus, checkLoginStatus,
     getUserPlaylists, getPlaylistTracks, saveNeteaseCookie, clearNeteaseCookie,
     getDailyRecommendSongs, getHotSearchDetail, getPersonalizedPlaylists,
     getRecommendResource, getToplists, getUserRecordWithCounts,
@@ -1181,22 +1180,6 @@ function MusicSection({ title, action, children }: { title: string; action?: str
             </div>
             {children}
         </section>
-    );
-}
-
-function PlaylistGrid({ playlists, onOpen }: { playlists: NeteasePlaylist[]; onOpen: (playlist: NeteasePlaylist) => void }) {
-    return (
-        <div className="music-playlist-grid">
-            {playlists.map(pl => (
-                <div key={pl.id} className="music-playlist-card" onClick={() => onOpen(pl)}>
-                    <div className="music-playlist-cover">
-                        <img src={pl.coverUrl} alt="" loading="lazy" />
-                        <span className="music-playlist-count">{formatMusicCount(pl.trackCount)}</span>
-                    </div>
-                    <div className="music-playlist-name">{pl.name}</div>
-                </div>
-            ))}
-        </div>
     );
 }
 

@@ -25,7 +25,6 @@ import type { Character } from "@/lib/character-types";
 import type { UserIdentity } from "@/components/settings/user-identity";
 import {
   composeInterviewArticle,
-  formatInterviewTranscript,
   generateCharacterInterviewAnswer,
   generateInterviewAudienceReactions,
   generateHostOpening,
@@ -51,8 +50,6 @@ import {
 } from "@/lib/interview-magazine-memory";
 import {
   INTERVIEW_MAGAZINE_HOST_NAME,
-  INTERVIEW_MAGAZINE_TITLE,
-  INTERVIEW_MAGAZINE_TITLE_CN,
   BUILTIN_INTERVIEW_PROGRAMMES,
   BUILTIN_INTERVIEW_HOSTS,
   type InterviewHost,
@@ -95,24 +92,6 @@ type InterviewResumeAction =
     };
 
 const THEME_CHIPS = ["关系的暗面", "一次漫长的告别", "未完成的愿望", "被误解的瞬间", "选择的代价", "夜里真实的自己"];
-const CHINESE_DIGITS = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
-
-function formatChineseOrdinalNumber(value: number): string {
-  if (!Number.isFinite(value) || value <= 0) return String(value);
-  if (value < 10) return CHINESE_DIGITS[value];
-  if (value < 20) return `十${value % 10 === 0 ? "" : CHINESE_DIGITS[value % 10]}`;
-  if (value < 100) {
-    const tens = Math.floor(value / 10);
-    const ones = value % 10;
-    return `${CHINESE_DIGITS[tens]}十${ones === 0 ? "" : CHINESE_DIGITS[ones]}`;
-  }
-  if (value < 1000) {
-    const hundreds = Math.floor(value / 100);
-    const rest = value % 100;
-    return `${CHINESE_DIGITS[hundreds]}百${rest === 0 ? "" : formatChineseOrdinalNumber(rest)}`;
-  }
-  return String(value);
-}
 
 function resolveSuggestedIdentityId(characterIds: string[], identities: UserIdentity[]): string {
   if (identities.length === 0) return "";
@@ -122,13 +101,6 @@ function resolveSuggestedIdentityId(characterIds: string[], identities: UserIden
   const uniqueIds = new Set(resolved.map((identity) => identity.id));
   if (resolved.length > 0 && uniqueIds.size === 1) return resolved[0].id;
   return identities[0]?.id ?? "";
-}
-
-function hasMixedIdentityBindings(characterIds: string[]): boolean {
-  const resolved = characterIds
-    .map((id) => resolveUserIdentity(id, "interview_magazine")?.id)
-    .filter(Boolean);
-  return new Set(resolved).size > 1;
 }
 
 function getMaxCharacterTurns(count: number): number {
@@ -158,13 +130,6 @@ function getDraftStatusText(status: InterviewDraftStatus): string {
   if (status === "awaiting_user") return "等待回应";
   if (status === "done") return "待生成节目回顾";
   return "已暂停";
-}
-
-function getIssueCharacterNameMap(issue: InterviewIssue): Record<string, string> {
-  if (issue.guestSnapshots && issue.guestSnapshots.length > 0) {
-    return Object.fromEntries(issue.guestSnapshots.map((guest) => [guest.characterId, guest.characterName]));
-  }
-  return issue.characterId ? { [issue.characterId]: issue.characterName } : {};
 }
 
 function InterviewBilingualAnswer({ text }: { text: string }) {

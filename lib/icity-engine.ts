@@ -6,7 +6,7 @@ import {getChatImageFromIndexedDB} from './chat-asset-storage';
 import {sendLLMRequest} from './chat-engine';
 import {loadApiConfigs,loadBindingConfig,resolveBinding} from './settings-storage';
 import {loadCharacters} from './character-storage';
-import {loadCity,saveCity,cityVisibleContext,cityEntries,cityNotice,cityId,commentCity,areCityFriends,personalBook,type CityEntry} from './icity-store';
+import {loadCity,saveCity,cityId,personalBook,type CityEntry} from './icity-store';
 export async function askCity(instruction:string,data:unknown,characterId?:string,photos:string[]=[],translation=false){
  const id=characterId||loadCharacters()[0]?.id||'';const slot=resolveBinding(loadBindingConfig(),id,'diary');const api=loadApiConfigs().find(x=>x.id===(translation?(slot.translationApiConfigId||slot.apiConfigId):slot.apiConfigId));if(!api)throw Error('请先在设置中绑定日记 API');
  const parts:LLMContentPart[]=[{type:'text',text:JSON.stringify(data)}];

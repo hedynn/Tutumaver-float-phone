@@ -330,23 +330,6 @@ function formatCheckPhoneRelativeTime(timeLabel: string): string {
   return dayDiff === 1 ? "昨天" : `${dayDiff}天前`;
 }
 
-function formatCheckPhoneDisplayDate(dateLabel: string): string {
-  const label = dateLabel.trim();
-  const match = label.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (!match) return label;
-
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const dayMs = 86_400_000;
-
-  if (dayStart === todayStart.getTime()) return "今天";
-  if (dayStart === todayStart.getTime() - dayMs) return "昨天";
-  if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日`;
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
-}
-
 function sortCheckPhoneGroupsByRecent(items: CheckPhoneChatGroup[]): CheckPhoneChatGroup[] {
   return items
     .map((item, index) => {

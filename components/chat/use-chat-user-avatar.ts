@@ -3,7 +3,7 @@ import { chatContactDisplayName } from "@/lib/communication-display-name";
 import { useEffect, useState } from "react";
 import { loadChatAppSettings, CHAT_APP_SETTINGS_UPDATED_EVENT, resolveChatUserAvatar, type ChatSession } from "@/lib/chat-storage";
 import { resolveUserIdentity, USER_IDENTITIES_UPDATED_EVENT } from "@/lib/settings-storage";
-import { resolveChatCharacterAvatar, resolveChatCharacterDisplayName, CHAT_CHARACTER_PROFILES_UPDATED_EVENT } from "@/lib/chat-profile-storage";
+import { resolveChatCharacterAvatar, CHAT_CHARACTER_PROFILES_UPDATED_EVENT } from "@/lib/chat-profile-storage";
 import type { Character } from "@/lib/character-types";
 export function useChatUserAvatar(session?: ChatSession) {
     const read = () => resolveChatUserAvatar(session, (session ? resolveUserIdentity(session.isGroup ? undefined : session.contactId, session.isGroup ? "group_chat" : "chat") : resolveUserIdentity())?.avatarUrl);

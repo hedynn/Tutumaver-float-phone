@@ -3,8 +3,8 @@ import {loadCharacters} from "./character-storage";
 import {loadOwnerCalendarPlans} from "./calendar-storage";
 import {formatZonedPromptTimestamp,getSystemTimeZone} from "./character-time";
 import type {CalendarScheduleItem} from "./calendar-types";
-import type {YtbState,YtbStream} from "./ytb-storage";
-import type {WeverseState,WeverseLive} from "./weverse-storage";
+import type {YtbState} from "./ytb-storage";
+import type {WeverseState} from "./weverse-storage";
 
 export type LivePlatform="ytb"|"weverse";
 export type ScheduledLive={id:string;platform:LivePlatform;characterId:string;start:number;end:number;level:1|2|3|4;title:string;item:CalendarScheduleItem};

@@ -7,10 +7,8 @@ import { loadMascotFeatureKnowledgePrompt } from "./mascot-feature-knowledge";
 import type { MascotPageContext } from "./mascot-context";
 import {
     buildMascotToolsListPrompt,
-    buildMascotPackageSchemaPrompt,
     getMascotNativeToolDefinitions,
     buildMascotNativeNameMap,
-    findPackageByLabel,
     MASCOT_TOOL_PACKAGES,
 } from "./mascot-tools";
 import { parseToolFetches, parseToolCalls, findToolCallEnd, type ToolCall, type ToolFetch } from "./tool-executor";

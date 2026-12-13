@@ -12,7 +12,7 @@ import {
 } from "@/lib/desktop-layout-storage";
 import { kvGet, kvRemove, kvSet, registerKvMigration } from "@/lib/kv-db";
 import { normalizeThemeProfile, type ThemeProfile } from "@/lib/theme-types";
-import { GRID_COLS, GRID_ROWS, WIDGET_SIZE_CELLS, type WidgetInstance, type WidgetSize } from "@/lib/widget-types";
+import { WIDGET_SIZE_CELLS, type WidgetInstance, type WidgetSize } from "@/lib/widget-types";
 
 const THEME_PRESETS_STORAGE_KEY = "ai_phone_theme_presets_v1";
 const THEME_PRESET_VERSION = 1;

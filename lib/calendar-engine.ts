@@ -24,15 +24,13 @@ import { formatCoreMemories, formatLongTermMemories } from "./memory-injector";
 import { prepareShortTermContext } from "./short-term-assembler";
 import { getCustomStickerExample, getCustomStickerNames } from "./custom-sticker-storage";
 import { previewMessagesForApi, sendLLMRequest, type ChatEngineError } from "./chat-engine";
-import { applyGeneratedCalendarRange, buildCalendarScheduleMarker, clearGeneratedWeekItems, cloneWeekPlanWithManualEdits, loadOwnerCalendarPlans, normalizeGeneratedScheduleItems, restoreCalendarWeekItems } from "./calendar-storage";
+import { applyGeneratedCalendarRange, buildCalendarScheduleMarker, loadOwnerCalendarPlans, normalizeGeneratedScheduleItems } from "./calendar-storage";
 import {
   getWeekDates,
   getWeekStartIso,
   getWeekdayLabel,
   formatIsoDate,
-  isCalendarTimeRangeAllowed,
   normalizeTime,
-  sanitizeScheduleEmoji,
 } from "./calendar-utils";
 
 type CalendarAssemblerResolved = {
@@ -88,75 +86,6 @@ function stripCodeFences(text: string): string {
     .replace(/^```[a-zA-Z]*\s*/g, "")
     .replace(/\s*```$/g, "")
     .trim();
-}
-
-function parseScheduleLines(rawText: string, weekStart: string): CalendarScheduleItem[] {
-  const weekDates = new Set(getWeekDates(weekStart));
-  const lines = stripCodeFences(rawText)
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(Boolean);
-
-  const parsed: Array<{
-    date: string;
-    startTime: string;
-    endTime: string;
-    location: string;
-    title: string;
-    emoji?: string;
-    busyLevel?: 1 | 2 | 3 | 4;
-  }> = [];
-
-  for (const rawLine of lines) {
-    const line = rawLine
-      .replace(/^[-*]\s*/, "")
-      .replace(/^\d+[.)、]\s*/, "")
-      .trim();
-    if (!line.includes("|")) continue;
-    const parts = line.split("|").map(part => part.trim());
-    if (parts.length < 6) continue;
-
-    const date = parts[0];
-    const startTime = normalizeTime(parts[2]);
-    const endTime = normalizeTime(parts[3]);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !weekDates.has(date)) continue;
-    if (!startTime || !endTime || !isCalendarTimeRangeAllowed(startTime, endTime)) continue;
-
-    const location = parts[4] === "无" ? "" : parts[4];
-    // 新格式第 6 段为 emoji（YYYY-MM-DD|周几|开始|结束|地点|emoji|事项）；
-    // 兼容旧格式（第 6 段直接是事项）：仅当该段确实是 emoji 时才按新格式取。
-    let emoji = "";
-    let title: string;
-    let busyLevel: 1 | 2 | 3 | 4 | undefined;
-    const possibleBusyLevel = Number(parts[parts.length - 1]);
-    const hasBusyLevel = parts.length >= 8 && [1, 2, 3, 4].includes(possibleBusyLevel);
-    if (hasBusyLevel) busyLevel = possibleBusyLevel as 1 | 2 | 3 | 4;
-    const contentParts = hasBusyLevel ? parts.slice(0, -1) : parts;
-    if (contentParts.length >= 7) {
-      const candidate = sanitizeScheduleEmoji(contentParts[5]);
-      if (candidate && Array.from(contentParts[5]).length <= 3) {
-        emoji = candidate;
-        title = contentParts.slice(6).join("|");
-      } else {
-        title = contentParts.slice(5).join("|");
-      }
-    } else {
-      title = contentParts[5];
-    }
-    if (!title.trim()) continue;
-
-    parsed.push({
-      date,
-      startTime,
-      endTime,
-      location,
-      title,
-      emoji,
-      ...(busyLevel ? { busyLevel } : {}),
-    });
-  }
-
-  return normalizeGeneratedScheduleItems(parsed);
 }
 
 async function resolveCalendarAssemblerInput(

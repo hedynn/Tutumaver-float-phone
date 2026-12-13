@@ -1,5 +1,5 @@
 import {mediaPreferencePrompt,allowMediaIntent} from './media-preferences';
-import {loadCity,saveCity,cityEntries,cityNotice,personalBook,canReadCity,tickCityLikes,cityWorldBrowseEntries,rememberCityBrowse,cityKnownIdentity,type CityEntry} from './icity-store';
+import {loadCity,saveCity,cityEntries,cityNotice,personalBook,canReadCity,tickCityLikes,cityWorldBrowseEntries,rememberCityBrowse,cityKnownIdentity} from './icity-store';
 import {loadCharacters} from './character-storage';
 import {generateDiaryEntryForCharacter} from './diary-entry-engine';
 import {createDiaryEntry,loadDiaryEntries} from './diary-entry-storage';

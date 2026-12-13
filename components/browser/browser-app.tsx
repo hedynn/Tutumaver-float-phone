@@ -4,7 +4,7 @@ import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {Search,RefreshCw,SlidersHorizontal,Languages,Heart,ChevronLeft,ChevronRight,ChevronDown,X,Lock,Share,BookOpen,Copy,Play,Volume2,Maximize,Globe,Trash2} from 'lucide-react';
 import {useAppBack} from '@/lib/back-navigation';
 import {loadBrowserCollection,saveBrowserCollection,deleteBrowserVideo,toggleBrowserFavorite,markBrowserOpened,generateBrowserVideos,updateBrowserPreferences,BROWSER_UPDATED,BrowserGenerationError,type BrowserVideo,type BrowserPreferences,type Pairing} from '@/lib/browser-collection';
-import {activeReverse,reversePageIntent} from '@/lib/reverse-phone-state';
+import {reversePageIntent} from '@/lib/reverse-phone-state';
 import './browser.css';
 import {AppDialog} from '@/components/social/app-dialog';
 import {ChatSharePicker} from '@/components/chat/chat-share-picker';

@@ -2,14 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { ChevronLeft, Heart, RefreshCw, Search, ShoppingBag, Store, Trash2, Truck, ShoppingCart, Home, User, Star, Plus, type LucideIcon } from "lucide-react";
+import { ChevronLeft, Heart, RefreshCw, Search, Trash2, Truck, ShoppingCart, Home, Star, Plus, type LucideIcon } from "lucide-react";
 import { CheckPhoneBilingualText, normalizeCheckPhoneText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { ConfirmDialog } from "@/components/ui";
 import type { Character } from "@/lib/character-types";
 import type {
   CheckPhoneShoppingCartItem,
-  CheckPhoneShoppingOrder,
   CheckPhoneShoppingOrderItem,
   CheckPhoneShoppingPayload,
   CheckPhoneShoppingProduct,
@@ -51,22 +50,6 @@ const SHOPPING_TABS: Array<{ id: ShoppingTabId; label: string; icon: LucideIcon 
   { id: "cart", label: "Cart", icon: ShoppingCart },
   { id: "account", label: "Favorites", icon: Heart },
 ];
-
-function ShoppingPreview({
-  icon,
-  tone,
-  large = false,
-}: {
-  icon: string;
-  tone: CheckPhoneShoppingTone;
-  large?: boolean;
-}) {
-  return (
-    <div className={`cp-shopping-thumb cp-shopping-thumb--${tone} ${large ? "cp-shopping-thumb--large" : ""}`}>
-      <span className={`cp-shopping-preview-icon ${large ? "cp-shopping-preview-icon--large" : ""}`}>{icon}</span>
-    </div>
-  );
-}
 
 function toProductDetail(
   item: CheckPhoneShoppingProduct | CheckPhoneShoppingCartItem | CheckPhoneShoppingOrderItem,
@@ -226,12 +209,6 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
       totalPayment: Math.max(0, orderAmount - discount),
     };
   }, [payload?.cartItems]);
-
-  const subtitle = selectedProduct
-    ? selectedProduct.tagLabel
-    : activeOrder
-      ? activeOrder.statusLabel
-      : payload?.headerSubtitle || "最近的订单与心动";
 
   const backAction = selectedProduct
     ? () => {

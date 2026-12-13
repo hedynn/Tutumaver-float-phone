@@ -5,8 +5,8 @@ import {loadChatMessages,loadChatSessions,getChatMessagePreview} from "./chat-st
 import {loadCalendarWeekPlan} from "./calendar-storage";
 import {getWeekStartIso} from "./calendar-utils";
 import {loadApiConfigs,loadBindingConfig,loadPresets,resolveBinding,resolveUserIdentity,loadUserIdentities} from "./settings-storage";
-import {WALLET_CURRENCIES,formatCurrencyAmount,getWalletCurrencyBalance,getWalletAccountBalance,loadWalletState,saveWalletState,getActiveUserWalletIdentityId,roundWalletMoney,exchangeWalletAmount,walletResetReceipts} from "./wallet-storage";
-import {settleFixedWalletDraft,walletMonth} from "./wallet-fixed-rules";
+import {WALLET_CURRENCIES,getWalletCurrencyBalance,getWalletAccountBalance,loadWalletState,saveWalletState,getActiveUserWalletIdentityId,roundWalletMoney,exchangeWalletAmount,walletResetReceipts} from "./wallet-storage";
+import {settleFixedWalletDraft} from "./wallet-fixed-rules";
 import type {WalletCard,WalletCurrency,WalletState,WalletTransaction} from "./wallet-types";
 type Entry = { direction: "income" | "expense"; currency: WalletCurrency; amount: number; title: string; detail: string; category: string; createdAt: string; credit?: boolean; accountId?: string };
 function isSafeWalletAmount(amount: number): boolean {

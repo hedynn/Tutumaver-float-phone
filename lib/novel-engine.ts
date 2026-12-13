@@ -14,7 +14,7 @@ import {sendLLMRequest} from './chat-engine';
 import {translateContentTexts,resolveContentTranslationApiConfig} from './content-translation';
 import {NOVEL_STYLES} from './novel-styles';
 import {novelId,newNovelBook,novelWordCount,type NovelState,type NovelSpec,type NovelBook,type NovelChapter,type NovelComment,type NovelPost} from './novel-storage';
-import {createOrGetSession,pushChatMessage} from './chat-storage';
+import {pushChatMessage} from './chat-storage';
 import {openSharedChatSession} from './chat-notification-events';
 import {activeReverse} from './reverse-phone-state';
 const str=(v:unknown)=>typeof v==='string'?v.trim():'';

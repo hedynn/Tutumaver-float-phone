@@ -27,7 +27,7 @@ import {
   writeThemeProfile,
   type ThemeAssetRecord
 } from "@/lib/theme-storage";
-import { GRID_COLS, GRID_ROWS, WIDGET_SIZE_CELLS, type DIYTemplateSlot, type DIYWidgetTemplate, type WidgetInstance, type WidgetSize } from "@/lib/widget-types";
+import { WIDGET_SIZE_CELLS, type DIYTemplateSlot, type DIYWidgetTemplate, type WidgetInstance, type WidgetSize } from "@/lib/widget-types";
 import { createDefaultWidgets, loadDIYTemplates, saveDIYTemplates, saveWidgets } from "@/lib/widget-storage";
 
 const PACKAGE_SCHEMA = "ai-phone-theme-package";

@@ -46,7 +46,7 @@ import type {
     WorldBookConfig,
     RegexConfig,
 } from "@/lib/settings-types";
-import { CONTENT_APP_IDS, CONTENT_APP_LABELS } from "@/lib/settings-types";
+import { CONTENT_APP_LABELS } from "@/lib/settings-types";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
 import {
     loadBindingConfig,

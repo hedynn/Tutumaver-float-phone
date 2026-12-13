@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Archive, Check, ChevronRight, Pencil, Phone, Trash2, Video, X } from "lucide-react";
+import { Check, ChevronRight, Pencil, Phone, Trash2, Video, X } from "lucide-react";
 import { PageShell } from "@/components/ui/page-shell";
 import { Toggle } from "@/components/ui/form";
 import { deleteCallArchive, isAutoCallArchive, loadCallArchives, renameCallArchive, setAutoCallArchive, type CallArchive } from "@/lib/chat-call-archives";

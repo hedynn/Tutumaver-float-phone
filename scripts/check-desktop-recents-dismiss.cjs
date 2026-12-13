@@ -51,9 +51,11 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  assert(first.hasAttribute('data-front'));
  await scrollTo(0);
  assert(second.hasAttribute('data-front'));
- assert.match(first.style.transform,/312px/,'newer card opens out to the right');
+ // Translate from the card's left edge to its center before checking the stack spacing.
+ const centerOffset=slot=>parseFloat(slot.style.transform.slice('translate3d('.length))+slot.offsetWidth/2;
+ assert.equal(centerOffset(first),first.offsetWidth*.78,'newer card opens out to the right');
  await scrollTo(192);
- assert.match(second.style.transform,/-48px/,'older card tucks under the left edge');
+ assert.equal(centerOffset(second),-strip.clientWidth*.16,'older card tucks under the left edge');
  await scrollTo(0);
  event(shot,'pointerdown',200,300);event(shot,'pointermove',338,299);event(shot,'pointercancel',338,299);
  assert(second.hasAttribute('data-front'));assert.deepEqual(removed,[]);assert.equal(opened,0);

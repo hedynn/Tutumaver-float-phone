@@ -6,7 +6,6 @@ import {readReversePage,reverseOverview,reverseSessionName,type ReversePage} fro
 import {requestReverseJson,reverseLineText,type ReverseDecision,type ReverseLine} from './reverse-phone-prompt';
 import {loadChatSessions,loadChatMessages,pushChatMessage as storeChatMessage,updateChatMessage} from './chat-storage';
 import {loadMomentPosts} from './moments-storage';
-import {loadCharacters} from './character-storage';
 import {phoneOperationId} from './checkphone-access';
 import {reverseWait,revealReverseSelector} from './reverse-phone-motion';
 export const REVERSE_NAV='rabbit-reverse-navigation',REVERSE_THOUGHT='rabbit-reverse-thought',REVERSE_TYPE='rabbit-reverse-type';

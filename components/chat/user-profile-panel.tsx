@@ -47,12 +47,10 @@ import { ChatFallbackAvatar } from "./chat-fallback-avatar";
 import {
     Loader2,
     Bell,
-    Camera,
     CloudUpload,
     ChevronRight,
     Clock,
     FileCode2,
-    Heart,
     Images,
     MessageSquare,
     MessageSquareDashed,

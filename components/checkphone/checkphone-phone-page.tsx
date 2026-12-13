@@ -13,7 +13,6 @@ import type {
   CheckPhoneCallDirection,
   CheckPhonePhonePayload,
   CheckPhoneSnapshot,
-  CheckPhoneVoicemail,
 } from "@/lib/checkphone-config";
 import { splitBilingualText } from "@/lib/bilingual-text";
 import { formatChatUiTime } from "@/lib/chat-time";

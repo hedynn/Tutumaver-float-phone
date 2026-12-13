@@ -3,7 +3,6 @@ import { queueNativeMemoryUpdate } from "./native-memory-update";
 import {revokeMemorySources} from "./memory-event-meta";
 import type { SocialMedia } from './social-media';
 import { loadCharacters } from "./character-storage";
-import { socialRelated } from "./social-identity";
 import { resolveUserIdentity } from "./settings-storage";
 import type { PhotoStorySnapshot } from "./photo-story-data";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";

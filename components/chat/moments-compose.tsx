@@ -8,7 +8,6 @@ import { loadCharacters } from "@/lib/character-storage";
 import { loadChatContacts } from "@/lib/chat-storage";
 import { addMomentPost } from "@/lib/moments-storage";
 import { onUserPost } from "@/lib/moments-engine";
-import { resolveUserIdentity } from "@/lib/settings-storage";
 import {saveChatImageToIndexedDB} from "@/lib/chat-asset-storage";
 import { saveMomentsImage } from "@/lib/moments-image-upload";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";

@@ -4,13 +4,12 @@ import {contentPrompt} from  './content-prompt-settings';
 import {contentQuantity,quantityPrompt,quantityTarget} from "./content-quantity";
 import {jsonrepair} from 'jsonrepair';
 import {resolveContentTranslationApiConfig} from './content-translation';
-import {loadApiConfigs,loadBindingConfig,resolveBinding} from './settings-storage';
 import {generateYtb,channelPublic} from './ytb-engine';
 import {loadOwnerCalendarPlans} from './calendar-storage';
 import {worldlineEventsForCharacter} from './worldline-storage';
 import {loadNativeTimeline} from './short-term-assembler';
 import {loadYtbState,YTB_STRANGER_AVATAR,ytbId,type YtbChannel,type YtbState} from './ytb-storage';
-import {newVideoDraft,loadVideoState,putVideoDraft,videoSnapshot,type VideoDraft,type VideoComment,type YtbVideo} from './ytb-video-storage';
+import {newVideoDraft,loadVideoState,putVideoDraft,videoSnapshot,type VideoDraft,type YtbVideo} from './ytb-video-storage';
 export const videoOriginal=(d:Pick<YtbVideo,'title'|'description'|'content'>)=>[d.title,d.description,d.content];
 export const videoChinese=(d:Pick<YtbVideo,'titleZh'|'descriptionZh'|'contentZh'>)=>[d.titleZh,d.descriptionZh,d.contentZh];
 export function foreignVideoText(s:string){return /[\u3040-\u30ff\uac00-\ud7af]/.test(s)||(!/[\u3400-\u9fff]/.test(s)&&/\p{L}{2}/u.test(s));}

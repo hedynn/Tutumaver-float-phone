@@ -38,7 +38,6 @@ import {
   CHECKPHONE_FIXED_APP_IDS,
   getCheckPhonePromptTags,
   type CheckPhoneMessagesPayload,
-  type CheckPhoneMessageThread,
   type CheckPhoneMusicPayload,
   type CheckPhoneNotesPayload,
   type CheckPhonePhonePayload,
@@ -59,9 +58,7 @@ import {
 } from "./checkphone-config";
 import { formatChatUiTime } from "./chat-time";
 import {
-  normalizeJsonTypography,
   parseJsonWithRepair,
-  sanitizeGenericJsonCandidate,
   stripJsonWrapperNoise,
 } from "./checkphone-json-repair";
 import type { LLMMessage } from "./llm-prompt-assembler";
@@ -240,87 +237,6 @@ function parseCheckPhoneJson(
   return parseJsonWithRepair(rawOutput, {
     textFieldKeys,
     sanitizeCandidate: options?.sanitizeCandidate,
-  });
-}
-
-function sanitizeReadingJsonCandidate(text: string): string {
-  let source = normalizeJsonTypography(stripJsonWrapperNoise(text));
-
-  // Fix duplicated quotes around whole string values:
-  // "quote": ""xxx""
-  source = source.replace(/(:\s*)""([^"\n]+)""/g, '$1"$2"');
-
-  // Fix cases like: "quote": "上号":广义上...
-  source = source.replace(/(:\s*)"([^"\n]+)"\s*:\s*([^"\n]+)"/g, (_m, prefix, head, tail) => {
-    return `${prefix}"${head}: ${tail}"`;
-  });
-
-  // Fix early-closed strings in long text fields:
-  // "summary": "答案是42"。人生指南……
-  source = source.replace(
-    /("(?:headerSubtitle|summary|quote|note|body|progressLabel|title)"\s*:\s*)"([^"\n]*)"([^"\n]*?)",/g,
-    (_m, prefix, head, tail) => `${prefix}"${head}${tail}",`,
-  );
-
-  // Fix text fields that start with an extra quoted phrase:
-  // "body": ""轻轻松松"。好难……
-  source = source.replace(
-    /("(?:headerSubtitle|summary|quote|note|body|progressLabel|title)"\s*:\s*)""([^"\n]+)"([^"\n]*?)",/g,
-    (_m, prefix, head, tail) => `${prefix}"${head}${tail}",`,
-  );
-
-  // Fix missing title key lines inside book objects:
-  // "id": "book_2",
-  // "夜航西飞",
-  // "author": "..."
-  source = source.replace(
-    /(\n\s*"id"\s*:\s*"[^"]+"\s*,\n)(\s*)"([^"\n]+)"\s*,(\n\s*"author"\s*:)/g,
-    '$1$2"title": "$3",$4',
-  );
-
-  return source;
-}
-
-function sanitizeMusicJsonCandidate(text: string): string {
-  return sanitizeGenericJsonCandidate(text, {
-    textFieldKeys: [
-      "headerTitle",
-      "nickname",
-      "listeningMood",
-      "monthlyMinutesLabel",
-      "topArtistLabel",
-      "title",
-      "artist",
-      "albumTitle",
-      "coverIcon",
-      "durationLabel",
-      "note",
-      "innerThought",
-      "subtitle",
-      "curatorNote",
-    ],
-  });
-}
-
-function sanitizeWeiboJsonCandidate(text: string): string {
-  return sanitizeGenericJsonCandidate(text, {
-    textFieldKeys: [
-      "headerTitle",
-      "headerSubtitle",
-      "name",
-      "handle",
-      "bio",
-      "authorName",
-      "authorBadge",
-      "body",
-      "mediaIcon",
-      "title",
-      "heatLabel",
-      "summary",
-      "tagLabel",
-      "text",
-      "timeLabel",
-    ],
   });
 }
 
@@ -8202,11 +8118,6 @@ function diagnoseWeiboNormalizeFailure(payload: unknown): string {
   if (!Number.isFinite(parseCheckPhoneMetricValue(profileRaw.likedTotal))) {
     return "profile.likedTotal 非法";
   }
-
-  const homePosts = Array.isArray(record.homePosts) ? record.homePosts : Array.isArray(record.feedPosts) ? record.feedPosts : [];
-  const myPosts = Array.isArray(record.myPosts) ? record.myPosts : Array.isArray(record.profilePosts) ? record.profilePosts : [];
-  const trendingTopics = Array.isArray(record.trendingTopics) ? record.trendingTopics : Array.isArray(record.hotTopics) ? record.hotTopics : [];
-  const messageThreads = Array.isArray(record.messageThreads) ? record.messageThreads : Array.isArray(record.threads) ? record.threads : [];
 
   const overviewRaw = record.messageOverview && typeof record.messageOverview === "object" ? (record.messageOverview as Record<string, unknown>) : null;
   if (!overviewRaw) return "缺少 messageOverview";

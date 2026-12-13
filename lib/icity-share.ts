@@ -1,7 +1,7 @@
 import { resolveChatShareSession } from './chat-share-targets';
 import {cityPhotoDescription} from './icity-photo-description';
 import {loadCity,cityEntries,canShareCity,cityShareText} from './icity-store';
-import {createOrGetSession,pushChatMessage} from './chat-storage';
+import {pushChatMessage} from './chat-storage';
 import {activeReverse} from './reverse-phone-state';
 import {openSharedChatSession} from './chat-notification-events';
 export function shareCityDiaryToChat(entryId:string,recipient:string){

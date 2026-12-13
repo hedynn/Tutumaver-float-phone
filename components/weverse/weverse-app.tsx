@@ -351,16 +351,8 @@ const WVS_PUBLIC_SCHEDULE_TYPES: Array<{ type: WeverseScheduleType; label: strin
   { type: "media", label: "节目 / 媒体" },
 ];
 
-function scheduleDateTime(date: string, time: string): number {
-  return new Date(`${date}T${time || "12:00"}:00`).getTime();
-}
-
 function scheduleDateKey(ts: number): string {
   return formatIsoDate(new Date(ts));
-}
-
-function scheduleTimeLabel(ts: number): string {
-  return new Date(ts).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 function Avatar({

@@ -22,7 +22,6 @@ import { chatContactDisplayName, chatPokeDisplayName } from "@/lib/communication
 import { useState, useEffect, useCallback, useRef, useMemo, memo, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { findCustomStickerByName, resolveCustomStickerUrl } from "@/lib/custom-sticker-storage";
 import { isMediaStoreRef, loadMediaObjectUrl } from "@/lib/media-cache-storage";
-import { getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { TheqooSnapshotWindow } from "@/components/theqoo/theqoo-snapshot";
 import { ChatMessage, loadChatMessages, createOrGetSession, loadChatAppSettings, resolveMeetingInviteCardConfig, updateMessageMediaStatus, updateMessageMediaData } from "@/lib/chat-storage";
 import { resolveChatCharacterDisplayName } from "@/lib/chat-profile-storage";
@@ -34,7 +33,6 @@ import { ContactCardGenerateFlow } from "@/components/chat/contact-card-generate
 import { MediaPreviewOverlay } from "@/components/chat/media-preview-overlay";
 import { findStickerByName } from "@/lib/sticker-data";
 import { splitBilingualText } from "@/lib/bilingual-text";
-import { loadAllTracks } from "@/lib/music-storage";
 import { isInvisibleOrWhitespaceOnly } from "@/lib/rich-message-parser";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
@@ -2432,105 +2430,6 @@ function MediaFileBubble({
                 <span className="chat-media-file-title">{title}</span>
             </div>
             {url && <MediaSaveButton url={url} filename={ensureExtension(title, "file")} />}
-        </div>
-    );
-}
-
-function MusicShareBubble({ msg, onPlay }: { msg: ChatMessage; onPlay?: (title: string, artist?: string) => void }) {
-    const title = msg.mediaData?.musicTitle || "未知歌曲";
-    const artist = msg.mediaData?.musicArtist || "";
-    const [coverUrl, setCoverUrl] = useState(msg.mediaData?.musicCoverUrl || "");
-    useEffect(() => {
-        let mounted = true;
-        setCoverUrl(msg.mediaData?.musicCoverUrl || "");
-        if (!msg.mediaData?.musicCoverUrl) {
-            void loadAllTracks().then(tracks => {
-                const match = tracks.find(track => track.title.trim().toLowerCase() === title.trim().toLowerCase()
-                    && (!artist || track.artist.trim().toLowerCase() === artist.trim().toLowerCase()));
-                if (mounted && match?.coverUrl) setCoverUrl(match.coverUrl);
-            });
-        }
-        return () => { mounted = false; };
-    }, [msg.mediaData?.musicCoverUrl, title, artist]);
-    return (
-        <div
-            className="chat-music-share-card"
-            style={{ cursor: "pointer" }}
-            onClick={(e) => { e.stopPropagation(); onPlay?.(title, artist || undefined); }}
-        >
-            <div className="chat-music-share-body">
-                <div className="chat-music-share-cover">
-                    {coverUrl
-                        ? <img src={coverUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                        : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-music-accent, #7c9a92)" strokeWidth="1.2">
-                            <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
-                        </svg>}
-                </div>
-                <div className="chat-music-share-info">
-                    <div className="chat-music-share-title">{title}</div>
-                    {artist && <div className="chat-music-share-artist">{artist}</div>}
-                </div>
-            </div>
-            <div className="chat-music-share-footer">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-                <span>音乐</span>
-            </div>
-        </div>
-    );
-}
-
-// ── Xiaohongshu Share Bubble ──────────────────────────
-
-function XiaohongshuShareBubble({ msg }: { msg: ChatMessage }) {
-    const data = msg.mediaData;
-    const title = data?.xiaohongshuTitle || "小红书帖子";
-    const author = data?.xiaohongshuAuthor || "小红书用户";
-    const body = data?.xiaohongshuBody || "";
-    const description = data?.xiaohongshuDescription || "";
-    const tags = data?.xiaohongshuTags || [];
-    const coverIcon = data?.xiaohongshuCoverIcon || (data?.xiaohongshuNoteType === "video" ? "▶" : "小");
-    const [imageUrl, setImageUrl] = useState<string>("");
-
-    useEffect(() => {
-        let cancelled = false;
-        const assetId = data?.xiaohongshuImageAssetId;
-        if (!assetId) {
-            setImageUrl("");
-            return;
-        }
-        getChatImageFromIndexedDB(assetId)
-            .then((url) => {
-                if (!cancelled) setImageUrl(url || "");
-            })
-            .catch(() => {
-                if (!cancelled) setImageUrl("");
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [data?.xiaohongshuImageAssetId]);
-
-    return (
-        <div className="chat-xhs-share-card">
-            <div className="chat-xhs-share-head">
-                <span className="chat-xhs-share-mark">RED</span>
-                <span>{data?.xiaohongshuNoteType === "video" ? "视频帖子" : "小红书帖子"}</span>
-            </div>
-            <div className="chat-xhs-share-body">
-                <div className={`chat-xhs-share-cover chat-xhs-share-cover--${data?.xiaohongshuTone || "blush"}`}>
-                    {imageUrl ? <img src={imageUrl} alt="" /> : <span>{coverIcon}</span>}
-                </div>
-                <div className="chat-xhs-share-info">
-                    <div className="chat-xhs-share-title">{title}</div>
-                    <div className="chat-xhs-share-author">{author}</div>
-                    <div className="chat-xhs-share-desc">{description || body}</div>
-                </div>
-            </div>
-            {tags.length > 0 ? (
-                <div className="chat-xhs-share-tags">
-                    {tags.slice(0, 3).map(tag => <span key={tag}>#{tag}</span>)}
-                </div>
-            ) : null}
         </div>
     );
 }

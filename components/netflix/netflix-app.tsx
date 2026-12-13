@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { Home, UserRound, Plus, Film, Check, X, Settings2, Users, Pencil, Play, ArrowRight, Trash2, RotateCcw, Languages, Camera, Captions, ListPlus } from 'lucide-react';
+import { Home, UserRound, Plus, Film, X, Settings2, Users, Pencil, Play, ArrowRight, Trash2, RotateCcw, Languages, Camera, Captions, ListPlus } from 'lucide-react';
 import { PageShell } from '@/components/ui/page-shell';
 import { isSupportingCharacter } from '@/lib/character-types';
 import { loadCharacters } from '@/lib/character-storage';

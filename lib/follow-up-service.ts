@@ -63,8 +63,6 @@ import {
     type MenstrualPeriodCareEvent,
 } from "./menstrual-storage";
 import {acquireContact,releaseContact,noteContact,latestContactAt,loadContactRuntime} from "./communication-policy";
-import {planContact,deferContactCheck} from "./contact-planner";
-import {deliverPlannedContact} from "./sms-background";
 import { chooseBusyResumeAt, clearBusyHoldPending, getActiveCalendarBusy, loadBusyHoldPending, saveBusyHoldPending } from "./chat-busy-hold";
 
 // ── Constants ──────────────────────────────────────────────

@@ -35,7 +35,6 @@ import {
   createCharacterWorldGroup,
   deleteCharacterWorldGroup,
   deleteCharacterWorldRelation,
-  getCharacterWorldGroupId,
   loadCharacterWorldGroups,
   moveCharacterToWorld,
   renameCharacterWorldGroup,
@@ -46,7 +45,6 @@ import {
 } from "@/lib/character-world-storage";
 import { WorldTabStrip, WorldCaseSheet, NewWorldSheet } from "@/components/character/world-tabs";
 import { RelationLinkDialog, RelationPairSheet } from "@/components/character/relation-dialogs";
-import { loadMomentsConfig, saveMomentsConfig } from "@/lib/moments-storage";
 import type { CanvasBgItem } from "@/lib/character-types";
 import { PageShell } from "@/components/ui/page-shell";
 import { ConfirmDialog } from "@/components/ui/modal";

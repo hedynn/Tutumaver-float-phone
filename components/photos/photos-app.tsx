@@ -38,7 +38,6 @@ import {
   removePhotoRecord,
   removePhotoRecords,
   setCharacterCurrentTraits,
-  setGeneratedPhotoReference,
   setPhotoLibraryPreferences,
   updatePhotoRecord,
   updatePhotoRecords,

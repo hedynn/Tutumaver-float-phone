@@ -264,16 +264,6 @@ function sk(x1: number, y1: number, x2: number, y2: number): string {
   return `${x1},${y1}|${x2},${y2}`;
 }
 
-function pathToD(points: [number, number][], scale: number, close: boolean = false): string {
-  if (points.length === 0) return "";
-  let d = `M ${points[0][0] * scale} ${points[0][1] * scale}`;
-  for (let i = 1; i < points.length; i++) {
-    d += ` L ${points[i][0] * scale} ${points[i][1] * scale}`;
-  }
-  if (close) d += " Z";
-  return d;
-}
-
 // ---------------------------------------------------------------------------
 // Main generation function
 // ---------------------------------------------------------------------------

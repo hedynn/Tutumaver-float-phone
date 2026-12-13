@@ -6,7 +6,7 @@ import type { MusicTrack } from "./music-storage";
 import { getAudioBlob, markTrackPlayed, updateTrackMeta } from "./music-storage";
 import {musicSource,resolveQQTrack,qqPlayInfo,qqLyrics,loadMusicSource} from "./qq-music-service";
 import {recordPhoneMusic} from "./music-phone-collection";
-import { findPlayableMatch, type PlayableMusicMatch, getNeteaseLyricsInfo, getNeteasePlayUrl, getNeteasePlayInfo, getNeteaseSongDetail } from "./music-service";
+import { findPlayableMatch, type PlayableMusicMatch, getNeteaseLyricsInfo, getNeteasePlayInfo, getNeteaseSongDetail } from "./music-service";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { registerMusicControlBridge } from "./music-control-bridge";
 import { syncSharedMusicPosition } from "./chat-storage";

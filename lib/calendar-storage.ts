@@ -13,7 +13,6 @@ import {
   getWeekStartIso,
   getWeekdayLabel,
   isCalendarColorKey,
-  isCalendarTimeRangeAllowed,
   normalizeTime,
   pickScheduleColorKey,
   sanitizeScheduleEmoji,

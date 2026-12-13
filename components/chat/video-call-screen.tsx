@@ -10,11 +10,10 @@ import { useChatCallIdentity, useChatUserAvatar, useGlobalCallAppearance } from 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { ChatSession, ChatMessage, loadChatMessages, pushChatMessage, deleteChatMessagesByIds, editChatMessage, getLatestCharacterStateValues, resolveChatUserAvatar } from "@/lib/chat-storage";
 import { getStatusRegionConfig, isCustomStatusRegionActive } from "@/lib/chat-status-region";
-import { RotateCcw, Upload, Video, VideoOff, PhoneOff, MessageSquare, MessageSquareOff } from "lucide-react";
+import { Upload, Video, PhoneOff } from "lucide-react";
 import {Call039Transcript, type Call039Command} from "./call039-transcript";
 import type {Call039Line} from "./call039-shared-ui";
 import {VideoCallBackdrop,VideoCallSelfPicture,VideoCallInfo,VideoConnectedComposer,VideoConnectedButtons} from "./call-visual-shared";
-import { parseStateValues, mergeStateValues } from "@/lib/state-value-parser";
 import { parseAIResponse } from "@/lib/rich-message-parser";
 import { generateChatCompletion, flattenCompletionResult } from "@/lib/chat-engine";
 import { resolveUserIdentity } from "@/lib/settings-storage";
@@ -24,7 +23,6 @@ import { resolveVoiceConfig, resolveUserVoiceConfig, synthesizeSpeech, playAudio
 import { isCallRecordingSupported, resolveCloudSttConfig } from "@/lib/stt-cloud";
 import { useHoldToTalk } from "./use-hold-to-talk";
 import {useCallVisual,useCallSessionVisual,useCallAsset} from "@/lib/chat-call-appearance";
-import { CallTranscriptBubble } from "./call-transcript-bubble";
 import { displayCallAction, originalCallSpeech, splitCallTranscript, VIDEO_CALL_FORMAT } from "@/lib/call-transcript";
 import type { Character } from "@/lib/character-types";
 import { useCallKeyboardOffsetStyle } from "./use-call-keyboard-offset";

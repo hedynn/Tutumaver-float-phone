@@ -14,7 +14,7 @@ import {captureSelectedChat} from "@/lib/chat-screenshot";
 import {ChatScreenshotPreview} from "./chat-screenshot-preview";
 import {Users,Share2,ScanLine,PhoneCall,Archive} from "lucide-react";
 import {archiveCallSnapshot} from "@/lib/chat-call-archives";
-import {startReversePhone,REVERSE_TYPE,grabReversePhone} from "@/lib/reverse-phone-runtime";
+import {startReversePhone,REVERSE_TYPE} from "@/lib/reverse-phone-runtime";
 import {useAppBack} from "@/lib/back-navigation";
 import { LivePhotoInput } from "./live-photo";
 import {activeReverse,isReverseActive,noteReverseUserMessage} from "@/lib/reverse-phone-state";
@@ -33,10 +33,9 @@ import { chatContactDisplayName, chatPokeDisplayName } from "@/lib/communication
 import { chooseBusyResumeAt, clearBusyHoldPending, getActiveCalendarBusy, loadBusyHoldPending, saveBusyHoldPending } from "@/lib/chat-busy-hold";
 
 import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, updateChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, replaceGroupResponseRound, isReadingDiscussMessage, isSystemInstructionMessage, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, resolveChatBackgroundImage, resolveChatUserAvatar } from "@/lib/chat-storage";
+import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, replaceGroupResponseRound, isReadingDiscussMessage, isSystemInstructionMessage, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, resolveChatBackgroundImage, resolveChatUserAvatar } from "@/lib/chat-storage";
 import { cleanStreamText, splitStreamPreviewSegments, stripLiteralTexts, stripXmlTagBlocks } from "@/lib/stream-preview";
 import type { StateValue } from "@/lib/chat-storage";
-import { parseStateValues, mergeStateValues } from "@/lib/state-value-parser";
 import { parseAIResponse, type ParsedMessagePart } from "@/lib/rich-message-parser";
 import { isKnownStickerLabel, findStickerByName } from "@/lib/sticker-data";
 import { subscribeChatMessageRefresh } from "@/lib/chat-message-refresh";
@@ -50,7 +49,7 @@ import { StickerSearchSuggest } from "./sticker-search-suggest";
 import { StateValuesPanel } from "./state-values-panel";
 import {FACE_SCENE_ID,faceActionText,parseUserFaceAction,canQuoteChatMessage} from "@/lib/chat-face-to-face";
 import { ChatStateDialog } from "./chat-state-dialog";
-import { generateChatCompletion, generateOfflineChatCompletion, flattenCompletionResult, ChatEngineError } from "@/lib/chat-engine";
+import { generateChatCompletion, generateOfflineChatCompletion, flattenCompletionResult } from "@/lib/chat-engine";
 import { offlineSpeakerMap } from "@/lib/offline-speakers";
 import { RotateCcw, Volume2, History } from "lucide-react";
 import { OfflineDialogueText } from "./offline-dialogue-text";
@@ -68,9 +67,6 @@ import { sendBrowserNotification } from "@/lib/browser-notification";
 import { dispatchChatMessageNotice } from "@/lib/chat-notification-events";
 import { shouldSendChatInputOnEnter } from "@/lib/chat-input-keyboard";
 import { useChatBottomReserve } from "./use-chat-bottom-reserve";
-import ReactMarkdown from "react-markdown";
-import rehypeRaw from "rehype-raw";
-import remarkGfm from "remark-gfm";
 import { createPortal } from "react-dom";
 
 import { CHARACTERS_UPDATED_EVENT, loadCharacters } from "@/lib/character-storage";
@@ -96,7 +92,7 @@ import { GiftPickerModal } from "./gift-picker-modal";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { loadBindingConfig, loadPresets, loadRegexes, resolveBinding, resolveUserIdentity, USER_IDENTITIES_UPDATED_EVENT } from "@/lib/settings-storage";
 import { generateGroupChatCompletion, generateGroupOfflineChatCompletion, parseGroupChatResponse, buildEditableGroupRoundText } from "@/lib/group-chat-engine";
-import { loadChatOfflineSceneState, ensureChatOfflineScene, appendChatOfflineTurn, deleteChatOfflineTurn, deleteChatOfflineTurnsFrom, extractThinkingTag, loadChatOfflineTurns, parseOfflineResponse, saveChatOfflineTurns, updateChatOfflineTurn, type ChatOfflineTurn, type ChatOfflineImage } from "@/lib/chat-offline-storage";
+import { ensureChatOfflineScene, appendChatOfflineTurn, deleteChatOfflineTurn, deleteChatOfflineTurnsFrom, extractThinkingTag, loadChatOfflineTurns, parseOfflineResponse, saveChatOfflineTurns, updateChatOfflineTurn, type ChatOfflineTurn, type ChatOfflineImage } from "@/lib/chat-offline-storage";
 import { applyDisplayRegex, applyEditRegex } from "@/lib/llm-prompt-assembler";
 import { scheduleFollowUp, cancelFollowUp, cancelBackgroundGeneration, isBackgroundReplyGenerating } from "@/lib/follow-up-service";
 import { useKeyboardDismissAutoSend } from "@/components/chat/use-keyboard-dismiss-auto-send";
@@ -121,7 +117,7 @@ import { getSavedMomentsScreenName } from "@/lib/moments-profile";
 import { parseActionTags } from "@/lib/action-parser";
 import { kvGet, kvSet, kvRemove } from "@/lib/kv-db";
 import { claimGroupPacket, moneyUnits } from "@/lib/group-red-packet";
-import { creditWalletBalance, payWithWalletBalance, loadWalletState, recordWalletPayment, recordWalletCredit, formatCurrencyAmount, walletCurrency, findUserWalletIdentityByTransaction, getActiveUserWalletIdentityId } from "@/lib/wallet-storage";
+import { loadWalletState, recordWalletPayment, recordWalletCredit, formatCurrencyAmount, walletCurrency, findUserWalletIdentityByTransaction, getActiveUserWalletIdentityId } from "@/lib/wallet-storage";
 import { loadDeliveredShoppingGifts, type ShoppingGiftCandidate } from "@/lib/shopping-gift-utils";
 import { syncShoppingDeliveries } from "@/lib/shopping-delivery";
 import { settleShoppingPaymentRequest } from "@/lib/shopping-payment-request";
@@ -136,11 +132,9 @@ import {
 } from "@/lib/generated-image-retry";
 import { scrollElementWithinContainer } from "@/lib/dom-scroll";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
-import { ChatScreenEffectOverlay, type ActiveScreenEffect } from "./chat-screen-effect";
 import {
     formatChatDiceResultMessage,
     isDiceOnlyMessage,
-    matchChatScreenEffectRule,
     rollChatDiceFace,
 } from "@/lib/chat-screen-effects";
 import { abortableDelay, throwIfAborted } from "@/lib/abort-utils";
@@ -213,28 +207,6 @@ function hasOfflineHtmlPreview(text: string): boolean {
     return splitOfflineParagraphs(text).some(part => isStandaloneHtmlPreviewContent(part));
 }
 
-const OfflineAssistantTextBlock = memo(function OfflineAssistantTextBlock({
-    text,
-    defaultExpanded,
-}: {
-    text: string;
-    defaultExpanded: boolean;
-}) {
-    const paragraphs = useMemo(() => splitOfflineParagraphs(text), [text]);
-    if (paragraphs.length <= 1) {
-        return <BilingualTextBlock text={text} mode="markdown" defaultExpanded={defaultExpanded} htmlFrameVariant="offline" />;
-    }
-    return (
-        <div className="chat-offline-paragraph-stack">
-            {paragraphs.map((paragraph, index) => (
-                <div className="chat-offline-paragraph" key={`${index}-${paragraph.slice(0, 16)}`}>
-                    <BilingualTextBlock text={paragraph} mode="markdown" defaultExpanded={defaultExpanded} htmlFrameVariant="offline" />
-                </div>
-            ))}
-        </div>
-    );
-});
-
 const CHAT_VISUAL_MEDIA_TYPES = new Set([
     "sticker",
     "dice",
@@ -254,22 +226,6 @@ const CHAT_VISUAL_MEDIA_TYPES = new Set([
     "quote",
     "media_file",
 ]);
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-        const timer = window.setTimeout(() => reject(new Error(message)), timeoutMs);
-        promise.then(
-            value => {
-                window.clearTimeout(timer);
-                resolve(value);
-            },
-            error => {
-                window.clearTimeout(timer);
-                reject(error);
-            },
-        );
-    });
-}
 
 const CHAT_MEDIA_BUBBLE_TYPES = new Set([
     "sticker",
@@ -2584,7 +2540,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             const innerMonologue = groupStatusEnabled ? parsedGroupResponse.innerMonologue : undefined;
             const parts = stripInvalidStickerParts(rawParts, r.characterId);
             let attachedState = false;
-            let savedAnyPart = false;
             for (const part of parts) {
                 throwIfGenerationStopped(guard);
                 if (part.mediaType === "meeting_invite") continue;
@@ -2647,7 +2602,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         senderCharacterId: r.characterId,
                         senderName: applied.senderName,
                     });
-                    savedAnyPart = true;
                     msgsSetter(prev => [...prev, msg]);
                     continue;
                 }
@@ -2671,7 +2625,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         senderCharacterId: r.characterId,
                         senderName: pokeSender,
                     });
-                    savedAnyPart = true;
                     msgsSetter(prev => [...prev, msg]);
                     dispatchChatMessageNotice({
                         sessionId: session.id,
@@ -2719,7 +2672,6 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     imageReplacementTasks.push(photoResolutionQueue);
                 }
                 if (attachHere) attachedState = true;
-                savedAnyPart = true;
                 msgsSetter(prev => [...prev, msg]);
                 const body = msg.content.trim()
                     || (msg.mediaType === "media_file" && msg.mediaData?.fileType === "image" && msg.mediaData?.label
@@ -4068,7 +4020,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 // 每轮 LLM 调用的思维链，onReasoning 先于该轮 onTextPart 触发
                 let pendingReasoning: string | undefined;
 
-                const result = await generateChatCompletion(session, latestMessages, {
+                await generateChatCompletion(session, latestMessages, {
                     appTags: theaterMode ? ["chat"] : ["chat", "text"],
                     signal: generationRun.controller.signal,
                 }, {
@@ -4612,7 +4564,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 if (!assistantContent) throw new Error("AI 没有返回线下正文");
                 
                 if(JSON.stringify(loadChatOfflineTurns(session.id))!==offlineSendFingerprint || JSON.stringify(loadChatOfflineReplyVersionSets(session.id))!==offlineSendVersions) throw new Error("线下记录已变化，未写入新剧情，请重试");
-                const saved = appendChatOfflineTurn({
+                appendChatOfflineTurn({
                     sessionId: session.id,
                     userContent: currentText,
                     assistantContent,
@@ -5951,12 +5903,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 </svg>
                             </button>
                         )}
-                        {visibleOfflineTurns.map((turn, turnIdx) => {
+                        {visibleOfflineTurns.map((turn) => {
                             const offlineDisplay = offlineDisplayByTurnId.get(turn.id) ?? getOfflineDisplayText(turn);
                             const assistantHasHtmlPreview = hasOfflineHtmlPreview(offlineDisplay.assistantContent);
-                            const prevTime = turnIdx > 0 ? visibleOfflineTurns[turnIdx - 1].createdAt : null;
-                            const showTime = !prevTime
-                                || new Date(turn.createdAt).getTime() - new Date(prevTime).getTime() > 60_000;
                             return (
                             <Fragment key={turn.id}>
                             

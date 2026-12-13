@@ -3,8 +3,6 @@ import {memoryContentLimit,splitMemoryText,joinMemorySegments,compareMemoryChron
 import {memoryRunState,pauseMemoryRun,resumeMemoryRun} from "@/lib/memory-runtime";
 import { ChatMemorySelector } from './chat-memory-selector';
 import { batchSyncLiveMemory } from "@/lib/live-memory-sync";
-import { loadWeverseState } from "@/lib/weverse-storage";
-import { ytbMemorySources } from "@/lib/ytb-memory";
 
 
 import { Component, useState, useEffect, useCallback, useMemo, type CSSProperties, type ReactNode } from "react";
@@ -28,14 +26,11 @@ import {
     getAllCharacterIdsWithMemories,
     getMemoryCountByType,
     getLastSummarizedTimestamp,
-    getLastCoreSummarizedTimestamp,
 } from "@/lib/memory-storage";
 import { hydrateChatStorage } from "@/lib/chat-storage";
 import { filterTimelineByAllowedSources, loadNativeTimeline, type NativeTimelineEntry } from "@/lib/short-term-assembler";
 import { isSharedMemoryEvent, timelineEntryKey, memorySelectionKey } from "@/lib/memory-classification";
 import { memoryDateLabel, validMemoryDate, type SummarySegment } from "@/lib/memory-event-meta";
-import { loadYtbState, saveYtbState } from "@/lib/ytb-storage";
-import { summarizeYtbSources } from "@/lib/ytb-summary";
 import { runSummarizationPipeline } from "@/lib/memory-summarizer";
 import { runCoreMemoryPipeline } from "@/lib/core-memory-builder";
 import { resolveAuxiliaryApiConfig, resolveUserIdentity } from "@/lib/settings-storage";
