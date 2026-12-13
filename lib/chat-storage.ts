@@ -139,6 +139,8 @@ export type NativeToolCallRecord = { id: string; name: string; args: Record<stri
 export type NativeToolResultRecord = { toolCallId: string; name: string; content: string };
 
 export type ChatMessage = {
+    fromMoment?: boolean;
+    pluginRequestId?: string;
     faceToFaceMode?: true;
     faceToFaceKind?: "speech" | "action";
     id: string;

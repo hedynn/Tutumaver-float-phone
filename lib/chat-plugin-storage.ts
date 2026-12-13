@@ -84,6 +84,27 @@ export function saveChatPlugins(plugins: InstalledChatPlugin[]): void {
     emit(CHAT_PLUGINS_CHANGED_EVENT);
 }
 
+export const LETTERS_ID = "character-time-companion";
+export const LETTERS_NATIVE = "builtin:letters-through-time:3.3.9";
+
+// Keep the same data bucket and role settings. A single record owns the engine,
+// so switching to the compiled implementation cannot start a second scheduler.
+export function setNativeLetters(enabled: boolean) {
+    if (!isKvHydrated()) throw new Error("聊天数据尚未载入，请稍后重试");
+    const plugins = loadChatPlugins();
+    const previous = plugins.find(p => p.manifest.id === LETTERS_ID);
+    const now = new Date().toISOString();
+    saveChatPlugins([...plugins.filter(p => p.manifest.id !== LETTERS_ID), {
+        manifest: { id: LETTERS_ID, name: "时间来信", version: "3.3.9", apiVersion: 1 },
+        code: LETTERS_NATIVE, enabled, settings: previous?.settings ?? {},
+        installedAt: previous?.installedAt ?? now, updatedAt: now,
+    }]);
+}
+
+export function lettersEnabled() {
+    return getInstalledChatPlugin(LETTERS_ID)?.enabled === true;
+}
+
 export function getInstalledChatPlugin(id: string): InstalledChatPlugin | null {
     return loadChatPlugins().find(p => p.manifest.id === id) ?? null;
 }
@@ -124,6 +145,8 @@ export function persistChatPlugin(manifest: ChatPluginManifest, code: string): {
     const plugins = loadChatPlugins();
     const now = new Date().toISOString();
     const idx = plugins.findIndex(p => p.manifest.id === manifest.id);
+    if (idx >= 0 && plugins[idx].code === LETTERS_NATIVE)
+        return { ok: false, error: "时间来信已内置，请在聊天的追发设置中管理" };
     const defaults: Record<string, unknown> = {};
     for (const f of manifest.settings ?? []) {
         if (f.default !== undefined) defaults[f.key] = f.default;
@@ -144,6 +167,7 @@ export function persistChatPlugin(manifest: ChatPluginManifest, code: string): {
 }
 
 export function uninstallChatPlugin(id: string): void {
+    if (getInstalledChatPlugin(id)?.code === LETTERS_NATIVE) return;
     saveChatPlugins(loadChatPlugins().filter(p => p.manifest.id !== id));
     // 插件私有数据、提示词片段随卸载清除；共享变量池是世界状态，保留
     kvRemove(DATA_PREFIX + id);

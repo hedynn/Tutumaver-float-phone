@@ -1,3 +1,4 @@
+import { lettersEnabled, CHAT_PLUGINS_CHANGED_EVENT } from "./chat-plugin-storage";
 import {takeFollowUpIntent} from "./follow-up-intent";
 import {getCharacterSleep} from "./character-routine";
 import {ensureIdleDue,deferIdleCheck} from "./idle-reconnect-storage";
@@ -133,9 +134,20 @@ function extendScheduledOutboxGrace(): void {
 
 // ── Public API ─────────────────────────────────────────────
 
+export function clearSupersededFollowUps() {
+    if (!lettersEnabled()) return;
+    for (const { sessionId } of loadAllFollowUpSchedules()) {
+        clearFollowUpSchedule(sessionId);
+        cancelFollowUpBailout(sessionId);
+    }
+    for (const id of firingSet) cancelledWhileFiring.add(id);
+}
+
 export function startFollowUpService() {
     if (stopInterval) return; // already running
     console.log("[FollowUp] Service started, polling every", POLL_INTERVAL_MS, "ms");
+    clearSupersededFollowUps();
+    if (typeof window !== "undefined") window.addEventListener(CHAT_PLUGINS_CHANGED_EVENT, clearSupersededFollowUps);
     extendScheduledOutboxGrace();
     stopInterval = bgSetInterval(pollSchedules, POLL_INTERVAL_MS);
     if (typeof window !== "undefined") {
@@ -157,6 +169,7 @@ export function startFollowUpService() {
 }
 
 export function stopFollowUpService() {
+    if (typeof window !== "undefined") window.removeEventListener(CHAT_PLUGINS_CHANGED_EVENT, clearSupersededFollowUps);
     if(typeof window!=="undefined")window.removeEventListener("chat-call-state",callStateHandler);
     activeCallSessions.clear();
     if (stopInterval) { stopInterval(); stopInterval = null; }
@@ -183,6 +196,7 @@ export function stopFollowUpService() {
 /** Schedule a follow-up for a session (called by ChatRoom after AI replies).
  *  Random opportunity; independent of optional status generation. */
 export function scheduleFollowUp(sessionId: string, count: number, stateValues?: StateValue[]) {
+    if (lettersEnabled()) { takeFollowUpIntent(sessionId); return; }
     const config = loadFollowUpConfig();
 
     const session=loadChatSessions().find(s=>s.id===sessionId);
@@ -196,7 +210,7 @@ export function scheduleFollowUp(sessionId: string, count: number, stateValues?:
     void armFollowUpBailout(sessionId, count, delaySec, fireAt);
 }
 
-export async function requestBackgroundChatReply(sessionId: string): Promise<{ ok: boolean; skipped?: string }> {
+export async function requestBackgroundChatReply(sessionId: string, pluginRequestId?: string): Promise<{ ok: boolean; skipped?: string }> {
     if (backgroundReplyFiringSet.has(sessionId)) return { ok: false, skipped: "already_running" };
     const session = loadChatSessions().find(s => s.id === sessionId);
     if (!session) return { ok: false, skipped: "missing_session" };
@@ -209,7 +223,7 @@ export async function requestBackgroundChatReply(sessionId: string): Promise<{ o
         const rounds = await generateBackgroundCompletionRounds(
             session,
             latestMessages,
-            { appTags: session.isGroup ? undefined : ["chat", "text"] },
+            { pluginRequestId, appTags: session.isGroup ? undefined : ["chat", "text"] },
         );
         if (isBackgroundGenerationCancelled(session.id)) return { ok: false, skipped: "cancelled" };
         const { hasVisible, stateValues } = await saveBackgroundCompletionRounds(
@@ -218,6 +232,7 @@ export async function requestBackgroundChatReply(sessionId: string): Promise<{ o
             0,
             undefined,
             latestMessages,
+            { pluginRequestId },
         );
         if (hasVisible) scheduleFollowUp(session.id, 0, stateValues);
         window.dispatchEvent(new CustomEvent("followup-fired", { detail: { sessionId: session.id } }));
@@ -360,7 +375,7 @@ async function saveBackgroundCompletionRounds(
     currentCount: number,
     followUpIndex: number | undefined,
     contextMessages: ChatMessage[],
-    options?: { senderCharacterId?: string; senderName?: string; silent?: boolean },
+    options?: { senderCharacterId?: string; senderName?: string; silent?: boolean; pluginRequestId?: string },
 ): Promise<{ hasVisible: boolean; newCount: number; stateValues: StateValue[] }> {
     let hasVisible = false;
     let newCount = currentCount;
@@ -495,7 +510,7 @@ function pollMenstrualPeriodCare(now: number) {
 }
 
 async function fireFollowUp(sched: { sessionId: string; count: number; delaySec?: number }) {
-    if (sched.count >= MAX_FOLLOW_UPS) {
+    if (lettersEnabled() || sched.count >= MAX_FOLLOW_UPS) {
         clearFollowUpSchedule(sched.sessionId);
         return;
     }
@@ -982,6 +997,8 @@ export async function parseAndSaveResponse(
         senderCharacterId?: string;
         senderName?: string;
         silent?: boolean;
+        fromMoment?: boolean;
+        pluginRequestId?: string;
         responseBatchId?: string;
         /** 离线回端时沿用云端生成时间，避免多轮补账被“当前时间”打乱因果顺序。 */
         createdAt?: string;
@@ -1098,6 +1115,7 @@ export async function parseAndSaveResponse(
                 sessionId,
                 role: "assistant",
                 content: "",
+                fromMoment: options?.fromMoment, pluginRequestId: options?.pluginRequestId,
                 createdAt: options?.createdAt,
                 responseBatchId,
                 rawResponseText,
@@ -1180,6 +1198,7 @@ export async function parseAndSaveResponse(
             sessionId,
             role: "assistant",
             content: generatedPart.content,
+            fromMoment: options?.fromMoment, pluginRequestId: options?.pluginRequestId,
             faceToFaceMode: options?.faceToFace ? true : undefined,
             faceToFaceKind: options?.faceToFace ? (filteredParts[i].faceToFaceAction ? "action" : "speech") : undefined,
             createdAt,

@@ -2892,6 +2892,8 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
         characterId?: string;
         handled?: boolean;
         replayed?: boolean;
+        source?: string;
+        requestId?: string;
       }>).detail;
       if (!detail || detail.replayed) return;
 
@@ -2904,7 +2906,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       window.setTimeout(() => {
         if (detail.handled) return;
         detail.handled = true;
-        void requestBackgroundChatReply(sessionId);
+        void requestBackgroundChatReply(sessionId, detail.source === "character_time_companion" ? detail.requestId : undefined);
       }, 0);
     };
 

@@ -342,6 +342,7 @@ export type BindingConfig = {
     characterBindings: CharacterBinding[];
     /** Auxiliary API: used for memory summarization (global, not per-character) */
     memorySummaryApiConfigId?: string;
+    timeLettersApiConfigId?: string;
     /** Auxiliary API: used for embedding/vector recall (global, not per-character) */
     embeddingApiConfigId?: string;
     /** Used for Photos indexing/re-analysis and explicit offline manual recognition. */

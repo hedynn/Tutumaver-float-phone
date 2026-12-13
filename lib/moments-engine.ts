@@ -9,7 +9,9 @@ import { recordMediaDecision } from "./media-preferences";
 // ensuring full character settings, world books, long-term memory, and user persona.
 
 import { loadCharacters } from "./character-storage";
-import { loadChatContacts } from "./chat-storage";
+import { buildCharacterOutputLanguageInstruction } from "./character-language";
+import { GLOBAL_CHAT_STATUS_REGION_ID, getStatusRegionConfig, resolveStatusRegionSection } from "./chat-status-region";
+import { loadChatSessions, getLatestCharacterStateValues, loadChatContacts } from "./chat-storage";
 import { resolveChatCharacterDisplayName } from "./chat-profile-storage";
 
 function matchesMomentCharacterName(character: Character, name: string): boolean {
@@ -60,7 +62,7 @@ import { parseActionTags, dispatchActions } from "./action-parser";
 import { buildCalendarScheduleMarker } from "./calendar-storage";
 import { getWeekStartIso } from "./calendar-utils";
 import { getCustomStickerNames, getCustomStickerExample } from "./custom-sticker-storage";
-import { previewMessagesForApi, sendLLMRequest } from "./chat-engine";
+import { buildChatBilingualInstruction, previewMessagesForApi, sendLLMRequest } from "./chat-engine";
 import { bgSetInterval } from "./bg-timer";
 import { sendBrowserNotification } from "./browser-notification";
 import { buildTwoLevelMomentThreads } from "./moments-comment-threading";
@@ -211,7 +213,7 @@ async function resolveAssemblerInput(
     }
 
     // 3. Load preset (fallback to built-in)
-    const presets = loadPresets();
+    const presets = loadPresets(characterId);
     let preset = activeSlot.presetId ? presets.find(p => p.id === activeSlot.presetId) ?? null : null;
     if (!preset) preset = presets.find(p => p.builtIn) ?? null;
 
@@ -299,7 +301,52 @@ async function resolveAssemblerInput(
         customStickerExample: getCustomStickerExample(characterId),
     };
 
+    if (!isNPC && preset) {
+        const chatId = resolveBinding(bindings, characterId, "chat").presetId;
+        const chat = presets.find(p => p.id === chatId) ?? presets.find(p => p.builtIn);
+        const format = chat?.prompts.find(p => p.identifier === "chat_output_format");
+        const enabled = chat?.prompt_order?.find(p => p.identifier === format?.identifier)?.enabled ?? format?.enabled;
+        const style = enabled ? format?.content?.match(/## Chat Messages[\s\S]*?(?=## 富媒体指令|<\/chat_output_format>|$)/)?.[0] : "";
+        input.preset = { ...preset, prompts: preset.prompts.map(prompt => {
+            if (prompt.identifier !== "moments_optional_actions") return prompt;
+            const session = loadChatSessions().find(s => !s.isGroup && s.contactId === characterId);
+            const status = getStatusRegionConfig(session?.id ?? GLOBAL_CHAT_STATUS_REGION_ID);
+            input.initialStateValues = getLatestCharacterStateValues(characterId);
+            const rules = [
+                "#发消息/私信:",
+                "仅当有私下联系的自然理由时，在公开内容之后附一个 [消息]...[/消息] 块。不要复述动态、照搬示例或假设对方刚刚说过话。沿用单聊的称呼、语气、关系进度和最近话题。",
+                "以下只适用于私聊块。先按下方规则写一次状态区，再写正文，多条气泡之间空一行。公开内容和群聊严禁包含私聊状态或心声。",
+                buildCharacterOutputLanguageInstruction(character, session),
+                buildChatBilingualInstruction(session?.bilingualTranslationEnabled !== false, "single", session?.bilingualTranslationPrompt),
+                resolveStatusRegionSection(status) || "状态区已关闭，直接写正文，不写心声或状态。",
+                style,
+                "写完所有私聊气泡后用 [/消息] 结束。", "",
+            ].filter(Boolean).join("\n");
+            const content = prompt.content || "";
+            const stock = /#发消息\/私信:[\s\S]*?刚才看到你发的朋友圈了，你在杭州？[\s\S]*?(?=#发送群聊消息:)/;
+            return { ...prompt, content: stock.test(content) ? content.replace(stock, () => rules + "\n") : content + "\n" + rules };
+        }) };
+    }
     return { input, apiConfig, preset, character };
+}
+
+// Split before parsing public actions so nested private metadata cannot become a post.
+export function parseMomentsResponse(raw: string) {
+    const messages: string[] = [];
+    const metadata: string[] = [];
+    const visible = raw.replace(/\[(消息|私信)\]([\s\S]*?)(\[\/\1\]|$)/g, (_, _tag, body, end) => {
+        if (end && body.trim()) messages.push(body.trim());
+        return "";
+    }).replace(/\[(内心|状态栏)\][\s\S]*?(?:\[\/\1\]|$)|\[(?:好感度|占有欲|焦虑值)[:：][^\]]*\]/g, part => {
+        metadata.push(part);
+        return "";
+    });
+    const result = parseActionTags(visible.trim());
+    if (messages.length) {
+        const content = [...metadata, ...messages].join("\n\n");
+        result.actions.push({type: "消息", content, rawText: "[消息]" + content + "[/消息]"});
+    }
+    return result;
 }
 
 // ── AI Post Generation ──
@@ -340,7 +387,7 @@ async function triggerAIPost(characterId: string): Promise<void> {
         if (!responseText) return;
 
         // Extract cross-engine actions before moments-specific parsing
-        const { cleanText: postText, actions } = parseActionTags(responseText);
+        const { cleanText: postText, actions } = parseMomentsResponse(responseText);
         if (actions.length > 0) {
             dispatchActions(actions, { characterId, sourceEngine: "moments" })
                 .catch(err => console.warn("[Moments] Action dispatch failed:", err));
@@ -780,7 +827,7 @@ async function generateAIComment(post: MomentPost, character: Character): Promis
     if (!responseText) return false;
 
     // Extract cross-engine actions before comment-specific parsing
-    const { cleanText: commentText, actions } = parseActionTags(responseText);
+    const { cleanText: commentText, actions } = parseMomentsResponse(responseText);
     if (actions.length > 0) {
         dispatchActions(actions, { characterId: character.id, sourceEngine: "moments" })
             .catch(err => console.warn("[Moments] Action dispatch failed:", err));
@@ -987,7 +1034,7 @@ async function triggerCharacterReply(
     if (!responseText) return false;
 
     // Extract cross-engine actions before reply-specific parsing
-    const { cleanText: replyText, actions } = parseActionTags(responseText);
+    const { cleanText: replyText, actions } = parseMomentsResponse(responseText);
     if (actions.length > 0) {
         dispatchActions(actions, { characterId, sourceEngine: "moments" })
             .catch(err => console.warn("[Moments] Action dispatch failed:", err));

@@ -1075,6 +1075,7 @@ export function removeApiConfigReferences(apiConfigId: string): void {
         })),
     };
     if (config.appDefaults) next.appDefaults = cleanSlotMap(config.appDefaults);
+    // Keep timeLettersApiConfigId on deletion to avoid charging the global model for scans.
     const auxFields = [
         "memorySummaryApiConfigId",
         "embeddingApiConfigId",
@@ -1173,7 +1174,7 @@ export function resolveBinding(
  * Falls back to global default apiConfigId if not explicitly set.
  */
 export function resolveAuxiliaryApiConfig(
-    field: "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId"
+    field: "timeLettersApiConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId"
 ): ApiConfig | null {
     const config = loadBindingConfig();
     const apiConfigs = loadApiConfigs();
@@ -1181,6 +1182,7 @@ export function resolveAuxiliaryApiConfig(
     if (auxId) {
         const found = apiConfigs.find(c => c.id === auxId);
         if (found) return found;
+        if (field === "timeLettersApiConfigId") return null;
     }
     // Fallback: global default API config
     if (config.globalDefaults.apiConfigId) {

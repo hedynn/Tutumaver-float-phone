@@ -23,6 +23,8 @@ import { PageShell } from "@/components/ui/page-shell";
 import { CHAT_APP_CSS_EXAMPLE } from "@/lib/css-examples";
 import { Toggle } from "@/components/ui/form";
 import { StickerManager } from "./sticker-manager";
+import { ChatPluginSlot } from "./chat-plugin-slot";
+import { getInstalledChatPlugin, LETTERS_ID, LETTERS_NATIVE, setNativeLetters } from "@/lib/chat-plugin-storage";
 import { ChatPluginManager } from "./chat-plugin-manager";
 import { ChatPluginPageBoundary } from "./chat-plugin-page-boundary";
 import { GlobalChatInfoSettings } from "./global-chat-info-settings";
@@ -765,8 +767,8 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                         <button type="button" className="chat-profile-settings-row" onClick={() => { setShowFollowUpEditor(true); }}>
                             <Send size={17} strokeWidth={1.65} aria-hidden="true" />
                             <div className="chat-profile-settings-copy">
-                                <span className="ts-14 font-semibold">追发规则与延迟控制</span>
-                                <span className="chat-profile-settings-desc ts-12">设定角色的主动回复频率与时间间隔</span>
+                                <span className="ts-14 font-semibold">时间来信与追发</span>
+                                <span className="chat-profile-settings-desc ts-12">主动联系、时间约定与话题跟进</span>
                             </div>
                             <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
                         </button>
@@ -892,6 +894,7 @@ function ChatCSSEditor({ onBack }: { onBack: () => void }) {
    Follow-Up Settings Editor (sub-page)
    ══════════════════════════════════════════ */
 function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
+    const [letters, setLetters] = useState(() => getInstalledChatPlugin(LETTERS_ID));
     const defaults = getDefaultFollowUpConfig();
     const [config, setConfig] = useState<FollowUpConfig>(defaults);
 
@@ -911,15 +914,32 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
     };
 
     return (
-        <PageShell title="追发设置" onBack={onBack} className="absolute inset-0 z-[100]">
+        <PageShell title="时间来信与追发" onBack={onBack} className="absolute inset-0 z-[100]">
             <div className="page-menu profile-settings-menu">
+                <div className="menu-group">
+                    <div className="menu-item">
+                        <span className="menu-label">内置时间来信 · 3.3.9</span>
+                        <Toggle checked={letters?.code === LETTERS_NATIVE && letters.enabled} onChange={enabled => {
+                            setNativeLetters(enabled);
+                            updateConfig({enabled: false});
+                            setLetters(getInstalledChatPlugin(LETTERS_ID));
+                        }} />
+                    </div>
+                </div>
                 <p className="menu-group-desc mx-2">
-                    追发不依赖状态栏。每次在等待范围内重新抽取机会，连续未回复会逐渐放缓；角色可以选择不发。
+                    {letters && letters.code !== LETTERS_NATIVE
+                        ? "已检测到原插件。打开后将由内置版接管，沿用本机设置和记录。请先不要卸载原插件。"
+                        : "约定识别和历史扫描使用「设置 → 配置绑定 → 时间来信 API」，默认继承全局。角色发消息仍用聊天模型。启用后会关闭普通追发。"}
+                </p>
+                {letters?.enabled && <ChatPluginSlot name="settings.section" pluginId={LETTERS_ID} className="chat-plugin-settings-section" />}
+                {!letters?.enabled && <>
+                <p className="menu-group-desc mx-2">
+                    普通追发仅限单聊。角色可选择稍后补充，若你还没回复，到时会再次调用模型，也可以保持沉默。
                 </p>
                 <div className="menu-group">
                     <div className="menu-item"><span className="menu-label">启用追发</span><Toggle checked={config.enabled!==false} onChange={enabled=>updateConfig({enabled})}/></div>
-                    <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最短等待" desc="随机等待范围下限" value={config.anxietyMinDelay} valueLabel={`${config.anxietyMinDelay}秒`} min={5} max={300} step={5} onChange={v=>updateConfig({anxietyMinDelay:v,anxietyMaxDelay:Math.max(v,config.anxietyMaxDelay)})}/>
-                    <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最长等待" desc="随机等待范围上限" value={config.anxietyMaxDelay} valueLabel={`${config.anxietyMaxDelay}秒`} min={15} max={600} step={15} onChange={v=>updateConfig({anxietyMaxDelay:v,anxietyMinDelay:Math.min(v,config.anxietyMinDelay)})}/>
+                    <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最短等待" desc="角色选择等待时间的下限" value={config.anxietyMinDelay} valueLabel={`${config.anxietyMinDelay}秒`} min={5} max={300} step={5} onChange={v=>updateConfig({anxietyMinDelay:v,anxietyMaxDelay:Math.max(v,config.anxietyMaxDelay)})}/>
+                    <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最长等待" desc="角色选择等待时间的上限" value={config.anxietyMaxDelay} valueLabel={`${config.anxietyMaxDelay}秒`} min={15} max={600} step={15} onChange={v=>updateConfig({anxietyMaxDelay:v,anxietyMinDelay:Math.min(v,config.anxietyMinDelay)})}/>
                     <ProfileSettingsSliderItem icon={Send} color={BINDING_ACCENTS.preset} label="连续追发上限" desc="你回复后重新计数" value={config.maxConsecutive??3} valueLabel={`${config.maxConsecutive??3}次`} min={1} max={10} step={1} onChange={v=>updateConfig({maxConsecutive:v})}/>
                 </div>
 
@@ -930,7 +950,7 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
                         <div className="menu-label-group"><span className="menu-label menu-label-danger">恢复默认</span></div>
                     </button>
                 </div>
-
+                </>}
             </div>
         </PageShell>
     );

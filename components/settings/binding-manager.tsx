@@ -7,6 +7,7 @@ import {
     BookOpen,
     Box,
     Brain,
+    Clock,
     Check,
     ChevronRight,
     Code2,
@@ -75,7 +76,7 @@ type AppBindingScope = "global" | "character";
 type SingleBindingField = "translationApiConfigId" | "apiConfigId" | "imageConfigId" | "voiceConfigId" | "presetId" | "userIdentityId";
 type MultiBindingField = "worldBookIds" | "topicWorldBookIds" | "regexIds";
 type BindingField = SingleBindingField | MultiBindingField;
-type AuxBindingField = "memorySummaryApiConfigId" | "embeddingApiConfigId" | "photoVisionApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId";
+type AuxBindingField = "timeLettersApiConfigId" | "memorySummaryApiConfigId" | "embeddingApiConfigId" | "photoVisionApiConfigId" | "mascotApiConfigId" | "reasoningTranslateApiConfigId" | "qaApiConfigId";
 
 const BINDING_FIELD_VISUALS: Record<BindingField, { icon: LucideIcon; color: string }> = {
     translationApiConfigId: { icon: Languages, color: BINDING_ACCENTS.api },
@@ -90,6 +91,7 @@ const BINDING_FIELD_VISUALS: Record<BindingField, { icon: LucideIcon; color: str
 };
 
 const AUX_FIELD_VISUALS: Record<AuxBindingField, { icon: LucideIcon; color: string }> = {
+    timeLettersApiConfigId: { icon: Clock, color: BINDING_ACCENTS.memory },
     memorySummaryApiConfigId: { icon: Brain, color: BINDING_ACCENTS.memory },
     embeddingApiConfigId: { icon: Box, color: BINDING_ACCENTS.embedding },
     photoVisionApiConfigId: { icon: ImageIcon, color: BINDING_ACCENTS.embedding },
@@ -258,6 +260,7 @@ export function BindingManager() {
                 return { ...b, defaults, appOverrides: newOverrides };
             });
             const next: BindingConfig = { ...prev, globalDefaults: gd, appDefaults: newAppDefaults, characterBindings: newBindings };
+            // Keep a missing Time Letters binding visible until explicitly reassigned.
             if (prev.memorySummaryApiConfigId && !validSets.api.has(prev.memorySummaryApiConfigId)) {
                 next.memorySummaryApiConfigId = undefined;
                 dirty = true;
@@ -534,6 +537,7 @@ export function BindingManager() {
 
     const getAuxFieldDescription = (field: AuxBindingField): string => {
         switch (field) {
+            case "timeLettersApiConfigId": return "用于约定识别、历史扫描与履约判断";
             case "memorySummaryApiConfigId": return "用于聊天记忆压缩";
             case "embeddingApiConfigId": return "用于语义向量召回";
             case "photoVisionApiConfigId": return "用于相册识图及线下手动识图；所选 API 需开启图像识别";
@@ -545,6 +549,7 @@ export function BindingManager() {
 
     const getAuxFieldLabel = (field: AuxBindingField): string => {
         switch (field) {
+            case "timeLettersApiConfigId": return "时间来信 API";
             case "memorySummaryApiConfigId": return "记忆总结 API";
             case "embeddingApiConfigId": return "向量召回 API";
             case "photoVisionApiConfigId": return "相册识图 API";
@@ -634,7 +639,7 @@ export function BindingManager() {
         const currentValue = config[field];
         const options = apiConfigs.map(c => ({ id: c.id, name: c.name || c.provider }));
         const selectedOption = options.find(o => o.id === currentValue);
-        const displayValue = selectedOption ? selectedOption.name : "继承全局";
+        const displayValue = selectedOption?.name ?? (currentValue ? "配置已失效" : "继承全局");
 
         return (
             <div key={field} className="binding-aux-select">
@@ -1120,6 +1125,7 @@ export function BindingManager() {
                         <p className="settings-menu-section-title">Auxiliary API</p>
                         <div className="flex flex-col gap-3">
                             {renderAuxSelect("memorySummaryApiConfigId", "记忆总结 API")}
+                            {renderAuxSelect("timeLettersApiConfigId", "时间来信 API")}
                             {renderAuxSelect("embeddingApiConfigId", "向量召回 API")}
                             {renderAuxSelect("photoVisionApiConfigId", "相册识图 API")}
                             {renderAuxSelect("mascotApiConfigId", "小卷助手 API")}

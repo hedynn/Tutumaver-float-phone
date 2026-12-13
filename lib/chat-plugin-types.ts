@@ -94,6 +94,7 @@ export type PromptSystemPayload = {
 };
 
 export type LlmRequestPayload = {
+    pluginRequestId?: string;
     /** 即将发送的完整 messages 数组（OpenAI 形状 {role, content}），可增删改 */
     messages: { role: string; content: unknown;[k: string]: unknown }[];
     /** 请求用途：appId（"chat" 单聊等）；群聊等场景可结合 sessionId 自查 session.isGroup */

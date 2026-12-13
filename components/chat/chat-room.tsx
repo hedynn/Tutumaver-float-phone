@@ -1305,7 +1305,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [pendingGenerate, setPendingGenerate] = useState(false);
     // 生成期间又来了一次回复请求（如拉黑/解除拉黑事件）且被判定为忙碌丢弃：
     // 记一笔，等当前这轮生成收尾后强制补跑一轮，不能靠 pendingGenerate（它只认「最后一条是用户消息」）
-    const pendingReplyRequestRef = useRef(false);
+    const pendingReplyRequestRef = useRef<{ requestId?: string } | null>(null);
     const [chatToast, setChatToast] = useState<string | null>(null);
     const chatToastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     // 自动生图失败：弹一次弹窗提示，关掉即消失（同一轮里多张失败只提示第一条）
@@ -2911,6 +2911,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const splitAndSaveAIMessages = async (
         aiResponseText: string,
         options?: {
+            pluginRequestId?: string;
             responseBatchId?: string;
             rawResponseText?: string;
             reasoningText?: string;
@@ -3026,7 +3027,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     sessionId: session.id,
                     role: "assistant",
                     content: "",
-                    responseBatchId,
+                    responseBatchId, pluginRequestId: options?.pluginRequestId,
                     rawResponseText,
                     statusPanel,
                     statusRegionMode: customStatusActive && statusPanel ? "custom" as const : undefined,
@@ -3062,7 +3063,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 faceToFaceKind:faceMode?(part.faceToFaceAction?"action":"speech"):undefined,
                 mediaType,
                 mediaData: part.mediaType === "quote" ? {...part.mediaData,...resolveGroupQuoteMetadata(part.mediaData?.quotePreview)} : part.mediaData,
-                responseBatchId,
+                responseBatchId, pluginRequestId: options?.pluginRequestId,
                 rawResponseText,
                 statusPanel: idx === metaIdx && statusPanel ? statusPanel : undefined,
                 statusRegionMode: customStatusActive && idx === metaIdx && statusPanel ? "custom" as const : undefined,
@@ -3811,8 +3812,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         return false;
     }
 
-    const triggerAIResponse = async () => {
-        if (await maybeHoldBusyReply(loadChatMessages(session.id))) return;
+    const triggerAIResponse = async (pluginRequestId?: string) => {
+        if (!pluginRequestId && await maybeHoldBusyReply(loadChatMessages(session.id))) return;
         if (isGeneratingRef.current) {
             if (activeGenerationRuns.has(session.id)) return;
             // 上一轮被外部取消/顶替后收尾提前返回过，标记已是陈旧状态：复位后继续本次请求
@@ -4022,6 +4023,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 
                 await generateChatCompletion(session, latestMessages, {
                     appTags: theaterMode ? ["chat"] : ["chat", "text"],
+                    pluginRequestId,
                     signal: generationRun.controller.signal,
                 }, {
                     onReasoning: (t) => { pendingReasoning = t; },
@@ -4049,7 +4051,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         if (text.trim()) {
                             const reasoningText = pendingReasoning;
                             pendingReasoning = undefined;
-                            lastSendResult = await splitAndSaveAIMessages(text, { ...options, ...generationGuard, reasoningText, instantReveal: isSessionStreamingEnabled(session, true) });
+                            lastSendResult = await splitAndSaveAIMessages(text, { ...options, ...generationGuard, pluginRequestId, reasoningText, instantReveal: isSessionStreamingEnabled(session, true) });
                         }
                     },
                     onToolNotice: (notice) => {
@@ -4073,7 +4075,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         // bubbles. The native tool-call metadata then rides on a separate
                         // empty carrier message — mirroring the group-chat path above.
                         if (content.trim()) {
-                            await splitAndSaveAIMessages(content, { ...generationGuard, reasoningText: reasoning, instantReveal: isSessionStreamingEnabled(session, true) });
+                            await splitAndSaveAIMessages(content, { ...generationGuard, pluginRequestId, reasoningText: reasoning, instantReveal: isSessionStreamingEnabled(session, true) });
                         }
                         if (!isCurrentGeneration()) return;
                         const carrier = pushChatMessage({
@@ -4141,8 +4143,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 // 保证角色不会对生成期间发生的事件浑然不知；这类请求不满足下面
                 // 「最后一条是用户消息」的 pendingGenerate 兜底条件，必须单独处理
                 if (pendingReplyRequestRef.current) {
-                    pendingReplyRequestRef.current = false;
-                    void triggerAIResponse();
+                    const pending = pendingReplyRequestRef.current;
+                    pendingReplyRequestRef.current = null;
+                    void triggerAIResponse(pending.requestId);
                 } else {
                     // If user sent more messages while AI was generating, show the generate button again
                     const latestMsgs = loadChatMessages(session.id);
@@ -4180,13 +4183,16 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 characterId?: string;
                 handled?: boolean;
                 busy?: boolean;
+                source?: string;
+                requestId?: string;
             }>).detail;
             const requestSessionId = typeof detail?.sessionId === "string" ? detail.sessionId : "";
             const requestCharacterId = typeof detail?.characterId === "string" ? detail.characterId : "";
             const matches = requestSessionId
                 ? requestSessionId === session.id
                 : Boolean(requestCharacterId && !session.isGroup && requestCharacterId === session.contactId);
-            if (!matches) return;
+            if (!matches || detail?.handled) return;
+            const requestId = detail?.source === "character_time_companion" ? detail.requestId : undefined;
 
             if (detail) detail.handled = true;
             syncMessagesFromStorage();
@@ -4197,10 +4203,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             // 且不会再补一轮「知情反应」）。用 pendingReplyRequestRef 记一笔，本轮结束后强制补跑。
             if (isGeneratingRef.current && activeGenerationRuns.has(session.id)) {
                 if (detail) detail.busy = true;
-                pendingReplyRequestRef.current = true;
+                pendingReplyRequestRef.current = { requestId: requestId ?? pendingReplyRequestRef.current?.requestId };
                 return;
             }
-            void triggerAIResponse();
+            void triggerAIResponse(requestId);
         };
 
         window.addEventListener(CHAT_REQUEST_REPLY_EVENT, handleCustomAppReplyRequest);
@@ -6780,7 +6786,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 onSendText={handleSendText}
                 onSendDirectorInstruction={handleDirectorInstruction}
                 onStopGeneration={clearStuckGeneration}
-                onTriggerAIResponse={triggerAIResponse}
+                onTriggerAIResponse={() => void triggerAIResponse()}
                 onSendSticker={(name, url) => { setShowStickerPanel(false); sendRichMessage("sticker", { label: name, stickerUrl: url }); }}
             />
             ))}

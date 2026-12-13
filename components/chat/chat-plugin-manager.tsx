@@ -14,7 +14,7 @@ import {
     CHAT_PLUGIN_ERROR_EVENT,
     clearChatPluginErrors,
     loadChatPluginErrors,
-    loadChatPlugins,
+    loadChatPlugins, LETTERS_NATIVE,
     setChatPluginEnabled,
     uninstallChatPlugin,
     updateChatPluginSettings,
@@ -31,7 +31,7 @@ function iconWrap(color: string) {
 }
 
 export function ChatPluginManager({ onBack }: { onBack: () => void }) {
-    const [plugins, setPlugins] = useState<InstalledChatPlugin[]>(() => loadChatPlugins());
+    const [plugins, setPlugins] = useState<InstalledChatPlugin[]>(() => loadChatPlugins().filter(p => p.code !== LETTERS_NATIVE));
     const [errors, setErrors] = useState(() => loadChatPluginErrors());
     const [safeMode, setSafeMode] = useState(() => isChatPluginSafeMode());
     const [showGuide, setShowGuide] = useState(false);
@@ -59,7 +59,7 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
     }, []);
 
     useEffect(() => {
-        const refresh = () => setPlugins(loadChatPlugins());
+        const refresh = () => setPlugins(loadChatPlugins().filter(p => p.code !== LETTERS_NATIVE));
         const refreshErrors = () => setErrors(loadChatPluginErrors());
         window.addEventListener(CHAT_PLUGINS_CHANGED_EVENT, refresh);
         window.addEventListener(CHAT_PLUGIN_ERROR_EVENT, refreshErrors);

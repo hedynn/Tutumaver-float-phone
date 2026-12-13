@@ -446,7 +446,7 @@ async function dispatchChatMessage(action: ActionTag, context: ActionContext): P
     ensureCharacterChatContact(context.characterId);
     const session = createOrGetSession(context.characterId);
     // 统一后台保存流程：分条、拍一拍、状态栏、生图、横幅+系统弹窗全与聊天一致
-    await parseAndSaveResponse(action.content, session.id, 0, undefined, loadChatMessages(session.id));
+    await parseAndSaveResponse(action.content, session.id, 0, undefined, loadChatMessages(session.id), { fromMoment: context.sourceEngine === "moments" });
 
     console.log(`[ActionParser] Sent chat message from ${context.sourceEngine} engine`);
     if (typeof window !== "undefined") {
@@ -459,7 +459,7 @@ async function dispatchPrivateMessage(action: ActionTag, context: ActionContext)
 
     ensureCharacterChatContact(context.characterId);
     const session = createOrGetSession(context.characterId);
-    await parseAndSaveResponse(action.content, session.id, 0, undefined, loadChatMessages(session.id));
+    await parseAndSaveResponse(action.content, session.id, 0, undefined, loadChatMessages(session.id), { fromMoment: context.sourceEngine === "moments" });
 
     console.log(`[ActionParser] Sent private message from "${action.actor}" via ${context.sourceEngine} engine`);
     if (typeof window !== "undefined") {

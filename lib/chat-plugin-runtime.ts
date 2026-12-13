@@ -13,12 +13,12 @@ import { kvGet, kvSet, kvRemove, hydrateKvDb } from "./kv-db";
 import { hydrateChatStorage, loadChatMessages, loadChatSessions, loadChatContacts, pushChatMessage, updateChatMessage, type ChatMessage } from "./chat-storage";
 import { isMediaStoreRef, loadMediaBlob } from "./media-cache-storage";
 import { loadCharacters } from "./character-storage";
-import { loadApiConfigs, loadBindingConfig } from "./settings-storage";
+import { loadApiConfigs, loadBindingConfig, resolveAuxiliaryApiConfig } from "./settings-storage";
 import { simpleLLMCall } from "./api-helpers";
 import { getChatPluginHookBus } from "./chat-plugin-hooks";
 import { loadChatPluginModule } from "./chat-plugin-loader";
 import {
-    CHAT_PLUGINS_CHANGED_EVENT,
+    CHAT_PLUGINS_CHANGED_EVENT, LETTERS_ID, LETTERS_NATIVE,
     getChatPluginVar,
     setChatPluginVar,
     unsetChatPluginVar,
@@ -188,7 +188,13 @@ class ChatPluginRuntime {
     private async startPlugin(installed: InstalledChatPlugin): Promise<void> {
         const pluginId = installed.manifest.id;
         if (this.active.has(pluginId)) return;
-        const { module, error } = await loadChatPluginModule(installed.code);
+        const { module, error } = pluginId === LETTERS_ID && installed.code === LETTERS_NATIVE
+            ? await import("./time-letters").then(({ default: letters }) => ({
+                module: { manifest: letters.manifest, setup: (ctx: ChatPluginContext) => letters.setup(ctx, this.started) },
+                error: "",
+            }))
+                .catch(() => ({module: undefined, error: "时间来信加载失败，请刷新重试"}))
+            : await loadChatPluginModule(installed.code);
         if (!module) {
             recordChatPluginLog({ pluginId, where: "setup", message: error ?? "加载失败", level: "error" });
             return;
@@ -373,15 +379,28 @@ class ChatPluginRuntime {
 
             ai: {
                 chat: async ({ prompt, system, temperature, maxTokens }) => {
-                    const configs = loadApiConfigs();
-                    const defaultId = loadBindingConfig().globalDefaults.apiConfigId;
-                    const config = (defaultId ? configs.find(c => c.id === defaultId) : undefined) ?? configs[0];
+                    const isLetters = pluginId === LETTERS_ID && activePlugin.installed.code === LETTERS_NATIVE;
+                    const config = isLetters ? resolveAuxiliaryApiConfig("timeLettersApiConfigId") : (() => {
+                        const configs = loadApiConfigs();
+                        const defaultId = loadBindingConfig().globalDefaults.apiConfigId;
+                        return configs.find(c => c.id === defaultId) ?? configs[0];
+                    })();
+                    if (isLetters && !config) {
+                        const text = "时间来信判断已暂停，请在设置 → 配置绑定中选择有效的时间来信 API";
+                        emitDom(CHAT_PLUGIN_TOAST_EVENT, { id: "letters-config", text });
+                        throw new Error(text);
+                    }
                     if (!config) throw new Error("尚未配置任何 LLM API，请先到 设置 → API 设置 添加");
                     const messages: { role: string; content: string }[] = [];
                     if (system?.trim()) messages.push({ role: "system", content: system });
                     messages.push({ role: "user", content: prompt });
-                    const result = await simpleLLMCall(config, messages, { temperature, max_tokens: maxTokens });
-                    if (result.error) throw new Error(result.error);
+                    const result = await simpleLLMCall(config, messages, { temperature, max_tokens: maxTokens, label: isLetters ? "时间来信 · 识别与扫描" : undefined });
+                    if (result.error) {
+                        if (isLetters) emitDom(CHAT_PLUGIN_TOAST_EVENT, {
+                            id: "letters-config", text: "时间来信判断失败，请检查时间来信 API 或查看运行诊断",
+                        });
+                        throw new Error(result.error);
+                    }
                     return result.content ?? "";
                 },
             },
