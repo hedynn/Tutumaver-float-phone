@@ -140,7 +140,7 @@ import {
   type ThemeProfile
 } from "@/lib/theme-types";
 import { GRID_COLS, GRID_ROWS, WIDGET_SIZE_CELLS, WIDGET_CATALOG, normalizeDesktopGrid, setDesktopGridDimensions, fitDesktopGridToWidgets, type WidgetInstance, type WidgetType } from "@/lib/widget-types";
-import { buildOccupancyGrid, canPlaceWidget, placeWidget, createDefaultWidgets, loadWidgets, saveWidgets, loadDIYTemplates, saveDIYTemplates } from "@/lib/widget-storage";
+import { buildOccupancyGrid, canPlaceWidget, placeWidget, createDefaultWidgets, loadWidgets, saveWidgets, loadDIYTemplates } from "@/lib/widget-storage";
 import {
   createDefaultDesktopIconLayout,
   normalizeDesktopIconLayout,

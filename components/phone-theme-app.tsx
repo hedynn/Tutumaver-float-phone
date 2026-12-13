@@ -25,9 +25,9 @@ import {
 } from "lucide-react";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import { GlassIcon } from "@/components/ui/glass-icon";
-import { normalizeThemeProfile, resolveActiveIconSkins, resolveThemeAppearance, captureThemeAppearance, DEFAULT_THEME_PROFILE, type ThemeProfile } from "@/lib/theme-types";
+import { normalizeThemeProfile, resolveActiveIconSkins, resolveThemeAppearance, captureThemeAppearance, type ThemeProfile } from "@/lib/theme-types";
 import type { DesktopIconId, IconId } from "@/lib/desktop-config";
-import { DOCK_DEFAULT, PAGE_1_DEFAULT, PAGE_2_DEFAULT, PAGE_3_DEFAULT, ICONS } from "@/lib/desktop-config";
+import { ICONS } from "@/lib/desktop-config";
 import type { DesktopFolderMap, DesktopIconLayout } from "@/lib/desktop-layout-storage";
 import { CUSTOM_APPS_UPDATED_EVENT, loadInstalledCustomApps } from "@/lib/custom-app-storage";
 import { toCustomAppIconId, type InstalledCustomApp } from "@/lib/custom-app-types";
@@ -35,20 +35,13 @@ import { PageShell } from "@/components/ui/page-shell";
 import { readPwaDisplayPreference, writePwaDisplayPreference, type PwaDisplayPreference } from "@/lib/pwa-display-mode";
 import { readShellModeOverride, writeShellModeOverride, shellChannel, type ShellModeOverride } from "@/lib/mobile-shell";
 import {
-  GRID_COLS,
-  GRID_ROWS,
   normalizeDesktopGrid,
   type DesktopGridConfig,
   WIDGET_CATALOG,
-  WIDGET_SIZE_CELLS,
   type WidgetInstance,
   type WidgetType,
 } from "@/lib/widget-types";
 import {
-  buildOccupancyGrid,
-  canPlaceWidget,
-  placeWidget,
-  removeWidget,
   loadDIYTemplates,
   saveDIYTemplates,
 } from "@/lib/widget-storage";

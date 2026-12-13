@@ -10,14 +10,14 @@ import {useSnapshotNavigation} from '@/lib/shared-snapshot-navigation';
 import {saveCityPhotoDescription} from '@/lib/icity-photo-description';
 import { AppNotificationSetting } from "@/components/social/app-notifications";
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {Menu,ChevronLeft,BookOpen,Globe,PenTool,Bell,Heart,MessageCircle,Settings,Sun,Moon,Plus,X,Users,RefreshCw,MoreHorizontal,MoreVertical,Camera,MapPin,Book,Send,ImagePlus,Eye,Trash2,Pencil,Lock,Mail,Share2} from 'lucide-react';
-import {removeCityCharacter,enrollCityCharacters,loadCity,saveCity,cityEntries,personalBook,canReadCity,areCityFriends,setCityFriend,canShareCity,addCityEntry,toggleCityLike,createCityBook,cityId,cityNotice,setCityEntryScope,removeCityEntry,CITY_EVENT,type CityState,type CityAccount,type CityEntry,type Visibility} from '@/lib/icity-store';
+import {Menu, ChevronLeft, BookOpen, Globe, Bell, Heart, Settings, Sun, Moon, Plus, X, RefreshCw, MoreVertical, Camera, MapPin, Send, Eye, Trash2, Pencil, Mail, Share2} from 'lucide-react';
+import {removeCityCharacter, enrollCityCharacters, loadCity, saveCity, cityEntries, personalBook, canReadCity, areCityFriends, setCityFriend, canShareCity, addCityEntry, toggleCityLike, createCityBook, cityId, setCityEntryScope, removeCityEntry, CITY_EVENT, type CityState, type CityAccount, type CityEntry, type Visibility} from '@/lib/icity-store';
 import {generateCityHistory,generateCityHistoryBatch} from '@/lib/icity-history';
 import {contentQuantity} from '@/lib/content-quantity';
 import {cityHistorySummary,type CityHistoryResult} from '@/lib/icity-history-policy';
 import {syncBilingualEdit,isForeignOriginal} from '@/lib/bilingual-edit';
 import {removeCityBook} from '@/lib/icity-store';
-import {cityChineseDraft,cityOriginalDraft,translateCityText,generateCityWorld,} from '@/lib/icity-engine';
+import {cityChineseDraft, cityOriginalDraft, translateCityText,} from '@/lib/icity-engine';
 import {loadCharacters} from '@/lib/character-storage';
 import {loadDiaryEntryFontAssetId,loadDiaryEntryFontScale} from '@/lib/diary-entry-storage';
 
@@ -25,7 +25,6 @@ import {loadDiaryEntryFontAssetId,loadDiaryEntryFontScale} from '@/lib/diary-ent
 import {saveChatImageToIndexedDB,getChatImageFromIndexedDB} from '@/lib/chat-asset-storage';
 import {getThemeAssetDataUrl} from '@/lib/theme-storage';
 import {usePhoneAppearance} from '@/lib/use-phone-appearance';
-import {generateImageFromConfiguredApi} from '@/lib/image-generation-service';
 import '@/styles/icity.css';
 import {shareCityDiaryToChat} from '@/lib/icity-share';
 import {cityScopeLabel,cityLikeCount} from '@/lib/icity-store';

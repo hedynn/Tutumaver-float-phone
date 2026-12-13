@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {ChevronLeft,Search,Trash2,Play,Shuffle,ListMusic,X,Clock,Download,SlidersHorizontal,LoaderCircle} from 'lucide-react';
+import {ChevronLeft, Trash2, Play, Shuffle, ListMusic, X, Clock, Download, SlidersHorizontal, LoaderCircle} from 'lucide-react';
 import {useMusicControls} from '@/lib/music-context';
 import {getMusicControlBridge} from '@/lib/music-control-bridge';
 import type {MusicTrack} from '@/lib/music-storage';

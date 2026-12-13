@@ -12,7 +12,7 @@ import {
 import { ADVENTURE_THEMES } from "./map-text-stream";
 import { loadCharacters } from "@/lib/character-storage";
 import { loadApiConfigs, loadBindingConfig, resolveBinding, resolveUserIdentity, resolveAuxiliaryApiConfig } from "@/lib/settings-storage";
-import { expandEvent, companionDeclare, resolveRound, rollD100, ROLL_LABELS, formatGameTime, pickEncounter, shouldTriggerEncounter, setDMDebugCallback, shouldAutoSummarize, generateAdventureSummary, generateEnding, type EndingResult, DEFAULT_DM_ENDING_PROMPT } from "@/lib/map-rpg-engine";
+import { expandEvent, companionDeclare, resolveRound, rollD100, formatGameTime, pickEncounter, shouldTriggerEncounter, setDMDebugCallback, shouldAutoSummarize, generateAdventureSummary, generateEnding, type EndingResult } from "@/lib/map-rpg-engine";
 import { STAT_LABELS, ALL_STATS } from "@/lib/map-types";
 import MapRenderer from "./map-renderer";
 import MapTextStream from "./map-text-stream";
@@ -28,7 +28,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [showJournal, setShowJournal] = useState(false);
   const [showMemorySettings, setShowMemorySettings] = useState(false);
-  const [activeEvent, setActiveEvent] = useState<EventScene | null>(null);
   const [eventLoading, setEventLoading] = useState(false);
   const [activeEventMeta, setActiveEventMeta] = useState<{ type: string; questId?: string } | null>(save.pendingEvent?.eventMeta || null);
   const [eventContext, setEventContext] = useState(save.pendingEvent?.eventContext || "");
@@ -72,7 +71,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
   const [freeModeReplying, setFreeModeReplying] = useState(false);
   const [worldTheme, setWorldTheme] = useState<WorldTheme>(() => loadWorldTheme(world.id));
-  const [adventureConfig, setAdventureConfig] = useState(() => loadAdventureInteractionConfig());
+  const [adventureConfig] = useState(() => loadAdventureInteractionConfig());
   const [showThemePanel, setShowThemePanel] = useState(false);
   const [showTopActionMenu, setShowTopActionMenu] = useState(false);
   const [showEventActionDrawer, setShowEventActionDrawer] = useState(false);
@@ -192,10 +191,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
   const bilingualTranslationEnabled = adventureConfig.bilingualTranslationEnabled === true;
   const defaultTranslationExpanded = adventureConfig.collapseBilingualTranslation !== true;
 
-  const agentsAtNode = useCallback((nodeId: string) =>
-    save.agents.filter(a => a.characterId && a.currentNodeId === nodeId),
-    [save.agents]);
-
   // Build a lookup of all nodes
   const allNodes = useMemo(() => {
     const nodes: { id: string; x: number; y: number; name: string; type: "l1" | "l2" | "l3"; regionIdx: number }[] = [];
@@ -223,10 +218,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
     const node = allNodes.find(n => n.id === nodeId);
     return node ? discoveredRegions.has(node.regionIdx) : false;
   }, [save.discoveredNodes, allNodes, discoveredRegions]);
-
-  const isVisited = useCallback((nodeId: string) => {
-    return save.visitedNodes.includes(nodeId);
-  }, [save.visitedNodes]);
 
 
 
@@ -488,7 +479,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       pushSceneToStream(scene);
 
       // Set event state for continuation
-      setActiveEvent(scene);
       setAccumulatedEvent(scene);
       setEventContext(JSON.stringify(dmCtx));
       setInEvent(true);
@@ -501,7 +491,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         // No choices — event done immediately
         setCurrentChoices(null);
         setInEvent(false);
-        setActiveEvent(null);
         setActiveEventMeta(null);
         pushMessages({ id: mkId(), type: "system", text: "—— 事件结束 ——" });
       }
@@ -510,7 +499,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       console.warn("[MapView] Event trigger error:", e);
       pushMessages({ id: mkId(), type: "system", text: `事件触发失败：${e instanceof Error ? e.message : String(e)}` });
       setLastFailedEvent({ type: eventType, brief, meta });
-      setActiveEvent(null);
       setActiveEventMeta(null);
       setInEvent(false);
     } finally {
@@ -809,7 +797,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         setShowDeathDialog(true);
         setInEvent(false);
         setCurrentChoices(null);
-        setActiveEvent(null);
         setActiveEventMeta(null);
         setAccumulatedEvent(null);
         if (false) {
@@ -825,7 +812,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         persistSave({ ...newSave, completed: true });
         setInEvent(false);
         setCurrentChoices(null);
-        setActiveEvent(null);
         setActiveEventMeta(null);
         setAccumulatedEvent(null);
         // Generate ending (async)
@@ -849,7 +835,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       // Push DM continuation to stream
       if (continuation.dialogues.length > 0) {
         pushSceneToStream(continuation);
-        setActiveEvent(continuation);
         // Include companion declarations in accumulated dialogue for next round context
         const declDialogues = companionDecls.map(d => ({ speaker: d.speaker, text: `${d.speech}（${d.action}）`, emotion: d.emotion }));
         setAccumulatedEvent(prev => prev ? {
@@ -870,7 +855,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           if (grownSave !== newSave) persistSave(grownSave);
           setCurrentChoices(null);
           setInEvent(false);
-          setActiveEvent(null);
           setActiveEventMeta(null);
           setAccumulatedEvent(null);
         }
@@ -881,7 +865,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         if (grownSave !== newSave) persistSave(grownSave);
         setCurrentChoices(null);
         setInEvent(false);
-        setActiveEvent(null);
         setActiveEventMeta(null);
         setAccumulatedEvent(null);
       }
@@ -988,7 +971,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
     // Exit event
     pushMessages({ id: mkId(), type: "system", text: "—— 事件结束 ——" });
     setInEvent(false);
-    setActiveEvent(null);
     setActiveEventMeta(null);
     setAccumulatedEvent(null);
     setLastFailedAction(null);  }, [save, characters, userIdentity, pushMessages]);
@@ -1232,7 +1214,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
 
       if (continuation.dialogues.length > 0) {
         pushSceneToStream(continuation);
-        setActiveEvent(continuation);
         setAccumulatedEvent(prev => prev ? {
           ...prev,
           dialogues: [...prev.dialogues, ...allDeclarations.map(d => ({ speaker: d.speaker, text: `${d.speech}（${d.action}）`, emotion: "neutral" })), ...continuation.dialogues],
@@ -1247,7 +1228,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           setLastFailedAction(null);          pushMessages({ id: mkId(), type: "system", text: "—— 事件结束 ——" });
           setCurrentChoices(null);
           setInEvent(false);
-          setActiveEvent(null);
           setActiveEventMeta(null);
           setAccumulatedEvent(null);
         }
@@ -1255,7 +1235,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         pushMessages({ id: mkId(), type: "system", text: "—— 事件结束 ——" });
         setCurrentChoices(null);
         setInEvent(false);
-        setActiveEvent(null);
         setActiveEventMeta(null);
         setAccumulatedEvent(null);
       }
@@ -1724,7 +1703,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     pushMessages({ id: mkId(), type: "system", text: "—— 连接中断，已恢复探索 ——" });
                     setInEvent(false);
                     setCurrentChoices(null);
-                    setActiveEvent(null);
                     setActiveEventMeta(null);
                     setAccumulatedEvent(null);
                     setLastFailedAction(null);                  }} style={{
@@ -3088,7 +3066,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     setCurrentChoices(cp.pendingEvent?.choices || null);
                     setEventContext(cp.pendingEvent?.eventContext || "");
                     setActiveEventMeta(cp.pendingEvent?.eventMeta || null);
-                    setActiveEvent(null);
                     setAccumulatedEvent(null);
                     setLastFailedAction(cp.pendingEvent?.lastAction || null);
                     setCompletedCompanions(cp.pendingEvent?.completedCompanions || []);
@@ -3193,7 +3170,6 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                     setCurrentChoices(cp.pendingEvent?.choices || null);
                     setEventContext(cp.pendingEvent?.eventContext || "");
                     setActiveEventMeta(cp.pendingEvent?.eventMeta || null);
-                    setActiveEvent(null);
                     setAccumulatedEvent(null);
                     setLastFailedAction(cp.pendingEvent?.lastAction || null);
                     setCompletedCompanions(cp.pendingEvent?.completedCompanions || []);

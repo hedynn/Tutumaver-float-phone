@@ -26,8 +26,29 @@ import { isTwitterTrendPost, isTwitterTrendRefresh, twitterTrendScope } from "@/
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import {
-  ChevronLeft, Bell, Bookmark, Heart, Home, ImagePlus, MessageCircle,
-  MoreHorizontal, Plus, RefreshCw, Repeat2, Search, Send, Settings2, Sparkles, Trash2, UserRoundPlus, X, Camera, MapPin, ListPlus, CalendarDays, BadgeCheck, ChevronDown, Share2,
+  ChevronLeft,
+  Bell,
+  Bookmark,
+  Heart,
+  Home,
+  ImagePlus,
+  MessageCircle,
+  MoreHorizontal,
+  RefreshCw,
+  Repeat2,
+  Search,
+  Send,
+  Settings2,
+  Sparkles,
+  UserRoundPlus,
+  X,
+  Camera,
+  MapPin,
+  ListPlus,
+  CalendarDays,
+  BadgeCheck,
+  ChevronDown,
+  Share2,
 } from "lucide-react";
 import { CHARACTERS_UPDATED_EVENT, loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";

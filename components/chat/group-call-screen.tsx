@@ -4,7 +4,7 @@ import { loadCallFirstSpeaker } from "@/lib/call-first-speaker";
 import {DraggableMediaWindow} from "@/components/ui/draggable-media-window";
 import { VoiceFavoriteDialog } from "./voice-favorite-dialog";
 import { useEffect, useState, useRef, useCallback } from "react";
-import { ChevronLeft, Users, X, Sparkles, MessageSquare, MessageSquareOff, Mic, PhoneOff, Phone, Volume2, Video, VideoOff, Upload } from "lucide-react";
+import { ChevronLeft, Users, X, MessageSquare, MessageSquareOff, PhoneOff, Video, VideoOff, Upload } from "lucide-react";
 import {Call039Transcript, type Call039Command} from "./call039-transcript";
 import type {Call039Line} from "./call039-shared-ui";
 import { useGlobalCallAppearance, useChatUserAvatar } from "./use-chat-user-avatar";
@@ -19,8 +19,6 @@ import { resolveVoiceConfig, resolveUserVoiceConfig, synthesizeSpeech, playAudio
 import { parseCallOutput } from "@/lib/call-participation";
 import { displayCallAction, originalCallSpeech, splitCallTranscript, VOICE_CALL_FORMAT, VIDEO_CALL_FORMAT } from "@/lib/call-transcript";
 import { groupMemberAvatar, groupMemberName } from "@/lib/group-chat-profile";
-import { CallTranscriptBubble } from "./call-transcript-bubble";
-import { BilingualTextBlock } from "./message-bubble";
 import {useCallVisual,useCallSessionVisual} from "@/lib/chat-call-appearance";
 import { useCallKeyboardOffsetStyle } from "./use-call-keyboard-offset";
 import { CallVolumeControl, UploadedVideoVolumeControl } from "./call-volume-control";
@@ -256,7 +254,6 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
                dropped039.forEach(id=>subtitleAudioCacheRef.current.delete(id));setSubtitles(prev=>prev.filter(m=>!dropped039.includes(m.id)));}
             pendingReroll039.current=[];
             const added: SubtitleEntry[] = [], spoke = new Set<string>();
-            const currentBatch039="group-call-039-"+Date.now();
             for (const result of results) {
                 if (request.signal.aborted || (stateRef.current as string) === "ENDED")
                     break;
@@ -526,7 +523,6 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
         pendingReroll039.current=ids;void runConversationTurn(undefined,false);
     };
     const membersDialog = membersOpen && <div className="chat-call-dialog-backdrop" onClick={() => setMembersOpen(false)}><div className="chat-call-dialog chat-call-member-dialog" role="dialog" aria-modal="true" aria-label="通话成员" onClick={e => e.stopPropagation()}><header><strong>通话成员 · {participantIds.length + 1}</strong><button onClick={() => setMembersOpen(false)} aria-label="关闭成员列表"><X /></button></header><p>已加入的成员继续通话 邀请其他群成员加入</p>{characters.map(char => <div key={char.id} className="chat-call-member-row"><span className="chat-call-member-avatar">{groupMemberAvatar(char) ? <img src={groupMemberAvatar(char) || ""} alt=""/> : char.name[0]}</span><span>{groupMemberName(session, char.id, char)}</span>{participantIds.includes(char.id) ? <small>通话中</small> : <button disabled={callState !== "IDLE"} onClick={() => addMember(char.id)}>邀请</button>}</div>)}</div></div>;
-    const renderControls = () => callState === "CONNECTING" ? <><button className="ui-call-btn ui-call-btn-danger" aria-label="取消通话" onClick={() => endCall(true)}><PhoneOff /></button>{initiator === "character" && <button className="ui-call-btn" aria-label="接听通话" onClick={() => setCallState("IDLE")}><Phone /></button>}</> : callState !== "ENDED" ? <><button className="ui-call-btn ui-call-btn-sm" aria-label="召唤回复" disabled={callState !== "IDLE"} onClick={() => void runConversationTurn()}><Sparkles /></button><button className="ui-call-btn ui-call-btn-sm" aria-label={inputMode === "text" ? "切换到语音输入" : "切换到文字输入"} onClick={handleInputModeToggle}>{inputMode === "text" ? <MessageSquare /> : <Mic />}</button>{holdToTalk && inputMode === "voice" && <button className="ui-call-btn ui-call-btn-sm" aria-label="按住说话" {...holdInput.pressHandlers}><Mic /></button>}<button className="ui-call-btn ui-call-btn-sm ui-call-btn-danger" aria-label="挂断" onClick={handleHangup}><PhoneOff /></button><button className="ui-call-btn ui-call-btn-sm" aria-label="麦克风静音" onClick={() => setIsMuted(v => !v)}><Mic opacity={isMuted ? .4 : 1}/></button></> : <span>通话已结束</span>;
     if (!started)
         return <div className="gcall-setup-root voicecall-cards"><div className="chat-call-dialog-backdrop"><div className="chat-call-dialog chat-call-member-dialog" role="dialog" aria-modal="true" aria-label="选择通话成员"><header><strong>发起群{callTypeLabel}</strong><button aria-label="取消发起通话" onClick={() => onEnd(false)}><X /></button></header><p>选择本次参与的人 你会默认加入</p>{characters.map(char => <label key={char.id} className="chat-call-member-row"><span className="chat-call-member-avatar">{groupMemberAvatar(char) ? <img src={groupMemberAvatar(char) || ""} alt=""/> : char.name[0]}</span><span>{groupMemberName(session, char.id, char)}</span><input type="checkbox" checked={chosen.includes(char.id)} onChange={e => setChosen(ids => e.target.checked ? [...ids, char.id] : ids.filter(id => id !== char.id))}/></label>)}<button className="chat-call-start" disabled={!chosen.length} onClick={startSelected}>开始通话{chosen.length > 0 ? ` · ${chosen.length + 1}人` : ""}</button></div></div></div>;
     if (minimized)

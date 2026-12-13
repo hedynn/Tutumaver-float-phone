@@ -82,7 +82,6 @@ import {
   updateWeverseSettings,
   updateWeverseLive,
   updateWeverseUserProfile,
-  upsertWeverseScheduleItem,
   upsertWeverseCommunity,
   WEV_UPDATED_EVENT,
   type WeverseAuthorType,

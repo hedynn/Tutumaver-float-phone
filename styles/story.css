@@ -76,12 +76,8 @@
           flex-direction: column;
           z-index: 12;
           flex-shrink: 0;
-          /* 不透明标题栏，底部两角圆角，与输入栏呼应 */
           background: var(--c-story-bg-top, #ffffff);
-          border-radius: 0 0 14px 14px;
-          box-shadow:
-            0 2px 8px rgba(0, 0, 0, 0.022),
-            0 8px 20px rgba(0, 0, 0, 0.014);
+          border-bottom: 1px solid rgba(100,116,139,.08);
         }
         .story-header-safe-area {
           height: var(--page-header-safe-top, 48px);
@@ -734,14 +730,8 @@
           bottom: 0;
           z-index: 9;
           background: var(--c-story-input-bar, var(--c-story-meta-bg, #ffffff));
-          border: none;
+          border-top: 1px solid rgba(100,116,139,.08);
           min-height: 52px;
-          /* 仅上边缘两角圆角 */
-          border-radius: 14px 14px 0 0;
-          /* 上方向轻柔弥散阴影 */
-          box-shadow:
-            0 -2px 8px rgba(0, 0, 0, 0.022),
-            0 -8px 20px rgba(0, 0, 0, 0.014);
           padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
           display: flex;
           align-items: flex-end;
@@ -1163,18 +1153,13 @@
           border-radius: 0;
           border: none;
           outline: none;
-          /* 白底灰图标，纸张感阴影 */
-          background: var(--c-story-bubble-bg, #ffffff);
+          background: transparent;
+          box-shadow: none;
           color: var(--c-story-sub, #94a3b8);
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          box-shadow: var(--story-paper-shadow-soft);
-          transition: transform 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, background 0.16s ease;
-        }
-        .story-send-btn:not(:disabled) {
-          background: var(--c-story-bubble-bg, #ffffff);
-          color: var(--c-story-sub, #94a3b8);
+          transition: transform 0.16s ease, color 0.16s ease;
         }
         .story-send-btn:not(:disabled):hover {
           transform: translateY(-1px);
@@ -1182,10 +1167,6 @@
         }
         .story-send-btn:not(:disabled):active {
           transform: translateY(0) scale(0.96);
-        }
-        .story-send-btn.is-generating:not(:disabled) {
-          background: var(--c-story-bubble-bg, #ffffff);
-          color: var(--c-story-sub, #94a3b8);
         }
         .story-send-btn:disabled {
           opacity: 0.48;
@@ -1510,11 +1491,6 @@
           }
           .story-meta {
             padding: 18px 16px;
-          }
-          .story-composer {
-            left: 0;
-            right: 0;
-            bottom: 0;
           }
         }
         .story-inline-edit { display: flex; flex-direction: column; gap: 4px; width: 100%; }

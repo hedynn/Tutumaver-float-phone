@@ -5,7 +5,7 @@ import {updateChatMessage} from '@/lib/chat-storage';
 import { primeSpeechAudioElement, speechPlaybackError } from "@/lib/tts-service";
 import { isSingleEmoji, voiceBubbleWidth } from "@/lib/chat-presentation";
 import { claimGroupPacket } from "@/lib/group-red-packet";
-import {TwitterFrozenCard,TwitterSnapshotWindow} from "@/components/twitter/twitter-sharing";
+import {TwitterSnapshotWindow} from "@/components/twitter/twitter-sharing";
 import {YtbVideoSnapshotWindow} from "@/components/ytb/ytb-video-snapshot";
 import { CHAT_PAYMENT_LABELS as PAY_UI } from "@/lib/chat-payment-labels";
 import { WeverseReplayCard } from "./weverse-replay-card";

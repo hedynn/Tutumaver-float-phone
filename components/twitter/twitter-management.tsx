@@ -3,7 +3,6 @@ import { isSupportingCharacter } from "@/lib/character-types";
 import {resetTwitterIdentity,twitterOwner} from "@/lib/twitter-storage";
 import social from "../social/social.module.css";
 import {AppNotificationSetting} from "@/components/social/app-notifications";
-import { SocialDisclosure } from "@/components/social-disclosure";
 import { socialRelated } from "@/lib/social-identity";
 import { resolveUserIdentity } from "@/lib/settings-storage";
 import { synchronizeTwitterDisclosure, twitterAccountEnabled } from "@/lib/twitter-storage";

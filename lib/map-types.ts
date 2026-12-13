@@ -138,7 +138,6 @@ export type NodeInteraction = {
   label: string;
   questId?: string;
   available: boolean;
-  icon?: string;
 };
 
 export type JournalEntry = {

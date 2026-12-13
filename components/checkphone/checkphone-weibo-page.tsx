@@ -29,7 +29,6 @@ import type {
   CheckPhoneWeiboPost,
   CheckPhoneWeiboThread,
   CheckPhoneWeiboTone,
-  CheckPhoneWeiboTopic,
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneWeibo } from "@/lib/checkphone-engine";
 import {

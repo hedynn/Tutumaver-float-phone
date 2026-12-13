@@ -58,11 +58,8 @@ import { fallbackShippingCity, shoppingRegionConfig, shoppingRegionPrompt } from
 import { announceShoppingFood, announceShoppingGift, shoppingAddressLabel, shoppingDeliveryEstimate, shippingTimelineForOrder, syncShoppingDeliveries } from "@/lib/shopping-delivery";
 import { loadDeliveredShoppingGifts, type ShoppingGiftCandidate } from "@/lib/shopping-gift-utils";
 import {
-  formatWalletAmount,
-  getWalletBalance,
   loadWalletState,
   WALLET_CURRENCIES,
-  payWithWalletAccount,
   WALLET_BALANCE_ACCOUNT_ID,
   WALLET_UPDATED_EVENT,
   formatCurrencyAmount,
@@ -128,17 +125,6 @@ const SHOPPING_TABS: Array<{ id: ShoppingTabId; label: string; icon: LucideIcon 
   { id: "orders", label: "订单", icon: Truck },
 ];
 
-const SHOPPING_SECTION_SEARCH_PLACEHOLDERS: Record<ShoppingSectionSearchTabId, string> = {
-  orders: "搜索订单",
-  cart: "搜索购物车",
-  account: "搜索收藏",
-  items: "搜索我的物品",
-};
-
-function isShoppingSectionSearchTab(tab: ShoppingTabId): tab is ShoppingSectionSearchTabId {
-  return tab !== "home" && tab !== "food";
-}
-
 function parseShoppingAmount(label: string): number {
   const match = label.replace(/[¥￥元,\s]/g, "").match(/-?\d+(?:\.\d+)?/);
   const amount = match ? Number(match[0]) : 0;
@@ -165,11 +151,6 @@ function formatShoppingDateTime(date: Date): string {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function getWalletCardDisplayNumber(value: string): string {
-  const tail = value.replace(/\D/g, "").slice(-4);
-  return tail ? `尾号 ${tail}` : value;
 }
 
 function getStableShoppingHash(value: string): number {
@@ -484,7 +465,6 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
   const [cancelOrderCandidate, setCancelOrderCandidate] = useState<ShoppingOrder | null>(null);
   const [recentlyAddedProductId, setRecentlyAddedProductId] = useState<string | null>(null);
   const [cartFeedback, setCartFeedback] = useState<ShoppingCartFeedback | null>(null);
-  const [confirmRefreshOpen, setConfirmRefreshOpen] = useState(false);
   const [confirmCheckoutOpen, setConfirmCheckoutOpen] = useState(false);
   const [paymentRequestOpen, setPaymentRequestOpen] = useState(false);
   const [paymentRequestTargets, setPaymentRequestTargets] = useState<Character[]>([]);

@@ -94,7 +94,6 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
   const [languageOpen, setLanguageOpen] = useState(false);
   const [postTranslation, setPostTranslation] = useState<"none" | TheqooForumLanguage>("ko");
   const [shareOpen, setShareOpen] = useState(false);
-  const [openTranslations, setOpenTranslations] = useState<Record<string, boolean>>({});
   const [originalDraft,setOriginalDraft]=useState({title:"",body:""});
   const [draft, setDraft] = useState({ category: "잡담", title: "", body: "" });
   const scrollRef = useRef<HTMLElement | null>(null);

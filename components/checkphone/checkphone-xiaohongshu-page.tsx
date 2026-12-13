@@ -2,7 +2,7 @@
 
 import { createVideoGestures } from "@/components/xiaohongshu/video-gestures";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent, type UIEvent, type WheelEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type UIEvent } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronDown, ChevronLeft, CirclePlus, Eraser, Heart, House, Mars, MessageCircleMore, Mic, MoreHorizontal, RotateCcw, Settings, Smile, Plus, Search, Share } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";

@@ -232,7 +232,6 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
           <header className="story-settings-header">
             <button type="button" onClick={closeCatalog} aria-label={props.onDirectClose ? "返回剧情" : "返回剧情设置"}><ChevronLeftIcon width={19} /></button>
             <strong>剧情目录</strong>
-            <button type="button" onClick={closeCatalog} aria-label="关闭目录"><XMarkIcon width={17} /></button>
           </header>
           <main className="story-catalog-scroll">
             <section className="story-book-hero">

@@ -6,7 +6,7 @@ import {useSnapshotNavigation} from "@/lib/shared-snapshot-navigation";
 import {AppNotificationSetting} from "@/components/social/app-notifications";
 import { useGenerationFeedback } from "@/components/generation-feedback";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type TouchEvent, type UIEvent, type WheelEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type UIEvent } from "react";
 import { ShareFat } from "@phosphor-icons/react";
 import {
   AtSign,
@@ -46,7 +46,6 @@ import {
   applyCharacterCommentReply,
   applyCharacterMentionReply,
   applyCharacterReaction,
-  applyNpcCommentReply,
   applyNpcMoreComments,
   applyNpcReaction,
   generateXiaohongshuCharacterActivity,
@@ -56,7 +55,6 @@ import {
   generateXiaohongshuNpcFeed,
   generateXiaohongshuNpcDmReply,
   generateXiaohongshuNpcMoreComments,
-  generateXiaohongshuNpcReplyToUserComment,
   generateXiaohongshuNpcReactionForUserPost,
   XiaohongshuGenerationError,
 } from "@/lib/xiaohongshu-engine";

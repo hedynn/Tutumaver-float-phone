@@ -1,37 +1,15 @@
 "use client";
 import {PhoneAccessDialog,PhonePasswordManager,PhoneVisitHistory} from "./checkphone-access-dialog";
-import {finishPhoneAccess,markPhoneApp,currentPhoneVisit} from "@/lib/checkphone-access";
+import {finishPhoneAccess, markPhoneApp} from "@/lib/checkphone-access";
 import {settlePhoneVisit} from "@/lib/checkphone-settle";
 import { loadCheckPhoneAppSelection, saveCheckPhoneAppSelection } from "@/lib/checkphone-app-selection";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AtSign,
   KeyRound,
-  BookOpenText,
-  Camera,
-  Compass,
-  Film,
-  Gamepad2,
-  Images,
-  Landmark,
-  Mail,
-  MessageCircleMore,
-  MessagesSquare,
-  Music4,
-  NotebookPen,
-  PhoneCall,
-  Play,
-  Radar,
   RefreshCw,
-  Send,
-  ShoppingBag,
   Sparkles,
-  TvMinimalPlay,
   X,
-  BatteryMedium,
-  Wifi,
-  Signal,
   ChevronLeft,
   Trash2,
   Shuffle,
@@ -39,7 +17,6 @@ import {
   SkipForward,
   Pause,
   Heart,
-  ChevronRight,
   Languages,
   History,
   LayoutGrid,

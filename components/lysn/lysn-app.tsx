@@ -12,7 +12,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Heart,
   Image as ImageIcon,
   LoaderCircle,
   MessageCircle,
@@ -39,7 +38,6 @@ import { loadCharacters, CHARACTERS_UPDATED_EVENT } from "@/lib/character-storag
 import type { Character } from "@/lib/character-types";
 import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
 import {notifyLysn} from "@/lib/lysn-notification";
-import { sendBrowserNotification } from "@/lib/browser-notification";
 import { resolveVoiceConfig, synthesizeSpeech, playAudioBlobViaMediaElement, unlockAudioPlayback } from "@/lib/tts-service";
 import { generateLysn } from "@/lib/lysn-engine";
 import { prepareLysnMessages } from "@/lib/lysn-message";

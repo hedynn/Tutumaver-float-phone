@@ -4,7 +4,7 @@ import { DEFAULT_SMS_SOUND } from "@/lib/default-notification-sounds";
 import { AudioSourcePicker } from "@/components/audio-source-picker";
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ChevronLeft, Ban, Check, ChevronRight, Copy, ImagePlus, MoreHorizontal, Pencil, Phone, Plus, Search, Settings2, ShieldOff, Video, AudioLines, X, Trash2, RotateCcw } from "lucide-react";
+import { ChevronLeft, Ban, Check, ChevronRight, Copy, ImagePlus, Pencil, Phone, Plus, Search, Settings2, ShieldOff, AudioLines, X, Trash2, RotateCcw } from "lucide-react";
 import { loadCharacters } from "@/lib/character-storage";
 import { smsContactAlias, smsContactDisplayName, setSmsContactAlias, addSmsMessage, createVirtualIdentity, ensureSmsThread, getSmsThreadUnreadCount, markSmsThreadRead, loadSms, saveSms, phoneFromPersona, smsId, SMS_EVENT, SMS_REGIONS, DEFAULT_SMS_EMOJI, type SmsMessage, type SmsState, type SmsThread } from "@/lib/sms-storage";
 import { getCharacterPhoneNumber, setCharacterPhoneNumber } from "@/lib/phone-storage";

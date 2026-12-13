@@ -3,12 +3,13 @@ import { useStickerRevision } from "./use-sticker-revision";
 
 import { memo, useCallback, useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { Trash2, Plus, Smile, ImagePlus, Check, ChevronDown, ChevronRight, Info, Pencil, Sticker, Layers } from "lucide-react";
+import { Trash2, Plus, ImagePlus, Check, ChevronDown, ChevronRight, Info, Pencil, Sticker, Layers } from "lucide-react";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import {
     loadStickerPacks,
-    currentStickerUser, setStickerPackUsers,
+    currentStickerUser,
+    setStickerPackUsers,
     createStickerPack,
     deleteStickerPack,
     addStickerToPack,
@@ -23,7 +24,6 @@ import {
     getPackAssignments,
     togglePackAssignment,
     resolvePackStickerMap,
-    getCharacterPackIds,
     type StickerItem,
     type StickerPack,
 } from "@/lib/custom-sticker-storage";

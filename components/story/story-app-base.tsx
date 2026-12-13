@@ -6,7 +6,7 @@ import { StickerPanel } from "@/components/chat/emoji-panel";
 import { PhoneLauncher, PhoneStatus, PhoneSkin } from "./story-phone";
 import { placeChatContextMenu } from "../chat/chat-context-menu-position";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   BookOpenIcon,
@@ -217,24 +217,11 @@ const STORY_THEMES = [
   { id: "sage", color: "#7a9a6a", name: "青苔" },
 ] as const;
 
-function getStoryPreview(messages: StoryMessage[]): string {
-  const last = messages[messages.length - 1];
-  if (!last) return "从这里开始新的剧情。";
-  const source = last.renderedContent || last.rawContent || "";
-  // Strip HTML tags and collapse whitespace for preview text
-  const text = source.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-  return text.slice(0, 60) || "继续上次的场景。";
-}
 
 function resizeStoryComposerTextarea(el: HTMLTextAreaElement) {
   el.style.height = "auto";
   el.style.height = Math.min(el.scrollHeight, 120) + "px";
 }
-
-type StoryComposerAppendRequest = {
-  id: number;
-  text: string;
-};
 
 const STORY_GENERATION_STATUS = ["整理场景", "续写剧情", "打磨对白", "写入故事"];
 const STORY_INITIAL_LOAD = 10;
@@ -283,8 +270,10 @@ function StoryGeneratingIndicator({
 }
 
 const StoryComposer = memo(function StoryComposer({
+  sessionId,
+  drafts,
   isGenerating,
-  appendRequest,
+  appendRef,
   voiceEnabled,
   voicePlaying,
   voiceProgress,
@@ -303,7 +292,9 @@ const StoryComposer = memo(function StoryComposer({
   quickInputCursor,
 }: {
   isGenerating: boolean;
-  appendRequest: StoryComposerAppendRequest | null;
+  sessionId: string;
+  drafts: Map<string, string>;
+  appendRef: React.RefObject<((text: string) => void) | null>;
   voiceEnabled: boolean;
   voicePlaying: boolean;
   voiceProgress: { current: number; total: number };
@@ -321,10 +312,18 @@ const StoryComposer = memo(function StoryComposer({
   quickInputOptions: string[];
   quickInputCursor: "left" | "middle" | "right";
 }) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => drafts.get(sessionId) ?? "");
   const [quickPanelOpen, setQuickPanelOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const lastAppendIdRef = useRef<number | null>(null);
+  // 目录和设置会卸载输入栏，草稿只在本次打开剧情期间按分线保留。
+  useLayoutEffect(() => {
+    if (draft) drafts.set(sessionId, draft);
+    else drafts.delete(sessionId);
+  }, [draft, drafts, sessionId]);
+
+  useLayoutEffect(() => {
+    if (textareaRef.current?.value) resizeStoryComposerTextarea(textareaRef.current);
+  }, []);
   // 记录输入框最近一次选区/光标：点快捷选项时按钮会抢走焦点，
   // 这时 selectionStart 已经不可靠，用这个 ref 兜底
   const lastSelectionRef = useRef<{ start: number; end: number } | null>(null);
@@ -356,17 +355,15 @@ const StoryComposer = memo(function StoryComposer({
     });
   };
 
-  useEffect(() => {
-    if (!appendRequest || appendRequest.id === lastAppendIdRef.current) return;
-    lastAppendIdRef.current = appendRequest.id;
-    setDraft(prev => prev + appendRequest.text);
+  useImperativeHandle(appendRef, () => (text: string) => {
+    setDraft(prev => prev + text);
     requestAnimationFrame(() => {
       const textarea = textareaRef.current;
       if (!textarea) return;
       resizeStoryComposerTextarea(textarea);
       textarea.focus();
     });
-  }, [appendRequest]);
+  }, []);
 
   const submit = () => {
     if (isGenerating) {
@@ -481,7 +478,7 @@ const StoryComposer = memo(function StoryComposer({
         placeholder="你该怎么回应"
       />
       <button
-        className={`story-send-btn${isGenerating ? " is-generating" : ""}`}
+        className="story-send-btn"
         onClick={submit}
         aria-label={isGenerating ? "停止剧情生成" : "发送剧情输入"}
         title={isGenerating ? "停止剧情生成" : "发送剧情输入"}
@@ -512,7 +509,8 @@ export function StoryApp({ onClose }: StoryAppProps) {
   const [activeSessionId, setActiveSessionId] = useState<string>("");
   const [messages, setMessages] = useState<StoryMessage[]>([]);
   const [visibleMessageCount, setVisibleMessageCount] = useState(STORY_INITIAL_LOAD);
-  const [composerAppendRequest, setComposerAppendRequest] = useState<StoryComposerAppendRequest | null>(null);
+  const [composerDrafts] = useState(() => new Map<string, string>());
+  const appendRef = useRef<((text: string) => void) | null>(null);
   const [customCssDraft, setCustomCssDraft] = useState("");
   const [foldTagsDraft, setFoldTagsDraft] = useState("");
   const [contextExcludedTagsDraft, setContextExcludedTagsDraft] = useState("");
@@ -540,7 +538,6 @@ export function StoryApp({ onClose }: StoryAppProps) {
   const mountedRef = useRef(true);
   const activeSessionIdRef = useRef("");
   const cacheRefreshKeyRef = useRef<string | null>(null);
-  const composerAppendIdRef = useRef(0);
   const loadMoreRestoreRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   // ── 设置页往返的滚动位置恢复 ──
   // 设置页会整体卸载 story-stage（提前 return 渲染设置页），返回后是全新 DOM，
@@ -883,7 +880,6 @@ export function StoryApp({ onClose }: StoryAppProps) {
     return () => node.removeEventListener("toggle", handleToggle, true);
   }, [activeSessionId, settingsOpen]);
 
-  const currentPreview = useMemo(() => getStoryPreview(messages), [messages]);
   const visibleMessages = useMemo(() => {
     return messages.slice(-visibleMessageCount);
   }, [messages, visibleMessageCount]);
@@ -1054,8 +1050,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
   }, [settingsOpen, scrollStoryToBottom]);
 
   const handleOptionSelect = useCallback((text: string) => {
-    composerAppendIdRef.current += 1;
-    setComposerAppendRequest({ id: composerAppendIdRef.current, text });
+    appendRef.current?.(text);
   }, []);
 
   // Close context menu when clicking outside (delay to avoid the opening tap closing it)
@@ -1485,7 +1480,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
         signal: generationRun.controller.signal,
       });
       if (!isCurrentGeneration()) return;
-      const assistantMessage = pushStoryMessage({
+      pushStoryMessage({
         sessionId,
         role: "assistant",
         rawContent: result.rawText,
@@ -1502,7 +1497,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
     } catch (error) {
       if (!isCurrentGeneration() || isAbortLikeError(error)) return;
       const errText = error instanceof Error ? error.message : "剧情生成失败，请稍后再试。";
-      const systemMessage = pushStoryMessage({
+      pushStoryMessage({
         sessionId,
         role: "system",
         rawContent: errText,
@@ -1823,7 +1818,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
         signal: generationRun.controller.signal,
       });
       if (!isCurrentGeneration()) return;
-      const assistantMessage = pushStoryMessage({
+      pushStoryMessage({
         sessionId, role: "assistant",
         rawContent: result.rawText, renderedContent: result.renderedText,
         storySummary: result.storySummary, regexSignature: result.regexSignature, parserVersion: result.parserVersion,
@@ -1833,7 +1828,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
     } catch (error) {
       if (!isCurrentGeneration() || isAbortLikeError(error)) return;
       const errText = error instanceof Error ? error.message : "重试失败，请稍后再试。";
-      const systemMessage = pushStoryMessage({ sessionId, role: "system", rawContent: errText, renderedContent: errText });
+      pushStoryMessage({ sessionId, role: "system", rawContent: errText, renderedContent: errText });
       if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
       setStorageVersion(v => v + 1);
     } finally {
@@ -2211,7 +2206,10 @@ export function StoryApp({ onClose }: StoryAppProps) {
 
       <StoryComposer
         isGenerating={isGenerating}
-        appendRequest={composerAppendRequest}
+        key={activeSessionId}
+        sessionId={activeSessionId}
+        drafts={composerDrafts}
+        appendRef={appendRef}
         voiceEnabled={Boolean(uiPrefs.voiceEnabled)}
         voicePlaying={Boolean(playingVoiceSegmentId)}
         voiceProgress={voiceSequenceProgress}

@@ -1,11 +1,10 @@
 "use client";
 import {removedChatEntries,removeChatListEntry} from "@/lib/chat-list-entry";
-import {activeReverse} from "@/lib/reverse-phone-state";
 import {hiddenChats,toggleHiddenChat,reverseCanSeeChat,subscribeReverse} from "@/lib/reverse-phone-state";
 import {ChatSwipeRow} from "./chat-swipe-row";
 import { toggleChatNightMode } from "@/lib/chat-appearance";
 
-import React, { useState, useEffect, useSyncExternalStore,useRef } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { Search, MessageCirclePlus, UsersRound, Settings, ListPlus } from "lucide-react";
 import { CHAT_MESSAGE_PUSHED_EVENT, loadChatSessions, loadChatContacts, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, getLastVisibleSessionMessage, getChatMessagePreview,saveChatSessions } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";

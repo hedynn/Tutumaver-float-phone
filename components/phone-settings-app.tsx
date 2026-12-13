@@ -11,7 +11,7 @@ import {isAndroidApp} from "@/lib/android-runtime";
 import {AndroidSettings} from "./settings/android-settings";
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, createContext, type CSSProperties, type ReactNode } from "react";
-import { Activity, Check, ChevronRight, Clock, Database, FileText, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, MessageSquare, Mic, SlidersHorizontal, UserCircle, Wrench, X, RefreshCw, CloudUpload } from "lucide-react";
+import { Activity, Check, ChevronRight, Database, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, Mic, SlidersHorizontal, UserCircle, Wrench, X, RefreshCw, CloudUpload } from "lucide-react";
 import { ConfirmDialog } from "./ui/modal";
 import { useAccount } from "@/lib/account-context";
 import { isSelfHostedModeEnabled } from "@/lib/self-hosting";
@@ -93,22 +93,6 @@ const SETTINGS_MENU = [
     { id: "identity", icon: UserCircle, label: "用户身份", desc: "个人信息", iconColor: BINDING_ACCENTS.identity , glass: "identity" },
     { id: "about", icon: Info, label: "关于与声明", desc: "版本与协议", iconColor: BINDING_ACCENTS.memory , glass: "about" },
 ] as const;
-
-const realtimeIconStyle = {
-    "--icon-color": CONTENT_APP_ACCENTS.calendar,
-} as CSSProperties;
-
-const keepAliveIconStyle = {
-    "--icon-color": CONTENT_APP_ACCENTS.chat,
-} as CSSProperties;
-
-const promptViewerIconStyle = {
-    "--icon-color": BINDING_ACCENTS.preset,
-} as CSSProperties;
-
-const quickActionIconStyle = {
-    "--icon-color": BINDING_ACCENTS.worldBook,
-} as CSSProperties;
 
 const accountIconStyle = {
     "--icon-color": BINDING_ACCENTS.identity,

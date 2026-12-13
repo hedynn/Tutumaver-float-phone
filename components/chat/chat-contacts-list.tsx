@@ -5,7 +5,6 @@ import { useChatUserAvatar } from "./use-chat-user-avatar";
 import React, { useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, useSyncExternalStore } from "react";
 import { loadChatSessions, loadChatContacts, ChatContact, createOrGetSession, ChatSession, addChatContact, pushChatMessage, loadChatMessages } from "@/lib/chat-storage";
 import { resolveUserIdentity } from "@/lib/settings-storage";
-import { USER_IDENTITIES_UPDATED_EVENT } from "@/lib/settings-storage";
 import { getMomentsScreenName, getMomentsSignature } from "@/lib/moments-profile";
 import { Search, UserRoundPlus, Settings, ChevronUp } from "lucide-react";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
