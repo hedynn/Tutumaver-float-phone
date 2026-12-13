@@ -30,12 +30,12 @@ import {
     loadMomentPosts,
     saveMomentPosts,
     loadMomentComments,
-    getOrCreateSchedule,
+    ensurePostSchedules,
     updateScheduleAfterPost,
-    loadAIMomentSchedule,
     saveAIMomentSchedule,
     loadPendingReactions,
     addPendingReaction,
+    addPendingReactions,
     removePendingReaction,
     loadMomentsConfig,
     updateMomentPost,
@@ -63,7 +63,7 @@ import { buildCalendarScheduleMarker } from "./calendar-storage";
 import { getWeekStartIso } from "./calendar-utils";
 import { getCustomStickerNames, getCustomStickerExample } from "./custom-sticker-storage";
 import { buildChatBilingualInstruction, previewMessagesForApi, sendLLMRequest } from "./chat-engine";
-import { bgSetInterval } from "./bg-timer";
+import { bgSetInterval, bgSetTimeout } from "./bg-timer";
 import { sendBrowserNotification } from "./browser-notification";
 import { buildTwoLevelMomentThreads } from "./moments-comment-threading";
 import { DEFAULT_MOMENTS_BILINGUAL_PROMPT, resolveBilingualPrompt } from "./bilingual-prompt-defaults";
@@ -110,9 +110,7 @@ function staggerOverduePosts() {
     if (contacts.length === 0) return;
 
     const now = Date.now();
-    const allSchedules = loadAIMomentSchedule();
-    // Ensure all contacts have a schedule
-    for (const c of contacts) getOrCreateSchedule(c.characterId);
+    const allSchedules = [...ensurePostSchedules(contacts.map(c => c.characterId)).values()];
 
     const overdue = allSchedules.filter(s => s.nextPostAfter <= now);
     if (overdue.length > 1) {
@@ -123,21 +121,25 @@ function staggerOverduePosts() {
     }
 }
 
-/** Called by pollPendingReactions every 5s — check if any post is due. */
+/** Called by pollPendingReactions every 30s — check if any post is due. */
 function pollScheduledPosts() {
     if (isGenerating) return;
     const now = Date.now();
     const contacts = loadChatContacts();
     // 用户关掉自动发帖的角色：跳过调度（评论/点赞/手动立即发帖不受此开关影响）
     const disabledIds = new Set(loadMomentsConfig().autoPostDisabledCharacterIds);
+    const schedules = ensurePostSchedules(contacts.map(c => c.characterId));
     for (const contact of contacts) {
         if (disabledIds.has(contact.characterId)) continue;
-        const schedule = getOrCreateSchedule(contact.characterId);
+        const schedule = schedules.get(contact.characterId)!;
         if (schedule.nextPostAfter <= now) {
             isGenerating = true;
             triggerAIPost(contact.characterId)
                 .catch(err => console.error("[Moments] AI post error:", err))
-                .finally(() => { isGenerating = false; });
+                .finally(() => {
+                    isGenerating = false;
+                    if (immediatePostQueue.length) void processImmediatePostQueue();
+                });
             return; // one at a time
         }
     }
@@ -148,7 +150,7 @@ const immediatePostQueue: string[] = [];
 let immediatePostRunning = false;
 
 async function processImmediatePostQueue() {
-    if (immediatePostRunning) return;
+    if (immediatePostRunning || isGenerating) return;
     immediatePostRunning = true;
     while (immediatePostQueue.length > 0) {
         const id = immediatePostQueue.shift()!;
@@ -354,7 +356,7 @@ export function parseMomentsResponse(raw: string) {
 async function triggerAIPost(characterId: string): Promise<void> {
     isGenerating = true;
     // Always update schedule first to prevent retry storms on failure
-    updateScheduleAfterPost(characterId);
+    updateScheduleAfterPost(characterId, false);
     try {
         const resolved = await resolveAssemblerInput(characterId, "post");
         if (!resolved) return;
@@ -459,7 +461,7 @@ function generateNPCReactions(
 ): void {
     // Persist task to localStorage — survives refresh.
     const cfg = loadMomentsConfig();
-    const delay = (cfg.npcReactionDelayMin + Math.random() * cfg.npcReactionDelayMin) * 60 * 1000;
+    const delay = cfg.npcReactionDelayMin * 60 * 1000;
     addPendingReaction({
         type: "npc_reaction",
         postId: post.id,
@@ -779,28 +781,24 @@ function triggerAIReactionsForPost(post: MomentPost, excludeAuthorId: string): v
         }))
         .filter(c => c.char) as { contact: typeof contacts[0]; char: Character }[];
 
-    // Collect who will comment
     const cfg = loadMomentsConfig();
-    const commenters: Character[] = [];
+    const firstAt = Date.now() + cfg.firstCommentDelaySec * 1000;
+    let commentAt = firstAt;
+    const batch: Omit<PendingReaction, "id">[] = [];
     for (const { char } of visibleChars) {
-        if (Math.random() < cfg.commentProb) {
-            commenters.push(char);
-        }
+        const comment = Math.random() < cfg.commentProb;
+        const like = Math.random() < cfg.likeProb;
+        if (!comment && !like) continue;
+        batch.push({
+            type: "ai_comment",
+            postId: post.id,
+            characterId: char.id,
+            comment, like,
+            fireAt: comment ? commentAt : firstAt,
+        });
+        if (comment) commentAt += cfg.commentGapSec * 1000;
     }
-
-    // Persist tasks to localStorage — survives refresh.
-    if (commenters.length > 0) {
-        let fireAt = Date.now() + (cfg.firstCommentDelaySec + Math.random() * cfg.firstCommentDelaySec) * 1000;
-        for (const char of commenters) {
-            addPendingReaction({
-                type: "ai_comment",
-                postId: post.id,
-                characterId: char.id,
-                fireAt,
-            });
-            fireAt += (cfg.commentGapSec + Math.random() * cfg.commentGapSec * 2) * 1000;
-        }
-    }
+    addPendingReactions(batch);
 }
 
 async function generateAIComment(post: MomentPost, character: Character): Promise<boolean> {
@@ -1168,7 +1166,7 @@ function triggerCharacterReplyIfNeeded(
             type: "character_reply",
             postId: post.id,
             characterId: charId,
-            fireAt: Date.now() + (loadMomentsConfig().replyDelaySec + Math.random() * loadMomentsConfig().replyDelaySec * 2) * 1000,
+            fireAt: Date.now() + loadMomentsConfig().replyDelaySec * 1000,
             memoryBatchKey:batchKey||'reply:'+visibleTriggeringComments.map(c=>c.id).sort().join(','),
             triggeringCommentIds: visibleTriggeringComments.map(c => c.id),
         });
@@ -1196,7 +1194,7 @@ function triggerNpcReplyIfNeeded(
         type: "npc_reply",
         postId: post.id,
         characterId: post.authorId,
-        fireAt: Date.now() + (loadMomentsConfig().replyDelaySec + Math.random() * loadMomentsConfig().replyDelaySec * 2) * 1000,
+        fireAt: Date.now() + loadMomentsConfig().replyDelaySec * 1000,
         triggeringCommentIds: [newComment.id],
         targetNpcName,
     });
@@ -1522,13 +1520,32 @@ function dispatchMomentsUpdated(): void {
 
 // ── Reaction Poll ──
 
+// One wake-up for the next reaction. Keep the slow poll for overdue work and retries.
+const retryAfter = new Map<string, number>();
+let cancelWake: (() => void) | undefined;
+function scheduleReactionWake() {
+    cancelWake?.();
+    cancelWake = undefined;
+    if (!started) return;
+    const now = Date.now();
+    let next = Infinity;
+    for (const task of loadPendingReactions()) {
+        if (!firingSet.has(task.id)) next = Math.min(next, Math.max(task.fireAt, retryAfter.get(task.id) ?? 0));
+    }
+    if (Number.isFinite(next)) cancelWake = bgSetTimeout(runDueReactions, Math.max(1, next - now));
+}
+
 function startReactionPoll() {
     if (cancelReactionPoll) return;
-    pollPendingReactions();                                   // fire immediately on start
+    window.addEventListener("moments-reaction-added", scheduleReactionWake);
+    pollPendingReactions();
     cancelReactionPoll = bgSetInterval(pollPendingReactions, 30000);
 }
 
 function stopReactionPoll() {
+    window.removeEventListener("moments-reaction-added", scheduleReactionWake);
+    cancelWake?.();
+    cancelWake = undefined;
     if (cancelReactionPoll) { cancelReactionPoll(); cancelReactionPoll = null; }
 }
 
@@ -1536,17 +1553,25 @@ function pollPendingReactions() {
     // Check scheduled posts
     pollScheduledPosts();
 
-    // Check pending reaction tasks
+    runDueReactions();
+}
+
+function runDueReactions() {
     const now = Date.now();
     const tasks = loadPendingReactions();
     for (const task of tasks) {
-        if (task.fireAt > now || firingSet.has(task.id)) continue;
+        if (task.fireAt > now || firingSet.has(task.id) || (retryAfter.get(task.id) ?? 0) > now) continue;
+        retryAfter.delete(task.id);
         firingSet.add(task.id);
         executeReactionTask(task)
             .then(() => removePendingReaction(task.id))       // remove only on success
-            .catch(err => console.error("[Moments] Reaction task error, will retry:", err))
+            .catch(err => {
+                retryAfter.set(task.id, Date.now() + 30000);
+                console.error("[Moments] Reaction task error, will retry:", err);
+            })
             .finally(() => firingSet.delete(task.id));
     }
+    scheduleReactionWake();
 }
 
 async function executeReactionTask(task: PendingReaction) {
@@ -1568,12 +1593,14 @@ async function executeReactionTask(task: PendingReaction) {
         case "ai_comment": {
             const character = chars.find(c => c.id === task.characterId);
             if (!character) return;
-            const likeProb = loadMomentsConfig().likeProb;
-            let didLike = false;
-            if (Math.random() < likeProb) {
-                didLike = toggleMomentLike(post.id, "character", character.id);
-            }
-            const didComment = await generateAIComment(post, character);
+            if (!isUserPost || !post.visibility.includes(character.id) ||
+                !loadChatContacts().some(c => c.characterId === character.id)) return;
+            // Old queued tasks were always comments. Never toggle an existing like off on retry.
+            const shouldLike = task.like ?? (Math.random() < loadMomentsConfig().likeProb);
+            const didLike = shouldLike && !post.likes.some(l => l.authorType === "character" && l.authorId === character.id)
+                && toggleMomentLike(post.id, "character", character.id);
+            if (didLike) dispatchMomentsUpdated();
+            const didComment = task.comment !== false && await generateAIComment(post, character);
             if(didLike&&!didComment&&loadMemoryConfig().shortTermAllowedSources?.moments!==false&&markMomentMemoryCounted(post.id,character.id))incrementEventCounter(character.id);
             if (isUserPost && didComment) {
                 sendBrowserNotification("朋友圈", { body: `${character.name} 评论了你的动态` });

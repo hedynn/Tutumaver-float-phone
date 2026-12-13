@@ -373,7 +373,7 @@ async function dispatchMomentsPost(action: ActionTag, context: ActionContext): P
 
     // Trigger NPC reactions (same as moments-engine flow)
     const cfg = loadMomentsConfig();
-    const delay = (cfg.npcReactionDelayMin + Math.random() * cfg.npcReactionDelayMin) * 60 * 1000;
+    const delay = cfg.npcReactionDelayMin * 60 * 1000;
     addPendingReaction({
         type: "npc_reaction",
         postId: post.id,

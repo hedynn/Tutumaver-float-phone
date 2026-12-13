@@ -8406,7 +8406,7 @@
 }
 .followup-menu .profile-slider-header { display: contents; }
 .followup-menu .profile-slider-header .chat-info-icon { grid-row: 1 / 3; }
-.followup-menu .profile-settings-slider { grid-column: 2 / 4; margin: 0; width: 100%; }
+.followup-menu .profile-settings-slider { grid-column: 2 / 4; margin: -10px 0 -9px; width: 100%; }
 .followup-menu .schedule-summary .menu-right { gap: 6px; }
 .followup-menu .schedule-summary .menu-desc { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .followup-menu .menu-group-desc { padding: 0 6px; }
@@ -8504,5 +8504,6 @@
 .followup-menu .letters-record .ui-swipe-action { white-space: nowrap; }
 @media (max-width: 360px) {
   .followup-menu .menu-item { gap: 8px; padding-inline: 12px; }
+  .followup-menu .profile-slider-item { row-gap: 0; }
   .followup-menu .schedule-value { width: 2.8em; }
 }

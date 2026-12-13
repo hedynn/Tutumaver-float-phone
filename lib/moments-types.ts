@@ -53,6 +53,7 @@ export type MomentComment = {
 
 export type AIMomentSchedule = {
     characterId: string;
+    startedAt?: number;            // 首帖排期起点
     lastPostTime: number;           // timestamp ms
     nextPostAfter: number;          // timestamp ms (randomized interval)
 };
@@ -63,6 +64,8 @@ export type PendingReaction = {
     postId: string;
     characterId: string;
     fireAt: number;                   // 触发时间戳 ms
+    like?: boolean;
+    comment?: boolean;
     memoryBatchKey?:string;
     triggeringCommentIds?: string[];   // character_reply 专用
     targetNpcName?: string;            // npc_reply 专用

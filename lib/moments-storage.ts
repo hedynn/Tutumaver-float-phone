@@ -115,6 +115,7 @@ export function addMomentPost(post: Omit<MomentPost, "id" | "likes" | "createdAt
     };
     _postsCache = [newPost, ...loadMomentPosts()]; // newest first
     dbPutPost(newPost);
+    if (post.authorType === "character") updateScheduleAfterPost(post.authorId);
     return newPost;
 }
 
@@ -285,35 +286,38 @@ export function saveAIMomentSchedule(schedules: AIMomentSchedule[]): void {
     kvSet(AI_SCHEDULE_KEY, JSON.stringify(schedules));
 }
 
-export function getOrCreateSchedule(characterId: string): AIMomentSchedule {
-    const schedules = loadAIMomentSchedule();
-    let entry = schedules.find(s => s.characterId === characterId);
-    if (!entry) {
-        // First time: set nextPostAfter to a random time based on config
-        const cfg = loadMomentsConfig();
-        const delayMs = (cfg.postIntervalMinHours * 0.02 + Math.random() * cfg.postIntervalMinHours * 0.08) * 60 * 60 * 1000;
-        entry = {
-            characterId,
-            lastPostTime: 0,
-            nextPostAfter: Date.now() + delayMs,
-        };
-        schedules.push(entry);
-        saveAIMomentSchedule(schedules);
-    }
-    return entry;
+function postDelay(cfg: MomentsInteractionConfig) {
+    return (cfg.postIntervalMinHours + Math.random() * (cfg.postIntervalMaxHours - cfg.postIntervalMinHours)) * 3600000;
 }
 
-export function updateScheduleAfterPost(characterId: string): void {
+// Initialise in one pass, including old first-post timers that ignored the minimum.
+export function ensurePostSchedules(ids: string[]) {
     const schedules = loadAIMomentSchedule();
-    const entry = schedules.find(s => s.characterId === characterId);
-    if (entry) {
-        const cfg = loadMomentsConfig();
-        entry.lastPostTime = Date.now();
-        const range = cfg.postIntervalMaxHours - cfg.postIntervalMinHours;
-        const delayMs = (cfg.postIntervalMinHours + Math.random() * range) * 60 * 60 * 1000;
-        entry.nextPostAfter = Date.now() + delayMs;
-        saveAIMomentSchedule(schedules);
+    const byId = new Map(schedules.map(entry => [entry.characterId, entry]));
+    const now = Date.now();
+    const cfg = loadMomentsConfig();
+    let changed = false;
+    for (const characterId of ids) {
+        const entry = byId.get(characterId);
+        if (entry && (entry.lastPostTime || entry.startedAt)) continue;
+        byId.set(characterId, {characterId, startedAt: now, lastPostTime: 0, nextPostAfter: now + postDelay(cfg)});
+        changed = true;
     }
+    if (changed) saveAIMomentSchedule([...byId.values()]);
+    return byId;
+}
+
+export function updateScheduleAfterPost(characterId: string, published = true): void {
+    const schedules = loadAIMomentSchedule();
+    let entry = schedules.find(s => s.characterId === characterId);
+    const now = Date.now();
+    if (!entry) {
+        entry = {characterId, startedAt: now, lastPostTime: 0, nextPostAfter: now};
+        schedules.push(entry);
+    }
+    if (published) entry.lastPostTime = now;
+    entry.nextPostAfter = now + postDelay(loadMomentsConfig());
+    saveAIMomentSchedule(schedules);
 }
 
 // ── Pending Reactions ──
@@ -334,9 +338,15 @@ export function savePendingReactions(tasks: PendingReaction[]): void {
 }
 
 export function addPendingReaction(task: Omit<PendingReaction, "id">): void {
+    addPendingReactions([task]);
+}
+
+export function addPendingReactions(batch: Omit<PendingReaction, "id">[]): void {
+    if (!batch.length) return;
     const tasks = loadPendingReactions();
-    tasks.push({ ...task, id: generateId("pr") });
+    for (const task of batch) tasks.push({ ...task, id: generateId("pr") });
     savePendingReactions(tasks);
+    if (isBrowser()) window.dispatchEvent(new Event("moments-reaction-added"));
 }
 
 export function removePendingReaction(taskId: string): void {
@@ -393,7 +403,16 @@ export function loadMomentsConfig(): MomentsInteractionConfig {
 
 export function saveMomentsConfig(config: MomentsInteractionConfig): void {
     if (typeof window === "undefined") return;
+    const previous = loadMomentsConfig();
     kvSet(MOMENTS_CONFIG_KEY, JSON.stringify(config));
+    if (previous.postIntervalMinHours === config.postIntervalMinHours &&
+        previous.postIntervalMaxHours === config.postIntervalMaxHours) return;
+    const schedules = loadAIMomentSchedule();
+    for (const entry of schedules) {
+        const anchor = entry.lastPostTime || (entry.startedAt ??= Date.now());
+        entry.nextPostAfter = anchor + postDelay(config);
+    }
+    saveAIMomentSchedule(schedules);
 }
 
 // ── Moments Notification (unread comments/replies) ──────────

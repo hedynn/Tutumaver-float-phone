@@ -1286,7 +1286,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
 
     return (
         <PageShell title="朋友圈互动设置" onBack={onBack} className="absolute inset-0 z-[100]">
-            <div className="page-menu profile-settings-menu">
+            <div className="page-menu profile-settings-menu followup-menu">
                 <div className="menu-group">
                     <ProfileSettingsSliderItem
                         icon={Radio}
@@ -1319,7 +1319,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                         icon={MessageSquare}
                         color={CONTENT_APP_ACCENTS.chat}
                         label="首条评论延迟"
-                        desc="发布后第一条评论的等待时间"
+                        desc="发布后多久开始生成评论"
                         value={config.firstCommentDelaySec}
                         valueLabel={`${config.firstCommentDelaySec}秒`}
                         min={5}
@@ -1331,7 +1331,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                         icon={MessageSquareDashed}
                         color={CONTENT_APP_ACCENTS.group_chat}
                         label="后续评论间隔"
-                        desc="连续评论之间的等待时间"
+                        desc="每隔多久生成下一条评论"
                         value={config.commentGapSec}
                         valueLabel={`${config.commentGapSec}秒`}
                         min={5}
@@ -1346,7 +1346,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                         icon={MessageSquare}
                         color={BINDING_ACCENTS.api}
                         label="评论概率"
-                        desc="角色看到动态后发表评论的概率"
+                        desc="角色看到动态后评论的概率"
                         value={Math.round(config.commentProb * 100)}
                         valueLabel={`${Math.round(config.commentProb * 100)}%`}
                         min={0}
@@ -1384,8 +1384,8 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                     <ProfileSettingsSliderItem
                         icon={Bell}
                         color={BINDING_ACCENTS.embedding}
-                        label="角色回复NPC评论延迟"
-                        desc="角色回复 NPC 评论前的等待时间"
+                        label="评论回复延迟"
+                        desc="角色和 NPC 回复前的等待"
                         value={config.replyDelaySec}
                         valueLabel={`${config.replyDelaySec}秒`}
                         min={1}
