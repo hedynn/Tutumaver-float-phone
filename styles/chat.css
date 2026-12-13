@@ -8367,3 +8367,44 @@
 .call-visual-editor :is(button, input, select, textarea):focus-visible { border-color: inherit !important; }
 
 /* v14: keep parent category headings at Preview scale; reduce only subordinate controls. */
+
+/* Chat profile · Time Letters and ordinary follow-ups */
+.page-menu.followup-menu {
+  padding-top: 12px;
+  padding-bottom: 16px;
+  gap: 12px;
+}
+.followup-menu .letters-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.followup-menu .letters-host:has(.letters-groups) > p { display: none; }
+.followup-menu .menu-item {
+  min-height: 48px;
+  padding: 11px 16px;
+}
+.followup-menu .menu-item:not(:last-child)::after { left: 16px; right: 16px; }
+.followup-menu .profile-slider-item { gap: 3px; padding-block: 9px; }
+.followup-menu .profile-settings-slider { margin-bottom: -9px; }
+.followup-menu .menu-group-desc { padding: 0 6px; }
+.followup-menu .menu-right, .followup-menu .letters-details {
+  font-size: calc(12px * var(--app-text-scale, 1));
+  color: var(--c-text);
+}
+.followup-menu .letters-details { padding: 0 16px 12px; overflow-wrap: anywhere; }
+.followup-menu .letters-details > .menu-item { padding: 8px 0; min-height: 44px; }
+.followup-menu .letters-details > .menu-item::after { left: 0; right: 0; }
+.followup-menu .letters-details > button { color: var(--c-text-title); min-height: 44px; }
+.followup-menu .letters-groups :is(select, input[type=number]) {
+  min-width: 0;
+  max-width: 50%;
+  min-height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--c-text);
+  text-align: right;
+  text-align-last: right;
+  font-size: calc(12px * var(--app-text-scale, 1));
+}
+.followup-menu .letters-groups input[type=number] { width: 5em; }

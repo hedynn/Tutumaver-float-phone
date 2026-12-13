@@ -47,6 +47,7 @@ import { kvGet, kvSet, kvSetAsync, kvRemove } from "@/lib/kv-db";
 import { formatCurrencyAmount, getWalletAssetEstimate, loadWalletState, WALLET_UPDATED_EVENT } from "@/lib/wallet-storage";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
 import {
+    Mail,
     Loader2,
     Bell,
     CloudUpload,
@@ -915,31 +916,44 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
 
     return (
         <PageShell title="时间来信与追发" onBack={onBack} className="absolute inset-0 z-[100]">
-            <div className="page-menu profile-settings-menu">
+            <div className="page-menu profile-settings-menu followup-menu">
                 <div className="menu-group">
                     <div className="menu-item">
-                        <span className="menu-label">内置时间来信 · 3.3.9</span>
-                        <Toggle checked={letters?.code === LETTERS_NATIVE && letters.enabled} onChange={enabled => {
-                            setNativeLetters(enabled);
-                            updateConfig({enabled: false});
-                            setLetters(getInstalledChatPlugin(LETTERS_ID));
-                        }} />
+                        <ProfileSettingsIcon icon={Mail} color={BINDING_ACCENTS.api} />
+                        <div className="menu-label-group">
+                            <span className="menu-label">时间来信</span>
+                            <span className="menu-desc">{letters && letters.code !== LETTERS_NATIVE
+                                ? "开启后接管原插件，保留设置和记录"
+                                : "按角色主动联系、记住约定，开启后关闭普通追发"}</span>
+                        </div>
+                        <div className="menu-right">
+                            <Toggle checked={letters?.code === LETTERS_NATIVE && letters.enabled} onChange={enabled => {
+                                setNativeLetters(enabled);
+                                updateConfig({enabled: false});
+                                setLetters(getInstalledChatPlugin(LETTERS_ID));
+                            }} />
+                        </div>
                     </div>
                 </div>
-                <p className="menu-group-desc mx-2">
-                    {letters && letters.code !== LETTERS_NATIVE
-                        ? "已检测到原插件。打开后将由内置版接管，沿用本机设置和记录。请先不要卸载原插件。"
-                        : "约定识别和历史扫描使用「设置 → 配置绑定 → 时间来信 API」，默认继承全局。角色发消息仍用聊天模型。启用后会关闭普通追发。"}
-                </p>
-                {letters?.enabled && <ChatPluginSlot name="settings.section" pluginId={LETTERS_ID} className="chat-plugin-settings-section" />}
+                {letters?.enabled && letters.code === LETTERS_NATIVE && <>
+                    <div className="letters-host">
+                        <ChatPluginSlot name="settings.section" pluginId={LETTERS_ID} />
+                        <p className="menu-group-desc">正在加载角色设置… 若长时间未显示，请检查插件安全模式或刷新页面。</p>
+                    </div>
+                    <p className="menu-group-desc">识别与扫描可在「设置 → 配置绑定 → 时间来信 API」单独指定模型，默认继承全局。发消息仍用聊天模型。</p>
+                </>}
                 {!letters?.enabled && <>
-                <p className="menu-group-desc mx-2">
-                    普通追发仅限单聊。角色可选择稍后补充，若你还没回复，到时会再次调用模型，也可以保持沉默。
-                </p>
                 <div className="menu-group">
-                    <div className="menu-item"><span className="menu-label">启用追发</span><Toggle checked={config.enabled!==false} onChange={enabled=>updateConfig({enabled})}/></div>
-                    <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最短等待" desc="角色选择等待时间的下限" value={config.anxietyMinDelay} valueLabel={`${config.anxietyMinDelay}秒`} min={5} max={300} step={5} onChange={v=>updateConfig({anxietyMinDelay:v,anxietyMaxDelay:Math.max(v,config.anxietyMaxDelay)})}/>
-                    <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最长等待" desc="角色选择等待时间的上限" value={config.anxietyMaxDelay} valueLabel={`${config.anxietyMaxDelay}秒`} min={15} max={600} step={15} onChange={v=>updateConfig({anxietyMaxDelay:v,anxietyMinDelay:Math.min(v,config.anxietyMinDelay)})}/>
+                    <div className="menu-item">
+                        <ProfileSettingsIcon icon={Send} color={BINDING_ACCENTS.preset} />
+                        <div className="menu-label-group">
+                            <span className="menu-label">普通追发</span>
+                            <span className="menu-desc">单聊未回复时，角色可再次调用模型补充消息</span>
+                        </div>
+                        <div className="menu-right"><Toggle checked={config.enabled!==false} onChange={enabled=>updateConfig({enabled})}/></div>
+                    </div>
+                    <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最短等待" value={config.anxietyMinDelay} valueLabel={`${config.anxietyMinDelay}秒`} min={5} max={300} step={5} onChange={v=>updateConfig({anxietyMinDelay:v,anxietyMaxDelay:Math.max(v,config.anxietyMaxDelay)})}/>
+                    <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最长等待" value={config.anxietyMaxDelay} valueLabel={`${config.anxietyMaxDelay}秒`} min={15} max={600} step={15} onChange={v=>updateConfig({anxietyMaxDelay:v,anxietyMinDelay:Math.min(v,config.anxietyMinDelay)})}/>
                     <ProfileSettingsSliderItem icon={Send} color={BINDING_ACCENTS.preset} label="连续追发上限" desc="你回复后重新计数" value={config.maxConsecutive??3} valueLabel={`${config.maxConsecutive??3}次`} min={1} max={10} step={1} onChange={v=>updateConfig({maxConsecutive:v})}/>
                 </div>
 

@@ -10,7 +10,7 @@ const src = esbuild.buildSync({
     export {saveApiConfigs,saveBindingConfig,loadBindingConfig,resolveAuxiliaryApiConfig} from "./lib/settings-storage";
     export * from "./lib/chat-plugin-storage";
   `, resolveDir: process.cwd() },
-  bundle:true, platform:"node", write:false,
+  jsx:"automatic", bundle:true, platform:"node", write:false,
 }).outputFiles[0].text;
 const mod = {exports:{}};
 new Function("module", "require", src)(mod, require);
@@ -58,8 +58,8 @@ api.setNativeLetters(false);
 assert.equal(api.lettersEnabled(),false);
 const on=(name,fn)=>handlers[name]=fn;
 letters.setup({
-  hooks:{on,transform:on},ui:{slot:noop,toast:noop},prompts:{clear:noop},
-  data:{sessions:{get:()=>({id:"s",contactId:"c"}),list},contacts:{list},characters:{get:noop,list},messages:{list}},
+  hooks:{on,transform:on},ui:{slot:on,toast:noop},prompts:{clear:noop},
+  data:{sessions:{get:()=>({id:"s",contactId:"c"}),list:()=>[{id:"s",contactId:"c"}]},contacts:{list},characters:{get:noop,list:()=>[{id:"c",name:"Alice"},{id:"d",name:"Bob"}]},messages:{list}},
   system:{log:noop,timers:{setTimeout:noop,setInterval:noop},
     storage:{get:k=>store[k],set:(k,v)=>store[k]=v},settings:{all:()=>settings,get:k=>settings[k],set:(k,v)=>settings[k]=v}},
 });
@@ -70,6 +70,38 @@ assert.equal(request("one").messages[0].content,pending.instruction);
 const save = id => handlers["message.beforePersist"]({message:{id:"m",sessionId:"s",role:"assistant",createdAt:"original",pluginRequestId:id}}).message;
 assert.equal(save(undefined).createdAt,"original");
 assert.equal(save("one").createdAt,new Date(pending.scheduledAt).toISOString());
+const dom = new (require("jsdom").JSDOM)("<main></main>");
+global.window=dom.window;
+global.document=window.document;
+const host=document.querySelector("main");
+const dispose=handlers["settings.section"](host);
+const tick=()=>new Promise(resolve=>setTimeout(resolve,40));
+await tick();
+const button = name => [...host.querySelectorAll("button")].find(b=>b.textContent.includes(name));
+assert.ok(button("角色独立设置"));
+assert.equal(button("扫描历史约定").disabled,false);
+for(const name of ["角色独立设置","待履约","履约补救","全部履约记录","运行日志"]){
+  button(name).click();
+  await tick();
+  assert.equal(button(name).getAttribute("aria-expanded"),"true");
+}
+assert.ok(button("复制全部日志"));
+const switches=()=>host.querySelectorAll('[role="switch"]');
+assert.equal(switches().length,4);
+switches()[1].click();
+await tick();
+assert.equal(store[stateKey].roleSettings["character:c"].enableQuietHours,true);
+const role=host.querySelector("select");
+role.value="character:d";
+role.dispatchEvent(new window.Event("change",{bubbles:true}));
+await tick();
+assert.equal(button("扫描历史约定").disabled,true);
+assert.equal(switches()[1].getAttribute("aria-checked"),"false");
+dispose();
+await tick();
+assert.equal(host.childElementCount,0);
+dom.window.close();
+console.log("PASS: native settings, role isolation, logs, records, scan availability");
 console.log("PASS: migration, single owner, request correlation, timestamps, private bubbles, status, public isolation");
 
 }
