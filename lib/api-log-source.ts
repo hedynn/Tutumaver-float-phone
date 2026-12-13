@@ -142,7 +142,7 @@ function legacyChatSource(log: DebugInfo, name: string) {
     if (offline || online) return chatSource(name, group, offline);
 }
 
-export function apiLogSource(log: DebugInfo) {
+function classifySource(log: DebugInfo) {
     const name = log.characterName?.trim() || "";
     const id = log.appId;
     if (id === "api_test" || (!id && log.source === "background" && (name === "接口测试" ||
@@ -205,4 +205,24 @@ export function apiLogSource(log: DebugInfo) {
         }
     }
     return legacyOutput(log) ?? source("未区分", name || "未标注来源");
+}
+
+// The name field also carries operation labels in older logs and background calls.
+// Only decorate the badge. Filters still group all characters under the same app.
+function appCharacter(log: DebugInfo, label: string) {
+    const name = log.characterName?.trim();
+    if (!name || log.appId === "custom_app") return "";
+    const tagged = /^(?:日记(?:翻译)?|iCity|Netflix观影总结|查手机|栖所|冒险|共创|阅读(?:对话)?|日历(?:批量)?|在场|小红书|剧情|提问箱|Weverse(?: Live)?|Lysn|X|Twitter|推特|YouTube|Ytb|油管|钱包|群聊)\s*[:：·]\s*(.+)$/i.exec(name);
+    if (tagged) return tagged[1].trim();
+    if (log.source === "background" || name.toLowerCase() === label.toLowerCase()) return "";
+    if (/^(?:adventure:|Weverse (?:Notice|Official|Schedule)|小红书(?:NPC|合并回复)|在场(?:主持人|主编)|世界线(?:广播草稿|推进)|购物(?:App|搜索)|韩网论坛|Theqoo |直播(?:回放)?摘要)/i.test(name)) return "";
+    if (/^(?:手记互动|iCity浏览|日记|油管|Ytb|推特|生成配角|名片建档)$/i.test(name)) return "";
+    return name;
+}
+
+export function apiLogSource(log: DebugInfo) {
+    const result = classifySource(log);
+    if (result.group !== "应用") return result;
+    const character = appCharacter(log, result.label);
+    return character ? {...result, title: result.title + " · " + character} : result;
 }
