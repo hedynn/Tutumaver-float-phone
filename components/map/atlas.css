@@ -6,7 +6,7 @@
   --c-adv-panel-bg:#fff;
   --c-adv-text:#19343a;
   --c-adv-text-dim:#51686a;
-  --c-adv-text-muted:#637579;
+  --c-adv-text-muted:#586b6e;
   --c-adv-accent:#126761;
   --c-adv-primary-bg:#175e57;
   --c-adv-primary-text:#fff;
@@ -14,7 +14,7 @@
   --c-adv-icon:#53696d;
   --c-adv-icon-active:#126761;
   --c-adv-narration:#465956;
-  --c-adv-system:#627471;
+  --c-adv-system:#586b6e;
   --c-adv-location:#176a64;
   --c-adv-body:#1f3235;
   --c-adv-choice-border:#d1e6e0;
@@ -51,7 +51,7 @@
 .atlas-hero div {padding:26px 20px}
 .atlas-hero small {font:700 10px/1.3 monospace;letter-spacing:.17em}
 .atlas-hero h1 {font-size:26px; font-weight:750; margin:4px 0 24px}
-.atlas-go {display:flex;align-items:center;justify-content:center;gap:6px;background:#175e57;color:white;font-weight:600;border-radius:24px;padding:11px 17px;font-size:13px}
+.atlas-go {display:flex;align-items:center;justify-content:center;gap:6px;background:var(--c-adv-primary-bg);color:var(--c-adv-primary-text);font-weight:600;border-radius:24px;padding:11px 17px;font-size:13px}
 .atlas-scroll>.atlas-go {width:100%;margin-top:28px;padding:14px}
 .atlas-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
 .atlas-strip {display:flex;gap:12px;overflow:auto; padding-bottom:16px; scrollbar-width:none}
@@ -72,9 +72,9 @@
 .atlas-tags {display:flex;gap:8px;flex-wrap:wrap}
 .atlas-tags button {display:flex;gap:6px;align-items:center;padding:8px 13px;color:#405659;background:#f2f6f5;border-radius:22px;font-size:.91em}
 .atlas-tags img {border-radius:50%;width:26px;height:26px;object-fit:cover}
-.atlas-tags button[aria-pressed=true] {background:#175e57;color:white}
+.atlas-tags button[aria-pressed=true] {background:var(--c-adv-primary-bg);color:var(--c-adv-primary-text)}
 .atlas-scroll section>input {margin-top:8px;padding:10px 2px;font-size:13px;width:100%;border-bottom:1px solid #e6edec}
-.atlas-grid input {width:100%;accent-color:#175e57}
+.atlas-grid input {width:100%;accent-color:var(--c-adv-primary-bg)}
 .atlas-scroll [role=alert] {margin-top:16px;color:#a1372b}
 
 .adventure-shell svg.lucide {

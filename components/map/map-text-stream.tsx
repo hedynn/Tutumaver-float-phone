@@ -99,7 +99,7 @@ export default function MapTextStream({
             ))}
           </div>
           <div style={{
-            fontSize: "calc(11px*var(--app-text-scale,1))", color: "var(--c-adv-accent-dim)",
+            fontSize: "calc(11px*var(--app-text-scale,1))", color: "var(--c-adv-accent)",
             fontFamily: "inherit", letterSpacing: "0.15em",
           }}>
             {loadingText || "DM 正在书写命运..."}

@@ -432,9 +432,7 @@
   flex-direction: row;
   width: 100%;
   will-change: transform;
-  /* Single source of truth: --swipe-page (React) = current page; --swipe-drag
-     (set imperatively while the finger is down) = live offset. */
-  transform: translate3d(calc(-100% * var(--swipe-page, 0) + var(--swipe-drag, 0px)), 0, 0);
+  transform: translate3d(calc(-100% * var(--swipe-page, 0)), 0, 0);
   transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 

@@ -285,7 +285,7 @@ export default function MapLobby({ onClose, onStartGame }: Props) {
     card: { padding: "14px 16px", borderRadius: 10, background: "#f5f8f7", border: "1px solid #dfebe9", marginBottom: 10 },
     label: { fontSize: "calc(12px*var(--app-text-scale,1))", color: "#53696d", marginBottom: 6 },
     input: { width: "100%", minHeight: 100, padding: 12, borderRadius: 8, border: "1px solid #dfebe9", background: "#f5f8f7", color: "#19343a", fontSize: "calc(14px*var(--app-text-scale,1))", fontFamily: "inherit", lineHeight: 1.6, resize: "vertical" as const, outline: "none", boxSizing: "border-box" as const },
-    primaryBtn: { width: "100%", padding: "14px 0", borderRadius: 10, border: "none", background: "#daf0eb", color: "#176d68", fontSize: "calc(15px*var(--app-text-scale,1))", fontWeight: 500, letterSpacing: "0.1em", cursor: "pointer", fontFamily: "inherit" },
+    primaryBtn: { width: "100%", padding: "14px 0", borderRadius: 10, border: "none", background: "var(--c-adv-primary-bg)", color: "var(--c-adv-primary-text)", fontSize: "calc(15px*var(--app-text-scale,1))", fontWeight: 500, letterSpacing: "0.1em", cursor: "pointer", fontFamily: "inherit" },
   };
 
   return (
@@ -473,8 +473,8 @@ export default function MapLobby({ onClose, onStartGame }: Props) {
                     key={section.key}
                     style={{
                       borderRadius: 10,
-                      border: `1px solid ${isOpen ? "rgba(200,160,100,0.22)" : "#dfebe9"}`,
-                      background: isOpen ? "rgba(200,160,100,0.06)" : "#f5f8f7",
+                      border: `1px solid ${isOpen ? "var(--c-adv-accent)" : "#dfebe9"}`,
+                      background: isOpen ? "var(--c-adv-choice-bg)" : "#f5f8f7",
                       overflow: "hidden",
                     }}
                   >
@@ -568,14 +568,14 @@ export default function MapLobby({ onClose, onStartGame }: Props) {
       {/* Delete confirm dialog */}
       {deleteConfirmId && (
         <div onClick={() => setDeleteConfirmId(null)} style={{ position: "absolute", inset: 0, zIndex: 50, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: "#fff", borderRadius: 12, border: "1px solid rgba(255,100,80,0.15)", padding: 20, maxWidth: 280, width: "100%", textAlign: "center" }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: "var(--c-adv-panel-bg)", borderRadius: 12, border: "1px solid var(--c-adv-input-border)", padding: 20, maxWidth: 280, width: "100%", textAlign: "center" }}>
             <div style={{ fontSize: "calc(14px*var(--app-text-scale,1))", fontWeight: 600, marginBottom: 8 }}>确认删除？</div>
             <div style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#53696d", marginBottom: 16 }}>这个世界的所有数据和存档将被永久删除</div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button onClick={() => setDeleteConfirmId(null)} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "1px solid #dfebe9", background: "transparent", color: "#53696d", fontSize: "calc(13px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit" }}>
+              <button onClick={() => setDeleteConfirmId(null)} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "1px solid var(--c-adv-input-border)", background: "transparent", color: "var(--c-adv-text-dim)", fontSize: "calc(13px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit" }}>
                 取消
               </button>
-              <button onClick={() => handleDelete(deleteConfirmId)} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "none", background: "rgba(255,80,60,0.2)", color: "rgba(255,100,80,0.9)", fontSize: "calc(13px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit" }}>
+              <button onClick={() => handleDelete(deleteConfirmId)} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "none", background: "var(--c-adv-primary-bg)", color: "var(--c-adv-primary-text)", fontSize: "calc(13px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit" }}>
                 删除
               </button>
             </div>
@@ -619,7 +619,7 @@ export default function MapLobby({ onClose, onStartGame }: Props) {
               <button
                 type="button"
                 onClick={() => setGenError(null)}
-                style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "none", background: "var(--c-adv-accent-dim)", color: "var(--c-adv-accent)", fontSize: "calc(12.5px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit", fontWeight: 600 }}
+                style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "none", background: "var(--c-adv-primary-bg)", color: "var(--c-adv-primary-text)", fontSize: "calc(12.5px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit", fontWeight: 600 }}
               >
                 知道了
               </button>

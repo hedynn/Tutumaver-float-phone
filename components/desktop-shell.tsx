@@ -1626,9 +1626,10 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     startX: number;
     startY: number;
     deltaX: number;
+    pageWidth: number;
     locked: "x" | "y" | null;
     pointerId: number | null;
-  }>({ startX: 0, startY: 0, deltaX: 0, locked: null, pointerId: null });
+  }>({ startX: 0, startY: 0, deltaX: 0, pageWidth: 0, locked: null, pointerId: null });
   const swipeLayerRef = useRef<HTMLDivElement | null>(null);
 
   // ── Edit mode (long-press drag) ──
@@ -2780,6 +2781,12 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   // Allow other components to switch apps via custom event
   const [chatInitSessionId, setChatInitSessionId] = useState<string | null>(null);
   const [activeChatSession, setActiveChatSession] = useState<ChatSession | null>(null);
+  // Keep the mounted chat memoized across desktop page changes.
+  const handleCloseChat = useCallback(() => {
+    setActiveApp(null);
+    setActiveChatSession(null);
+    setChatInitSessionId(null);
+  }, [setActiveApp]);
   const [customAppLaunchContext, setCustomAppLaunchContext] = useState<CustomAppLaunchState | null>(null);
   if (activeApp === toCustomAppIconId("theqoo.float.forum") && !marketTheqooMounted) {
     marketTheqooLaunchContextRef.current = customAppLaunchContext?.appId === "theqoo.float.forum"
@@ -4117,12 +4124,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     return swipeLayerRef.current?.getBoundingClientRect().width || shellRef.current?.getBoundingClientRect().width || 390;
   }, []);
 
-  // Live finger offset while dragging — a transient CSS var so moving doesn't
-  // re-render. Releasing sets it back to 0 and the CSS transition settles the page.
-  const setSwipeDrag = useCallback((px: number) => {
-    swipeLayerRef.current?.style.setProperty("--swipe-drag", `${px}px`);
-  }, []);
-
   const handleSwipeStart = useCallback((e: React.PointerEvent) => {
     if (activeApp) return;
     if (editMode && editDragRef.current) return;
@@ -4132,6 +4133,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     }
     // Start swipe tracking (works in both normal and edit mode)
     const s = swipeRef.current;
+    s.pageWidth = getSwipePageWidth();
     s.startX = e.clientX;
     s.startY = e.clientY;
     s.deltaX = 0;
@@ -4139,7 +4141,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     s.pointerId = e.pointerId;
     // Suppress the settle transition for 1:1 finger tracking while dragging.
     swipeLayerRef.current?.classList.add("phone-swipe-dragging");
-  }, [activeApp, editMode]);
+  }, [activeApp, editMode, getSwipePageWidth]);
 
   // ── 状态栏颜色自适应：检测当前背景亮度 ──
   useEffect(() => {
@@ -4239,10 +4241,9 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
 
     if (s.locked !== "x") return;
 
-    // Compute the pixel position from the committed page + finger delta, with
-    // rubber-banding past the first/last page, then express it as an offset from
-    // the current page's base (= the --swipe-drag CSS var).
-    const pageWidth = getSwipePageWidth();
+    // Only move the layer. Reading layout or updating an inherited property
+    // on each pointermove also makes the widgets compete with the gesture.
+    const pageWidth = s.pageWidth;
     const page = currentPageIndexRef.current;
     let translateX = -page * pageWidth + dx;
     const minTranslateX = -Math.max(0, pageCount - 1) * pageWidth;
@@ -4250,8 +4251,8 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     if (translateX < minTranslateX) translateX = minTranslateX + (translateX - minTranslateX) * 0.25;
 
     s.deltaX = dx;
-    setSwipeDrag(translateX + page * pageWidth);
-  }, [editMode, getSwipePageWidth, pageCount, setSwipeDrag]);
+    if (swipeLayerRef.current) swipeLayerRef.current.style.transform = `translate3d(${translateX}px, 0, 0)`;
+  }, [editMode, pageCount]);
 
   const handleSwipeEnd = useCallback((e: React.PointerEvent) => {
     // Clear long-press
@@ -4287,7 +4288,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
 
     const dx = s.deltaX;
     s.deltaX = 0;
-    const pageWidth = getSwipePageWidth();
+    const pageWidth = s.pageWidth;
     const swipeThreshold = Math.max(SWIPE_MIN_THRESHOLD, pageWidth * SWIPE_THRESHOLD_RATIO);
 
     const page = currentPageIndexRef.current;
@@ -4298,10 +4299,9 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
 
     // Re-enable the transition, clear the finger offset, and commit the page.
     // currentPageIndex is the single source of truth → CSS settles to it, no race.
-    swipeLayerRef.current?.classList.remove("phone-swipe-dragging");
-    setSwipeDrag(0);
+    swipeLayerRef.current?.style.removeProperty("transform");
     if (targetPageIndex !== page) setCurrentPageIndex(targetPageIndex);
-  }, [editMode, getSwipePageWidth, pageCount, setSwipeDrag]);
+  }, [editMode, pageCount]);
 
   const handleCloseXiaohongshu = useCallback((isBusy?: boolean) => {
     const shouldKeepMounted = isBusy ?? xiaohongshuBusy;
@@ -5232,7 +5232,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                     )}
                   </>
                 )}
-                {(chatVisited||activeApp==="chat")&&<section className="phone-app-pane" style={activeApp!=="chat"?{display:"none"}:undefined}><PhoneChatApp onClose={()=>{setActiveApp(null);setActiveChatSession(null);setChatInitSessionId(null);}} initialSessionId={chatInitSessionId} onSessionChange={setActiveChatSession}/></section>}
+                {(chatVisited||activeApp==="chat")&&<section className="phone-app-pane" style={activeApp!=="chat"?{display:"none"}:undefined}><PhoneChatApp onClose={handleCloseChat} initialSessionId={chatInitSessionId} onSessionChange={setActiveChatSession}/></section>}
                 {(netflixVisited||activeApp==="netflix")&&<section className="phone-app-pane" style={activeApp!=="netflix"?{display:"none"}:undefined}><NetflixApp visible={activeApp==="netflix"} onClose={()=>setActiveApp(null)}/></section>}
                 {(ytbVisited||activeApp==="ytb")&&<section className="phone-app-pane" style={activeApp!=="ytb"?{display:"none"}:undefined}><YtbApp visible={activeApp==="ytb"} onClose={()=>setActiveApp(null)} onNotice={setNotice}/></section>}
                 {(wvsVisited||activeApp==="weverse")&&<section className="phone-app-pane" style={activeApp!=="weverse"?{display:"none"}:undefined}><WeverseApp visible={activeApp==="weverse"} onClose={()=>setActiveApp(null)} onNotice={setNotice}/></section>}
