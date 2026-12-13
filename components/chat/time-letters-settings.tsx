@@ -120,11 +120,12 @@ function LettersSettings(p: Props) {
             {row("pending", CalendarCheck, colors.embedding, "待履约", <Records node={p.pendingCount}/>)}
             {row("recovery", RotateCcw, colors.regex, "履约补救")}
             {row("history", History, colors.memory, "全部履约记录", p.history + " 条")}
-            <button type="button" className="menu-item" disabled={!!p.scanHint} onClick={p.scan}>
+            <div className="menu-item letters-scan-row">
                 <span className="chat-info-icon" style={{ "--icon-color": colors.api } as CSSProperties}><ScanText size={22} strokeWidth={1.75}/></span>
                 <span className="menu-label-group"><span className="menu-label">扫描历史约定</span>
-                    <span className="menu-desc">{p.scanHint || "调用时间来信 API，仅扫描所选角色的单聊"}</span></span>
-            </button>
+                    <span className="menu-desc">{p.scanHint || "使用时间来信 API 扫描当前单聊"}</span></span>
+                <button type="button" className="letters-scan" aria-label="扫描历史约定" disabled={!!p.scanHint} onClick={p.scan}>扫描</button>
+            </div>
         </div>}
         <h3>运行诊断</h3>
         <div className="menu-group">{row("logs", ClipboardList, colors.preset, "运行日志", p.logs + " 条")}</div>

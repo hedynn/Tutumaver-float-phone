@@ -8420,3 +8420,18 @@
   font-size: calc(12px * var(--app-text-scale, 1));
 }
 .followup-menu .letters-groups input[type=number] { width: 5em; }
+
+.followup-menu .letters-scan-row { cursor: default; }
+.followup-menu .letters-scan {
+  flex: none;
+  min-width: 56px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--c-text-title) 8%, transparent);
+  color: var(--c-text-title);
+  font-size: calc(12px * var(--app-text-scale, 1));
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.followup-menu .letters-scan:disabled { opacity: .45; }

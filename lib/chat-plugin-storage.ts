@@ -86,6 +86,7 @@ export function saveChatPlugins(plugins: InstalledChatPlugin[]): void {
     emit(CHAT_PLUGINS_CHANGED_EVENT);
 }
 
+export const LETTERS_CHANGED_EVENT = "time-letters-changed";
 export const LETTERS_ID = "character-time-companion";
 export const LETTERS_NATIVE = "builtin:letters-through-time:3.3.9";
 
@@ -129,7 +130,7 @@ export async function setNativeLetters(enabled: boolean) {
         await kvInitializeGroup([{ key: CONFIG, value: JSON.stringify({enabled,settings:{},migrated:false}) }, {key: DATA,value:"{}"}]);
     }
     kvSet(CONFIG, JSON.stringify({...lettersConfig(), enabled}));
-    emit(CHAT_PLUGINS_CHANGED_EVENT);
+    emit(LETTERS_CHANGED_EVENT);
 }
 export function setLettersSetting(key: string, value: unknown) {
     const config = lettersConfig();

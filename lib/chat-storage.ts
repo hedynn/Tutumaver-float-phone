@@ -1386,6 +1386,12 @@ export function removeChatContact(characterId: string) {
 }
 
 // ── CRUD for Sessions ─────────────────────────
+// Hydration and saves already normalize these lists. Background lookups need
+// identities only, never refreshed previews (which sort the message history).
+export function getChatDirectory() {
+    return { sessions: _sessionsCache, contacts: _contactsCache };
+}
+
 export function loadChatSessions(): ChatSession[] {
     const normalized = normalizeChatSessions(_sessionsCache);
     const redirectedMessages = redirectMessagesToPreferredSessions(normalized.redirects);

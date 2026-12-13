@@ -1,4 +1,4 @@
-import { lettersEnabled, CHAT_PLUGINS_CHANGED_EVENT } from "./chat-plugin-storage";
+import { lettersEnabled, LETTERS_CHANGED_EVENT } from "./chat-plugin-storage";
 import {takeFollowUpIntent} from "./follow-up-intent";
 import {getCharacterSleep} from "./character-routine";
 import {ensureIdleDue,deferIdleCheck} from "./idle-reconnect-storage";
@@ -147,7 +147,7 @@ export function startFollowUpService() {
     if (stopInterval) return; // already running
     console.log("[FollowUp] Service started, polling every", POLL_INTERVAL_MS, "ms");
     clearSupersededFollowUps();
-    if (typeof window !== "undefined") window.addEventListener(CHAT_PLUGINS_CHANGED_EVENT, clearSupersededFollowUps);
+    if (typeof window !== "undefined") window.addEventListener(LETTERS_CHANGED_EVENT, clearSupersededFollowUps);
     extendScheduledOutboxGrace();
     stopInterval = bgSetInterval(pollSchedules, POLL_INTERVAL_MS);
     if (typeof window !== "undefined") {
@@ -169,7 +169,7 @@ export function startFollowUpService() {
 }
 
 export function stopFollowUpService() {
-    if (typeof window !== "undefined") window.removeEventListener(CHAT_PLUGINS_CHANGED_EVENT, clearSupersededFollowUps);
+    if (typeof window !== "undefined") window.removeEventListener(LETTERS_CHANGED_EVENT, clearSupersededFollowUps);
     if(typeof window!=="undefined")window.removeEventListener("chat-call-state",callStateHandler);
     activeCallSessions.clear();
     if (stopInterval) { stopInterval(); stopInterval = null; }

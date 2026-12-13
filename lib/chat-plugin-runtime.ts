@@ -10,7 +10,7 @@
 //  - URL 加 ?plugin-safe-mode=1 手动进入安全模式（逃生舱）
 
 import { kvGet, kvSet, kvRemove, hydrateKvDb } from "./kv-db";
-import { hydrateChatStorage, loadChatMessages, loadChatSessions, loadChatContacts, pushChatMessage, updateChatMessage, type ChatMessage } from "./chat-storage";
+import { hydrateChatStorage, getChatDirectory, loadChatMessages, loadChatSessions, loadChatContacts, pushChatMessage, updateChatMessage, type ChatMessage } from "./chat-storage";
 import { isMediaStoreRef, loadMediaBlob } from "./media-cache-storage";
 import { loadCharacters } from "./character-storage";
 import { loadApiConfigs, loadBindingConfig, resolveAuxiliaryApiConfig } from "./settings-storage";
@@ -18,7 +18,7 @@ import { simpleLLMCall } from "./api-helpers";
 import { getChatPluginHookBus } from "./chat-plugin-hooks";
 import { loadChatPluginModule } from "./chat-plugin-loader";
 import {
-    CHAT_PLUGINS_CHANGED_EVENT, LETTERS_ID, LETTERS_NATIVE,
+    CHAT_PLUGINS_CHANGED_EVENT, LETTERS_CHANGED_EVENT, LETTERS_ID, LETTERS_NATIVE,
     prepareLetters, lettersConfig, readLettersData, writeLettersData, setLettersSetting,
     getChatPluginVar,
     setChatPluginVar,
@@ -151,7 +151,7 @@ class ChatPluginRuntime {
 
     private async start(): Promise<void> {
         const sync = () => void this.syncLetters().catch(error => console.error("时间来信启动失败", error));
-        window.addEventListener(CHAT_PLUGINS_CHANGED_EVENT, sync);
+        window.addEventListener(LETTERS_CHANGED_EVENT, sync);
         sync();
         await Promise.allSettled([hydrateKvDb(), hydrateChatStorage()]);
 
@@ -405,10 +405,10 @@ class ChatPluginRuntime {
                     resolveMedia: (msg) => resolveChatMessageMedia(msg),
                 },
                 sessions: {
-                    list: () => loadChatSessions(),
-                    get: (id) => loadChatSessions().find(s => s.id === id) ?? null,
+                    list: () => native ? getChatDirectory().sessions : loadChatSessions(),
+                    get: (id) => (native ? getChatDirectory().sessions : loadChatSessions()).find(s => s.id === id) ?? null,
                 },
-                contacts: { list: () => loadChatContacts() },
+                contacts: { list: () => native ? getChatDirectory().contacts : loadChatContacts() },
                 characters: {
                     list: () => loadCharacters(),
                     get: (id) => loadCharacters().find(c => c.id === id) ?? null,

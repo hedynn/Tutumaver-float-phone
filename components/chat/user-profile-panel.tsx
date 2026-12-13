@@ -920,11 +920,7 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
         return () => { cancelled = true; window.clearTimeout(timeout); dispose?.(); };
     }, [enabled, attempt]);
     const defaults = getDefaultFollowUpConfig();
-    const [config, setConfig] = useState<FollowUpConfig>(defaults);
-
-    useEffect(() => {
-        setConfig(loadFollowUpConfig());
-    }, []);
+    const [config, setConfig] = useState<FollowUpConfig>(loadFollowUpConfig);
 
     const updateConfig = (patch: Partial<FollowUpConfig>) => {
         const next = { ...config, ...patch };
@@ -949,7 +945,6 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
                         </div>
                         <div className="menu-right">
                             <Toggle checked={enabled} onChange={async next => {
-                                if (status === "loading") return;
                                 try {
                                     await setNativeLetters(next);
                                     updateConfig({enabled: false});
@@ -958,27 +953,27 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
                             }} />
                         </div>
                     </div>
+                    {!enabled && (
+                        <div className="menu-item">
+                            <ProfileSettingsIcon icon={Send} color={BINDING_ACCENTS.preset} />
+                            <div className="menu-label-group">
+                                <span className="menu-label">普通追发</span>
+                                <span className="menu-desc">单聊未回复时，可补发消息</span>
+                            </div>
+                            <div className="menu-right"><Toggle checked={config.enabled!==false} onChange={enabled=>updateConfig({enabled})}/></div>
+                        </div>
+                    )}
                 </div>
                 {status === "loading" && <p className="menu-group-desc">正在读取本机记录…</p>}
                 {status === "error" && <button className="menu-group-desc" onClick={() => retry(n => n + 1)}>
                     读取失败，请保留旧插件。点此重试
                 </button>}
-                {status === "ready" && lettersConfig()?.migrated &&
-                    <p className="menu-group-desc">旧数据已迁入本机，卸载原插件不影响记录。</p>}
                 {enabled && <>
                     <div ref={host} className="letters-host" />
                     <p className="menu-group-desc">在「设置 → 配置绑定 → 时间来信 API」选择识别与扫描模型。发消息仍用聊天模型。</p>
                 </>}
-                {!enabled && status === "ready" && <>
+                {!enabled && config.enabled !== false && <>
                 <div className="menu-group">
-                    <div className="menu-item">
-                        <ProfileSettingsIcon icon={Send} color={BINDING_ACCENTS.preset} />
-                        <div className="menu-label-group">
-                            <span className="menu-label">普通追发</span>
-                            <span className="menu-desc">单聊未回复时，角色可再次调用模型补充消息</span>
-                        </div>
-                        <div className="menu-right"><Toggle checked={config.enabled!==false} onChange={enabled=>updateConfig({enabled})}/></div>
-                    </div>
                     <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最短等待" value={config.anxietyMinDelay} valueLabel={`${config.anxietyMinDelay}秒`} min={5} max={300} step={5} onChange={v=>updateConfig({anxietyMinDelay:v,anxietyMaxDelay:Math.max(v,config.anxietyMaxDelay)})}/>
                     <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最长等待" value={config.anxietyMaxDelay} valueLabel={`${config.anxietyMaxDelay}秒`} min={15} max={600} step={15} onChange={v=>updateConfig({anxietyMaxDelay:v,anxietyMinDelay:Math.min(v,config.anxietyMinDelay)})}/>
                     <ProfileSettingsSliderItem icon={Send} color={BINDING_ACCENTS.preset} label="连续追发上限" desc="你回复后重新计数" value={config.maxConsecutive??3} valueLabel={`${config.maxConsecutive??3}次`} min={1} max={10} step={1} onChange={v=>updateConfig({maxConsecutive:v})}/>
@@ -992,6 +987,8 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
                     </button>
                 </div>
                 </>}
+                {status === "ready" && lettersConfig()?.migrated &&
+                    <p className="menu-group-desc">旧数据已迁入本机，卸载原插件不影响记录。</p>}
             </div>
         </PageShell>
     );
