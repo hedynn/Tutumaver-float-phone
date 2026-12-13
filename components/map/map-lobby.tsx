@@ -313,7 +313,7 @@ export default function MapLobby({ onClose, onStartGame }: Props) {
       <div key={mode} className="atlas-scroll">
         {mode === "list" && <>
           <section className="atlas-hero">
-            <Vista index={4}/>
+            <Vista/>
             <div><small>WORLD ATLAS</small><h1>我的旅途</h1>
               <button className="atlas-go" onClick={() => { setError(null); setMode("create"); }}><Plus size={16}/>创建世界</button>
             </div>
@@ -324,7 +324,7 @@ export default function MapLobby({ onClose, onStartGame }: Props) {
               <button disabled={w.status === "generating"} onClick={() => w.status === "failed"
                 ? setGenError({reason:w.statusMessage || "生成失败",raw:w.failureRaw || ""})
                 : handleEnterWorld(w)}>
-                <Vista index={w.id.charCodeAt(w.id.length-1)%routes.length}/>
+                <Vista compact index={w.id.charCodeAt(w.id.length-1)%routes.length}/>
                 <span><strong>{w.skeleton.world.name || "新世界"}</strong>
                   <span>{w.status === "failed" ? "生成失败 · 查看详情" : w.status === "generating" ? "正在绘制地图…" : w.skeleton.world.lore || "进入世界"}</span>
                 </span>

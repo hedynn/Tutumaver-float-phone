@@ -1809,8 +1809,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                 minHeight: 69,
                 borderRadius: 9,
                 border: "none",
-                background: (freeText.trim() || freeAction.trim()) ? "var(--c-adv-accent-dim)" : "var(--c-adv-input-bg)",
-                color: (freeText.trim() || freeAction.trim()) ? "var(--c-adv-accent)" : "var(--c-adv-text-muted)",
+                background: (freeText.trim() || freeAction.trim()) ? "var(--c-adv-primary-bg, var(--c-adv-accent-dim))" : "var(--c-adv-input-bg)",
+                color: (freeText.trim() || freeAction.trim()) ? "var(--c-adv-primary-text, var(--c-adv-accent))" : "var(--c-adv-text-muted)",
                 cursor: (freeText.trim() || freeAction.trim()) && !freeModeReplying ? "pointer" : "default",
                 flexShrink: 0,
                 display: "grid",
@@ -1951,7 +1951,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
               }
               @keyframes result-pop { 0% { transform: scale(0.8) translateY(15px); opacity: 0; } 50% { transform: scale(1.1) translateY(-5px); } 100% { transform: scale(1) translateY(0); opacity: 1; } }
               @keyframes text-glow { 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
-              .roll-btn { padding: 14px 40px; border-radius: 100px; background: var(--c-adv-accent-dim); border: 1px solid var(--c-adv-accent); color: var(--c-adv-accent); font-size: calc(16px*var(--app-text-scale,1)); font-weight: 700; letter-spacing: 0.25em; cursor: pointer; font-family: inherit; box-shadow: 0 8px 32px rgba(0,0,0,0.15); transition: all 0.2s; position: relative; overflow: hidden; width: 100%; box-sizing: border-box; }
+              .roll-btn { padding: 14px 40px; border-radius: 100px; background: var(--c-adv-primary-bg, var(--c-adv-accent-dim)); border: 1px solid var(--c-adv-accent); color: var(--c-adv-primary-text, var(--c-adv-accent)); font-size: calc(16px*var(--app-text-scale,1)); font-weight: 700; letter-spacing: 0.25em; cursor: pointer; font-family: inherit; box-shadow: 0 8px 32px rgba(0,0,0,0.15); transition: all 0.2s; position: relative; overflow: hidden; width: 100%; box-sizing: border-box; }
               .roll-btn:hover { transform: translateY(-2px); opacity: 0.9; }
               .roll-btn:active { transform: translateY(1px); opacity: 0.8; }
             `}</style>
@@ -2392,7 +2392,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                           <span style={{ fontSize: "calc(8px*var(--app-text-scale,1))", padding: "1px 4px", borderRadius: 3, background: "var(--c-adv-input-border)", color: "var(--c-adv-text-muted)", fontFamily: "monospace", flexShrink: 0 }}>{selectedNode.type.toUpperCase()}</span>
                           <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", fontWeight: 600, color: "var(--c-adv-accent)", whiteSpace: "nowrap" }}>{selectedNode.name}</span>
                           {selectedNode.id === save.currentNodeId && (
-                            <span style={{ fontSize: "calc(8px*var(--app-text-scale,1))", padding: "1px 4px", borderRadius: 3, background: "var(--c-adv-accent-dim)", color: "var(--c-adv-accent-dim)", fontFamily: "monospace", flexShrink: 0 }}>HERE</span>
+                            <span style={{ fontSize: "calc(8px*var(--app-text-scale,1))", padding: "1px 4px", borderRadius: 3, background: "var(--c-adv-choice-bg)", color: "var(--c-adv-accent)", fontFamily: "monospace", flexShrink: 0 }}>HERE</span>
                           )}
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
@@ -3177,8 +3177,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
                   setShowSaveConfirm(false);
                 }} style={{
                   flex: 1, padding: "10px 0", borderRadius: 8,
-                  border: "none", background: "var(--c-adv-accent-dim)",
-                  color: "var(--c-adv-accent)", fontSize: "calc(13px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
+                  border: "none", background: "var(--c-adv-primary-bg, var(--c-adv-accent-dim))",
+                  color: "var(--c-adv-primary-text, var(--c-adv-accent))", fontSize: "calc(13px*var(--app-text-scale,1))", cursor: "pointer", fontFamily: "inherit",
                 }}>
                   保存
                 </button>
@@ -3246,8 +3246,8 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <button onClick={() => { persistSave({ ...save, timestamp: new Date().toISOString() }); onBack(); }} style={{
                 width: "100%", padding: "11px 0", borderRadius: 10,
-                background: "var(--c-adv-accent-dim)", border: "none",
-                color: "var(--c-adv-accent)", fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 500,
+                background: "var(--c-adv-primary-bg, var(--c-adv-accent-dim))", border: "none",
+                color: "var(--c-adv-primary-text, var(--c-adv-accent))", fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 500,
                 cursor: "pointer", fontFamily: "inherit", letterSpacing: "0.05em",
               }}>
                 保存并离开
