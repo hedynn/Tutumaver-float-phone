@@ -1600,61 +1600,79 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
                 {(["shop", "food"] as ShoppingMode[]).map(mode => <button key={mode} type="button" onClick={() => selectedTab === "cart" ? setCartMode(mode) : setOrdersMode(mode)} style={{ flex: 1, padding: 9, border: 0, borderRadius: 13, fontSize: 12, background: (selectedTab === "cart" ? cartMode : ordersMode) === mode ? "var(--shop-accent)" : "var(--shop-card)", color: (selectedTab === "cart" ? cartMode : ordersMode) === mode ? "var(--shop-on-accent)" : "var(--shop-sub)" }}>{mode === "shop" ? "商城" : "外卖"}</button>)}
               </div>}
 
-              {selectedTab === "cart" && cartMode === "food" && <section style={{ display: "grid", gap: 12 }}>
-                <h2 style={{ fontSize: 17, margin: 0 }}>外卖购物车</h2>
-                {Array.from(new Set(state.foodCartItems.map(item => item.currency || "CNY"))).length > 1 && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{Array.from(new Set(state.foodCartItems.map(item => item.currency || "CNY"))).map(currency => <button key={currency} type="button" onClick={() => setSelectedFoodCurrency(currency)} style={{ padding: "7px 12px", borderRadius: 14, border: currency === foodCurrency ? "1px solid var(--shop-accent)" : "1px solid var(--shop-border)", background: currency === foodCurrency ? "var(--shop-tint)" : "var(--shop-card)" }}>{currency}</button>)}</div>}
-                {!state.foodCartItems.length ? <div className="cp-shopping-status">暂时没有外卖商品</div> : checkoutFoodItems.map(item => <div key={item.id} data-reverse-shopping-id={item.id} style={{ background: "var(--shop-card)", padding: 14, borderRadius: 16, display: "flex", alignItems: "center", gap: 10 }}><span style={{ fontSize: 25 }}>{/(?:https?:\/\/|www\.)/i.test(item.previewIcon || "") ? "🥡" : item.previewIcon || "🥡"}</span><div style={{ flex: 1, minWidth: 0 }}><strong style={{ fontSize: 12 }}>{item.title}</strong><p style={{ fontSize: 11, color: "#888", margin: "3px 0" }}>{item.selectedOptions?.join(" / ") || item.merchantLabel} · {item.priceLabel}</p></div><button type="button" onClick={() => persist(current => ({ ...current, foodCartItems: current.foodCartItems.filter(entry => entry.id !== item.id) }))} aria-label="从外卖购物车删除" style={{ border: 0, background: "var(--shop-card)", color: "#777" }}><Trash2 size={15} /></button></div>)}
-                {state.foodCartItems.length > 0 && <><strong style={{ textAlign: "right", fontSize: 14 }}>{formatCurrencyAmount(foodTotal, foodCurrency)}</strong><button type="button" onClick={() => { setRecipientId(""); setRecipientAddressId(""); setPaymentError(null); setFoodCheckoutOpen(true); }} style={{ padding: 13, border: 0, borderRadius: 16, background: "var(--shop-accent)", color: "var(--shop-on-accent)" }}>去结算</button></>}
-              </section>}
+              {selectedTab === "cart" && (() => {
+                const isFoodCart = cartMode === "food";
+                const allItems = isFoodCart ? state.foodCartItems : state.cartItems;
+                const currency = isFoodCart ? foodCurrency : cartCurrency;
+                const currencies = [...new Set(allItems.map(item => item.currency || "CNY"))];
+                const visibleItems = isFoodCart ? checkoutFoodItems : filteredCartItems.filter(item => (item.currency || "CNY") === cartCurrency);
+                const orderAmount = isFoodCart ? formatCurrencyAmount(foodTotal, foodCurrency) : formatShoppingAmount(cartTotals.orderAmount, cartCurrency);
+                const totalAmount = isFoodCart ? orderAmount : formatShoppingAmount(cartTotals.totalPayment, cartCurrency);
+                const openCartCheckout = () => {
+                  if (!isFoodCart) {
+                    openCheckoutSheet();
+                    return;
+                  }
+                  setRecipientId("");
+                  setRecipientAddressId("");
+                  setPaymentError(null);
+                  setFoodCheckoutOpen(true);
+                };
 
-              {selectedTab === "cart" && cartMode === "shop" && (
-                <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                return <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "var(--shop-ink)", margin: "0 0 8px 4px" }}>Cart</h2>
-                  {Array.from(new Set(state.cartItems.map(item => item.currency || "CNY"))).length > 1 && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{Array.from(new Set(state.cartItems.map(item => item.currency || "CNY"))).map(currency => <button key={currency} type="button" onClick={() => setSelectedShopCurrency(currency)} style={{ padding: "7px 12px", borderRadius: 14, border: currency === cartCurrency ? "1px solid var(--shop-accent)" : "1px solid var(--shop-border)", background: currency === cartCurrency ? "var(--shop-tint)" : "var(--shop-card)" }}>{currency}</button>)}</div>}
-                  {state.cartItems.length === 0 ? (
+                  {currencies.length > 1 && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{currencies.map(option => <button key={option} type="button" onClick={() => isFoodCart ? setSelectedFoodCurrency(option) : setSelectedShopCurrency(option)} style={{ padding: "7px 12px", borderRadius: 14, border: option === currency ? "1px solid var(--shop-accent)" : "1px solid var(--shop-border)", background: option === currency ? "var(--shop-tint)" : "var(--shop-card)" }}>{option}</button>)}</div>}
+                  {allItems.length === 0 ? (
                     <div className="cp-shopping-status cp-empty-copy" style={{ minHeight: "220px" }}>
                       <p>购物车是空的</p>
                     </div>
                   ) : null}
-                  {state.cartItems.length > 0 && filteredCartItems.length === 0 ? (
+                  {!isFoodCart && allItems.length > 0 && filteredCartItems.length === 0 ? (
                     <div className="cp-shopping-status cp-empty-copy" style={{ minHeight: "220px" }}>
                       <p>没有找到相关购物车商品</p>
                     </div>
                   ) : null}
-                  {filteredCartItems.filter(item => (item.currency || "CNY") === cartCurrency).map(item => (
-                    (() => {
-                      const quantity = parseShoppingQuantity(item.quantityLabel);
-                      return (
-                        <div
-                          key={item.id}
-                          data-reverse-shopping-id={item.id}
-                          onClick={() => openProduct(item, { detailLabel: "Description" })}
-                          onKeyDown={(event) => {
-                            if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
-                            event.preventDefault();
-                            openProduct(item, { detailLabel: "Description" });
-                          }}
-                          role="button"
-                          tabIndex={0}
-                          style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", background: "var(--shop-card)", borderRadius: "16px", padding: "16px", display: "flex", alignItems: "center", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.03)", gap: "16px", textAlign: "left", cursor: "pointer" }}
-                        >
-                          <div style={{ width: "80px", height: "80px", background: "var(--shop-surface)", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "calc(36px*var(--app-text-scale,1))", flexShrink: 0 }}>
-                            {/(?:https?:\/\/|www\.)/i.test(item.previewIcon || "") ? (item.mode === "food" ? "🥡" : "🛍️") : item.previewIcon || (item.mode === "food" ? "🥡" : "🛍️")}
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", minWidth: 0, gap: "8px" }}>
-                              <strong style={{ flex: "1 1 0", fontSize: "calc(13px*var(--app-text-scale,1))", color: "var(--shop-ink)", fontWeight: 600, display: "block", minWidth: 0 }}>{renderShoppingCardText(item.title)}</strong>
-                              <button type="button" aria-label="移出购物车" onClick={(event) => {
-                                event.stopPropagation();
+                  {visibleItems.map(item => {
+                    const quantity = parseShoppingQuantity(item.quantityLabel);
+                    return (
+                      <div
+                        key={item.id}
+                        data-reverse-shopping-id={item.id}
+                        onClick={isFoodCart ? undefined : () => openProduct(item, { detailLabel: "Description" })}
+                        onKeyDown={isFoodCart ? undefined : (event) => {
+                          if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+                          event.preventDefault();
+                          openProduct(item, { detailLabel: "Description" });
+                        }}
+                        role={isFoodCart ? undefined : "button"}
+                        tabIndex={isFoodCart ? undefined : 0}
+                        style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", background: "var(--shop-card)", borderRadius: "16px", padding: "16px", display: "flex", alignItems: "center", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.03)", gap: "16px", textAlign: "left", cursor: isFoodCart ? undefined : "pointer" }}
+                      >
+                        <div style={{ width: "80px", height: "80px", background: "var(--shop-surface)", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "calc(36px*var(--app-text-scale,1))", flexShrink: 0 }}>
+                          {/(?:https?:\/\/|www\.)/i.test(item.previewIcon || "") ? (item.mode === "food" ? "🥡" : "🛍️") : item.previewIcon || (item.mode === "food" ? "🥡" : "🛍️")}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", minWidth: 0, gap: "8px" }}>
+                            <strong style={{ flex: "1 1 0", fontSize: "calc(13px*var(--app-text-scale,1))", color: "var(--shop-ink)", fontWeight: 600, display: "block", minWidth: 0 }}>{renderShoppingCardText(item.title)}</strong>
+                            <button type="button" aria-label={isFoodCart ? "从外卖购物车删除" : "移出购物车"} onClick={(event) => {
+                              event.stopPropagation();
+                              if (isFoodCart) {
+                                persist(current => ({ ...current, foodCartItems: current.foodCartItems.filter(entry => entry.id !== item.id) }));
+                              } else {
                                 setConfirmCartDeleteItemId(item.id);
-                              }} style={{ border: "none", background: "transparent", color: "var(--shop-accent)", padding: 0 }}>
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                            <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "var(--shop-sub)", marginTop: "4px" }}>{item.merchantLabel}</span>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px" }}>
-                              <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "var(--shop-ink)", fontWeight: "bold" }}>{item.priceLabel}</span>
-                              <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "var(--shop-surface)", borderRadius: "14px", padding: "4px 8px" }}>
+                              }
+                            }} style={{ border: "none", background: "transparent", color: "var(--shop-accent)", padding: 0 }}>
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                          <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "var(--shop-sub)", marginTop: "4px" }}>{item.merchantLabel}</span>
+                          {isFoodCart && item.selectedOptions?.length ? <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "var(--shop-sub)", marginTop: "4px" }}>{item.selectedOptions.join(" / ")}</span> : null}
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px" }}>
+                            <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "var(--shop-ink)", fontWeight: "bold" }}>{item.priceLabel}</span>
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "var(--shop-surface)", borderRadius: "14px", padding: "4px 8px" }}>
+                              {isFoodCart ? (
+                                <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", fontWeight: 500 }}>×{quantity}</span>
+                              ) : <>
                                 <button type="button" aria-label={quantity > 1 ? "减少数量" : "删除商品"} onClick={(event) => {
                                   event.stopPropagation();
                                   if (quantity > 1) {
@@ -1672,38 +1690,38 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
                                 }} style={{ border: "none", background: "transparent", color: "var(--shop-ink)", padding: 0, display: "flex" }}>
                                   <Plus size={12} />
                                 </button>
-                              </div>
+                              </>}
                             </div>
                           </div>
                         </div>
-                      );
-                    })()
-                  ))}
-                  {state.cartItems.length > 0 && !normalizedCartSearchQuery ? (
+                      </div>
+                    );
+                  })}
+                  {allItems.length > 0 && (isFoodCart || !normalizedCartSearchQuery) ? (
                     <div style={{ marginTop: "16px", background: "var(--shop-card)", borderRadius: "16px", padding: "20px", boxShadow: "0 4px 20px rgba(0,0,0,0.03)" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "calc(12px*var(--app-text-scale,1))", color: "var(--shop-sub)", marginBottom: "12px" }}>
                         <span>Order Amount</span>
-                        <span style={{ color: "var(--shop-ink)", fontWeight: 500 }}>{formatShoppingAmount(cartTotals.orderAmount, cartCurrency)}</span>
+                        <span style={{ color: "var(--shop-ink)", fontWeight: 500 }}>{orderAmount}</span>
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "calc(14px*var(--app-text-scale,1))", color: "var(--shop-ink)", fontWeight: "bold", borderTop: "1px dashed var(--shop-border)", paddingTop: "16px", marginBottom: "24px" }}>
                         <span>Total Payment</span>
-                        <span>{formatShoppingAmount(cartTotals.totalPayment, cartCurrency)}</span>
+                        <span>{totalAmount}</span>
                       </div>
                       <div style={{ display: "grid", gap: "10px" }}>
-                        <button type="button" onClick={openCheckoutSheet} style={{ width: "100%", background: "var(--shop-accent)", color: "var(--shop-on-accent)", borderRadius: "24px", padding: "14px 0", fontSize: "calc(14px*var(--app-text-scale,1))", fontWeight: "bold", border: "none" }}>结算 {cartCurrency} 商品</button>
-                        <button
+                        <button type="button" onClick={openCartCheckout} style={{ width: "100%", background: "var(--shop-accent)", color: "var(--shop-on-accent)", borderRadius: "24px", padding: "14px 0", fontSize: "calc(14px*var(--app-text-scale,1))", fontWeight: "bold", border: "none" }}>{isFoodCart ? "去结算" : `结算 ${cartCurrency} 商品`}</button>
+                        {!isFoodCart && <button
                           type="button"
                           onClick={openPaymentRequestSheet}
                           style={{ width: "100%", background: "var(--shop-tint)", color: "var(--shop-ink)", borderRadius: "24px", padding: "13px 0", fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 800, border: "1px solid color-mix(in srgb, var(--shop-accent) 18%, transparent)", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
                         >
                           <HeartHandshake size={16} strokeWidth={2.4} />
                           请TA代付
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   ) : null}
-                </section>
-              )}
+                </section>;
+              })()}
 
               {selectedTab === "orders" && (
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
