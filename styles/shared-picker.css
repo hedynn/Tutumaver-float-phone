@@ -59,7 +59,6 @@ select:is(.ui-select, .ui-input, .chat-user-voice-select),
 /* Native settings controls that use a plain input instead of the common component. */
 :is(
   .chat-info-menu .inspection-schedule input[type="number"],
-  .followup-menu .letters-groups .menu-item input[inputmode="numeric"],
   .story-settings-page :is(.story-settings-field, .story-number-grid, .story-scheme-editor) :is(input:not([type="range"], [type="color"], [type="checkbox"], [type="radio"], [type="file"]), textarea)
 ):where(:not([data-phone-appearance="night"] *, [data-chat-theme="dark"] *)) {
   background-color: var(--ui-field-fill);
