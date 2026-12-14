@@ -6,7 +6,7 @@
 // 会话里显式设置的字段覆盖全局，其余（音频来源、子开关）继承全局。
 
 import { withDefaultChatSound } from "@/lib/default-notification-sounds";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { BellRing } from "lucide-react";
 import {
     loadChatAppSettings,
@@ -18,7 +18,7 @@ import {
 import { dispatchChatMessageNotice } from "@/lib/chat-notification-events";
 import { previewChatSound } from "@/lib/chat-sound";
 import { Toggle } from "@/components/ui/form";
-import { ChatSoundSourceEditor, SOUND_ITEMS } from "./chat-sound-editor";
+import { ChatSoundIcon, ChatSoundSourceEditor, SOUND_ITEMS } from "./chat-sound-editor";
 
 type SoundMode = "inherit" | "custom" | "off";
 
@@ -34,10 +34,8 @@ const MODE_OPTIONS: [SoundMode, string][] = [
     ["off", "关闭"],
 ];
 
-export function SessionChatSoundsSection({ session, accent, onUpdate }: {
+export function SessionChatSoundsSection({ session, onUpdate }: {
     session: ChatSession;
-    /** 图标圆片颜色，与聊天信息页其它行保持一致 */
-    accent: string;
     onUpdate: (updates: Partial<ChatSession>) => void;
 }) {
     const [sounds, setSounds] = useState<ChatSoundsConfig>(() => session.sounds || {});
@@ -97,9 +95,7 @@ export function SessionChatSoundsSection({ session, accent, onUpdate }: {
                 return (
                     <div key={kind} className="chat-sound-block">
                         <div className="menu-item">
-                            <span className="chat-info-icon" style={{ "--icon-color": accent } as CSSProperties}>
-                                <Icon size={22} strokeWidth={1.75} />
-                            </span>
+                            <ChatSoundIcon kind={kind} icon={Icon} />
                             <div className="menu-label-group">
                                 <span className="menu-label">{label}</span>
                                 <span className="menu-desc">

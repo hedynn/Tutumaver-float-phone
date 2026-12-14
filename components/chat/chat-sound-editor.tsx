@@ -21,6 +21,14 @@ export const SOUND_ITEMS: {
     { kind: "hangup", icon: PhoneOff, label: "挂断音效", desc: "通话结束或挂断时播放" },
 ];
 
+export function ChatSoundIcon({ kind, icon: Icon }: { kind: ChatSoundKind; icon: LucideIcon }) {
+    return (
+        <span className="chat-info-icon chat-sound-kind-icon" data-sound-kind={kind} aria-hidden="true">
+            <Icon size={22} strokeWidth={1.75} />
+        </span>
+    );
+}
+
 /**
  * 音频来源编辑器：选择音频文件 / 填音频 URL / 试听 / 清除。
  * 只负责编辑传入的 config，不关心它存在全局还是会话里。

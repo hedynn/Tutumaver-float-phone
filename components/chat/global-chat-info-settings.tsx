@@ -28,7 +28,7 @@ import {
 } from "@/lib/chat-storage";
 import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
 import { dispatchChatMessageNotice } from "@/lib/chat-notification-events";
-import { ChatSoundSourceEditor, SOUND_ITEMS } from "./chat-sound-editor";
+import { ChatSoundIcon, ChatSoundSourceEditor, SOUND_ITEMS } from "./chat-sound-editor";
 import { previewChatSound } from "@/lib/chat-sound";
 import {
     GLOBAL_CHAT_STATUS_REGION_ID,
@@ -84,7 +84,7 @@ function ChatSoundsSection() {
                 return (
                     <div key={kind} className="chat-sound-block">
                         <div className="menu-item">
-                            <Icon size={20} className="text-[var(--c-icon)]" />
+                            <ChatSoundIcon kind={kind} icon={Icon} />
                             <div className="menu-label-group"><span className="menu-label">{label}</span><span className="menu-desc">{desc}</span></div>
                             <div className="menu-right">
                                 <Toggle checked={enabled} onChange={checked => changeSound(kind, { enabled: checked })} />

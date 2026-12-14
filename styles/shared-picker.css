@@ -1,0 +1,57 @@
+/* Native form pickers share the same fill as Settings' API configuration fields.
+ * Keep sizing, typography, native option menus, and bespoke app controls. */
+:root {
+  --ui-picker-light: #f2f2f7;
+  --ui-picker-radius: 11px;
+  --ui-picker-night: #3a3a3c;
+  --ui-picker-fill: var(--ui-picker-light);
+  --ui-picker-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3.5 4.5 2.5-2.5 2.5 2.5 m-5 3 2.5 2.5 2.5-2.5' fill='none' stroke='%236d7078' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:is([data-phone-appearance="night"], .chat-app[data-chat-theme="dark"]) {
+  --ui-picker-fill: var(--ui-picker-night);
+  --ui-picker-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3.5 4.5 2.5-2.5 2.5 2.5 m-5 3 2.5 2.5 2.5-2.5' fill='none' stroke='%23c3c3cb' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.chat-app[data-chat-theme="dark"] { --ui-picker-fill: var(--c-input, #292d32); }
+.chat-app[data-chat-theme="light"] { --ui-picker-fill: var(--ui-picker-light); }
+
+select:is(.ui-select, .ui-input, .chat-user-voice-select),
+:is(.settings-unified, .story-settings-page, .story-mini-phone-group-select, .lab-chat-settings) select,
+.followup-menu .letters-groups .menu-item select,
+.menu-item > select,
+.calendar-edit-modal select.ui-select,
+.call-visual-editor .call-visual-extra > .call-visual-subsection .menu-right select.ui-input {
+  background-color: var(--ui-picker-fill);
+  border-radius: var(--ui-picker-radius);
+}
+
+/* Render a neutral chevron where Safari would otherwise paint its own solid gray button.
+ * Keep listboxes, app-owned custom wrappers, and their existing arrows untouched. */
+:is(select.chat-user-voice-select, .settings-unified select.ui-select):not([multiple], [size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: var(--ui-picker-chevron);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px;
+  padding-inline-end: 24px;
+  text-overflow: ellipsis;
+}
+
+.settings-unified .model-combobox-field > input {
+  background: transparent;
+  border: 0;
+}
+
+/* Keep category colors on the icon only, not on the sound-mode selections. */
+.chat-sound-kind-icon[data-sound-kind="newMessage"] { --sound-day: #2563c9; --sound-night: #92b9ff; }
+.chat-sound-kind-icon[data-sound-kind="sendMessage"] { --sound-day: #147a80; --sound-night: #80d4d6; }
+.chat-sound-kind-icon[data-sound-kind="incomingCall"] { --sound-day: #27824a; --sound-night: #8adcaa; }
+.chat-sound-kind-icon[data-sound-kind="outgoingCall"] { --sound-day: #a75f12; --sound-night: #f8bc7f; }
+.chat-sound-kind-icon[data-sound-kind="hangup"] { --sound-day: #bc4356; --sound-night: #f5a2ae; }
+.chat-info-icon.chat-sound-kind-icon {
+  --icon-color: var(--sound-day);
+  background: color-mix(in srgb, var(--icon-color) 11%, var(--c-page-body-bg));
+}
+:is([data-phone-appearance="night"], .chat-app[data-chat-theme="dark"]) .chat-sound-kind-icon {
+  --icon-color: var(--sound-night);
+}

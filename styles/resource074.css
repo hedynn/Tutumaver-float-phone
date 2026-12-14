@@ -1,6 +1,6 @@
 /* Resource 074: scoped, compact surfaces. Other apps retain their own design systems. */
 .model-combobox{position:relative;min-width:0;width:100%;font:inherit}
-.model-combobox-field{display:flex;align-items:center;min-width:0;border-radius:12px;background:var(--c-input,#f5f5f7)}
+.model-combobox-field{display:flex;align-items:center;min-width:0;border-radius:12px;background:var(--ui-picker-fill)}
 .model-combobox-field input{flex:1;min-width:0;width:0;border:0;background:transparent}
 .model-combobox-field>button{flex:none;display:grid;place-items:center;width:36px;height:40px;border:0;background:transparent;color:inherit}
 .model-combobox-options{max-height:220px;overflow:auto;overscroll-behavior:contain;background:var(--c-card,#fff);border-radius:12px;margin-top:6px;box-shadow:0 4px 14px #0001}

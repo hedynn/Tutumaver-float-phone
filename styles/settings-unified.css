@@ -1,6 +1,6 @@
 /* Settings share one grouped surface; scoped to the Settings application. */
 .settings-unified {
- --settings-background:#f2f2f7; --settings-card:#fff; --settings-field:#f2f2f7;
+ --settings-background:#f2f2f7; --settings-card:#fff; --settings-field:var(--ui-picker-light);
  --settings-ink:#202124; --settings-muted:#74747b; --settings-border:rgba(60,60,67,.12);
  --c-card:var(--settings-card); --c-surface:var(--settings-field);
  --c-text:var(--settings-ink); --c-text-title:var(--settings-ink);
@@ -11,7 +11,7 @@
 .settings-unified :is(.card-card,.card-featured,.card-hero,.g-card,.app-card,.ui-config-card,.ui-entry-card,.ui-collapsible,.settings-account-card,.binding-choice-card,.binding-aux-select,.binding-detail-card,.settings-option-group,.ui-group-card,.menu-group){background:var(--settings-card)!important;color:var(--settings-ink);border:0;border-radius:16px;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .settings-unified :is(.settings-menu-section-title,.menu-desc,.binding-choice-desc,.binding-priority-note,.ai-media-note){color:var(--settings-muted)}
 .settings-unified .settings-menu-section-title{margin:0 0 10px 4px;font-size:calc(12px * var(--app-text-scale,1));letter-spacing:.02em}
-.settings-unified :is(.ui-input,.ui-select,select,textarea){background:var(--settings-field);color:var(--settings-ink);border:1px solid var(--settings-border);border-radius:11px;box-shadow:none}
+.settings-unified :is(.ui-input,.ui-select,select,textarea){background:var(--settings-field);color:var(--settings-ink);border:1px solid var(--settings-border);border-radius:var(--ui-picker-radius);box-shadow:none}
 .settings-unified .settings-option-group{overflow:hidden}
 .settings-unified .ai-media-row{padding:15px 16px;min-height:52px;border-bottom:1px solid var(--settings-border);background:transparent;color:var(--settings-ink);font-size:calc(14px * var(--app-text-scale,1))}
 .settings-unified .ai-media-row:last-child{border-bottom:0}
@@ -30,7 +30,7 @@
 .settings-unified .settings-dialog-heading button{padding:6px;border:0;border-radius:50%;background:var(--settings-field);color:inherit}
 .settings-unified .settings-prompt-text{width:100%;min-height:160px;height:36vh;max-height:360px;resize:vertical;overflow:auto;padding:13px;line-height:1.7;font-size:calc(14px * var(--app-text-scale,1));box-sizing:border-box}
 .settings-unified .settings-prompt-actions{display:flex;justify-content:space-between;gap:12px;flex:none}
-[data-phone-appearance="night"] .settings-unified{--settings-background:#1c1c1e;--settings-card:#2c2c2e;--settings-field:#3a3a3c;--settings-ink:#f2f2f7;--settings-muted:#aaaab1;--settings-border:rgba(255,255,255,.12);color-scheme:dark}
+[data-phone-appearance="night"] .settings-unified{--settings-background:#1c1c1e;--settings-card:#2c2c2e;--settings-field:var(--ui-picker-night);--settings-ink:#f2f2f7;--settings-muted:#aaaab1;--settings-border:rgba(255,255,255,.12);color-scheme:dark}
 
 .settings-unified :is(.menu-label,.binding-choice-label,.binding-choice-value){color:var(--settings-ink)}
 .settings-unified .binding-picker-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
@@ -122,7 +122,7 @@
 .settings-unified .ai-media-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;box-sizing:border-box;text-align:left;font-family:inherit;line-height:1.5;min-width:0}
 
 .settings-unified {color-scheme:light;--c-card-border:var(--settings-border);--c-panel-border:var(--settings-border);--c-input-border:var(--settings-border)}
-[data-phone-appearance="night"] .settings-unified :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),textarea,select){color:var(--settings-ink);border-color:var(--settings-border);background-color:var(--settings-field)}
+[data-phone-appearance="night"] .settings-unified :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(:where(.model-combobox-field > input)),textarea,select){color:var(--settings-ink);border-color:var(--settings-border);background-color:var(--settings-field)}
 [data-phone-appearance="night"] .settings-unified .voice-favorite-filters button{background:var(--settings-card);color:var(--settings-ink)}
 [data-phone-appearance="night"] .settings-unified .voice-favorite-filters button[aria-pressed="true"]{background:var(--settings-ink);color:var(--settings-background);border-color:var(--settings-ink)}
 

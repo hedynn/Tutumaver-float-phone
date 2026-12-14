@@ -1749,7 +1749,7 @@ export function ChatSettingsPanel({
 
                 {/* 角色专属提示音：私聊单独设置，优先于全局聊天信息 */}
                 {!session.isGroup && (
-                    <SessionChatSoundsSection session={session} accent={BINDING_ACCENTS.voice} onUpdate={updateSession} />
+                    <SessionChatSoundsSection session={session} onUpdate={updateSession} />
                 )}
 
                 <div className="menu-group">
