@@ -31,7 +31,7 @@ export function getStoryStreamPreview(raw: string, foldTags: readonly string[] =
   return text.replace(/\r\n/g, "\n").replace(/\n{4,}/g, "\n\n\n").trim();
 }
 
-/** Batch fast chunks so the reader never re-renders for every tiny network frame. */
+/** Publish each arriving model delta immediately, without a typing timer. */
 export function createStoryPreviewWriter(
   emit: (text: string) => void,
   foldTags: readonly string[],
@@ -40,31 +40,18 @@ export function createStoryPreviewWriter(
 ) {
   let raw = "";
   let last = "";
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
-  let emittedAt = 0;
-  const flush = () => {
-    timer = undefined;
-    if (stopped || signal?.aborted) return;
-    const text = getStoryStreamPreview(clean(raw), foldTags);
-    if (text === last) return;
-    last = text;
-    emittedAt = Date.now();
-    emit(text);
-  };
   return {
     push(delta: string) {
       if (stopped || signal?.aborted || !delta) return;
       raw += delta;
-      if (timer !== undefined) return;
-      const wait = 80 - (Date.now() - emittedAt);
-      if (wait <= 0) flush();
-      else timer = setTimeout(flush, wait);
+      const text = getStoryStreamPreview(clean(raw), foldTags);
+      if (text === last) return;
+      last = text;
+      emit(text);
     },
     stop() {
       stopped = true;
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
       raw = "";
     },
   };
