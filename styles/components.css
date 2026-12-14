@@ -1846,12 +1846,12 @@
 }
 
 /* Shared selection colors for the two floating tool panels. */
-:is(.quick-action-tabs, .pv-panel) {
+:is(.quick-action-tabs, .call-archive-tabs, .pv-panel) {
   --tool-choice-idle: #f6f6f7;
   --tool-choice-active: #e9eaec;
 }
 
-.quick-action-tabs {
+:is(.quick-action-tabs, .call-archive-tabs) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
@@ -1860,11 +1860,11 @@
   background: var(--tool-choice-idle);
 }
 
-.quick-action-tabs button {
+:is(.quick-action-tabs, .call-archive-tabs) > button {
   min-height: 38px;
   border: none;
   border-radius: 13px;
-  color: var(--c-text);
+  color: #333;
   background: transparent;
   -webkit-tap-highlight-color: transparent;
   font-size: calc(13px*var(--app-text-scale,1));
@@ -1872,12 +1872,12 @@
   transition: background 160ms ease, color 160ms ease, transform 120ms ease;
 }
 
-.quick-action-tabs button:is([aria-selected="true"], [data-active="true"]) {
-  color: var(--c-text-title,#111);
+:is(.quick-action-tabs, .call-archive-tabs) > button:is([aria-selected="true"], [aria-pressed="true"], [data-active="true"]) {
+  color: #111;
   background: var(--tool-choice-active);
 }
 
-.quick-action-tabs button:active,
+:is(.quick-action-tabs, .call-archive-tabs) > button:active,
 .quick-action-option:active,
 .quick-action-chip:active {
   transform: scale(0.985);
@@ -6340,35 +6340,12 @@
   padding-block-start: 8px;
   gap: 8px;
 }
-.call-archive-menu .call-archive-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
 .call-archive-tabs > button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 2px 5px;
   min-width: 0;
-  min-height: 44px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 13px;
-  color: var(--c-text-title);
-  background: color-mix(in srgb, var(--c-text-title) 7%, var(--c-page-body-bg));
-  font-size: calc(12.6px * var(--app-text-scale, 1));
-  font-weight: 600;
-  line-height: 1.3;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
 }
-.call-archive-tabs > button[aria-pressed="true"] {
-  color: #fff;
-  background: #48484a;
-}
+.call-archive-tabs > button > span + span { margin-inline-start: 4px; }
 .call-archive-count { font-variant-numeric: tabular-nums; opacity: .83; }
 .call-archive-menu .call-archive-entry { padding-block: 13px; }
 .call-archive-kind-icon {
