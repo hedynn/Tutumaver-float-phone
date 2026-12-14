@@ -46,6 +46,8 @@ export type LLMMessage = {
     toolCalls?: LLMToolCallPayload[];
     toolCallId?: string;
     name?: string;
+    /** Keep selected system rules out of conversation turns on native APIs. */
+    systemPlacement?: "top-level";
     _debugMeta?: {
         marker?: string;
         depth?: number;

@@ -28,7 +28,7 @@ export type LlmToolCall = {
 };
 
 export type LlmRequestMessage =
-    | { role: "system"; content: string | LLMContentPart[]; marker?: string }
+    | { role: "system"; content: string | LLMContentPart[]; marker?: string; systemPlacement?: "top-level" }
     | { role: "user"; content: string | LLMContentPart[]; marker?: string }
     | { role: "assistant"; content: string; marker?: string; reasoning?: string; openRouterReasoningDetails?: unknown[]; toolCalls?: LlmToolCall[] }
     | { role: "tool"; content: string; name: string; toolCallId: string; marker?: string };
@@ -122,6 +122,7 @@ export function toLlmRequestMessages(messages: LLMMessage[]): LlmRequestMessage[
             role,
             content: message.content,
             marker: message._debugMeta?.marker,
+            ...(role === "system" && message.systemPlacement ? { systemPlacement: message.systemPlacement } : {}),
         } as LlmRequestMessage;
     });
 }
@@ -188,33 +189,29 @@ function normalizeNativeToolMessageAdjacency(messages: LlmRequestMessage[]): Llm
 function ensureProviderHasUserMessage(messages: LlmRequestMessage[]): LlmRequestMessage[] {
     if (messages.some((message) => message.role === "user")) return messages;
 
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-        const message = messages[index];
-        if (message.role !== "system") continue;
-        const converted: LlmRequestMessage = {
-            role: "user",
-            content: message.content,
-            marker: message.marker ? `${message.marker} | protocol:user-from-system` : "protocol:user-from-system",
-        };
-        return messages.map((item, itemIndex) => itemIndex === index ? converted : item);
-    }
-
-    return messages;
+    // A protocol placeholder is not a human chat turn. Never recycle a system rule as one.
+    return [...messages, {
+        role: "user",
+        content: "请根据以上内容完成本轮任务，并遵循系统指定的回复格式。",
+        marker: "protocol:synthetic-user",
+    }];
 }
 
 /**
  * Anthropic/Gemini 的消息数组不接受 system 角色：开头连续的 system 提取为顶层
  * system / systemInstruction；插在历史中间的 system（@Depth 注入、系统指令等）
- * 原位转为 user 角色，保留位置语义，避免被整体挪到最前面。
+ * 原位转为 user 角色，保留位置语义。明确标记的系统规则除外：即使在末尾也提到顶层。
  */
 function splitLeadingSystemMessages(messages: LlmRequestMessage[]): { systemText: string; rest: LlmRequestMessage[] } {
     let leading = 0;
     while (leading < messages.length && messages[leading].role === "system") leading += 1;
-    const systemText = messages.slice(0, leading)
+    const isTopLevelSystem = (message: LlmRequestMessage, index: number) =>
+        index < leading || (message.role === "system" && message.systemPlacement === "top-level");
+    const systemText = messages.filter(isTopLevelSystem)
         .map((message) => textFromContent(message.content))
         .filter(Boolean)
         .join("\n\n");
-    const rest = messages.slice(leading).map((message) => message.role === "system"
+    const rest = messages.filter((message, index) => !isTopLevelSystem(message, index)).map((message) => message.role === "system"
         ? {
             role: "user" as const,
             content: message.content,

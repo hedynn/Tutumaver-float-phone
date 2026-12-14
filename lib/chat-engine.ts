@@ -899,7 +899,7 @@ export async function sendLLMStreamRequest(
     const pluginPurpose = options?.appId ?? "chat";
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
-    if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner)}];
+    if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
 
     if(phoneOwner&&callbacks?.onDelta){const emit=callbacks.onDelta;callbacks={...callbacks,onDelta:phoneTextStream(emit)};}
     const afterPlugins = await prepareChatLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.lettersRequestId);
@@ -1028,7 +1028,7 @@ export async function sendLLMRequest(
     const pluginPurpose = options?.appId ?? "chat";
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
-    if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner)}];
+    if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
 
     const afterPlugins = await prepareChatLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.lettersRequestId);
     const effectivePreset = afterPlugins.preset;
@@ -1273,7 +1273,7 @@ export async function sendLLMToolStreamRequest(
     const pluginPurpose = options?.appId ?? "chat";
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
-    if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner)}];
+    if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
     if(phoneOwner&&callbacks?.onDelta){const emit=callbacks.onDelta;callbacks={...callbacks,onDelta:phoneTextStream(emit)};}
 
     const afterPlugins = await prepareChatLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.lettersRequestId);
@@ -1444,7 +1444,7 @@ export async function sendLLMToolRequest(
     const pluginPurpose = options?.appId ?? "chat";
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
-    if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner)}];
+    if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
 
     const afterPlugins = await prepareChatLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.lettersRequestId);
     const effectivePreset = afterPlugins.preset;
