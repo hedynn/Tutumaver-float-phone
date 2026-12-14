@@ -220,7 +220,7 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
                                             <div className="menu-label-group">
                                                 <span className="menu-label" style={{ fontWeight: 600 }}>
                                                     {p.manifest.name}
-                                                    {p.manifest.version && <span style={{ opacity: 0.5, fontWeight: 400, marginLeft: 6 }}>v{p.manifest.version}</span>}
+                                                    {!legacy && p.manifest.version && <span style={{ opacity: 0.5, fontWeight: 400, marginLeft: 6 }}>v{p.manifest.version}</span>}
                                                     {p.manifest.author && <span style={{ opacity: 0.5, fontWeight: 400, marginLeft: 6 }}>{p.manifest.author}</span>}
                                                     {notRunning && <span style={{ color: "var(--c-danger)", fontWeight: 400, marginLeft: 6 }}>未运行</span>}
                                                 </span>

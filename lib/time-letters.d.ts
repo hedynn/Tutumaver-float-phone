@@ -1,6 +1,15 @@
-import type { ChatPluginModule, ChatPluginContext, Disposable } from "./chat-plugin-types";
-declare const letters: {
-    manifest: ChatPluginModule["manifest"];
-    setup(ctx: ChatPluginContext, alreadyStarted?: boolean): (el: HTMLElement) => Disposable;
-};
-export default letters;
+import type { ChatMessage } from "./chat-storage";
+
+type Room = {sessionId: string; isGroup: boolean; offline: boolean};
+export interface LettersEngine {
+    openRoom(room: Room): void;
+    changeMode(room: Room): void;
+    beforePersist(payload: {message: ChatMessage}): {message: ChatMessage};
+    beforeRequest<T extends {purpose: string; sessionId?: string; messages: unknown[]; lettersRequestId?: string}>(payload: T): T;
+    persisted(payload: {message: ChatMessage}): void;
+    deleted(payload: {sessionId: string; id: string}): void;
+    updated(payload: {id: string; patch: unknown}): void;
+    stream(payload: {chunk: string; sessionId?: string; purpose: string}): void;
+    mount(el: HTMLElement): () => void;
+}
+export function createLettersEngine(deps: import("./time-letters-service").LettersDependencies): LettersEngine;

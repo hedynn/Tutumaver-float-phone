@@ -20,7 +20,9 @@ import { loadWalletState, formatCurrencyAmount, getWalletCurrencyBalance, getWal
 import { loadSms } from "./sms-storage";
 import { buildScreenEffectPromptHint } from "./chat-screen-effects";
 import { emitChatPluginEvent, runChatPluginTransform } from "./chat-plugin-hooks";
-import { buildChatPluginPromptFragments, lettersEnabled } from "./chat-plugin-storage";
+import { lettersEnabled } from "./time-letters-storage";
+import { currentLetters } from "./time-letters-events";
+import { buildChatPluginPromptFragments } from "./chat-plugin-storage";
 import type { LlmRequestPayload } from "./chat-plugin-types";
 import type { Character } from "./character-types";
 import {
@@ -400,7 +402,7 @@ export type DebugPromptRequestOptions = {
 };
 
 type ChatPromptBuildOptions = {
-    pluginRequestId?: string;
+    lettersRequestId?: string;
     /** Per-call output contract; appended only to this request, never persisted as conversation history. */
     callFormatInstruction?: string;
     followUpCount?: number;
@@ -638,20 +640,24 @@ type PreparedApiMessage = {
  * 聊天插件 llm.request 织入：让插件在请求发出前改写 messages / 采样参数。
  * 四个 sendLLM*Request 入口统一走这里；无插件时零开销直通。
  */
-async function applyChatPluginLlmRequest<T extends { role: string }>(
+async function prepareChatLlmRequest<T extends { role: string }>(
     preset: PresetConfig | null,
     messages: T[],
     purpose: string,
     sessionId?: string,
-    pluginRequestId?: string,
+    lettersRequestId?: string,
 ): Promise<{ messages: T[]; preset: PresetConfig | null }> {
     messages=[{role:"system",content:nativeOnlineVoice(purpose)+"\n"+imagePromptLanguageInstruction()} as unknown as T,...messages];
     if (typeof window === "undefined") return { messages, preset };
-    const payload = await runChatPluginTransform("llm.request", {
+    const request = {
         messages: messages as unknown as LlmRequestPayload["messages"],
         purpose,
         sessionId,
-        pluginRequestId,
+        lettersRequestId,
+    };
+    const prepared = currentLetters()?.beforeRequest(request) ?? request;
+    const payload = await runChatPluginTransform("llm.request", {
+        messages: prepared.messages, sessionId, purpose, pluginRequestId: lettersRequestId,
     });
     let nextPreset = preset;
     if (preset && (payload.temperature !== undefined || payload.maxTokens !== undefined)) {
@@ -884,7 +890,7 @@ export async function sendLLMStreamRequest(
         appTags?: string[];
         followUpCount?: number;
         debugSessionId?: string;
-        pluginRequestId?: string;
+        lettersRequestId?: string;
         signal?: AbortSignal;
         
     },
@@ -896,7 +902,7 @@ export async function sendLLMStreamRequest(
     if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner)}];
 
     if(phoneOwner&&callbacks?.onDelta){const emit=callbacks.onDelta;callbacks={...callbacks,onDelta:phoneTextStream(emit)};}
-    const afterPlugins = await applyChatPluginLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.pluginRequestId);
+    const afterPlugins = await prepareChatLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.lettersRequestId);
     const effectivePreset = afterPlugins.preset;
     const worldlineContext = ("skipWorldline" in (options||{}) && (options as {skipWorldline?:boolean})?.skipWorldline) ? "" : worldlineContextForApp(pluginPurpose, { beforeTimestamp: (options as {beforeTimestamp?: string})?.beforeTimestamp, publicEvents: true, focusText: afterPlugins.messages.map(m => typeof m.content === "string" ? m.content : "").join("\n").slice(-3000) });
     const worldlineMessages = worldlineContext ? [{ role: "system" as const, content: worldlineContext }, ...afterPlugins.messages] : afterPlugins.messages;
@@ -904,6 +910,7 @@ export async function sendLLMStreamRequest(
     const pluginCallbacks: ChatCompletionStreamCallbacks | undefined = callbacks ? {
         ...callbacks,
         onDelta: (text: string) => {
+            currentLetters()?.stream({ chunk: text, sessionId: options?.debugSessionId, purpose: pluginPurpose });
             emitChatPluginEvent("llm.streamChunk", { chunk: text, sessionId: options?.debugSessionId, purpose: pluginPurpose });
             return originalOnDelta?.(text);
         },
@@ -1013,7 +1020,7 @@ export async function sendLLMRequest(
         appTags?: string[];
         followUpCount?: number;
         debugSessionId?: string;
-        pluginRequestId?: string;
+        lettersRequestId?: string;
         signal?: AbortSignal;
         
     },
@@ -1023,7 +1030,7 @@ export async function sendLLMRequest(
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner)}];
 
-    const afterPlugins = await applyChatPluginLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.pluginRequestId);
+    const afterPlugins = await prepareChatLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.lettersRequestId);
     const effectivePreset = afterPlugins.preset;
     const worldlineContext = ("skipWorldline" in (options||{}) && (options as {skipWorldline?:boolean})?.skipWorldline) ? "" : worldlineContextForApp(pluginPurpose, { beforeTimestamp: (options as {beforeTimestamp?: string})?.beforeTimestamp, publicEvents: true, focusText: afterPlugins.messages.map(m => typeof m.content === "string" ? m.content : "").join("\n").slice(-3000) });
     const worldlineMessages = worldlineContext ? [{ role: "system" as const, content: worldlineContext }, ...afterPlugins.messages] : afterPlugins.messages;
@@ -1255,7 +1262,7 @@ export async function sendLLMToolStreamRequest(
         appTags?: string[];
         followUpCount?: number;
         debugSessionId?: string;
-        pluginRequestId?: string;
+        lettersRequestId?: string;
         signal?: AbortSignal;
         /** 单次最大输出 token：按调用覆盖预设值（工坊输出护栏用） */
         maxTokens?: number;
@@ -1269,7 +1276,7 @@ export async function sendLLMToolStreamRequest(
     if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner)}];
     if(phoneOwner&&callbacks?.onDelta){const emit=callbacks.onDelta;callbacks={...callbacks,onDelta:phoneTextStream(emit)};}
 
-    const afterPlugins = await applyChatPluginLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.pluginRequestId);
+    const afterPlugins = await prepareChatLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.lettersRequestId);
     const effectivePreset = afterPlugins.preset;
     const worldlineContext = ("skipWorldline" in (options||{}) && (options as {skipWorldline?:boolean})?.skipWorldline) ? "" : worldlineContextForApp(pluginPurpose, { beforeTimestamp: (options as {beforeTimestamp?: string})?.beforeTimestamp, publicEvents: true, focusText: afterPlugins.messages.map(m => typeof m.content === "string" ? m.content : "").join("\n").slice(-3000) });
     const worldlineMessages = worldlineContext ? [{ role: "system" as const, content: worldlineContext }, ...afterPlugins.messages] : afterPlugins.messages;
@@ -1313,6 +1320,7 @@ export async function sendLLMToolStreamRequest(
                         const cleanDelta = contentStripper.push(delta.content);
                         if (cleanDelta) {
                             content += cleanDelta;
+                            currentLetters()?.stream({ chunk: cleanDelta, sessionId: options?.debugSessionId, purpose: pluginPurpose });
                             emitChatPluginEvent("llm.streamChunk", { chunk: cleanDelta, sessionId: options?.debugSessionId, purpose: pluginPurpose });
                             await callbacks?.onDelta?.(cleanDelta);
                         }
@@ -1429,7 +1437,7 @@ export async function sendLLMToolRequest(
         appTags?: string[];
         followUpCount?: number;
         debugSessionId?: string;
-        pluginRequestId?: string;
+        lettersRequestId?: string;
         signal?: AbortSignal;
     },
 ): Promise<LLMToolRequestResult> {
@@ -1438,7 +1446,7 @@ export async function sendLLMToolRequest(
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner)}];
 
-    const afterPlugins = await applyChatPluginLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.pluginRequestId);
+    const afterPlugins = await prepareChatLlmRequest(preset, messages, pluginPurpose, options?.debugSessionId, options?.lettersRequestId);
     const effectivePreset = afterPlugins.preset;
     const worldlineContext = ("skipWorldline" in (options||{}) && (options as {skipWorldline?:boolean})?.skipWorldline) ? "" : worldlineContextForApp(pluginPurpose, { beforeTimestamp: (options as {beforeTimestamp?: string})?.beforeTimestamp, publicEvents: true, focusText: afterPlugins.messages.map(m => typeof m.content === "string" ? m.content : "").join("\n").slice(-3000) });
     const worldlineMessages = worldlineContext ? [{ role: "system" as const, content: worldlineContext }, ...afterPlugins.messages] : afterPlugins.messages;
@@ -2493,7 +2501,7 @@ async function generateNativeChatCompletion(
                         appTags: requestAppTags,
                         followUpCount: options?.followUpCount,
                         debugSessionId: session.id,
-                        pluginRequestId: options?.pluginRequestId,
+                        lettersRequestId: options?.lettersRequestId,
                         signal: options?.signal,
                     },
                     {
@@ -2520,7 +2528,7 @@ async function generateNativeChatCompletion(
                         appTags: requestAppTags,
                         followUpCount: options?.followUpCount,
                         debugSessionId: session.id,
-                        pluginRequestId: options?.pluginRequestId,
+                        lettersRequestId: options?.lettersRequestId,
                         signal: options?.signal,
                     },
                 );
@@ -2962,7 +2970,7 @@ async function generateChatCompletionCore(
                     appTags: requestAppTags,
                     followUpCount: options?.followUpCount,
                     debugSessionId: session.id,
-                    pluginRequestId: options?.pluginRequestId,
+                    lettersRequestId: options?.lettersRequestId,
                     signal: options?.signal,
                 }, {
                     onDelta: inspectionStreamFilter(text => {
@@ -2980,7 +2988,7 @@ async function generateChatCompletionCore(
                     appTags: requestAppTags,
                     followUpCount: options?.followUpCount,
                     debugSessionId: session.id,
-                    pluginRequestId: options?.pluginRequestId,
+                    lettersRequestId: options?.lettersRequestId,
                     signal: options?.signal,
                     // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                     onReasoning: onlineThinking.enabled ? undefined : callbacks?.onReasoning,
@@ -3197,7 +3205,7 @@ async function generateChatCompletionCore(
                             appTags: requestAppTags,
                             followUpCount: options?.followUpCount,
                             debugSessionId: session.id,
-                            pluginRequestId: options?.pluginRequestId,
+                            lettersRequestId: options?.lettersRequestId,
                             signal: options?.signal,
                         }, {
                             onDelta: inspectionStreamFilter(text => {
@@ -3215,7 +3223,7 @@ async function generateChatCompletionCore(
                             appTags: requestAppTags,
                             followUpCount: options?.followUpCount,
                             debugSessionId: session.id,
-                            pluginRequestId: options?.pluginRequestId,
+                            lettersRequestId: options?.lettersRequestId,
                             signal: options?.signal,
                             onReasoning: onlineThinking.enabled ? undefined : callbacks?.onReasoning,
                         });

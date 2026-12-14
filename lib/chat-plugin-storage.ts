@@ -3,7 +3,11 @@
 // 运行时（加载执行、hook 总线、ctx 构建）见 chat-plugin-runtime.ts。
 
 import { BUILTIN_KAKAO_PLUGIN_CODE, BUILTIN_KAKAO_PLUGIN_MANIFEST } from "./builtin-chat-plugin";
-import { kvInitializeGroup, hydrateKvDb, kvGet, kvSet, kvRemove, registerKvMigration, isKvHydrated } from "./kv-db";
+import { LETTERS_ID, LETTERS_CONFIG as CONFIG, LETTERS_DATA as DATA, lettersConfig, setNativeLetters } from "./time-letters-storage";
+export { LETTERS_ID, lettersConfig } from "./time-letters-storage";
+// Match the obsolete placeholder only for migration and uninstall.
+const LETTERS_NATIVE = "builtin:letters-through-time:3.3.9";
+import { kvGet, kvSet, kvRemove, registerKvMigration, isKvHydrated } from "./kv-db";
 import type {
     ChatPluginErrorEntry,
     ChatPluginManifest,
@@ -97,78 +101,6 @@ export function loadChatPlugins(view?: "manager"): InstalledChatPlugin[] {
 export function saveChatPlugins(plugins: InstalledChatPlugin[]): void {
     writeJson(PLUGINS_KEY, plugins);
     emit(CHAT_PLUGINS_CHANGED_EVENT);
-}
-
-export const LETTERS_CHANGED_EVENT = "time-letters-changed";
-export const LETTERS_ID = "character-time-companion";
-export const LETTERS_NATIVE = "builtin:letters-through-time:3.3.9";
-
-const CONFIG = "time_letters_config_v1";
-const DATA = "time_letters_data_v1";
-registerKvMigration(DATA_PREFIX + LETTERS_ID);
-registerKvMigration(CONFIG);
-registerKvMigration(DATA);
-
-type LettersConfig = { enabled: boolean; settings: Record<string, unknown>; migrated: boolean };
-export function lettersConfig(): LettersConfig | null {
-    return readJson<LettersConfig | null>(CONFIG, null);
-}
-export function lettersEnabled() {
-    return lettersConfig()?.enabled ?? getInstalledChatPlugin(LETTERS_ID)?.enabled === true;
-}
-let initializing: Promise<void> | undefined;
-export function prepareLetters() {
-    return initializing ??= initializeLetters().finally(() => { initializing = undefined; });
-}
-async function initializeLetters() {
-    await hydrateKvDb();
-    if (kvGet(CONFIG) !== null) {
-        if (!lettersConfig() || kvGet(DATA) === null) throw new Error("时间来信数据不完整");
-        return;
-    }
-    const previous = getInstalledChatPlugin(LETTERS_ID);
-    const raw = kvGet(DATA_PREFIX + LETTERS_ID);
-    if (!previous && raw === null) return;
-    const data = JSON.parse(raw ?? "{}");
-    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("无法读取旧记录");
-    const config: LettersConfig = { enabled: previous?.enabled === true, settings: previous?.settings ?? {}, migrated: true };
-    await kvInitializeGroup([{ key: CONFIG, value: JSON.stringify(config) }, { key: DATA, value: raw ?? "{}" }]);
-    // Retire the former built-in placeholder. Keep user-installed code disabled until uninstall.
-    const plugins = loadChatPlugins();
-    if (previous) saveChatPlugins(plugins);
-}
-export async function setNativeLetters(enabled: boolean) {
-    await prepareLetters();
-    if (!lettersConfig()) {
-        await kvInitializeGroup([{ key: CONFIG, value: JSON.stringify({enabled,settings:{},migrated:false}) }, {key: DATA,value:"{}"}]);
-    }
-    kvSet(CONFIG, JSON.stringify({...lettersConfig(), enabled}));
-    emit(LETTERS_CHANGED_EVENT);
-}
-export async function resetLettersPreferences() {
-    await setNativeLetters(false);
-    const data = readLettersData();
-    const state = data["character-time-state-v2"];
-    if (state && typeof state === "object") {
-        data["character-time-state-v2"] = {...state, roleSettings: {}};
-        writeLettersData(data);
-    }
-    writeJson(CONFIG, {...lettersConfig(), enabled: false, settings: {}});
-}
-
-export function setLettersSetting(key: string, value: unknown) {
-    const config = lettersConfig();
-    if (!config) throw new Error("时间来信未初始化");
-    config.settings[key] = value;
-    writeJson(CONFIG, config);
-}
-export function readLettersData(): Record<string, unknown> {
-    const raw = kvGet(DATA);
-    if (raw === null) throw new Error("时间来信数据未就绪");
-    return JSON.parse(raw);
-}
-export function writeLettersData(data: Record<string, unknown>) {
-    writeJson(DATA, data);
 }
 
 export function getInstalledChatPlugin(id: string): InstalledChatPlugin | null {
@@ -334,7 +266,7 @@ export function setChatPluginPromptFragment(pluginId: string, text: string, sess
 
 /** 聚合启用插件在该会话生效的持久片段（prompt.system transform 的 hint 初值） */
 export function buildChatPluginPromptFragments(sessionId?: string): string {
-    const enabledIds = new Set(loadChatPlugins().filter(p => p.enabled).map(p => p.manifest.id));
+    const enabledIds = new Set(loadChatPlugins().filter(p => p.enabled && p.manifest.id !== LETTERS_ID).map(p => p.manifest.id));
     if (enabledIds.size === 0) return "";
     const store = readJson<Record<string, Record<string, string>>>(FRAGMENTS_KEY, {});
     const blocks: string[] = [];

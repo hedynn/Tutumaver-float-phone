@@ -3,7 +3,10 @@ const assert = require("node:assert/strict");
 const esbuild = require("esbuild");
 const src = esbuild.buildSync({
   stdin: { contents: `
-    export {default as letters} from "./lib/time-letters";
+    export {createLettersEngine} from "./lib/time-letters";
+    export * from "./lib/time-letters-storage";
+    export * from "./lib/time-letters-service";
+    export * from "./lib/time-letters-events";
     export {parseMomentsResponse} from "./lib/moments-engine";
     export {parseAIResponse} from "./lib/rich-message-parser";
     export {hydrateKvDb} from "./lib/kv-db";
@@ -15,7 +18,7 @@ const src = esbuild.buildSync({
 const mod = {exports:{}};
 new Function("module", "require", src)(mod, require);
 const api = mod.exports;
-const {letters,parseMomentsResponse,parseAIResponse,LETTERS_ID}=api;
+const {createLettersEngine,parseMomentsResponse,parseAIResponse,LETTERS_ID}=api;
 const parsed = parseMomentsResponse("公开文字[消息][好感度:70][内心]很担心[/内心]到了吗[/消息][私信]路上慢点[/私信]");
 assert.equal(parsed.cleanText,"公开文字");
 assert.equal(parsed.actions.length,1);
@@ -26,12 +29,12 @@ assert.equal(parseMomentsResponse("动态[消息]不应公开").cleanText,"动�
 assert.equal(parseMomentsResponse("[朋友圈]动态[内心]秘密[/内心][/朋友圈]").actions[0].content,"动态");
 const custom = parseMomentsResponse("动态[消息][状态栏]天气晴[/状态栏]吃了吗[/消息]");
 assert.equal(parseAIResponse(custom.actions[0].content,[]).statusPanel,"天气晴");
-assert.equal(letters.manifest.version,"3.3.9");
+
 global.window = new EventTarget();
 global.CustomEvent ??= class extends Event {};
 const stateKey="character-time-state-v2", pending = {requestId:"one",instruction:"八点叫你",type:"commitment",scheduledAt:Date.now()-10000,hostHandled:true};
 const store = {[stateKey]:{pendingNativeReplies:{s:pending}}};
-const settings={}, handlers={}, noop=()=>{}, list=()=>[];
+const settings={}, noop=()=>{}, list=()=>[];
 async function run() {
 window.indexedDB=global.indexedDB;
 window.localStorage=global.localStorage={getItem:()=>null,setItem(){},removeItem(){},length:0,key(){}};
@@ -47,7 +50,7 @@ api.saveApiConfigs([{id:"main"}]);
 assert.equal(api.resolveAuxiliaryApiConfig(field),null);
 const listedLetters = () => api.loadChatPlugins("manager").filter(p=>p.manifest.id===LETTERS_ID);
 assert.equal(listedLetters().length,0);
-api.persistChatPlugin(letters.manifest,"old");
+api.persistChatPlugin({id:LETTERS_ID, name:"时间来信", apiVersion:1, version:"3.3.9"},"old");
 api.writeChatPluginData(LETTERS_ID,store);
 api.updateChatPluginSettings(LETTERS_ID,{maxHistory:17});
 await api.prepareLetters();
@@ -83,21 +86,28 @@ assert.deepEqual(api.lettersConfig().settings,{});
 assert.deepEqual(api.readLettersData()[stateKey].roleSettings,{});
 assert.deepEqual(api.readLettersData()[stateKey].pendingNativeReplies.s,pending);
 assert.deepEqual(api.readLettersData().logs,["keep"]);
-const on=(name,fn)=>handlers[name]=fn;
-const mount=letters.setup({
-  hooks:{on,transform:on},ui:{slot:on,toast:noop},prompts:{clear:noop},
-  data:{sessions:{get:()=>({id:"s",contactId:"c"}),list:()=>[{id:"s",contactId:"c"}]},contacts:{list},characters:{get:noop,list:()=>[{id:"c",name:"Alice"},{id:"d",name:"Bob"}]},messages:{list}},
-  system:{log:noop,timers:{setTimeout:noop,setInterval:noop},
-    storage:{get:k=>store[k],set:(k,v)=>store[k]=v},settings:{all:()=>settings,get:k=>settings[k],set:(k,v)=>settings[k]=v}},
+const logKey="diagnostic-logs-v2.5.0";
+store[logKey]=[
+  {version:"3.3.9",stage:"插件 setup 完成（v3.3.9）",detail:"{}"},
+  {version:"3.3.9",stage:"Tutuma 聊天消息快照已刷新"},
+  {version:"3.3.9",stage:"已请求宿主原生角色回复",detail:'{"type":"proactive"}'},
+];
+const engine=createLettersEngine({
+  signal:new AbortController().signal, isRoomOffline:()=>false, toast:noop,
+  getChatDirectory:()=>({sessions:[{id:"s",contactId:"c"}],contacts:[]}),
+  loadCharacters:()=>[{id:"c",name:"Alice"},{id:"d",name:"Bob"}],loadChatMessages:list,
+  delay:noop,every:noop,read:k=>store[k],write:(k,v)=>store[k]=v,
+  settings:()=>settings,setSetting:(k,v)=>settings[k]=v,
 });
-const request = id => handlers["llm.request"]({sessionId:"s",purpose:"chat",pluginRequestId:id,messages:[]});
+const {mount}=engine;
+const request = id => engine.beforeRequest({sessionId:"s",purpose:"chat",lettersRequestId:id,messages:[]});
 assert.equal(request(undefined).messages.length,0);
 assert.equal(request("wrong").messages.length,0);
 assert.equal(request("one").messages[0].content,pending.instruction);
-const save = id => handlers["message.beforePersist"]({message:{id:"m",sessionId:"s",role:"assistant",createdAt:"original",pluginRequestId:id}}).message;
+const save = id => engine.beforePersist({message:{id:"m",sessionId:"s",role:"assistant",createdAt:"original",lettersRequestId:id}}).message;
 assert.equal(save(undefined).createdAt,"original");
 assert.equal(save("one").createdAt,new Date(pending.scheduledAt).toISOString());
-const dom = new (require("jsdom").JSDOM)("<main></main>");
+const dom = new (require("jsdom").JSDOM)("<main></main>",{url:"https://example.invalid/"});
 global.window=dom.window;
 global.document=window.document;
 const host=document.querySelector("main");
@@ -119,6 +129,17 @@ for(const name of ["角色独立设置","待履约","履约补救","全部履约
   assert.equal(button(name).getAttribute("aria-expanded"),"true");
 }
 assert.ok(button("复制全部日志"));
+let copied="";
+Object.defineProperty(global,"navigator",{configurable:true,value:{clipboard:{writeText:async value=>copied=value}}});
+button("复制全部日志").click();
+await tick();
+for (const text of [host.textContent,copied]) {
+  assert.doesNotMatch(text,/插件|宿主|Tutuma|3\.3\.9|版本/);
+  assert.match(text,/聊天消息快照已刷新/);
+  assert.match(text,/请求来源已核验/);
+}
+assert.match(host.textContent,/主动 1/);
+assert.equal(store[logKey][0].version,"3.3.9");
 const switches=()=>host.querySelectorAll('[role="switch"]');
 assert.equal(switches().length,4);
 switches()[1].click();
@@ -133,6 +154,33 @@ assert.equal(switches()[1].getAttribute("aria-checked"),"false");
 dispose();
 await tick();
 assert.equal(host.childElementCount,0);
+global.CustomEvent=window.CustomEvent;
+const teardown=api.startLetters();
+await api.setNativeLetters(true);
+await Promise.all([api.syncLetters(),api.syncLetters()]);
+const singleton=api.currentLetters();
+assert.ok(singleton);
+await api.syncLetters();
+assert.equal(api.currentLetters(),singleton);
+assert.equal(listedLetters().length,0);
+const closeRoom=api.openLettersRoom("s",false,true);
+assert.equal(api.isRoomOffline("s"),true);
+api.updateLettersMode("s",false);
+api.updateLettersMode("s",false);
+assert.equal(api.isRoomOffline("s"),false);
+closeRoom();
+await tick();
+assert.equal(api.readLettersData()[logKey].filter(r=>r.stage==="返回线上模式，恢复检查到期任务").length,1);
+await api.setNativeLetters(false);
+assert.equal(api.currentLetters(),undefined);
+await api.setNativeLetters(true);
+await api.syncLetters();
+assert.notEqual(api.currentLetters(),singleton);
+teardown();
+assert.equal(api.currentLetters(),undefined);
+const saved=JSON.stringify(api.readLettersData());
+await tick();
+assert.equal(JSON.stringify(api.readLettersData()),saved,"no writes from stopped engine");
 dom.window.close();
 console.log("PASS: native settings, role isolation, logs, records, scan availability");
 console.log("PASS: migration, single owner, request correlation, timestamps, private bubbles, status, public isolation");

@@ -17,9 +17,11 @@ const builtin = load('lib/builtin-chat-plugin.ts');
 const data = new Map(); let hydrated = true;
 global.window = {dispatchEvent(){}};
 global.CustomEvent = class {constructor(type, init){this.type=type;this.detail=init?.detail}};
+const kv = {kvGet:k=>data.get(k)??null,kvSet:(k,v)=>data.set(k,v),kvRemove:k=>data.delete(k),registerKvMigration(){},isKvHydrated:()=>hydrated};
 const storage = load('lib/chat-plugin-storage.ts', {
   './builtin-chat-plugin':builtin,
-  './kv-db':{kvGet:k=>data.get(k)??null,kvSet:(k,v)=>data.set(k,v),kvRemove:k=>data.delete(k),registerKvMigration(){},isKvHydrated:()=>hydrated},
+  './kv-db':kv,
+  './time-letters-storage':load('lib/time-letters-storage.ts', {'./kv-db':kv}),
   './chat-plugin-types':{CHAT_PLUGIN_API_VERSION:1}
 });
 let list = storage.loadChatPlugins();

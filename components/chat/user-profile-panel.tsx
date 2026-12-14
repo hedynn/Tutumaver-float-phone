@@ -26,9 +26,9 @@ import { PageShell } from "@/components/ui/page-shell";
 import { CHAT_APP_CSS_EXAMPLE } from "@/lib/css-examples";
 import { Toggle } from "@/components/ui/form";
 import { StickerManager } from "./sticker-manager";
-import { getChatPluginRuntime } from "@/lib/chat-plugin-runtime";
+import { syncLetters, mountLetters } from "@/lib/time-letters-service";
 import { resetCharacterRoutines } from "@/lib/character-routine";
-import { resetLettersPreferences, lettersEnabled, setNativeLetters } from "@/lib/chat-plugin-storage";
+import { resetLettersPreferences, lettersEnabled, setNativeLetters } from "@/lib/time-letters-storage";
 import { ChatPluginManager } from "./chat-plugin-manager";
 import { ChatPluginPageBoundary } from "./chat-plugin-page-boundary";
 import { GlobalChatInfoSettings } from "./global-chat-info-settings";
@@ -906,16 +906,15 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
     useEffect(() => {
         let cancelled = false;
         let dispose: (() => void) | undefined;
-        const runtime = getChatPluginRuntime();
         setStatus("loading");
         const timeout = window.setTimeout(() => setStatus("error"), 12000);
-        void runtime.syncLetters().then(() => {
+        void syncLetters().then(() => {
             if (cancelled) return;
             if (enabled !== lettersEnabled()) {
                 setEnabled(lettersEnabled());
                 return;
             }
-            if (enabled && host.current) dispose = runtime.mountLetters(host.current);
+            if (enabled && host.current) dispose = mountLetters(host.current);
             setStatus("ready");
         }).catch(error => {
             console.error("时间来信设置读取失败", error);

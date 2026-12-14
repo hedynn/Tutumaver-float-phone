@@ -142,6 +142,7 @@ import { abortableDelay, throwIfAborted } from "@/lib/abort-utils";
 import { GROUP_SELF_KEY, canGroupAdminAct, applyGroupAdminAction, buildGroupAdminNoticeText, getGroupMemberDisplayName, getGroupMuteRemainingMs, getGroupRole, isGroupMuted, formatMuteRemainingLabel, resolveGroupMemberKeyByName, type GroupAdminAction } from "@/lib/group-admin";
 import { extractTextToolDirectiveText } from "@/lib/text-tool-protocol";
 import { emitChatPluginEvent, getChatPluginHookBus, runChatPluginTransform } from "@/lib/chat-plugin-hooks";
+import { openLettersRoom, updateLettersMode, LETTERS_TOAST_EVENT } from "@/lib/time-letters-events";
 import { CHAT_PLUGIN_TOAST_EVENT, getChatPluginRuntime } from "@/lib/chat-plugin-runtime";
 import { ChatPluginSlot } from "@/components/chat/chat-plugin-slot";
 import { createOrGetStorySession, hydrateStoryStorage, loadStorySessionsForOwner, saveStoryLaunchTarget, updateStorySession } from "@/lib/story-storage";
@@ -1381,6 +1382,12 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         setTheaterMode(kvGet(CHAT_THEATER_MODE_PREFIX + session.id) === "1");
     }, [session.id]);
 
+    useEffect(() => openLettersRoom(session.id, !!session.isGroup,
+        kvGet(CHAT_OFFLINE_MODE_PREFIX + session.id) === "1"), [session.id, session.isGroup]);
+    useEffect(() => {
+        updateLettersMode(session.id, kvGet(CHAT_OFFLINE_MODE_PREFIX + session.id) === "1");
+    }, [session.id, offlineMode]);
+
     // 聊天插件：进入聊天广播 session.opened
     useEffect(() => {
         emitChatPluginEvent("session.opened", { sessionId: session.id, isGroup: !!session.isGroup });
@@ -1413,7 +1420,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             }
         };
         window.addEventListener(CHAT_PLUGIN_TOAST_EVENT, handler);
-        return () => window.removeEventListener(CHAT_PLUGIN_TOAST_EVENT, handler);
+        window.addEventListener(LETTERS_TOAST_EVENT, handler);
+        return () => {
+            window.removeEventListener(LETTERS_TOAST_EVENT, handler);
+            window.removeEventListener(CHAT_PLUGIN_TOAST_EVENT, handler);
+        };
     }, []);
 
     const chatSettings = useMemo(loadChatAppSettings, [chatAppSettingsRevision]);
@@ -2914,7 +2925,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const splitAndSaveAIMessages = async (
         aiResponseText: string,
         options?: {
-            pluginRequestId?: string;
+            lettersRequestId?: string;
             responseBatchId?: string;
             rawResponseText?: string;
             reasoningText?: string;
@@ -3030,7 +3041,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     sessionId: session.id,
                     role: "assistant",
                     content: "",
-                    responseBatchId, pluginRequestId: options?.pluginRequestId,
+                    responseBatchId, lettersRequestId: options?.lettersRequestId,
                     rawResponseText,
                     statusPanel,
                     statusRegionMode: customStatusActive && statusPanel ? "custom" as const : undefined,
@@ -3066,7 +3077,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 faceToFaceKind:faceMode?(part.faceToFaceAction?"action":"speech"):undefined,
                 mediaType,
                 mediaData: part.mediaType === "quote" ? {...part.mediaData,...resolveGroupQuoteMetadata(part.mediaData?.quotePreview)} : part.mediaData,
-                responseBatchId, pluginRequestId: options?.pluginRequestId,
+                responseBatchId, lettersRequestId: options?.lettersRequestId,
                 rawResponseText,
                 statusPanel: idx === metaIdx && statusPanel ? statusPanel : undefined,
                 statusRegionMode: customStatusActive && idx === metaIdx && statusPanel ? "custom" as const : undefined,
@@ -3815,8 +3826,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         return false;
     }
 
-    const triggerAIResponse = async (pluginRequestId?: string) => {
-        if (!pluginRequestId && await maybeHoldBusyReply(loadChatMessages(session.id))) return;
+    const triggerAIResponse = async (lettersRequestId?: string) => {
+        if (!lettersRequestId && await maybeHoldBusyReply(loadChatMessages(session.id))) return;
         if (isGeneratingRef.current) {
             if (activeGenerationRuns.has(session.id)) return;
             // 上一轮被外部取消/顶替后收尾提前返回过，标记已是陈旧状态：复位后继续本次请求
@@ -4026,7 +4037,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
                 await generateChatCompletion(session, latestMessages, {
                     appTags: theaterMode ? ["chat"] : ["chat", "text"],
-                    pluginRequestId,
+                    lettersRequestId,
                     signal: generationRun.controller.signal,
                 }, {
                     onReasoning: (t) => { pendingReasoning = t; },
@@ -4054,7 +4065,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         if (text.trim()) {
                             const reasoningText = pendingReasoning;
                             pendingReasoning = undefined;
-                            lastSendResult = await splitAndSaveAIMessages(text, { ...options, ...generationGuard, pluginRequestId, reasoningText, instantReveal: isSessionStreamingEnabled(session, true) });
+                            lastSendResult = await splitAndSaveAIMessages(text, { ...options, ...generationGuard, lettersRequestId, reasoningText, instantReveal: isSessionStreamingEnabled(session, true) });
                         }
                     },
                     onToolNotice: (notice) => {
@@ -4078,7 +4089,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         // bubbles. The native tool-call metadata then rides on a separate
                         // empty carrier message — mirroring the group-chat path above.
                         if (content.trim()) {
-                            await splitAndSaveAIMessages(content, { ...generationGuard, pluginRequestId, reasoningText: reasoning, instantReveal: isSessionStreamingEnabled(session, true) });
+                            await splitAndSaveAIMessages(content, { ...generationGuard, lettersRequestId, reasoningText: reasoning, instantReveal: isSessionStreamingEnabled(session, true) });
                         }
                         if (!isCurrentGeneration()) return;
                         const carrier = pushChatMessage({

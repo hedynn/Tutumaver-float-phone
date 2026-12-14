@@ -23,6 +23,7 @@ import { loadCharacters } from "./character-storage";
 import { updateChatCharacterProfile } from "./chat-profile-storage";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { recordWalletPayment, walletCurrency, WALLET_CURRENCIES } from "./wallet-storage";
+import { currentLetters } from "./time-letters-events";
 import { emitChatPluginEvent, runChatPluginTransformSync } from "./chat-plugin-hooks";
 import { parseAIResponse } from "./rich-message-parser";
 import { extractTextToolDirectiveText } from "./text-tool-protocol";
@@ -140,6 +141,8 @@ export type NativeToolResultRecord = { toolCallId: string; name: string; content
 
 export type ChatMessage = {
     fromMoment?: boolean;
+    lettersRequestId?: string;
+    /** Legacy correlation on messages saved before native scheduling. */
     pluginRequestId?: string;
     faceToFaceMode?: true;
     faceToFaceKind?: "speech" | "action";
@@ -1551,6 +1554,7 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         const identity = session ? resolveUserIdentity(session.isGroup ? undefined : session.contactId, session.isGroup ? "group_chat" : "chat") : null;
         if (identity) newMsg.mediaData = {...newMsg.mediaData, userIdentityId: identity.id};
     }
+    newMsg = currentLetters()?.beforePersist({ message: newMsg }).message ?? newMsg;
     // 聊天插件织入点：消息落库前同步改写（全部消息路径都会经过这里）
     const pluginResult = runChatPluginTransformSync("message.beforePersist", { message: newMsg });
     if (pluginResult.message && typeof pluginResult.message === "object" && pluginResult.message.id === newMsg.id) {
@@ -1711,6 +1715,7 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         window.dispatchEvent(new CustomEvent(CHAT_MESSAGE_PUSHED_EVENT, { detail: { message: newMsg } }));
     }
     if (newMsg.role === "user") restoreChatListEntry(newMsg.sessionId);
+    currentLetters()?.persisted({ message: newMsg });
     emitChatPluginEvent("message.persisted", { message: newMsg });
 
     return newMsg;
@@ -2183,6 +2188,7 @@ function dispatchDeletedMessages(messages: ChatMessage[]): void {
         void import("./contact-introduction").then(module => module.unlinkDeletedIntroductionCards(messages));
     }
     for (const message of messages) {
+        currentLetters()?.deleted({ id: message.id, sessionId: message.sessionId });
         emitChatPluginEvent("message.deleted", { id: message.id, sessionId: message.sessionId });
     }
 }
@@ -2419,6 +2425,7 @@ export function updateChatMessage(
         saveChatSessions(sessions);
     }
 
+    currentLetters()?.updated({ id: messageId, patch });
     emitChatPluginEvent("message.updated", { id: messageId, patch });
 
     return updated;

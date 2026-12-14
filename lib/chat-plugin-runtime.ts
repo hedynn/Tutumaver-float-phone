@@ -10,16 +10,15 @@
 //  - URL 加 ?plugin-safe-mode=1 手动进入安全模式（逃生舱）
 
 import { kvGet, kvSet, kvRemove, hydrateKvDb } from "./kv-db";
-import { hydrateChatStorage, getChatDirectory, loadChatMessages, loadChatSessions, loadChatContacts, pushChatMessage, updateChatMessage, type ChatMessage } from "./chat-storage";
+import { hydrateChatStorage, loadChatMessages, loadChatSessions, loadChatContacts, pushChatMessage, updateChatMessage, type ChatMessage } from "./chat-storage";
 import { isMediaStoreRef, loadMediaBlob } from "./media-cache-storage";
 import { loadCharacters } from "./character-storage";
-import { loadApiConfigs, loadBindingConfig, resolveAuxiliaryApiConfig } from "./settings-storage";
+import { loadApiConfigs, loadBindingConfig } from "./settings-storage";
 import { simpleLLMCall } from "./api-helpers";
 import { getChatPluginHookBus } from "./chat-plugin-hooks";
 import { loadChatPluginModule } from "./chat-plugin-loader";
 import {
-    CHAT_PLUGINS_CHANGED_EVENT, LETTERS_CHANGED_EVENT, LETTERS_ID, LETTERS_NATIVE,
-    prepareLetters, lettersConfig, readLettersData, writeLettersData, setLettersSetting,
+    CHAT_PLUGINS_CHANGED_EVENT, LETTERS_ID,
     getChatPluginVar,
     setChatPluginVar,
     unsetChatPluginVar,
@@ -91,53 +90,6 @@ class ChatPluginRuntime {
     private started = false;
     private reloading = Promise.resolve();
 
-    private lettersTask: Promise<void> = Promise.resolve();
-    private lettersMount?: (el: HTMLElement) => Disposable;
-    private lettersOwner?: ActivePlugin;
-
-    // Native service shares chat hooks, never loads installed source or waits for plugin slots.
-    syncLetters() {
-        const task = this.lettersTask.catch(() => {}).then(async () => {
-            await prepareLetters();
-            if (!lettersConfig()?.enabled) {
-                this.stopLetters();
-                return;
-            }
-            if (this.lettersMount) return;
-            const [{default: letters}] = await Promise.all([import("./time-letters"), hydrateChatStorage()]);
-            if (!lettersConfig()?.enabled) return;
-            const installed: InstalledChatPlugin = {
-                manifest: {id: LETTERS_ID, name:"时间来信", version:"3.3.9", apiVersion:1},
-                code: LETTERS_NATIVE, enabled:true, installedAt:"", updatedAt:"", settings:lettersConfig()!.settings,
-            };
-            const owner: ActivePlugin = { installed, disposables:[], settingsListeners:new Set(), lastSettingsJson:"" };
-            this.lettersOwner = owner;
-            try {
-                this.lettersMount = letters.setup(this.buildCtx(owner), true);
-            } catch (err) {
-                this.stopLetters();
-                throw err;
-            }
-        });
-        this.lettersTask = task;
-        return task;
-    }
-
-    private stopLetters() {
-        if (!this.lettersOwner) return;
-        this.lettersMount = undefined;
-        for (const dispose of this.lettersOwner.disposables.reverse()) {
-            try { dispose(); } catch { /* continue removing hooks */ }
-        }
-        this.lettersOwner = undefined;
-        getChatPluginHookBus().removePlugin(LETTERS_ID);
-    }
-
-    mountLetters(el: HTMLElement) {
-        if (!this.lettersMount) throw new Error("时间来信未启动");
-        return this.lettersMount(el);
-    }
-
     /** 幂等启动：应用启动时由 ChatPluginBootstrap 调用一次 */
     ensureStarted(): Promise<void> {
         if (typeof window === "undefined") return Promise.resolve();
@@ -150,9 +102,6 @@ class ChatPluginRuntime {
     activePluginIds(): string[] { return [...this.active.keys()]; }
 
     private async start(): Promise<void> {
-        const sync = () => void this.syncLetters().catch(error => console.error("时间来信启动失败", error));
-        window.addEventListener(LETTERS_CHANGED_EVENT, sync);
-        sync();
         await Promise.allSettled([hydrateKvDb(), hydrateChatStorage()]);
 
         if (isChatPluginSafeMode()) {
@@ -362,12 +311,8 @@ class ChatPluginRuntime {
 
     private buildCtx(activePlugin: ActivePlugin): ChatPluginContext {
         const pluginId = activePlugin.installed.manifest.id;
-        const native = activePlugin === this.lettersOwner;
-        const readData = () => native ? readLettersData() : readChatPluginData(pluginId);
-        const writeData = (data: Record<string, unknown>) => {
-            if (!native) writeChatPluginData(pluginId, data);
-            else if (this.lettersOwner === activePlugin) writeLettersData(data);
-        };
+        const readData = () => readChatPluginData(pluginId);
+        const writeData = (data: Record<string, unknown>) => writeChatPluginData(pluginId, data);
         const bus = getChatPluginHookBus();
         const track = (dispose: Disposable): Disposable => {
             let done = false;
@@ -405,10 +350,10 @@ class ChatPluginRuntime {
                     resolveMedia: (msg) => resolveChatMessageMedia(msg),
                 },
                 sessions: {
-                    list: () => native ? getChatDirectory().sessions : loadChatSessions(),
-                    get: (id) => (native ? getChatDirectory().sessions : loadChatSessions()).find(s => s.id === id) ?? null,
+                    list: () => loadChatSessions(),
+                    get: (id) => loadChatSessions().find(s => s.id === id) ?? null,
                 },
-                contacts: { list: () => native ? getChatDirectory().contacts : loadChatContacts() },
+                contacts: { list: () => loadChatContacts() },
                 characters: {
                     list: () => loadCharacters(),
                     get: (id) => loadCharacters().find(c => c.id === id) ?? null,
@@ -430,30 +375,19 @@ class ChatPluginRuntime {
 
             ai: {
                 chat: async ({ prompt, system, temperature, maxTokens }) => {
-                    const isLetters = pluginId === LETTERS_ID && activePlugin.installed.code === LETTERS_NATIVE;
-                    const config = isLetters ? resolveAuxiliaryApiConfig("timeLettersApiConfigId") : (() => {
-                        const configs = loadApiConfigs();
-                        const defaultId = loadBindingConfig().globalDefaults.apiConfigId;
-                        return configs.find(c => c.id === defaultId) ?? configs[0];
-                    })();
-                    if (isLetters && !config) {
-                        const text = "时间来信判断已暂停，请在设置 → 配置绑定中选择有效的时间来信 API";
-                        emitDom(CHAT_PLUGIN_TOAST_EVENT, { id: "letters-config", text });
-                        throw new Error(text);
-                    }
+                    const configs = loadApiConfigs();
+                    const defaultId = loadBindingConfig().globalDefaults.apiConfigId;
+                    const config = configs.find(c => c.id === defaultId) ?? configs[0];
                     if (!config) throw new Error("尚未配置任何 LLM API，请先到 设置 → API 设置 添加");
                     const messages: { role: string; content: string }[] = [];
                     if (system?.trim()) messages.push({ role: "system", content: system });
                     messages.push({ role: "user", content: prompt });
                     const result = await simpleLLMCall(config, messages, {
                         temperature, max_tokens: maxTokens,
-                        appId: isLetters ? "time_letters" : "chat_plugin",
-                        label: isLetters ? "时间来信 · 识别与扫描" : activePlugin.installed.manifest.name.trim() || pluginId,
+                        appId: "chat_plugin",
+                        label: activePlugin.installed.manifest.name.trim() || pluginId,
                     });
                     if (result.error) {
-                        if (isLetters) emitDom(CHAT_PLUGIN_TOAST_EVENT, {
-                            id: "letters-config", text: "时间来信判断失败，请检查时间来信 API 或查看运行诊断",
-                        });
                         throw new Error(result.error);
                     }
                     return result.content ?? "";
@@ -601,16 +535,15 @@ class ChatPluginRuntime {
                 fetch: typeof window !== "undefined" ? window.fetch.bind(window) : fetch,
                 settings: {
                     get: <T,>(key: string): T | undefined => {
-                        const installed = native ? lettersConfig() : loadChatPlugins().find(p => p.manifest.id === pluginId);
+                        const installed = loadChatPlugins().find(p => p.manifest.id === pluginId);
                         return installed?.settings?.[key] as T | undefined;
                     },
                     all: () => {
-                        const installed = native ? lettersConfig() : loadChatPlugins().find(p => p.manifest.id === pluginId);
+                        const installed = loadChatPlugins().find(p => p.manifest.id === pluginId);
                         return { ...(installed?.settings ?? {}) };
                     },
                     set: (key, value) => {
-                        if (native) setLettersSetting(key, value);
-                        else updateChatPluginSettings(pluginId, { [key]: value });
+                        updateChatPluginSettings(pluginId, { [key]: value });
                     },
                     onChange: (fn) => {
                         activePlugin.settingsListeners.add(fn);

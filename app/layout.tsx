@@ -2,6 +2,7 @@ import {StorageHealth} from "@/components/storage-health";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
+import { TimeLettersBootstrap } from "@/components/time-letters-bootstrap";
 import { ChatPluginBootstrap } from "@/components/chat-plugin-bootstrap";
 import { ChatReasoningVisibilityController } from "@/components/chat-reasoning-visibility-controller";
 import { CSSImportEnhancer } from "@/components/css-import-enhancer";
@@ -61,6 +62,7 @@ export default function RootLayout({
         <PWAManifestInjector />
         <PWARegistrar />
         <StorageHealth/><CSSImportEnhancer />
+        <TimeLettersBootstrap />
         <ChatPluginBootstrap />
         <ChatReasoningVisibilityController />
         {children}
