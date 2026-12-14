@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Download,
-  FolderOpen,
   FolderPlus,
   ListChecks,
   Settings2,
@@ -12,6 +11,7 @@ import {
   Images,
   Link2,
   Loader2,
+  Pencil,
   Plus,
   RefreshCw,
   Sparkles,
@@ -37,6 +37,7 @@ import {
   generatedPhotoOwner,
   loadPhotoLibrary,
   parsePhotoSharedPairId,
+  removePhotoAlbum,
   removePhotoRecord,
   removePhotoRecords,
   setCharacterCurrentTraits,
@@ -142,7 +143,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
   const [selectedAlbumId, setSelectedAlbumId] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [albumSheet, setAlbumSheet] = useState<{ characterId: string; photoIds: string[]; origin?: "generated"; mode?: "create" | "manage" } | null>(null);
+  const [albumSheet, setAlbumSheet] = useState<{ characterId: string; photoIds: string[]; origin?: "generated"; mode?: "create" | "rename"; albumId?: string } | null>(null);
   const [stackPickerIds, setStackPickerIds] = useState<string[] | null>(null);
   const hold = useRef<{ timer?: ReturnType<typeof setTimeout>; x: number; y: number; consumed: boolean }>({ x: 0, y: 0, consumed: false });
   const [dragId,setDragId]=useState<string|null>(null),[dropId,setDropId]=useState<string|null>(null);
@@ -681,7 +682,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
           const privateChannels = ["dm_user", "moments", "bubble", ...(Object.entries(loadTwitterState().accounts).some(([id, profile]) => id.endsWith(":alt") && profile.disclosure === "full") ? ["twitter_alt"] : [])] as const;
           const publicChannels = ["wvs_artist", "twitter_main"] as const;
           const locked = used.some((item) => item.channel === "wvs_official") || (used.some((item) => privateChannels.includes(item.channel as typeof privateChannels[number])) && privateChannels.every((channel) => used.some((item) => item.channel === channel))) || (used.some((item) => publicChannels.includes(item.channel as typeof publicChannels[number])) && publicChannels.every((channel) => used.some((item) => item.channel === channel)));
-          return <button type="button" aria-label={photo.displayName || photo.originalName || "照片"} aria-pressed={selecting ? selectedIds.includes(photo.id) : undefined} data-photo-id={photo.id} className={`photos-grid-item${dropId===photo.id ? " is-drop-target" : ""}${dragId===photo.id ? " is-dragging" : ""}${locked ? " is-used" : ""}${selecting && selectedIds.includes(photo.id) ? " is-selected" : ""}`} key={photo.id} draggable={!selecting} onDragStart={event=>{event.dataTransfer.setData("text/plain",photo.id);dragRef.current=photo.id;setDragId(photo.id);}} onDragEnd={()=>{dragRef.current=null;setDragId(null);setDropId(null);}} onDragOver={event=>{event.preventDefault();setDropId(photo.id);}} onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData("text/plain");if(id&&id!==photo.id)mergeDragged(id,photo.id);setDragId(null);setDropId(null);}} onPointerDown={event=>{
+          return <button type="button" aria-label={photo.displayName || photo.originalName || "照片"} aria-pressed={selecting ? selectedIds.includes(photo.id) : undefined} data-photo-id={photo.id} className={`photos-grid-item${dropId===photo.id ? " is-drop-target" : ""}${dragId===photo.id ? " is-dragging" : ""}${locked ? " is-used" : ""}`} key={photo.id} draggable={!selecting} onDragStart={event=>{event.dataTransfer.setData("text/plain",photo.id);dragRef.current=photo.id;setDragId(photo.id);}} onDragEnd={()=>{dragRef.current=null;setDragId(null);setDropId(null);}} onDragOver={event=>{event.preventDefault();setDropId(photo.id);}} onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData("text/plain");if(id&&id!==photo.id)mergeDragged(id,photo.id);setDragId(null);setDropId(null);}} onPointerDown={event=>{
  clearTimeout(hold.current.timer);hold.current={x:event.clientX,y:event.clientY,consumed:false};
  if(!selecting){const el=event.currentTarget, pid=event.pointerId;hold.current.timer=setTimeout(()=>{hold.current.consumed=true;dragRef.current=photo.id;setDragId(photo.id);el.setPointerCapture(pid);},450);}
  }} onPointerMove={event=>{if(dragRef.current){event.preventDefault();const target=document.elementsFromPoint(event.clientX,event.clientY).map(x=>x.closest<HTMLElement>('[data-photo-id]')).find(x=>x&&x.dataset.photoId!==dragRef.current);dropRef.current=target?.dataset.photoId||null;setDropId(dropRef.current);}else if(Math.hypot(event.clientX-hold.current.x,event.clientY-hold.current.y)>9)clearTimeout(hold.current.timer);}} onPointerUp={()=>{clearTimeout(hold.current.timer);if(dragRef.current&&dropRef.current)mergeDragged(dragRef.current,dropRef.current);dragRef.current=null;dropRef.current=null;setDragId(null);setDropId(null);}} onPointerCancel={()=>{clearTimeout(hold.current.timer);dragRef.current=null;dropRef.current=null;setDragId(null);setDropId(null);}} onContextMenu={event=>event.preventDefault()} onClick={() => { if (hold.current.consumed) { hold.current.consumed = false; return; } if (selecting) setSelectedIds(ids => ids.includes(photo.id) ? ids.filter(id => id !== photo.id) : [...ids, photo.id]); else if (stackCount > 0 && !expandedStackId) setExpandedStackId(photo.id); else setDetailId(photo.id); }}>
@@ -691,7 +692,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
             {!photo.aiUsable ? <span className="photos-grid-lock">仅手动</span> : null}
             {stackCount > 0 ? <span className="photos-grid-stack">套图 · {stackCount + 1}张</span> : null}
             {used.length ? <span className="photos-grid-used">{locked ? "已暂锁" : `已用 ${used.length}`}</span> : null}
-            {selecting ? <span className={`photos-grid-select${selectedIds.includes(photo.id) ? " is-selected" : ""}`}>{selectedIds.includes(photo.id) ? <Check size={13} /> : null}</span> : null}
+            {selecting ? <span aria-hidden="true" className={`photos-grid-select${selectedIds.includes(photo.id) ? " is-selected" : ""}`}>{selectedIds.includes(photo.id) ? <Check size={13} /> : null}</span> : null}
           </button>;
         })}
       </div>
@@ -764,7 +765,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
       {uploadDraft ? renderUploadSheet() : null}
       {importMenu ? <div className="photos-sheet-backdrop"><section className="photos-sheet" role="dialog" aria-modal="true" aria-label="导入照片方式"><header className="photos-sheet-header"><button type="button" onClick={() => setImportMenu(false)} aria-label="关闭"><X size={19} /></button><div><strong>导入照片</strong><span>选择导入方式</span></div></header><div className="photos-sheet-scroll"><div className="photos-import-options"><button type="button" onClick={() => { setImportMenu(false); openPicker(); }}><ImageIcon size={18} /> 本地图片</button><button type="button" onClick={() => { setImportMenu(false); setUrlSheet(true); }}><Link2 size={18} /> 图片 URL · 可批量导入</button></div></div></section></div> : null}
       {urlSheet ? <PhotoUrlSheet onClose={() => setUrlSheet(false)} onReady={(files, urls) => { setUrlSheet(false); handleFiles(files, urls); }} /> : null}
-      {albumSheet ? <PhotoAlbumSheet key={albumSheet.characterId} {...albumSheet} albums={albums} onCreated={id => setSelectedAlbumId(id)} onClose={() => setAlbumSheet(null)} /> : null}
+      {albumSheet ? <PhotoAlbumSheet key={`${albumSheet.characterId}:${albumSheet.mode ?? "join"}:${albumSheet.albumId ?? ""}`} {...albumSheet} albums={albums} onCreated={id => setSelectedAlbumId(id)} onClose={() => setAlbumSheet(null)} /> : null}
     </>;
   }
 
@@ -992,19 +993,33 @@ export function PhotosApp({ onClose, onNotice }: Props) {
   }
 
   if (scope) {
+    const customAlbum = albumCharacterId && selectedAlbumId
+      ? albums.find(album => album.id === selectedAlbumId && album.characterId === albumCharacterId && album.origin === albumOrigin)
+      : undefined;
     return (
       <section className="photos-app">
         <PhotoHeader key="photo-scope" title={scopeTitle} caption={`${scopedPhotos.length} 张照片`}
           onBack={() => selectedAlbumId ? setSelectedAlbumId(null) : setScope(null)} actions={[
             ...(albumCharacterId && !selectedAlbumId ? [
               { id: "new-album", label: "新建相册", icon: FolderPlus, run: () => setAlbumSheet({ characterId: albumCharacterId, origin: albumOrigin, photoIds: [], mode: "create" }) },
-              { id: "manage-albums", label: "管理相册", icon: FolderOpen, run: () => setAlbumSheet({ characterId: albumCharacterId, origin: albumOrigin, photoIds: [], mode: "manage" }) },
             ] : selectionActions(expandedStackId ? scopedPhotos.filter(photo => photo.id === expandedStackId || photo.stackId === expandedStackId) : scopedPhotos)),
             ...(!albumOrigin && (!albumCharacterId || !!selectedAlbumId) ? [uploadAction] : []),
             ...(albumCharacterId && selectedAlbumId && expandedStackId && !selecting ? [{
               id: "add-stack", label: "整套加入相册", icon: Images, run: () => setAlbumSheet({ characterId: albumCharacterId, origin: albumOrigin, photoIds: scopedPhotos.filter(photo => photo.id === expandedStackId || photo.stackId === expandedStackId).map(photo => photo.id) }),
             }] : []),
+            ...(customAlbum && !selecting ? [{
+              id: "rename-album", label: "重命名相册", icon: Pencil,
+              run: () => setAlbumSheet({ characterId: customAlbum.characterId, origin: albumOrigin, photoIds: [], mode: "rename", albumId: customAlbum.id }),
+            }] : []),
             usageAction,
+            ...(customAlbum && !selecting ? [{
+              id: "delete-album", label: "删除相册", icon: Trash2, danger: true,
+              run: () => {
+                if (!window.confirm(`删除“${customAlbum.name}”相册？照片仍保留在图库中。`)) return;
+                removePhotoAlbum(customAlbum.id);
+                setSelectedAlbumId(null);
+              },
+            }] : []),
           ]} />
         <main className="photos-library-scroll">
           {scope.type === "character" && !selectedAlbumId ? (

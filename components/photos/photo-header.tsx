@@ -22,6 +22,7 @@ export function PhotoHeader({ title, caption, backLabel = "返回", onBack, acti
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const menuAreaRef = useRef<HTMLDivElement>(null);
+  const keyboardMenu = useRef(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -36,7 +37,7 @@ export function PhotoHeader({ title, caption, backLabel = "返回", onBack, acti
       if (event.target instanceof Node && !menuAreaRef.current?.contains(event.target)) setOpen(false);
     };
     document.addEventListener("pointerdown", onPointerOutside);
-    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+    if (keyboardMenu.current) menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
     return () => document.removeEventListener("pointerdown", onPointerOutside);
   }, [open]);
 
@@ -49,7 +50,7 @@ export function PhotoHeader({ title, caption, backLabel = "返回", onBack, acti
     }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    if (!open) { setOpen(true); return; }
+    if (!open) { keyboardMenu.current = true; setOpen(true); return; }
     const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
     if (!items.length) return;
     const index = items.indexOf(document.activeElement as HTMLButtonElement);
@@ -71,14 +72,14 @@ export function PhotoHeader({ title, caption, backLabel = "返回", onBack, acti
         if (open && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) closeMenu();
       }}>
         <button type="button" className="photos-nav-button" ref={triggerRef} aria-label="更多照片操作"
-          aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => setOpen(value => !value)}>
-          <MoreHorizontal size={23} strokeWidth={2} aria-hidden="true" />
+          aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={event => { keyboardMenu.current = event.detail === 0; setOpen(value => !value); }}>
+          <MoreHorizontal size={20} strokeWidth={2.2} aria-hidden="true" />
         </button>
         {open ? (
           <div className="photos-nav-menu" id={menuId} ref={menuRef} role="menu" aria-label="照片操作">
             {actions.map(({ id, label, icon: Icon, run, danger, disabled }) => (
               <button type="button" role="menuitem" key={id} disabled={disabled} className={danger ? "photos-nav-menu-danger" : undefined}
-                onClick={() => { closeMenu(true); run(); }}>
+                onClick={event => { closeMenu(event.detail === 0); run(); }}>
                 <span>{label}</span><Icon size={17} strokeWidth={1.8} aria-hidden="true" />
               </button>
             ))}

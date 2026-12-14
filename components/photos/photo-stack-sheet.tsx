@@ -26,7 +26,7 @@ export function PhotoStackSheet({ photos, selectedIds, imageMap, onChoose, onClo
         <p className="photos-note">点选封面即可。选择单张照片会和它组成一套，移动封面时，整套照片一起移动。</p>
         <div className="photos-stack-picker">{covers.map(photo => {
           const count = photos.filter(item => item.stackId === photo.id).length + 1;
-          return <button type="button" key={photo.id} aria-label={`选择${photo.displayName || "照片"}作为套图封面`} aria-pressed={choice === photo.id} className={choice === photo.id ? "is-selected" : ""} onClick={() => setChoice(photo.id)}>
+          return <button type="button" key={photo.id} aria-label={`选择${photo.displayName || "照片"}作为套图封面`} aria-pressed={choice === photo.id} onClick={() => setChoice(photo.id)}>
             {imageMap[photo.assetId] ? <img src={imageMap[photo.assetId]} alt="" /> : <Images size={28} />}
             <span className="photos-stack-count"><Images size={12} />{count} 张{photo.seriesId ? ` · ${photo.seriesId}` : ""}</span>
             {choice === photo.id ? <i><Check size={15} /></i> : null}
