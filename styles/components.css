@@ -6350,3 +6350,125 @@
 
 .pv-panel .pv-header-title{flex:none}
 .pv-panel .pv-header-meta{flex:1 1 0;max-width:none}
+
+/* Voice and video share a text-only archive reader, separate from live call skins. */
+.call-archive-menu .call-archive-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 16px 12px;
+}
+.call-archive-tabs > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 13px;
+  color: var(--c-text-title);
+  background: color-mix(in srgb, var(--c-text-title) 7%, var(--c-page-body-bg));
+  font-size: calc(12.6px * var(--app-text-scale, 1));
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.call-archive-tabs > button[aria-pressed="true"] {
+  color: #fff;
+  background: #48484a;
+}
+.call-archive-count { font-variant-numeric: tabular-nums; opacity: .83; }
+.call-archive-menu .call-archive-entry { padding-block: 13px; }
+.call-archive-kind-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+  color: var(--c-text-title);
+  background: color-mix(in srgb, var(--c-text-title) 7%, var(--c-panel));
+}
+.call-archive-empty { margin: 0; padding: 18px 16px; text-align: center; }
+
+.phone-shell:has(.call-archive-overlay) .prompt-viewer-float-button { visibility: hidden; }
+.call-archive-overlay {
+  box-sizing: border-box;
+  padding: max(16px, var(--safe-area-top, 0px)) 0 max(16px, var(--safe-area-bottom, 0px));
+}
+.modal-dialog.call-archive-dialog {
+  width: min(calc(100% - 32px), 414px);
+  max-width: 414px;
+  max-height: min(100%, 640px);
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 22px;
+  color: var(--c-text-title);
+}
+.call-archive-heading {
+  flex: none;
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--c-text-title) 9%, transparent);
+}
+.call-archive-titlebar { display: flex; align-items: center; gap: 8px; }
+.call-archive-title,
+.call-archive-title-input { min-width: 0; flex: 1; }
+.call-archive-title {
+  margin: 0;
+  font-size: calc(15px * var(--app-text-scale, 1));
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.call-archive-actions { display: flex; align-items: center; flex: none; }
+.call-archive-actions > button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.call-archive-actions > button:active { background: color-mix(in srgb, var(--c-text-title) 7%, transparent); }
+.call-archive-meta { margin: 2px 0 0 40px; font-variant-numeric: tabular-nums; }
+.call-archive-transcript {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 18px;
+}
+.call-archive-turn + .call-archive-turn { margin-top: 14px; }
+.call-archive-speaker {
+  margin: 0 0 4px;
+  color: var(--c-text);
+  font-size: calc(10.8px * var(--app-text-scale, 1));
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.call-archive-line {
+  margin: 0;
+  color: var(--c-text-title);
+  font-size: calc(13.5px * var(--app-text-scale, 1));
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.call-archive-line + .call-archive-line { margin-top: 5px; }
+.call-archive-line.is-action {
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--c-text-title) 14%, transparent);
+  color: var(--c-text);
+  font-size: calc(11.7px * var(--app-text-scale, 1));
+}
