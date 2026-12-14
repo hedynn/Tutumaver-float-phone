@@ -6199,11 +6199,6 @@
 .unified-text-image.has-image>img{height:auto;min-height:100%;max-height:none}
 .unified-text-image.has-image:not([style])>img{height:100%;min-height:0}
 .unified-image-preview{display:block;max-width:100%;max-height:50dvh;object-fit:contain;margin:0 auto 12px}
-.ti-user-reference{display:flex;align-items:flex-start;gap:8px;max-width:100%;margin:8px 0;color:inherit;font-family:inherit;font-size:calc(12px * var(--app-text-scale,1));line-height:1.45;white-space:normal;word-break:break-word;cursor:pointer}
-.ti-user-reference input{flex:0 0 auto;width:16px;height:16px;margin:calc((1.45em - 16px) / 2) 0 0;box-sizing:border-box;accent-color:var(--c-text,#242424)}
-.ti-user-reference span{min-width:0}
-
-
 /* Quick model filter: use the existing quick-action input styling and spacing. */
 .quick-action-model-picker{display:flex;flex-direction:column;gap:8px;padding:8px 0 5px;min-width:0;}
 .quick-action-model-picker input,.quick-action-model-picker select{width:100%;min-width:0;max-width:100%;font:inherit;}
@@ -6271,17 +6266,6 @@
 :is(.ti-dialog,.modal-sheet,[role="dialog"],.offline-image-generation) input[type="checkbox"]:not([role="switch"]):not(.switch-input):not(.sr-only):not(.peer):not(.opacity-0):not([hidden]):not([class*="toggle" i]):not([class*="switch" i]):disabled {
   cursor:not-allowed;opacity:.45;
 }
-.ti-dialog .ti-user-reference,.offline-image-generation .ti-user-reference {
-  display:flex;align-items:center;justify-content:flex-start;gap:10px;
-  min-height:24px;line-height:1.45;white-space:normal;
-}
-.ti-dialog .ti-user-reference input[type="checkbox"],.offline-image-generation .ti-user-reference input[type="checkbox"] {
-  margin:0;align-self:center;
-}
-.ti-dialog .ti-user-reference span,.offline-image-generation .ti-user-reference span {
-  flex:1;min-width:0;overflow-wrap:anywhere;
-}
-
 .error-diagnostics-status{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 10px;
   padding:10px 12px;border-radius:12px;background:var(--c-page-body-bg,var(--c-card));
   font-size:calc(12px * var(--app-text-scale,1));}
@@ -6357,19 +6341,91 @@
   pointer-events:none;
 }
 .quick-action-panel-overlay:not(.error-diagnostics-overlay) > .quick-action-popover {pointer-events:auto;}
-/* Shared image subject choices use the same 12px text and 16px circles as reference rows. */
-.ti-subject-controls{display:grid;gap:8px;min-width:0;max-width:100%;color:var(--ti-ink,var(--oi-ink,var(--c-text,#242424)));}
-.ti-subject-controls .ti-subject-heading,.ti-subject-controls .ti-user-reference,.ti-subject-controls>.ti-hint{font-family:inherit!important;font-size:calc(12px * var(--app-text-scale,1))!important;line-height:1.45!important;}
-.ti-subject-controls .ti-subject-choices{display:grid;gap:8px;min-width:0;margin:0 0 0 26px;padding:10px 12px;border:0;border-radius:12px;background:var(--ti-fill,var(--oi-bg,var(--c-input,#f5f5f7)));}
-.ti-subject-controls .ti-subject-heading{font-weight:inherit;color:inherit;}
-.ti-subject-controls .ti-subject-choices>.ti-user-reference{display:flex;align-items:center;gap:10px;margin:0;min-height:28px;}
-.ti-subject-controls .ti-subject-choices input[type="radio"]{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;flex:0 0 16px;width:16px;height:16px;min-width:16px;min-height:16px;margin:0;padding:0;border:1.5px solid currentColor;border-radius:50%;background:transparent;box-shadow:none;box-sizing:border-box;cursor:pointer;}
-.ti-subject-controls .ti-subject-choices input[type="radio"]::before{content:"";width:7px;height:4px;border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg) scale(0);}
-.ti-subject-controls .ti-subject-choices input[type="radio"]:checked{background:#1e1e1e;border-color:#1e1e1e;}
-.ti-subject-controls .ti-subject-choices input[type="radio"]:checked::before{transform:translateY(-1px) rotate(-45deg) scale(1);}
-.ti-subject-controls .ti-subject-choices input[type="radio"]:focus-visible{outline:2px solid currentColor;outline-offset:3px;}
-.ti-subject-controls .ti-subject-choices input[type="radio"]:disabled{cursor:not-allowed;opacity:.45;}
-
+/* A single flat choice group; reference details are shown once, below the options. */
+.ti-subject-controls {
+  --subject-ink: var(--ti-ink, var(--oi-ink, var(--c-text-title, #242424)));
+  --subject-muted: var(--ti-muted, var(--oi-muted, var(--c-text, #74747a)));
+  display: grid;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--subject-ink);
+}
+.ti-subject-controls .ti-subject-heading {
+  padding: 0;
+  margin-block-end: 4px;
+  font-family: inherit;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  font-weight: 600;
+  line-height: 1.45;
+}
+.ti-subject-controls .ti-subject-option {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 31px;
+  margin: 0;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  font-weight: 400;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.ti-subject-option > span { min-width: 0; overflow-wrap: anywhere; }
+.ti-subject-option input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--subject-muted);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.ti-subject-option input[type="radio"]::before {
+  content: "";
+  width: 7px;
+  height: 4px;
+  border: solid var(--ti-bg, var(--oi-on-primary, #fff));
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+}
+.ti-subject-option input[type="radio"]:checked {
+  background: var(--subject-ink);
+  border-color: var(--subject-ink);
+}
+.ti-subject-option input[type="radio"]:checked::before {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+.ti-subject-option input[type="radio"]:focus-visible {
+  outline: 2px solid var(--subject-ink);
+  outline-offset: 3px;
+}
+.ti-subject-controls:disabled .ti-subject-option,
+.ti-subject-option input[type="radio"]:disabled { cursor: not-allowed; }
+.ti-subject-option input[type="radio"]:disabled { opacity: .45; }
+.ti-subject-controls .ti-subject-hint {
+  margin-block-start: 5px;
+  padding-inline-start: 26px;
+  color: var(--subject-muted);
+  font-family: inherit;
+  font-size: calc(11px * var(--app-text-scale, 1));
+  line-height: 1.45;
+}
 
 .pv-panel .pv-request-view .pv-toggle {
   border-radius: 999px;
