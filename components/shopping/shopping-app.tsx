@@ -2310,7 +2310,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
         <div className="cp-shopping-translation-head"><span>{editingAddressId ? "编辑" : "新增"}{addressOwnerId ? "角色" : "我的"}地址</span></div>
         <div style={{ display: "grid", gap: 9 }}>{(["name", "phone", "country", "city", "street"] as const).map((key, i) => <label key={key} style={{ fontSize: 12 }}>{["收件人", "电话", "国家或地区", "城市", "详细地址"][i]}<input className="ui-input" value={addressDraft[key]} onChange={event => setAddressDraft(current => ({ ...current, [key]: event.target.value }))} /></label>)}
         {paymentError && <span style={{ color: "#c22", fontSize: 12 }}>{paymentError}</span>}
-        <button type="button" onClick={saveAddress} style={{ border: 0, background: "var(--shop-ink)", color: "var(--shop-on-accent)", padding: 13, borderRadius: 14 }}>保存地址</button></div>
+        <button type="button" onClick={saveAddress} style={{ border: 0, background: "var(--shop-accent)", color: "var(--shop-on-accent)", padding: 13, borderRadius: 14, ...SHOP_SETTINGS_PRIMARY_BUTTON_TEXT }}>保存地址</button></div>
       </div></div>}
 
       {paymentRequestOpen && (
