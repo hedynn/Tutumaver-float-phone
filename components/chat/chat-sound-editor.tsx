@@ -4,7 +4,7 @@
 // 两个设置页共用：全局聊天信息（全局提示音）与私聊聊天信息（角色专属提示音）。
 
 import { useRef, useState } from "react";
-import { AudioLines, MessageSquare, PhoneIncoming, PhoneOff, PhoneOutgoing, Play, Send, X, type LucideIcon } from "lucide-react";
+import { AudioLines, MessageSquare, PhoneIncoming, PhoneOff, PhoneOutgoing, Play, RotateCcw, Send, X, type LucideIcon } from "lucide-react";
 import type { ChatSoundConfig, ChatSoundKind } from "@/lib/chat-storage";
 import { saveChatAudioToIndexedDB } from "@/lib/chat-asset-storage";
 
@@ -64,6 +64,7 @@ export function ChatSoundSourceEditor({ config, emptyHint, canPreview, onPatch, 
     };
 
     const hasSource = Boolean(config.value);
+    const usesBuiltInSound = !!defaultValue && config.value === defaultValue;
     const previewEnabled = canPreview === undefined ? hasSource : canPreview;
     return (
         <>
@@ -84,7 +85,7 @@ export function ChatSoundSourceEditor({ config, emptyHint, canPreview, onPatch, 
                 <div className="chat-sound-editor-actions">
                     <button className="ui-btn ui-btn-ghost h-8 w-8 p-0" disabled={!previewEnabled} onClick={onPreview} aria-label="试听" title="试听"><Play size={14} /></button>
                     {hasSource ? (
-                        <button className="ui-btn ui-btn-ghost" disabled={!!defaultValue && config.value === defaultValue} onClick={() => onPatch({ sourceType: defaultValue ? "url" : undefined, value: defaultValue })} aria-label={defaultValue ? "恢复默认音效" : "清除音频"} title={defaultValue ? "恢复默认音效" : "清除音频"}>{defaultValue ? "恢复默认" : <X size={14} />}</button>
+                        <button className="ui-btn ui-btn-ghost" disabled={!!defaultValue && config.value === defaultValue} onClick={() => { setUrlDraft(""); onPatch({ sourceType: defaultValue ? "url" : undefined, value: defaultValue }); }} aria-label={defaultValue ? "恢复默认音效" : "清除音频"} title={defaultValue ? "恢复默认音效" : "清除音频"}>{defaultValue ? (compact ? <RotateCcw size={14} /> : "恢复默认") : <X size={14} />}</button>
                     ) : null}
                 </div>
             </div>
@@ -94,7 +95,7 @@ export function ChatSoundSourceEditor({ config, emptyHint, canPreview, onPatch, 
                     className="ui-input flex-1 h-8 ts-12"
                     placeholder={compact ? "音频链接" : "输入音频 URL（mp3 / wav 等）"}
                     aria-label={compact ? "音频链接" : undefined}
-                    value={urlDraft || (config.sourceType === "url" ? config.value || "" : "")}
+                    value={urlDraft || (config.sourceType === "url" && !(compact && usesBuiltInSound) ? config.value || "" : "")}
                     onChange={event => setUrlDraft(event.target.value)}
                     inputMode="url"
                     autoCapitalize="off"

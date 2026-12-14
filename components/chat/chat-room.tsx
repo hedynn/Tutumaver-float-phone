@@ -4080,7 +4080,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 let pendingReasoning: string | undefined;
 
                 await generateChatCompletion(session, latestMessages, {
-                    appTags: theaterMode ? ["chat"] : ["chat", "text"],
+                    // 时间来信始终按普通文字聊天生成，不继承用户手动的番外指令模式。
+                    appTags: theaterMode && !lettersRequestId ? ["chat"] : ["chat", "text"],
                     lettersRequestId,
                     signal: generationRun.controller.signal,
                 }, {

@@ -77,7 +77,7 @@ function ChatSoundsSection() {
     };
 
     return (
-        <div className="menu-group">
+        <div className="menu-group global-chat-sounds">
             {SOUND_ITEMS.map(({ kind, icon: Icon, label, desc }) => {
                 const config: ChatSoundConfig = withDefaultChatSound(kind, sounds[kind]);
                 const enabled = config.enabled === true;
@@ -91,9 +91,10 @@ function ChatSoundsSection() {
                             </div>
                         </div>
                         {enabled ? (
-                            <div className="chat-sound-editor">
+                            <div className="chat-sound-editor chat-sound-editor-session">
                                 <ChatSoundSourceEditor
                                     config={config}
+                                    compact
                                     defaultValue={DEFAULT_CHAT_SOUNDS[kind]}
                                     onPatch={patch => changeSound(kind, patch)}
                                     onPreview={() => void previewChatSound(kind)}

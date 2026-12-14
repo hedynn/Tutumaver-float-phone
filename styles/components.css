@@ -4046,13 +4046,13 @@
   border-top: 1px solid color-mix(in srgb, var(--c-card-border) 20%, transparent);
   pointer-events: none;
 }
-.session-chat-sounds .chat-sound-editor-session {
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-editor-session {
   gap: 6px;
   padding: 0 24px 11px 72px;
   background: transparent;
 }
-.session-chat-sounds .chat-sound-editor-row { gap: 6px; }
-.session-chat-sounds .chat-sound-editor-row :is(.ui-btn, .ui-input) {
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-editor-row { gap: 6px; }
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-editor-row :is(.ui-btn, .ui-input) {
   box-sizing: border-box;
   min-height: 32px;
   height: 32px;
@@ -4062,21 +4062,21 @@
   font-size: calc(11.7px * var(--app-text-scale, 1));
   line-height: 1.25;
 }
-.session-chat-sounds .chat-sound-editor-row .ui-btn { white-space: nowrap; }
-.session-chat-sounds .chat-sound-editor-row .ui-input { min-width: 0; }
-.session-chat-sounds .chat-sound-editor-actions { gap: 0; }
-.session-chat-sounds .chat-sound-editor-actions .ui-btn {
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-editor-row .ui-btn { white-space: nowrap; }
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-editor-row .ui-input { min-width: 0; }
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-editor-actions { gap: 0; }
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-editor-actions .ui-btn {
   width: 32px;
   padding-inline: 0;
 }
-.session-chat-sounds .chat-sound-editor-row .chat-sound-source {
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-editor-row .chat-sound-source {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.35;
 }
-.session-chat-sounds .chat-sound-or { display: none; }
-.session-chat-sounds .chat-sound-subtoggles { gap: 6px; padding-top: 6px; }
-.session-chat-sounds .chat-sound-test-row { margin-top: 2px; }
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-or { display: none; }
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-subtoggles { gap: 6px; padding-top: 6px; }
+:is(.session-chat-sounds, .global-chat-sounds) .chat-sound-test-row { margin-top: 2px; }
 
 /* 子开关“跟随全局”重置链接 */
 .chat-sound-subreset {
