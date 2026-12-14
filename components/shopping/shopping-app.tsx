@@ -105,6 +105,9 @@ type ShoppingPromptDrafts = {
   deliveryMaxMinutes: number;
 };
 
+const SHOP_SECTION_TITLE = { fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "var(--shop-ink)", margin: "0 0 8px 4px" } as const;
+const SHOP_SETTINGS_PRIMARY_BUTTON_TEXT = { fontSize: "calc(12px*var(--app-text-scale,1))", fontWeight: 700 } as const;
+
 type ShoppingCartFeedback = {
   id: number;
 };
@@ -1620,7 +1623,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
                 };
 
                 return <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                  <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "var(--shop-ink)", margin: "0 0 8px 4px" }}>Cart</h2>
+                  <h2 style={SHOP_SECTION_TITLE}>Cart</h2>
                   {currencies.length > 1 && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{currencies.map(option => <button key={option} type="button" onClick={() => isFoodCart ? setSelectedFoodCurrency(option) : setSelectedShopCurrency(option)} style={{ padding: "7px 12px", borderRadius: 14, border: option === currency ? "1px solid var(--shop-accent)" : "1px solid var(--shop-border)", background: option === currency ? "var(--shop-tint)" : "var(--shop-card)" }}>{option}</button>)}</div>}
                   {allItems.length === 0 ? (
                     <div className="cp-shopping-status cp-empty-copy" style={{ minHeight: "220px" }}>
@@ -1725,7 +1728,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
 
               {selectedTab === "orders" && (
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                  <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "var(--shop-ink)", margin: "0 0 8px 4px" }}>Orders</h2>
+                  <h2 style={SHOP_SECTION_TITLE}>Orders</h2>
                   {filteredOrders.length === 0 && (
                     <div className="cp-shopping-status cp-empty-copy" style={{ minHeight: "220px" }}>
                       <p>{currentOrders.length === 0 ? "暂无订单" : "没有找到相关订单"}</p>
@@ -1782,7 +1785,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
 
               {selectedTab === "account" && (
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                  <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "var(--shop-ink)", margin: "0 0 8px 4px" }}>Favorites</h2>
+                  <h2 style={SHOP_SECTION_TITLE}>Favorites</h2>
                   {state.savedItems.length === 0 ? (
                     <div className="cp-shopping-status cp-empty-copy" style={{ minHeight: "220px" }}>
                       <p>暂无收藏</p>
@@ -1800,12 +1803,12 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
               )}
 
               {selectedTab === "items" && <section style={{ display: "grid", gap: 12 }}>
-                <h2 style={{ fontSize: 20, margin: 0 }}>我的物品</h2>
-                <p style={{ color: "var(--shop-sub)", fontSize: 12, margin: 0 }}>已到货的自购物品和收到的角色礼物。寄出后会从可送物品中移除。</p>
+                <h2 style={SHOP_SECTION_TITLE}>我的物品</h2>
+                <p style={{ color: "var(--shop-sub)", fontSize: "calc(12px*var(--app-text-scale,1))", lineHeight: 1.5, margin: 0 }}>已到货的自购物品和收到的角色礼物。寄出后会从可送物品中移除。</p>
                 <button type="button" onClick={manageAddresses} style={{ border: "1px solid var(--shop-border)", background: "var(--shop-card)", padding: "10px 12px", borderRadius: 14, fontSize: "calc(12px * var(--app-text-scale, 1))", fontWeight: 400, lineHeight: 1.5, textAlign: "left" }}>管理我的发件地址 · {shopperAddresses.length} 个</button>
-                {state.shipments.map(shipment => <div key={shipment.id} style={{ padding: 15, borderRadius: 15, background: "var(--shop-card)", fontSize: 12 }}>寄给 {shipment.recipientName} · {shipment.item.title}<br /><span style={{ color: "var(--shop-sub)" }}>{new Date(shipment.deliverAt).getTime() <= nowTick ? "已签收" : `预计 ${new Date(shipment.deliverAt).toLocaleDateString("zh-CN")} 到达`}</span></div>)}
+                {state.shipments.map(shipment => <div key={shipment.id} style={{ padding: 15, borderRadius: 15, background: "var(--shop-card)", fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 600 }}>寄给 {shipment.recipientName} · {shipment.item.title}<br /><span style={{ color: "var(--shop-sub)", fontSize: "calc(11px*var(--app-text-scale,1))", fontWeight: 400 }}>{new Date(shipment.deliverAt).getTime() <= nowTick ? "已签收" : `预计 ${new Date(shipment.deliverAt).toLocaleDateString("zh-CN")} 到达`}</span></div>)}
                 {warehouseGifts.length === 0 && <div className="cp-shopping-status cp-empty-copy"><p>暂无可送出的物品</p></div>}
-                {warehouseGifts.map(gift => <div key={gift.id} style={{ padding: 15, background: "var(--shop-card)", borderRadius: 15, display: "flex", gap: 10, alignItems: "center" }}><span style={{ fontSize: 25 }}>{gift.previewIcon}</span><div style={{ flex: 1, minWidth: 0 }}><strong>{gift.productName}</strong><p style={{ margin: "3px 0", color: "var(--shop-sub)", fontSize: 11 }}>{gift.source === "character" ? "角色送来" : gift.merchantLabel} · {gift.selectedOptions?.join(" / ") || ""} · {gift.priceLabel}</p></div><button type="button" onClick={() => { setShipGift(gift); setRecipientId(""); setRecipientAddressId(""); setPaymentError(null); }} style={{ border: 0, borderRadius: 12, padding: "9px 10px", background: "#111", color: "var(--shop-on-accent)" }}>转送</button></div>)}
+                {warehouseGifts.map(gift => <div key={gift.id} style={{ padding: 15, background: "var(--shop-card)", borderRadius: 15, display: "flex", gap: 10, alignItems: "center" }}><span style={{ fontSize: 25 }}>{gift.previewIcon}</span><div style={{ flex: 1, minWidth: 0 }}><strong style={{ fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 600, overflowWrap: "anywhere" }}>{gift.productName}</strong><p style={{ margin: "3px 0", color: "var(--shop-sub)", fontSize: "calc(11px*var(--app-text-scale,1))" }}>{gift.source === "character" ? "角色送来" : gift.merchantLabel} · {gift.selectedOptions?.join(" / ") || ""} · {gift.priceLabel}</p></div><button type="button" onClick={() => { setShipGift(gift); setRecipientId(""); setRecipientAddressId(""); setPaymentError(null); }} style={{ border: 0, borderRadius: 12, padding: "9px 10px", background: "#111", color: "var(--shop-on-accent)", flexShrink: 0, ...SHOP_SETTINGS_PRIMARY_BUTTON_TEXT }}>转送</button></div>)}
               </section>}
             </div>
 
@@ -2081,7 +2084,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
           <div className="cp-shopping-translation-sheet" role="dialog" aria-modal="true" aria-label="购物提示词" onClick={event => event.stopPropagation()} style={{ maxHeight: "74vh" }}>
             <div className="cp-shopping-translation-head">
               <span>{promptMode === "food" ? "Delivery 购物指令" : "Shopping 购物指令"}</span>
-              <button type="button" onClick={() => setPromptOpen(false)}>Close</button>
+              <button type="button" onClick={() => setPromptOpen(false)} style={{ background: "var(--shop-surface)", color: "var(--shop-ink)" }}>Close</button>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "12px" }}>
               {([
@@ -2186,7 +2189,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
               <button type="button" onClick={settingsTab === "prompts" ? resetPromptDraft : resetDeliveryDraft} style={{ border: "1px solid var(--shop-border)", background: "var(--shop-card)", color: "var(--shop-sub)", borderRadius: "16px", padding: "9px 14px", fontSize: "calc(12px*var(--app-text-scale,1))" }}>
                 {settingsTab === "prompts" ? "恢复默认提示词" : "恢复默认时间"}
               </button>
-              <button type="button" onClick={handleSavePrompt} style={{ border: "none", background: "var(--shop-accent)", color: "var(--shop-on-accent)", borderRadius: "16px", padding: "9px 18px", fontSize: "calc(12px*var(--app-text-scale,1))", fontWeight: 700 }}>保存</button>
+              <button type="button" onClick={handleSavePrompt} style={{ border: "none", background: "var(--shop-accent)", color: "var(--shop-on-accent)", borderRadius: "16px", padding: "9px 18px", ...SHOP_SETTINGS_PRIMARY_BUTTON_TEXT }}>保存</button>
             </div>
           </div>
         </div>
@@ -2484,7 +2487,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}><label style={{ fontSize: 11 }}>币种代码<input aria-label="币种代码" className="ui-input" placeholder="如 MOP" value={newRegionCurrency} onChange={event => setNewRegionCurrency(event.target.value.toUpperCase())} maxLength={3} /></label><label style={{ fontSize: 11 }}>或选钱包已有币种<select aria-label="选择已有币种" className="ui-input" value={WALLET_CURRENCIES.includes(newRegionCurrency) ? newRegionCurrency : ""} onChange={event => setNewRegionCurrency(event.target.value)}><option value="">自己输入</option>{WALLET_CURRENCIES.map(currency => <option key={currency} value={currency}>{currency}</option>)}</select></label></div>
         {!WALLET_CURRENCIES.includes(newRegionCurrency) && <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 8, marginTop: 8 }}><label style={{ fontSize: 11 }}>参考汇率：1 新币折合多少人民币<input aria-label="参考汇率" className="ui-input" type="number" step="any" min="0.000001" placeholder="自行填写" value={newCurrencyRate} onChange={event => setNewCurrencyRate(event.target.value)} /></label><label style={{ fontSize: 11 }}>显示符号<input aria-label="币种符号" className="ui-input" placeholder="如 MOP$" value={newCurrencySymbol} onChange={event => setNewCurrencySymbol(event.target.value)} maxLength={12} /></label></div>}
         {regionError && <p style={{ fontSize: 11, color: "#dc2626" }}>{regionError}</p>}
-        <button type="button" onClick={addShoppingRegion} style={{ width: "100%", padding: 12, border: 0, background: "var(--shop-accent)", color: "var(--shop-on-accent)", borderRadius: 12, marginTop: 12 }}>添加并启用</button>
+        <button type="button" onClick={addShoppingRegion} style={{ width: "100%", padding: 12, border: 0, background: "var(--shop-accent)", color: "var(--shop-on-accent)", borderRadius: 12, marginTop: 12, ...SHOP_SETTINGS_PRIMARY_BUTTON_TEXT }}>添加并启用</button>
       </div></div>}
 
       {drawerOpen && <div className="cp-shopping-settings-scrim" data-closing={drawerClosing} role="presentation" onClick={closeSettingsDrawer}>
