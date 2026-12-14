@@ -2262,7 +2262,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
       />
 
       {storySettings.floatingPhoneEnabled ? (
-        <PhoneLauncher onOpen={() => { setShowStickers(false); setFloatingPhoneOpen(true); }}><MiniPhoneIcon size={18} /></PhoneLauncher>
+        <PhoneLauncher onOpen={() => { setShowStickers(false); setFloatingPhoneOpen(true); }}><MiniPhoneIcon size={22} /></PhoneLauncher>
       ) : null}
       {floatingPhoneOpen ? (
         <div className="story-mini-phone-overlay" onClick={() => setFloatingPhoneOpen(false)}>
