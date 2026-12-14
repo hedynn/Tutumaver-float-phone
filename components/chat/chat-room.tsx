@@ -2064,6 +2064,10 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const stopImageTracking = useRef<(() => void) | null>(null);
     const initialScrollVersionRef = useRef(0);
     const pendingSearchJumpRef = useRef<PendingMessageJump | null>(null);
+    const searchBrowsingSessionRef = useRef<string | null>(null);
+    const searchNavigationStartedAtRef = useRef(0);
+    const scrollToLatestAfterSearchRef = useRef(false);
+    const isNearBottomRef = useRef(true);
 
     const stopLoadMoreAnchorTracking = useCallback(() => {
         stopImageTracking.current?.();
@@ -2072,6 +2076,36 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     }, []);
 
     useEffect(() => stopLoadMoreAnchorTracking, [stopLoadMoreAnchorTracking]);
+
+    const releaseSearchHistory = useCallback(() => {
+        if (searchBrowsingSessionRef.current !== session.id || isReverseActive()) return;
+        searchBrowsingSessionRef.current = null;
+        pendingSearchJumpRef.current = null;
+        setSearchCallPreview(null);
+        stopLoadMoreAnchorTracking();
+        loadMoreScrollRestoreRef.current = null;
+        loadingMoreRef.current = false;
+        initialScrollVersionRef.current += 1;
+        needsInitialScrollRef.current = true;
+        scrollToLatestAfterSearchRef.current = true;
+        prevMsgCountRef.current = 0;
+        isNearBottomRef.current = true;
+
+        const allMsgs = loadChatMessages(session.id);
+        const startIndex = callSafeWindowStart(allMsgs, Math.max(0, allMsgs.length - INITIAL_LOAD));
+        const latestMessages = allMsgs.slice(startIndex);
+        const nextHasMore = startIndex > 0;
+        visibleMessagesRef.current = latestMessages;
+        hasMoreRef.current = nextHasMore;
+        setHasMore(nextHasMore);
+        setMessages(latestMessages);
+    }, [INITIAL_LOAD, session.id, stopLoadMoreAnchorTracking]);
+
+    // Rooms stay mounted behind the list. Release only a search's temporary history,
+    // without unmounting the room, clearing its draft, or interrupting a reply.
+    useLayoutEffect(() => {
+        if (!isActive) releaseSearchHistory();
+    }, [isActive, releaseSearchHistory]);
 
     const captureScrollAnchor = useCallback((): ScrollAnchorSnapshot | null => {
         const el = scrollRef.current;
@@ -2162,6 +2196,12 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
     useLayoutEffect(() => {
         const el = scrollRef.current;
+        const restoringLatestAfterSearch = scrollToLatestAfterSearchRef.current;
+        if (restoringLatestAfterSearch) {
+            if (!isActive || !el) return;
+            scrollToLatestAfterSearchRef.current = false;
+            el.scrollTop = el.scrollHeight;
+        }
         const anchor = loadMoreAnchorRef.current;
         const loadMoreRestore = loadMoreScrollRestoreRef.current;
         if (loadMoreRestore) {
@@ -2199,7 +2239,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 const onDone = () => {
                     loaded++;
                     if (loaded >= pending.length) {
-                        if (initialScrollVersionRef.current !== scrollVersion || loadingMoreRef.current) return;
+                        if (initialScrollVersionRef.current !== scrollVersion || loadingMoreRef.current || (restoringLatestAfterSearch && !isNearBottomRef.current)) return;
                         el.scrollTop = el.scrollHeight;
                         console.log(`[SCROLL] done (all loaded), sH=${el.scrollHeight}`);
                     }
@@ -2213,7 +2253,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             el.scrollTop = el.scrollHeight;
         }
         prevMsgCountRef.current = displayMessages.length;
-    }, [displayMessages, restoreScrollAnchor, watchLoadMoreAnchorImages]);
+    }, [displayMessages, isActive, restoreScrollAnchor, watchLoadMoreAnchorImages]);
 
     useLayoutEffect(() => {
         if (!offlineMode) return;
@@ -2223,17 +2263,48 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
     // 流式预览增量更新时跟随滚动到底：仅在用户本来就停在底部附近时跟随，
     // 用户上翻历史/查看旧消息时绝不拽回底部（否则长回复生成中根本无法阅读）。
-    const isNearBottomRef = useRef(true);
     useEffect(() => {
         const el = scrollRef.current;
         if (!el) return;
-        const onScroll = () => {
-            // 距底部 < 120px 视为"在底部附近"；用户上翻即停用自动跟随
-            isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+        let manualReturnAt = 0;
+        let lastTouchY: number | null = null;
+        let previousTop = el.scrollTop;
+        const onWheel = (event: WheelEvent) => {
+            if (event.deltaY > 0) manualReturnAt = performance.now();
         };
+        const onTouchStart = (event: TouchEvent) => {
+            lastTouchY = event.touches[0]?.clientY ?? null;
+        };
+        const onTouchMove = (event: TouchEvent) => {
+            const y = event.touches[0]?.clientY;
+            if (y === undefined) return;
+            if (lastTouchY !== null && y < lastTouchY) manualReturnAt = performance.now();
+            lastTouchY = y;
+        };
+        const onScroll = () => {
+            const top = el.scrollTop;
+            const movingDown = top > previousTop + 0.5;
+            previousTop = top;
+            const remaining = el.scrollHeight - top - el.clientHeight;
+            isNearBottomRef.current = remaining < 120;
+            if (isActive && !offlineMode && movingDown && remaining <= 2 && manualReturnAt > searchNavigationStartedAtRef.current &&
+                performance.now() - manualReturnAt < 2000 && !pendingSearchJumpRef.current &&
+                !loadingMoreRef.current && !scrollToLatestAfterSearchRef.current) {
+                releaseSearchHistory();
+            }
+        };
+        el.addEventListener("wheel", onWheel, { passive: true });
+        el.addEventListener("touchstart", onTouchStart, { passive: true });
+        el.addEventListener("touchmove", onTouchMove, { passive: true });
         el.addEventListener("scroll", onScroll, { passive: true });
-        return () => el.removeEventListener("scroll", onScroll);
-    }, []);
+        return () => {
+            el.removeEventListener("wheel", onWheel);
+            el.removeEventListener("touchstart", onTouchStart);
+            el.removeEventListener("touchmove", onTouchMove);
+            el.removeEventListener("scroll", onScroll);
+        };
+    }, [isActive, offlineMode, releaseSearchHistory]);
+
     // 只在接近底部时才跟随，且用 rAF 合并到下一帧，避免每帧 setState 后 layout 抖动
     const streamFollowRef = useRef(0);
     const followStreamScroll = useCallback(() => {
@@ -5796,6 +5867,9 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         loadingMoreRef.current = false;
         initialScrollVersionRef.current += 1;
         needsInitialScrollRef.current = false;
+        scrollToLatestAfterSearchRef.current = false;
+        searchBrowsingSessionRef.current = session.id;
+        searchNavigationStartedAtRef.current = performance.now();
         pendingSearchJumpRef.current = {
             messageId,
             ...(fallbackMessageId && fallbackMessageId !== messageId ? { fallbackMessageId } : {}),
