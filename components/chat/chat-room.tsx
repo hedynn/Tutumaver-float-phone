@@ -6852,7 +6852,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     </button>
                 </div>
             )}
-            {offlineMode&&!isMultiSelectMode&&<OfflineMusicFloat key={session.id} sessionId={session.id} roomRef={wrapperRef} isActive={isActive}/>}
+            {offlineMode&&!isMultiSelectMode&&<OfflineMusicFloat key={`offline-music:${session.id}`} sessionId={session.id} roomRef={wrapperRef} isActive={isActive}/>}
             {offlineImageDialog&&<OfflineImageComposeDialog allowNext={!offlineImageTarget} key={`${session.id}:${offlineImageTarget?.turnId||"new"}:${offlineImageTarget?.role||"user"}`} target={offlineImageTarget} recent={offlineImageRecent} session={session} characterId={session.contactId} onClose={()=>setOfflineImageDialog(false)} onCreate={createOfflineImage}/>}
             {screenshot&&<ChatScreenshotPreview blob={screenshot} onClose={()=>setScreenshot(null)}/>}
             {favoriteVoice && <VoiceFavoriteDialog key={favoriteVoice.sourceKey} draft={favoriteVoice} onClose={()=>setFavoriteVoice(null)} onSaved={()=>showChatToast("已保存到设置 → 语音收藏")}/>}

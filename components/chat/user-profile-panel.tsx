@@ -962,7 +962,7 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
     return (
         <PageShell title="时间来信与追发" onBack={onBack} className="absolute inset-0 z-[100]">
             <div className="page-menu profile-settings-menu followup-menu">
-                <ScheduledMessages key={resetKey}>
+                <ScheduledMessages key={`scheduled-messages:${resetKey}`}>
                     <div className="menu-item">
                         <ProfileSettingsIcon icon={Mail} color={BINDING_ACCENTS.api} />
                         <div className="menu-label-group">
@@ -998,7 +998,7 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
                 </div>
 
                 </>}
-                <ContactScheduleSettings key={resetKey} />
+                <ContactScheduleSettings key={`contact-schedule:${resetKey}`} />
                 <div className="menu-group">
                     <button className="menu-item" disabled={saving} onClick={handleResetDefaults}>
                         <ProfileSettingsIcon icon={RotateCcw} color={BINDING_ACCENTS.regex} />

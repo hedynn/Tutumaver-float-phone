@@ -73,7 +73,6 @@ export function OfflineMusicFloat({sessionId,roomRef,isActive}:{sessionId:string
    setStripWidth(Math.max(160,w-left-rightInset));
    const home={x:left,y:Math.max(70,headerBottom+8)};
    setPos(keepInRoom(drag.current?.next??preferred.current??home,g));
-   if(edge&&edge>rootRect.left)element.style.setProperty('--offline-music-right',`${rightInset}px`);
   };
   measure();
   const ro=new ResizeObserver(measure);
