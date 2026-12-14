@@ -1,6 +1,6 @@
 'use client';
 import {useState,type CSSProperties} from 'react';
-import {Smartphone,Eye,ShieldCheck,History,ChevronDown,type LucideIcon} from 'lucide-react';
+import {Smartphone,Eye,ShieldCheck,History,ChevronDown,Trash2,type LucideIcon} from 'lucide-react';
 import {BINDING_ACCENTS} from '@/lib/ui-accent-colors';
 function InspectionIcon({icon:Icon}:{icon:LucideIcon}) {return <span className="chat-info-icon" style={{"--icon-color":BINDING_ACCENTS.api} as CSSProperties}><Icon size={22} strokeWidth={1.75}/></span>}
 import {inspectionPermission,saveInspectionPermission,INSPECTION_AREAS,type InspectionPermission} from '@/lib/phone-inspection-settings';
@@ -13,6 +13,6 @@ export function InspectionPermissionSettings({owner}:{owner:string}){const [p,se
  </button>
  {logs&&<div className="inspection-run-log chat-info-note-row"><div className="menu-label-group">
   {secretInspections().filter(r=>r.owner===owner).slice(-10).reverse().map(r=><p className="menu-desc" key={r.id}>{new Date(r.at).toLocaleString()} · {r.steps.length} 项{r.error?' · 部分失败：'+r.error:' · 完成'}</p>)}
-  <button type="button" className="menu-desc inspection-log-clear" onClick={()=>{clearSecretInspections(owner);render(n=>n+1)}}>清空运行记录及关联偷看来源</button>
+  <button type="button" className="inspection-log-clear" onClick={()=>{clearSecretInspections(owner);render(n=>n+1)}}><Trash2 size={14} aria-hidden="true"/><span>清空运行记录及关联偷看来源</span></button>
  </div></div>}
  </div>}

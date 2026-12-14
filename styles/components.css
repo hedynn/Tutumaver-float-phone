@@ -3203,14 +3203,28 @@
   padding-block: 2px 6px;
 }
 .chat-info-menu .inspection-log-clear {
-  border: 0;
-  background: transparent;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
   min-height: 44px;
+  padding: 8px 12px;
+  margin: 4px 0 6px;
+  border: 1px solid color-mix(in srgb, var(--c-text-title) 20%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c-text-title) 6%, var(--c-page-body-bg));
+  color: var(--c-text-title);
+  font-size: calc(11.7px * var(--app-text-scale, 1));
+  font-weight: 600;
+  line-height: 1.35;
   text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 2px;
   cursor: pointer;
+}
+.chat-info-menu .inspection-log-clear svg {
+  flex: none;
+}
+.chat-info-menu .inspection-log-clear:active {
+  background: color-mix(in srgb, var(--c-text-title) 12%, var(--c-page-body-bg));
 }
 
 .chat-info-menu .menu-item:not(:last-child)::after {
