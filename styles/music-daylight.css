@@ -28,7 +28,7 @@
 
 /* A small backdrop blur softens the content beneath the neutral white chrome. */
 :is(.music-app, .music-player) {
-    --music-chrome-tint: linear-gradient(110deg, rgb(255 255 255 / .72), rgb(255 255 255 / .80));
+    --music-chrome-tint: linear-gradient(110deg, rgb(255 255 255 / .90), rgb(255 255 255 / .95));
     --music-pill-tint: linear-gradient(110deg, rgb(255 255 255 / .76), rgb(255 255 255 / .69));
     --music-dialog-tint: linear-gradient(140deg, rgb(255 255 255 / .98), rgb(255 255 255 / .95));
     --music-tint-scrim: rgb(0 0 0 / .27);
@@ -37,9 +37,8 @@
 .music-app :is(.music-header, .music-tabbar),
 .music-app .music-header::before {
     background: var(--music-chrome-tint);
-}
-.music-app :is(.music-header, .music-tabbar, .music-now-bar) {
-    --music-glass-blur: 10px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 .music-app .music-header::before {
     content: "";
@@ -123,10 +122,10 @@
     -webkit-backdrop-filter: none;
 }
 
-/* Only the header, dock and play capsule keep live background blur. */
-.music-app :is(.music-header, .music-tabbar, .music-now-bar) {
-    backdrop-filter: blur(var(--music-glass-blur));
-    -webkit-backdrop-filter: blur(var(--music-glass-blur));
+/* Keep live background blur only on the floating play capsule. */
+.music-app .music-now-bar {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -359,28 +358,6 @@
 .music-source-search .music-search-tab:not(:has(> .music-list)) {
     padding-bottom: calc(var(--music-mini-reserve) + 12px);
 }
-/* Feed artwork can pass under the glass. Preserve the first item's position
-   and the end clearance for the mini player and dock without moving either bar. */
-@media not (prefers-reduced-transparency: reduce) {
-    .music-app:not([data-music-detail]):has(.music-tab-content > .music-discovery) > .music-header {
-        z-index: 2;
-    }
-    .music-app:not([data-music-detail]) > .music-tab-content:has(> .music-discovery) {
-        margin-top: calc(-1 * var(--page-header-content-height, 42px));
-        padding-bottom: 0;
-    }
-    .music-app:not([data-music-detail]) > .music-tab-content > .music-discovery {
-        padding-top: calc(var(--page-header-content-height, 42px) + 12px);
-        padding-bottom: 0;
-        scroll-padding-top: var(--page-header-content-height, 42px);
-        scroll-padding-bottom: calc(var(--music-mini-reserve) + var(--music-nav-reserve) + 12px);
-    }
-    .music-app:not([data-music-detail]) > .music-tab-content > .music-discovery::after {
-        content: "";
-        flex: 0 0 calc(var(--music-mini-reserve) + var(--music-nav-reserve) + 12px);
-    }
-}
-
 .music-app .music-daily-heading {
     display: grid;
     gap: 6px;
