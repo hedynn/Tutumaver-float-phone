@@ -1019,8 +1019,11 @@
 }
 .calendar-generate-heading { display:flex; align-items:center; gap:9px; font-size:calc(18px * var(--app-text-scale,1)); font-weight:700; color:var(--c-calendar-ink); }
 .calendar-generate-heading svg { color:var(--c-calendar-today); }
-.calendar-generate-caption { margin:8px 0 18px; color:var(--c-calendar-sub); font-size:calc(12px * var(--app-text-scale,1)); line-height:1.6; }
-.calendar-generate-section { display:flex; flex-direction:column; gap:9px; margin:15px 0; }
+.calendar-generate-caption { margin:8px 0 0; color:var(--c-calendar-sub); font-size:calc(12px * var(--app-text-scale,1)); line-height:1.6; }
+.calendar-generate-section { display:flex; flex-direction:column; gap:9px; }
+.calendar-generate-dialog > :is(.calendar-generate-section, .calendar-generate-hint, .calendar-confirm-footer) {
+  margin: 15px 0 0;
+}
 .calendar-generate-label { font-size:calc(13px * var(--app-text-scale,1)); font-weight:650; color:var(--c-calendar-ink); }
 .calendar-generate-date { display:flex; flex-direction:column; gap:5px; color:var(--c-calendar-sub); font-size:calc(11px * var(--app-text-scale,1)); }
 .calendar-generate-people { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
@@ -1038,7 +1041,7 @@
 .calendar-sync-dialog { width:min(92vw,calc(var(--phone-screen-width,390px) - 48px),340px); max-width:340px; max-height:min(78dvh,calc(var(--phone-screen-height,844px) - 64px),660px); overflow-y:auto; align-items:stretch; text-align:left; }
 .calendar-sync-dialog .calendar-confirm-title { text-align:center; }
 .calendar-sync-target-list { width:100%; box-sizing:border-box; }
-.calendar-generate-dialog > .calendar-confirm-footer { flex-shrink:0; padding-top:10px; }
+.calendar-generate-dialog > .calendar-confirm-footer { flex-shrink:0; }
 .calendar-sync-dialog .calendar-confirm-footer { position:sticky; bottom:0; flex-shrink:0; padding-top:10px; background:var(--c-calendar-sheet); }
 .calendar-sync-target { display:flex; align-items:center; gap:9px; padding:8px; border:1px solid var(--c-calendar-hair); border-radius:11px; color:var(--c-calendar-ink); font-size:calc(13px * var(--app-text-scale,1)); }
 .calendar-sync-target input,.calendar-generate-pairs input { accent-color:var(--c-calendar-today); }
