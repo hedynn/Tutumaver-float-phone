@@ -1845,22 +1845,22 @@
   gap: 12px;
 }
 
-/* Shared selection colors for the two floating tool panels. */
-:is(.quick-action-tabs, .call-archive-tabs, .pv-panel) {
+/* Shared neutral selection colors. */
+:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode, .pv-panel) {
   --tool-choice-idle: #f6f6f7;
   --tool-choice-active: #e9eaec;
 }
 
-:is(.quick-action-tabs, .call-archive-tabs) {
+:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode) {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--tool-choice-count, 2), minmax(0, 1fr));
   gap: 6px;
   padding: 4px;
   border-radius: 16px;
   background: var(--tool-choice-idle);
 }
 
-:is(.quick-action-tabs, .call-archive-tabs) > button {
+:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode) > button {
   min-height: 38px;
   border: none;
   border-radius: 13px;
@@ -1872,12 +1872,12 @@
   transition: background 160ms ease, color 160ms ease, transform 120ms ease;
 }
 
-:is(.quick-action-tabs, .call-archive-tabs) > button:is([aria-selected="true"], [aria-pressed="true"], [data-active="true"]) {
+:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode) > button:is([aria-selected="true"], [aria-pressed="true"], [data-active="true"]) {
   color: #111;
   background: var(--tool-choice-active);
 }
 
-:is(.quick-action-tabs, .call-archive-tabs) > button:active,
+:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode) > button:active,
 .quick-action-option:active,
 .quick-action-chip:active {
   transform: scale(0.985);
@@ -3148,6 +3148,37 @@
   padding: 20px 24px;
 }
 
+.chat-vision-limit .chat-vision-limit-stepper {
+  display: grid;
+  grid-template-columns: 26px 34px 26px;
+  align-items: center;
+  gap: 2px;
+}
+.chat-vision-limit-stepper :is(.ui-btn, .ui-input) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  text-align: center;
+  font-size: calc(12px * var(--app-text-scale, 1));
+}
+.chat-vision-limit-stepper input { appearance: textfield; }
+.chat-vision-limit-stepper input::-webkit-inner-spin-button,
+.chat-vision-limit-stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.chat-vision-limit-reset {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .chat-info-menu .chat-info-note-row {
   display: flex;
   align-items: flex-start;
@@ -3984,39 +4015,56 @@
 
 /* ── 私聊聊天信息 → 角色专属提示音 ── */
 
-/* 三档模式切换（跟随全局 / 专属 / 关闭） */
+/* Compact three-way selector and source editor, scoped to chat-specific sounds. */
 .chat-sound-mode {
-  display: inline-flex;
-  align-items: center;
+  --tool-choice-count: 3;
   gap: 2px;
-  padding: 2px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--c-text-title) 7%, transparent);
+  padding: 3px;
+  border-radius: 12px;
 }
-.chat-sound-mode button {
-  border: 0;
-  background: transparent;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: calc(11.5px*var(--app-text-scale,1));
-  line-height: 1.5;
-  color: var(--c-text);
-  opacity: 0.7;
-  cursor: pointer;
+.chat-sound-mode > button {
+  min-height: 28px;
+  padding-inline: 6px;
+  border-radius: 9px;
+  font-size: calc(11.5px * var(--app-text-scale, 1));
+  line-height: 1.2;
   white-space: nowrap;
+  cursor: pointer;
 }
-.chat-sound-mode button.is-active {
-  background: var(--c-card-bg);
-  color: var(--c-accent, var(--c-text-title));
-  opacity: 1;
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+.chat-info-menu .session-chat-sounds .chat-sound-block > .menu-item {
+  padding: 12px 16px;
 }
-
-/* 聊天信息页的编辑区左边距对齐 chat-info-icon 圆片（24+36+12） */
-.chat-sound-editor-session {
-  padding: 5px 24px 13px 72px;
+.session-chat-sounds .chat-sound-editor-session {
+  gap: 6px;
+  padding: 0 16px 11px 64px;
+  background: transparent;
 }
+.session-chat-sounds .chat-sound-editor-row { gap: 6px; }
+.session-chat-sounds .chat-sound-editor-row :is(.ui-btn, .ui-input) {
+  box-sizing: border-box;
+  min-height: 32px;
+  height: 32px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  box-shadow: none;
+  font-size: calc(11.7px * var(--app-text-scale, 1));
+  line-height: 1.25;
+}
+.session-chat-sounds .chat-sound-editor-row .ui-btn { white-space: nowrap; }
+.session-chat-sounds .chat-sound-editor-row .ui-input { min-width: 0; }
+.session-chat-sounds .chat-sound-editor-actions { gap: 0; }
+.session-chat-sounds .chat-sound-editor-actions .ui-btn {
+  width: 32px;
+  padding-inline: 0;
+}
+.session-chat-sounds .chat-sound-editor-row .chat-sound-source {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.session-chat-sounds .chat-sound-or { display: none; }
+.session-chat-sounds .chat-sound-subtoggles { gap: 6px; padding-top: 6px; }
+.session-chat-sounds .chat-sound-test-row { margin-top: 2px; }
 
 /* 子开关“跟随全局”重置链接 */
 .chat-sound-subreset {

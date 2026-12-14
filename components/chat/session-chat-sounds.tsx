@@ -88,7 +88,7 @@ export function SessionChatSoundsSection({ session, accent, onUpdate }: {
     };
 
     return (
-        <div className="menu-group">
+        <div className="menu-group session-chat-sounds">
             {SOUND_ITEMS.map(({ kind, icon: Icon, label, desc }) => {
                 const own: ChatSoundConfig = sounds[kind] || {};
                 const globalConfig: ChatSoundConfig = withDefaultChatSound(kind, globalSounds[kind]);
@@ -116,7 +116,7 @@ export function SessionChatSoundsSection({ session, accent, onUpdate }: {
                                         <button
                                             key={value}
                                             type="button"
-                                            className={mode === value ? "is-active" : ""}
+                                            aria-pressed={mode === value}
                                             onClick={() => setMode(kind, value)}
                                         >
                                             {text}
@@ -129,7 +129,8 @@ export function SessionChatSoundsSection({ session, accent, onUpdate }: {
                             <div className="chat-sound-editor chat-sound-editor-session">
                                 <ChatSoundSourceEditor
                                     config={own}
-                                    emptyHint={globalConfig.value ? "未单独设置，将用全局音频" : "未设置音频"}
+                                    compact
+                                    emptyHint={globalConfig.value ? "沿用全局音频" : "未设置音频"}
                                     canPreview={Boolean(own.value || globalConfig.value)}
                                     onPatch={patch => changeSound(kind, patch)}
                                     onPreview={() => void previewChatSound(kind, session)}

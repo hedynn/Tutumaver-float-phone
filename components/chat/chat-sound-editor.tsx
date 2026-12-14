@@ -25,9 +25,10 @@ export const SOUND_ITEMS: {
  * 音频来源编辑器：选择音频文件 / 填音频 URL / 试听 / 清除。
  * 只负责编辑传入的 config，不关心它存在全局还是会话里。
  */
-export function ChatSoundSourceEditor({ config, emptyHint, canPreview, onPatch, onPreview, defaultValue }: {
+export function ChatSoundSourceEditor({ config, emptyHint, canPreview, onPatch, onPreview, defaultValue, compact = false }: {
     config: ChatSoundConfig;
     defaultValue?: string;
+    compact?: boolean;
     /** 没有音频时的提示文案（默认“未设置音频”；会话页全局配了音频时提示沿用全局） */
     emptyHint?: string;
     /** 试听按钮是否可用（默认按 config.value 判断；会话页全局也配了音频时允许试听） */
@@ -66,8 +67,8 @@ export function ChatSoundSourceEditor({ config, emptyHint, canPreview, onPatch, 
                 onChange={event => { void changeFile(event.target.files?.[0]); event.target.value = ""; }}
             />
             <div className="chat-sound-editor-row">
-                <button className="ui-btn ui-btn-outline chat-sound-file-btn" onClick={() => fileInputRef.current?.click()}>
-                    <AudioLines size={14} /> 选择音频文件
+                <button type="button" className="ui-btn ui-btn-outline chat-sound-file-btn" aria-label={compact ? "选择音频文件" : undefined} onClick={() => fileInputRef.current?.click()}>
+                    <AudioLines size={14} /> {compact ? "选文件" : "选择音频文件"}
                 </button>
                 <span className="chat-sound-source">
                     {config.value?.startsWith("/sounds/default/") ? "内置默认音效" : config.sourceType === "file" ? "已用音频文件" : config.sourceType === "url" ? "已用音频 URL" : (emptyHint || "未设置音频")}
@@ -83,7 +84,8 @@ export function ChatSoundSourceEditor({ config, emptyHint, canPreview, onPatch, 
                 <span className="chat-sound-or">或</span>
                 <input
                     className="ui-input flex-1 h-8 ts-12"
-                    placeholder="输入音频 URL（mp3 / wav 等）"
+                    placeholder={compact ? "音频链接" : "输入音频 URL（mp3 / wav 等）"}
+                    aria-label={compact ? "音频链接" : undefined}
                     value={urlDraft || (config.sourceType === "url" ? config.value || "" : "")}
                     onChange={event => setUrlDraft(event.target.value)}
                     inputMode="url"

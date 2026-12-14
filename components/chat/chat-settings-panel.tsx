@@ -1504,16 +1504,25 @@ export function ChatSettingsPanel({
                             </div>
                         </div>
                     )}
-                    <div className="menu-item">
+                    <div className="menu-item chat-vision-limit">
                         <ChatInfoIcon icon={ImageIcon} color={BINDING_ACCENTS.api} />
                         <div className="menu-label-group">
                             <span className="menu-label">传入最近图片数</span>
-                            <span className="menu-desc">进入模型视觉上下文的最近图片数量；当前{visionLimitUsesGlobal ? "跟随全局" : "由本会话覆盖全局"}</span>
+                            <span className="menu-desc">
+                                传给模型的图片数 · {visionLimitUsesGlobal ? "跟随全局" : (
+                                    <button type="button" className="chat-vision-limit-reset" onClick={() => {
+                                        const next = normalizeVisionImagePromptLimit(loadChatAppSettings().globalVisionImagePromptLimit);
+                                        setVisionImagePromptLimit(next);
+                                        setVisionLimitUsesGlobal(true);
+                                        updateSession({ visionImagePromptLimitUsesGlobal: true });
+                                    }}>恢复全局</button>
+                                )}
+                            </span>
                         </div>
-                        <div className="menu-right gap-2">
+                        <div className="menu-right chat-vision-limit-stepper">
                             <button
                                 type="button"
-                                className="ui-btn ui-btn-ghost h-8 w-8 p-0"
+                                className="ui-btn ui-btn-ghost" aria-label="减少图片数"
                                 onClick={() => updateVisionImagePromptLimit(visionImagePromptLimit - 1)}
                                 disabled={visionImagePromptLimit <= 0}
                             >
@@ -1525,24 +1534,16 @@ export function ChatSettingsPanel({
                                 max={MAX_VISION_IMAGE_PROMPT_LIMIT}
                                 value={visionImagePromptLimit}
                                 onChange={e => updateVisionImagePromptLimit(e.target.value)}
-                                className="ui-input h-8 w-14 text-center"
+                                className="ui-input" aria-label="传入最近图片数"
                             />
                             <button
                                 type="button"
-                                className="ui-btn ui-btn-ghost h-8 w-8 p-0"
+                                className="ui-btn ui-btn-ghost" aria-label="增加图片数"
                                 onClick={() => updateVisionImagePromptLimit(visionImagePromptLimit + 1)}
                                 disabled={visionImagePromptLimit >= MAX_VISION_IMAGE_PROMPT_LIMIT}
                             >
                                 +
                             </button>
-                            {!visionLimitUsesGlobal && (
-                                <button type="button" className="ui-btn ui-btn-ghost h-8 px-2" onClick={() => {
-                                    const next = normalizeVisionImagePromptLimit(loadChatAppSettings().globalVisionImagePromptLimit);
-                                    setVisionImagePromptLimit(next);
-                                    setVisionLimitUsesGlobal(true);
-                                    updateSession({ visionImagePromptLimitUsesGlobal: true });
-                                }}>全局</button>
-                            )}
                         </div>
                     </div>
                     <>
