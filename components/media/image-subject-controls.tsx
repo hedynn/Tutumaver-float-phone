@@ -27,7 +27,7 @@ export function ImageSubjectControls({characterId, busy, includeUser, omitCharac
             hint: characterId ? '沿用当前角色的外貌与参考图，不加入 User。' : '仅按画面描述生成，不额外添加人物参考。',
         },
         {value: 'solo', label: '仅 User', hint: '使用 User 的外貌提示词和参考图，不加入角色。'},
-        ...(characterId ? [{value: 'duo' as const, label: 'User 与角色', hint: '两人分别使用各自的外貌提示词和参考图。'}] : []),
+        ...(characterId ? [{value: 'duo' as const, label: '角色与User', hint: '两人分别使用各自的外貌提示词和参考图。'}] : []),
         {value: 'scene', label: '路人／场景', hint: '不使用 User 或角色的参考，按画面描述生成。'},
     ];
     const change = (value: Subject) => {
