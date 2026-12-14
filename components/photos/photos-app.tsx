@@ -850,9 +850,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
             <PhotoTagEditor key={detailPhoto.id} tags={detailPhoto.visionTags || []} onSave={tags => updateDetailManual("visionTags", { visionTags: tags })} />
           </section>}
 
-          {generated ? <section className="photos-setting-card">
-            <label className="photos-edit-row"><span>生图归属</span><select aria-label="生图归属" value={generatedOwner||''} onChange={e=>{const owner=e.target.value;updateDetail({generatedByUser:owner===USER_PHOTO_OWNER||undefined,generatedByCharacterId:owner&&owner!==USER_PHOTO_OWNER?owner:undefined,linkedCharacterIds:owner&&owner!==USER_PHOTO_OWNER?[owner]:[],sharedPairIds:[]});}}><option value="">未归属</option><option value={USER_PHOTO_OWNER}>User 生图</option>{characters.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><span className="photos-note">旧图片归属不明确时，可在这里手动纠正。</span>
-          </section> : <section className="photos-inspector-card">
+          {!generated && <section className="photos-inspector-card">
             <div className="photos-inspector-heading">
               <div>
                 <strong>关联角色</strong>
@@ -971,7 +969,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
             {!generated && (detailPhoto.stackId || stackMemberCount > 0) ? <PhotoStoryEditor key={`stack-story-${storyCover.id}`} label="套图通用备注" note={storyCover.stackStoryNote}
               hint="整套共同的事件、时间和使用约定。修改会作用于这套所有照片；单张备注仍会一起读取。"
               onSave={stackStoryNote => updatePhotoRecord(storyCover.id, { stackStoryNote })} /> : null}
-            <span className="photos-note">{generated ? "套图保留每张生图各自的使用记录。" : "套图不影响每张照片的使用记录。移出或拆开时，共同背景会保留到单张备注。"}</span>
+            <span className="photos-note photos-stack-note">{generated ? "套图保留每张生图各自的使用记录。" : "套图不影响每张照片的使用记录。移出或拆开时，共同背景会保留到单张备注。"}</span>
           </section>
           <details className="photos-more-info"><summary>更多信息<span>文件与使用记录</span></summary>
           <section className="photos-meta-card">
@@ -981,10 +979,32 @@ export function PhotosApp({ onClose, onNotice }: Props) {
           </section>
           <section className="photos-inspector-card">
             <div className="photos-inspector-heading"><strong>使用记录</strong><span>{activeUsage.length ? `本轮已用于 ${activeUsage.length} 次 · 可手动放出` : detailPhoto.releasedAt ? "已放出 · 可重新参与匹配" : "还没有发布过"}</span></div>
-            {detailPhoto.usageHistory.length ? detailPhoto.usageHistory.map((usage, index) => <div className="photos-usage-row" key={`${usage.usedAt}_${index}`}><span>{photoUsageLabel(usage.channel)} · {characterById.get(usage.characterId)?.name || usage.characterId}{usage.usedAt <= (detailPhoto.releasedAt || 0) ? " · 上轮记录" : ""}</span><time>{formatPhotoDate(usage.usedAt)}</time></div>) : <span className="photos-note">还没有发布过</span>}
+            {detailPhoto.usageHistory.map((usage, index) => <div className="photos-usage-row" key={`${usage.usedAt}_${index}`}><span>{photoUsageLabel(usage.channel)} · {characterById.get(usage.characterId)?.name || usage.characterId}{usage.usedAt <= (detailPhoto.releasedAt || 0) ? " · 上轮记录" : ""}</span><time>{formatPhotoDate(usage.usedAt)}</time></div>)}
             {activeUsage.length ? <button type="button" className="photos-detail-action" onClick={releaseDetailPhoto}>放出照片，允许再次匹配</button> : detailPhoto.releasedAt ? <span className="photos-release-status">✓ 已放出，原发布记录已保留</span> : null}
           </section>
           </details>
+
+          {generated ? (
+            <section className="photos-setting-card photos-generated-owner">
+              <label className="photos-edit-row">
+                <span>生图归属</span>
+                <select value={generatedOwner || ""} aria-label="生图归属" aria-describedby="photos-generated-owner-note" onChange={event => {
+                  const owner = event.target.value;
+                  updateDetail({
+                    generatedByUser: owner === USER_PHOTO_OWNER || undefined,
+                    generatedByCharacterId: owner && owner !== USER_PHOTO_OWNER ? owner : undefined,
+                    linkedCharacterIds: owner && owner !== USER_PHOTO_OWNER ? [owner] : [],
+                    sharedPairIds: [],
+                  });
+                }}>
+                  <option value="">未归属</option>
+                  <option value={USER_PHOTO_OWNER}>User 生图</option>
+                  {characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}
+                </select>
+              </label>
+              <p id="photos-generated-owner-note" className="photos-note">旧图片归属不明确时，可在这里手动纠正。</p>
+            </section>
+          ) : null}
         </main>
         {renderSelectionBar()}
         {renderOverlays()}

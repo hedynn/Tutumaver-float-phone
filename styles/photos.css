@@ -948,6 +948,32 @@
 }
 .photos-edit-row-compact { grid-template-columns: 54px minmax(0, 1fr); padding: 7px 0; }
 
+.photos-setting-card.photos-generated-owner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.photos-generated-owner .photos-edit-row {
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.photos-generated-owner .photos-edit-row > span { margin-top: 0; }
+.photos-generated-owner .photos-edit-row > select {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.photos-generated-owner > .photos-note {
+  margin: 0;
+  line-height: 1.5;
+}
+.photos-stack-note {
+  display: block;
+  margin-top: 10px;
+  line-height: 1.5;
+}
+
 .photos-person-slots { display: grid; gap: 10px; margin-top: 10px; }
 .photos-person-slot {
   padding: 11px;
