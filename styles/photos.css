@@ -955,6 +955,7 @@
 }
 .photos-generated-owner .photos-edit-row {
   grid-template-columns: max-content minmax(0, 1fr);
+  gap: 7px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -963,6 +964,7 @@
 .photos-generated-owner .photos-edit-row > select {
   box-sizing: border-box;
   min-width: 0;
+  padding-inline: 7px 3px;
 }
 .photos-generated-owner > .photos-note {
   margin: 0;
