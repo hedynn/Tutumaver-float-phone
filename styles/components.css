@@ -4031,12 +4031,24 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.chat-info-menu .session-chat-sounds .chat-sound-block > .menu-item {
-  padding: 12px 16px;
+@media (max-width: 360px) {
+  .chat-sound-mode > button { padding-inline: 3px; }
+}
+.session-chat-sounds .chat-sound-block + .chat-sound-block {
+  position: relative;
+  border-top: 0;
+}
+.session-chat-sounds .chat-sound-block + .chat-sound-block::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: 24px;
+  border-top: 1px solid color-mix(in srgb, var(--c-card-border) 20%, transparent);
+  pointer-events: none;
 }
 .session-chat-sounds .chat-sound-editor-session {
   gap: 6px;
-  padding: 0 16px 11px 64px;
+  padding: 0 24px 11px 72px;
   background: transparent;
 }
 .session-chat-sounds .chat-sound-editor-row { gap: 6px; }

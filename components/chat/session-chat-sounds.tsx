@@ -104,7 +104,7 @@ export function SessionChatSoundsSection({ session, accent, onUpdate }: {
                                 <span className="menu-label">{label}</span>
                                 <span className="menu-desc">
                                     {mode === "inherit"
-                                        ? `跟随全局${globalOn ? "（全局已开）" : "（全局未开）"}`
+                                        ? (globalOn ? "全局音效已开" : "全局音效未开")
                                         : mode === "off"
                                             ? "该角色不播放此音效"
                                             : desc}

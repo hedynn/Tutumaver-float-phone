@@ -1,14 +1,14 @@
 "use client";
 
 // 云服务统一部署（三合一）：备份桶 / 微信接入 / 离线推送在此一站配置。
-// 交互：中央黑色按钮直达 Supabase 令牌页 → 粘贴 Access Token 点确认 →
+// 交互：打开 Supabase 令牌页 → 粘贴 Access Token →
 // 弹窗选择 Supabase 组织与部署范围 → 自动创建专用项目并完成：
 // 取回项目地址与 service_role key（写入原云备份配置存储）、
 // 建桶、部署微信/推送云函数并自动执行定时任务 SQL。
 // Token 与取回的 key 经站点代理透传，不存储不记录。
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, CloudUpload, ExternalLink, Loader2, Satellite } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { CloudUpload, ExternalLink, HardDrive, Loader2, Satellite } from "lucide-react";
 import {
     isCloudBackupConfigured,
     loadCloudBackupConfig,
@@ -25,13 +25,7 @@ const SUPABASE_TOKENS_URL = "https://supabase.com/dashboard/account/tokens";
 
 /** 设置页「云服务部署」独立条目的整页形态。 */
 export function CloudServicesPage() {
-    return (
-        <div className="page-menu">
-            <div className="menu-group" style={{ padding: "18px 16px" }}>
-                <CloudServicesSetup />
-            </div>
-        </div>
-    );
+    return <CloudServicesSetup />;
 }
 
 type OrganizationOption = { id: string; slug: string; name: string };
@@ -394,80 +388,94 @@ export function CloudServicesSetup({ onConfigChanged }: { onConfigChanged?: () =
         </label>
     );
 
-    const statusCard = (
+    const statusRow = (
         icon: ReactNode,
         label: string,
         deployed: boolean,
         deployedText: string,
     ) => (
-        <div className="flex items-center gap-3 rounded-[16px] bg-black/[0.03] px-3.5 py-3">
+        <div className="flex items-center gap-3">
             <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white shadow-sm"
-                style={{ color: deployed ? "var(--c-success, #16a34a)" : "var(--c-text-sub, #999)" } as CSSProperties}
+                className="ui-icon-circle shrink-0"
+                style={{ color: deployed ? "var(--c-success, #16a34a)" : "var(--c-text-sub, #999)" }}
             >
                 {icon}
             </span>
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="menu-label">{label}</span>
-                <span className="menu-desc !mt-0 min-w-0 truncate">{deployed ? deployedText : "未部署"}</span>
+                <span className="menu-desc !mt-0 break-all">{deployed ? deployedText : "未部署"}</span>
             </div>
-            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${deployed ? "bg-green-500" : "bg-black/15"}`} />
+            <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${deployed ? "bg-green-500" : "bg-black/15"}`} />
         </div>
     );
 
     return (
-        <div className="flex flex-col gap-4">
-            {/* 中央主按钮：直达令牌页 */}
-            <div className="flex flex-col items-center justify-center gap-2 pt-1">
-                <button
-                    type="button"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-[20px] bg-black px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
-                    onClick={() => window.open(SUPABASE_TOKENS_URL, "_blank", "noopener")}
-                >
-                    <ExternalLink size={15} strokeWidth={1.8} />
-                    打开 Supabase 令牌页
-                </button>
-                <p className="text-center text-[calc(11px*var(--app-text-scale,1))] font-medium leading-relaxed text-gray-400">
-                    生成 Access Token 后复制粘贴；只用一次，不保存<br />
-                    sbp_fc… 细粒度 Token 需要授权目标组织及部署权限
-                </p>
+        <div className="flex flex-col gap-[16px]">
+            <div className="ui-group-card !items-stretch">
+                <div className="flex items-start gap-3">
+                    <div className="ui-icon-circle shrink-0"><CloudUpload size={20} /></div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="menu-label font-medium">云服务部署</span>
+                        <span className="menu-desc !mt-0">
+                            在你自己的 Supabase 账号里部署云备份和离线推送，可按需选择服务。
+                        </span>
+                    </div>
+                </div>
+                <div className="flex flex-col gap-3 mt-4">
+                    <button
+                        type="button"
+                        className="ui-btn ui-btn-primary w-full justify-center"
+                        onClick={() => window.open(SUPABASE_TOKENS_URL, "_blank", "noopener")}
+                    >
+                        <ExternalLink size={16} /> 打开 Supabase 令牌页
+                    </button>
+                    <span className="menu-desc !mt-0 text-center">
+                        生成 Access Token 后复制到下方，只用于本次部署，不保存。
+                        细粒度 Token（sbp_fc…）需要授权目标组织及部署权限。
+                    </span>
+                    <button
+                        type="button"
+                        className="menu-desc !mt-0 text-center underline bg-transparent border-none cursor-pointer disabled:opacity-40"
+                        onClick={openConnectDialog}
+                        disabled={Boolean(busy)}
+                    >
+                        已经部署过？换了设备只需重新连接 →
+                    </button>
+                </div>
             </div>
 
-            {/* token 输入 + 圆形确认钮 */}
-            <div className="flex items-center gap-2">
-                <Input
-                    type="password"
-                    value={token}
-                    onChange={(e) => setToken(e.target.value)}
-                    placeholder="sbp_… Access Token"
-                    spellCheck={false}
-                    className="flex-1 min-w-0"
-                />
-                <button
-                    type="button"
-                    aria-label="确认并选择 Supabase 组织与部署范围"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black text-white shadow-sm transition-all hover:bg-gray-800 active:scale-95 disabled:opacity-30 focus:outline-none"
-                    onClick={() => void openScopeDialog()}
-                    disabled={Boolean(busy) || !token.trim()}
-                >
-                    {busy === "organizations" ? <Loader2 size={17} className="animate-spin" /> : <Check size={18} strokeWidth={2.2} />}
-                </button>
+            <div className="ui-group-card !items-stretch">
+                <div className="flex flex-col gap-3">
+                    <label className="flex flex-col gap-1.5">
+                        <span className="menu-label font-medium">Supabase Access Token</span>
+                        <Input
+                            type="password"
+                            value={token}
+                            onChange={(e) => setToken(e.target.value)}
+                            placeholder="sbp_… Access Token"
+                            autoComplete="off"
+                            spellCheck={false}
+                        />
+                    </label>
+                    <button
+                        type="button"
+                        className="ui-btn ui-btn-primary w-full justify-center"
+                        onClick={() => void openScopeDialog()}
+                        disabled={Boolean(busy) || !token.trim()}
+                    >
+                        {busy === "organizations"
+                            ? <><Loader2 size={16} className="animate-spin" /> 验证中…</>
+                            : "选择组织与部署范围"}
+                    </button>
+                </div>
             </div>
 
-            {/* 换设备重连：云端服务还活着，只是本机丢了连接标记——不需要重新部署 */}
-            <button
-                type="button"
-                className="self-center text-[calc(12px*var(--app-text-scale,1))] font-semibold text-gray-500 underline underline-offset-2 hover:text-gray-700 disabled:opacity-40"
-                onClick={openConnectDialog}
-                disabled={Boolean(busy)}
-            >
-                已经部署过？换了设备只需重新连接 →
-            </button>
-
-            {/* 三项状态 */}
-            <div className="flex flex-col gap-2">
-                {statusCard(<CloudUpload size={17} strokeWidth={1.9} />, "云备份", cloudReady, `已部署 · ${configuredUrl.replace(/^https?:\/\//, "").replace(/\.supabase\.co$/, "")}`)}
-                {statusCard(<Satellite size={17} strokeWidth={1.9} />, "离线推送", pushActive, "已部署到你的 Supabase")}
+            <div className="ui-group-card !items-stretch">
+                <span className="menu-label font-medium">部署状态</span>
+                <div className="flex flex-col gap-3">
+                    {statusRow(<HardDrive size={17} strokeWidth={1.9} />, "云备份", cloudReady, `已部署 · ${configuredUrl.replace(/^https?:\/\//, "").replace(/\.supabase\.co$/, "")}`)}
+                    {statusRow(<Satellite size={17} strokeWidth={1.9} />, "离线推送", pushActive, "已部署到你的 Supabase")}
+                </div>
             </div>
 
             {/* 结果弹窗（成功/失败统一） */}

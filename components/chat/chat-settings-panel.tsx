@@ -485,6 +485,7 @@ export function ChatSettingsPanel({
         setShowStatusRegionDialog(true);
     };
     const [visionImagePromptLimit, setVisionImagePromptLimit] = useState(() => resolveVisionImagePromptLimit(session));
+    const [visionImageLimitDraft, setVisionImageLimitDraft] = useState<string | null>(null);
     const [visionLimitUsesGlobal, setVisionLimitUsesGlobal] = useState(session.visionImagePromptLimitUsesGlobal !== false);
     useEffect(() => {
         if (!visionLimitUsesGlobal) return;
@@ -1532,8 +1533,17 @@ export function ChatSettingsPanel({
                                 type="number"
                                 min={0}
                                 max={MAX_VISION_IMAGE_PROMPT_LIMIT}
-                                value={visionImagePromptLimit}
-                                onChange={e => updateVisionImagePromptLimit(e.target.value)}
+                                value={visionImageLimitDraft ?? visionImagePromptLimit}
+                                onChange={e => setVisionImageLimitDraft(e.currentTarget.value)}
+                                onBlur={() => {
+                                    const draft = visionImageLimitDraft?.trim();
+                                    setVisionImageLimitDraft(null);
+                                    if (draft && Number.isFinite(Number(draft))) updateVisionImagePromptLimit(draft);
+                                }}
+                                onKeyDown={e => {
+                                    if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                                }}
+                                inputMode="numeric"
                                 className="ui-input" aria-label="传入最近图片数"
                             />
                             <button
@@ -1702,10 +1712,7 @@ export function ChatSettingsPanel({
 
                 {/* 角色专属提示音：私聊单独设置，优先于全局聊天信息 */}
                 {!session.isGroup && (
-                    <>
-                        <div className="px-4 pt-3 pb-2 ts-12 font-medium text-[var(--c-text-title)] opacity-80">角色专属提示音</div>
-                        <SessionChatSoundsSection session={session} accent={BINDING_ACCENTS.voice} onUpdate={updateSession} />
-                    </>
+                    <SessionChatSoundsSection session={session} accent={BINDING_ACCENTS.voice} onUpdate={updateSession} />
                 )}
 
                 <div className="menu-group">
