@@ -1,3 +1,4 @@
+import { makeEditedStickerReuse, replyStickerDirective } from "./chat-reply-sticker";
 import { isChatReplyPhoto, restoreReplyPhotos } from "./chat-reply-photo";
 import {loadChatNightMode} from "./chat-appearance";
 import {commitChatMemory} from "./chat-memory-commit";
@@ -1853,10 +1854,8 @@ function messageToEditableRawPart(message: ChatMessage): string {
         const target = message.mediaData?.pokeTarget?.trim();
         if (sender && target) return `[${sender}拍了拍${target}]`;
     }
-    if (message.mediaType === "image") {
-        const label = message.mediaData?.label?.trim() || message.content.trim();
-        if (label) return `[照片:${label}]`;
-    }
+    if (isChatReplyPhoto(message)) return "";
+    if (message.mediaType === "sticker") return replyStickerDirective(message) || message.content.trim();
     return message.content.trim();
 }
 
@@ -2665,13 +2664,9 @@ export function replaceResponseBatchWithParts(
     const insertIdx = _messagesCache.findIndex(m => m.id === firstMessage.id);
     if (insertIdx === -1) return [];
 
-    const deletedIds = batchMessages.filter(m => !isChatReplyPhoto(m)).map(m => m.id);
-    const replacedIds = new Set(batchMessages.map(m => m.id));
-    _messagesCache = _messagesCache.filter(m => !replacedIds.has(m.id));
-    if (deletedIds.length) dbDeleteMessagesByIds(deletedIds);
-
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(batchMessages);
+    const reuseEditedSticker = makeEditedStickerReuse(batchMessages);
     const visibleMessages: ChatMessage[] = parts.map((part, index) => ({
         id: createMessageId(),
         sessionId,
@@ -2683,6 +2678,7 @@ export function replaceResponseBatchWithParts(
         origin: firstMessage.origin,
         mediaData: part.mediaData,
         ...reuseEditedVoice({ ...part, senderCharacterId: firstMessage.senderCharacterId }),
+        ...reuseEditedSticker({ ...part, senderCharacterId: firstMessage.senderCharacterId }),
         status: firstMessage.status,
         createdAt: new Date(baseTime + index).toISOString(),
         order: baseOrder + index * 0.001,
@@ -2728,6 +2724,11 @@ export function replaceResponseBatchWithParts(
         ? [...restored, { ...toolCallMessage, order: baseOrder + restored.length * 0.001 }]
         : restored;
 
+    const retainedIds = new Set(newMessages.map(m => m.id));
+    const replacedIds = new Set(batchMessages.map(m => m.id));
+    const deletedIds = batchMessages.filter(m => !retainedIds.has(m.id)).map(m => m.id);
+    _messagesCache = _messagesCache.filter(m => !replacedIds.has(m.id));
+    if (deletedIds.length) dbDeleteMessagesByIds(deletedIds);
     _messagesCache.splice(insertIdx, 0, ...newMessages);
     dbPutMessages(newMessages);
     reindexSessionMessageOrders(sessionId);
@@ -2802,13 +2803,9 @@ export function replaceGroupResponseRound(
     const insertIdx = _messagesCache.findIndex(m => m.id === firstMessage.id);
     if (insertIdx === -1) return [];
 
-    const deletedIds = roundMessages.filter(m => !isChatReplyPhoto(m)).map(m => m.id);
-    const replacedIds = new Set(roundMessages.map(m => m.id));
-    _messagesCache = _messagesCache.filter(m => !replacedIds.has(m.id));
-    if (deletedIds.length) dbDeleteMessagesByIds(deletedIds);
-
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(roundMessages);
+    const reuseEditedSticker = makeEditedStickerReuse(roundMessages);
     const textMessages: ChatMessage[] = messages.map((msg, index) => ({
         id: createMessageId(),
         sessionId,
@@ -2820,6 +2817,7 @@ export function replaceGroupResponseRound(
         origin: firstMessage.origin,
         mediaData: msg.mediaData,
         ...reuseEditedVoice(msg),
+        ...reuseEditedSticker(msg),
         status: firstMessage.status,
         createdAt: new Date(baseTime + index).toISOString(),
         order: baseOrder + index * 0.001,
@@ -2840,6 +2838,11 @@ export function replaceGroupResponseRound(
     }));
 
     const newMessages = restoreReplyPhotos(roundMessages, textMessages, baseOrder, { editableResponseText });
+    const retainedIds = new Set(newMessages.map(m => m.id));
+    const replacedIds = new Set(roundMessages.map(m => m.id));
+    const deletedIds = roundMessages.filter(m => !retainedIds.has(m.id)).map(m => m.id);
+    _messagesCache = _messagesCache.filter(m => !replacedIds.has(m.id));
+    if (deletedIds.length) dbDeleteMessagesByIds(deletedIds);
     _messagesCache.splice(insertIdx, 0, ...newMessages);
     dbPutMessages(newMessages);
     reindexSessionMessageOrders(sessionId);

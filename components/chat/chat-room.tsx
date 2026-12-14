@@ -115,6 +115,7 @@ import { translateContentTexts } from "@/lib/content-translation";
 import { isForeignOriginal } from "@/lib/bilingual-edit";
 import { updateChatMessage, updateChatMessageTranslation } from "@/lib/chat-storage";
 import { isChatReplyPhoto, replyTextWithoutPhotoDirectives } from "@/lib/chat-reply-photo";
+import { replyStickerLabel, restoreMissingReplyStickerDirectives } from "@/lib/chat-reply-sticker";
 import { findTextImage, saveTextImage } from "@/lib/text-image-storage";
 import { getSavedMomentsScreenName } from "@/lib/moments-profile";
 import { parseActionTags } from "@/lib/action-parser";
@@ -1844,12 +1845,14 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     }, [activeRegexes, displayRegexMacroEngine, getRegexActiveTags]);
 
     // 「丢弃角色输出的无效表情包」开关：滤除名称不在角色表情包/内置表情中的 sticker part
-    const stripInvalidStickerParts = useCallback((parts: ParsedMessagePart[], senderCharacterId?: string): ParsedMessagePart[] => {
+    const stripInvalidStickerParts = useCallback((parts: ParsedMessagePart[], senderCharacterId?: string, existing?: ChatMessage[]): ParsedMessagePart[] => {
         if (session.discardInvalidStickers !== true) return parts;
         const characterIds = senderCharacterId
             ? [senderCharacterId]
             : (session.isGroup ? (session.participantIds ?? []) : [session.contactId]);
+        const stored = new Set(existing?.filter(row => row.senderCharacterId === senderCharacterId).map(replyStickerLabel));
         return parts.filter(part => part.mediaType !== "sticker"
+            || stored.has(replyStickerLabel(part))
             || isKnownStickerLabel(part.mediaData?.label || "", characterIds));
     }, [session.discardInvalidStickers, session.isGroup, session.participantIds, session.contactId]);
 
@@ -4924,7 +4927,14 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             setEditingContent("");
             setEditingResponseBatchId(null);
             setEditingResponseRoundId(msg.responseRoundId);
-            setEditingResponseContent(replyTextWithoutPhotoDirectives(msg.editableResponseText));
+            const editable = replyTextWithoutPhotoDirectives(msg.editableResponseText);
+            const round = loadChatMessages(session.id).filter(row => row.responseRoundId === msg.responseRoundId);
+            const names = new Map(groupCharacters.map(character => [character.id, character.name]));
+            // Saved names let older rows keep their sticker markers as well.
+            for (const row of round) if (row.senderCharacterId && row.senderName && !names.has(row.senderCharacterId)) names.set(row.senderCharacterId, row.senderName);
+            const nameToId = new Map(Array.from(names, ([id, name]) => [name, id]));
+            const segments = parseGroupChatResponse(editable, nameToId);
+            setEditingResponseContent(restoreMissingReplyStickerDirectives(editable, round, { segments, names }));
             setActiveMessageId(null);
             return;
         }
@@ -4936,7 +4946,9 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         setEditingContent("");
         setEditingResponseBatchId(msg.responseBatchId);
         setEditingResponseRoundId(null);
-        setEditingResponseContent(replyTextWithoutPhotoDirectives(msg.rawResponseText));
+        const editable = replyTextWithoutPhotoDirectives(msg.rawResponseText);
+        const batch = loadChatMessages(session.id).filter(row => row.responseBatchId === msg.responseBatchId);
+        setEditingResponseContent(restoreMissingReplyStickerDirectives(editable, batch));
         setActiveMessageId(null);
     };
 
@@ -4971,6 +4983,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             groupCharacters.forEach((groupCharacter) => {
                 nameToId.set(groupCharacter.name, groupCharacter.id);
             });
+            for (const row of roundMessages) if (row.senderName && row.senderCharacterId && !nameToId.has(row.senderName)) nameToId.set(row.senderName, row.senderCharacterId);
             const historicalFace=roundMessages.some(m=>m.faceToFaceMode);
             const historicalActions=historicalFace&&(roundMessages.some(m=>m.faceToFaceKind==="action")||session.faceToFaceActions===true);
             if (!hasKnownGroupSenderPrefix(editedResponseContent)&&!(historicalFace&&editedResponseContent.includes("【"))) {
@@ -5013,7 +5026,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 if(segment.characterId===FACE_SCENE_ID){replacementMessages.push({content:segment.responseText,faceToFaceMode:true,faceToFaceKind:"action",rawResponseText:segment.responseText,responseBatchId});continue;}
                 const groupText = applyGroupSelfNicknameTag(session, segment.characterId, segment.responseText);
                 const { parts: rawParts, stateValues, freshStateValues, statusPanel, innerMonologue } = parseAIResponse(groupText, getCurrentStateForCharacter(segment.characterId));
-                const parts = stripInvalidStickerParts(rawParts, segment.characterId);
+                const parts = stripInvalidStickerParts(rawParts, segment.characterId, roundMessages);
                 const normalizedParts = normalizeEditedAssistantParts(parts, segment.characterName, {
                     omitHandledFinancialActions: true,
                 });
@@ -5117,7 +5130,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             ? applyGroupSelfNicknameTag(session, batchMessages[0].senderCharacterId, editedResponseContent)
             : editedResponseContent;
         const { parts: rawParts, stateValues, freshStateValues, statusPanel, innerMonologue } = parseAIResponse(editedVisibleContent, previousState,batchMessages.some(m=>m.faceToFaceMode)?{actions:batchMessages.some(m=>m.faceToFaceKind==="action")||session.faceToFaceActions===true}:undefined);
-        const parts = stripInvalidStickerParts(rawParts);
+        const parts = stripInvalidStickerParts(rawParts, batchMessages[0]?.senderCharacterId, batchMessages);
         const normalizedParts = normalizeEditedAssistantParts(parts).filter(part => !isChatReplyPhoto(part) && (!session.isGroup || part.mediaType !== "gift"));
         if (normalizedParts.length === 0 && (statusPanel || innerMonologue)) {
             normalizedParts.push({ content: "" });

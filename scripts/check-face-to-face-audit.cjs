@@ -51,7 +51,8 @@ check('group rich quote keeps historical scene',group.annotateGroupHistory([quot
 const persisted={messages:[],sessions:[],contacts:[]};const db={initChatDb:async()=>structuredClone(persisted)};
 for(const name of ['dbPutMessage','dbPutMessages','dbPutSessions','dbPutContacts','dbReplaceSessions','dbReplaceContacts','dbDeleteMessage','dbDeleteMessagesByIds','dbDeleteMessagesBySession'])db[name]=()=>{};
 const photo=load('lib/chat-reply-photo.ts');
-const storeMocks={'./time-letters-events':{currentLetters:()=>undefined},'./chat-reply-photo':photo,'./chat-face-to-face':face,'./chat-db':db,'./kv-db':kv,'./character-storage':{loadCharacters:()=>characters},'./chat-plugin-hooks':{runChatPluginTransformSync:(_n,p)=>p,emitChatPluginEvent(){}},'./settings-storage':{resolveUserIdentity:()=>({id:'u',name:'U'})},'./rich-message-parser':parser};
+const sticker=load('lib/chat-reply-sticker.ts');
+const storeMocks={'./chat-reply-sticker':sticker,'./time-letters-events':{currentLetters:()=>undefined},'./chat-reply-photo':photo,'./chat-face-to-face':face,'./chat-db':db,'./kv-db':kv,'./character-storage':{loadCharacters:()=>characters},'./chat-plugin-hooks':{runChatPluginTransformSync:(_n,p)=>p,emitChatPluginEvent(){}},'./settings-storage':{resolveUserIdentity:()=>({id:'u',name:'U'})},'./rich-message-parser':parser};
 const store=load('lib/chat-storage.ts',storeMocks);
 (async()=>{
  await store.hydrateChatStorage();
@@ -127,7 +128,7 @@ const store=load('lib/chat-storage.ts',storeMocks);
  const drafts=[]; const photoRoutes=[];
  const openEdit=extract('    const handleEditResponseStart =','    const handleEditResponseSave =','handleEditResponseStart',{
   isChatReplyPhoto:photo.isChatReplyPhoto,replyTextWithoutPhotoDirectives:photo.replyTextWithoutPhotoDirectives,
-  session:{id:'s'},handleEditMessageStart:m=>photoRoutes.push(m.id),setEditingMessageId:()=>{},setEditingContent:()=>{},
+  restoreMissingReplyStickerDirectives:sticker.restoreMissingReplyStickerDirectives,loadChatMessages:store.loadChatMessages,session:{id:'s'},handleEditMessageStart:m=>photoRoutes.push(m.id),setEditingMessageId:()=>{},setEditingContent:()=>{},
   setEditingResponseBatchId:()=>{},setEditingResponseRoundId:()=>{},setEditingResponseContent:t=>drafts.push(t),setActiveMessageId:()=>{}
  });
  openEdit({...photoBase,content:'原文一'});openEdit(generated);
@@ -139,6 +140,29 @@ const store=load('lib/chat-storage.ts',storeMocks);
  });
  editPhoto();const editedPhoto=store.loadChatMessages('s').find(m=>m.id===generated.id);
  check('saving only a photo description never demotes an existing image',editedPhoto.mediaUrl==='asset://generated'&&editedPhoto.mediaType==='media_file'&&editedPhoto.mediaData.label==='新照片描述');
+ const stickerSource='[状态栏]好感度=98[/状态栏]\n\n先删这句\n\n[表情包:抱]\n\n接着聊';
+ const stickerBase={sessionId:'s',role:'assistant',responseBatchId:'sticker-test',rawResponseText:stickerSource};
+ const removed=store.pushChatMessage({...stickerBase,content:'先删这句',statusPanel:'好感度=98'});
+ const savedSticker=store.pushChatMessage({...stickerBase,content:'',mediaType:'sticker',mediaData:{label:'抱',stickerUrl:'asset://sticker'}});
+ const succeeding=store.pushChatMessage({...stickerBase,content:'接着聊'});
+ store.deleteChatMessage(removed.id);
+ let stickerBatch=store.loadChatMessages('s').filter(m=>m.responseBatchId==='sticker-test');
+ check('deleting a neighboring bubble rebuilds raw draft with saved sticker marker',stickerBatch.every(m=>m.rawResponseText.includes('[表情包:抱]')&&!m.rawResponseText.includes('先删这句')));
+ const incomplete='[好感度:85]\n\n[状态栏]好感度=98[/状态栏]\n\n接着聊';
+ openEdit({...succeeding,rawResponseText:incomplete});
+ const restoredDraft=drafts.at(-1);
+ check('opening an old incomplete reply restores sticker before following bubble',restoredDraft.indexOf('[表情包:抱]')>=0&&restoredDraft.indexOf('[表情包:抱]')<restoredDraft.indexOf('接着聊'));
+ check('normal draft with marker is not duplicated',sticker.restoreMissingReplyStickerDirectives('[表情包：抱]\n\n接着聊',stickerBatch).match(/表情包/g).length===1);
+ check('same-label sticker occurrences are counted independently',sticker.restoreMissingReplyStickerDirectives('[表情包:抱]',[savedSticker,savedSticker]).match(/表情包/g).length===2);
+ const groupRestored=sticker.restoreMissingReplyStickerDirectives('[A]: [表情包:抱]\n[B]: 你好',[
+  {...savedSticker,senderCharacterId:'a'},{...savedSticker,senderCharacterId:'b'},
+ ],{names:new Map([['a','A'],['b','B']]),segments:[{characterId:'a',responseText:'[表情包:抱]'},{characterId:'b',responseText:'你好'}]});
+ check('group draft restores missing same-name sticker to the right sender',groupRestored.endsWith('[B]: [表情包:抱]')&&groupRestored.match(/表情包/g).length===2);
+ const fixed=store.replaceResponseBatchWithParts('s','sticker-test',restoredDraft,parser.parseAIResponse(restoredDraft,[]).parts);
+ const visibleSticker=fixed.find(m=>m.mediaType==='sticker');
+ check('saving repaired old reply retains its sticker ID and custom asset',visibleSticker.id===savedSticker.id&&visibleSticker.mediaData.stickerUrl==='asset://sticker');
+ const editedWithoutSticker='只留下正文';
+ check('deliberately removing the marker can still remove the sticker',store.replaceResponseBatchWithParts('s','sticker-test',editedWithoutSticker,parser.parseAIResponse(editedWithoutSticker,[]).parts).every(m=>m.mediaType!=='sticker'));
  const userAction=store.pushChatMessage({sessionId:'s',role:'user',content:action,faceToFaceMode:true,faceToFaceKind:'action'});
  const edit=extract('    const handleEditMessageSave =','    const normalizeEditedAssistantParts =','handleEditMessageSave',{isChatReplyPhoto:photo.isChatReplyPhoto,editingMessageId:userAction.id,editingContent:'新的动作正文',messages:[userAction],loadChatMessages:store.loadChatMessages,session:{id:'s'},isSystemInstructionMessage:()=>false,applyEditTextRegex:x=>x,parseUserFaceAction:face.parseUserFaceAction,faceActionText:face.faceActionText,editChatMessage:store.editChatMessage,setMessages:()=>{},setEditingMessageId:()=>{},setEditingContent:()=>{},document:{querySelector:()=>null}});
  edit();check('editing action body keeps protocol',store.loadChatMessages('s').find(m=>m.id===userAction.id).content==='【现场动作】新的动作正文【/现场动作】');
