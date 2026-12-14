@@ -2674,16 +2674,18 @@ function CharArchiveView({
       {archiveFrame}
 
       {showSaveVersionConfirm && (
-        <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-black/45 px-5" role="dialog" aria-modal="true" aria-label="保存角色卡">
-          <div className="w-full max-w-sm rounded-2xl border border-[var(--c-panel-border)] bg-[var(--c-page-body-bg)] p-5 text-[var(--c-text)] shadow-2xl">
-            <div className="text-base font-bold">保存角色卡</div>
-            <p className="mt-2 ts-12 leading-relaxed opacity-75">
-              当前是 V{getCharacterCurrentVersion(char.id)}。你可以先保存修改前的旧卡，也可以覆盖当前版本。
-            </p>
-            <div className="mt-4 flex flex-col gap-2">
+        <div className="modal-overlay !z-[10020]" data-ui="modal">
+          <div className="modal-dialog" data-ui="modal-dialog" role="dialog" aria-modal="true" aria-label="保存角色卡">
+            <div className="modal-header" data-ui="modal-header">
+              <h3 className="modal-title">保存角色卡</h3>
+            </div>
+            <div className="modal-body" data-ui="modal-body">
+              <p>当前是 V{getCharacterCurrentVersion(char.id)}。你可以先保存修改前的旧卡，也可以覆盖当前版本。</p>
+            </div>
+            <div className="modal-footer flex-col" data-ui="modal-footer">
               <button
                 type="button"
-                className="rounded-xl bg-[var(--c-text)] px-4 py-3 font-semibold text-[var(--c-page-body-bg)]"
+                className="ui-btn ui-btn-primary"
                 onClick={() => {
                   setShowSaveVersionConfirm(false);
                   commitSave(true);
@@ -2691,23 +2693,25 @@ function CharArchiveView({
               >
                 备份旧卡并保存为 V{getCharacterNextVersion(char.id)}
               </button>
-              <button
-                type="button"
-                className="rounded-xl border border-[var(--c-panel-border)] px-4 py-3 font-semibold"
-                onClick={() => {
-                  setShowSaveVersionConfirm(false);
-                  commitSave(false);
-                }}
-              >
-                覆盖当前版本
-              </button>
-              <button
-                type="button"
-                className="px-4 py-2 opacity-65"
-                onClick={() => setShowSaveVersionConfirm(false)}
-              >
-                取消
-              </button>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-ghost"
+                  onClick={() => setShowSaveVersionConfirm(false)}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  className="ui-btn ui-btn-outline"
+                  onClick={() => {
+                    setShowSaveVersionConfirm(false);
+                    commitSave(false);
+                  }}
+                >
+                  覆盖当前版本
+                </button>
+              </div>
             </div>
           </div>
         </div>
