@@ -1031,6 +1031,10 @@
   outline: none;
   transition: border-color 0.2s;
 }
+.ui-input:where(
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]),
+  textarea, select
+) { background-color: var(--ui-field-fill, var(--c-input)); }
 .ui-input::placeholder { color: var(--c-icon); }
 .ui-input-inline { border: none; padding: 0; background: transparent; }
 
@@ -1039,7 +1043,7 @@
   padding: 10px 14px;
   border-radius: var(--ui-radius);
   border: 1px solid var(--c-input-border);
-  background: var(--c-input);
+  background: var(--ui-field-fill, var(--c-input));
   color: var(--c-text-title);
   font-size: calc(12.6px*var(--app-text-scale,1));
   line-height: 1.5;
@@ -1053,9 +1057,9 @@
 .ui-select {
   width: 100%;
   padding: 10px 14px;
-  border-radius: var(--ui-radius);
+  border-radius: var(--ui-picker-radius, var(--ui-radius));
   border: 1px solid var(--c-input-border);
-  background: var(--c-input);
+  background: var(--ui-field-fill, var(--c-input));
   color: var(--c-text-title);
   font-size: calc(13.5px*var(--app-text-scale,1));
   cursor: pointer;

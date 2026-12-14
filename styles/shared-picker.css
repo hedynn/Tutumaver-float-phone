@@ -14,12 +14,9 @@
 .chat-app[data-chat-theme="dark"] { --ui-picker-fill: var(--c-input, #292d32); }
 .chat-app[data-chat-theme="light"] { --ui-picker-fill: var(--ui-picker-light); }
 
-select:is(.ui-select, .ui-input, .chat-user-voice-select),
-:is(.settings-unified, .story-settings-page, .story-mini-phone-group-select, .lab-chat-settings) select,
-.followup-menu .letters-groups .menu-item select,
-.menu-item > select,
-.calendar-edit-modal select.ui-select,
-.call-visual-editor .call-visual-extra > .call-visual-subsection .menu-right select.ui-input {
+/* The chat voice controls use a boxed native selector. Leave plain selects
+ * to their owning component, including the unboxed Time Letters choices. */
+select.chat-user-voice-select {
   background-color: var(--ui-picker-fill);
   border-radius: var(--ui-picker-radius);
 }
@@ -42,27 +39,13 @@ select:is(.ui-select, .ui-input, .chat-user-voice-select),
   border: 0;
 }
 
-/* Standard editable field fills, independent of selected chips and button states.
- * A single-class specificity leaves locally themed inputs, nested transparent
- * fields, and app-specific CSS in charge of their own surfaces. */
+/* Only the shared component defaults consume this fill. Local transparent
+ * controls must keep their existing backgrounds. */
 :root { --ui-field-fill: var(--ui-picker-light); }
 [data-phone-appearance="night"] { --ui-field-fill: var(--c-input); }
 .chat-app[data-chat-theme="light"] { --ui-field-fill: var(--ui-picker-light); }
 .chat-app[data-chat-theme="dark"], .netflix-app { --ui-field-fill: var(--c-input); }
 .settings-unified { --ui-field-fill: var(--settings-field); }
-
-.ui-input:where(input:not(.ui-input-inline, [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea:not(.ui-input-inline)),
-.ui-textarea:where(textarea:not(.ui-input-inline)) {
-  background-color: var(--ui-field-fill);
-}
-
-/* Native settings controls that use a plain input instead of the common component. */
-:is(
-  .chat-info-menu .inspection-schedule input[type="number"],
-  .story-settings-page :is(.story-settings-field, .story-number-grid, .story-scheme-editor) :is(input:not([type="range"], [type="color"], [type="checkbox"], [type="radio"], [type="file"]), textarea)
-):where(:not([data-phone-appearance="night"] *, [data-chat-theme="dark"] *)) {
-  background-color: var(--ui-field-fill);
-}
 
 /* Keep category colors on the icon only, not on the sound-mode selections. */
 .chat-sound-kind-icon[data-sound-kind="newMessage"] { --sound-day: #2f80ed; --sound-night: #92b9ff; }
