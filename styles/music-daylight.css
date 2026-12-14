@@ -33,6 +33,7 @@
     --music-chrome-tint: linear-gradient(110deg, rgb(255 255 255 / .90), rgb(255 255 255 / .95));
     --music-pill-tint: linear-gradient(110deg, rgb(var(--music-material-rgb) / .76), rgb(var(--music-material-rgb) / .69));
     --music-dialog-tint: linear-gradient(140deg, rgb(var(--music-material-rgb) / .98), rgb(var(--music-material-rgb) / .95));
+    --music-pill-filter: blur(10px);
     --music-pill-shadow: 0 4px 18px rgb(36 54 73 / .09);
     --music-dialog-shadow: 0 10px 32px rgb(36 54 73 / .13);
     --music-tint-scrim: rgb(0 0 0 / .27);
@@ -91,7 +92,7 @@
     border: 1px solid transparent;
     border-radius: 999px;
 }
-:is(.music-app .music-now-bar, .offline-music-v2 .offline-music-strip) {
+.music-app .music-now-bar {
     background: var(--music-pill-tint);
     border-color: transparent;
     box-shadow: var(--music-pill-shadow);
@@ -128,8 +129,7 @@
     border-color: var(--c-music-surface-solid);
     box-shadow: var(--music-elevation);
 }
-:is(.music-app, .music-player) :is(.music-settings-modal-dialog, .music-queue-drawer, .music-playlist-picker, .mp-share-sheet),
-.offline-music-v2 .offline-music-library {
+:is(.music-app, .music-player) :is(.music-settings-modal-dialog, .music-queue-drawer, .music-playlist-picker, .mp-share-sheet) {
     background: var(--music-dialog-tint);
     border-color: transparent;
     box-shadow: var(--music-dialog-shadow);
@@ -137,11 +137,10 @@
     -webkit-backdrop-filter: none;
 }
 
-/* Blur only the visible floating playback surfaces, not either dialog. */
-.music-app .music-now-bar,
-.offline-music-v2 .offline-music-strip[data-open="true"] {
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+/* The offline capsule consumes the same filter only while open. */
+.music-app .music-now-bar {
+    -webkit-backdrop-filter: var(--music-pill-filter);
+    backdrop-filter: var(--music-pill-filter);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -149,11 +148,7 @@
         --music-chrome-tint: var(--music-material-solid);
         --music-pill-tint: var(--music-material-solid);
         --music-dialog-tint: var(--music-material-solid);
-    }
-    .music-app :is(.music-header, .music-tabbar, .music-now-bar),
-    .offline-music-v2 .offline-music-strip[data-open="true"] {
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
+        --music-pill-filter: none;
     }
 }
 .music-toast-chip {
