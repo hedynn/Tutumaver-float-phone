@@ -37,15 +37,16 @@
 }
 
 /* Match the existing Music navigation row, without changing the status bar or
-   full-bleed/clear navigation. PageShell body offsets use the same row token. */
+   truly clear overlays. Bars that reserve or obscure content still participate.
+   PageShell body offsets use the same row token. */
 .phone-shell :is(
-  .page-shell:has(> .page-header):not(.user-profile-page-root, .moments-feed-page, [data-offline-notes="true"], [data-ii-kkt-style]),
+  .page-shell:has(> .page-header):not(.moments-feed-page, [data-offline-notes="true"], [data-ii-kkt-style]),
   .story-app-shell, .dwelling-app, .game-hub-root, .calendar-month-header, .interview-app
 ) {
   --page-header-content-height: var(--phone-appbar-row-height, 42px);
 }
 .phone-shell .page-header.pointer-events-none { --page-header-content-height: var(--phone-appbar-row-height, 42px); }
-.phone-shell .page-shell:not(.user-profile-page-root, .moments-feed-page, [data-offline-notes="true"], [data-ii-kkt-style]) > .page-header > .page-header-content {
+.phone-shell .page-shell:not(.moments-feed-page, [data-offline-notes="true"], [data-ii-kkt-style]) > .page-header > .page-header-content {
   box-sizing: border-box;
   height: var(--page-header-content-height);
   padding-block: 0;
@@ -99,4 +100,31 @@
 }
 .phone-shell .photos-home-header h1 {
   line-height: 1;
+}
+
+/* These bars look borderless but sit in their own non-scrolling layout row. */
+.phone-shell .city-app {
+  padding-top: var(--page-header-safe-top, 48px);
+}
+.phone-shell .city-app > .city-top {
+  box-sizing: border-box;
+  height: var(--phone-appbar-row-height, 42px);
+  min-height: 0;
+  padding-block: 0;
+}
+.phone-shell .reading-library > .reading-shelf-appbar {
+  box-sizing: border-box;
+  height: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px));
+  align-items: center;
+}
+.phone-shell .reading-library > .reading-shelf-appbar button {
+  height: var(--phone-appbar-row-height, 42px);
+}
+.phone-shell .rh-root {
+  padding-top: var(--page-header-safe-top, 48px);
+}
+.phone-shell .rh-root > .rh-window > .rh-titlebar {
+  box-sizing: border-box;
+  height: var(--phone-appbar-row-height, 42px);
+  padding-block: 0;
 }

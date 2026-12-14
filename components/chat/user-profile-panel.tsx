@@ -382,7 +382,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 }
                 .user-profile-page-root > .page-body {
                     position: absolute;
-                    top: calc(var(--page-header-safe-top, 48px) + var(--page-header-content-height, 54px));
+                    top: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px));
                     left: 0;
                     right: 0;
                     bottom: 0;

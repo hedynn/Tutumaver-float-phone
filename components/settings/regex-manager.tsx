@@ -1171,7 +1171,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
 
             {previewHtml && (
                 <div className="absolute inset-0 z-[999] flex flex-col" style={{ background: "var(--c-page-body-bg)" }}>
-                    <header className="flex items-center justify-between px-4 shrink-0" style={{ height: 48, marginTop: 48 }}>
+                    <header className="flex items-center justify-between px-4 shrink-0" style={{ height: "var(--phone-appbar-row-height, 42px)", marginTop: "var(--page-header-safe-top, 48px)" }}>
                         <span className="menu-label font-semibold ts-15">渲染预览</span>
                         <button onClick={() => setPreviewHtml(null)} className="w-[32px] h-[32px] rounded-full flex items-center justify-center" style={{ background: "var(--c-card)", color: "var(--c-text)" }}>
                             <X size={18} />

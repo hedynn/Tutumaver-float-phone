@@ -484,3 +484,11 @@
 .app .chatHeader > button {
   min-height: 38px;
 }
+
+.app .rootHeader {
+  box-sizing: border-box;
+  height: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px));
+  min-height: 0;
+  padding-block: var(--page-header-safe-top, 48px) 0;
+}
+.app .rootHeader :is(h1, .rootActions) button { min-height: var(--phone-appbar-row-height, 42px); }

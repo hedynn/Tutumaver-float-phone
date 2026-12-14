@@ -3,7 +3,7 @@
    全部变量 scope 在 .qa-app-shell 内，不污染全局。 */
 
 .qa-app-shell {
-  --qa-header-safe-top: max(12px, var(--page-header-safe-top, 48px));
+  --qa-header-safe-top: var(--page-header-safe-top, 48px);
   /* 浅色（暖米白，Claude Light 风）：干净、无描边、柔和阴影 */
   --qa-bg-canvas: #fafaf7;
   --qa-bg-sidebar: #f3f2ec;
@@ -94,7 +94,7 @@
   top: 0;
   left: 0;
   right: 0;
-  height: calc(var(--qa-header-safe-top) + var(--page-header-content-height, 42px));
+  height: calc(var(--qa-header-safe-top) + var(--phone-appbar-row-height, 42px));
   padding: var(--qa-header-safe-top) 14px 0;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -194,7 +194,7 @@
   overscroll-behavior-y: contain;
   /* 顶部留出顶栏高度；底部留足输入栏高度，避免最后一条被压住 */
   padding:
-    calc(var(--qa-header-safe-top) + var(--page-header-content-height, 42px) + 8px)
+    calc(var(--qa-header-safe-top) + var(--phone-appbar-row-height, 42px) + 8px)
     16px
     calc(env(safe-area-inset-bottom, 0px) + 152px);
   position: relative;
