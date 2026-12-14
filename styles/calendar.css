@@ -1038,7 +1038,7 @@
 .calendar-sync-dialog { width:min(92vw,calc(var(--phone-screen-width,390px) - 48px),340px); max-width:340px; max-height:min(78dvh,calc(var(--phone-screen-height,844px) - 64px),660px); overflow-y:auto; align-items:stretch; text-align:left; }
 .calendar-sync-dialog .calendar-confirm-title { text-align:center; }
 .calendar-sync-target-list { width:100%; box-sizing:border-box; }
-.calendar-generate-dialog .calendar-confirm-footer,
+.calendar-generate-dialog > .calendar-confirm-footer { flex-shrink:0; padding-top:10px; }
 .calendar-sync-dialog .calendar-confirm-footer { position:sticky; bottom:0; flex-shrink:0; padding-top:10px; background:var(--c-calendar-sheet); }
 .calendar-sync-target { display:flex; align-items:center; gap:9px; padding:8px; border:1px solid var(--c-calendar-hair); border-radius:11px; color:var(--c-calendar-ink); font-size:calc(13px * var(--app-text-scale,1)); }
 .calendar-sync-target input,.calendar-generate-pairs input { accent-color:var(--c-calendar-today); }
