@@ -28,11 +28,11 @@
 
 /* Tint the music chrome without sampling or blurring the scrolling content. */
 :is(.music-app, .music-player) {
-    --music-chrome-tint: linear-gradient(110deg, rgb(235 248 254 / .93), rgb(249 250 252 / .93) 53%, rgb(252 241 246 / .93));
-    --music-pill-tint: linear-gradient(110deg, rgb(255 255 255 / .96), rgb(251 248 252 / .9));
-    --music-dialog-tint: linear-gradient(140deg, rgb(255 255 255 / .97), rgb(246 249 252 / .95) 60%, rgb(253 247 250 / .95));
-    --music-tint-border: rgb(103 120 144 / .16);
-    --music-tint-scrim: rgb(25 34 48 / .28);
+    --music-chrome-tint: linear-gradient(110deg, rgb(255 255 255 / .90), rgb(255 255 255 / .95));
+    --music-pill-tint: linear-gradient(110deg, rgb(255 255 255 / .97), rgb(255 255 255 / .92));
+    --music-dialog-tint: linear-gradient(140deg, rgb(255 255 255 / .98), rgb(255 255 255 / .95));
+    --music-tint-border: rgb(0 0 0 / .10);
+    --music-tint-scrim: rgb(0 0 0 / .27);
 }
 
 .music-app :is(.music-header, .music-tabbar),
