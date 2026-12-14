@@ -4515,6 +4515,11 @@
     height: 34px;
     border-radius: 7px;
 }
+.music-phone-collection .music-song-action-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 1.45;
+}
 .music-phone-collection .music-source-tools {
     padding-block: 4px 8px;
 }
