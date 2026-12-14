@@ -167,3 +167,8 @@
 
 /* Match Check Phone's compact form hierarchy, rather than browser-default text. */
 .cp-access-overlay{font-family:inherit;font-size:calc(12.6px * var(--app-text-scale,1));line-height:1.5}.cp-access-overlay header{align-items:center}.cp-access-overlay header strong{font-size:calc(14.4px * var(--app-text-scale,1));font-weight:600}.cp-access-overlay p{font-size:calc(11.7px * var(--app-text-scale,1));margin:0;line-height:1.6}.cp-access-overlay button{font-family:inherit;font-size:calc(12.6px * var(--app-text-scale,1));line-height:1.45}.cp-access-overlay input[type=password]{font-family:inherit;font-size:calc(16.2px * var(--app-text-scale,1));min-width:0;box-sizing:border-box}.cp-access-overlay header button{font-size:calc(19px * var(--app-text-scale,1))}
+
+/* Reuse Moments’ text-only load-more control without anchoring the moving footer. */
+.chat-record-load-more { min-height: 44px; overflow-anchor: none; }
+.chat-record-load-more:disabled { opacity: .65; }
+.chat-app[data-chat-theme="dark"] .chat-record-load-more { color: var(--c-text); }

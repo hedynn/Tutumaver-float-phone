@@ -228,7 +228,7 @@ const chatInfoIconStyle = (color: string): CSSProperties => ({
 
 type SearchResultRole = "user" | "assistant" | "system";
 type SearchResultMediaType = NonNullable<ChatMessage["mediaType"]>;
-const SEARCH_RESULTS_PER_PAGE = 80;
+const SEARCH_RESULTS_PER_BATCH = 80;
 const SEARCH_TEXT_SCAN_LIMIT = 20_000;
 const SEARCH_SCAN_CHUNK_SIZE = 120;
 
@@ -550,13 +550,12 @@ export function ChatSettingsPanel({
     const [searchResults, setSearchResults] = useState<ChatMessage[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const searchRunRef = useRef(0);
-    const [searchPage, setSearchPage] = useState(0);
     const [searchHasOlderResults, setSearchHasOlderResults] = useState(false);
     const searchBodyRef = useRef<HTMLDivElement>(null);
-    const searchPagesRef = useRef<{ messages: ChatMessage[]; needle: string; pageStarts: number[] } | null>(null);
+    const searchCursorRef = useRef<{ messages: ChatMessage[]; needle: string; nextStart: number | undefined } | null>(null);
     useEffect(() => () => {
         searchRunRef.current += 1;
-        searchPagesRef.current = null;
+        searchCursorRef.current = null;
     }, [session.id]);
     const chatRecordImportRef = useRef<HTMLInputElement | null>(null);
     const [chatTransferBusy, setChatTransferBusy] = useState(false);
@@ -583,8 +582,7 @@ export function ChatSettingsPanel({
 
     const openSearchPanel = () => {
         searchRunRef.current += 1;
-        searchPagesRef.current = null;
-        setSearchPage(0);
+        searchCursorRef.current = null;
         setSearchHasOlderResults(false);
         setSearchQuery("");
         setSubmittedSearchQuery("");
@@ -596,8 +594,7 @@ export function ChatSettingsPanel({
 
     const closeSearchPanel = () => {
         searchRunRef.current += 1;
-        searchPagesRef.current = null;
-        setSearchPage(0);
+        searchCursorRef.current = null;
         setSearchHasOlderResults(false);
         setShowSearch(false);
         setSearchQuery("");
@@ -615,11 +612,9 @@ export function ChatSettingsPanel({
         setSearchHasMore(nextCount < visibleMessages.length);
     };
 
-    const scanSearchPage = (page: number, runId: number) => {
-        const cursor = searchPagesRef.current;
-        if (!cursor || cursor.pageStarts[page] === undefined || searchRunRef.current !== runId) return;
+    const scanSearchBatch = (cursor: NonNullable<typeof searchCursorRef.current>, start: number, runId: number, append: boolean) => {
         const results: ChatMessage[] = [];
-        let index = cursor.pageStarts[page];
+        let index = start;
         let nextStart: number | undefined;
 
         const scanChunk = () => {
@@ -630,8 +625,8 @@ export function ChatSettingsPanel({
                 if (!isSearchVisibleMessage(msg)) continue;
                 const haystack = getSearchHaystack(msg);
                 if (!haystack || !haystack.toLowerCase().includes(cursor.needle)) continue;
-                if (results.length === SEARCH_RESULTS_PER_PAGE) {
-                    // Peek at the first match on the next page without mounting it.
+                if (results.length === SEARCH_RESULTS_PER_BATCH) {
+                    // Save the first match for the next tap without adding it yet.
                     nextStart = index;
                     break;
                 }
@@ -639,12 +634,11 @@ export function ChatSettingsPanel({
             }
 
             if (nextStart !== undefined || index < 0) {
-                if (nextStart !== undefined) cursor.pageStarts[page + 1] = nextStart;
-                setSearchResults(results);
-                setSearchPage(page);
+                cursor.nextStart = nextStart;
+                setSearchResults(previous => append ? [...previous, ...results] : results);
                 setSearchHasOlderResults(nextStart !== undefined);
                 setIsSearching(false);
-                if (searchBodyRef.current) searchBodyRef.current.scrollTop = 0;
+                if (!append && searchBodyRef.current) searchBodyRef.current.scrollTop = 0;
                 return;
             }
 
@@ -656,9 +650,8 @@ export function ChatSettingsPanel({
     const runSearch = () => {
         const rawQuery = searchQuery.trim();
         const runId = ++searchRunRef.current;
-        searchPagesRef.current = null;
+        searchCursorRef.current = null;
         setSubmittedSearchQuery(rawQuery);
-        setSearchPage(0);
         setSearchHasOlderResults(false);
         setSearchResults([]);
 
@@ -672,17 +665,20 @@ export function ChatSettingsPanel({
         window.setTimeout(() => {
             if (searchRunRef.current !== runId) return;
             const messages = loadChatMessages(session.id);
-            searchPagesRef.current = { messages, needle: rawQuery.toLowerCase(), pageStarts: [messages.length - 1] };
-            scanSearchPage(0, runId);
+            const cursor = { messages, needle: rawQuery.toLowerCase(), nextStart: undefined };
+            searchCursorRef.current = cursor;
+            scanSearchBatch(cursor, messages.length - 1, runId, false);
         }, 0);
     };
 
-    const changeSearchPage = (page: number) => {
-        const cursor = searchPagesRef.current;
-        if (!cursor || isSearching || page < 0 || cursor.pageStarts[page] === undefined) return;
+    const loadMoreSearchResults = () => {
+        const cursor = searchCursorRef.current;
+        if (!cursor || isSearching || cursor.nextStart === undefined) return;
+        const start = cursor.nextStart;
+        cursor.nextStart = undefined;
         const runId = ++searchRunRef.current;
         setIsSearching(true);
-        window.setTimeout(() => scanSearchPage(page, runId), 0);
+        window.setTimeout(() => scanSearchBatch(cursor, start, runId, true), 0);
     };
 
     const [groupName, setGroupName] = useState(session.groupName || "");
@@ -2345,26 +2341,16 @@ export function ChatSettingsPanel({
                             {!searchMode && searchHasMore && (
                                 <button
                                     type="button"
-                                    className="ui-btn ui-btn-ghost ui-btn-bordered-ghost w-full"
+                                    className="cp-thread-load-older chat-record-load-more"
                                     onClick={loadMoreSearchHistory}
                                 >
                                     查看更多消息
                                 </button>
                             )}
-                            {searchMode && searchResults.length > 0 && (searchPage > 0 || searchHasOlderResults) && (
-                                <div className="flex flex-wrap items-center justify-center gap-2 pb-2" aria-label="搜索结果分页">
-                                    {searchPage > 0 && (
-                                        <button type="button" className="ui-btn ui-btn-ghost ui-btn-bordered-ghost" disabled={isSearching} onClick={() => changeSearchPage(searchPage - 1)}>
-                                            较新结果
-                                        </button>
-                                    )}
-                                    <span className="menu-desc" role="status">{isSearching ? "正在查找…" : `第 ${searchPage + 1} 页`}</span>
-                                    {searchHasOlderResults && (
-                                        <button type="button" className="ui-btn ui-btn-ghost ui-btn-bordered-ghost" disabled={isSearching} onClick={() => changeSearchPage(searchPage + 1)}>
-                                            查找更早
-                                        </button>
-                                    )}
-                                </div>
+                            {searchMode && searchResults.length > 0 && searchHasOlderResults && (
+                                <button type="button" className="cp-thread-load-older chat-record-load-more" disabled={isSearching} onClick={loadMoreSearchResults}>
+                                    {isSearching ? "正在查找…" : "查看更多消息"}
+                                </button>
                             )}
                         </div>
                     </PageShell>
