@@ -43,11 +43,11 @@ select:is(.ui-select, .ui-input, .chat-user-voice-select),
 }
 
 /* Keep category colors on the icon only, not on the sound-mode selections. */
-.chat-sound-kind-icon[data-sound-kind="newMessage"] { --sound-day: #2563c9; --sound-night: #92b9ff; }
-.chat-sound-kind-icon[data-sound-kind="sendMessage"] { --sound-day: #147a80; --sound-night: #80d4d6; }
-.chat-sound-kind-icon[data-sound-kind="incomingCall"] { --sound-day: #27824a; --sound-night: #8adcaa; }
-.chat-sound-kind-icon[data-sound-kind="outgoingCall"] { --sound-day: #a75f12; --sound-night: #f8bc7f; }
-.chat-sound-kind-icon[data-sound-kind="hangup"] { --sound-day: #bc4356; --sound-night: #f5a2ae; }
+.chat-sound-kind-icon[data-sound-kind="newMessage"] { --sound-day: #2f80ed; --sound-night: #92b9ff; }
+.chat-sound-kind-icon[data-sound-kind="sendMessage"] { --sound-day: #7c3aed; --sound-night: #c4abff; }
+.chat-sound-kind-icon[data-sound-kind="incomingCall"] { --sound-day: #2fa52f; --sound-night: #8adcaa; }
+.chat-sound-kind-icon[data-sound-kind="outgoingCall"] { --sound-day: #f37a12; --sound-night: #f8bc7f; }
+.chat-sound-kind-icon[data-sound-kind="hangup"] { --sound-day: #d83f87; --sound-night: #f5a2cd; }
 .chat-info-icon.chat-sound-kind-icon {
   --icon-color: var(--sound-day);
   background: color-mix(in srgb, var(--icon-color) 11%, var(--c-page-body-bg));
