@@ -11,6 +11,7 @@
   color: #24262d;
   font-family: var(--app-font-family, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
   --photos-accent: #2767ce;
+  --photos-copy-gap: 3px;
 }
 
 /* 相册弹窗内的整理工具。 */
@@ -482,7 +483,7 @@
 .photos-inspector-heading span,
 .photos-setting-card span {
   display: block;
-  margin-top: 3px;
+  margin-top: var(--photos-copy-gap);
   font-size: calc(12px * var(--app-text-scale, 1));
   line-height: 1.45;
   color: rgba(17, 17, 20, 0.48);
@@ -951,7 +952,7 @@
 .photos-setting-card.photos-generated-owner {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--photos-copy-gap);
 }
 .photos-generated-owner .photos-edit-row {
   grid-template-columns: max-content minmax(0, 1fr);
@@ -972,7 +973,7 @@
 }
 .photos-stack-note {
   display: block;
-  margin-top: 10px;
+  margin-top: var(--photos-copy-gap);
   line-height: 1.5;
 }
 
