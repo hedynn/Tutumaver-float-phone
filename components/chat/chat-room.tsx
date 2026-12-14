@@ -1512,8 +1512,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const [editingResponseRoundId, setEditingResponseRoundId] = useState<string | null>(null);
     const [editingResponseContent, setEditingResponseContent] = useState("");
     const [expandedVoiceCallIds, setExpandedVoiceCallIds] = useState<Set<string>>(new Set());
+    const [searchCallPreview, setSearchCallPreview] = useState<{ callStartId: string; messageId: string } | null>(null);
     const [expandedBlacklistEventIds, setExpandedBlacklistEventIds] = useState<Set<string>>(new Set());
-    const [highlightMessageId, setHighlightMessageId] = useState<string | null>(null);
     const [hasMore, setHasMore] = useState(false);
     const INITIAL_LOAD = CHAT_INITIAL_VISIBLE_MESSAGE_COUNT;
     const LOAD_MORE_COUNT = CHAT_LOAD_MORE_MESSAGE_COUNT;
@@ -2064,7 +2064,6 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const stopImageTracking = useRef<(() => void) | null>(null);
     const initialScrollVersionRef = useRef(0);
     const pendingSearchJumpRef = useRef<PendingMessageJump | null>(null);
-    const searchJumpHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const stopLoadMoreAnchorTracking = useCallback(() => {
         stopImageTracking.current?.();
@@ -2073,20 +2072,6 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     }, []);
 
     useEffect(() => stopLoadMoreAnchorTracking, [stopLoadMoreAnchorTracking]);
-    useEffect(() => () => {
-        if (searchJumpHighlightTimerRef.current) clearTimeout(searchJumpHighlightTimerRef.current);
-    }, []);
-
-    const flashMessageHighlight = useCallback((messageId: string) => {
-        setHighlightMessageId(messageId);
-        if (searchJumpHighlightTimerRef.current) {
-            clearTimeout(searchJumpHighlightTimerRef.current);
-        }
-        searchJumpHighlightTimerRef.current = setTimeout(() => {
-            setHighlightMessageId(current => current === messageId ? null : current);
-            searchJumpHighlightTimerRef.current = null;
-        }, 2000);
-    }, []);
 
     const captureScrollAnchor = useCallback((): ScrollAnchorSnapshot | null => {
         const el = scrollRef.current;
@@ -5596,24 +5581,29 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     (group.messageIds ? group.messageIds.includes(row.displaySourceId || row.id) : !group.callId || row.mediaData?.callId === group.callId))
                 : undefined;
 
+            const targetId = row?.id ?? id;
             if (callGroup && !expandedVoiceCallIds.has(callGroup.startId)) {
-                // A collapsed call has no per-message DOM anchors. Expand only this call,
-                // keep the request pending, then center the wanted row on the next layout.
-                setExpandedVoiceCallIds(prev => new Set([...prev, callGroup.startId]));
+                if (searchCallPreview?.callStartId !== callGroup.startId || searchCallPreview.messageId !== targetId) {
+                    // Mount only a small slice around a search result, even for very long calls.
+                    // Keep the request pending so centering runs after the slice is rendered.
+                    setSearchCallPreview({ callStartId: callGroup.startId, messageId: targetId });
+                    return;
+                }
+            } else if (searchCallPreview) {
+                // Discard the old temporary slice before measuring unrelated targets.
+                setSearchCallPreview(null);
                 return;
             }
 
-            const targetId = row?.id ?? id;
             const target = document.getElementById(`message-${targetId}`);
             if (target instanceof HTMLElement && container.contains(target)) {
                 pendingSearchJumpRef.current = null;
                 scrollElementWithinContainer(container, target, { behavior: callGroup ? "instant" : "smooth", block: "center" });
-                flashMessageHighlight(targetId);
                 return;
             }
         }
         pendingSearchJumpRef.current = null;
-    }, [projectedMessages, voiceCallGroups, expandedVoiceCallIds, offlineMode, flashMessageHighlight]);
+    }, [projectedMessages, voiceCallGroups, expandedVoiceCallIds, searchCallPreview, offlineMode]);
 
     // Reuse date and batch grouping in single and group chat. A photo deck has
     // one visible representative even though its pictures are stored separately.
@@ -6116,6 +6106,12 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         const isExpanded = expandedVoiceCallIds.has(vcGroup.startId);
                         const groupMessages = projectedMessages.slice(vcGroup.startIdx, vcGroup.endIdx + 1).filter(item => vcGroup.messageIds ? vcGroup.messageIds.includes(item.displaySourceId || item.id) : !vcGroup.callId || item.mediaData?.callId === vcGroup.callId);
                         const chatCount = groupMessages.filter(m => uiRole(m) !== "system").length;
+                        const previewIndex = searchCallPreview?.callStartId === vcGroup.startId
+                            ? groupMessages.findIndex(item => item.id === searchCallPreview.messageId)
+                            : -1;
+                        const visibleCallMessages = isExpanded ? groupMessages : previewIndex >= 0
+                            ? groupMessages.slice(Math.max(0, previewIndex - 2), previewIndex + 3)
+                            : [];
                         return (
                             <div key={`vc-${vcGroup.startId}`} className="flex flex-col gap-2">
                                 {kktDisplayGroups.dateStarts.has(msg.id) && <KktDateDivider dateTime={msg.createdAt} />}
@@ -6134,6 +6130,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                     onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(`vc-${vcGroup.startId}`, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                     onClick={() => {
                                         if (activeMessageId === `vc-${vcGroup.startId}`) return;
+                                        if (searchCallPreview?.callStartId === vcGroup.startId) setSearchCallPreview(null);
                                         setExpandedVoiceCallIds(prev => {
                                             const next = new Set(prev);
                                             if (next.has(vcGroup.startId)) next.delete(vcGroup.startId);
@@ -6178,12 +6175,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                     })}
                                 </div>
                                 {vcGroup.manualId && <button className="chat-multi-select-forward-btn" type="button" onClick={()=>{removeManualCallGroup(vcGroup.manualId!);setManualGroups(loadManualCallGroups());}}>取消整理，恢复消息</button>}
-                                {isExpanded && (
+                                {visibleCallMessages.length > 0 && (
                                     <div className="chat-vc-group-border">
-                                        {groupMessages.map((gMsg) => (
+                                        {visibleCallMessages.map((gMsg) => (
                                             uiRole(gMsg) === "system" ? (
-                                                <div key={gMsg.id} id={`message-${gMsg.id}`} className="chat-msg-wrapper flex justify-center" data-role="system"
-                                                    {...(highlightMessageId === gMsg.id ? { "data-highlight": "" } : {})}>
+                                                <div key={gMsg.id} id={`message-${gMsg.id}`} className="chat-msg-wrapper flex justify-center" data-role="system">
                                                     <div
                                                         onPointerDown={(e) => { e.stopPropagation(); handleMessagePointerDown(e, gMsg.id); }}
                                                         onPointerUp={(e) => handleMessagePointerUp(e)}
@@ -6205,8 +6201,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <div key={gMsg.id} id={`message-${gMsg.id}`} className={`chat-folded-call-row chat-msg-wrapper flex ${gMsg.role === "user" ? "justify-end" : "justify-start"}`} data-role={gMsg.role} data-consecutive=""
-                                                    {...(highlightMessageId === gMsg.id ? { "data-highlight": "" } : {})}>
+                                                <div key={gMsg.id} id={`message-${gMsg.id}`} className={`chat-folded-call-row chat-msg-wrapper flex ${gMsg.role === "user" ? "justify-end" : "justify-start"}`} data-role={gMsg.role} data-consecutive="">
                                                     <div className="chat-folded-call-content flex flex-col min-w-0 max-w-[75%]">
                                                         {session.isGroup && gMsg.role !== "user" && (
                                                             <span className="chat-group-sender-name">{groupMemberName(session, gMsg.senderCharacterId || "", gMsg.senderCharacterId ? groupCharMap.get(gMsg.senderCharacterId) : null, gMsg.senderName || "群成员")}{renderGroupRoleBadge(gMsg.senderCharacterId)}</span>
@@ -6382,7 +6377,6 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 {...(isEmptyBubble && renderMsg.reasoningText ? { "data-reasoning-empty": "" } : {})}
                                 {...(isConsecutive ? { "data-consecutive": "" } : {})}
                                 {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
-                                {...(highlightMessageId === msg.id ? { "data-highlight": "" } : {})}
                                 {...multiSelectWrapperProps}
                             >
                                 {isMultiSelectable && (

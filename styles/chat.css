@@ -1337,10 +1337,6 @@
 .chat-msg-wrapper[data-role="system"],
 .chat-msg-wrapper[data-role="poke"] { justify-content: center; }
 .chat-msg-wrapper[data-active] { z-index: 45; }
-.chat-msg-wrapper[data-highlight] {
-  outline: 2px solid var(--c-icon-active);
-  outline-offset: 4px;
-}
 .chat-msg-wrapper[data-multi-select] {
   padding-left: 36px;
   cursor: pointer;
