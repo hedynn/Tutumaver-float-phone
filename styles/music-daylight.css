@@ -26,12 +26,22 @@
     background-image: none;
 }
 
-/* A small backdrop blur softens the content beneath the neutral white chrome. */
-:is(.music-app, .music-player) {
+/* Shared neutral materials for Music and the offline chat player. */
+:is(.music-app, .music-player, .offline-music-v2) {
+    --music-material-rgb: 255 255 255;
+    --music-material-solid: rgb(var(--music-material-rgb));
     --music-chrome-tint: linear-gradient(110deg, rgb(255 255 255 / .90), rgb(255 255 255 / .95));
-    --music-pill-tint: linear-gradient(110deg, rgb(255 255 255 / .76), rgb(255 255 255 / .69));
-    --music-dialog-tint: linear-gradient(140deg, rgb(255 255 255 / .98), rgb(255 255 255 / .95));
+    --music-pill-tint: linear-gradient(110deg, rgb(var(--music-material-rgb) / .76), rgb(var(--music-material-rgb) / .69));
+    --music-dialog-tint: linear-gradient(140deg, rgb(var(--music-material-rgb) / .98), rgb(var(--music-material-rgb) / .95));
+    --music-pill-shadow: 0 4px 18px rgb(36 54 73 / .09);
+    --music-dialog-shadow: 0 10px 32px rgb(36 54 73 / .13);
     --music-tint-scrim: rgb(0 0 0 / .27);
+}
+
+.offline-music-v2[data-theme="dark"] {
+    --music-material-rgb: 38 38 41;
+    --music-pill-shadow: 0 4px 18px rgb(0 0 0 / .22);
+    --music-dialog-shadow: 0 10px 32px rgb(0 0 0 / .26);
 }
 
 .music-app :is(.music-header, .music-tabbar),
@@ -80,8 +90,11 @@
     z-index: 41;
     border: 1px solid transparent;
     border-radius: 999px;
+}
+:is(.music-app .music-now-bar, .offline-music-v2 .offline-music-strip) {
     background: var(--music-pill-tint);
-    box-shadow: 0 4px 18px rgb(36 54 73 / .09);
+    border-color: transparent;
+    box-shadow: var(--music-pill-shadow);
 }
 .music-app .music-now-bar:active { box-shadow: 0 2px 12px rgb(36 54 73 / .09); }
 .music-app .music-now-bar-cover { border-color: var(--c-music-surface-solid); }
@@ -115,26 +128,30 @@
     border-color: var(--c-music-surface-solid);
     box-shadow: var(--music-elevation);
 }
-:is(.music-app, .music-player) :is(.music-settings-modal-dialog, .music-queue-drawer, .music-playlist-picker, .mp-share-sheet) {
+:is(.music-app, .music-player) :is(.music-settings-modal-dialog, .music-queue-drawer, .music-playlist-picker, .mp-share-sheet),
+.offline-music-v2 .offline-music-library {
     background: var(--music-dialog-tint);
     border-color: transparent;
+    box-shadow: var(--music-dialog-shadow);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
 }
 
-/* Keep live background blur only on the floating play capsule. */
-.music-app .music-now-bar {
+/* Blur only the visible floating playback surfaces, not either dialog. */
+.music-app .music-now-bar,
+.offline-music-v2 .offline-music-strip[data-open="true"] {
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
 }
 
 @media (prefers-reduced-transparency: reduce) {
-    :is(.music-app, .music-player) {
-        --music-chrome-tint: var(--c-music-panel);
-        --music-pill-tint: var(--c-music-panel);
-        --music-dialog-tint: var(--c-music-panel);
+    :is(.music-app, .music-player, .offline-music-v2) {
+        --music-chrome-tint: var(--music-material-solid);
+        --music-pill-tint: var(--music-material-solid);
+        --music-dialog-tint: var(--music-material-solid);
     }
-    .music-app :is(.music-header, .music-tabbar, .music-now-bar) {
+    .music-app :is(.music-header, .music-tabbar, .music-now-bar),
+    .offline-music-v2 .offline-music-strip[data-open="true"] {
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
     }
