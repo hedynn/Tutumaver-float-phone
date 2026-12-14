@@ -10,7 +10,8 @@ import {
 } from "./settings-storage";
 import type { ApiConfig, PresetConfig, RegexConfig, WorldBookConfig } from "./settings-types";
 import { assemblePromptPayload, type LLMMessage } from "./llm-prompt-assembler";
-import { previewMessagesForApi, sendLLMRequest, ChatEngineError } from "./chat-engine";
+import { previewMessagesForApi, sendLLMRequest, sendLLMStreamRequest, stripPresetTexts, ChatEngineError } from "./chat-engine";
+import { createStoryPreviewWriter } from "./story-stream-preview";
 import { loadMemoryConfig } from "./memory-storage";
 import { retrieveCoreMemoriesForPrompt, retrieveMemoriesForPrompt } from "./memory-service";
 import { formatCoreMemories, formatLongTermMemories } from "./memory-injector";
@@ -48,6 +49,7 @@ export type StoryGenerationOptions = {
     startedAt?: string;
   };
   signal?: AbortSignal;
+  onStreamPreview?: (text: string) => void;
 };
 
 function selectStoryPresetPrompts(preset: PresetConfig | null, selectedIds?: string[]): PresetConfig | null {
@@ -223,9 +225,42 @@ export async function generateStoryCompletion(
   const userIdentity = resolveUserIdentity(characterId, "story");
   const macroEngine = new MacroEngine(character.name, userIdentity?.name ?? "用户");
 
-  const rawOutput = await sendLLMRequest(apiConfig, preset, llmMessages, regexes, {
-    characterName: character.name,
-  }, { operation: "generateStoryCompletion", skipOutputRegex: true, includeReasoning: true, appId: "story", appTags: ["story"], signal: options?.signal });
+  const meta = { characterName: character.name };
+  const requestOptions = {
+    operation: "generateStoryCompletion",
+    skipOutputRegex: true,
+    appId: "story",
+    appTags: ["story"],
+    signal: options?.signal,
+  };
+  let rawOutput: string;
+  if (options?.settings?.streamingEnabled === true) {
+    const preview = options.onStreamPreview ? createStoryPreviewWriter(
+      options.onStreamPreview,
+      [...effectiveFoldTags.split(","), summaryTag || "", preset?.thinking_tag || ""],
+      raw => stripPresetTexts(raw, preset),
+      options.signal,
+    ) : null;
+    let reasoning = "";
+    try {
+      // The same provider gets one streaming request, not a second request for the preview.
+      const result = await sendLLMStreamRequest(apiConfig, preset, llmMessages, regexes, meta, {
+        ...requestOptions,
+        skipTimestampStrip: true,
+      }, {
+        onDelta: delta => preview?.push(delta),
+        onReasoningDelta: delta => { reasoning += delta; },
+      });
+      rawOutput = reasoning.trim() ? `<think>\n${reasoning}\n</think>\n\n${result.content}` : result.content;
+    } finally {
+      preview?.stop();
+    }
+  } else {
+    rawOutput = await sendLLMRequest(apiConfig, preset, llmMessages, regexes, meta, {
+      ...requestOptions,
+      includeReasoning: true,
+    });
+  }
 
   const parsed = parseStoryResponse(rawOutput, regexes, {
     summaryTag,

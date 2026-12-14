@@ -298,6 +298,7 @@ export type StoryCharacterSettings = {
   enabledPresetPromptIds?: string[];
   minChars?: number;
   maxChars?: number;
+  streamingEnabled?: boolean;
   userPerspective?: "second" | "third" | "username";
   proseStyle?: string;
   proseStylePrompt?: string;

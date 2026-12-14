@@ -6,7 +6,7 @@ import { StickerPanel } from "@/components/chat/emoji-panel";
 import { PhoneLauncher, PhoneStatus, PhoneSkin } from "./story-phone";
 import { placeChatContextMenu } from "../chat/chat-context-menu-position";
 
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import {
   BookOpenIcon,
@@ -56,6 +56,7 @@ import { Avatar } from "@/components/ui/primitives";
 import { StoryHtmlRenderer, type StoryVoiceSegment } from "@/components/ui/story-html-renderer";
 import { StorySettingsPage, STORY_DEFAULT_STATUS_RENDER, STORY_DEFAULT_THEATER_RENDER } from "@/components/story/story-settings-page";
 import { loadCharacters } from "@/lib/character-storage";
+import { createStoryStreamPreviews } from "@/lib/story-stream-preview";
 import { loadBindingConfig, loadPresets, resolveBinding, resolveUserIdentity } from "@/lib/settings-storage";
 import {
   generateStoryCompletion,
@@ -230,19 +231,28 @@ const STORY_LOAD_MORE_COUNT = 10;
 function StoryGeneratingIndicator({
   characterName,
   avatar,
+  sessionId,
+  previews,
 }: {
   characterName: string;
   avatar?: string;
+  sessionId: string;
+  previews: ReturnType<typeof createStoryStreamPreviews>;
 }) {
+  const subscribe = useCallback((notify: () => void) => previews.subscribe(sessionId, notify), [previews, sessionId]);
+  const getSnapshot = useCallback(() => previews.get(sessionId), [previews, sessionId]);
+  const preview = useSyncExternalStore(subscribe, getSnapshot, () => "");
+  const hasPreview = Boolean(preview);
   const [statusIndex, setStatusIndex] = useState(0);
-  const status = STORY_GENERATION_STATUS[statusIndex % STORY_GENERATION_STATUS.length];
+  const status = hasPreview ? "正在续写" : STORY_GENERATION_STATUS[statusIndex % STORY_GENERATION_STATUS.length];
 
   useEffect(() => {
+    if (hasPreview) return;
     const timer = window.setInterval(() => {
       setStatusIndex((index) => (index + 1) % STORY_GENERATION_STATUS.length);
     }, 1400);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [hasPreview]);
 
   return (
     <article className="story-row" data-role="assistant">
@@ -256,14 +266,18 @@ function StoryGeneratingIndicator({
         </div>
       </div>
       <div className="story-bubble-wrap">
-        <div className="story-bubble story-generating-bubble" aria-label="正在生成剧情">
-          <span className="story-generating-copy">{status}</span>
-          <span className="story-generating-dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-        </div>
+        {hasPreview ? (
+          <div className="story-bubble story-stream-preview" aria-live="off">{preview}</div>
+        ) : (
+          <div className="story-bubble story-generating-bubble" aria-label="正在生成剧情">
+            <span className="story-generating-copy">{status}</span>
+            <span className="story-generating-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          </div>
+        )}
       </div>
     </article>
   );
@@ -516,6 +530,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
   const [contextExcludedTagsDraft, setContextExcludedTagsDraft] = useState("");
   // 生成状态按会话记录：避免在 A 会话生成时切到 B 会话也显示"正在生成"
   const [generatingSessionIds, setGeneratingSessionIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [storyStreamPreviews] = useState(createStoryStreamPreviews);
   // 抽屉滑动手势用 ref 而不是 state：手指按住时 touchmove 每帧都在触发，
   // 逐帧 setState 会让整个剧情页以事件频率重渲染（iOS 上拉到顶/底按住不动时
   // 表现为持续的重排/闪烁）
@@ -649,13 +664,14 @@ export function StoryApp({ onClose }: StoryAppProps) {
   );
 
   const markGenerating = useCallback((sessionId: string, on: boolean) => {
+    storyStreamPreviews.set(sessionId, "");
     setGeneratingSessionIds((prev) => {
       if (on === prev.has(sessionId)) return prev;
       const next = new Set(prev);
       if (on) next.add(sessionId); else next.delete(sessionId);
       return next;
     });
-  }, []);
+  }, [storyStreamPreviews]);
 
   useEffect(() => {
     if (!activeGroup) {
@@ -1478,6 +1494,9 @@ export function StoryApp({ onClose }: StoryAppProps) {
           startedAt: currentSession?.createdAt,
         },
         signal: generationRun.controller.signal,
+        onStreamPreview: (text) => {
+          if (isCurrentGeneration()) storyStreamPreviews.set(sessionId, text);
+        },
       });
       if (!isCurrentGeneration()) return;
       pushStoryMessage({
@@ -1550,6 +1569,9 @@ export function StoryApp({ onClose }: StoryAppProps) {
         startedAt: session.createdAt,
       },
       signal: generationRun.controller.signal,
+      onStreamPreview: (text) => {
+        if (isCurrentGeneration()) storyStreamPreviews.set(sessionId, text);
+      },
     }).then((result) => {
       if (!isCurrentGeneration()) return;
       pushStoryMessage({
@@ -1816,6 +1838,9 @@ export function StoryApp({ onClose }: StoryAppProps) {
           startedAt: currentSession?.createdAt,
         },
         signal: generationRun.controller.signal,
+        onStreamPreview: (text) => {
+          if (isCurrentGeneration()) storyStreamPreviews.set(sessionId, text);
+        },
       });
       if (!isCurrentGeneration()) return;
       pushStoryMessage({
@@ -2194,6 +2219,8 @@ export function StoryApp({ onClose }: StoryAppProps) {
               <StoryGeneratingIndicator
                 characterName={storyDisplayName}
                 avatar={currentCharacter.avatar || undefined}
+                sessionId={activeSessionId}
+                previews={storyStreamPreviews}
               />
             ) : null}
           </div>

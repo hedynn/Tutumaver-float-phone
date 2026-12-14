@@ -552,6 +552,7 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
         </SettingCard>
 
         <SettingCard title="生成设置" hint="检查预设条目与生成设置是否重复">
+          <ToggleRow title="流式输出" detail="边生成边显示剧情正文；关闭后生成完再一次显示" checked={normalized.streamingEnabled === true} onChange={(value) => patchSettings({ streamingEnabled: value })} />
           <div className="story-number-grid">
             <CharLimitInput label="最少字数" value={normalized.minChars ?? 800} onCommit={(minChars) => patchSettings({ minChars })} />
             <CharLimitInput label="最多字数" value={normalized.maxChars ?? 1500} onCommit={(maxChars) => patchSettings({ maxChars })} />
