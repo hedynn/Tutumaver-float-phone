@@ -4925,6 +4925,11 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                   className="chat-message-notice-bar"
                   data-phase={noticePhase}
                   data-notice-app={chatMessageNotice.app}
+                  onAnimationEnd={event => {
+                    if (event.target === event.currentTarget && event.animationName === "message-banner-open") {
+                      event.currentTarget.dataset.glassReady = "true";
+                    }
+                  }}
                   data-no-island={draftTheme.hideTopBar || renderTheme.cssOverrides["--status-island-visibility"] === "hidden" ? "true" : undefined}
                   onPointerDown={handleNoticePointerDown}
                   onPointerMove={handleNoticePointerMove}

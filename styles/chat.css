@@ -7966,6 +7966,16 @@
   transition: transform 180ms ease, opacity 180ms ease;
   touch-action: none;
 }
+/* Only filter the small banner after its opening fade, not during a swipe or collapse. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .phone-shell .chat-message-notice-bar[data-phase="banner"][data-glass-ready="true"]:not([data-dragging]):not(:active) {
+      background: rgb(248 249 252 / .88) !important;
+      -webkit-backdrop-filter: blur(8px) !important;
+      backdrop-filter: blur(8px) !important;
+    }
+  }
+}
 .phone-shell .chat-message-notice-bar[data-dragging] { transition: none; }
 .phone-shell .chat-message-notice-bar[data-phase="collapsing"] { pointer-events:none;animation:message-banner-to-island 260ms ease-out forwards; }
 .phone-shell .chat-message-notice-bar[data-phase="collapsing"][data-no-island="true"] { animation:message-banner-away 260ms ease-out forwards; }
