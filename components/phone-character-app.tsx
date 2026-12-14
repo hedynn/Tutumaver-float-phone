@@ -1116,13 +1116,9 @@ function CharListView({
               </button>
             )}
             <button
-              className={`flex items-center justify-center w-[34px] h-[34px] rounded-full transition-colors ${
-                isEditing
-                  ? 'bg-[#111111] text-white shadow-md'
-                  : 'bg-black/5 text-[#666] hover:bg-black/10'
-              }`}
+              className="flex items-center justify-center w-[34px] h-[34px] bg-transparent text-[#666] [-webkit-tap-highlight-color:transparent]"
               onClick={() => toggleEditing()}
-              aria-label="编辑排版"
+              aria-label={isEditing ? "保存排版" : "编辑排版"}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
             </button>
