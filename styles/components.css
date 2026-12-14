@@ -3180,6 +3180,39 @@
   padding: 20px 24px;
 }
 
+.chat-info-menu .chat-info-note-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-inline: 24px;
+}
+.chat-info-menu .chat-info-note-row::before {
+  content: "";
+  flex: 0 0 36px;
+}
+.chat-info-menu .chat-transfer-status {
+  padding-block: 8px 14px;
+}
+.chat-info-menu .chat-transfer-status[data-error] .menu-desc {
+  color: #dc2626;
+}
+.chat-info-menu .inspection-log-toggle[aria-expanded="true"] .menu-right svg {
+  transform: rotate(180deg);
+}
+.chat-info-menu .inspection-run-log {
+  padding-block: 2px 6px;
+}
+.chat-info-menu .inspection-log-clear {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 44px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 .chat-info-menu .menu-item:not(:last-child)::after {
   left: 24px;
   right: 24px;

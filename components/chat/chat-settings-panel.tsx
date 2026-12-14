@@ -1291,8 +1291,8 @@ export function ChatSettingsPanel({
                         }}
                     />
                     {chatTransferStatus && (
-                        <div className={`px-4 py-3 text-sm ${chatTransferStatus.success ? "text-emerald-700" : "text-red-600"}`}>
-                            {chatTransferStatus.message}
+                        <div className="chat-info-note-row chat-transfer-status" role="status" data-error={!chatTransferStatus.success || undefined}>
+                            <span className="menu-desc">{chatTransferStatus.message}</span>
                         </div>
                     )}
                 </div>
