@@ -1845,13 +1845,19 @@
   gap: 12px;
 }
 
+/* Shared selection colors for the two floating tool panels. */
+:is(.quick-action-tabs, .pv-panel) {
+  --tool-choice-idle: #f6f6f7;
+  --tool-choice-active: #e9eaec;
+}
+
 .quick-action-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   padding: 4px;
   border-radius: 16px;
-  background: #f6f6f7;
+  background: var(--tool-choice-idle);
 }
 
 .quick-action-tabs button {
@@ -1868,7 +1874,7 @@
 
 .quick-action-tabs button:is([aria-selected="true"], [data-active="true"]) {
   color: var(--c-text-title,#111);
-  background: #e9eaec;
+  background: var(--tool-choice-active);
 }
 
 .quick-action-tabs button:active,
@@ -2108,53 +2114,48 @@
   background: rgba(128,128,128,0.2);
 }
 
-/* Tabs */
-.pv-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  padding: 0 14px 8px;
+/* Prompt-viewer catalog: three complete rows in its own scroll area. */
+.pv-panel .pv-tabs {
+  --pv-tab-gap: 7px;
+  --pv-tab-row: max(32px, calc(40px * var(--app-text-scale, 1) - 8px));
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: var(--pv-tab-row);
+  align-content: start;
+  gap: var(--pv-tab-gap);
+  padding-inline: 14px;
+  margin-block-end: 8px;
+  max-block-size: calc(3 * var(--pv-tab-row) + 2 * var(--pv-tab-gap));
   flex-shrink: 0;
-  overflow: visible;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
 }
-
-.pv-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.pv-tab {
-  flex: 0 0 auto;
-  min-width: 54px;
-  padding: 8px 0 7px;
-  border: none;
-  background: none;
+.pv-tabs::-webkit-scrollbar { display: none; }
+.pv-panel .pv-tab:nth-child(4n + 1) { scroll-snap-align: start; }
+.pv-panel .pv-tab {
+  min-width: 0;
+  padding-inline: 3px;
+  border: 0;
+  border-radius: 999px;
+  color: #333;
+  background: var(--tool-choice-idle);
+  font: inherit;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  line-height: 1.35;
+  overflow-wrap: anywhere;
   cursor: pointer;
-  font-size: calc(12.5px * var(--app-text-scale, 1));
-  color: var(--c-icon);
-  font-weight: 400;
-  position: relative;
-  transition: color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
 }
-
-.pv-tab::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 20%;
-  right: 20%;
-  height: 2px;
-  border-radius: 1px;
-  background: transparent;
-  transition: background 150ms ease;
-}
-
-.pv-tab[data-active] {
-  color: var(--c-text-title);
+.pv-panel .pv-tab[data-active] {
+  color: #111;
+  background: var(--tool-choice-active);
   font-weight: 600;
 }
-
-.pv-tab[data-active]::after {
-  background: linear-gradient(90deg, rgba(100,170,255,0.6), rgba(130,160,255,0.8));
+.pv-panel :is(.pv-tab, .pv-request-view .pv-toggle):focus-visible {
+  outline: 2px solid #85858a;
+  outline-offset: -2px;
 }
 
 .pv-divider {
@@ -6324,13 +6325,15 @@
 .ti-subject-controls .ti-subject-choices input[type="radio"]:disabled{cursor:not-allowed;opacity:.45;}
 
 
-/* LAB: rounded prompt-viewer categories; bound the larger app catalog on small screens. */
-.pv-panel .pv-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:0 14px 10px;max-height:min(28dvh,190px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.pv-panel .pv-tab{min-width:0;padding:8px 5px;border-radius:999px;line-height:1.35;overflow-wrap:anywhere;background:#f2f2f2;color:#333}
-.pv-panel .pv-tab[data-active]{background:#e7eef8;color:#111;box-shadow:inset 0 0 0 1px #b8c9e2}
-.pv-panel .pv-tab::after{display:none}
-.pv-panel .pv-request-view .pv-toggle{border-radius:999px;border-color:transparent}
-.pv-panel .pv-request-view .pv-toggle[data-active]{background:#e7eef8}
+.pv-panel .pv-request-view .pv-toggle {
+  border-radius: 999px;
+  border-color: transparent;
+  background: var(--tool-choice-idle);
+  -webkit-tap-highlight-color: transparent;
+}
+.pv-panel .pv-request-view .pv-toggle[data-active] {
+  background: var(--tool-choice-active);
+}
 .pv-panel .pv-select{max-width:100%;min-width:0}
 .pv-panel .pv-request-message{white-space:pre-wrap;overflow-wrap:anywhere}
 
@@ -6339,8 +6342,6 @@
 .pv-panel .pv-header-meta{min-width:0;max-width:40%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pv-panel .pv-close-btn{flex:none}
 .pv-panel .pv-controls{min-height:0;max-height:52%;flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain}
-.pv-panel .pv-tabs{max-height:clamp(70px,18dvh,120px)}
-.pv-panel button.pv-tab{font-family:inherit;font-size:calc(12px * var(--app-text-scale,1));min-height:32px;line-height:1.4}
 .pv-panel :is(button.pv-btn,button.pv-toggle,select.pv-select){font-family:inherit;font-size:calc(12px * var(--app-text-scale,1));line-height:1.4;min-height:32px;padding:6px 10px;max-width:100%;box-sizing:border-box}
 .pv-panel .pv-toolbar-meta{min-width:0;max-width:100%;line-height:1.5;overflow-wrap:anywhere}
 .pv-panel .pv-request-view .pv-toolbar-meta{flex-basis:100%;margin-left:0}
