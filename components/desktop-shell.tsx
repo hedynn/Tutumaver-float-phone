@@ -674,6 +674,10 @@ function collectCssOverrides(profile: ThemeProfile): Record<string, string> {
     if (!normalized) continue;
     overrides[key] = normalized;
   }
+  // The shared field fill has its own default, but an explicitly saved field color still wins.
+  if (overrides["--c-input"] && !overrides["--ui-field-fill"]) {
+    overrides["--ui-field-fill"] = overrides["--c-input"];
+  }
   return overrides;
 }
 
