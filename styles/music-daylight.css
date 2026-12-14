@@ -26,9 +26,8 @@
     background-image: none;
 }
 
-/* Static neutral grain over translucent white; no backdrop sampling. */
+/* A small backdrop blur softens the content beneath the neutral white chrome. */
 :is(.music-app, .music-player) {
-    --music-grain: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAQAAAD9CzEMAAAIjklEQVR42jWYCXLjMAwEIUvWZd3//yu3e5St1GZtiQRAYDAYplq1qx11t67ONvHtrKd+tbZvm+pbYxurq2rFv7XtPN3aU1frWfmroZ2ta782tr6uetrDs6nNsfO0m2/1GjzY3NdQU314MtZSW1sxftXIpxGzdzvaHSczny9CwA0BzPweWLXWiZWBVRPBHhiesbO2pYhgIaaqvn1YtLG8izufakKTn9rbgLFZs0Q849LoV2J9CPHCJRZw+2k7lkZWFAGt7MfHTbQry7864cXSNHUZKy5N0VQ/jPn/kkhvVhMCBgZ2L7j88nsg+p3weuyYjQVHnODGKD9ksJK9i6TsZPpLhr/l946oTNfEiTaiPFj9wcyXn42fhZ0bVTk5w0kaB5PI3iXBYfggvpNHHm4nGSPxDyyjYPzcmPwBAPP7I8YP0S2Yn3nWc/YFt2u9tRkLaLBqc5V2eF9XSoKZZiI6lnxI0cinO6gZMLCUmJhIw0HUII5wtnox13PChdCsR8+bntotWFlFF285hpF+yd5WAvHB5M05VmKYcbVh5JdIZ85Jcvh5E9ZRcp0UYfzeIHFuRk5+r1gk/iq3ViIQyR3H79IFIyZ6D1wGQXzpB7Hvtoe4AWszWSPPP7yhqJjuSqj2QeNCQGSdw/Bl0y8b9zrYchLPQ6RGNIsg3gs7t9iCezuS5duWw8IYlzPPHsLqOdmZVqUBJrbtYoItF8AcYsTCf1qap952Ex17ijmm2FbIqpzp34f9N2YPsYPTnTdb2rGM/sfrXmrAycqyjWS5scQTAZj3iROu6QFXmYCZynnKL28HUvefJGzMibUb70/7bWeBjbNj7ke84urisynROckRQzxnGwZ6AvBE5n3k996s4SRl4PiLA4iGE9B07M2RKaqcIrGxYSFVS3r7DNlduL6amDlkJrZ9cCi6+reD080mxICekM4QNlt4xkYRZGMcJTDlxT4ov/l2xI21kdhGTItvoCxxYEhoQI+879OA2vnFdSeeyALHc6le7U1avqSPvsmSm43P75kIp5DflrrQ8xjj1Lj/YdKE/LL/IgTZ2TVfkgc7/4icovJCKqMegaXb7QkxpFvbBsBSNCcCoLXfg5+jOT9OyT47T05z2arY3MgEuf6YAgvbpvReHxKWtOlOOYoUPNYk/S3mPzZoq3S7OIIWA+krXCXPzp4i8MX0kGZ6TIUjAvMDpiWIb8om77CdrdIKY4dYd+K0W6bMuocT7Rk0dILdnXmwJs2hVaiZI1VorW9HnPXp0ysMY+JOTJDCZkX60vxZTj1aL71bBLabFNyIsynkcovq8R2WKWPJpJlsWyjE5hK+L3i/wT0kHur42CltzCCV1i2056ZuTW4YW+hu8bhAagzAPmz9Ojiak0KDhfszNRIZa6bCLX4srB3EKftwK53SHJ5jYNoHvJ0wFL9bMsbAIE1dDi7cvjF9BdNXhuYenMj0G2U8K+OVEG3JDQum9PzD4hk6ibjo2HD8QczFFl3uOVkYbDl6YnBPuo4MJN2ZrMNxVHPQN2VmDM2ZQT1xaMbt2JRa2nKamX9n8Z0B7sRanFU539be7nVo/lplariKYHhn6QWxlDEHf9EBHtBJIJmtHNLZVQ79KKJOwzg5cnCNdm2ITLjIc2XkXqmd9Rz/ekkZIDslGV1a20lU4vgdO8E68Ye47IZPhilnDWqoUZtyRpz/sZkuBK/Ff+qVNmD941z2kWMyyDeuFeN3ePZIp78jfFBGEt2rGSCR8NEsBwdhVvBsL1QYtgBVWkvv2YE2xhTaSlcQwcZGx40FPMRL0N478cx5qfl+GTRPhFcfEalwEZsX6yJUBqeoUzVc2KXkSBTzmrYJyiIcf3m/hx5v3A+JMgV1+KcbpMiJnT7vK9Oq+5NRQ1NGOW8lBHkGdiknlqpTeXNFo37Thmb6TlIHTviE4lUeSXEUnxJUoZIBacsbO53piTJ3XaYh4eYYunOa01zLl5E8D0HZM1eYdgJXU9TIUeqNSxN7ZGOILaL1iig5wz/7SwviWX4HW6ZUMr8DzCnYul6lKvHn957sOw/uCkCnSO7BTk1HKm/PXDEEqnw7ZGx+PD5xSwrSyC9noOUctayrJPhQX6j0Im+i3RwbApVPJSXI8HPwpPrcXsUaEbmqdYgZwuabwv9VHXPeOIr8rOLoI/qpwaY2Dt2pFH5RZA6cPRLxvc8syfNL3zpy6i5BvXlXNJyZYnvrAuQ+Z/h6JfBQSqexAsTcdRZvLNF6rwT4/KmLLgKH/i1PN2RWqISGxHw25fFs18Tee5MbKr3YZYAoui2M0+AIQPtcjcJUqn+hICHL+u3lqykiTAevnvvm/iBs98yJp5KMPZ3wSsTVmDE/pBtECmWvuDdJGTxdnlzpB6X/nTJb1DWTYshs09Iks8wWLMr0jfcbSjYVT+bAk6wur9p35qWwck/XXg37hIdyadRJfTPnfpl6RMsdhTQ9Ib1TTd2E5ZPDXynXL3yr5tijQj/pnCMCS/IwRUtUtzx05W72i0qZvID8chX3diKDWH1RcEWar7ZYU7CEa3P7vZLpLWL3zqUP5Zfr4RAFskfDzmHbPpsjcOUUFRH3Y6J7JaDJkhjMZdS+YjCl9rSDd4ioone6dbkZV1LrJWDMDcdD5F5o9o7cOKe/6WXzjbkNLIGpTpUtffC0RWTdmSWZ7LlfGlyXNnP8KNcUWxnTq4Plr9UXB3vzitflFieLHqFsJ9wov0qH1qnlVpC+6TLX5gxL7xOq9eWVfRpbQ8heweeQ1HvPGqN00Gr+BSCOFgd6+qBXWbPPEKVMoeI9xxne5XbtVTwz64kQUVA5OF4MqQkqkHQyqK8h5cyzLYBVjaqaFFdexO+mQsllUW2aP6gMQuTKn2ikpc4lifrIX05ExZ0Mz9Gd3tvN6jfYmtO/FTNLWEeX752vjxD2Uvz5B9Ec7e2ZrLeAAAAAAElFTkSuQmCC") left top / 32px 32px repeat;
     --music-chrome-tint: linear-gradient(110deg, rgb(255 255 255 / .86), rgb(255 255 255 / .91));
     --music-pill-tint: linear-gradient(110deg, rgb(255 255 255 / .93), rgb(255 255 255 / .87));
     --music-dialog-tint: linear-gradient(140deg, rgb(255 255 255 / .96), rgb(255 255 255 / .92));
@@ -38,9 +37,10 @@
 
 .music-app :is(.music-header, .music-tabbar),
 .music-app .music-header::before {
-    background: var(--music-grain), var(--music-chrome-tint);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    background: var(--music-chrome-tint);
+}
+.music-app :is(.music-header, .music-tabbar, .music-now-bar) {
+    --music-glass-blur: 10px;
 }
 .music-app .music-header::before {
     content: "";
@@ -82,9 +82,7 @@
     z-index: 41;
     border: 1px solid var(--music-tint-border);
     border-radius: 999px;
-    background: var(--music-grain), var(--music-pill-tint);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    background: var(--music-pill-tint);
     box-shadow: 0 4px 18px rgb(36 54 73 / .09);
 }
 .music-app .music-now-bar:active { box-shadow: 0 2px 12px rgb(36 54 73 / .09); }
@@ -120,10 +118,27 @@
     box-shadow: var(--music-elevation);
 }
 :is(.music-app, .music-player) :is(.music-settings-modal-dialog, .music-queue-drawer, .music-playlist-picker, .mp-share-sheet) {
-    background: var(--music-grain), var(--music-dialog-tint);
+    background: var(--music-dialog-tint);
     border-color: var(--music-tint-border);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    --music-glass-blur: 12px;
+}
+
+/* Keep the dim overlay blur-free so only the visible dialog surface is filtered. */
+:is(.music-app, .music-player) :is(.music-header, .music-tabbar, .music-now-bar, .music-settings-modal-dialog, .music-queue-drawer, .music-playlist-picker, .mp-share-sheet) {
+    backdrop-filter: blur(var(--music-glass-blur));
+    -webkit-backdrop-filter: blur(var(--music-glass-blur));
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    :is(.music-app, .music-player) {
+        --music-chrome-tint: var(--c-music-panel);
+        --music-pill-tint: var(--c-music-panel);
+        --music-dialog-tint: var(--c-music-panel);
+    }
+    :is(.music-app, .music-player) :is(.music-header, .music-tabbar, .music-now-bar, .music-settings-modal-dialog, .music-queue-drawer, .music-playlist-picker, .mp-share-sheet) {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
 }
 .music-toast-chip {
     display: grid;
