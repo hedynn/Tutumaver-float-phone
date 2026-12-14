@@ -1,3 +1,4 @@
+import { isChatReplyPhoto, restoreReplyPhotos } from "./chat-reply-photo";
 import {loadChatNightMode} from "./chat-appearance";
 import {commitChatMemory} from "./chat-memory-commit";
 import { rememberReceivedSticker } from "./custom-sticker-storage";
@@ -2647,6 +2648,7 @@ export function replaceResponseBatchWithParts(
         toolCallContent?: string;
     },
 ): ChatMessage[] {
+    parts = parts.filter(part => !isChatReplyPhoto(part));
     if (parts.length === 0) return [];
     if (parts.some(part => part.mediaType === "quote")) {
         const history = _messagesCache.filter(message => message.sessionId === sessionId);
@@ -2663,9 +2665,10 @@ export function replaceResponseBatchWithParts(
     const insertIdx = _messagesCache.findIndex(m => m.id === firstMessage.id);
     if (insertIdx === -1) return [];
 
-    const deletedIds = batchMessages.map(m => m.id);
-    _messagesCache = _messagesCache.filter(m => !deletedIds.includes(m.id));
-    dbDeleteMessagesByIds(deletedIds);
+    const deletedIds = batchMessages.filter(m => !isChatReplyPhoto(m)).map(m => m.id);
+    const replacedIds = new Set(batchMessages.map(m => m.id));
+    _messagesCache = _messagesCache.filter(m => !replacedIds.has(m.id));
+    if (deletedIds.length) dbDeleteMessagesByIds(deletedIds);
 
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(batchMessages);
@@ -2720,7 +2723,10 @@ export function replaceResponseBatchWithParts(
             senderName: firstMessage.senderName,
         }
         : undefined;
-    const newMessages = toolCallMessage ? [...visibleMessages, toolCallMessage] : visibleMessages;
+    const restored = restoreReplyPhotos(batchMessages, visibleMessages, baseOrder, { rawResponseText });
+    const newMessages = toolCallMessage
+        ? [...restored, { ...toolCallMessage, order: baseOrder + restored.length * 0.001 }]
+        : restored;
 
     _messagesCache.splice(insertIdx, 0, ...newMessages);
     dbPutMessages(newMessages);
@@ -2779,6 +2785,7 @@ export function replaceGroupResponseRound(
         senderName?: string;
     }>,
 ): ChatMessage[] {
+    messages = messages.filter(message => !isChatReplyPhoto(message));
     if (messages.length === 0) return [];
     if (messages.some(message => message.mediaType === "quote")) {
         const history = _messagesCache.filter(message => message.sessionId === sessionId);
@@ -2795,13 +2802,14 @@ export function replaceGroupResponseRound(
     const insertIdx = _messagesCache.findIndex(m => m.id === firstMessage.id);
     if (insertIdx === -1) return [];
 
-    const deletedIds = roundMessages.map(m => m.id);
-    _messagesCache = _messagesCache.filter(m => !deletedIds.includes(m.id));
-    dbDeleteMessagesByIds(deletedIds);
+    const deletedIds = roundMessages.filter(m => !isChatReplyPhoto(m)).map(m => m.id);
+    const replacedIds = new Set(roundMessages.map(m => m.id));
+    _messagesCache = _messagesCache.filter(m => !replacedIds.has(m.id));
+    if (deletedIds.length) dbDeleteMessagesByIds(deletedIds);
 
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(roundMessages);
-    const newMessages: ChatMessage[] = messages.map((msg, index) => ({
+    const textMessages: ChatMessage[] = messages.map((msg, index) => ({
         id: createMessageId(),
         sessionId,
         role: firstMessage.role,
@@ -2831,6 +2839,7 @@ export function replaceGroupResponseRound(
         senderName: msg.senderName,
     }));
 
+    const newMessages = restoreReplyPhotos(roundMessages, textMessages, baseOrder, { editableResponseText });
     _messagesCache.splice(insertIdx, 0, ...newMessages);
     dbPutMessages(newMessages);
     reindexSessionMessageOrders(sessionId);

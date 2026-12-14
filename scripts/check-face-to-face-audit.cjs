@@ -50,7 +50,8 @@ const quote={id:'quote',role:'user',content:'回复',faceToFaceMode:true,mediaTy
 check('group rich quote keeps historical scene',group.annotateGroupHistory([quote],['a','b'],'U')[0].content.includes('[当时为面对面交流]'));
 const persisted={messages:[],sessions:[],contacts:[]};const db={initChatDb:async()=>structuredClone(persisted)};
 for(const name of ['dbPutMessage','dbPutMessages','dbPutSessions','dbPutContacts','dbReplaceSessions','dbReplaceContacts','dbDeleteMessage','dbDeleteMessagesByIds','dbDeleteMessagesBySession'])db[name]=()=>{};
-const storeMocks={'./chat-face-to-face':face,'./chat-db':db,'./kv-db':kv,'./character-storage':{loadCharacters:()=>characters},'./chat-plugin-hooks':{runChatPluginTransformSync:(_n,p)=>p,emitChatPluginEvent(){}},'./settings-storage':{resolveUserIdentity:()=>({id:'u',name:'U'})},'./rich-message-parser':parser};
+const photo=load('lib/chat-reply-photo.ts');
+const storeMocks={'./time-letters-events':{currentLetters:()=>undefined},'./chat-reply-photo':photo,'./chat-face-to-face':face,'./chat-db':db,'./kv-db':kv,'./character-storage':{loadCharacters:()=>characters},'./chat-plugin-hooks':{runChatPluginTransformSync:(_n,p)=>p,emitChatPluginEvent(){}},'./settings-storage':{resolveUserIdentity:()=>({id:'u',name:'U'})},'./rich-message-parser':parser};
 const store=load('lib/chat-storage.ts',storeMocks);
 (async()=>{
  await store.hydrateChatStorage();
@@ -70,6 +71,29 @@ const store=load('lib/chat-storage.ts',storeMocks);
  store.pushChatMessage({sessionId:'g',role:'assistant',content:'B讲话',senderCharacterId:'b',responseRoundId:'round',faceToFaceMode:true,faceToFaceKind:'speech'});
  const rebuiltGroup=store.replaceGroupResponseRound('g','round',raw,[{content:action,faceToFaceMode:true,faceToFaceKind:'action'},{content:'A讲话',senderCharacterId:'a',faceToFaceMode:true,faceToFaceKind:'speech'}]);
  check('group round edit scene has no fake sender',rebuiltGroup[0].faceToFaceKind==='action'&&!rebuiltGroup[0].senderCharacterId&&rebuiltGroup[1].senderCharacterId==='a');
+ const photoRaw='原文一\n\n[照片:使用参考图:咖啡]\n\n原文二\n\n[照片：风景]';
+ const photoBase={sessionId:'s',role:'assistant',responseBatchId:'photo-test',rawResponseText:photoRaw};
+ store.pushChatMessage({...photoBase,content:'原文一'});
+ const generated=store.pushChatMessage({...photoBase,content:'shot.png',mediaType:'media_file',mediaUrl:'asset://generated',mediaData:{fileType:'image',label:'咖啡',imageSource:'generated'}});
+ store.pushChatMessage({...photoBase,content:'原文二'});
+ const pending=store.pushChatMessage({...photoBase,content:'',mediaType:'image',mediaData:{label:'风景',imageGenerationStatus:'pending'}});
+ const photoText=photo.replyTextWithoutPhotoDirectives(photoRaw).replaceAll('原文','修改');
+ check('reply editor hides plain and reference photo directives',!photoText.includes('[照片')&&photoText.includes('修改二'));
+ const editPhotos=store.replaceResponseBatchWithParts('s','photo-test',photoText,parser.parseAIResponse(photoText,[]).parts);
+ check('direct reply edit saves text while retaining both photo IDs in order',editPhotos.map(m=>m.mediaType ? m.id : m.content).join('|')===['修改一',generated.id,'修改二',pending.id].join('|'));
+ check('published picture retains URL and photo metadata',editPhotos[1].mediaUrl==='asset://generated'&&editPhotos[1].mediaData.imageSource==='generated');
+ check('pending image can finish against its original ID after an edit',store.updateChatMessage(pending.id,{mediaUrl:'asset://done'})?.id===pending.id);
+ const anotherEdit='又改了一次';
+ const editAgain=store.replaceResponseBatchWithParts('s','photo-test',anotherEdit,parser.parseAIResponse(anotherEdit,[]).parts);
+ check('editing again cannot duplicate or discard the photos',editAgain.length===3&&editAgain[1].id===generated.id&&editAgain[2].id===pending.id&&editAgain[2].mediaUrl==='asset://done');
+ const groupPhoto={sessionId:'g',role:'assistant',responseRoundId:'photo-round',editableResponseText:'[A]: 看照片 [照片:茶杯]\n[B]: 看到了'};
+ store.pushChatMessage({...groupPhoto,content:'看照片',senderCharacterId:'a'});
+ const album=store.pushChatMessage({...groupPhoto,content:'cup.png',senderCharacterId:'a',mediaType:'media_file',mediaUrl:'asset://album',mediaData:{fileType:'image',photoLibraryId:'album-row',imageSource:'album',label:'茶杯'}});
+ store.pushChatMessage({...groupPhoto,content:'看到了',senderCharacterId:'b'});
+ const newGroupRaw='[A]: 新文字\n[B]: 回答';
+ const updatedGroup=store.replaceGroupResponseRound('g','photo-round',newGroupRaw,[{content:'新文字',senderCharacterId:'a'},{content:'回答',senderCharacterId:'b'}]);
+ check('group edit keeps picture ID, owner, album linkage and surrounding order',updatedGroup[1].id===album.id&&updatedGroup[1].senderCharacterId==='a'&&updatedGroup[1].mediaData.photoLibraryId==='album-row'&&updatedGroup[2].content==='回答');
+ check('kept group photo gets the revised reply editor source',updatedGroup[1].editableResponseText===newGroupRaw);
  const room=fs.readFileSync(path.join(root,'components/chat/chat-room.tsx'),'utf8');
  function extract(start,end,exportName,env){const code=room.slice(room.indexOf(start),room.indexOf(end,room.indexOf(start)))+'\nreturn '+exportName+';';const js=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;return new Function('require','exports',...Object.keys(env),js)(require,{},...Object.values(env));}
  const sendEnv={session:{id:'s',faceToFaceEnabled:true,faceToFaceActions:false},ensureGroupSpeakPermission:()=>true,isGenerating:false,cancelFollowUp:()=>{},quotingMessage:null,setQuotingMessage:()=>{},parseUserFaceAction:face.parseUserFaceAction,isDiceOnlyMessage:()=>false,pushChatMessage:store.pushChatMessage,noteReverseUserMessage:()=>{},setMessages:()=>{},setPendingGenerate:()=>{},getChatPluginHookBus:()=>({hasHandlers:()=>false})};
@@ -95,11 +119,28 @@ const store=load('lib/chat-storage.ts',storeMocks);
  toggle();check('toggle off persists and rerenders without closing',!toggleSession.faceToFaceEnabled&&refreshed===1&&!store.loadChatSessions().find(s=>s.id==='s').faceToFaceEnabled);
  toggle();check('toggle on persists and rerenders in the same menu',toggleSession.faceToFaceEnabled&&refreshed===2&&store.loadChatSessions().find(s=>s.id==='s').faceToFaceEnabled);
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup;
- const menu=extract('    const renderBubbleContextMenu =','    const renderDeleteOnlyContextMenu =','renderBubbleContextMenu',{isForeignOriginal:()=>false,splitBilingualText:()=>null,getStoredActionMessageId:m=>m.id,ChatContextMenuSurface:props=>React.createElement('div',null,props.children),positionFloatingContextMenu:()=>{},getContextMenuInitialStyle:()=>({}),canQuoteChatMessage:face.canQuoteChatMessage,getChatPluginRuntime:()=>({getMessageActions:()=>[]}),wrapperRef:{current:null}});
+ const menu=extract('    const renderBubbleContextMenu =','    const renderDeleteOnlyContextMenu =','renderBubbleContextMenu',{isChatReplyPhoto:photo.isChatReplyPhoto,isForeignOriginal:()=>false,splitBilingualText:()=>null,getStoredActionMessageId:m=>m.id,ChatContextMenuSurface:props=>React.createElement('div',null,props.children),positionFloatingContextMenu:()=>{},getContextMenuInitialStyle:()=>({}),canQuoteChatMessage:face.canQuoteChatMessage,getChatPluginRuntime:()=>({getMessageActions:()=>[]}),wrapperRef:{current:null}});
  check('action context menu hides quote',!render(menu({...actionMessage,role:'assistant'})).includes('引用'));
  check('speech context menu keeps quote',render(menu({id:'speech',role:'assistant',content:'你好',faceToFaceKind:'speech'})).includes('引用'));
+ const photoMenu=render(menu(generated));
+ check('photo context menu exposes a separate description editor',photoMenu.includes('编辑照片描述')&&!photoMenu.includes('编辑回复'));
+ const drafts=[]; const photoRoutes=[];
+ const openEdit=extract('    const handleEditResponseStart =','    const handleEditResponseSave =','handleEditResponseStart',{
+  isChatReplyPhoto:photo.isChatReplyPhoto,replyTextWithoutPhotoDirectives:photo.replyTextWithoutPhotoDirectives,
+  session:{id:'s'},handleEditMessageStart:m=>photoRoutes.push(m.id),setEditingMessageId:()=>{},setEditingContent:()=>{},
+  setEditingResponseBatchId:()=>{},setEditingResponseRoundId:()=>{},setEditingResponseContent:t=>drafts.push(t),setActiveMessageId:()=>{}
+ });
+ openEdit({...photoBase,content:'原文一'});openEdit(generated);
+ check('actual reply editor filters directives and routes photo separately',drafts.length===1&&!drafts[0].includes('[照片')&&photoRoutes[0]===generated.id);
+ const editPhoto=extract('    const handleEditMessageSave =','    const normalizeEditedAssistantParts =','handleEditMessageSave',{
+  isChatReplyPhoto:photo.isChatReplyPhoto,editingMessageId:generated.id,editingContent:'新照片描述',messages:[generated],
+  loadChatMessages:store.loadChatMessages,session:{id:'s'},updateChatMessage:store.updateChatMessage,findTextImage:()=>null,
+  setMessages:()=>{},setEditingMessageId:()=>{},setEditingContent:()=>{},retryChatGeneratedImage:()=>{throw Error('no paid call on save');},
+ });
+ editPhoto();const editedPhoto=store.loadChatMessages('s').find(m=>m.id===generated.id);
+ check('saving only a photo description never demotes an existing image',editedPhoto.mediaUrl==='asset://generated'&&editedPhoto.mediaType==='media_file'&&editedPhoto.mediaData.label==='新照片描述');
  const userAction=store.pushChatMessage({sessionId:'s',role:'user',content:action,faceToFaceMode:true,faceToFaceKind:'action'});
- const edit=extract('    const handleEditMessageSave =','    const normalizeEditedAssistantParts =','handleEditMessageSave',{editingMessageId:userAction.id,editingContent:'新的动作正文',messages:[userAction],loadChatMessages:store.loadChatMessages,session:{id:'s'},isSystemInstructionMessage:()=>false,applyEditTextRegex:x=>x,parseUserFaceAction:face.parseUserFaceAction,faceActionText:face.faceActionText,editChatMessage:store.editChatMessage,setMessages:()=>{},setEditingMessageId:()=>{},setEditingContent:()=>{},document:{querySelector:()=>null}});
+ const edit=extract('    const handleEditMessageSave =','    const normalizeEditedAssistantParts =','handleEditMessageSave',{isChatReplyPhoto:photo.isChatReplyPhoto,editingMessageId:userAction.id,editingContent:'新的动作正文',messages:[userAction],loadChatMessages:store.loadChatMessages,session:{id:'s'},isSystemInstructionMessage:()=>false,applyEditTextRegex:x=>x,parseUserFaceAction:face.parseUserFaceAction,faceActionText:face.faceActionText,editChatMessage:store.editChatMessage,setMessages:()=>{},setEditingMessageId:()=>{},setEditingContent:()=>{},document:{querySelector:()=>null}});
  edit();check('editing action body keeps protocol',store.loadChatMessages('s').find(m=>m.id===userAction.id).content==='【现场动作】新的动作正文【/现场动作】');
  // Exercise the actual background saver, with only side effects isolated.
  const saved=[];let captured;

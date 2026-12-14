@@ -113,7 +113,9 @@ import { splitBilingualText } from "@/lib/bilingual-text";
 import { ChatContextMenuSurface } from "./chat-context-menu-surface";
 import { translateContentTexts } from "@/lib/content-translation";
 import { isForeignOriginal } from "@/lib/bilingual-edit";
-import { updateChatMessageTranslation } from "@/lib/chat-storage";
+import { updateChatMessage, updateChatMessageTranslation } from "@/lib/chat-storage";
+import { isChatReplyPhoto, replyTextWithoutPhotoDirectives } from "@/lib/chat-reply-photo";
+import { findTextImage, saveTextImage } from "@/lib/text-image-storage";
 import { getSavedMomentsScreenName } from "@/lib/moments-profile";
 import { parseActionTags } from "@/lib/action-parser";
 import { kvGet, kvSet, kvRemove } from "@/lib/kv-db";
@@ -129,7 +131,6 @@ import {
     generateAndApplyChatGeneratedImage,
     isPendingChatGeneratedImageMessage,
     retryChatGeneratedImage,
-    saveChatImageDescription,
 } from "@/lib/generated-image-retry";
 import { scrollElementWithinContainer } from "@/lib/dom-scroll";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
@@ -4801,11 +4802,26 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         }
 
         const originalMessage = messages.find(m => m.id === editingMessageId) || loadChatMessages(session.id).find(m => m.id === editingMessageId);
-        if (originalMessage && (originalMessage.mediaType === "image" || originalMessage.mediaType === "media_file" && originalMessage.mediaData?.fileType === "image")) {
+        if (originalMessage && isChatReplyPhoto(originalMessage)) {
             const description = editingContent.trim();
-            const updated = saveChatImageDescription(originalMessage, description);
+            const latest = loadChatMessages(session.id).find(m => m.id === originalMessage.id);
+            if (!latest || !isChatReplyPhoto(latest)) {
+                showChatToast("没有找到这张照片");
+                return;
+            }
+            const updated = updateChatMessage(latest.id, { mediaData: { ...latest.mediaData, label: description } });
+            if (!updated) return;
+            const pictureState = findTextImage("chat", updated.id);
+            if (pictureState) saveTextImage({ ...pictureState, editedPrompt: description });
             setMessages(prev => prev.map(m => m.id === updated.id ? updated : m));
-            if (generatePhoto) void retryChatGeneratedImage(updated, session.contactId, description).then(next => setMessages(prev => prev.map(m => m.id === next.id ? next : m))).catch(error => showChatToast(error instanceof Error ? error.message : String(error)));
+            if (generatePhoto) void retryChatGeneratedImage(updated, updated.senderCharacterId || session.contactId, description).then(next => {
+                const pictureState = findTextImage("chat", next.id);
+                if (pictureState && next.mediaUrl) saveTextImage({
+                    ...pictureState, adoptedRef: next.mediaUrl, previousRef: pictureState.adoptedRef,
+                    previewRef: undefined, previewPrompt: undefined, textMode: false, status: "adopted",
+                });
+                setMessages(prev => prev.map(m => m.id === next.id ? next : m));
+            }).catch(error => showChatToast(error instanceof Error ? error.message : String(error)));
             setEditingMessageId(null);
             setEditingContent("");
             return;
@@ -4899,12 +4915,16 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     };
 
     const handleEditResponseStart = (msg: ChatMessage) => {
+        if (isChatReplyPhoto(msg)) {
+            handleEditMessageStart(msg);
+            return;
+        }
         if (session.isGroup && msg.responseRoundId && msg.editableResponseText) {
             setEditingMessageId(null);
             setEditingContent("");
             setEditingResponseBatchId(null);
             setEditingResponseRoundId(msg.responseRoundId);
-            setEditingResponseContent(msg.editableResponseText);
+            setEditingResponseContent(replyTextWithoutPhotoDirectives(msg.editableResponseText));
             setActiveMessageId(null);
             return;
         }
@@ -4916,7 +4936,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         setEditingContent("");
         setEditingResponseBatchId(msg.responseBatchId);
         setEditingResponseRoundId(null);
-        setEditingResponseContent(msg.rawResponseText);
+        setEditingResponseContent(replyTextWithoutPhotoDirectives(msg.rawResponseText));
         setActiveMessageId(null);
     };
 
@@ -4928,7 +4948,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             return;
         }
 
-        const editedResponseContent = applyEditTextRegex(editingResponseContent.trim(), 2, false);
+        const editedResponseContent = replyTextWithoutPhotoDirectives(applyEditTextRegex(editingResponseContent.trim(), 2, false));
+        if (!editedResponseContent) {
+            showChatToast("请填写回复文字，照片请单独编辑");
+            return;
+        }
 
         if (session.isGroup && editingResponseRoundId) {
             const storedMessages = loadChatMessages(session.id);
@@ -4995,7 +5019,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 });
                 let attachedState = false;
                 for (const part of normalizedParts) {
-                    if (part.mediaType === "gift") continue;
+                    if (part.mediaType === "gift" || isChatReplyPhoto(part)) continue;
                     if (!part.content.trim() && !part.mediaType && (!(statusPanel || innerMonologue) || attachedState)) continue;
                     // 面板只挂到能显示它的正常气泡上（拍一拍/通话留痕是系统小字）
                     const attachHere = !attachedState && canCarryFoldedPanel(part);
@@ -5094,7 +5118,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             : editedResponseContent;
         const { parts: rawParts, stateValues, freshStateValues, statusPanel, innerMonologue } = parseAIResponse(editedVisibleContent, previousState,batchMessages.some(m=>m.faceToFaceMode)?{actions:batchMessages.some(m=>m.faceToFaceKind==="action")||session.faceToFaceActions===true}:undefined);
         const parts = stripInvalidStickerParts(rawParts);
-        const normalizedParts = normalizeEditedAssistantParts(parts).filter(part => !session.isGroup || part.mediaType !== "gift");
+        const normalizedParts = normalizeEditedAssistantParts(parts).filter(part => !isChatReplyPhoto(part) && (!session.isGroup || part.mediaType !== "gift"));
         if (normalizedParts.length === 0 && (statusPanel || innerMonologue)) {
             normalizedParts.push({ content: "" });
         }
@@ -5308,7 +5332,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         setActiveMessageId(null);
                     }} className="ctx-menu-btn">复制</button>
                     <button onClick={() => (m.role === "assistant" ? handleEditResponseStart(m) : handleEditMessageStart(m))} className="ctx-menu-btn">
-                        {m.role === "assistant" && (m.mediaType === "audio" || m.rawResponseText || m.editableResponseText) ? "编辑回复" : "编辑"}
+                        {isChatReplyPhoto(m) ? "编辑照片描述" : m.role === "assistant" && (m.mediaType === "audio" || m.rawResponseText || m.editableResponseText) ? "编辑回复" : "编辑"}
                     </button>
                     {m.mediaType === "audio" && <button className="ctx-menu-btn" onClick={()=>{const text=originalCallSpeech(m.mediaData?.label || m.content);setFavoriteVoice({kind:"message",sourceKey:`${session.id}:${storedMessageId}`,text,characterId:m.senderCharacterId || session.contactId,role:m.role === "user"?"user":"assistant",getAudio:()=>existingVoiceBlob(m.mediaData?.synthesizedFromText && m.mediaData.synthesizedFromText!==text ? undefined : m.mediaUrl)});setActiveMessageId(null);}}>收藏语音</button>}
                     {m.role === "assistant" && m.mediaType === "audio" && <button className="ctx-menu-btn" onClick={async()=>{setActiveMessageId(null);const stored=loadChatMessages(session.id).find(row=>row.id===storedMessageId);if(!stored)return;showChatToast("正在重新合成…");try{await regenerateChatVoice(stored,stored.senderCharacterId||session.contactId);const latest=loadChatMessages(session.id).find(row=>row.id===storedMessageId);if(latest){setMessages(prev=>prev.map(row=>row.id===storedMessageId?latest:row));showChatToast(latest.mediaData?.label===stored.mediaData?.label?"重新合成成功":"文字已修改，请按需重新合成");}}catch(error){showChatToast(`重新合成失败：${error instanceof Error?error.message:"请重试"}`);}}}>重新合成</button>}
@@ -7346,7 +7370,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 disabled={!editingContent.trim()}
                                 className="ui-btn ui-btn-primary"
                                 type="button"
-                            >{editingPhotoDescription ? "仅保存文字" : "保存"}</button>
+                            >{editingPhotoDescription ? "保存描述" : "保存"}</button>
                             {editingPhotoDescription && <button onClick={() => handleEditMessageSave(true)} disabled={!editingContent.trim()} className="ui-btn ui-btn-primary" type="button">开始生图</button>}
                         </div>
                     </div>
@@ -7362,7 +7386,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         <div className="flex items-center justify-between gap-3">
                             <div className="flex flex-col gap-1">
                                 <span className="menu-label">编辑本次回复</span>
-                                <span className="menu-desc !mt-0">保存后会按新的编辑文本重新拆分这次 AI 回复</span>
+                                <span className="menu-desc !mt-0">保存只更新回复文字，照片保留</span>
                             </div>
                             <button
                                 onClick={() => { setEditingResponseBatchId(null); setEditingResponseRoundId(null); setEditingResponseContent(""); }}
