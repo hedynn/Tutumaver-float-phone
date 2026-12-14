@@ -48,9 +48,6 @@
     inset: calc(-1 * var(--page-header-safe-top, 48px)) 0 100%;
     pointer-events: none;
 }
-.music-app .music-header {
-    box-shadow: inset 0 -1px var(--music-tint-border);
-}
 
 .music-app .music-header-action { color: var(--c-music-text); }
 .music-app .music-header-title { font-weight: 650; }
@@ -72,7 +69,7 @@
 .music-app .music-week-bar:first-child i { background: #848590; }
 
 .music-app .music-tabbar {
-    border-top: 1px solid var(--music-tint-border);
+    border-top: 1px solid transparent;
 }
 .music-app .music-tabbar-item { color: var(--c-music-accent); }
 .music-app .music-tabbar-item[data-active] { color: var(--c-music-text); }
