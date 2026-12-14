@@ -35,3 +35,68 @@
   min-width: 0;
   flex: 1 1 0;
 }
+
+/* Match the existing Music navigation row, without changing the status bar or
+   full-bleed/clear navigation. PageShell body offsets use the same row token. */
+.phone-shell :is(
+  .page-shell:has(> .page-header):not(.user-profile-page-root, .moments-feed-page, [data-offline-notes="true"], [data-ii-kkt-style]),
+  .story-app-shell, .dwelling-app, .game-hub-root, .calendar-month-header, .interview-app
+) {
+  --page-header-content-height: var(--phone-appbar-row-height, 42px);
+}
+.phone-shell .page-header.pointer-events-none { --page-header-content-height: var(--phone-appbar-row-height, 42px); }
+.phone-shell .page-shell:not(.user-profile-page-root, .moments-feed-page, [data-offline-notes="true"], [data-ii-kkt-style]) > .page-header > .page-header-content {
+  box-sizing: border-box;
+  height: var(--page-header-content-height);
+  padding-block: 0;
+}
+.phone-shell .page-shell:not([data-offline-notes="true"], [data-ii-kkt-style]) > .chat-plugin-header {
+  top: calc(var(--page-header-safe-top, 48px) + var(--page-header-content-height));
+}
+.phone-shell .chat-room-wrapper:not([data-offline-notes="true"], [data-ii-kkt-style]) > .page-body {
+  padding-top: calc(var(--page-header-safe-top, 48px) + var(--page-header-content-height) + 36px + var(--chat-plugin-header-height, 0px));
+}
+.phone-shell :is(.photos-home-header, .photos-topbar) {
+  box-sizing: border-box;
+  height: var(--phone-appbar-row-height, 42px);
+  min-height: 0;
+  padding-block: 0;
+}
+.phone-shell .app-market-header {
+  box-sizing: border-box;
+  height: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px));
+  padding-block: var(--page-header-safe-top, 48px) 0;
+}
+.phone-shell .story-header-content {
+  box-sizing: border-box;
+  height: calc(var(--phone-appbar-row-height, 42px) - 1px);
+  min-height: 0;
+  padding-block: 0;
+}
+.phone-shell .story-settings-header {
+  box-sizing: border-box;
+  height: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px));
+  min-height: 0;
+}
+.phone-shell .moments-feed-page > .moments-gallery .moments-gallery-header {
+  height: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px));
+}
+
+.phone-shell .calendar-apple-topbar {
+  box-sizing: border-box;
+  height: var(--phone-appbar-row-height, 42px);
+  min-height: 0;
+  padding-block: 0;
+}
+.phone-shell .interview-app { --interview-head-height: var(--phone-appbar-row-height, 42px); }
+.phone-shell .story-header-content,
+.phone-shell .story-settings-header {
+  grid-template-rows: minmax(0, 1fr);
+}
+.phone-shell .photos-home-header > div > span {
+  margin-bottom: 0;
+  line-height: 1;
+}
+.phone-shell .photos-home-header h1 {
+  line-height: 1;
+}

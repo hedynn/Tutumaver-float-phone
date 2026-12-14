@@ -2,7 +2,7 @@
 .app button,.app input,.app textarea,.app select { font:inherit; }
 .app button { border:0; background:none; color:inherit; cursor:pointer; }
 .app button:disabled { opacity:.4; cursor:default; }
-.topbar,.subbar { flex:none; min-height:calc(var(--page-header-safe-top,48px) + 56px); box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; padding:var(--page-header-safe-top,48px) 18px 5px; background:#fff; border-bottom:1px solid #f2f2f4; }
+.topbar,.subbar { flex:none; height:calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px)); box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; padding:var(--page-header-safe-top, 48px) 18px 0; background:#fff; border-bottom:1px solid #f2f2f4; }
 .topbar button,.subbar button { display:inline-flex; align-items:center; justify-content:center; }
 .brand { gap:7px; font-size:calc(22px * var(--app-text-scale,1)); font-weight:800; letter-spacing:-1px; }
 .logo { display:grid; place-items:center; width:29px; height:21px; border-radius:6px; background:#f20d24; color:#fff; }

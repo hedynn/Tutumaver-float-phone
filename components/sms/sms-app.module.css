@@ -184,3 +184,24 @@
 :global([data-phone-appearance="night"]) .app .conversation{background-color:var(--sms-night-bg)}
 :global([data-phone-appearance="night"]) .app :is(.contextActions button,.contextPanel .cancelOption,.number){background:var(--sms-night-field);color:var(--ink)}
 :global([data-phone-appearance="night"]) .app :is(.person,.chatHeader .glass,.contextPanel>button svg,.contextEditor textarea,.contactPanel input,.messageSelectionBar){color:var(--ink)}
+
+.listHeader .toolbar {
+  min-height: var(--phone-appbar-row-height, 42px);
+}
+.app :is(.subHeader,.chatHeader) {
+  box-sizing: border-box;
+  height: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px));
+  min-height: 0;
+  padding-block: var(--page-header-safe-top, 48px) 0;
+  align-items: center;
+}
+.app .chatHeader .person { gap: 0; }
+.app .chatHeader .person .avatar {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  flex-basis: 22px;
+}
+.app .chatHeader > .glass { align-self: center; min-height: 38px; margin-top: 0; }
+
+.listHeader .toolbar .glass { min-height: var(--phone-appbar-row-height, 42px); }

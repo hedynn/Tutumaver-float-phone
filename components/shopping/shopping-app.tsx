@@ -1451,7 +1451,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
 
   return (
     <div className="cp-shopping-module" style={{ background: "var(--shop-bg)", fontFamily: "sans-serif" }}>
-      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--page-header-content-height, 42px)", marginTop: "var(--page-header-safe-top, 48px)", padding: "1px 24px", background: "var(--shop-bg)", zIndex: 4 }}>
+      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--phone-appbar-row-height, 42px)", marginTop: "var(--page-header-safe-top, 48px)", padding: "1px 24px", background: "var(--shop-bg)", zIndex: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
           <button type="button" aria-label="返回" onClick={backAction} style={{ width: 40, height: 40, borderRadius: "50%", border: "1px solid var(--shop-border)", background: "var(--shop-card)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--shop-ink)" }}><ChevronLeft size={22} strokeWidth={2.5} /></button>
           <strong style={{ fontSize: "calc(18px*var(--app-text-scale,1))", color: "var(--shop-ink)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{selectedProduct ? "商品详情" : activeOrder ? "订单详情" : selectedTab === "home" ? "Shopping" : selectedTab === "food" ? "Delivery" : selectedTab === "cart" ? "Cart" : selectedTab === "orders" ? "Orders" : selectedTab === "items" ? "我的物品" : "我的收藏"}</strong>
@@ -1863,7 +1863,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
 
         {selectedProduct && (
           <div style={{ position: "absolute", inset: 0, zIndex: 20, background: "var(--shop-card)", display: "flex", flexDirection: "column", overflowY: "auto" }}>
-            <header style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--page-header-content-height, 42px)", marginTop: "var(--page-header-safe-top, 48px)", padding: "1px 24px", background: "var(--shop-card)" }}>
+            <header style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", height: "var(--phone-appbar-row-height, 42px)", marginTop: "var(--page-header-safe-top, 48px)", padding: "1px 24px", background: "var(--shop-card)" }}>
               <button type="button" aria-label="返回" onClick={backAction} style={{ background: "var(--shop-card)", width: "34px", height: "34px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--shop-ink)", border: "1px solid var(--shop-border)", boxShadow: "0 2px 10px rgba(0,0,0,0.05)" }}>
                 <ChevronLeft size={20} />
               </button>
@@ -1939,7 +1939,7 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
 
         {activeOrder && (
           <div style={{ position: "absolute", inset: 0, zIndex: 20, background: "var(--shop-bg)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-            <header style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "var(--page-header-safe-top, 48px) 24px 16px", background: "var(--shop-card)", borderBottom: "1px solid var(--shop-surface)", zIndex: 1 }}>
+            <header style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", boxSizing: "border-box", height: "calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px))", padding: "var(--page-header-safe-top, 48px) 24px 0", background: "var(--shop-card)", borderBottom: "1px solid var(--shop-surface)", zIndex: 1 }}>
               <button type="button" aria-label="返回" onClick={backAction} style={{ width: "40px", height: "40px", borderRadius: "50%", border: "1px solid var(--shop-border)", background: "var(--shop-card)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--shop-ink)" }}>
                 <ChevronLeft size={20} strokeWidth={2.5} />
               </button>

@@ -1344,7 +1344,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       />
       {/* ═══ Top Bar ═══ */}
       <div style={{
-        height: "var(--page-header-content-height, 42px)", minHeight: 54,
+        height: "var(--phone-appbar-row-height, 42px)", boxSizing: "border-box",
         marginTop: "var(--page-header-safe-top, 48px)",
         padding: "1px 20px",
         background: "var(--c-adv-bar-bg)",
@@ -1396,7 +1396,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
           />
           <div style={{
             position: "absolute",
-            top: "calc(var(--page-header-safe-top,48px) + 56px)",
+            top: "calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px))",
             right: 12,
             zIndex: 47,
             width: 180,

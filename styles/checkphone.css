@@ -20588,8 +20588,8 @@
 
 /* Spacing belongs to the Check Phone app frame; the desktop remains separate. */
 .cp-fullscreen-inner.has-embedded-app {
-  --cp-appbar-row-height: calc(var(--page-header-content-height, 42px) + 8px);
-  --cp-appbar-row-padding-y: 5px;
+  --cp-appbar-row-height: var(--phone-appbar-row-height, 42px);
+  --cp-appbar-row-padding-y: 0px;
 }
 .cp-phone-module .cp-phone-cyber-header--compact,
 .cp-messages-module .cp-messages-ios-header .cp-phone-cyber-header--compact,
@@ -20602,7 +20602,7 @@
 }
 .wallet-page-header {
   --wallet-header-top: var(--cp-appbar-safe-top, var(--page-header-safe-top, 48px));
-  --wallet-header-row: var(--cp-appbar-row-height, calc(var(--page-header-content-height, 42px) + 8px));
+  --wallet-header-row: calc(var(--page-header-content-height, 42px) + 8px);
   box-sizing: border-box;
   height: calc(var(--wallet-header-top) + var(--wallet-header-row) + 1px);
   min-height: 65px;
@@ -21238,4 +21238,33 @@
 
 .cp-xhs-module:not(.xhs-app) > .cp-xhs-body > .cp-xhs-tabbar {
   flex: 0 0 auto;
+}
+
+/* Compact app bars with overrides from the individual Check Phone skins. */
+.cp-fullscreen-inner.has-embedded-app :is(
+  .cp-chat-module .cp-chat-ios-header,
+  .cp-notes-native-toolbar,
+  .cp-phone-module .cp-phone-cyber-header--compact,
+  .cp-messages-module .cp-messages-ios-header .cp-phone-cyber-header--compact,
+  .cp-steam-module .cp-steam-appbar,
+  .cp-photos-module .cp-browser-unified-compact
+) {
+  box-sizing: border-box;
+  height: calc(var(--cp-appbar-safe-top, 48px) + var(--phone-appbar-row-height, 42px)) !important;
+  min-height: 0 !important;
+  padding-block: var(--cp-appbar-safe-top, 48px) 0 !important;
+}
+
+.cp-fullscreen-inner.has-embedded-app :is(.cp-xhs-note-detail-header,.cp-xhs-thread-appbar) {
+  padding-block: var(--cp-appbar-safe-top, 48px) 0 !important;
+}
+
+
+/* Edge-to-edge media and the bare Telegram overlay have no dividing line. */
+.cp-fullscreen-inner.has-embedded-app :is(
+  .cp-xhs-video-detail-screen, .cp-douyin-profile-topbar,
+  .cp-douyin-detail-topbar, .cp-telegram-chat-appbar, .cp-x-home-screen
+) {
+  --cp-appbar-row-height: calc(var(--page-header-content-height, 42px) + 8px);
+  --cp-appbar-row-padding-y: 5px;
 }

@@ -469,3 +469,18 @@
 .app .actionSheetButton{font-size:calc(13px * var(--app-text-scale,1));line-height:1.5;min-width:0;overflow-wrap:anywhere}
 .app .actionSheetButton svg{flex-shrink:0}
 .app .editMessageSheet textarea{font-size:calc(12px * var(--app-text-scale,1));box-sizing:border-box;min-width:0}
+
+.app :is(.subHeader,.chatHeader) {
+  height: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px));
+  min-height: 0;
+  padding-block: var(--page-header-safe-top, 48px) 0;
+}
+.app .subHeader > strong {
+  bottom: calc(var(--phone-appbar-row-height, 42px) / 2);
+  transform: translate(-50%, 50%);
+}
+.app .subHeader > button,
+.app .subHeader .headerAction button,
+.app .chatHeader > button {
+  min-height: 38px;
+}

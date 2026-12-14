@@ -1038,9 +1038,9 @@
 .cp-black-market-header {
   box-sizing: border-box;
   min-height: 0;
-  height: calc(var(--page-header-safe-top, 48px) + var(--page-header-content-height, 42px) + 14px);
+  height: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px));
   margin-top: 0;
-  padding: calc(var(--page-header-safe-top, 48px) + 4px) 14px 8px;
+  padding: var(--page-header-safe-top, 48px) 14px 0;
   background:
     linear-gradient(180deg, rgba(0, 0, 0, 0.96), rgba(5, 7, 9, 0.94)),
     var(--bm-bg);
@@ -1051,9 +1051,9 @@
 }
 
 .cp-black-market-root > .cp-black-market-header {
-  height: calc(var(--page-header-safe-top, 48px) + var(--page-header-content-height, 42px) + 14px) !important;
+  height: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px)) !important;
   margin-top: 0 !important;
-  padding: calc(var(--page-header-safe-top, 48px) + 4px) 14px 8px !important;
+  padding: var(--page-header-safe-top, 48px) 14px 0 !important;
 }
 
 .cp-black-market-header button {
@@ -2921,3 +2921,5 @@
   transform: translateY(1px);
   background: rgba(82, 255, 158, 0.12);
 }
+
+.cp-black-market-header button { height: 40px; }
