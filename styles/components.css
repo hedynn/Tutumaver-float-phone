@@ -1661,23 +1661,23 @@
   height: 22px;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .prompt-viewer-float-button:hover {
-  transform: scale(1);
-  animation: none;
   box-shadow:
     0 0 28px 6px rgba(120,175,255,0.2),
     0 4px 14px rgba(100,160,255,0.15);
 }
 
+}
+
 .prompt-viewer-float-button:active {
   cursor: grabbing;
-  transform: scale(0.92);
-  animation: none;
 }
 
 .prompt-viewer-float-button[data-dragging] {
   cursor: grabbing;
-  transform: scale(1.05);
+  /* Don't animate the drag magnification with the dock's translate transform. */
+  scale: 1.4;
   animation: none;
   box-shadow:
     0 0 32px 8px rgba(120,175,255,0.25),
@@ -1708,10 +1708,12 @@
   background: radial-gradient(circle at 45% 40%, rgba(100, 230, 206, 0.13) 0%, transparent 66%);
 }
 
-.prompt-viewer-float-button.quick-action-float-button:hover {
-  box-shadow:
-    0 0 28px 6px rgba(96, 218, 195, 0.22),
-    0 5px 16px rgba(70, 154, 195, 0.16);
+@media (hover: hover) and (pointer: fine) {
+  .prompt-viewer-float-button.quick-action-float-button:hover {
+    box-shadow:
+      0 0 28px 6px rgba(96, 218, 195, 0.22),
+      0 5px 16px rgba(70, 154, 195, 0.16);
+  }
 }
 
 .prompt-viewer-float-button.quick-action-float-button[data-dragging] {
@@ -1732,13 +1734,15 @@
   transform: translateX(-36px) scale(0.75);
 }
 
-.prompt-viewer-float-button.is-docked:hover {
-  opacity: 0.9;
-  transform: translateX(24px) scale(0.78);
-}
+@media (hover: hover) and (pointer: fine) {
+  .prompt-viewer-float-button.is-docked:hover {
+    opacity: 0.9;
+    transform: translateX(24px) scale(0.75);
+  }
 
-.prompt-viewer-float-button.is-docked[data-dock-side="left"]:hover {
-  transform: translateX(-24px) scale(0.78);
+  .prompt-viewer-float-button.is-docked[data-dock-side="left"]:hover {
+    transform: translateX(-24px) scale(0.75);
+  }
 }
 
 /* 弹窗打开态与展开挑选状态：恢复完全可见，停止原浮动动画保证贴边过渡丝滑无跳帧 */

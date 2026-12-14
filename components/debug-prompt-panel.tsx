@@ -83,6 +83,8 @@ type FloatingDragState = FloatingPosition & {
     pointerId: number;
     startClientX: number;
     startClientY: number;
+    lastClientX: number;
+    lastClientY: number;
     maxLeft: number;
     maxTop: number;
     moved: boolean;
@@ -645,6 +647,8 @@ export function DebugPromptPanel() {
     }
 
     function handleFloatingPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
+        if (!event.isPrimary || event.button !== 0 || floatingDragRef.current) return;
+        suppressFloatingClickRef.current = false;
         const isDual = floatingDockEnabled && quickActionEnabled && enabled;
         const isPromptPrimary = !isDual || dockState.primaryTool === "prompt-viewer";
         if (dockState.isExpanded || (isDual && !isPromptPrimary)) {
@@ -659,6 +663,8 @@ export function DebugPromptPanel() {
             pointerId: event.pointerId,
             startClientX: event.clientX,
             startClientY: event.clientY,
+            lastClientX: event.clientX,
+            lastClientY: event.clientY,
             left: bounds.left,
             top: bounds.top,
             maxLeft: bounds.maxLeft,
@@ -684,6 +690,8 @@ export function DebugPromptPanel() {
                 return;
             }
         }
+        drag.lastClientX = event.clientX;
+        drag.lastClientY = event.clientY;
         setFloatingPosition({
             left: clampFloatingPosition(drag.left + deltaX, drag.maxLeft),
             top: clampFloatingPosition(drag.top + deltaY, drag.maxTop),
@@ -699,8 +707,9 @@ export function DebugPromptPanel() {
             if (floatingDockEnabled) {
                 const bounds = getFloatingButtonBounds(event.currentTarget, floatingPosition);
                 const midX = bounds.parentWidth / 2;
-                const currentX = drag.left + (event.clientX - drag.startClientX);
-                const currentTop = drag.top + (event.clientY - drag.startClientY);
+                const endedNormally = event.type === "pointerup";
+                const currentX = drag.left + ((endedNormally ? event.clientX : drag.lastClientX) - drag.startClientX);
+                const currentTop = drag.top + ((endedNormally ? event.clientY : drag.lastClientY) - drag.startClientY);
                 const isLeft = currentX < midX;
                 const snappedLeft = isLeft ? 18 : Math.max(18, bounds.parentWidth - 56 - 18);
                 const snappedTop = clampFloatingPosition(currentTop, bounds.maxTop);
@@ -907,6 +916,7 @@ export function DebugPromptPanel() {
             onPointerMove={handleFloatingPointerMove}
             onPointerUp={handleFloatingPointerEnd}
             onPointerCancel={handleFloatingPointerEnd}
+                onLostPointerCapture={handleFloatingPointerEnd}
             onClick={handleFloatingButtonClick}
             style={buttonStyle}
         >

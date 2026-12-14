@@ -47,7 +47,7 @@
 .offline-image-modal{position:absolute!important;padding:64px 16px 20px!important}.offline-image-modal .offline-image-editor{max-height:100%!important;font-family:inherit!important}.offline-image-modal .offline-image-primary-actions .ui-btn-primary{background:var(--offline-ink)!important;color:var(--offline-card)!important}
 @media(prefers-reduced-motion:reduce){.offline-music-v2 *{animation:none!important;transition:none!important}}
 
-.prompt-viewer-float-button:hover,.prompt-viewer-float-button.quick-action-float-button:hover{background:var(--c-input,#f5f5f7);color:var(--c-text,#202023);box-shadow:0 4px 14px #0002}
+@media (hover: hover) and (pointer: fine){.prompt-viewer-float-button:hover,.prompt-viewer-float-button.quick-action-float-button:hover{background:var(--c-input,#f5f5f7);color:var(--c-text,#202023);box-shadow:0 4px 14px #0002}}
 .quick-action-title-icon,.quick-action-option svg,.quick-action-clear-btn{color:var(--c-text,#202023);background:var(--c-input,#f5f5f7);box-shadow:none}.quick-action-option[data-selected=true],.quick-action-chip[data-selected=true]{color:var(--c-text,#202023);background:var(--c-input,#f5f5f7)}.quick-action-title h3{font-weight:600}.quick-action-tabs button[aria-selected=true],.quick-action-tabs button[data-active=true]{background:var(--c-card,#fff);color:var(--c-text,#202023)}
 .offline-image-draft button:disabled,.offline-image-draft select:disabled{opacity:.5}
 /* Existing wallet visuals keep their own colors; only prevent action labels breaking. */

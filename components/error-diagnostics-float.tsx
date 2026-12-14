@@ -36,6 +36,7 @@ export function ErrorDiagnosticsFloat() {
   const [demoOpen,setDemoOpen]=useState(false);
   const [includeActualReturn,setIncludeActualReturn]=useState(false);
   const [position,setPosition]=useState<{left:number;top:number}|null>(null);
+  const [dragging,setDragging]=useState(false);
   const drag=useRef<{x:number;y:number;left:number;top:number;moved:boolean;id:number}|null>(null);
   const ignoreClick=useRef(false);
   const button=useRef<HTMLButtonElement>(null);
@@ -50,7 +51,8 @@ export function ErrorDiagnosticsFloat() {
   useEffect(()=>{if(open){setCopied(false);setIncludeActualReturn(false);}},[open,latest,demoOpen]);
   const shown = demoOpen ? SAMPLE_DIAGNOSTIC : latest;
   const start=(e:ReactPointerEvent<HTMLButtonElement>)=>{
-    if(e.button!==0)return;
+    if(!e.isPrimary||e.button!==0||drag.current)return;
+    ignoreClick.current=false;
     const rect=e.currentTarget.getBoundingClientRect();
     drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:rect.left,top:rect.top,moved:false};
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -58,14 +60,14 @@ export function ErrorDiagnosticsFloat() {
   const move=(e:ReactPointerEvent<HTMLButtonElement>)=>{
     const d=drag.current;if(!d||e.pointerId!==d.id)return;
     if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5)return;
-    d.moved=true;
+    if(!d.moved){d.moved=true;setDragging(true);}
     const bounds=e.currentTarget.parentElement?.getBoundingClientRect();
     if(!bounds)return;
     setPosition({left:Math.max(8,Math.min(bounds.width-56-8,d.left-bounds.left+e.clientX-d.x)),top:Math.max(66,Math.min(bounds.height-56-8,d.top-bounds.top+e.clientY-d.y))});
   };
   const finish=(e:ReactPointerEvent<HTMLButtonElement>)=>{
     const d=drag.current;if(!d||e.pointerId!==d.id)return;
-    ignoreClick.current=d.moved;drag.current=null;
+    ignoreClick.current=d.moved;drag.current=null;setDragging(false);
     if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
   };
   const copy=async()=>{
@@ -76,8 +78,8 @@ export function ErrorDiagnosticsFloat() {
   };
   if(!enabled)return null;
   return <div className="quick-action-layer error-diagnostics-layer">
-    <button ref={button} type="button" className="prompt-viewer-float-button error-diagnostics-ball" aria-label="打开错误诊断" data-positioned={position?"":undefined} style={position?{left:position.left,top:position.top} as CSSProperties:undefined}
-      onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}
+    <button ref={button} type="button" className="prompt-viewer-float-button error-diagnostics-ball" aria-label="打开错误诊断" data-positioned={position?"":undefined} data-dragging={dragging?"":undefined} style={position?{left:position.left,top:position.top} as CSSProperties:undefined}
+      onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
       onClick={()=>{if(ignoreClick.current){ignoreClick.current=false;return;}setOpen(v=>!v);}}>
       {shown?<AlertTriangle size={24}/>:<Activity size={24}/>}
     </button>
