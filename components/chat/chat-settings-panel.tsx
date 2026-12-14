@@ -2,6 +2,7 @@
 import {OfflineMusicIconSetting} from "./offline-music-icon-setting";
 import {DEFAULT_FACE_TO_FACE_ACTION_PROMPT} from "@/lib/chat-face-to-face";
 import { ChatCallArchivesPage } from "./chat-call-archives-page";
+import { isAutoCallArchive, setAutoCallArchive } from "@/lib/chat-call-archives";
 
 import { loadCallFirstSpeaker, saveCallFirstSpeaker, type CallFirstSpeaker } from "@/lib/call-first-speaker";
 import {InspectionPermissionSettings} from "./inspection-permission-settings";
@@ -70,7 +71,7 @@ import { getSchemes, saveScheme, deleteScheme, type CSSScheme } from "@/lib/css-
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 import { KeyboardAutoSendDebounceItem } from "@/components/chat/keyboard-auto-send-debounce-item";
 import { SessionChatSoundsSection } from "@/components/chat/session-chat-sounds";
-import { ChevronRight, Image as ImageIcon, Video, Mic, UserMinus, UserPlus, Users, Ban, MessageSquare, Search, AlertCircle, Code, Laptop, Phone, Trash2, Smile, Sparkles, X, Play, Upload, Download, Save, FolderOpen, Camera, RefreshCw, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { ChevronRight, Image as ImageIcon, Video, Mic, UserMinus, UserPlus, Users, Ban, MessageSquare, Search, AlertCircle, Code, Laptop, Phone, Trash2, Smile, Sparkles, X, Play, Upload, Download, Save, FolderOpen, Archive, Camera, RefreshCw, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import { ConfirmDialog } from "@/components/ui/modal";
@@ -539,6 +540,8 @@ export function ChatSettingsPanel({
     // TA 的电脑：翻看角色云端电脑（连接了角色电脑才显示入口）
     const [showComputer, setShowComputer] = useState(false);
     const [showCallArchives, setShowCallArchives] = useState(false);
+    const [autoArchiveCall, setAutoArchiveCall] = useState(() => isAutoCallArchive(session.id));
+    useEffect(() => setAutoArchiveCall(isAutoCallArchive(session.id)), [session.id]);
     const [searchQuery, setSearchQuery] = useState("");
     const [submittedSearchQuery, setSubmittedSearchQuery] = useState("");
     const [searchHistoryMessages, setSearchHistoryMessages] = useState<ChatMessage[]>([]);
@@ -1241,6 +1244,16 @@ export function ChatSettingsPanel({
                         <div className="menu-label-group"><span className="menu-label">通话记录</span><span className="menu-desc">语音／视频文字归档</span></div>
                         <div className="menu-right"><ChevronRight size={16} /></div>
                     </button>
+                    <div className="menu-item call-archive-auto-setting">
+                        <ChatInfoIcon icon={Archive} color={BINDING_ACCENTS.voice} />
+                        <div className="menu-label-group">
+                            <span className="menu-label">自动归档</span>
+                            <span className="menu-desc">通话结束后自动保存文字，不保存声音或视频</span>
+                        </div>
+                        <div className="menu-right shrink-0">
+                            <Toggle checked={autoArchiveCall} onChange={value => { setAutoArchiveCall(value); setAutoCallArchive(session.id, value); }} />
+                        </div>
+                    </div>
                     <button className="menu-item" onClick={openSearchPanel}>
                         <ChatInfoIcon icon={Search} color={BINDING_ACCENTS.api} />
                         <div className="menu-label-group"><span className="menu-label">查找聊天记录</span></div>
@@ -2222,7 +2235,7 @@ export function ChatSettingsPanel({
                 </div>
             )}
 
-            {showCallArchives && <ChatCallArchivesPage sessionId={session.id} onClose={() => setShowCallArchives(false)} />}
+            {showCallArchives && <ChatCallArchivesPage sessionId={session.id} directCharacterName={session.isGroup ? undefined : character?.name?.trim()} onClose={() => setShowCallArchives(false)} />}
             {/* Sub-page: TA 的电脑 */}
             {showComputer && (
                 <CharacterComputerPage

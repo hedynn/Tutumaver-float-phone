@@ -14,8 +14,8 @@ export function InspectionPermissionSettings({owner}:{owner:string}){const clear
  {logs&&<div className="inspection-run-log chat-info-note-row"><div className="menu-label-group">
   {secretInspections().filter(r=>r.owner===owner).slice(-10).reverse().map(r=><p className="menu-desc" key={r.id}>{new Date(r.at).toLocaleString()} · {r.steps.length} 项{r.error?' · 部分失败：'+r.error:' · 完成'}</p>)}
   <div className="inspection-log-footer">
-   <span className="menu-desc" id={clearNoteId}>同时移除关联的偷看来源。</span>
-   <button type="button" className="inspection-log-clear" aria-describedby={clearNoteId} onClick={()=>{clearSecretInspections(owner);render(n=>n+1)}}><Trash2 size={13} strokeWidth={1.7} aria-hidden="true"/><span>清空记录</span></button>
+   <span className="menu-desc" id={clearNoteId}>清空运行记录时，也会移除关联的偷看来源。</span>
+   <button type="button" className="inspection-log-clear" aria-label="清空运行记录" aria-describedby={clearNoteId} onClick={()=>{clearSecretInspections(owner);render(n=>n+1)}}><Trash2 size={16} strokeWidth={1.7} aria-hidden="true"/></button>
   </div>
  </div></div>}
  </div>}

@@ -3182,39 +3182,21 @@
   margin: 0;
 }
 .chat-info-menu .inspection-log-clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 44px;
-  max-width: 100%;
-  margin-inline-start: auto;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--c-text-title);
-  font-size: calc(11.7px * var(--app-text-scale, 1));
-  font-weight: 600;
-  line-height: 1.35;
-  cursor: pointer;
-  position: relative;
-  isolation: isolate;
-}
-.chat-info-menu .inspection-log-clear::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 7px 0;
-  border-radius: inherit;
-  background: color-mix(in srgb, var(--c-text-title) 7%, var(--c-page-body-bg));
-}
-.chat-info-menu .inspection-log-clear:active::before {
-  background: color-mix(in srgb, var(--c-text-title) 13%, var(--c-page-body-bg));
-}
-.chat-info-menu .inspection-log-clear svg {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   flex: none;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--c-text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+.chat-info-menu .inspection-log-clear:active { opacity: .65; }
 
 .chat-info-menu .menu-item:not(:last-child)::after {
   left: 24px;
@@ -6353,11 +6335,16 @@
 .pv-panel .pv-header-meta{flex:1 1 0;max-width:none}
 
 /* Voice and video share a text-only archive reader, separate from live call skins. */
+.chat-info-menu .call-archive-auto-setting { padding-block: 12px; cursor: default; }
+.call-archive-shell .call-archive-menu {
+  padding-block-start: 8px;
+  gap: 8px;
+}
 .call-archive-menu .call-archive-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-block: 16px 12px;
+  margin: 0;
 }
 .call-archive-tabs > button {
   display: flex;

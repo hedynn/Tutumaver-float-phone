@@ -3,8 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronRight, Pencil, Phone, Trash2, Video, X } from "lucide-react";
 import { PageShell } from "@/components/ui/page-shell";
-import { Toggle } from "@/components/ui/form";
-import { deleteCallArchive, isAutoCallArchive, loadCallArchives, renameCallArchive, setAutoCallArchive, type CallArchive, type CallArchiveLine } from "@/lib/chat-call-archives";
+import { deleteCallArchive, loadCallArchives, renameCallArchive, type CallArchive, type CallArchiveLine } from "@/lib/chat-call-archives";
 
 const callKinds = ["voice", "video"] as const;
 const callLabels = { voice: "语音通话", video: "视频通话" } as const;
@@ -28,8 +27,7 @@ function groupArchiveLines(lines: CallArchiveLine[]) {
   return turns;
 }
 
-export function ChatCallArchivesPage({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
-  const [automatic, setAutomatic] = useState(() => isAutoCallArchive(sessionId));
+export function ChatCallArchivesPage({ sessionId, directCharacterName, onClose }: { sessionId: string; directCharacterName?: string; onClose: () => void }) {
   const [entries, setEntries] = useState(() => loadCallArchives(sessionId));
   const [tab, setTab] = useState<"voice" | "video">("voice");
   const [selected, setSelected] = useState<CallArchive | null>(null);
@@ -56,14 +54,8 @@ export function ChatCallArchivesPage({ sessionId, onClose }: { sessionId: string
   }
 
   return <div className="absolute inset-0 z-[110] bg-[var(--c-page-body-bg)]">
-    <PageShell title="通话记录" onBack={selected ? () => setSelected(null) : onClose}>
+    <PageShell title="通话记录" className="call-archive-shell" onBack={selected ? () => setSelected(null) : onClose}>
       <div className="page-menu chat-info-menu call-archive-menu">
-        <div className="menu-group">
-          <div className="menu-item">
-            <div className="menu-label-group min-w-0"><span className="menu-label">自动归档</span><span className="menu-desc">通话结束后保存文字，不保存声音或视频</span></div>
-            <div className="menu-right shrink-0"><Toggle checked={automatic} onChange={value => { setAutomatic(value); setAutoCallArchive(sessionId, value); }} /></div>
-          </div>
-        </div>
         <div className="call-archive-tabs" role="group" aria-label="通话类型">
           {callKinds.map(kind => <button key={kind} type="button" aria-pressed={tab === kind} onClick={() => setTab(kind)}>
             <span>{callLabels[kind]}</span><span className="call-archive-count">({entries.filter(entry => entry.kind === kind).length})</span>
@@ -97,7 +89,7 @@ export function ChatCallArchivesPage({ sessionId, onClose }: { sessionId: string
           </header>
           <div className="call-archive-transcript" role="region" aria-label="通话转写" tabIndex={0}>
             {turns.map(turn => <div key={turn.id} className="call-archive-turn">
-              <p className="call-archive-speaker">{turn.speaker}</p>
+              <p className="call-archive-speaker">{turn.speaker === "TA" && directCharacterName ? directCharacterName : turn.speaker}</p>
               {turn.lines.map(line => <p key={line.id} className={line.action ? "call-archive-line is-action" : "call-archive-line"}>{line.text}</p>)}
             </div>)}
           </div>

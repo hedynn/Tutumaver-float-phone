@@ -2190,20 +2190,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             return;
         }
 
-        const pendingJump = pendingSearchJumpRef.current;
-        if (pendingJump && el) {
-            const jumpIds = pendingJump.fallbackMessageId && pendingJump.fallbackMessageId !== pendingJump.messageId
-                ? [pendingJump.messageId, pendingJump.fallbackMessageId]
-                : [pendingJump.messageId];
-            const targetId = jumpIds.find(id => document.getElementById(`message-${id}`));
-            const target = targetId ? document.getElementById(`message-${targetId}`) as HTMLElement | null : null;
-            if (targetId && target) {
-                pendingSearchJumpRef.current = null;
-                scrollElementWithinContainer(el, target, { behavior: "smooth", block: "center" });
-                flashMessageHighlight(targetId);
-            } else {
-                pendingSearchJumpRef.current = null;
-            }
+        // The search effect resolves folded call members after their group can render.
+        if (pendingSearchJumpRef.current) {
             prevMsgCountRef.current = displayMessages.length;
             return;
         }
@@ -2240,7 +2228,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             el.scrollTop = el.scrollHeight;
         }
         prevMsgCountRef.current = displayMessages.length;
-    }, [displayMessages, flashMessageHighlight, restoreScrollAnchor, watchLoadMoreAnchorImages]);
+    }, [displayMessages, restoreScrollAnchor, watchLoadMoreAnchorImages]);
 
     useLayoutEffect(() => {
         if (!offlineMode) return;
@@ -5593,6 +5581,40 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         return { groups, memberSet };
     }, [projectedMessages,manualGroups,session.id]);
 
+    useLayoutEffect(() => {
+        const pendingJump = pendingSearchJumpRef.current;
+        const container = scrollRef.current;
+        if (!pendingJump || !container || offlineMode) return;
+
+        const jumpIds = [pendingJump.messageId, pendingJump.fallbackMessageId].filter((id): id is string => !!id);
+        for (const id of jumpIds) {
+            const exactIndex = projectedMessages.findIndex(message => message.id === id);
+            const index = exactIndex >= 0 ? exactIndex : projectedMessages.findIndex(message => message.displaySourceId === id);
+            const row = projectedMessages[index];
+            const callGroup = voiceCallGroups.memberSet.has(index)
+                ? voiceCallGroups.groups.find(group => group.startIdx <= index && index <= group.endIdx &&
+                    (group.messageIds ? group.messageIds.includes(row.displaySourceId || row.id) : !group.callId || row.mediaData?.callId === group.callId))
+                : undefined;
+
+            if (callGroup && !expandedVoiceCallIds.has(callGroup.startId)) {
+                // A collapsed call has no per-message DOM anchors. Expand only this call,
+                // keep the request pending, then center the wanted row on the next layout.
+                setExpandedVoiceCallIds(prev => new Set([...prev, callGroup.startId]));
+                return;
+            }
+
+            const targetId = row?.id ?? id;
+            const target = document.getElementById(`message-${targetId}`);
+            if (target instanceof HTMLElement && container.contains(target)) {
+                pendingSearchJumpRef.current = null;
+                scrollElementWithinContainer(container, target, { behavior: callGroup ? "instant" : "smooth", block: "center" });
+                flashMessageHighlight(targetId);
+                return;
+            }
+        }
+        pendingSearchJumpRef.current = null;
+    }, [projectedMessages, voiceCallGroups, expandedVoiceCallIds, offlineMode, flashMessageHighlight]);
+
     // Reuse date and batch grouping in single and group chat. A photo deck has
     // one visible representative even though its pictures are stored separately.
     const kktDisplayGroups = useMemo(() => {
@@ -6160,7 +6182,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                     <div className="chat-vc-group-border">
                                         {groupMessages.map((gMsg) => (
                                             uiRole(gMsg) === "system" ? (
-                                                <div key={gMsg.id} className="flex justify-center">
+                                                <div key={gMsg.id} id={`message-${gMsg.id}`} className="chat-msg-wrapper flex justify-center" data-role="system"
+                                                    {...(highlightMessageId === gMsg.id ? { "data-highlight": "" } : {})}>
                                                     <div
                                                         onPointerDown={(e) => { e.stopPropagation(); handleMessagePointerDown(e, gMsg.id); }}
                                                         onPointerUp={(e) => handleMessagePointerUp(e)}
@@ -6182,7 +6205,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <div key={gMsg.id} className={`chat-folded-call-row chat-msg-wrapper flex ${gMsg.role === "user" ? "justify-end" : "justify-start"}`} data-role={gMsg.role} data-consecutive="">
+                                                <div key={gMsg.id} id={`message-${gMsg.id}`} className={`chat-folded-call-row chat-msg-wrapper flex ${gMsg.role === "user" ? "justify-end" : "justify-start"}`} data-role={gMsg.role} data-consecutive=""
+                                                    {...(highlightMessageId === gMsg.id ? { "data-highlight": "" } : {})}>
                                                     <div className="chat-folded-call-content flex flex-col min-w-0 max-w-[75%]">
                                                         {session.isGroup && gMsg.role !== "user" && (
                                                             <span className="chat-group-sender-name">{groupMemberName(session, gMsg.senderCharacterId || "", gMsg.senderCharacterId ? groupCharMap.get(gMsg.senderCharacterId) : null, gMsg.senderName || "群成员")}{renderGroupRoleBadge(gMsg.senderCharacterId)}</span>
