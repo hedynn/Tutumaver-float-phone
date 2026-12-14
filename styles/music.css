@@ -1602,6 +1602,12 @@
     color: var(--c-music-accent);
 }
 
+.music-settings-close.music-settings-close--plain {
+    background: transparent;
+    border-color: transparent;
+    -webkit-tap-highlight-color: transparent;
+}
+
 .music-settings-body {
     flex: 1;
     overflow-y: auto;
