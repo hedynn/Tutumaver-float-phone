@@ -57,7 +57,7 @@
 .phone-shell .chat-room-wrapper:not([data-offline-notes="true"], [data-ii-kkt-style]) > .page-body {
   padding-top: calc(var(--page-header-safe-top, 48px) + var(--page-header-content-height) + 36px + var(--chat-plugin-header-height, 0px));
 }
-.phone-shell :is(.photos-home-header, .photos-topbar) {
+.phone-shell .photos-topbar {
   box-sizing: border-box;
   height: var(--phone-appbar-row-height, 42px);
   min-height: 0;
@@ -94,14 +94,6 @@
 .phone-shell .story-settings-header {
   grid-template-rows: minmax(0, 1fr);
 }
-.phone-shell .photos-home-header > div > span {
-  margin-bottom: 0;
-  line-height: 1;
-}
-.phone-shell .photos-home-header h1 {
-  line-height: 1;
-}
-
 /* These bars look borderless but sit in their own non-scrolling layout row. */
 .phone-shell .city-app {
   padding-top: var(--page-header-safe-top, 48px);

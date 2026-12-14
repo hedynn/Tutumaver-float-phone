@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Download,
-  MoreHorizontal,
-  ChevronLeft,
+  FolderOpen,
+  FolderPlus,
+  ListChecks,
+  Settings2,
   Image as ImageIcon,
   Images,
   Link2,
@@ -48,6 +50,7 @@ import { loadWeverseState, upsertWeverseCommunity } from "@/lib/weverse-storage"
 import { loadTwitterState, saveTwitterState } from "@/lib/twitter-storage";
 import { arrangePhotoStack } from "@/lib/photo-stack-utils";
 import { PhotoStackSheet } from "./photo-stack-sheet";
+import { PhotoHeader, type PhotoHeaderAction } from "./photo-header";
 import { photoLeavingStack, photoStackCover } from "@/lib/photo-story-data";
 import { PhotoStoryEditor } from "./photo-story-editor";
 import { PhotoTagEditor } from "./photo-tag-editor";
@@ -145,6 +148,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
   const [dragId,setDragId]=useState<string|null>(null),[dropId,setDropId]=useState<string|null>(null);
   const dragRef=useRef<string|null>(null), dropRef=useRef<string|null>(null);
   const [importMenu, setImportMenu] = useState(false);
+  const [showUsageSettings, setShowUsageSettings] = useState(false);
   const [urlSheet, setUrlSheet] = useState(false);
   const [currentTraitsByCharacter, setCurrentTraitsByCharacter] = useState(initialLibrary.currentTraitsByCharacter);
   const [preferences, setPreferences] = useState(initialLibrary.preferences);
@@ -236,7 +240,6 @@ export function PhotosApp({ onClose, onNotice }: Props) {
     uploadDraftRef.current = uploadDraft;
   }, [uploadDraft]);
 
-  useEffect(() => { setExpandedStackId(null); }, [scope, tab]);
   useEffect(() => { setSelectedAlbumId(null); }, [scope]);
   useEffect(() => { setSelecting(false); setSelectedIds([]); setExpandedStackId(null); }, [scope, selectedAlbumId, tab]);
   useEffect(() => {
@@ -504,8 +507,8 @@ export function PhotosApp({ onClose, onNotice }: Props) {
   const renderSelectionBar = () => selecting ? <div className="photos-selection-bar" role="toolbar" aria-label="整理已选照片">
     <span>已选 {selectedIds.length} 张</span>
     <button type="button" className="photos-danger-btn" disabled={!selectedIds.length} onClick={() => void deleteSelectedPhotos()}>删除</button>
-    {(!albumOrigin || albumCharacterId) && <button type="button" disabled={!selectedIds.length} onClick={openSelectedAlbum}>加入相册</button>}
-    <button type="button" disabled={!selectedIds.length} onClick={() => setStackPickerIds(selectedIds)}>套图</button>
+    {scope && (!albumOrigin || albumCharacterId) && <button type="button" disabled={!selectedIds.length} onClick={openSelectedAlbum}>加入相册</button>}
+    {scope && <button type="button" disabled={!selectedIds.length} onClick={() => setStackPickerIds(selectedIds)}>套图</button>}
     {albumCharacterId && albums.some(album => album.id === selectedAlbumId) ? <button type="button" disabled={!selectedIds.length} onClick={() => { setPhotoAlbumMembership(selectedAlbumId!, selectedIds, false); setSelectedIds([]); }}>移出相册</button> : null}
   </div> : null;
 
@@ -663,8 +666,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
         <div className="photos-empty">
           <span className="photos-empty-icon"><Images size={30} strokeWidth={1.5} /></span>
           <strong>{albumOrigin || (tab === "library" && !scope) ? "还没有生成图片" : "还没有照片"}</strong>
-          <p>{albumOrigin ? "已归入这个相册的生图会显示在这里。" : tab === "library" && !scope ? "应用内生成的图片会汇总在这里。" : "在当前相册上传照片。"}</p>
-          {!albumOrigin && !(tab === "library" && !scope) && <button type="button" onClick={openPicker}>上传照片</button>}
+          <p>{albumOrigin ? "已归入这个相册的生图会显示在这里。" : tab === "library" && !scope ? "应用内生成的图片会汇总在这里。" : "可从右上角菜单上传照片。"}</p>
         </div>
       );
     }
@@ -708,11 +710,59 @@ export function PhotosApp({ onClose, onNotice }: Props) {
       </button>)}</div></>;
   }
 
+  const toggleSelecting = () => { setSelecting(value => !value); setSelectedIds([]); };
+  const selectionActions = (items: PhotoRecord[]): PhotoHeaderAction[] => {
+    if (!selecting) return [{ id: "select", label: "选择照片", icon: ListChecks, disabled: !items.length, run: toggleSelecting }];
+    return [
+      { id: "finish", label: "完成选择", icon: Check, run: toggleSelecting },
+      { id: "all", label: "全选", icon: ListChecks, disabled: !items.length, run: () => setSelectedIds(items.map(photo => photo.id)) },
+    ];
+  };
+
+  const usageAction: PhotoHeaderAction = { id: "usage", label: "照片使用设置", icon: Settings2, run: () => setShowUsageSettings(true) };
+  const uploadAction: PhotoHeaderAction = { id: "upload", label: "上传照片", icon: Plus, run: () => {
+    if (selectedAlbumId === "all") { onNotice?.("请先进入一个自建相册，再上传照片。"); return; }
+    setImportMenu(true);
+  } };
+  const generatedPhotos = photos.filter(photo => photo.origin === "generated");
+
+  function renderUsageSettings() {
+    return (
+      <div className="photos-sheet-backdrop">
+        <section className="photos-sheet" role="dialog" aria-modal="true" aria-label="照片使用设置"
+          onKeyDown={event => { if (event.key === "Escape") setShowUsageSettings(false); }}>
+          <header className="photos-sheet-header">
+            <button type="button" aria-label="关闭照片使用设置" autoFocus onClick={() => setShowUsageSettings(false)}><X size={19} /></button>
+            <div><strong>照片使用设置</strong></div>
+          </header>
+          <div className="photos-sheet-scroll">
+            <section className="photos-sheet-section">
+              <div className="photos-sheet-section-title">
+                <strong>媒体解析策略</strong>
+                <span>只有引入的角色和账号会读取 Photos。缺图先保留文字描述，点生图才调用已配置的图片 API。</span>
+              </div>
+              <div className="photos-usage-setting-row">
+                <span>解析调试</span>
+                <Toggle checked={preferences.resolverDebug === true} onChange={value => setPhotoLibraryPreferences({ resolverDebug: value })} label="解析调试" />
+              </div>
+              {photos.some(photo => photo.origin !== "generated" && photo.visionStatus !== "done") ? (
+                <button type="button" className="photos-usage-setting-row photos-usage-setting-action" onClick={() => void analyzePendingPhotos()}>
+                  <span>识别待处理</span><RefreshCw size={16} aria-hidden="true" />
+                </button>
+              ) : null}
+            </section>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   function renderOverlays() {
     return <>
+      {showUsageSettings ? renderUsageSettings() : null}
       {stackPickerIds ? <PhotoStackSheet photos={scope ? scopedPhotos : photos} selectedIds={stackPickerIds} imageMap={imageMap} onChoose={coverId => stackPhotos(stackPickerIds, coverId)} onClose={() => setStackPickerIds(null)} /> : null}
       {uploadDraft ? renderUploadSheet() : null}
-      {importMenu ? <div className="photos-sheet-backdrop"><section className="photos-sheet" role="dialog" aria-modal="true" aria-label="导入照片方式"><header className="photos-sheet-header"><button type="button" onClick={() => setImportMenu(false)} aria-label="关闭"><X size={19} /></button><div><strong>导入照片</strong><span>选择导入方式</span></div></header><div className="photos-sheet-scroll photos-import-options"><button type="button" onClick={() => { setImportMenu(false); openPicker(); }}><ImageIcon size={18} /> 本地图片</button><button type="button" onClick={() => { setImportMenu(false); setUrlSheet(true); }}><Link2 size={18} /> 图片 URL · 可批量导入</button></div></section></div> : null}
+      {importMenu ? <div className="photos-sheet-backdrop"><section className="photos-sheet" role="dialog" aria-modal="true" aria-label="导入照片方式"><header className="photos-sheet-header"><button type="button" onClick={() => setImportMenu(false)} aria-label="关闭"><X size={19} /></button><div><strong>导入照片</strong><span>选择导入方式</span></div></header><div className="photos-sheet-scroll"><div className="photos-import-options"><button type="button" onClick={() => { setImportMenu(false); openPicker(); }}><ImageIcon size={18} /> 本地图片</button><button type="button" onClick={() => { setImportMenu(false); setUrlSheet(true); }}><Link2 size={18} /> 图片 URL · 可批量导入</button></div></div></section></div> : null}
       {urlSheet ? <PhotoUrlSheet onClose={() => setUrlSheet(false)} onReady={(files, urls) => { setUrlSheet(false); handleFiles(files, urls); }} /> : null}
       {albumSheet ? <PhotoAlbumSheet key={albumSheet.characterId} {...albumSheet} albums={albums} onCreated={id => setSelectedAlbumId(id)} onClose={() => setAlbumSheet(null)} /> : null}
     </>;
@@ -728,21 +778,16 @@ export function PhotosApp({ onClose, onNotice }: Props) {
     const stackMemberCount = photos.filter((photo) => photo.stackId === detailPhoto.id).length;
     return (
       <section className="photos-app photos-detail-view">
-        <header className="photos-topbar">
-          <button type="button" className="photos-round-btn" onClick={() => setDetailId(null)} aria-label="返回">
-            <ChevronLeft size={21} />
-          </button>
-          <div className="photos-topbar-title">
-            <strong>{detailPhoto.displayName || "照片"}</strong>
-            <span>{formatPhotoDate(detailPhoto.createdAt)}</span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            <button type="button" className="photos-round-btn" disabled={!imageUrl}
-              onClick={() => void saveLibraryImageToDevice(imageUrl, detailPhoto.originalName || detailPhoto.displayName || "Float照片").then(message => onNotice?.(message)).catch(error => onNotice?.(error instanceof Error ? error.message : "保存失败"))}
-              aria-label="保存图片到手机" title="保存图片到手机"><Download size={19}/></button>
-            <button type="button" className="photos-round-btn photos-danger-btn" onClick={() => void deleteDetailPhoto()} aria-label="删除照片"><Trash2 size={18}/></button>
-          </div>
-        </header>
+        <PhotoHeader key="photo-detail" title={detailPhoto.displayName || "照片"} caption={formatPhotoDate(detailPhoto.createdAt)}
+          onBack={() => setDetailId(null)} actions={[
+            { id: "save", label: "保存到手机", icon: Download, disabled: !imageUrl, run: () => {
+              if (!imageUrl) return;
+              void saveLibraryImageToDevice(imageUrl, detailPhoto.originalName || detailPhoto.displayName || "Float照片")
+                .then(message => onNotice?.(message))
+                .catch(error => onNotice?.(error instanceof Error ? error.message : "保存失败"));
+            } },
+            { id: "delete", label: "删除照片", icon: Trash2, danger: true, run: () => void deleteDetailPhoto() },
+          ]} />
 
         <main className="photos-detail-scroll">
           <div className="photos-detail-image-wrap">
@@ -949,27 +994,18 @@ export function PhotosApp({ onClose, onNotice }: Props) {
   if (scope) {
     return (
       <section className="photos-app">
-        <header className="photos-topbar">
-          <button type="button" className="photos-round-btn" onClick={() => selectedAlbumId ? setSelectedAlbumId(null) : setScope(null)} aria-label="返回">
-            <ChevronLeft size={21} />
-          </button>
-          <div className="photos-topbar-title">
-            <strong>{scopeTitle}</strong>
-            <span>{scopedPhotos.length} 张照片</span>
-          </div>
-          {!albumCharacterId ? <button type="button" className="photos-text-btn" onClick={() => { setSelecting(!selecting); setSelectedIds([]); }}>{selecting ? "取消" : "选择"}</button> : null}
-          {(!albumOrigin || (albumCharacterId && !selectedAlbumId)) && <button type="button" className="photos-round-btn" onClick={() => {
-            if (albumCharacterId && !selectedAlbumId) setAlbumSheet({ characterId: albumCharacterId, origin: albumOrigin, photoIds: [], mode: "create" });
-            else if (selectedAlbumId === "all") onNotice?.("请先进入一个自建相册，再上传照片。");
-            else setImportMenu(true);
-          }} aria-label={albumCharacterId && !selectedAlbumId ? "新建相册" : "上传照片"}><Plus size={20} /></button>}
-        </header>
-        {albumCharacterId ? <div className="photos-organize-bar">
-          {!selectedAlbumId ? <button type="button" aria-label="管理已有相册" onClick={() => setAlbumSheet({ characterId: albumCharacterId, origin: albumOrigin, photoIds: [], mode: "manage" })}><MoreHorizontal size={18}/></button> : <>
-            <button type="button" onClick={() => { setSelecting(!selecting); setSelectedIds([]); }}>{selecting ? "取消选择" : "选择照片"}</button>
-            {selecting ? <button type="button" onClick={() => setSelectedIds((expandedStackId ? scopedPhotos.filter(photo => photo.id === expandedStackId || photo.stackId === expandedStackId) : scopedPhotos).map(photo => photo.id))}>全选</button> : expandedStackId ? <button type="button" onClick={() => setAlbumSheet({ characterId: albumCharacterId, origin: albumOrigin, photoIds: scopedPhotos.filter(photo => photo.id === expandedStackId || photo.stackId === expandedStackId).map(photo => photo.id) })}>整套加入相册</button> : null}
-          </>}
-        </div> : null}
+        <PhotoHeader key="photo-scope" title={scopeTitle} caption={`${scopedPhotos.length} 张照片`}
+          onBack={() => selectedAlbumId ? setSelectedAlbumId(null) : setScope(null)} actions={[
+            ...(albumCharacterId && !selectedAlbumId ? [
+              { id: "new-album", label: "新建相册", icon: FolderPlus, run: () => setAlbumSheet({ characterId: albumCharacterId, origin: albumOrigin, photoIds: [], mode: "create" }) },
+              { id: "manage-albums", label: "管理相册", icon: FolderOpen, run: () => setAlbumSheet({ characterId: albumCharacterId, origin: albumOrigin, photoIds: [], mode: "manage" }) },
+            ] : selectionActions(expandedStackId ? scopedPhotos.filter(photo => photo.id === expandedStackId || photo.stackId === expandedStackId) : scopedPhotos)),
+            ...(!albumOrigin && (!albumCharacterId || !!selectedAlbumId) ? [uploadAction] : []),
+            ...(albumCharacterId && selectedAlbumId && expandedStackId && !selecting ? [{
+              id: "add-stack", label: "整套加入相册", icon: Images, run: () => setAlbumSheet({ characterId: albumCharacterId, origin: albumOrigin, photoIds: scopedPhotos.filter(photo => photo.id === expandedStackId || photo.stackId === expandedStackId).map(photo => photo.id) }),
+            }] : []),
+            usageAction,
+          ]} />
         <main className="photos-library-scroll">
           {scope.type === "character" && !selectedAlbumId ? (
             <section className="photos-current-traits-card">
@@ -1010,7 +1046,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
               setUploadDraft(null);
             }} aria-label="取消"><X size={19} /></button>
             <div><strong>导入照片</strong><span>{uploadDraft.files.length} 张</span></div>
-            <button type="button" className="photos-sheet-done" disabled={uploading || uploadDraft.files.length === 0} onClick={() => void importPhotos()}>
+            <button type="button" disabled={uploading || uploadDraft.files.length === 0} onClick={() => void importPhotos()}>
               {uploading ? `${uploadProgress.current}/${uploadProgress.total}` : "完成"}
             </button>
           </header>
@@ -1083,45 +1119,16 @@ export function PhotosApp({ onClose, onNotice }: Props) {
 
   return (
     <section className="photos-app">
-      <header className="photos-home-header">
-        <button type="button" className="photos-round-btn" onClick={onClose} aria-label="返回桌面">
-          <ChevronLeft size={21} />
-        </button>
-        <div>
-          <h1>{tab === "library" ? "首页" : tab === "people" ? "人物" : tab === "pools" ? "专用媒体池" : "共享"}</h1>
-        </div>
-        {tab === "library" ? <button type="button" className="photos-text-btn" onClick={() => { setSelecting(!selecting); setSelectedIds([]); }}>{selecting ? "取消" : "选择"}</button> : null}
-        {tab !== "library" && tab !== "people" && <button type="button" className="photos-add-btn" onClick={() => setImportMenu(true)} aria-label="导入照片">
-          <Plus size={20} />
-        </button>}
-      </header>
+      <PhotoHeader key={`photos-home:${tab}`} title={tab === "library" ? "首页" : tab === "people" ? "人物" : tab === "pools" ? "专用媒体池" : "共享"}
+        backLabel="返回桌面" onBack={selecting ? toggleSelecting : onClose} actions={[
+          ...(tab === "library" ? selectionActions(generatedPhotos) : []),
+          uploadAction,
+          usageAction,
+        ]} />
 
       <main className="photos-library-scroll photos-home-scroll">
-        {tab === "library" ? (
+        {tab === "library" ? selecting ? renderPhotoGrid(generatedPhotos) : (
           <>
-            <details className="photos-strategy-card photos-disclosure"><summary>照片使用设置</summary>
-              <div className="photos-strategy-head">
-                <div>
-                  <strong>媒体解析策略</strong>
-                  <span>只有引入的角色和账号会读取 Photos。缺图先保留文字描述，点生图才调用已配置的图片 API。</span>
-                </div>
-                {photos.some(photo => photo.origin !== "generated" && photo.visionStatus !== "done") ? (
-                  <button type="button" className="photos-mini-action" onClick={() => void analyzePendingPhotos()}>
-                    <RefreshCw size={13} />
-                    <span>识别待处理</span>
-                  </button>
-                ) : null}
-              </div>
-
-              <label>
-                <span>解析调试</span>
-                <select value={preferences.resolverDebug ? "on" : "off"} onChange={(event) => setPhotoLibraryPreferences({ resolverDebug: event.target.value === "on" })}>
-                  <option value="off">关闭</option>
-                  <option value="on">开启</option>
-                </select>
-              </label>
-            </details>
-
             {photos.length > 0 ? (
               <div className="photos-library-summary">
                 <strong>生图图库</strong>
@@ -1162,7 +1169,6 @@ export function PhotosApp({ onClose, onNotice }: Props) {
               <span className="photos-empty-icon"><Users size={30} strokeWidth={1.5} /></span>
               <strong>还没有人物相册</strong>
               <p>导入照片并关联角色后，这里会自动出现。</p>
-              <button type="button" onClick={openPicker}>导入照片</button>
             </div>
           )
         ) : null}
@@ -1189,7 +1195,6 @@ export function PhotosApp({ onClose, onNotice }: Props) {
               <span className="photos-empty-icon"><Link2 size={30} strokeWidth={1.5} /></span>
               <strong>还没有角色共享相册</strong>
               <p>导入时关联两位角色，再打开“加入角色共享相册”。</p>
-              <button type="button" onClick={openPicker}>导入照片</button>
             </div>
           )
         ) : null}

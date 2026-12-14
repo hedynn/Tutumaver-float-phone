@@ -35,7 +35,7 @@ export function PhotoUrlSheet({ onClose, onReady }: { onClose: () => void; onRea
   };
   const ready = rows.filter((row): row is Row & { file: File } => Boolean(row.file));
   return <div className="photos-sheet-backdrop">
-    <section className="photos-sheet photos-organize-sheet" role="dialog" aria-modal="true" aria-label="链接导入">
+    <section className="photos-sheet photos-url-sheet" role="dialog" aria-modal="true" aria-label="链接导入">
       <header className="photos-sheet-header"><button type="button" onClick={() => { controllerRef.current?.abort(); onClose(); }} aria-label="关闭"><X size={19} /></button><div><strong>链接导入</strong><span>图片直链 · 每行一条 · 最多 100 条</span></div><button type="button" disabled={running || !ready.length} onClick={() => onReady(ready.map(row => row.file), ready.map(row => row.url))}>添加 {ready.length || ""}</button></header>
       <div className="photos-sheet-scroll">
         <label className="photos-edit-row"><span>图片 URL</span><textarea className="photos-url-input" value={text} disabled={running} onChange={event => setText(event.target.value)} placeholder={"https://example.com/photo-1.jpg\nhttps://example.com/photo-2.jpg"} /></label>

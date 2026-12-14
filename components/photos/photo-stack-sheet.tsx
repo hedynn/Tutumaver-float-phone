@@ -15,11 +15,11 @@ export function PhotoStackSheet({ photos, selectedIds, imageMap, onChoose, onClo
   const selected = new Set(selectedIds);
   const covers = photos.filter(photo => !selected.has(photo.id) && (!photo.stackId || !photos.some(other => other.id === photo.stackId)));
   return <div className="photos-sheet-backdrop">
-    <section className="photos-sheet photos-stack-sheet" role="dialog" aria-modal="true" aria-label="选择套图封面">
+    <section className="photos-sheet" role="dialog" aria-modal="true" aria-label="选择套图封面">
       <header className="photos-sheet-header">
         <button type="button" onClick={onClose} aria-label="关闭"><X size={19} /></button>
         <div><strong>加入套图</strong><span>看图选一组 · 已选 {selectedIds.length} 张</span></div>
-        <button type="button" className="photos-sheet-done" disabled={!choice} onClick={() => choice && onChoose(choice)}>加入</button>
+        <button type="button" disabled={!choice} onClick={() => choice && onChoose(choice)}>加入</button>
       </header>
       <div className="photos-sheet-scroll">
         {selectedIds.length > 1 ? <button type="button" className="photos-stack-create" onClick={() => onChoose()}><Images size={20} /><span>用已选照片组成新套图<small>无需起名字，以第一张为封面</small></span></button> : null}
