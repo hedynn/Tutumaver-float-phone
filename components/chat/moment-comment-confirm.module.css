@@ -1,21 +1,19 @@
 .overlay:global(.modal-overlay) {
     position: absolute;
     inset: 0;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: auto;
     height: auto;
     overscroll-behavior: contain;
     animation: none;
 }
 
-.anchored:global(.modal-dialog) {
-    position: absolute;
-}
-
-.anchored:global(.modal-dialog),
-.centered:global(.modal-dialog) {
+.overlay > .centered:global(.modal-dialog) {
     box-sizing: border-box;
+    width: min(80%, 360px);
+    max-width: calc(100% - 24px);
     animation: none;
     text-align: center;
     max-height: calc(100% - 16px);
@@ -23,7 +21,7 @@
     overscroll-behavior: contain;
 }
 
-.anchored > *, .centered > * { flex-shrink: 0; }
+.centered > * { flex-shrink: 0; }
 
 .preview {
     display: -webkit-box;
@@ -33,7 +31,7 @@
     overflow-wrap: anywhere;
 }
 
-.anchored :global(.modal-body) > .preview {
+.centered :global(.modal-body) > .preview {
     margin: 0 0 8px;
     color: var(--c-text-title);
 }

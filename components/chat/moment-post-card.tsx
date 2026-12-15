@@ -30,7 +30,6 @@ import { retryMomentGeneratedPhoto } from "@/lib/generated-image-retry";
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { AlertCircle, Trash2, MoreHorizontal, MapPin, Heart, MessageCircle, Pencil } from "lucide-react";
-import { placeMomentCommentConfirm } from "./moment-comment-confirm-position";
 import confirmStyle from "./moment-comment-confirm.module.css";
 import { getMomentsScreenName, getPostPhotos } from "@/lib/moments-profile";
 import { MomentsPhotoImage, useMomentsPhotoUrl } from "./moments-photo";
@@ -77,7 +76,8 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
     const [postLocationDraft, setPostLocationDraft] = useState("");
     const [editingComment, setEditingComment] = useState<MomentComment | null>(null);
     const [commentDraft, setCommentDraft] = useState("");
-    const [deleteCommentTarget, setDeleteCommentTarget] = useState<{ comment: MomentComment; button: HTMLButtonElement; row: HTMLElement; host: HTMLElement; ids: ReadonlySet<string> } | null>(null);
+    const [deleteCommentTarget, setDeleteCommentTarget] = useState<{ comment: MomentComment; button: HTMLButtonElement; host: HTMLElement; body: HTMLElement; scrollTop: number; ids: ReadonlySet<string> } | null>(null);
+    const commentDeleteRestoreRef = useRef<typeof deleteCommentTarget>(null);
     const [commentDeleteInvalid, setCommentDeleteInvalid] = useState(false);
     const commentConfirmRef = useRef<HTMLDivElement>(null);
     const commentConfirmId = useId();
@@ -241,35 +241,29 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
         event.stopPropagation();
         const button = event.currentTarget;
         const host = button.closest<HTMLElement>(".moments-feed-page");
-        const row = button.closest<HTMLElement>(".feed-comment-row, .feed-comment-child");
-        if (!host || !row) return;
+        const body = host?.querySelector<HTMLElement>(":scope > .page-body");
+        if (!host || !body) return;
         const ids = collectMomentCommentThread(post.id, comment.id);
         if (!ids.size) return;
         setCommentDeleteInvalid(false);
-        setDeleteCommentTarget({ comment, button, row, host, ids });
+        setDeleteCommentTarget({ comment, button, host, body, scrollTop: body.scrollTop, ids });
     };
     const closeCommentDelete = useCallback((restoreFocus = false) => {
-        if (restoreFocus && deleteCommentTarget?.button.isConnected) {
-            deleteCommentTarget.button.focus({ preventScroll: true });
-        }
+        if (restoreFocus) commentDeleteRestoreRef.current = deleteCommentTarget;
         setDeleteCommentTarget(null);
     }, [deleteCommentTarget]);
 
     useLayoutEffect(() => {
-        if (!deleteCommentTarget) return;
-        const { row, host } = deleteCommentTarget;
+        if (!deleteCommentTarget) {
+            const restore = commentDeleteRestoreRef.current;
+            if (!restore) return;
+            commentDeleteRestoreRef.current = null;
+            if (restore.button.isConnected) restore.button.focus({ preventScroll: true });
+            if (restore.body.isConnected && restore.body.scrollTop !== restore.scrollTop) restore.body.scrollTop = restore.scrollTop;
+            return;
+        }
         const popup = commentConfirmRef.current;
-        const overlay = popup?.parentElement;
-        const feedBody = host.querySelector<HTMLElement>(":scope > .page-body");
-        const feedHeader = host.querySelector<HTMLElement>(":scope > header");
-        if (!popup || !overlay) return;
-        const layout = () => {
-            if (!placeMomentCommentConfirm(popup, overlay, row, feedBody, feedHeader)) closeCommentDelete();
-        };
-        const closeWhenScrolling = (event: Event) => {
-            if (event.target instanceof Node && popup.contains(event.target)) return;
-            closeCommentDelete();
-        };
+        if (!popup) return;
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key === "Escape") {
                 event.preventDefault();
@@ -285,24 +279,11 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                 }
             }
         };
-        const viewport = window.visualViewport;
-        layout();
-        const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(layout) : null;
-        observer?.observe(popup);
-        viewport?.addEventListener("resize", layout);
-        viewport?.addEventListener("scroll", closeWhenScrolling);
-        window.addEventListener("resize", layout);
-        document.addEventListener("scroll", closeWhenScrolling, true);
         document.addEventListener("keydown", onKeyDown, true);
         popup.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-        return () => {
-            observer?.disconnect();
-            viewport?.removeEventListener("resize", layout);
-            viewport?.removeEventListener("scroll", closeWhenScrolling);
-            window.removeEventListener("resize", layout);
-            document.removeEventListener("scroll", closeWhenScrolling, true);
-            document.removeEventListener("keydown", onKeyDown, true);
-        };
+        const { body, scrollTop } = deleteCommentTarget;
+        if (body.scrollTop !== scrollTop) body.scrollTop = scrollTop;
+        return () => document.removeEventListener("keydown", onKeyDown, true);
     }, [deleteCommentTarget, closeCommentDelete]);
 
     const handleConfirmCommentDelete = () => {
@@ -684,7 +665,7 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                 >
                     <div
                         ref={commentConfirmRef}
-                        className={`modal-dialog ${confirmStyle.anchored}`}
+                        className={`modal-dialog ${confirmStyle.centered}`}
                         data-ui="modal-dialog"
                         role="alertdialog"
                         aria-modal="true"
