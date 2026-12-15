@@ -458,6 +458,13 @@ export function DebugPromptPanel() {
             const history = session ? loadStoryMessages(session.id) : [];
             const result = await previewStoryPromptPayload(storyCharacterId, history, {
                 sessionContextExcludedTags: session?.contextExcludedTags,
+                settings: session?.settings,
+                participantIds: session?.participantIds,
+                storyMemory: session ? {
+                    independent: session.independentStory,
+                    inheritRecentMemory: session.inheritRecentMemory,
+                    startedAt: session.createdAt,
+                } : undefined,
             });
             setStoryResult(result);
             setExpandedIdx(new Set()); setBadgesShownIdx(new Set());

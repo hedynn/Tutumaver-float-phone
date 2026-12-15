@@ -406,6 +406,13 @@ function isPromptEnabled(prompt: Prompt, promptOrder?: PromptOrderEntry[]): bool
 }
 
 
+/** Unbound presets keep the fallback; a bound preset must opt in with its marker. */
+export function isShortTermHistoryEnabled(preset?: PresetConfig | null): boolean {
+    if (!preset) return true;
+    const marker = preset.prompts.find(p => p.marker && (p.identifier === "shortTermMemory" || p.identifier === "chatHistory"));
+    return Boolean(marker && isPromptEnabled(marker, preset.prompt_order));
+}
+
 // ── Helper: sanitize identifier into valid XML tag name ──
 function toXmlTag(identifier: string): string {
     // Replace non-alphanumeric (except _ and -) with underscore, ensure starts with letter
@@ -911,13 +918,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
     // --- CHAT HISTORY / SHORT-TERM MEMORY ---
     // shortTermMemory/chatHistory 标记条目被关闭时，跳过聊天历史与短期记忆注入
     // （标记的分界作用不受开关影响，见 prompt_order 循环）
-    const historyMarkerPrompt = preset
-        ? preset.prompts.find(p => p.marker && (p.identifier === "shortTermMemory" || p.identifier === "chatHistory"))
-        : undefined;
-    // 条目存在且开启才注入；条目被关闭或预设中没有该条目都不注入（没有就没有）。
-    // 仅在完全未选择预设时保持注入兜底。
-    const historyInjectionEnabled = !preset
-        || (historyMarkerPrompt ? isPromptEnabled(historyMarkerPrompt, preset.prompt_order) : false);
+    const historyInjectionEnabled = isShortTermHistoryEnabled(preset);
     const useChronologicalShortTerm = hasRawTimeline;
 
     if (!historyInjectionEnabled) {
@@ -2074,13 +2075,7 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
 
     const useChronologicalShortTerm = hasRawTimeline;
     // shortTermMemory/chatHistory 标记条目被关闭时，跳过聊天历史与短期记忆注入
-    const groupHistoryMarkerPrompt = preset
-        ? preset.prompts.find(p => p.marker && (p.identifier === "shortTermMemory" || p.identifier === "chatHistory"))
-        : undefined;
-    // 条目存在且开启才注入；条目被关闭或预设中没有该条目都不注入（没有就没有）。
-    // 仅在完全未选择预设时保持注入兜底。
-    const historyInjectionEnabled = !preset
-        || (groupHistoryMarkerPrompt ? isPromptEnabled(groupHistoryMarkerPrompt, preset.prompt_order) : false);
+    const historyInjectionEnabled = isShortTermHistoryEnabled(preset);
 
     // 4. Short-term memory / chat history
     if (!historyInjectionEnabled) {

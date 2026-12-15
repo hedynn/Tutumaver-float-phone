@@ -9,13 +9,14 @@ import {
   resolveUserIdentity,
 } from "./settings-storage";
 import type { ApiConfig, PresetConfig, RegexConfig, WorldBookConfig } from "./settings-types";
-import { assemblePromptPayload, type LLMMessage } from "./llm-prompt-assembler";
+import { assemblePromptPayload, isShortTermHistoryEnabled, type LLMMessage } from "./llm-prompt-assembler";
 import { previewMessagesForApi, sendLLMRequest, sendLLMStreamRequest, stripPresetTexts, ChatEngineError } from "./chat-engine";
 import { createStoryPreviewWriter } from "./story-stream-preview";
 import { loadMemoryConfig } from "./memory-storage";
 import { retrieveCoreMemoriesForPrompt, retrieveMemoriesForPrompt } from "./memory-service";
 import { formatCoreMemories, formatLongTermMemories } from "./memory-injector";
 import { prepareShortTermContext } from "./short-term-assembler";
+import { loadStoryOfflineContinuityEntries } from "./chat-offline-context";
 import { buildCalendarScheduleMarker, getCurrentCalendarScheduleForPrompt } from "./calendar-storage";
 import { getWeekStartIso } from "./calendar-utils";
 import { parseStoryResponse } from "./story-parser";
@@ -301,6 +302,16 @@ async function buildStoryPromptMessages(
   const historyMessages = history.map((message) => toHistoryMessage(message, contextExcludedTags));
   const memConfig = loadMemoryConfig();
   const independent = Boolean(storyMemory?.independent);
+  const afterTimestamp = storyMemory?.inheritRecentMemory === false ? storyMemory.startedAt : undefined;
+  const offlineContinuity = !independent && new Set(participantIds ?? [characterId]).size <= 1
+    && memConfig.shortTermAllowedSources?.chat !== false && isShortTermHistoryEnabled(preset)
+    ? loadStoryOfflineContinuityEntries(characterId, {
+      userIdentityId: userIdentity?.id,
+      afterTimestamp,
+      // Retrying an older turn must not reveal offline events recorded after that turn.
+      throughTimestamp: historyMessages.at(-1)?.createdAt,
+      contextExcludedTags,
+    }) : [];
   const context = independent
     ? {
       recentBlocks: [],
@@ -311,7 +322,8 @@ async function buildStoryPromptMessages(
     : prepareShortTermContext(characterId, "story", {
       userName: userIdentity?.name ?? "用户",
       history: historyMessages,
-      afterTimestamp: storyMemory?.inheritRecentMemory === false ? storyMemory.startedAt : undefined,
+      afterTimestamp,
+      additionalTimelineEntries: offlineContinuity,
     });
   const { recentBlocks, truncatedHistory, wbActivationContext, unifiedRecentItems } = context;
 
@@ -371,15 +383,17 @@ async function buildStoryPromptMessages(
 export async function previewStoryPromptPayload(
   characterId: string,
   history: StoryMessage[],
-  options?: { sessionContextExcludedTags?: string },
+  options?: Pick<StoryGenerationOptions, "sessionContextExcludedTags" | "settings" | "participantIds" | "storyMemory">,
 ): Promise<StoryPreviewResult> {
   const character = loadCharacters().find((item) => item.id === characterId);
   if (!character) {
     throw new ChatEngineError(`Character not found: ${characterId}`);
   }
-  const { apiConfig, preset, regexes, worldBooks } = resolveStoryConfigs(characterId);
+  const { apiConfig, preset: resolvedPreset, regexes, worldBooks } = resolveStoryConfigs(characterId);
+  const preset = selectStoryPresetPrompts(resolvedPreset, options?.settings?.enabledPresetPromptIds);
   const effectiveContextExcludedTags = options?.sessionContextExcludedTags?.trim() || DEFAULT_STORY_CONTEXT_EXCLUDED_TAGS;
-  const llmMessages = await buildStoryPromptMessages(characterId, history, preset, regexes, worldBooks, effectiveContextExcludedTags);
+  const llmMessages = await buildStoryPromptMessages(characterId, history, preset, regexes, worldBooks, effectiveContextExcludedTags,
+    options?.settings, undefined, options?.participantIds, options?.storyMemory);
   return {
     messages: previewMessagesForApi(apiConfig, preset, llmMessages),
     characterName: character.name,

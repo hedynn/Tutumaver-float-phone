@@ -1102,6 +1102,7 @@ export function prepareShortTermContext(
         excludeEntryIds?: string[];
         includeNativeToolHistory?: boolean;
         includeDirectChatEntries?: boolean;
+        additionalTimelineEntries?: NativeTimelineEntry[];
         /** Freeze cross-app knowledge for an unfinished offline scene. */
         beforeTimestamp?: string;
         /** 只读取该时间之后的跨应用最近事件；剧情分线用它隔离创建前的短期记忆。 */
@@ -1132,6 +1133,10 @@ export function prepareShortTermContext(
     const memConfig = loadMemoryConfig();
     const paused=appId!=='netflix'?netflixPausedContext(characterId):null;
     if(paused?.id)timeline.push({...paused,sourceApp:'netflix',sourceDetail:'netflix',transient:true});
+    if (options?.additionalTimelineEntries?.length) {
+        timeline.push(...options.additionalTimelineEntries);
+        timeline.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    }
     timeline = filterTimelineByAllowedSources(timeline, memConfig.shortTermAllowedSources);
     if (options?.beforeTimestamp) timeline = timeline.filter(entry => (entry.recordedAt || entry.timestamp) <= options.beforeTimestamp!);
 
