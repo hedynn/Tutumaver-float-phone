@@ -12,6 +12,7 @@ import { refreshWalletLiving, suggestWalletBase } from "@/lib/wallet-life-genera
 import { WALLET_CURRENCIES, WALLET_UPDATED_EVENT, formatCurrencyAmount, getWalletAssetEstimate, getWalletAccountBalance, getWalletCurrencyBalance, getWalletVisibleCurrencies, getWalletExchangeTargets, convertWalletCurrency, exchangeWalletAmount, loadWalletState, recordWalletManual, repayWalletCredit, saveWalletState, setWalletCurrencyBalance } from "@/lib/wallet-storage";
 import { walletBankCardNames, walletBankForCurrencyChange } from "@/lib/wallet-bank-labels";
 import { WalletBankCard } from "./wallet-bank-card";
+import { bindWalletCardSnap } from "./wallet-card-snap";
 import { WalletTransactionReceipt } from "./wallet-transaction-receipt";
 import cardStyles from "./wallet-bank-card.module.css";
 import styles from "./wallet-ledger.module.css";
@@ -86,31 +87,8 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
     const strip = cardStripRef.current;
     if (!strip || cardCount < 2) return;
 
-    let frame: number | undefined;
-    const onScroll = () => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        const center = strip.scrollLeft + strip.clientWidth / 2;
-        let nearest: HTMLElement | undefined;
-        let distance = Infinity;
-        for (const card of Array.from(strip.children) as HTMLElement[]) {
-          const gap = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
-          if (gap < distance) {
-            nearest = card;
-            distance = gap;
-          }
-        }
-        if (nearest?.dataset.accountId) setActiveCard(nearest.dataset.accountId);
-      });
-    };
-
-    strip.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      strip.removeEventListener("scroll", onScroll);
-      if (frame !== undefined) cancelAnimationFrame(frame);
-    };
-  }, [cardCount]);
+    return bindWalletCardSnap(strip, setActiveCard);
+  }, [cardCount, ownerId]);
 
   function changeBillFilter(next: BillFilter) {
     const scroller = mainScrollRef.current;
@@ -284,22 +262,26 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
     <main ref={mainScrollRef} style={{ overflowY: "auto", overflowAnchor: "none", overscrollBehaviorY: "contain", minHeight: 0, flex: 1, padding: "var(--phone-compact-appbar-content-gap) 22px calc(env(safe-area-inset-bottom, 0px) + 34px)" }}>
       <div style={{ marginBottom: 28 }}><span style={{ display: "block", color: "var(--wallet-muted, #999)", letterSpacing: 3, fontSize: scaled(10), fontWeight: 700 }}>PAY · WALLET</span><h1 style={{ fontSize: scaled(22), margin: "8px 0 5px" }}>{ownerName || "我的"}资产</h1><div style={{ color: "var(--wallet-secondary, #777)", fontSize: scaled(11) }}>总资产 · {wallet.displayCurrency} · 参考汇率</div><strong style={{ display: "block", fontSize: scaled(34), letterSpacing: -1, lineHeight: 1.25, marginTop: 4 }}>{formatCurrencyAmount(getWalletAssetEstimate(wallet), wallet.displayCurrency)}</strong></div>
       <section><div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 13 }}><h2 style={{ fontSize: scaled(18), margin: 0 }}>我的卡片</h2>{!wallet.creditEnabled && !readOnly && <button onClick={() => { update({ creditEnabled: true, creditMaskedNumber: wallet.creditMaskedNumber || newCreditNumber() }); setActiveCard("credit"); requestAnimationFrame(() => cardStripRef.current?.scrollTo({ left: cardStripRef.current.scrollWidth, behavior: "smooth" })); }} type="button" aria-label="开通信用卡" className={styles.billRefresh}><Plus size={18}/></button>}</div>
-        <div ref={cardStripRef} className={cardStyles.strip} data-carousel={cardCount > 1} aria-label="银行卡">
+        <div ref={cardStripRef} className={cardStyles.strip} data-carousel={cardCount > 1} tabIndex={cardCount > 1 ? 0 : undefined} role="region" aria-label="银行卡">
           {wallet.cards.map(item => {
             const currency = item.currency ?? wallet.primaryCurrency;
             const bank = walletBankCardNames(item.bankLabel, currency);
-            return <WalletBankCard
-              key={item.id} id={item.id} active={!isCredit && card?.id === item.id} kind="debit" accountKind={item.accountKind}
-              bank={bank.title} localBank={bank.subtitle} holder={cardholderName ?? ownerName}
-              account={item.title} number={item.maskedNumber} currency={currency}
-            />;
+            return <div key={item.id} className={cardStyles.page} data-wallet-card-page={item.id}>
+              <WalletBankCard
+                id={item.id} active={!isCredit && card?.id === item.id} kind="debit" accountKind={item.accountKind}
+                bank={bank.title} localBank={bank.subtitle} holder={cardholderName ?? ownerName}
+                account={item.title} number={item.maskedNumber} currency={currency}
+              />
+            </div>;
           })}
           {wallet.creditEnabled && (() => {
             const bank = walletBankCardNames(wallet.cards[0]?.bankLabel, wallet.primaryCurrency);
-            return <WalletBankCard
-              id="credit" active={activeCard === "credit"} kind="credit" bank={bank.title} localBank={bank.subtitle}
-              holder={cardholderName ?? ownerName} number={wallet.creditMaskedNumber ?? ""} currency={wallet.primaryCurrency}
-            />;
+            return <div className={cardStyles.page} data-wallet-card-page="credit">
+              <WalletBankCard
+                id="credit" active={activeCard === "credit"} kind="credit" bank={bank.title} localBank={bank.subtitle}
+                holder={cardholderName ?? ownerName} number={wallet.creditMaskedNumber ?? ""} currency={wallet.primaryCurrency}
+              />
+            </div>;
           })()}
         </div>
         {cardCount > 1 && <div style={{ textAlign: "center", marginTop: 9, color: "var(--wallet-muted, #999)", fontSize: scaled(11) }}>● {isCredit ? "信用卡" : card?.title} · 左右滑动切卡</div>}

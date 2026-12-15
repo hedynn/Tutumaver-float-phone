@@ -7,6 +7,7 @@ HTMLElement.prototype.setPointerCapture=function(){};
 Object.defineProperty(HTMLElement.prototype,'offsetWidth',{get:()=>400});
 Object.defineProperty(HTMLElement.prototype,'offsetHeight',{get(){return this.classList.contains('desktop-recents')?800:450;}});
 Object.defineProperty(HTMLElement.prototype,'clientWidth',{get:()=>300});
+Object.defineProperty(HTMLElement.prototype,'clientHeight',{get(){return this.classList.contains('recent-stage')?748:800;}});
 Object.defineProperty(HTMLElement.prototype,'scrollWidth',{get(){return 300+Math.max(0,this.querySelectorAll('.recent-slot').length-1)*192;}});
 HTMLElement.prototype.getBoundingClientRect=function(){return {left:0,top:100,width:400,height:this.offsetHeight,right:400,bottom:100+this.offsetHeight};};
 const React=require('react'),{createRoot}=require('react-dom/client');
@@ -61,6 +62,7 @@ async function settle(){await React.act(async()=>new Promise(r=>setTimeout(r,270
  assert(second.hasAttribute('data-front'));assert.deepEqual(removed,[]);assert.equal(opened,0);
  event(shot,'pointerdown',200,300);event(shot,'pointermove',200,180);event(shot,'pointerup',200,180);
  assertSinglePreview();
+ assert.equal(lift(),'translate3d(0,-888px,0)','dismissal uses the card stage, not the full-height scrollport');
  await settle();
  assert.deepEqual(removed,['theme']);
  assert.equal(document.querySelectorAll('[data-recent-frozen]').length,1);

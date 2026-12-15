@@ -13,7 +13,7 @@ const receipt=load('components/chat/wallet-transaction-receipt.tsx', {
   '@/components/checkphone/checkphone-bilingual-text':{CheckPhoneBilingualText:({text})=>React.createElement('span',null,text)},
   './wallet-transaction-receipt.module.css':css,
 });
-const panel=load('components/chat/wallet-panel.tsx',{'@/lib/wallet-bank-labels':banks,'./wallet-transaction-receipt':receipt,'./wallet-ledger.module.css':css,'./wallet-bank-card':bankCard,'./wallet-bank-card.module.css':css,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'@/lib/character-storage':{CHARACTERS_UPDATED_EVENT:'chars',loadCharacters:()=>[{id:'a',name:'角色A'}]},'@/lib/ytb-runtime':{withdrawYtbIncome(){}},'./wallet-role-setup':role,'./wallet-fixed-rule-editor':editor,'./wallet-reset-control':reset});
+const panel=load('components/chat/wallet-panel.tsx',{'./wallet-card-snap':load('components/chat/wallet-card-snap.ts',{}),'@/lib/wallet-bank-labels':banks,'./wallet-transaction-receipt':receipt,'./wallet-ledger.module.css':css,'./wallet-bank-card':bankCard,'./wallet-bank-card.module.css':css,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'@/lib/character-storage':{CHARACTERS_UPDATED_EVENT:'chars',loadCharacters:()=>[{id:'a',name:'角色A'}]},'@/lib/ytb-runtime':{withdrawYtbIncome(){}},'./wallet-role-setup':role,'./wallet-fixed-rule-editor':editor,'./wallet-reset-control':reset});
 const app=createRoot(document.getElementById('root'));const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text);const click=el=>React.act(()=>el.click());
 (async()=>{
  React.act(()=>app.render(React.createElement(panel.WalletPanel,{onBack(){}})));click(document.querySelector('[aria-label="钱包设置"]'));
@@ -65,10 +65,10 @@ const app=createRoot(document.getElementById('root'));const button=text=>[...doc
  assert(document.querySelector('.billGroup h3').textContent.includes('12月9日'));
  assert(document.body.textContent.includes('日常消费'));
  assert(!document.body.textContent.includes('储备流水'));
- Object.defineProperty(strip,'clientWidth',{value:300});Object.defineProperty(strip,'scrollLeft',{value:300,writable:true});
+ Object.defineProperty(strip,'clientWidth',{value:300});Object.defineProperty(strip,'scrollWidth',{value:600});Object.defineProperty(strip,'scrollLeft',{value:300,writable:true});
  [debit,savings].forEach((card,index)=>{Object.defineProperty(card,'offsetLeft',{value:300*index});Object.defineProperty(card,'offsetWidth',{value:300});});
- await React.act(async()=>{strip.dispatchEvent(new window.Event('scroll'));await Promise.resolve();});
- assert(savings.dataset.active==='true'&&document.body.textContent.includes('储备流水')&&!document.body.textContent.includes('日常消费'));
+ React.act(()=>{strip.dispatchEvent(new window.Event('scroll'));strip.dispatchEvent(new window.Event('scrollend'));});
+ assert(savings.querySelector('[data-card-kind]').dataset.active==='true'&&document.body.textContent.includes('储备流水')&&!document.body.textContent.includes('日常消费'));
  const transactionRow=[...document.querySelectorAll('button')].find(row=>row.textContent.includes('储备流水'));
  transactionRow.focus();
  click(transactionRow);

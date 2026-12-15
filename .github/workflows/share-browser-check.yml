@@ -129,6 +129,8 @@ jobs:
           node scripts/check-chat-keyboard-reserve.cjs
           node scripts/check-moments-delete-refresh.cjs
           node scripts/check-shared-ui-style-scope.cjs
+          node scripts/check-wallet-card-snap.cjs
+          node scripts/check-desktop-recents-dismiss.cjs
       - name: Next.js production build
         run: npm run build
       - name: Resource 080 built-in Chat preset migration

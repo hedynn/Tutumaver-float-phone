@@ -20,8 +20,16 @@
   display: none;
 }
 
+/* Keep the snap geometry fixed; only the artwork inside a page scales. */
+.page {
+  display: flex;
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
 .strip[data-carousel="true"] .card {
-  flex-basis: 100%;
   transition: transform 0.4s, opacity 0.4s;
 }
 
@@ -60,8 +68,6 @@
   overflow: hidden;
   border: 1px solid var(--card-border);
   border-radius: 13px;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
   color: var(--card-ink);
   background:
     radial-gradient(ellipse at 14% 2%, var(--glint), transparent 63%),

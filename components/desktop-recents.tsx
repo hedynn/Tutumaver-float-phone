@@ -303,7 +303,8 @@ export function DesktopRecents({apps,backgroundStyle,onOpen,onRemove,onClose,ren
     const id=slot.dataset.recentId;
     const i=slots.current.indexOf(slot);
     const next=frontSlot.current===slot?(slots.current[i-1]??slots.current[i+1]):frontSlot.current;
-    card.style.transform=`translate3d(0,-${event.currentTarget.clientHeight+140}px,0)`;
+    const stageHeight=slot.parentElement?.clientHeight??event.currentTarget.clientHeight;
+    card.style.transform=`translate3d(0,-${stageHeight+140}px,0)`;
     dismissal.current=setTimeout(()=>{
      dismissal.current=undefined;
      frontSlot.current=next;

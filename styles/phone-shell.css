@@ -1852,7 +1852,11 @@ html[data-zoom-fallback] .phone-shell-wrap {
   --recent-card-width: min(70cqw, calc(min(69cqh, 600px) * var(--phone-preview-ratio)));
   --recent-snap-step: 64cqw;
   position: absolute;
-  inset: 0 0 52px;
+  inset: 0;
+  /* Keep the card layout above the gesture area without ending the composited
+     scrollport there: its lower edge can show up over the blurred wallpaper. */
+  box-sizing: border-box;
+  padding-bottom: 52px;
   z-index: 2;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
