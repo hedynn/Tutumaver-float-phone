@@ -46,6 +46,33 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
     const [turnDraft, setTurnDraft] = useState<{ original: ChatOfflineTurn; userContent: string; assistantContent: string } | null>(null);
     const [turnError, setTurnError] = useState<{ id: string; message: string } | null>(null);
     const [jump, setJump] = useState<OfflineHit | null>(null);
+    const editorAnchor = useRef<{ card: HTMLElement; sheet: HTMLElement; top: number } | null>(null);
+    const pendingAnchor = useRef<typeof editorAnchor.current>(null);
+    const editedTurnId = turnDraft?.original.id;
+    useLayoutEffect(() => {
+        const anchor = pendingAnchor.current;
+        pendingAnchor.current = null;
+        if (!anchor) return;
+        const { card, sheet, top } = anchor;
+        const restore = () => {
+            if (!card.isConnected || !sheet.contains(card)) return;
+            const drift = card.getBoundingClientRect().top - sheet.getBoundingClientRect().top - top;
+            if (Math.abs(drift) > .5) sheet.scrollTop += drift;
+        };
+        restore();
+        const frame = window.requestAnimationFrame(restore);
+        // On iPhone, closing the keyboard can resize the sheet after the saved text renders.
+        const viewport = window.visualViewport;
+        const keyboardClosing = !editedTurnId && viewport && viewport.height < window.innerHeight - 80;
+        const onResize = () => restore();
+        if (keyboardClosing) viewport.addEventListener("resize", onResize);
+        const timer = keyboardClosing ? window.setTimeout(() => viewport.removeEventListener("resize", onResize), 450) : undefined;
+        return () => {
+            window.cancelAnimationFrame(frame);
+            if (timer !== undefined) window.clearTimeout(timer);
+            viewport?.removeEventListener("resize", onResize);
+        };
+    }, [editedTurnId]);
     useLayoutEffect(() => {
         if (!jump) return;
         const target = getContainer()?.querySelector<HTMLElement>("[data-archive-hit]");
@@ -63,6 +90,7 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
         const open = (event: Event) => {
             if (locked.current || latest.current.generating) return;
             const action = (event as CustomEvent<string | OfflineHit>).detail;
+            editorAnchor.current = null; pendingAnchor.current = null;
             setTurnDraft(null); setTurnError(null);
             if (action && typeof action === "object") {
                 const list = loadChatOfflineSceneState(session.id)?.archives ?? [];
@@ -153,14 +181,19 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
         if (!selected) return;
         setParticipants(selected.participantIds || []); setTitle(selected.title); setSummary(selected.summary); setStart(localTime(selected.storyStartedAt || selected.startedAt)); setEnd(selected.storyEndedAt ? localTime(selected.storyEndedAt) : ""); setView("edit"); onBusyChange(true);
     }
+    function finishArchivedTurnEdit() {
+        pendingAnchor.current = editorAnchor.current;
+        editorAnchor.current = null;
+        setTurnDraft(null);
+        setTurnError(null);
+    }
     function changeArchivedTurn(turn: ChatOfflineTurn, text: Pick<ChatOfflineTurn, "userContent" | "assistantContent"> | null) {
         if (!selected) return;
         if (!text && !window.confirm("删除这一轮归档原文（你的消息和角色回复）？整场归档和已有总结不会删除。")) return;
         try {
             setSelected(changeChatOfflineArchivedTurn(session.id, selected.id, turn, text));
             refresh();
-            setTurnError(null);
-            setTurnDraft(null);
+            finishArchivedTurnEdit();
         } catch (e) {
             setTurnError({ id: turn.id, message: e instanceof Error ? e.message : "操作失败，请重试。" });
         }
@@ -169,7 +202,7 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
     const compact = view !== "archives";
     const timeFields = <div className="offline-time-fields"><label>开始时间<input type="datetime-local" aria-label="故事开始时间" required value={start} disabled={busy} onChange={e => setStart(e.target.value)} /></label><label>结束时间（可选）<input type="datetime-local" aria-label="故事结束时间" value={end} disabled={busy} onChange={e => setEnd(e.target.value)} /></label></div>;
     const dialog = <div className={`chat-offline-scenes-dialog ${compact ? "offline-centered" : ""}`} role="dialog" aria-modal="true" aria-label={view === "confirm" ? "结束本次线下" : view === "clock" ? "本场时间与状态" : view === "archives" ? "往期归档" : "归档详情"} onPointerDown={e => e.stopPropagation()}>
-        <section className="chat-offline-scenes-sheet">
+        <section className={`chat-offline-scenes-sheet${view === "archives" && selected ? " offline-archive-detail-sheet" : ""}`}>
             <header><strong>{view === "confirm" ? "结束本次线下？" : view === "clock" ? "本场时间与状态" : view === "archives" ? selected?.title || "往期归档" : "归档详情"}</strong><button type="button" disabled={saving.current} aria-label={selected && view === "archives" ? "返回列表" : "关闭"} onClick={selected && view === "archives" ? () => { setSelected(null); setTurnDraft(null); setTurnError(null); } : close}>{selected && view === "archives" ? "返回" : <X size={18} />}</button></header>
             {view === "confirm" ? <><p>结束后整理整场总结，审阅保存后进入短期记忆并归档。</p>{error ? <p role="alert" className="chat-offline-scenes-error">{error}</p> : null}<footer><button onClick={close}>取消</button><button disabled={!turnCount || !!error} onClick={beginSummary}>结束</button></footer></> : view === "clock" ? <>{timeFields}<div className="offline-state-choices"><button aria-pressed={status === "active"} onClick={() => setStatus("active")}>进行中</button><button aria-pressed={status === "paused"} onClick={() => setStatus("paused")}>暂停 · 待续写</button></div><p>暂停保留本场进度，不将角色锁定在现场。故事时间可手动调整。</p>{error ? <p role="alert" className="chat-offline-scenes-error">{error}</p> : null}<footer><button onClick={close}>取消</button><button onClick={saveClock}>保存</button></footer></> : view === "summary" || view === "edit" ? <>
                 <label>标题<input aria-label="归档标题" value={title} disabled={busy} placeholder="给这次见面起个名字" onChange={e => setTitle(e.target.value)} /></label>
@@ -210,7 +243,13 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
                         <div className="offline-archive-turn-heading">
                             <small data-archive-hit={turn.userContent ? jump?.turnId === turn.id && jump?.role === "user" || undefined : jump?.turnId === turn.id && jump?.role === "assistant" || undefined}>{turn.userContent ? userName : characterName}</small>
                             {!editing ? <div className="offline-archive-turn-actions">
-                                <button type="button" aria-label="编辑这一轮原文" title="编辑这一轮原文" onClick={() => {
+                                <button type="button" aria-label="编辑这一轮原文" title="编辑这一轮原文" onClick={event => {
+                                    const card = event.currentTarget.closest<HTMLElement>(".chat-offline-archive-turn");
+                                    const sheet = card?.closest<HTMLElement>(".offline-archive-detail-sheet");
+                                    editorAnchor.current = card && sheet ? {
+                                        card, sheet, top: Math.max(0, card.getBoundingClientRect().top - sheet.getBoundingClientRect().top),
+                                    } : null;
+                                    pendingAnchor.current = editorAnchor.current;
                                     setTurnError(null);
                                     setTurnDraft({ original: turn, userContent: turn.userContent, assistantContent: turn.assistantContent });
                                 }} disabled={!!turnDraft}><Pencil size={16} strokeWidth={1.65} aria-hidden="true" /></button>
@@ -222,7 +261,7 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
                             <label>{characterName}<textarea aria-label="编辑角色原文" value={editing.assistantContent} onChange={event => setTurnDraft({ ...editing, assistantContent: event.target.value })} /></label>
                             <p>只修改这一轮原文，不会重写本场总结或记忆。</p>
                             <footer>
-                                <button type="button" onClick={() => { setTurnDraft(null); setTurnError(null); }}>取消</button>
+                                <button type="button" onClick={finishArchivedTurnEdit}>取消</button>
                                 <button type="button" onClick={() => changeArchivedTurn(editing.original, { userContent: editing.userContent, assistantContent: editing.assistantContent })}>保存原文</button>
                             </footer>
                         </> : <>

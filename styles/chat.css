@@ -7744,6 +7744,7 @@
 .chat-offline-archive-row small,.chat-offline-archive-turn small{opacity:.6}
 .chat-offline-archive-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .chat-offline-archive-turn{border-top:1px solid var(--c-input-border,#9995);padding-top:14px;display:flex;flex-direction:column;gap:8px}
+.offline-archive-detail-sheet{overflow-anchor:none;overscroll-behavior:contain}
 .offline-archive-turn-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .offline-archive-turn-heading>small{overflow-wrap:anywhere}
 .offline-archive-turn-actions{display:flex;flex:none;align-items:center;margin:-8px -9px -5px 0}
