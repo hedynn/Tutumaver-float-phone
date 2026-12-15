@@ -189,7 +189,7 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
     }
     function changeArchivedTurn(turn: ChatOfflineTurn, text: Pick<ChatOfflineTurn, "userContent" | "assistantContent"> | null) {
         if (!selected) return;
-        if (!text && !window.confirm("删除这一轮归档原文（你的消息和角色回复）？整场归档和已有总结不会删除。")) return;
+        if (!text && !window.confirm("删除这一轮归档原文？整场归档和已有总结不会删除。")) return;
         try {
             setSelected(changeChatOfflineArchivedTurn(session.id, selected.id, turn, text));
             refresh();

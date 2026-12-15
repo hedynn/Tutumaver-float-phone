@@ -7753,6 +7753,7 @@
   color:var(--offline-muted,var(--c-text-secondary,#696970))!important;
   background:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent
 }
+.offline-archive-turn-actions button:first-child svg{translate:8px 0}
 .chat-offline-scenes-sheet .offline-archive-turn-actions button:focus-visible{outline:1px solid currentColor;outline-offset:-5px}
 .chat-offline-scenes-sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 
