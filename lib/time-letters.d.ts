@@ -9,7 +9,7 @@ export interface LettersEngine {
     validateGeneratedReply(payload: {sessionId: string; requestId: string; text: string}):
         {allowed: true; text: string} | {allowed: false; stale: boolean};
     persisted(payload: {message: ChatMessage}): void;
-    deleted(payload: {sessionId: string; id: string}): void;
+    deleted(payload: Pick<ChatMessage, "sessionId" | "id"> & Partial<Pick<ChatMessage, "role" | "responseBatchId" | "lettersRequestId">> & { suppressReplay?: boolean }): void;
     updated(payload: {id: string; patch: unknown}): void;
     stream(payload: {chunk: string; sessionId?: string; purpose: string}): void;
     mount(el: HTMLElement): () => void;

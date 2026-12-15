@@ -2057,7 +2057,7 @@ export function deleteChatMessage(messageId: string) {
 }
 
 /** Delete a message and all messages after it in the same session. */
-export function deleteChatMessagesFrom(messageId: string) {
+export function deleteChatMessagesFrom(messageId: string, options?: { suppressLettersReplay?: boolean }) {
     const targetMsg = _messagesCache.find(m => m.id === messageId);
     if (!targetMsg) return;
     const sessionId = targetMsg.sessionId;
@@ -2088,7 +2088,7 @@ export function deleteChatMessagesFrom(messageId: string) {
         saveChatSessions(sessions);
     }
 
-    dispatchDeletedMessages(deletedMessages);
+    dispatchDeletedMessages(deletedMessages, options?.suppressLettersReplay);
 }
 
 export function deleteChatMessagesByIds(sessionId: string, messageIds: string[]): number {
@@ -2179,7 +2179,7 @@ export function clearChatSessionMessages(sessionId: string) {
     dispatchDeletedMessages(deletedMessages);
 }
 
-function dispatchDeletedMessages(messages: ChatMessage[]): void {
+function dispatchDeletedMessages(messages: ChatMessage[], suppressLettersReplay = false): void {
     if (typeof window === "undefined" || messages.length === 0) return;
     window.dispatchEvent(new CustomEvent(CHAT_MESSAGES_DELETED_EVENT, { detail: { messages } }));
     // Run after deletion using a dynamic import to avoid a chat-storage circular dependency.
@@ -2188,7 +2188,12 @@ function dispatchDeletedMessages(messages: ChatMessage[]): void {
         void import("./contact-introduction").then(module => module.unlinkDeletedIntroductionCards(messages));
     }
     for (const message of messages) {
-        currentLetters()?.deleted({ id: message.id, sessionId: message.sessionId });
+        currentLetters()?.deleted({
+            id: message.id, sessionId: message.sessionId, role: message.role,
+            responseBatchId: message.responseBatchId,
+            lettersRequestId: message.lettersRequestId ?? message.pluginRequestId,
+            suppressReplay: suppressLettersReplay,
+        });
         emitChatPluginEvent("message.deleted", { id: message.id, sessionId: message.sessionId });
     }
 }

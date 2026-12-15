@@ -4764,8 +4764,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
         const contextMessages = messages.slice(0, msgIndex);
 
-        // Delete this message and everything after it
-        deleteChatMessagesFrom(msgId);
+        // Manual retry replaces these messages itself; do not also queue the deleted Letters round.
+        deleteChatMessagesFrom(msgId, { suppressLettersReplay: true });
         setMessages(prev => prev.slice(0, msgIndex));
         setActiveMessageId(null);
 
