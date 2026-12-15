@@ -982,10 +982,10 @@ export function PhotosApp({ onClose, onNotice }: Props) {
           </section>}
           <section className="photos-inspector-card">
             <div className="photos-inspector-heading"><strong>系列与套图</strong></div>
-            <label className="photos-edit-row"><span>{detailPhoto.stackId || stackMemberCount ? "套图名称" : "系列名称"}</span><input value={storyCover.seriesId || ""} placeholder="" onChange={(event) => updateDetail({ seriesId: event.target.value })} /></label>
+            <label className="photos-name-editor photos-series-name-editor"><span>{detailPhoto.stackId || stackMemberCount ? "套图名称" : "系列名称"}</span><input value={storyCover.seriesId || ""} placeholder="添加名称" onChange={(event) => updateDetail({ seriesId: event.target.value })} /></label>
             <button type="button" className="photos-stack-preview" onClick={() => setStackPickerIds([detailPhoto.id])}>
               {(() => { const cover = photos.find(photo => photo.id === (detailPhoto.stackId || detailPhoto.id)); return cover && imageMap[cover.assetId] ? <img src={imageMap[cover.assetId]} alt="" /> : <Images size={26} />; })()}
-              <span><strong>{detailPhoto.stackId || stackMemberCount ? "更换套图归属" : "加入套图"}</strong><small>查看缩略图选择，不用记名字</small></span><span aria-hidden="true">›</span>
+              <span><strong>{detailPhoto.stackId || stackMemberCount ? "更换套图归属" : "加入套图"}</strong><small>把相关照片收成一组</small></span><span aria-hidden="true">›</span>
             </button>
             {detailPhoto.stackId || stackMemberCount > 0 ? <button type="button" className="photos-detail-action" onClick={unstackDetailPhoto}>{detailPhoto.stackId ? "从套图移出，单独显示" : `拆开整个套图（${stackMemberCount + 1} 张）`}</button> : null}
             {!generated && (detailPhoto.stackId || stackMemberCount > 0) ? <PhotoStoryEditor key={`stack-story-${storyCover.id}`} label="套图通用备注" note={storyCover.stackStoryNote}
