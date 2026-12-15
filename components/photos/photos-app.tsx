@@ -876,6 +876,28 @@ export function PhotosApp({ onClose, onNotice }: Props) {
             </div>
           </section>}
 
+          {generated ? (
+            <section className="photos-setting-card photos-generated-owner">
+              <label className="photos-edit-row">
+                <span>生图归属</span>
+                <select value={generatedOwner || ""} aria-label="生图归属" aria-describedby="photos-generated-owner-note" onChange={event => {
+                  const owner = event.target.value;
+                  updateDetail({
+                    generatedByUser: owner === USER_PHOTO_OWNER || undefined,
+                    generatedByCharacterId: owner && owner !== USER_PHOTO_OWNER ? owner : undefined,
+                    linkedCharacterIds: owner && owner !== USER_PHOTO_OWNER ? [owner] : [],
+                    sharedPairIds: [],
+                  });
+                }}>
+                  <option value="">未归属</option>
+                  <option value={USER_PHOTO_OWNER}>User 生图</option>
+                  {characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}
+                </select>
+              </label>
+              <p id="photos-generated-owner-note" className="photos-note">旧图片归属不明确时，可在这里手动纠正。</p>
+            </section>
+          ) : null}
+
           {generated&&detailPhoto.generatedByUser&&<section className="photos-inspector-card"><div className="photos-inspector-heading"><div><strong>与角色共享</strong><span>仅勾选的角色可从共享相册使用此图，不改变 User 生图归属。</span></div></div><div className="photos-character-chips">{characters.map(c=>{const pair=createPhotoSharedPairId(USER_PHOTO_OWNER,c.id),shared=detailPhoto.sharedPairIds.includes(pair);return <button type="button" className={`photos-character-chip${shared?' is-selected':''}`} aria-pressed={shared} key={c.id} onClick={()=>updateDetail({sharedPairIds:shared?detailPhoto.sharedPairIds.filter(id=>id!==pair):[...detailPhoto.sharedPairIds,pair]})}><CharacterAvatar character={c} size={27}/><span>{c.name}</span>{shared&&<Check size={14}/>}</button>;})}</div></section>}
           {!generated && detailPhoto.linkedCharacterIds.length === 2 ? (
             <section className="photos-setting-card">
@@ -984,27 +1006,6 @@ export function PhotosApp({ onClose, onNotice }: Props) {
           </section>
           </details>
 
-          {generated ? (
-            <section className="photos-setting-card photos-generated-owner">
-              <label className="photos-edit-row">
-                <span>生图归属</span>
-                <select value={generatedOwner || ""} aria-label="生图归属" aria-describedby="photos-generated-owner-note" onChange={event => {
-                  const owner = event.target.value;
-                  updateDetail({
-                    generatedByUser: owner === USER_PHOTO_OWNER || undefined,
-                    generatedByCharacterId: owner && owner !== USER_PHOTO_OWNER ? owner : undefined,
-                    linkedCharacterIds: owner && owner !== USER_PHOTO_OWNER ? [owner] : [],
-                    sharedPairIds: [],
-                  });
-                }}>
-                  <option value="">未归属</option>
-                  <option value={USER_PHOTO_OWNER}>User 生图</option>
-                  {characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}
-                </select>
-              </label>
-              <p id="photos-generated-owner-note" className="photos-note">旧图片归属不明确时，可在这里手动纠正。</p>
-            </section>
-          ) : null}
         </main>
         {renderSelectionBar()}
         {renderOverlays()}

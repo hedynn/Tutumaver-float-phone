@@ -12,6 +12,8 @@
   font-family: var(--app-font-family, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
   --photos-accent: #2767ce;
   --photos-copy-gap: 3px;
+  --photos-detail-control-note-gap: 6px;
+  --photos-menu-line: rgba(60, 60, 67, .16);
 }
 
 /* 相册弹窗内的整理工具。 */
@@ -132,6 +134,7 @@
   backdrop-filter: blur(12px);
 }
 .photos-nav-menu button {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
@@ -149,7 +152,14 @@
   font-size: calc(15px * var(--app-text-scale, 1));
   cursor: pointer;
 }
-.photos-nav-menu button + .photos-nav-menu-danger { margin-top: 4px; }
+.photos-nav-menu button + button::before {
+  content: "";
+  position: absolute;
+  inset-inline: -5px;
+  top: 0;
+  border-top: .5px solid var(--photos-menu-line);
+  pointer-events: none;
+}
 .photos-nav-menu button:active:not(:disabled) { background: rgb(118 118 128 / .12); }
 .photos-nav-menu button:disabled { opacity: .36; cursor: default; }
 .photos-nav-menu .photos-nav-menu-danger { color: var(--photos-menu-danger, #ff3b30); }
@@ -952,7 +962,7 @@
 .photos-setting-card.photos-generated-owner {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--photos-copy-gap);
+  gap: var(--photos-detail-control-note-gap);
 }
 .photos-generated-owner .photos-edit-row {
   grid-template-columns: max-content minmax(0, 1fr);
@@ -973,7 +983,7 @@
 }
 .photos-stack-note {
   display: block;
-  margin-top: var(--photos-copy-gap);
+  margin-top: var(--photos-detail-control-note-gap);
   line-height: 1.5;
 }
 
@@ -1062,6 +1072,7 @@
 .photos-stack-preview > span:first-of-type { flex: 1; }
 .photos-stack-preview strong { display: block; font-size: calc(13px * var(--app-text-scale,1)); font-weight: 600; }
 .photos-stack-preview small { display: block; color: #7b808b; margin-top: 5px; font-size: calc(11px * var(--app-text-scale,1)); }
+.photos-sheet .photos-stack-empty { text-align: center; margin-inline: 0; }
 .photos-stack-picker { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .photos-stack-picker > button { position: relative; aspect-ratio: 1; min-width: 0; overflow: hidden; padding: 0; display: grid; place-items: center; border-radius: 11px; border: 0; background: #e9ecf2; color: #7b808b; }
 .photos-stack-picker > button > img { width: 100%; height: 100%; object-fit: cover; }
@@ -1142,7 +1153,7 @@
 
 .photos-grid-origin {position:absolute;left:4px;bottom:4px;padding:3px 5px;background:#0009;border-radius:5px;color:white;font-size:10px;max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* LAB: Photos night palette, with image contents and image-viewer controls unchanged. */
-[data-phone-appearance="night"] .photos-app{--photos-accent:#78aaff;--photos-menu-danger:#ff6961;--photos-surface:#19191c;--photos-menu-surface:rgba(39,39,44,.96);--photos-night-card:#252529;--photos-night-field:#303035;--photos-night-ink:#ededf0;--photos-night-sub:#aaaab2;--photos-night-line:#414148;background:var(--photos-surface);color:var(--photos-night-ink);color-scheme:dark}
+[data-phone-appearance="night"] .photos-app{--photos-accent:#78aaff;--photos-menu-danger:#ff6961;--photos-surface:#19191c;--photos-menu-surface:rgba(39,39,44,.96);--photos-menu-line:rgba(235,235,245,.18);--photos-night-card:#252529;--photos-night-field:#303035;--photos-night-ink:#ededf0;--photos-night-sub:#aaaab2;--photos-night-line:#414148;background:var(--photos-surface);color:var(--photos-night-ink);color-scheme:dark}
 [data-phone-appearance="night"] .photos-app :is(.photos-selection-bar,.photos-import-card,.photos-inspector-card,.photos-setting-card,.photos-meta-card,.photos-current-traits-card,.photos-more-info){background:var(--photos-night-card);border-color:var(--photos-night-line);color:var(--photos-night-ink)}
 [data-phone-appearance="night"] .photos-app :is(.photos-mini-action,.photos-character-chip,.photos-person-slot,.photos-stack-preview,.photos-stack-picker>button,.photos-grid-item,.photos-album-cover,.photos-pool-icon,.photos-empty-icon,.photos-character-avatar,.photos-detail-image-wrap,.photos-tag-list>span,.photos-import-add){background:var(--photos-night-field);border-color:var(--photos-night-line);color:var(--photos-night-ink);box-shadow:none}
 [data-phone-appearance="night"] .photos-app :is(.photos-subalbum-name small,.photos-library-summary span,.photos-pool-name small,.photos-usage-row time,.photos-note,.photos-empty p,.photos-album-card>span:last-child,.photos-topbar-title span,.photos-inspector-heading span,.photos-setting-card span,.photos-meta-card>span,.photos-edit-row>span,.photos-person-slot-head span,.photos-current-traits-head span,.photos-current-traits-source,.photos-selection-bar>span,.photos-stack-preview small,.photos-tag-heading,.photos-more-info>summary>span){color:var(--photos-night-sub)}
