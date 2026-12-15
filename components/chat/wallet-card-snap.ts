@@ -1,8 +1,6 @@
 const SNAP_TOLERANCE = 1;
-// Selection can follow a visually aligned card before Safari reports scrollend.
-const ACTIVE_ALIGNMENT_PX = 12;
-const SCROLL_IDLE_MS = 90;
-const RELEASE_DEADLINE_MS = 220;
+const SCROLL_IDLE_MS = 180;
+const MAX_ALIGNMENT_MS = 210;
 
 function getCardStops(strip: HTMLDivElement) {
     const maxScroll = strip.scrollWidth - strip.clientWidth;
@@ -23,107 +21,141 @@ function nearestStop(stops: ReturnType<typeof getCardStops>, left: number) {
 
 export function bindWalletCardSnap(strip: HTMLDivElement, selectCard: (id: string) => void) {
     let idleTimer = 0;
-    let releaseTimer = 0;
+    let selectionFrame = 0;
+    let alignFrame = 0;
     let touching = false;
     let scrolling = false;
-    let downLeft = 0;
+    let lastLeft = strip.scrollLeft;
     let selectedId: string | undefined;
-    let keyboardTarget: string | undefined;
 
-    const clearTimers = () => {
-        window.clearTimeout(idleTimer);
-        window.clearTimeout(releaseTimer);
-        idleTimer = releaseTimer = 0;
-    };
-    const getStop = () => {
+    const currentStop = () => {
         const stops = getCardStops(strip);
-        return (keyboardTarget ? stops.find(stop => stop.id === keyboardTarget) : undefined)
-            ?? stops[nearestStop(stops, strip.scrollLeft)];
+        return stops[nearestStop(stops, strip.scrollLeft)];
     };
-    const publish = (id: string) => {
-        if (selectedId === id) return;
+    const publish = (id: string | undefined) => {
+        if (!id || selectedId === id) return;
         selectedId = id;
         selectCard(id);
     };
-    const publishIfAligned = () => {
-        const stop = getStop();
-        if (stop && Math.abs(stop.left - strip.scrollLeft) <= ACTIVE_ALIGNMENT_PX) publish(stop.id);
+    const updateSelection = () => {
+        if (selectionFrame) return;
+        selectionFrame = window.requestAnimationFrame(() => {
+            selectionFrame = 0;
+            publish(currentStop()?.id);
+        });
     };
-    const settle = () => {
-        if (touching || !scrolling) return;
-        const stop = getStop();
-        clearTimers();
-        scrolling = false;
-        keyboardTarget = undefined;
-        if (!stop) return;
-        // Use one bounded correction, never another smooth scroll that in
-        // turn has to wait for Safari's momentum/scrollend to finish.
-        if (Math.abs(stop.left - strip.scrollLeft) > SNAP_TOLERANCE) {
-            strip.scrollTo({ left: stop.left, behavior: "instant" });
-        }
-        publish(stop.id);
+    const cancelAlignment = () => {
+        if (!alignFrame) return false;
+        window.cancelAnimationFrame(alignFrame);
+        alignFrame = 0;
+        strip.removeAttribute("data-wallet-aligning");
+        return true;
     };
-    const arm = (released = false) => {
-        if (touching) return;
-        publishIfAligned();
+    const completeNativeScroll = () => {
+        if (touching || !scrolling || alignFrame) return;
         window.clearTimeout(idleTimer);
-        idleTimer = window.setTimeout(settle, SCROLL_IDLE_MS);
-        // Continuous fractional scroll events can defer the idle handler for
-        // seconds. That must not extend the landing deadline after release.
-        if (released && !releaseTimer) releaseTimer = window.setTimeout(settle, RELEASE_DEADLINE_MS);
+        scrolling = false;
+        const stop = currentStop();
+        if (!stop) return;
+        publish(stop.id);
+        const from = strip.scrollLeft;
+        const distance = stop.left - from;
+        if (Math.abs(distance) <= SNAP_TOLERANCE) return;
+
+        // The native gesture is already finished. If it missed the stop,
+        // ease only the remaining distance, without fighting browser snap.
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            strip.scrollTo({ left: stop.left, behavior: "instant" });
+            return;
+        }
+        strip.setAttribute("data-wallet-aligning", "");
+        const duration = Math.min(MAX_ALIGNMENT_MS, 110 + Math.abs(distance) * 0.6);
+        let started: number | undefined;
+        const align = (frameTime: number) => {
+            started ??= frameTime;
+            const progress = Math.min(1, (frameTime - started) / duration);
+            const eased = 1 - (1 - progress) ** 3;
+            strip.scrollLeft = progress === 1 ? stop.left : from + distance * eased;
+            if (progress < 1) alignFrame = window.requestAnimationFrame(align);
+            else {
+                alignFrame = 0;
+                strip.removeAttribute("data-wallet-aligning");
+            }
+        };
+        alignFrame = window.requestAnimationFrame(align);
+    };
+    const armIdle = () => {
+        window.clearTimeout(idleTimer);
+        if (touching || !scrolling || alignFrame) return;
+        lastLeft = strip.scrollLeft;
+        idleTimer = window.setTimeout(() => {
+            // Older iPhones can omit scrollend. Also check the actual offset
+            // so delayed scroll events can't interrupt live native momentum.
+            if (Math.abs(strip.scrollLeft - lastLeft) > SNAP_TOLERANCE) {
+                updateSelection();
+                armIdle();
+                return;
+            }
+            completeNativeScroll();
+        }, SCROLL_IDLE_MS);
     };
     const onScroll = () => {
+        if (alignFrame) return;
         scrolling = true;
-        arm();
+        updateSelection();
+        armIdle();
     };
     const onScrollEnd = (event: Event) => {
-        if (event.target === strip) settle();
+        if (event.target === strip) completeNativeScroll();
     };
     const onTouchStart = () => {
         touching = true;
-        downLeft = strip.scrollLeft;
-        keyboardTarget = undefined;
-        clearTimers();
+        window.clearTimeout(idleTimer);
+        if (cancelAlignment()) scrolling = true;
     };
     const onTouchEnd = (event: TouchEvent) => {
         touching = event.touches.length > 0;
-        if (touching) return;
-        if (Math.abs(strip.scrollLeft - downLeft) > SNAP_TOLERANCE) scrolling = true;
-        if (scrolling) arm(true);
+        if (!touching) armIdle();
+    };
+    const onWheel = (event: WheelEvent) => {
+        if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && cancelAlignment()) {
+            scrolling = true;
+            armIdle();
+        }
     };
     const onKeyDown = (event: KeyboardEvent) => {
         if (event.target !== strip || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        cancelAlignment();
         const stops = getCardStops(strip);
-        const focusedStop = stops.findIndex(stop => stop.id === keyboardTarget);
-        const current = focusedStop >= 0 ? focusedStop : nearestStop(stops, strip.scrollLeft);
+        const current = nearestStop(stops, strip.scrollLeft);
         const index = event.key === "Home" ? 0 : event.key === "End" ? stops.length - 1 :
             Math.max(0, Math.min(stops.length - 1, current + (event.key === "ArrowRight" ? 1 : -1)));
         const stop = stops[index];
         if (!stop) return;
         event.preventDefault();
         if (Math.abs(stop.left - strip.scrollLeft) <= SNAP_TOLERANCE) return;
-        clearTimers();
-        keyboardTarget = stop.id;
-        scrolling = true;
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         strip.scrollTo({ left: stop.left, behavior: reduced ? "instant" : "smooth" });
-        if (reduced) settle();
-        else arm(true);
+        onScroll();
     };
     strip.addEventListener("scroll", onScroll, { passive: true });
     strip.addEventListener("scrollend", onScrollEnd, { passive: true });
     strip.addEventListener("touchstart", onTouchStart, { passive: true });
     strip.addEventListener("touchend", onTouchEnd, { passive: true });
     strip.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    strip.addEventListener("wheel", onWheel, { passive: true });
     strip.addEventListener("keydown", onKeyDown);
     return () => {
-        clearTimers();
+        window.clearTimeout(idleTimer);
+        window.cancelAnimationFrame(selectionFrame);
+        cancelAlignment();
         strip.removeEventListener("scroll", onScroll);
         strip.removeEventListener("scrollend", onScrollEnd);
         strip.removeEventListener("touchstart", onTouchStart);
         strip.removeEventListener("touchend", onTouchEnd);
         strip.removeEventListener("touchcancel", onTouchEnd);
+        strip.removeEventListener("wheel", onWheel);
         strip.removeEventListener("keydown", onKeyDown);
     };
 }

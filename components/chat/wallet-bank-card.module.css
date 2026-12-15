@@ -16,6 +16,10 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.strip[data-carousel="true"][data-wallet-aligning] {
+  scroll-snap-type: none;
+}
+
 .strip::-webkit-scrollbar {
   display: none;
 }
@@ -30,7 +34,7 @@
 }
 
 .strip[data-carousel="true"] .card {
-  transition: transform 0.16s ease-out, opacity 0.16s ease-out;
+  transition: transform 0.4s, opacity 0.4s;
 }
 
 .strip[data-carousel="true"] .card[data-active="false"] {
