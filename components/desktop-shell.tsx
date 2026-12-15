@@ -1011,7 +1011,8 @@ function useMobileKeyboardLift() {
       const focusInBar = activeBar?.contains(document.activeElement) ? activeBar : null;
       const barWithControls = pointerBar ?? focusInBar;
       const activeEditable = element && document.activeElement === element ? element : null;
-      if (ios && !(activeEditable ?? barWithControls)?.closest(".chat-app .chat-room-wrapper[data-offline-mode] > .chat-input-bar")) {
+      // Online chat stays in the native iOS viewport; only offline mode uses shell lift.
+      if (ios && !(activeEditable ?? barWithControls)?.closest('.chat-app .chat-room-wrapper[data-offline-mode="true"] > .chat-input-bar')) {
         applyLift(0);
         trackBar(null);
         return;

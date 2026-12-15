@@ -5,7 +5,7 @@ import {OnceMedia} from '@/components/once-media';
 
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, useId, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import type { MomentPost, MomentComment } from "@/lib/moments-types";
 import { MediaImageWithPreview } from "@/components/chat/message-bubble";
@@ -29,7 +29,8 @@ import { retryMomentGeneratedPhoto } from "@/lib/generated-image-retry";
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { Trash2, MoreHorizontal, MapPin, Heart, MessageCircle, Pencil } from "lucide-react";
-import { ConfirmDialog } from "@/components/ui";
+import { bubbleContextAnchor, placeChatContextMenu } from "./chat-context-menu-position";
+import confirmStyle from "./moment-comment-confirm.module.css";
 import { getMomentsScreenName, getPostPhotos } from "@/lib/moments-profile";
 import { MomentsPhotoImage, useMomentsPhotoUrl } from "./moments-photo";
 
@@ -70,7 +71,9 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
     const [postLocationDraft, setPostLocationDraft] = useState("");
     const [editingComment, setEditingComment] = useState<MomentComment | null>(null);
     const [commentDraft, setCommentDraft] = useState("");
-    const [deleteCommentTarget, setDeleteCommentTarget] = useState<MomentComment | null>(null);
+    const [deleteCommentTarget, setDeleteCommentTarget] = useState<{ comment: MomentComment; button: HTMLButtonElement; host: HTMLElement } | null>(null);
+    const commentConfirmRef = useRef<HTMLDivElement>(null);
+    const commentConfirmId = useId();
     const photoTouchStart=useRef<number|null>(null);
     const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
     const previewSrc = useMomentsPhotoUrl(previewPhoto || undefined);
@@ -228,12 +231,12 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
         dispatchMomentsUpdated();
     };
 
-    const getCommentDescendantCount = (commentId: string): number => {
+    const getCommentDescendantCount = (commentId: string, source = comments): number => {
         const deleteIds = new Set<string>([commentId]);
         let changed = true;
         while (changed) {
             changed = false;
-            for (const comment of comments) {
+            for (const comment of source) {
                 if (comment.replyToCommentId && deleteIds.has(comment.replyToCommentId) && !deleteIds.has(comment.id)) {
                     deleteIds.add(comment.id);
                     changed = true;
@@ -243,10 +246,74 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
         return Math.max(0, deleteIds.size - 1);
     };
 
+    const openCommentDelete = (comment: MomentComment, event: React.MouseEvent<HTMLButtonElement>) => {
+        event.stopPropagation();
+        const button = event.currentTarget;
+        const host = button.closest<HTMLElement>(".moments-feed-page") ?? document.body;
+        setDeleteCommentTarget({ comment, button, host });
+    };
+    const closeCommentDelete = useCallback((restoreFocus = false) => {
+        if (restoreFocus && deleteCommentTarget?.button.isConnected) {
+            deleteCommentTarget.button.focus({ preventScroll: true });
+        }
+        setDeleteCommentTarget(null);
+    }, [deleteCommentTarget]);
+
+    useLayoutEffect(() => {
+        if (!deleteCommentTarget) return;
+        const { button, host } = deleteCommentTarget;
+        const popup = commentConfirmRef.current;
+        if (!popup || !button.isConnected) return;
+        const layout = () => placeChatContextMenu(
+            popup, bubbleContextAnchor(button), host === document.body ? null : host,
+        );
+        const closeWhenScrolling = () => closeCommentDelete();
+        const outside = (event: PointerEvent) => {
+            if (!(event.target instanceof Node) || popup.contains(event.target) || button.contains(event.target)) return;
+            closeCommentDelete();
+        };
+        const escape = (event: KeyboardEvent) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeCommentDelete(true);
+        };
+        const viewport = window.visualViewport;
+        layout();
+        const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(layout) : null;
+        observer?.observe(popup);
+        viewport?.addEventListener("resize", layout);
+        viewport?.addEventListener("scroll", closeWhenScrolling);
+        window.addEventListener("resize", layout);
+        document.addEventListener("scroll", closeWhenScrolling, true);
+        document.addEventListener("pointerdown", outside, true);
+        document.addEventListener("keydown", escape, true);
+        popup.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+        return () => {
+            observer?.disconnect();
+            viewport?.removeEventListener("resize", layout);
+            viewport?.removeEventListener("scroll", closeWhenScrolling);
+            window.removeEventListener("resize", layout);
+            document.removeEventListener("scroll", closeWhenScrolling, true);
+            document.removeEventListener("pointerdown", outside, true);
+            document.removeEventListener("keydown", escape, true);
+        };
+    }, [deleteCommentTarget, closeCommentDelete]);
+
     const handleConfirmCommentDelete = () => {
         if (!deleteCommentTarget) return;
-        deleteMomentCommentThread(deleteCommentTarget.id);
-        setDeleteCommentTarget(null);
+        const { comment, button } = deleteCommentTarget;
+        const latestComments = loadMomentComments(post.id);
+        const latest = latestComments.find(item => item.id === comment.id);
+        if (!button.isConnected || !latest || latest.postId !== post.id ||
+            latest.authorId !== comment.authorId || latest.authorType !== comment.authorType || latest.content !== comment.content ||
+            latest.replyToCommentId !== comment.replyToCommentId ||
+            getCommentDescendantCount(comment.id, latestComments) !== getCommentDescendantCount(comment.id)) {
+            closeCommentDelete();
+            return;
+        }
+        deleteMomentCommentThread(comment.id);
+        closeCommentDelete();
         setComments(loadMomentComments(post.id));
         onUpdate();
         dispatchMomentsUpdated();
@@ -604,22 +671,32 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                 document.body,
             )}
 
-            {deleteCommentTarget && (
-                <ConfirmDialog
-                    title="删除这条评论？"
-                    message={(() => {
-                        const descendantCount = getCommentDescendantCount(deleteCommentTarget.id);
-                        return descendantCount > 0
-                            ? `这条评论下还有 ${descendantCount} 条回复，删除后会一并删除。`
-                            : "删除后无法恢复。";
-                    })()}
-                    icon={Trash2}
-                    variant="danger"
-                    confirmLabel="删除"
-                    cancelLabel="取消"
-                    onConfirm={handleConfirmCommentDelete}
-                    onCancel={() => setDeleteCommentTarget(null)}
-                />
+            {deleteCommentTarget && createPortal(
+                <div
+                    ref={commentConfirmRef}
+                    className={confirmStyle.popover}
+                    role="dialog"
+                    aria-labelledby={commentConfirmId}
+                    aria-describedby={`${commentConfirmId}-message`}
+                    onClick={event => event.stopPropagation()}
+                >
+                    <i className={confirmStyle.pointer} data-menu-triangle aria-hidden />
+                    <strong id={commentConfirmId}>删除这条评论？</strong>
+                    <span className={confirmStyle.preview}>
+                        {getAuthorName(deleteCommentTarget.comment.authorType, deleteCommentTarget.comment.authorId, deleteCommentTarget.comment.authorName)}：{deleteCommentTarget.comment.content}
+                    </span>
+                    <span id={`${commentConfirmId}-message`} className={confirmStyle.hint}>
+                        {(() => {
+                            const count = getCommentDescendantCount(deleteCommentTarget.comment.id);
+                            return count ? `这条评论下的 ${count} 条回复也会删除。` : "删除后无法恢复。";
+                        })()}
+                    </span>
+                    <div className={confirmStyle.actions}>
+                        <button type="button" onClick={() => closeCommentDelete(true)}>取消</button>
+                        <button type="button" onClick={handleConfirmCommentDelete}>删除</button>
+                    </div>
+                </div>,
+                deleteCommentTarget.host,
             )}
 
             {/* Timestamp + action buttons */}
@@ -733,10 +810,8 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                                                             type="button"
                                                             title="删除"
                                                             aria-label="删除评论"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setDeleteCommentTarget(root);
-                                                            }}
+                                                            aria-haspopup="dialog"
+                                                            onClick={event => openCommentDelete(root, event)}
                                                             className="feed-comment-icon-button"
                                                         >
                                                             <Trash2 size={13} strokeWidth={1.75} />
@@ -816,10 +891,8 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                                                                             type="button"
                                                                             title="删除"
                                                                             aria-label="删除评论"
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                setDeleteCommentTarget(reply);
-                                                                            }}
+                                                                            aria-haspopup="dialog"
+                                                                            onClick={event => openCommentDelete(reply, event)}
                                                                             className="feed-comment-icon-button"
                                                                         >
                                                                             <Trash2 size={13} strokeWidth={1.75} />

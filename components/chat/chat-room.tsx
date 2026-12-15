@@ -918,13 +918,10 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                     e.target.style.height = "auto";
                     e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
                 }}
-                onFocus={(e) => {
-                    if (panelOpen) {
-                        e.target.blur();
-                        onClosePanels();
-                        const target = e.target as HTMLTextAreaElement;
-                        requestAnimationFrame(() => requestAnimationFrame(() => target.focus()));
-                    }
+                onFocus={() => {
+                    // Keep the focus from this tap when dismissing a panel. A later
+                    // .focus() loses the native tap's caret position on iOS.
+                    if (panelOpen) onClosePanels();
                     setSuggestClosed(false);
                 }}
                 onBlur={() => setSuggestClosed(true)}

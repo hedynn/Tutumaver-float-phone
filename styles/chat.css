@@ -642,13 +642,14 @@
   -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
 
-/* The keyboard covers the home-indicator area while typing. */
+/* Embedded composers can shrink their safe area. Keep the real chat room's
+   input box stationary on focus so WebKit can place the first caret natively. */
 @supports (-webkit-touch-callout: none) {
   .chat-app .chat-input-bar:has(textarea:focus):where(:not(.chat-room-wrapper[data-offline-mode] > *)) {
     padding-bottom: 8px;
   }
 
-  .chat-app .chat-room-wrapper[data-offline-mode] > .chat-input-bar:focus-within {
+  .chat-app .chat-room-wrapper[data-offline-mode="true"] > .chat-input-bar:focus-within {
     --chat-composer-focus-clearance: 32px;
     transform: translateY(calc(-1 * var(--chat-composer-focus-clearance))) !important;
     transition: transform .2s ease;

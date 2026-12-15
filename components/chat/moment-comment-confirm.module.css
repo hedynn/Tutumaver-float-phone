@@ -1,0 +1,55 @@
+.popover {
+    position: fixed;
+    z-index: 1050;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    width: 236px;
+    padding: 12px;
+    display: grid;
+    gap: 6px;
+    border: 1px solid var(--c-card-border, #e5e5e5);
+    border-radius: 14px;
+    background: var(--c-panel, #fff);
+    color: var(--c-text-title, #202023);
+    box-shadow: 0 4px 16px #0002;
+    font-size: calc(13px * var(--app-text-scale, 1));
+    line-height: 1.45;
+}
+
+.pointer {
+    position: absolute;
+    top: 100%;
+    width: 0;
+    height: 0;
+    border: 6px solid transparent;
+    border-top-color: var(--c-panel, #fff);
+}
+.popover[data-below] .pointer {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: var(--c-panel, #fff);
+}
+
+.preview {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.hint { color: var(--c-icon, #666); }
+.actions { display: flex; justify-content: flex-end; gap: 4px; }
+.actions button {
+    min-height: 40px;
+    min-width: 48px;
+    padding: 4px 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.actions button:last-child { color: var(--c-danger, #d5353f); }
