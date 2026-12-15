@@ -47,59 +47,28 @@ const emit = (type, left) => {
     if (left != null) strip.scrollLeft = left;
     strip.dispatchEvent(new window.Event(type));
 };
-const touch = (type, touches) => {
-    const event = new window.Event(type, { cancelable: true });
-    Object.defineProperty(event, 'touches', { value: Array(touches).fill({}) });
-    strip.dispatchEvent(event);
-    assert(!event.defaultPrevented, 'touch stays native, including page scrolling');
-};
 const key = key => strip.dispatchEvent(new window.KeyboardEvent('keydown', { key, cancelable: true }));
 const unbind = m.exports.bindWalletCardSnap(strip, id => selected.push(id));
+const focus = index => Number(strip.children[index].style.getPropertyValue('--wallet-card-focus'));
 try {
-    touch('touchstart', 1);
-    emit('scroll', 220);
-    advance(2500);
-    assert.deepEqual(requests, [], 'no correction while the finger pauses with partial cards');
-    assert.equal(strip.scrollLeft, 220);
-    assert.deepEqual(selected, ['reserve'], 'selection follows the closest card during the swipe, like the original');
-    touch('touchend', 0);
-    // Real momentum can continue beyond the old hard deadline. Do not cut it.
-    for (let i = 1; i < 11; i++) {
-        advance(50);
-        emit('scroll', 220 + 11 * i);
-        assert(!strip.hasAttribute('data-wallet-aligning'), 'continuous native momentum is never corrected');
+    advance(16);
+    assert.deepEqual(selected, ['debit']);
+    assert.deepEqual([focus(0), focus(1), focus(2)], [1, 0, 0]);
+    for (const offset of [70, 140, 210, 280]) {
+        emit('scroll', offset);
+        advance(16);
+        assert(Math.abs(focus(0) - (1 - offset / 350)) < 0.0001);
+        assert.equal(focus(1), offset / 350);
     }
+    assert.deepEqual(selected, ['debit', 'reserve']);
+    // Native scrolling owns the offset, even across long pauses or scrollend.
+    emit('scrollend');
+    advance(2500);
+    assert.deepEqual(requests, []);
+    assert.equal(strip.scrollLeft, 280);
     emit('scroll', 350);
-    emit('scrollend');
-    assert.equal(strip.scrollLeft, 350);
-    assert.deepEqual(selected, ['reserve'], 'no delayed second account switch');
-    assert.deepEqual(requests, [], 'leave successful native snap alone');
-
-    // If a browser really stops between cards with no scrollend, gently
-    // interpolate the last distance instead of waiting seconds or jumping.
-    touch('touchstart', 1);
-    emit('scroll', 545);
-    touch('touchend', 0);
-    advance(180);
-    assert(strip.hasAttribute('data-wallet-aligning'));
-    assert.equal(strip.scrollLeft, 545);
-    advance(48);
-    assert(strip.scrollLeft > 545 && strip.scrollLeft < 700, 'fallback moves smoothly rather than teleporting');
-    advance(220);
-    assert.equal(strip.scrollLeft, 700);
-    assert(!strip.hasAttribute('data-wallet-aligning'));
-    assert.equal(selected.at(-1), 'credit');
-
-    // A new touch owns the position and cancels an active correction.
-    emit('scroll', 265);
-    emit('scrollend');
-    advance(48);
-    touch('touchstart', 1);
-    const stopped = strip.scrollLeft;
-    advance(500);
-    assert.equal(strip.scrollLeft, stopped);
-    assert(!strip.hasAttribute('data-wallet-aligning'));
-    touch('touchend', 0);
+    advance(16);
+    assert.deepEqual([focus(0), focus(1), focus(2)], [0, 1, 0]);
 
     reduceMotion = true;
     assert.equal(key('End'), false);
@@ -108,23 +77,17 @@ try {
     assert.equal(selected.at(-1), 'credit');
     assert.equal(key('ArrowLeft'), false);
     assert.equal(strip.scrollLeft, 350);
-    emit('scrollend');
+    advance(16);
     assert.equal(selected.at(-1), 'reserve');
     assert.equal(key('ArrowDown'), true, 'do not capture the page’s vertical keys');
 
-    requests.length = 0;
-    touch('touchstart', 1);
-    touch('touchend', 0);
-    advance(500);
-    assert.deepEqual(requests, []);
-    touch('touchstart', 1);
     emit('scroll', 525);
-    touch('touchcancel', 0);
     unbind();
     assert.equal(timers.size, 0);
+    assert.equal(strip.children[1].style.getPropertyValue('--wallet-card-focus'), '');
     emit('scroll', 600);
     assert.equal(timers.size, 0);
-    console.log('PASS wallet card pager: live selection, native momentum beyond old cutoff, smooth idle correction, touch interrupt, keyboard and cleanup');
+    console.log('PASS wallet native paging: continuous artwork, no corrective scroll, keys and cleanup');
 } finally {
     unbind();
     window.close();

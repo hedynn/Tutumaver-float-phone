@@ -1,14 +1,14 @@
 .strip {
   position: relative;
   display: flex;
-  gap: 14px;
+  --wallet-card-gap: 14px;
+  gap: var(--wallet-card-gap);
   overflow-x: hidden;
 }
 
 .strip[data-carousel="true"] {
   margin-inline: -22px;
-  padding-inline: 7%;
-  scroll-padding-inline: 7%;
+  --wallet-card-gutter: 7%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -16,8 +16,15 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.strip[data-carousel="true"][data-wallet-aligning] {
-  scroll-snap-type: none;
+/* Real space at both ends, including the last page's full snap position. */
+.strip[data-carousel="true"]::before,
+.strip[data-carousel="true"]::after {
+  content: "";
+  flex: 0 0 max(0px, calc(var(--wallet-card-gutter) - var(--wallet-card-gap)));
+}
+
+.strip[data-carousel="true"] > .page {
+  flex-basis: calc(100% - var(--wallet-card-gutter) * 2);
 }
 
 .strip::-webkit-scrollbar {
@@ -30,21 +37,20 @@
   flex: 0 0 100%;
   min-width: 0;
   scroll-snap-align: center;
-  scroll-snap-stop: always;
 }
 
 .strip[data-carousel="true"] .card {
-  transition: transform 0.4s, opacity 0.4s;
+  --wallet-focus-fallback: 1;
+  opacity: calc(0.5 + var(--wallet-card-focus, var(--wallet-focus-fallback)) * 0.5);
 }
 
 .strip[data-carousel="true"] .card[data-active="false"] {
-  opacity: 0.5;
-  transform: scale(0.92);
+  --wallet-focus-fallback: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .strip[data-carousel="true"] .card {
-    transition: none;
+    transform: scale(calc(0.92 + var(--wallet-card-focus, var(--wallet-focus-fallback)) * 0.08));
   }
 }
 

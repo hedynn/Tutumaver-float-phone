@@ -67,7 +67,10 @@ const app=createRoot(document.getElementById('root'));const button=text=>[...doc
  assert(!document.body.textContent.includes('储备流水'));
  Object.defineProperty(strip,'clientWidth',{value:300});Object.defineProperty(strip,'scrollWidth',{value:600});Object.defineProperty(strip,'scrollLeft',{value:300,writable:true});
  [debit,savings].forEach((card,index)=>{Object.defineProperty(card,'offsetLeft',{value:300*index});Object.defineProperty(card,'offsetWidth',{value:300});});
- React.act(()=>{strip.dispatchEvent(new window.Event('scroll'));strip.dispatchEvent(new window.Event('scrollend'));});
+ await React.act(async()=>{
+   strip.dispatchEvent(new window.Event('scroll'));
+   await new Promise(resolve=>window.requestAnimationFrame(resolve));
+ });
  assert(savings.querySelector('[data-card-kind]').dataset.active==='true'&&document.body.textContent.includes('储备流水')&&!document.body.textContent.includes('日常消费'));
  const transactionRow=[...document.querySelectorAll('button')].find(row=>row.textContent.includes('储备流水'));
  transactionRow.focus();
