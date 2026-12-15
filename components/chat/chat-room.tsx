@@ -144,7 +144,7 @@ import { abortableDelay, throwIfAborted } from "@/lib/abort-utils";
 import { GROUP_SELF_KEY, canGroupAdminAct, applyGroupAdminAction, buildGroupAdminNoticeText, getGroupMemberDisplayName, getGroupMuteRemainingMs, getGroupRole, isGroupMuted, formatMuteRemainingLabel, resolveGroupMemberKeyByName, type GroupAdminAction } from "@/lib/group-admin";
 import { extractTextToolDirectiveText } from "@/lib/text-tool-protocol";
 import { emitChatPluginEvent, getChatPluginHookBus, runChatPluginTransform } from "@/lib/chat-plugin-hooks";
-import { openLettersRoom, updateLettersMode, LETTERS_TOAST_EVENT } from "@/lib/time-letters-events";
+import { noteLettersOfflineInteraction, openLettersRoom, updateLettersMode, LETTERS_TOAST_EVENT } from "@/lib/time-letters-events";
 import { CHAT_PLUGIN_TOAST_EVENT, getChatPluginRuntime } from "@/lib/chat-plugin-runtime";
 import { ChatPluginSlot } from "@/components/chat/chat-plugin-slot";
 import { createOrGetStorySession, hydrateStoryStorage, loadStorySessionsForOwner, saveStoryLaunchTarget, updateStorySession } from "@/lib/story-storage";
@@ -4597,6 +4597,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         const currentOfflineTurns=loadChatOfflineTurns(session.id);
         const offlineSendFingerprint=JSON.stringify(currentOfflineTurns);
         const offlineSendVersions=JSON.stringify(loadChatOfflineReplyVersionSets(session.id));
+        if (!session.isGroup) noteLettersOfflineInteraction(session.id);
         cancelFollowUp(session.id);
         setShowPlusMenu(false);
         setShowEmojiPanel(false);

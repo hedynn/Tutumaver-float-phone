@@ -12,6 +12,7 @@ import { setSessionKeyboardAutoSendDebounce, setSessionKeyboardAutoSendEnabled }
 import { PENDING_REPLY_PREFIX } from "./friend-request-engine";
 import { kvRemove } from "./kv-db";
 import { clearBusyHoldPending } from "./chat-busy-hold";
+import { LETTERS_OFFLINE_INTERACTION_PREFIX } from "./time-letters-events";
 
 // 与 chat-room.tsx 里的同名常量保持一致（备份模块 data-management/modules.ts 也在用同样的字面量）
 const GENERATING_PREFIX = "chat-generating:";
@@ -33,6 +34,7 @@ export function removeChatSessionCompletely(sessionId: string): void {
     // 按 sessionId 存的零散开关
     kvRemove(GENERATING_PREFIX + sessionId);
     kvRemove(CHAT_OFFLINE_MODE_PREFIX + sessionId);
+    kvRemove(LETTERS_OFFLINE_INTERACTION_PREFIX + sessionId);
     kvRemove(CHAT_THEATER_MODE_PREFIX + sessionId);
     kvRemove(PENDING_REPLY_PREFIX + sessionId);
     kvRemove(CHAT_UNREAD_KKT_PREFIX + sessionId);
