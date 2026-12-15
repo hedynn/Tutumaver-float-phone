@@ -939,11 +939,15 @@ function requireCurrentStoryHistory(sessionId: string, rows: StoryMessage[], exp
     }
 }
 
-function storyErrorsForAttempt(rows: StoryMessage[], retryId?: string): StoryMessage[] {
-    let from = rows.length;
+type StoryAttemptScope = { retryId: string } | { beforeInputId: string };
+
+function storyErrorsForAttempt(rows: StoryMessage[], scope: StoryAttemptScope): StoryMessage[] {
+    let to = "beforeInputId" in scope ? rows.findIndex(row => row.id === scope.beforeInputId && row.role === "user") : rows.length;
+    if (to < 0) return [];
+    let from = to;
     while (from > 0 && rows[from - 1].role === "system") from--;
-    let to = rows.length;
-    if (retryId) {
+    if ("retryId" in scope) {
+        const retryId = scope.retryId;
         const index = rows.findIndex(row => row.id === retryId && row.role !== "system");
         if (index < 0) return [];
         from = index + 1;
@@ -959,13 +963,13 @@ function storyErrorsForAttempt(rows: StoryMessage[], retryId?: string): StoryMes
 }
 
 /** Remove just the previous attempt's diagnostics, without rewriting a reply. */
-export async function clearStoryAttemptErrors(sessionId: string, retryId?: string): Promise<ReadonlySet<string> | null> {
-    if (!storyErrorsForAttempt(loadStoryMessages(sessionId), retryId).length) return null;
+export async function clearStoryAttemptErrors(sessionId: string, scope: StoryAttemptScope): Promise<ReadonlySet<string> | null> {
+    if (!storyErrorsForAttempt(loadStoryMessages(sessionId), scope).length) return null;
     const committed = await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
         const session = await storyDb.sessions.get(sessionId);
         if (!session) return null;
         const rows = await readStoryRows(sessionId);
-        const ids = new Set(storyErrorsForAttempt(rows, retryId).map(row => row.id));
+        const ids = new Set(storyErrorsForAttempt(rows, scope).map(row => row.id));
         if (!ids.size) return null;
         await storyDb.messages.bulkDelete([...ids]);
         let nextSession = session;

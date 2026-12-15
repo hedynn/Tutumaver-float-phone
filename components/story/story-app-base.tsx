@@ -1490,22 +1490,21 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     const sessionId = activeSessionId;
     const characterId = activeCharacterId;
 
+    const userMessage = pushStoryMessage({ sessionId, role: "user", rawContent: userText, renderedContent: userText });
+    setMessages(prev => [...prev, userMessage]);
+    setStorageVersion(v => v + 1);
     markGenerating(sessionId, true);
     const generationRun = createStoryGenerationRun(sessionId);
     const generationRunId = generationRun.runId;
     const isCurrentGeneration = () => mountedRef.current && isStoryGenerationRunActive(sessionId, generationRunId);
 
-    let submitted = false;
     try {
-      const cleared = await clearStoryAttemptErrors(sessionId);
-      if (!isCurrentGeneration()) return;
-      const userMessage = pushStoryMessage({ sessionId, role: "user", rawContent: userText, renderedContent: userText });
-      submitted = true;
-      if (activeSessionIdRef.current === sessionId) {
-        if (cleared) setMessages(loadStoryMessages(sessionId));
-        else setMessages(prev => [...prev, userMessage]);
+      const cleared = await clearStoryAttemptErrors(sessionId, { beforeInputId: userMessage.id });
+      if (cleared) {
+        if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
+        setStorageVersion(v => v + 1);
       }
-      setStorageVersion(v => v + 1);
+      if (!isCurrentGeneration()) return;
       const historyForGeneration = loadStoryMessages(sessionId);
       const result = await generateStoryCompletion(characterId, historyForGeneration.filter(message => !isStoryGenerationError(message)), {
         sessionFoldTags: currentSession?.foldTags,
@@ -1542,10 +1541,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     } catch (error) {
       if (!isCurrentGeneration() || isAbortLikeError(error)) return;
       const errText = error instanceof Error ? error.message : "剧情生成失败，请稍后再试。";
-      if (!submitted) {
-        if (activeSessionIdRef.current === sessionId) showVoiceNotice(errText);
-        return;
-      }
       pushStoryMessage({
         sessionId,
         role: "system",
@@ -1893,7 +1888,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     const generationRunId = generationRun.runId;
     const isCurrentGeneration = () => mountedRef.current && isStoryGenerationRunActive(sessionId, generationRunId);
     try {
-      const cleared = await clearStoryAttemptErrors(sessionId, msgId);
+      const cleared = await clearStoryAttemptErrors(sessionId, { retryId: msgId });
       if (cleared) {
         if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
         setStorageVersion(v => v + 1);
