@@ -959,6 +959,41 @@
 }
 .photos-edit-row-compact { grid-template-columns: 54px minmax(0, 1fr); padding: 7px 0; }
 
+.photos-name-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.photos-name-editor > span {
+  font-size: calc(12px * var(--app-text-scale, 1));
+  color: var(--photos-night-sub, rgba(17, 17, 20, .52));
+}
+.photos-name-editor > input {
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: calc(13px * var(--app-text-scale, 1));
+}
+/* Keep the caret; this field stays visually flat while being edited. */
+.photos-app .photos-name-editor > input:is(:focus, :active) {
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.photos-name-editor > input { -webkit-tap-highlight-color: transparent; }
+.photos-name-card > .photos-note {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 .photos-setting-card.photos-generated-owner {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -975,7 +1010,11 @@
 .photos-generated-owner .photos-edit-row > select {
   box-sizing: border-box;
   min-width: 0;
-  padding-inline: 7px 3px;
+  width: auto;
+  max-inline-size: min(100%, calc(10em + 24px));
+  justify-self: start;
+  padding-inline: 9px 6px;
+  text-overflow: ellipsis;
 }
 .photos-generated-owner > .photos-note {
   margin: 0;

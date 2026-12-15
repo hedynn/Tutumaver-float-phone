@@ -795,9 +795,9 @@ export function PhotosApp({ onClose, onNotice }: Props) {
             {imageUrl ? <img src={imageUrl} alt="" className="photos-detail-image" /> : <div className="photos-detail-image-loading"><ImageIcon size={30} /></div>}
           </div>
 
-          <section className="photos-inspector-card">
-            <label className="photos-edit-row"><span>照片名称</span><input maxLength={120} value={photoName} placeholder={detailPhoto.originalName || "给这张照片起个名字"} onChange={event => setPhotoName(event.target.value)} onBlur={() => updateDetail({ displayName: photoName })} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} /></label>
-            <span className="photos-note">原文件名：{detailPhoto.originalName || "未记录"}</span>
+          <section className="photos-inspector-card photos-name-card">
+            <label className="photos-name-editor"><span>照片名称</span><input aria-describedby="photos-original-name" maxLength={120} value={photoName} placeholder={detailPhoto.originalName || "给这张照片起个名字"} onChange={event => setPhotoName(event.target.value)} onBlur={() => updateDetail({ displayName: photoName })} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} /></label>
+            <span id="photos-original-name" className="photos-note">原文件名：{detailPhoto.originalName || "未记录"}</span>
           </section>
 
           {generated ? <section className="photos-inspector-card">
