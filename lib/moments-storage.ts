@@ -193,23 +193,43 @@ export function deleteMomentComment(commentId: string): void {
     dbDeleteComment(commentId);
 }
 
-export function deleteMomentCommentThread(commentId: string): string[] {
-    const comments = loadAllMomentComments();
-    const deleteIds = new Set<string>([commentId]);
-    let changed = true;
-    while (changed) {
-        changed = false;
-        for (const comment of comments) {
-            if (comment.replyToCommentId && deleteIds.has(comment.replyToCommentId) && !deleteIds.has(comment.id)) {
-                deleteIds.add(comment.id);
-                changed = true;
-            }
-        }
+/** Resolve exactly the same post-local thread for confirmation and deletion. */
+export function collectMomentCommentThread(
+    postId: string,
+    commentId: string,
+    comments = loadAllMomentComments(),
+): Set<string> {
+    const children = new Map<string, string[]>();
+    let found = false;
+    for (const comment of comments) {
+        if (comment.postId !== postId) continue;
+        if (comment.id === commentId) found = true;
+        const parent = comment.replyToCommentId;
+        if (!parent) continue;
+        const siblings = children.get(parent);
+        if (siblings) siblings.push(comment.id);
+        else children.set(parent, [comment.id]);
     }
+    if (!found) return new Set();
+    const ids = new Set([commentId]);
+    for (const id of ids) {
+        for (const child of children.get(id) ?? []) ids.add(child);
+    }
+    return ids;
+}
 
-    _commentsCache = comments.filter(c => !deleteIds.has(c.id));
-    deleteIds.forEach(id => dbDeleteComment(id));
-    return Array.from(deleteIds);
+export function deleteMomentCommentThread(
+    postId: string,
+    commentId: string,
+    expectedIds: ReadonlySet<string>,
+): boolean {
+    const comments = loadAllMomentComments();
+    const ids = collectMomentCommentThread(postId, commentId, comments);
+    if (!ids.size || ids.size !== expectedIds.size || [...ids].some(id => !expectedIds.has(id))) return false;
+
+    _commentsCache = comments.filter(c => c.postId !== postId || !ids.has(c.id));
+    ids.forEach(id => dbDeleteComment(id));
+    return true;
 }
 
 // ── Likes ──

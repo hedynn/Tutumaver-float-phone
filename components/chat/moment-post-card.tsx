@@ -16,6 +16,7 @@ import {
     loadMomentsConfig,
     updateMomentPost,
     updateMomentComment,
+    collectMomentCommentThread,
     deleteMomentCommentThread,
 } from "@/lib/moments-storage";
 import { loadCharacters } from "@/lib/character-storage";
@@ -28,7 +29,7 @@ import { splitBilingualText } from "@/lib/bilingual-text";
 import { retryMomentGeneratedPhoto } from "@/lib/generated-image-retry";
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
-import { Trash2, MoreHorizontal, MapPin, Heart, MessageCircle, Pencil } from "lucide-react";
+import { AlertCircle, Trash2, MoreHorizontal, MapPin, Heart, MessageCircle, Pencil } from "lucide-react";
 import { bubbleContextAnchor, placeChatContextMenu } from "./chat-context-menu-position";
 import confirmStyle from "./moment-comment-confirm.module.css";
 import { getMomentsScreenName, getPostPhotos } from "@/lib/moments-profile";
@@ -71,7 +72,8 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
     const [postLocationDraft, setPostLocationDraft] = useState("");
     const [editingComment, setEditingComment] = useState<MomentComment | null>(null);
     const [commentDraft, setCommentDraft] = useState("");
-    const [deleteCommentTarget, setDeleteCommentTarget] = useState<{ comment: MomentComment; button: HTMLButtonElement; host: HTMLElement } | null>(null);
+    const [deleteCommentTarget, setDeleteCommentTarget] = useState<{ comment: MomentComment; button: HTMLButtonElement; host: HTMLElement; ids: ReadonlySet<string> } | null>(null);
+    const [commentDeleteInvalid, setCommentDeleteInvalid] = useState(false);
     const commentConfirmRef = useRef<HTMLDivElement>(null);
     const commentConfirmId = useId();
     const photoTouchStart=useRef<number|null>(null);
@@ -231,26 +233,14 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
         dispatchMomentsUpdated();
     };
 
-    const getCommentDescendantCount = (commentId: string, source = comments): number => {
-        const deleteIds = new Set<string>([commentId]);
-        let changed = true;
-        while (changed) {
-            changed = false;
-            for (const comment of source) {
-                if (comment.replyToCommentId && deleteIds.has(comment.replyToCommentId) && !deleteIds.has(comment.id)) {
-                    deleteIds.add(comment.id);
-                    changed = true;
-                }
-            }
-        }
-        return Math.max(0, deleteIds.size - 1);
-    };
-
     const openCommentDelete = (comment: MomentComment, event: React.MouseEvent<HTMLButtonElement>) => {
         event.stopPropagation();
         const button = event.currentTarget;
         const host = button.closest<HTMLElement>(".moments-feed-page") ?? document.body;
-        setDeleteCommentTarget({ comment, button, host });
+        const ids = collectMomentCommentThread(post.id, comment.id);
+        if (!ids.size) return;
+        setCommentDeleteInvalid(false);
+        setDeleteCommentTarget({ comment, button, host, ids });
     };
     const closeCommentDelete = useCallback((restoreFocus = false) => {
         if (restoreFocus && deleteCommentTarget?.button.isConnected) {
@@ -267,16 +257,24 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
         const layout = () => placeChatContextMenu(
             popup, bubbleContextAnchor(button), host === document.body ? null : host,
         );
-        const closeWhenScrolling = () => closeCommentDelete();
-        const outside = (event: PointerEvent) => {
-            if (!(event.target instanceof Node) || popup.contains(event.target) || button.contains(event.target)) return;
+        const closeWhenScrolling = (event: Event) => {
+            if (event.target instanceof Node && popup.contains(event.target)) return;
             closeCommentDelete();
         };
-        const escape = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            closeCommentDelete(true);
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                closeCommentDelete(true);
+            } else if (event.key === "Tab") {
+                const buttons = Array.from(popup.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+                if (!buttons.length) return;
+                const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                if (current === -1 || (event.shiftKey ? current === 0 : current === buttons.length - 1)) {
+                    event.preventDefault();
+                    (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus({ preventScroll: true });
+                }
+            }
         };
         const viewport = window.visualViewport;
         layout();
@@ -286,8 +284,7 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
         viewport?.addEventListener("scroll", closeWhenScrolling);
         window.addEventListener("resize", layout);
         document.addEventListener("scroll", closeWhenScrolling, true);
-        document.addEventListener("pointerdown", outside, true);
-        document.addEventListener("keydown", escape, true);
+        document.addEventListener("keydown", onKeyDown, true);
         popup.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
         return () => {
             observer?.disconnect();
@@ -295,24 +292,23 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
             viewport?.removeEventListener("scroll", closeWhenScrolling);
             window.removeEventListener("resize", layout);
             document.removeEventListener("scroll", closeWhenScrolling, true);
-            document.removeEventListener("pointerdown", outside, true);
-            document.removeEventListener("keydown", escape, true);
+            document.removeEventListener("keydown", onKeyDown, true);
         };
     }, [deleteCommentTarget, closeCommentDelete]);
 
     const handleConfirmCommentDelete = () => {
-        if (!deleteCommentTarget) return;
-        const { comment, button } = deleteCommentTarget;
+        if (!deleteCommentTarget || commentDeleteInvalid) return;
+        const { comment, button, ids } = deleteCommentTarget;
         const latestComments = loadMomentComments(post.id);
         const latest = latestComments.find(item => item.id === comment.id);
         if (!button.isConnected || !latest || latest.postId !== post.id ||
             latest.authorId !== comment.authorId || latest.authorType !== comment.authorType || latest.content !== comment.content ||
             latest.replyToCommentId !== comment.replyToCommentId ||
-            getCommentDescendantCount(comment.id, latestComments) !== getCommentDescendantCount(comment.id)) {
-            closeCommentDelete();
+            !deleteMomentCommentThread(post.id, comment.id, ids)) {
+            setCommentDeleteInvalid(true);
+            commentConfirmRef.current?.querySelector("button")?.focus({ preventScroll: true });
             return;
         }
-        deleteMomentCommentThread(comment.id);
         closeCommentDelete();
         setComments(loadMomentComments(post.id));
         onUpdate();
@@ -673,27 +669,40 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
 
             {deleteCommentTarget && createPortal(
                 <div
-                    ref={commentConfirmRef}
-                    className={confirmStyle.popover}
-                    role="dialog"
-                    aria-labelledby={commentConfirmId}
-                    aria-describedby={`${commentConfirmId}-message`}
-                    onClick={event => event.stopPropagation()}
+                    className={`modal-overlay ${confirmStyle.overlay}`}
+                    data-ui="modal"
+                    onClick={event => { event.stopPropagation(); closeCommentDelete(true); }}
                 >
-                    <i className={confirmStyle.pointer} data-menu-triangle aria-hidden />
-                    <strong id={commentConfirmId}>删除这条评论？</strong>
-                    <span className={confirmStyle.preview}>
-                        {getAuthorName(deleteCommentTarget.comment.authorType, deleteCommentTarget.comment.authorId, deleteCommentTarget.comment.authorName)}：{deleteCommentTarget.comment.content}
-                    </span>
-                    <span id={`${commentConfirmId}-message`} className={confirmStyle.hint}>
-                        {(() => {
-                            const count = getCommentDescendantCount(deleteCommentTarget.comment.id);
-                            return count ? `这条评论下的 ${count} 条回复也会删除。` : "删除后无法恢复。";
-                        })()}
-                    </span>
-                    <div className={confirmStyle.actions}>
-                        <button type="button" onClick={() => closeCommentDelete(true)}>取消</button>
-                        <button type="button" onClick={handleConfirmCommentDelete}>删除</button>
+                    <div
+                        ref={commentConfirmRef}
+                        className={`modal-dialog ${confirmStyle.anchored}`}
+                        data-ui="modal-dialog"
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby={commentConfirmId}
+                        aria-describedby={`${commentConfirmId}-message`}
+                        onClick={event => event.stopPropagation()}
+                    >
+                        <div className="modal-header" data-ui="modal-header">
+                            <div className="ui-icon-circle" data-variant="danger"><AlertCircle size={20} aria-hidden /></div>
+                            <h3 className="modal-title" id={commentConfirmId}>确定删除这条评论吗？</h3>
+                        </div>
+                        <div className="modal-body" data-ui="modal-body" id={`${commentConfirmId}-message`}>
+                            <p className={confirmStyle.preview}>
+                                {getAuthorName(deleteCommentTarget.comment.authorType, deleteCommentTarget.comment.authorId, deleteCommentTarget.comment.authorName)}：{deleteCommentTarget.comment.content}
+                            </p>
+                            {commentDeleteInvalid ? (
+                                <p role="status">评论或回复有变动，未删除。请关闭后重新确认。</p>
+                            ) : (
+                                <p>{deleteCommentTarget.ids.size > 1
+                                    ? `删除后无法恢复，这条评论下的 ${deleteCommentTarget.ids.size - 1} 条回复也会删除。`
+                                    : "删除后无法恢复。"}</p>
+                            )}
+                        </div>
+                        <div className="modal-footer" data-ui="modal-footer">
+                            <button type="button" className="ui-btn ui-btn-ghost" onClick={() => closeCommentDelete(true)}>{commentDeleteInvalid ? "关闭" : "取消"}</button>
+                            {!commentDeleteInvalid && <button type="button" className="ui-btn ui-btn-danger" onClick={handleConfirmCommentDelete}>删除</button>}
+                        </div>
                     </div>
                 </div>,
                 deleteCommentTarget.host,
