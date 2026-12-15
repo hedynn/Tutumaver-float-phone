@@ -1,9 +1,8 @@
 "use client";
-import { trackAnchorImages } from "./track-anchor-images";
 import {takeMomentScreenshot} from "@/lib/chat-screenshot";
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
-import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { startTransition, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getAllPosts, deleteMomentPost, getUnreadMomentsNotifications, saveMomentsLastSeen, addMomentComment } from "@/lib/moments-storage";
 import { loadChatContacts } from "@/lib/chat-storage";
@@ -30,11 +29,6 @@ registerKvMigration(COVER_ASSET_KEY);
 
 const MOMENTS_INITIAL_POST_COUNT = 10;
 const MOMENTS_LOAD_MORE_COUNT = 10;
-
-type MomentScrollAnchorSnapshot = {
-    postId: string;
-    offsetDelta: number;
-};
 
 type ActiveMomentComposer = {
     postId: string;
@@ -127,25 +121,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
     const [activeComposer, setActiveComposer] = useState<ActiveMomentComposer | null>(null);
     const [composerText, setComposerText] = useState("");
     const composerInputRef = useRef<HTMLTextAreaElement>(null);
-    const loadMoreRestoreRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
-    const loadMoreAnchorRef = useRef<MomentScrollAnchorSnapshot | null>(null);
-    const stopImageTracking = useRef<(() => void) | null>(null);
-
-    const getScrollElement = useCallback(() => {
-        if (scrollRef.current) return scrollRef.current;
-        if (typeof document === "undefined") return null;
-        const el = document.querySelector<HTMLDivElement>(".moments-feed-page .page-body");
-        if (el) scrollRef.current = el;
-        return el;
-    }, []);
-
-    const stopLoadMoreAnchorTracking = useCallback(() => {
-        stopImageTracking.current?.();
-        stopImageTracking.current = null;
-        loadMoreAnchorRef.current = null;
-    }, []);
-
-    useEffect(() => stopLoadMoreAnchorTracking, [stopLoadMoreAnchorTracking]);
+    const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
 
     const refreshPosts = useCallback(() => {
         const contactIds = new Set(loadChatContacts().map(c => c.characterId));
@@ -153,70 +129,44 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         setUnreadNotifs(getUnreadMomentsNotifications());
     }, []);
 
-    const captureScrollAnchor = useCallback((): MomentScrollAnchorSnapshot | null => {
-        const el = getScrollElement();
-        if (!el) return null;
-        const containerRect = el.getBoundingClientRect();
-        const candidates = Array.from(el.querySelectorAll<HTMLElement>("[data-moment-post-id]"));
-        for (const candidate of candidates) {
-            const rect = candidate.getBoundingClientRect();
-            if (rect.bottom <= containerRect.top) continue;
-            if (rect.top >= containerRect.bottom) continue;
-            const postId = candidate.dataset.momentPostId;
-            if (!postId) continue;
-            return {
-                postId,
-                offsetDelta: candidate.offsetTop - el.scrollTop,
-            };
-        }
-        return null;
-    }, [getScrollElement]);
-
-    const restoreScrollAnchor = useCallback((anchor: MomentScrollAnchorSnapshot | null): boolean => {
-        const el = getScrollElement();
-        if (!el || !anchor) return false;
-        const target = Array.from(el.querySelectorAll<HTMLElement>("[data-moment-post-id]"))
-            .find(candidate => candidate.dataset.momentPostId === anchor.postId);
-        if (!target) return false;
-        el.scrollTop = target.offsetTop - anchor.offsetDelta;
-        return true;
-    }, [getScrollElement]);
-
-    const watchLoadMoreAnchorImages = useCallback((anchor: MomentScrollAnchorSnapshot | null) => {
-        const el = getScrollElement();
-        if (!el || !anchor) {
-            stopLoadMoreAnchorTracking();
-            return;
-        }
-        const target = Array.from(el.querySelectorAll<HTMLElement>("[data-moment-post-id]"))
-            .find(candidate => candidate.dataset.momentPostId === anchor.postId);
-        if (!target) {
-            stopLoadMoreAnchorTracking();
-            return;
-        }
-
-        stopImageTracking.current?.();
-        stopImageTracking.current = trackAnchorImages(el, target, () => {
-            if (loadMoreAnchorRef.current === anchor) restoreScrollAnchor(anchor);
-        }, stopLoadMoreAnchorTracking);
-    }, [getScrollElement, restoreScrollAnchor, stopLoadMoreAnchorTracking]);
-
     const visiblePosts = posts.slice(0, visiblePostCount);
     const hasMorePosts = visiblePostCount < posts.length;
+    const pauseAutoLoad = showCompose || showGallery || Boolean(activeComposer);
 
-    const handleLoadMorePosts = useCallback(() => {
-        if (!hasMorePosts) return;
-        stopLoadMoreAnchorTracking();
-        const el = getScrollElement();
-        if (el) {
-            loadMoreAnchorRef.current = captureScrollAnchor();
-            loadMoreRestoreRef.current = {
-                scrollHeight: el.scrollHeight,
-                scrollTop: el.scrollTop,
+    useEffect(() => {
+        const root = scrollRef.current;
+        const sentinel = loadMoreSentinelRef.current;
+        if (!root || !sentinel || !hasMorePosts || pauseAutoLoad) return;
+
+        // Only add one batch per observer. The next batch re-arms after commit.
+        // Append at the end; do not reset scroll or pull it back as images load.
+        let active = true;
+        let appended = false;
+        const append = () => {
+            if (!active || appended) return;
+            appended = true;
+            startTransition(() => {
+                setVisiblePostCount(current => Math.max(
+                    current,
+                    Math.min(visiblePostCount + MOMENTS_LOAD_MORE_COUNT, posts.length),
+                ));
+            });
+        };
+
+        if (typeof IntersectionObserver === "undefined") {
+            const onScroll = () => {
+                if (sentinel.getBoundingClientRect().top <= root.getBoundingClientRect().bottom + 80) append();
             };
+            root.addEventListener("scroll", onScroll, { passive: true });
+            return () => { active = false; root.removeEventListener("scroll", onScroll); };
         }
-        setVisiblePostCount(current => Math.min(current + MOMENTS_LOAD_MORE_COUNT, posts.length));
-    }, [captureScrollAnchor, getScrollElement, hasMorePosts, posts.length, stopLoadMoreAnchorTracking]);
+
+        const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) append();
+        }, { root, rootMargin: "0px 0px 80px 0px" });
+        observer.observe(sentinel);
+        return () => { active = false; observer.disconnect(); };
+    }, [hasMorePosts, pauseAutoLoad, posts.length, visiblePostCount]);
 
     const closeComposer = useCallback(() => {
         setActiveComposer(null);
@@ -276,18 +226,6 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         const exists = posts.some(post => post.id === activeComposer.postId);
         if (!exists) closeComposer();
     }, [activeComposer, closeComposer, posts]);
-
-    useLayoutEffect(() => {
-        const restore = loadMoreRestoreRef.current;
-        if (!restore) return;
-        const el = getScrollElement();
-        const anchor = loadMoreAnchorRef.current;
-        if (el && !restoreScrollAnchor(anchor)) {
-            el.scrollTop = restore.scrollTop;
-        }
-        loadMoreRestoreRef.current = null;
-        watchLoadMoreAnchorImages(anchor);
-    }, [getScrollElement, restoreScrollAnchor, visiblePostCount, watchLoadMoreAnchorImages]);
 
     // Load posts + start background service + load cover
     useEffect(() => {
@@ -517,18 +455,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
                     ))
                 )}
                 {hasMorePosts && (
-                    <div className="feed-load-more-row flex justify-center px-4 pt-3 pb-8">
-                        <button
-                            type="button"
-                            className="chat-sys-msg chat-load-more-button"
-                            onClick={handleLoadMorePosts}
-                        >
-                            <span>查看更多动态</span>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <polyline points="18 15 12 9 6 15" />
-                            </svg>
-                        </button>
-                    </div>
+                    <div ref={loadMoreSentinelRef} aria-hidden="true" style={{ height: 1, pointerEvents: "none" }} />
                 )}
 
 
