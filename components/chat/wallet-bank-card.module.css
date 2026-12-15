@@ -30,7 +30,7 @@
 }
 
 .strip[data-carousel="true"] .card {
-  transition: transform 0.4s, opacity 0.4s;
+  transition: transform 0.16s ease-out, opacity 0.16s ease-out;
 }
 
 .strip[data-carousel="true"] .card[data-active="false"] {

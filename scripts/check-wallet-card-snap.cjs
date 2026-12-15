@@ -19,9 +19,9 @@ Array.from(strip.children).forEach((card, index) => Object.defineProperties(card
     offsetLeft: { value: 27 + 350 * index }, offsetWidth: { value: 336 },
 }));
 const requests = [], selected = [], timers = new Map();
-let nextTimer = 0, reduceMotion = false, finishNativeScroll = true;
-window.setTimeout = callback => {
-    timers.set(++nextTimer, callback);
+let nextTimer = 0, now = 0, reduceMotion = false, finishNativeScroll = true;
+window.setTimeout = (callback, delay) => {
+    timers.set(++nextTimer, { callback, at: now + delay });
     return nextTimer;
 };
 window.clearTimeout = id => timers.delete(id);
@@ -30,13 +30,16 @@ strip.scrollTo = options => {
     requests.push(options);
     if (finishNativeScroll || options.behavior === 'instant') strip.scrollLeft = options.left;
 };
-const runTimers = () => {
-    const due = Array.from(timers.keys());
-    due.forEach(key => {
-        const run = timers.get(key);
-        timers.delete(key);
-        run?.();
-    });
+const advance = ms => {
+    const end = now + ms;
+    while (true) {
+        const due = [...timers].filter(([, item]) => item.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        timers.delete(due[0]);
+        now = due[1].at;
+        due[1].callback();
+    }
+    now = end;
 };
 const emit = (type, left) => {
     if (left != null) strip.scrollLeft = left;
@@ -52,53 +55,68 @@ const key = key => strip.dispatchEvent(new window.KeyboardEvent('keydown', { key
 const unbind = m.exports.bindWalletCardSnap(strip, id => selected.push(id));
 try {
     touch('touchstart', 1);
-    emit('scroll', 100);
-    runTimers();
-    assert.deepEqual(requests, [], 'no correction while the finger pauses with two partial cards');
-    assert.deepEqual(selected, [], 'do not change account until settled');
+    emit('scroll', 220);
+    advance(2500);
+    assert.deepEqual(requests, [], 'no correction while the finger pauses with partial cards');
+    assert.deepEqual(selected, [], 'no account switch during a drag');
     touch('touchend', 0);
-    emit('scroll', 225);
-    runTimers();
-    assert.deepEqual(requests.pop(), { left: 350, behavior: 'smooth' });
-    assert.deepEqual(selected, [], 'finish the correction before changing accounts');
-    runTimers();
-    assert.equal(strip.scrollLeft, 350);
-    assert.equal(selected.pop(), 'reserve');
-
-    emit('scroll', 700);
+    emit('scroll', 347);
+    assert.deepEqual(selected, ['reserve'], 'the card and its balance switch as soon as visually aligned, without scrollend');
+    emit('scroll', 350);
     emit('scrollend');
-    assert.equal(selected.pop(), 'credit');
+    assert.deepEqual(selected, ['reserve'], 'a single publish for the same destination');
     assert.deepEqual(requests, [], 'leave a successful native snap untouched');
 
-    finishNativeScroll = false;
-    emit('scroll', 80);
-    runTimers();
-    assert.equal(strip.scrollLeft, 80);
-    runTimers();
-    assert.equal(strip.scrollLeft, 0, 'a refused smooth correction still lands, not a retry loop');
-    assert.equal(selected.pop(), 'debit');
+    // Safari may keep updating fractional positions for seconds. A slide
+    // left between two cards must finish within the release deadline anyway.
+    touch('touchstart', 1);
+    emit('scroll', 530);
+    touch('touchend', 0);
+    for (let i = 0; i < 5; i++) {
+        advance(40);
+        emit('scroll', 530 + i);
+    }
+    assert.equal(requests.length, 0, 'native momentum remains untouched before the deadline');
+    advance(21);
+    assert.deepEqual(requests.splice(0), [{ left: 700, behavior: 'instant' }]);
+    assert.equal(strip.scrollLeft, 700, 'fractional scroll ticks cannot postpone alignment');
+    assert.equal(selected.at(-1), 'credit');
+    assert.equal(timers.size, 0);
+
+    // Opposite direction: fallback lands once, not a fresh smooth animation
+    // followed by yet another scrollend wait.
+    touch('touchstart', 1);
+    emit('scroll', 102);
+    touch('touchend', 0);
+    advance(90);
+    assert.deepEqual(requests.splice(0), [{ left: 0, behavior: 'instant' }]);
+    assert.equal(selected.at(-1), 'debit');
     assert.equal(timers.size, 0);
 
     reduceMotion = true;
     assert.equal(key('End'), false);
     assert.equal(strip.scrollLeft, 700);
-    emit('scrollend');
-    assert.equal(selected.pop(), 'credit');
+    assert.equal(selected.at(-1), 'credit');
     assert.equal(key('ArrowLeft'), false);
     assert.equal(strip.scrollLeft, 350);
-    emit('scrollend');
-    assert.equal(selected.pop(), 'reserve');
+    assert.equal(selected.at(-1), 'reserve');
     assert.equal(key('ArrowDown'), true, 'do not capture the page’s vertical keys');
 
+    // A tap/vertical gesture does not move the carousel.
+    requests.length = 0;
+    touch('touchstart', 1);
+    touch('touchend', 0);
+    advance(500);
+    assert.deepEqual(requests, []);
     touch('touchstart', 1);
     emit('scroll', 525);
     touch('touchcancel', 0);
-    assert.equal(timers.size, 1);
+    assert.equal(timers.size, 2);
     unbind();
     assert.equal(timers.size, 0);
     emit('scroll', 600);
     assert.equal(timers.size, 0);
-    console.log('PASS card pager: no correction during touch, native snap untouched, stalled momentum corrected, keys and cleanup');
+    console.log('PASS wallet card pager: immediate aligned selection, bounded momentum, no mid-touch correction, reverse, keyboard and cleanup');
 } finally {
     unbind();
     window.close();
