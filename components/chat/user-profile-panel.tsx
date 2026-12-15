@@ -55,6 +55,8 @@ import {
     Loader2,
     Bell,
     CloudUpload,
+    Check,
+    Copy,
     ChevronRight,
     Clock,
     FileCode2,
@@ -1013,6 +1015,62 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
 /* ══════════════════════════════════════════
    API Log Viewer (sub-page)
    ══════════════════════════════════════════ */
+async function copyApiLogRawResponse(text: string, trigger: HTMLButtonElement): Promise<boolean> {
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch { /* Fall back for browsers that deny the Clipboard API. */ }
+
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.readOnly = true;
+    field.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none;font-size:16px";
+    document.body.appendChild(field);
+    try {
+        field.focus({ preventScroll: true });
+        field.select();
+        field.setSelectionRange(0, field.value.length);
+        return document.execCommand("copy");
+    } catch {
+        return false;
+    } finally {
+        field.remove();
+        if (trigger.isConnected) trigger.focus({ preventScroll: true });
+    }
+}
+
+function ApiLogRawResponse({ response }: { response: string }) {
+    const [result, setResult] = useState<"idle" | "copied" | "failed">("idle");
+    return (
+        <>
+            <div className="mt-3 mb-[6px] flex items-center justify-between">
+                <span className="font-bold text-[var(--c-danger)]">AI 原始回复</span>
+                <div className="flex items-center gap-1">
+                    <span role="status" className={result === "failed" ? "text-[var(--c-warning)]" : "sr-only"}>
+                        {result === "copied" ? "已复制 AI 原始回复" : result === "failed" ? "复制失败" : ""}
+                    </span>
+                    <button
+                        type="button"
+                        className="ui-bare-btn h-9 w-9 justify-center text-[#d3d6dc]"
+                        aria-label="复制 AI 原始回复"
+                        title="复制 AI 原始回复"
+                        disabled={!response}
+                        onClick={async (event) => {
+                            const trigger = event.currentTarget;
+                            setResult(await copyApiLogRawResponse(response, trigger) ? "copied" : "failed");
+                        }}
+                    >
+                        {result === "copied" ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+                    </button>
+                </div>
+            </div>
+            <div className="api-log-response whitespace-pre-wrap break-all leading-[1.4]">{response}</div>
+        </>
+    );
+}
+
 function ApiLogViewer({ onBack }: { onBack: () => void }) {
     const [logs, setLogs] = useState<DebugInfo[]>([]);
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -1210,10 +1268,7 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                                                         </div>
                                                     </>
                                                 )}
-                                                <div className="font-bold mt-3 mb-[6px] text-[var(--c-danger)]">AI 原始回复</div>
-                                                <div className="api-log-response whitespace-pre-wrap break-all leading-[1.4]">
-                                                    {log.rawResponse}
-                                                </div>
+                                                <ApiLogRawResponse response={log.rawResponse} />
                                             </div>
                                         )}
                                     </div>
