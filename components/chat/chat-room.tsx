@@ -1,5 +1,6 @@
 "use client";
 import { trackAnchorImages } from "./track-anchor-images";
+import { useOnlineChatKeyboardInset } from "./use-online-chat-keyboard-inset";
 import {OfflineReplyVersionDialog} from "./offline-reply-version-dialog";
 import {commitChatOfflineReplyRetry,loadChatOfflineReplyVersionSets,selectChatOfflineReplyVersion} from "@/lib/chat-offline-storage";
 
@@ -1435,6 +1436,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const [bgLoading, setBgLoading] = useState(!!effectiveBackgroundImage);
 
     const wrapperRef = useRef<HTMLDivElement>(null);
+    useOnlineChatKeyboardInset(wrapperRef, !offlineMode && !session.isGroup);
 
     useEffect(() => {
         let cancelled = false;

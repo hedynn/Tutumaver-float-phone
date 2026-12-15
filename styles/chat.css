@@ -660,6 +660,23 @@
     padding-bottom: 8px;
   }
 
+  /* The online role composer keeps native caret/pan and only loses the
+     home-indicator inset once iOS is showing its keyboard. */
+  .chat-app .chat-room-wrapper[data-offline-mode="false"][data-online-keyboard-open] > .chat-input-bar {
+    padding-bottom: 8px;
+  }
+
+  /* A layer ahead of the injected Kakao skins also covers already-saved
+     copies (their padding/bottom use !important). Keep each skin's base gap. */
+  @layer chat-online-keyboard {
+    .chat-app .chat-room-wrapper[data-offline-mode="false"][data-online-keyboard-open][data-ii-kkt-style="flat"] > .chat-input-bar[data-ii-kkt-ready="true"] {
+      padding-bottom: 7px !important;
+    }
+    .chat-app .chat-room-wrapper[data-offline-mode="false"][data-online-keyboard-open][data-ii-kkt-style="glass"] > .chat-input-bar[data-ii-kkt-ready="true"] {
+      bottom: 10px !important;
+    }
+  }
+
   .chat-app .chat-room-wrapper[data-offline-mode="true"] > .chat-input-bar:focus-within {
     --chat-composer-focus-clearance: 32px;
     transform: translateY(calc(-1 * var(--chat-composer-focus-clearance))) !important;
