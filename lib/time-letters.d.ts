@@ -6,6 +6,8 @@ export interface LettersEngine {
     changeMode(room: Room): void;
     beforePersist(payload: {message: ChatMessage}): {message: ChatMessage};
     beforeRequest<T extends {purpose: string; sessionId?: string; messages: unknown[]; lettersRequestId?: string}>(payload: T): T;
+    validateGeneratedReply(payload: {sessionId: string; requestId: string; text: string}):
+        {allowed: true; text: string} | {allowed: false; stale: boolean};
     persisted(payload: {message: ChatMessage}): void;
     deleted(payload: {sessionId: string; id: string}): void;
     updated(payload: {id: string; patch: unknown}): void;

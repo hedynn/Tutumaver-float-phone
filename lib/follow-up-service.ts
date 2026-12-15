@@ -25,7 +25,7 @@ import {
     getLatestCharacterStateValues,
 } from "./chat-storage";
 import type { ChatMessage, StateValue } from "./chat-storage";
-import { generateChatCompletion, flattenCompletionResult } from "./chat-engine";
+import { generateChatCompletion, flattenCompletionResult, TimeLettersReplyRejectedError } from "./chat-engine";
 import { armFollowUpBailout, armIdleReconnectBailout, cancelBailoutKey, cancelBailoutPrefix, cancelFollowUpBailout, startBailoutHeartbeat } from "./push-bailout-client";
 import { isWithinPushQuietHours } from "./push-client";
 import {
@@ -239,6 +239,10 @@ export async function requestBackgroundChatReply(sessionId: string, lettersReque
         window.dispatchEvent(new CustomEvent("followup-fired", { detail: { sessionId: session.id } }));
         return { ok: true };
     } catch (error: any) {
+        if (error instanceof TimeLettersReplyRejectedError) {
+            window.dispatchEvent(new CustomEvent("followup-fired", { detail: { sessionId: session.id } }));
+            return { ok: false, skipped: "letters_reply_rejected" };
+        }
         console.error("[BackgroundReply] Error:", error);
         pushChatMessage({
             sessionId,

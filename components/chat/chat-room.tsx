@@ -49,7 +49,7 @@ import { StickerSearchSuggest } from "./sticker-search-suggest";
 import { StateValuesPanel } from "./state-values-panel";
 import {FACE_SCENE_ID,faceActionText,parseUserFaceAction,canQuoteChatMessage} from "@/lib/chat-face-to-face";
 import { ChatStateTrigger } from "./chat-state-dialog";
-import { generateChatCompletion, generateOfflineChatCompletion, flattenCompletionResult } from "@/lib/chat-engine";
+import { generateChatCompletion, generateOfflineChatCompletion, flattenCompletionResult, TimeLettersReplyRejectedError } from "@/lib/chat-engine";
 import { offlineSpeakerMap } from "@/lib/offline-speakers";
 import { RotateCcw, Volume2, History } from "lucide-react";
 import { OfflineDialogueText } from "./offline-dialogue-text";
@@ -4184,7 +4184,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 }
             }
         } catch (error: any) {
-            if (!isCurrentGeneration() || isAbortLikeError(error)) return;
+            if (!isCurrentGeneration() || isAbortLikeError(error) || error instanceof TimeLettersReplyRejectedError) return;
             const errorMsg = pushChatMessage({
                 sessionId: session.id,
                 role: "system",

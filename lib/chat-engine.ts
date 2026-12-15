@@ -128,6 +128,17 @@ export class ChatEngineError extends Error {
     }
 }
 
+export class TimeLettersReplyRejectedError extends ChatEngineError {}
+
+function requireDeliverableLettersReply(sessionId: string, requestId: string | undefined, text: string, characterId: string): string {
+    if (!requestId) return text;
+    const verdict = currentLetters()?.validateGeneratedReply({ sessionId, requestId, text });
+    if (verdict?.allowed === true) return applyPhoneControl(characterId, verdict.text);
+    throw new TimeLettersReplyRejectedError(verdict?.stale === false
+        ? "时间来信回复混入生成指令或分析，已拦截"
+        : "本轮时间来信已结束，未写入聊天");
+}
+
 const LLM_IMAGE_MAX_SIDE = 512;
 const LLM_IMAGE_JPEG_QUALITY = 0.72;
 
@@ -947,7 +958,7 @@ export async function sendLLMStreamRequest(
         }
         let rawOutput = options?.skipTimestampStrip ? streamedContent.trim() : stripHallucinatedTimestamps(streamedContent.trim());
         rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
         const matchingCharacters = loadCharacters().filter(character => meta?.characterName === character.name || meta?.characterName === `Weverse:${character.name}` || meta?.characterName === `Weverse LIVE:${character.name}`);
         rawOutput = await translateGeneratedContent(rawOutput, pluginPurpose, options?.translationCharacterId || (options?.debugSessionId ? loadChatSessions().find(session => session.id === options.debugSessionId)?.contactId : undefined) || (matchingCharacters.length === 1 ? matchingCharacters[0].id : undefined), config, options?.signal);
 
@@ -1115,7 +1126,7 @@ export async function sendLLMRequest(
         }
 
         rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
         const matchingCharacters = loadCharacters().filter(character => meta?.characterName === character.name || meta?.characterName === `Weverse:${character.name}` || meta?.characterName === `Weverse LIVE:${character.name}`);
         rawOutput = await translateGeneratedContent(rawOutput, pluginPurpose, options?.translationCharacterId || (options?.debugSessionId ? loadChatSessions().find(session => session.id === options.debugSessionId)?.contactId : undefined) || (matchingCharacters.length === 1 ? matchingCharacters[0].id : undefined), config, options?.signal);
 
@@ -1374,7 +1385,7 @@ export async function sendLLMToolStreamRequest(
             await callbacks?.onDelta?.(finalContent);
         }
         content = await applyChatPluginLlmResponse(content, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner)content=applyPhoneControl(phoneOwner,content);
+        if(phoneOwner&&!options?.lettersRequestId)content=applyPhoneControl(phoneOwner,content);
 
         const sanitizedMessages = request.messagesForLog.map(m => ({
             ...m,
@@ -1472,7 +1483,7 @@ export async function sendLLMToolRequest(
             rawOutput = `<think>\n${parsed.reasoning}\n</think>\n\n${rawOutput}`;
         }
         rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
 
         if (!rawOutput && parsed.toolCalls.length === 0) {
             const emptyDetails = emptyResponseDetails(parsed.raw);
@@ -2554,6 +2565,7 @@ async function generateNativeChatCompletion(
         }
         // 剔除预设配置的文本片段（<思考结束> 等残留标签）
         displayContent = stripPresetTexts(displayContent, preset);
+        displayContent = requireDeliverableLettersReply(session.id, options?.lettersRequestId, displayContent, character.id);
         displayContent = extractInspectionIntent(character.id,session.id,extractFollowUpIntent(session.id,displayContent));
         displayContent = await translateGeneratedContent(displayContent, options?.appId || "chat", character.id, config, options?.signal);
 
@@ -2856,7 +2868,11 @@ export async function generateChatCompletion(
         shortcutCancelled: false,
     };
     try {
-        const result = await generateChatCompletionCore(session, history, options, callbacks, bailoutRef);
+        // Scheduled replies must be validated before exposing any of their text.
+        const deliveryCallbacks = options?.lettersRequestId && callbacks
+            ? { ...callbacks, onStreamDelta: undefined }
+            : callbacks;
+        const result = await generateChatCompletionCore(session, history, options, deliveryCallbacks, bailoutRef);
         if ((options?.appId || "chat") === "chat" && !options?.callFormatInstruction && !session.isGroup) {
             const text = result.parts.map(part => part.text).join("\n");
             if (text.trim()) recordMediaDecision("chat", session.contactId, /\[(?:照片|图片)[:：]/.test(text), text);
@@ -2891,7 +2907,9 @@ async function generateChatCompletionCore(
 
     // 追问有自己的排期时兜底（followup:key），这里只为普通回复生成挂单。
     // 不 await：挂单失败或慢都不拖累本地生成；生成先结束则通过 closed 标记补撤销。
-    if (!session.isGroup && (options?.appId ?? "chat") === "chat" && !(requestAppTags ?? []).includes("followup")) {
+    // Time Letters has its own retry queue. The ordinary cloud fallback does
+    // not run the scheduler's request validation or record its planned time.
+    if (!options?.lettersRequestId && !session.isGroup && (options?.appId ?? "chat") === "chat" && !(requestAppTags ?? []).includes("followup")) {
         // 云端兜底可能在另一台机器上生成并经真实微信发送。把本轮最后一条
         // 用户输入/系统指令作为因果锚点带过去，避免回复拉回本地后因手机与
         // 云服务器存在亚秒级时钟偏差，被按 createdAt 重排到触发消息前面。
@@ -3017,6 +3035,7 @@ async function generateChatCompletionCore(
         }
         // 剔除预设配置的文本片段（<思考结束> 等残留标签），不进入消息/提示词
         filteredOutput = stripPresetTexts(filteredOutput, preset);
+        filteredOutput = requireDeliverableLettersReply(session.id, options?.lettersRequestId, filteredOutput, character.id);
         filteredOutput = extractFollowUpIntent(session.id,filteredOutput);
         filteredOutput = extractInspectionIntent(character.id,session.id,filteredOutput);
 
@@ -3236,11 +3255,13 @@ async function generateChatCompletionCore(
                         finalOutput = stripOnlineThinkingTag(finalOutput, onlineThinking.tag);
                     }
                     // 剔除预设配置的文本片段（<思考结束> 等残留标签）
-                    finalOutput = extractInspectionIntent(character.id,session.id,stripPresetTexts(finalOutput, preset));
+                    finalOutput = requireDeliverableLettersReply(session.id, options?.lettersRequestId, stripPresetTexts(finalOutput, preset), character.id);
+                    finalOutput = extractInspectionIntent(character.id,session.id,finalOutput);
                     await callbacks?.onTextPart?.(finalOutput);
                     parts.push({ text: finalOutput });
                     if (bailoutRef.shortcutHandles.length > 0) bailoutRef.shortcutCompleted = true;
                 } catch (err) {
+                    if (err instanceof TimeLettersReplyRejectedError) throw err;
                     throwIfAborted(options?.signal);
                     const errMsg = `⚠️ 回复生成失败: ${err instanceof Error ? err.message : String(err)}`;
                     callbacks?.onToolNotice?.(errMsg);

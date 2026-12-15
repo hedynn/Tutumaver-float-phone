@@ -732,6 +732,19 @@ function geminiParts(message: LlmRequestMessage): unknown[] {
     return geminiContentFromParts(message.content);
 }
 
+function splitOpenAIContent(content: unknown): { visible: unknown; reasoning: string } {
+    if (!Array.isArray(content)) return { visible: content, reasoning: "" };
+    const reasoning: string[] = [];
+    const visible = content.filter(part => {
+        const item = asRecord(part);
+        if (item.type !== "reasoning" && item.type !== "thinking" && item.type !== "reasoning_text") return true;
+        if (typeof item.text === "string") reasoning.push(item.text);
+        else if (typeof item.thinking === "string") reasoning.push(item.thinking);
+        return false;
+    });
+    return { visible, reasoning: reasoning.join("") };
+}
+
 function parseOpenAICompatibleResponse(data: unknown): LlmParsedResponse {
     const d = data as {
         choices?: Array<{ message?: { content?: unknown; reasoning_content?: string; reasoning?: string; thinking?: string; reasoning_details?: unknown; reasoningDetails?: unknown; tool_calls?: unknown[] }; text?: string }>;
@@ -740,6 +753,7 @@ function parseOpenAICompatibleResponse(data: unknown): LlmParsedResponse {
         usage?: LlmParsedResponse["usage"];
     };
     const message = d.choices?.[0]?.message;
+    const channels = splitOpenAIContent(message?.content);
     const toolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls.map(parseOpenAIToolCall) : [];
     const openRouterReasoningDetails = Array.isArray(message?.reasoning_details)
         ? message.reasoning_details
@@ -747,8 +761,8 @@ function parseOpenAICompatibleResponse(data: unknown): LlmParsedResponse {
             ? message.reasoningDetails
             : undefined;
     return {
-        content: extractOpenAICompatibleText(d),
-        reasoning: String(message?.reasoning_content ?? message?.reasoning ?? message?.thinking ?? ""),
+        content: extractOpenAICompatibleText(d, channels.visible),
+        reasoning: String(message?.reasoning_content ?? message?.reasoning ?? message?.thinking ?? channels.reasoning),
         openRouterReasoningDetails,
         toolCalls,
         usage: d.usage,
@@ -760,8 +774,7 @@ function extractOpenAICompatibleText(data: {
     choices?: Array<{ message?: { content?: unknown }; text?: string }>;
     output?: { text?: string };
     response?: string;
-}): string {
-    const messageContent = data.choices?.[0]?.message?.content;
+}, messageContent: unknown): string {
     const messageText = debugTextFromUnknownContent(messageContent).trim();
     if (messageText) return messageText;
     const legacyText = data.choices?.[0]?.text;
@@ -854,7 +867,7 @@ function parseOpenAICompatibleStreamDelta(data: unknown): LlmStreamDelta {
     const d = data as {
         choices?: Array<{
             delta?: {
-                content?: string;
+                content?: unknown;
                 reasoning_content?: string;
                 reasoning?: string;
                 thinking?: string;
@@ -864,6 +877,7 @@ function parseOpenAICompatibleStreamDelta(data: unknown): LlmStreamDelta {
         }>;
     };
     const delta = d.choices?.[0]?.delta;
+    const channels = splitOpenAIContent(delta?.content);
     const toolCallDeltas = Array.isArray(delta?.tool_calls)
         ? delta.tool_calls.map((value, fallbackIndex) => {
             const item = value as { index?: number; id?: string; function?: { name?: string; arguments?: string } };
@@ -876,8 +890,10 @@ function parseOpenAICompatibleStreamDelta(data: unknown): LlmStreamDelta {
         })
         : undefined;
     return {
-        content: String(delta?.content ?? d.choices?.[0]?.text ?? ""),
-        reasoning: String(delta?.reasoning_content ?? delta?.reasoning ?? delta?.thinking ?? ""),
+        content: Array.isArray(channels.visible)
+            ? debugTextFromUnknownContent(channels.visible)
+            : String(channels.visible ?? d.choices?.[0]?.text ?? ""),
+        reasoning: String(delta?.reasoning_content ?? delta?.reasoning ?? delta?.thinking ?? channels.reasoning),
         toolCallDeltas,
     };
 }
