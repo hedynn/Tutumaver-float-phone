@@ -396,6 +396,7 @@ export type StoryMessage = {
   id: string;
   sessionId: string;
   role: StoryMessageRole;
+  kind?: "generation-error";
   rawContent: string;
   renderedContent?: string;
   storySummary?: string;
@@ -404,6 +405,16 @@ export type StoryMessage = {
   replyVersions?: StoryReplyVersions;
   createdAt: string;
 };
+
+/** Recognize older provider-error notices without treating system transcripts as errors. */
+export function isStoryGenerationError(message: StoryMessage): boolean {
+    if (message.role !== "system") return false;
+    const text = message.rawContent.trim();
+    return message.kind === "generation-error"
+        || /^API Error [1-5]\d{2}(?::|\s|$)/i.test(text)
+        || text === "剧情生成失败，请稍后再试。"
+        || text === "剧情自动开场失败，请点击续写重试。";
+}
 
 export type StoryProjectionEntry = {
   participantIds?: string[];
@@ -926,6 +937,55 @@ function requireCurrentStoryHistory(sessionId: string, rows: StoryMessage[], exp
     if (storyMessageHistoryKey(rows) !== expected || storyMessageHistoryKey(loadStoryMessages(sessionId)) !== expected) {
         throw new Error("剧情记录已变化，未覆盖原文，请重新操作。");
     }
+}
+
+function storyErrorsForAttempt(rows: StoryMessage[], retryId?: string): StoryMessage[] {
+    let from = rows.length;
+    while (from > 0 && rows[from - 1].role === "system") from--;
+    let to = rows.length;
+    if (retryId) {
+        const index = rows.findIndex(row => row.id === retryId && row.role !== "system");
+        if (index < 0) return [];
+        from = index + 1;
+        if (rows[index].role === "assistant") {
+            let previous = index - 1;
+            while (previous >= 0 && rows[previous].role === "system") previous--;
+            if (rows[previous]?.role === "user") from = previous + 1;
+        }
+        const next = rows.findIndex((row, position) => position > index && row.role !== "system");
+        if (next >= 0) to = next;
+    }
+    return rows.slice(from, to).filter(isStoryGenerationError);
+}
+
+/** Remove just the previous attempt's diagnostics, without rewriting a reply. */
+export async function clearStoryAttemptErrors(sessionId: string, retryId?: string): Promise<ReadonlySet<string> | null> {
+    if (!storyErrorsForAttempt(loadStoryMessages(sessionId), retryId).length) return null;
+    const committed = await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
+        const session = await storyDb.sessions.get(sessionId);
+        if (!session) return null;
+        const rows = await readStoryRows(sessionId);
+        const ids = new Set(storyErrorsForAttempt(rows, retryId).map(row => row.id));
+        if (!ids.size) return null;
+        await storyDb.messages.bulkDelete([...ids]);
+        let nextSession = session;
+        if (ids.has(session.lastMessageId ?? "") || ids.has(rows.at(-1)?.id ?? "")) {
+            let index = rows.length - 1;
+            while (index >= 0 && ids.has(rows[index].id)) index--;
+            const latest = rows[index];
+            nextSession = latest ? storyPreview(session, latest) : {
+                ...session, lastMessageId: undefined, lastMessageAt: undefined, lastMessagePreview: undefined,
+            };
+            await storyDb.sessions.put(nextSession);
+        }
+        return { ids, nextSession };
+    });
+    if (!committed) return null;
+    _messagesCache = _messagesCache.filter(row => row.sessionId !== sessionId || !committed.ids.has(row.id));
+    if (_sessionsCache.some(row => row.id === sessionId && committed.ids.has(row.lastMessageId ?? ""))) {
+        applyCommittedStoryRows(committed.nextSession, []);
+    }
+    return committed.ids;
 }
 
 function assertStoryWriteActive(shouldSave: () => boolean): void {

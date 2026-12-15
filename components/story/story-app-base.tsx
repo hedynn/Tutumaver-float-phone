@@ -76,6 +76,8 @@ import {
   loadStorySessionsForOwner,
   loadStorySchemeRepository,
   pushStoryMessage,
+  clearStoryAttemptErrors,
+  isStoryGenerationError,
   saveGeneratedStoryMessage,
   saveStoryReplyRetry,
   selectStoryReplyVersion,
@@ -1488,22 +1490,24 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     const sessionId = activeSessionId;
     const characterId = activeCharacterId;
 
-    const userMessage = pushStoryMessage({
-      sessionId,
-      role: "user",
-      rawContent: userText,
-      renderedContent: userText,
-    });
-    setMessages((prev) => [...prev, userMessage]);
-    setStorageVersion((value) => value + 1);
     markGenerating(sessionId, true);
     const generationRun = createStoryGenerationRun(sessionId);
     const generationRunId = generationRun.runId;
     const isCurrentGeneration = () => mountedRef.current && isStoryGenerationRunActive(sessionId, generationRunId);
 
+    let submitted = false;
     try {
+      const cleared = await clearStoryAttemptErrors(sessionId);
+      if (!isCurrentGeneration()) return;
+      const userMessage = pushStoryMessage({ sessionId, role: "user", rawContent: userText, renderedContent: userText });
+      submitted = true;
+      if (activeSessionIdRef.current === sessionId) {
+        if (cleared) setMessages(loadStoryMessages(sessionId));
+        else setMessages(prev => [...prev, userMessage]);
+      }
+      setStorageVersion(v => v + 1);
       const historyForGeneration = loadStoryMessages(sessionId);
-      const result = await generateStoryCompletion(characterId, historyForGeneration, {
+      const result = await generateStoryCompletion(characterId, historyForGeneration.filter(message => !isStoryGenerationError(message)), {
         sessionFoldTags: currentSession?.foldTags,
         sessionContextExcludedTags: currentSession?.contextExcludedTags,
         settings: currentSession?.settings,
@@ -1538,9 +1542,14 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     } catch (error) {
       if (!isCurrentGeneration() || isAbortLikeError(error)) return;
       const errText = error instanceof Error ? error.message : "剧情生成失败，请稍后再试。";
+      if (!submitted) {
+        if (activeSessionIdRef.current === sessionId) showVoiceNotice(errText);
+        return;
+      }
       pushStoryMessage({
         sessionId,
         role: "system",
+        kind: "generation-error",
         rawContent: errText,
         renderedContent: errText,
       });
@@ -1579,7 +1588,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     const generationRunId = generationRun.runId;
     const isCurrentGeneration = () => mountedRef.current && isStoryGenerationRunActive(sessionId, generationRunId);
 
-    void generateStoryCompletion(characterId, [...loadStoryMessages(sessionId), virtualMessage], {
+    void generateStoryCompletion(characterId, [...loadStoryMessages(sessionId).filter(message => !isStoryGenerationError(message)), virtualMessage], {
       sessionFoldTags: session.foldTags,
       sessionContextExcludedTags: session.contextExcludedTags,
       settings: session.settings,
@@ -1612,7 +1621,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     }).catch((error) => {
       if (!isCurrentGeneration() || isAbortLikeError(error)) return;
       const text = error instanceof Error ? error.message : "剧情自动开场失败，请点击续写重试。";
-      pushStoryMessage({ sessionId, role: "system", rawContent: text, renderedContent: text });
+      pushStoryMessage({ sessionId, role: "system", kind: "generation-error", rawContent: text, renderedContent: text });
       if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
       setStorageVersion((value) => value + 1);
     }).finally(() => {
@@ -1879,15 +1888,26 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       showVoiceNotice("这条输入后已有其他剧情。请重试对应的回复，原记录不会被删除。");
       return;
     }
-    const contextMessages = history.slice(0, retryMessage.role === "user" ? msgIndex + 1 : msgIndex)
-      .filter(message => message.role !== "system");
-    const expectedHistory = storyMessageHistoryKey(history);
-    const historical = Boolean(target && history.filter(m => m.role === "assistant").at(-1)?.id !== target.id);
     markGenerating(sessionId, true);
     const generationRun = createStoryGenerationRun(sessionId);
     const generationRunId = generationRun.runId;
     const isCurrentGeneration = () => mountedRef.current && isStoryGenerationRunActive(sessionId, generationRunId);
     try {
+      const cleared = await clearStoryAttemptErrors(sessionId, msgId);
+      if (cleared) {
+        if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
+        setStorageVersion(v => v + 1);
+      }
+      if (!isCurrentGeneration()) return;
+      const currentHistory = loadStoryMessages(sessionId);
+      const retryIndex = currentHistory.findIndex(message => message.id === msgId);
+      const expectedHistory = storyMessageHistoryKey(history.filter(message => !cleared?.has(message.id)));
+      if (retryIndex < 0 || storyMessageHistoryKey(currentHistory) !== expectedHistory) {
+        throw new Error("剧情记录已变化，未覆盖原文，请重新操作。");
+      }
+      const contextMessages = currentHistory.slice(0, retryMessage.role === "user" ? retryIndex + 1 : retryIndex)
+        .filter(message => message.role !== "system");
+      const historical = Boolean(target && currentHistory.filter(m => m.role === "assistant").at(-1)?.id !== target.id);
       const result = await generateStoryCompletion(characterId, contextMessages, {
         sessionFoldTags: currentSession?.foldTags,
         sessionContextExcludedTags: currentSession?.contextExcludedTags,
