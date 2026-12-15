@@ -1107,7 +1107,7 @@
 .photos-app:has(> .photos-selection-bar) > .photos-tabbar { display: none; }
 .photos-app:has(> .photos-selection-bar) .photos-library-scroll { padding-bottom: 90px; }
 .photos-grid-select.is-selected { background: var(--photos-accent); border-color: white; color: white; }
-.photos-stack-preview { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 16px; padding: 10px; margin-top: 8px; background: #f2f4f8; color: #343a46; text-align: left; font: inherit; }
+.photos-stack-preview { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; border-radius: 16px; padding: 10px; margin-top: 8px; background: transparent; color: inherit; text-align: left; font: inherit; }
 .photos-stack-preview > img { width: 58px; height: 58px; object-fit: cover; border-radius: 12px; }
 .photos-stack-preview > span:first-of-type { flex: 1; }
 .photos-stack-preview strong { display: block; font-size: calc(13px * var(--app-text-scale,1)); font-weight: 600; }
@@ -1203,7 +1203,7 @@
 /* LAB: Photos night palette, with image contents and image-viewer controls unchanged. */
 [data-phone-appearance="night"] .photos-app{--photos-accent:#78aaff;--photos-menu-danger:#ff6961;--photos-surface:#19191c;--photos-menu-surface:rgba(39,39,44,.96);--photos-menu-line:rgba(235,235,245,.18);--photos-night-card:#252529;--photos-night-field:#303035;--photos-night-ink:#ededf0;--photos-night-sub:#aaaab2;--photos-night-line:#414148;background:var(--photos-surface);color:var(--photos-night-ink);color-scheme:dark}
 [data-phone-appearance="night"] .photos-app :is(.photos-selection-bar,.photos-import-card,.photos-inspector-card,.photos-setting-card,.photos-meta-card,.photos-current-traits-card,.photos-more-info){background:var(--photos-night-card);border-color:var(--photos-night-line);color:var(--photos-night-ink)}
-[data-phone-appearance="night"] .photos-app :is(.photos-mini-action,.photos-character-chip,.photos-person-slot,.photos-stack-preview,.photos-grid-item,.photos-album-cover,.photos-pool-icon,.photos-empty-icon,.photos-character-avatar,.photos-detail-image-wrap,.photos-tag-list>span,.photos-import-add){background:var(--photos-night-field);border-color:var(--photos-night-line);color:var(--photos-night-ink);box-shadow:none}
+[data-phone-appearance="night"] .photos-app :is(.photos-mini-action,.photos-character-chip,.photos-person-slot,.photos-grid-item,.photos-album-cover,.photos-pool-icon,.photos-empty-icon,.photos-character-avatar,.photos-detail-image-wrap,.photos-tag-list>span,.photos-import-add){background:var(--photos-night-field);border-color:var(--photos-night-line);color:var(--photos-night-ink);box-shadow:none}
 [data-phone-appearance="night"] .photos-app :is(.photos-subalbum-name small,.photos-library-summary span,.photos-pool-name small,.photos-usage-row time,.photos-note,.photos-empty p,.photos-album-card>span:last-child,.photos-topbar-title span,.photos-inspector-heading span,.photos-setting-card span,.photos-meta-card>span,.photos-edit-row>span,.photos-person-slot-head span,.photos-current-traits-head span,.photos-current-traits-source,.photos-selection-bar>span,.photos-stack-preview small,.photos-tag-heading,.photos-more-info>summary>span){color:var(--photos-night-sub)}
 [data-phone-appearance="night"] .photos-app :is(.photos-pool-name,.photos-more-info>summary){color:var(--photos-night-ink)}
 [data-phone-appearance="night"] .photos-app :is(.photos-character-chip.is-selected,.photos-reference-btn,.photos-character-row.is-selected>i,.photos-subalbum-name i.is-selected){background:#e8e8ea;color:#1b1b1d;border-color:#e8e8ea}
@@ -1215,7 +1215,7 @@
 
 /* LAB 015: secondary screen contrast. */
 
-[data-phone-appearance="night"] .photos-app :is(.photos-import-card,.photos-empty-icon,.photos-mini-action,.photos-person-slot,.photos-stack-preview){background:var(--photos-night-field);color:var(--photos-night-ink)}
+[data-phone-appearance="night"] .photos-app :is(.photos-import-card,.photos-empty-icon,.photos-mini-action,.photos-person-slot){background:var(--photos-night-field);color:var(--photos-night-ink)}
 
 [data-phone-appearance="night"] .photos-app .photos-sheet {
   --photos-sheet-surface: #1c1c1e;
