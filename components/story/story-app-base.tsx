@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, Smile } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Smile } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { StickerPanel } from "@/components/chat/emoji-panel";
 import { PhoneLauncher, PhoneStatus, PhoneSkin } from "./story-phone";
@@ -77,6 +77,10 @@ import {
   loadStorySchemeRepository,
   pushStoryMessage,
   saveGeneratedStoryMessage,
+  saveStoryReplyRetry,
+  selectStoryReplyVersion,
+  forkStoryReplyVersion,
+  storyMessageHistoryKey,
   resolveActiveQuickInputScheme,
   saveStorySchemeRepository,
   STORY_DEFAULT_QUICK_INPUT_OPTIONS,
@@ -540,6 +544,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   // 表现为持续的重排/闪烁）
   const dragStartXRef = useRef<number | null>(null);
   const dragDeltaXRef = useRef(0);
+  const [storyVersionPreviews, setStoryVersionPreviews] = useState<Record<string, number>>({});
+  const [storyVersionBusy, setStoryVersionBusy] = useState(false);
+  const storyVersionWriteRef = useRef(false);
   const [activeMessageId, setActiveMessageId] = useState<string | null>(null);
   const [contextMenuPoint, setContextMenuPoint] = useState<{ x: number; y: number } | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -729,6 +736,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     setActiveSessionId(session.id);
     activeSessionIdRef.current = session.id;
     setVisibleMessageCount(STORY_INITIAL_LOAD);
+    setStoryVersionPreviews({});
     setMessages(loadStoryMessages(session.id));
     setCustomCssDraft(session.customCSS || "");
     setFoldTagsDraft(session.foldTags ?? "think,thinking,story_status,story_theater");
@@ -1476,7 +1484,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
 
   async function handleSend(userTextInput: string) {
     const userText = userTextInput.trim();
-    if (!activeSessionId || !userText || isGenerating) return;
+    if (!activeSessionId || !userText || activeStoryGenerationRuns.has(activeSessionId) || storyVersionWriteRef.current) return;
     const sessionId = activeSessionId;
     const characterId = activeCharacterId;
 
@@ -1520,7 +1528,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         storySummary: result.storySummary,
         regexSignature: result.regexSignature,
         parserVersion: result.parserVersion,
-      }, isCurrentGeneration);
+      }, isCurrentGeneration, storyMessageHistoryKey(historyForGeneration));
       if (!saved || !isCurrentGeneration()) return;
       if (activeSessionIdRef.current === sessionId) {
         setMessages(loadStoryMessages(sessionId)); // 按会话从存储重读，杜绝跨会话串消息
@@ -1815,27 +1823,66 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     else { fallbackCopy(); }
     setActiveMessageId(null);
   }
-  async function handleStoryRetry(msgId: string) {
-    const msgIndex = messages.findIndex(m => m.id === msgId);
-    if (msgIndex === -1) return;
-    const retryMessage = messages[msgIndex];
-    if (retryMessage.role !== "assistant" && retryMessage.role !== "user") return;
-    const sessionId = activeSessionId;
-    const characterId = activeCharacterId;
-    const contextMessages = retryMessage.role === "user"
-      ? messages.slice(0, msgIndex + 1)
-      : messages.slice(0, msgIndex);
-    const firstDiscardedMessage = messages[contextMessages.length];
-    if (firstDiscardedMessage) {
-      deleteStoryMessagesFrom(activeSessionId, firstDiscardedMessage.id);
+  async function handleStoryVersionChange(message: StoryMessage, retry: number, historical: boolean) {
+    if (activeStoryGenerationRuns.has(activeSessionId) || storyVersionWriteRef.current || editingMessageId) return;
+    if (historical) {
+      setStoryVersionPreviews(previous => ({ ...previous, [message.id]: retry }));
+      return;
     }
-    setMessages(contextMessages);
+    const sessionId = activeSessionId;
+    storyVersionWriteRef.current = true;
+    setStoryVersionBusy(true);
+    try {
+      await selectStoryReplyVersion(sessionId, message.id, retry, storyMessageHistoryKey(loadStoryMessages(sessionId)));
+      if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
+      setStorageVersion(v => v + 1);
+    } catch (error) {
+      showVoiceNotice(error instanceof Error ? error.message : "切换版本失败，原文未修改。");
+    } finally {
+      storyVersionWriteRef.current = false;
+      setStoryVersionBusy(false);
+    }
+  }
+
+  async function handleStoryVersionFork(messageId: string, retry: number) {
+    const sessionId = activeSessionId;
+    if (activeStoryGenerationRuns.has(sessionId) || storyVersionWriteRef.current || editingMessageId) return;
+    if (!window.confirm("从这个版本新建分线？原剧情及后续内容都会保留。")) return;
+    storyVersionWriteRef.current = true;
+    setStoryVersionBusy(true);
+    try {
+      const created = await forkStoryReplyVersion(sessionId, messageId, retry, storyMessageHistoryKey(loadStoryMessages(sessionId)));
+      if (activeSessionIdRef.current === sessionId) activateStorySession(created);
+      else setStorageVersion(v => v + 1);
+    } catch (error) {
+      showVoiceNotice(error instanceof Error ? error.message : "新建分线失败，原剧情未修改。");
+    } finally {
+      storyVersionWriteRef.current = false;
+      setStoryVersionBusy(false);
+    }
+  }
+
+  async function handleStoryRetry(msgId: string) {
+    const sessionId = activeSessionId;
+    if (!sessionId || activeStoryGenerationRuns.has(sessionId) || storyVersionWriteRef.current || editingMessageId) return;
+    const history = loadStoryMessages(sessionId);
+    const msgIndex = history.findIndex(m => m.id === msgId);
+    const retryMessage = history[msgIndex];
+    if (!retryMessage || retryMessage.role === "system") return;
+    const characterId = activeCharacterId;
+    const firstLaterTurn = history.slice(msgIndex + 1).find(m => m.role !== "system");
+    const target = retryMessage.role === "assistant" ? retryMessage : (
+      firstLaterTurn?.role === "assistant" ? firstLaterTurn : undefined
+    );
     setActiveMessageId(null);
-    setStorageVersion(v => v + 1);
-    // 重试会截掉一条长消息，内容变矮时浏览器把滚动位置钳回新底部，
-    // 看起来像"页面跳到上面"；这里主动贴底，让视线落在生成指示器上
-    autoBottomLockRef.current = true;
-    requestAnimationFrame(() => scrollStoryToBottom());
+    if (!target && firstLaterTurn) {
+      showVoiceNotice("这条输入后已有其他剧情。请重试对应的回复，原记录不会被删除。");
+      return;
+    }
+    const contextMessages = history.slice(0, retryMessage.role === "user" ? msgIndex + 1 : msgIndex)
+      .filter(message => message.role !== "system");
+    const expectedHistory = storyMessageHistoryKey(history);
+    const historical = Boolean(target && history.filter(m => m.role === "assistant").at(-1)?.id !== target.id);
     markGenerating(sessionId, true);
     const generationRun = createStoryGenerationRun(sessionId);
     const generationRunId = generationRun.runId;
@@ -1858,24 +1905,27 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         },
       });
       if (!isCurrentGeneration()) return;
-      const saved = await saveGeneratedStoryMessage({
-        sessionId, role: "assistant",
+      const output = {
         rawContent: result.rawText, renderedContent: result.renderedText,
         storySummary: result.storySummary, regexSignature: result.regexSignature, parserVersion: result.parserVersion,
-      }, isCurrentGeneration);
-      if (!saved || !isCurrentGeneration()) return;
+      };
+      if (target) {
+        const retry = await saveStoryReplyRetry(sessionId, target.id, output, expectedHistory, isCurrentGeneration);
+        if (historical && activeSessionIdRef.current === sessionId) {
+          setStoryVersionPreviews(previous => ({ ...previous, [target.id]: retry }));
+        }
+      } else {
+        const saved = await saveGeneratedStoryMessage({ sessionId, role: "assistant", ...output }, isCurrentGeneration, expectedHistory);
+        if (!saved) return;
+      }
       if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
       setStorageVersion(v => v + 1);
     } catch (error) {
       if (!isCurrentGeneration() || isAbortLikeError(error)) return;
       const errText = error instanceof Error ? error.message : "重试失败，请稍后再试。";
-      pushStoryMessage({ sessionId, role: "system", rawContent: errText, renderedContent: errText });
-      if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
-      setStorageVersion(v => v + 1);
+      if (activeSessionIdRef.current === sessionId) showVoiceNotice(errText);
     } finally {
-      if (finishStoryGenerationRun(sessionId, generationRunId)) {
-        markGenerating(sessionId, false);
-      }
+      if (finishStoryGenerationRun(sessionId, generationRunId)) markGenerating(sessionId, false);
     }
   }
 
@@ -2122,6 +2172,16 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                   </button>
                 ) : null}
                 {visibleMessages.map((message) => {
+                  const versions = message.replyVersions;
+                  const historical = message.id !== latestAssistantMessageId;
+                  const versionIndex = versions?.choices.findIndex(v => v.retry === (
+                    historical ? storyVersionPreviews[message.id] ?? versions.selected : versions.selected
+                  )) ?? -1;
+                  const displayVersion = versions?.choices[versionIndex >= 0 ? versionIndex : Math.max(0, versions.choices.findIndex(v => v.retry === versions.selected))];
+                  const alternativePreview = Boolean(historical && displayVersion && displayVersion.retry !== versions?.selected);
+                  const contentMessage = alternativePreview && displayVersion ? displayVersion : message;
+                  const versionPosition = Math.max(0, versions?.choices.indexOf(displayVersion!) ?? 0);
+                  const versionDisabled = storyVersionBusy || isGenerating || Boolean(editingMessageId);
                   const speakerName = message.role === "user"
                     ? (userIdentity?.name?.trim() || "我")
                     : message.role === "assistant"
@@ -2186,9 +2246,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                             </div>
                           ) : (
                             <StoryHtmlRenderer
-                              content={message.renderedContent || message.rawContent}
-                              messageId={message.id}
-                              onOptionSelect={handleOptionSelect}
+                              content={contentMessage.renderedContent || contentMessage.rawContent}
+                              messageId={alternativePreview ? `${message.id}-retry-${displayVersion?.retry}` : message.id}
+                              onOptionSelect={alternativePreview ? undefined : handleOptionSelect}
                               onVoicePlay={message.role === "assistant" ? handleStoryVoicePlay : undefined}
                               playingVoiceSegmentId={playingVoiceSegmentId}
                               statusRenderHtml={activeStatusRenderHtml}
@@ -2197,6 +2257,25 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                             />
                           )}
                         </div>
+                        {versions && versions.choices.length > 1 && editingMessageId !== message.id && (
+                          <div className="story-reply-versions">
+                            <div className="story-reply-version-stepper" role="group" aria-label="回复版本">
+                              <button type="button" aria-label="上一个回复版本" disabled={versionDisabled || versionPosition === 0}
+                                onClick={() => void handleStoryVersionChange(message, versions.choices[versionPosition - 1].retry, historical)}>
+                                <ChevronLeft size={15} aria-hidden="true" />
+                              </button>
+                              <span aria-live="polite">{versionPosition + 1}/{versions.choices.length}</span>
+                              <button type="button" aria-label="下一个回复版本" disabled={versionDisabled || versionPosition === versions.choices.length - 1}
+                                onClick={() => void handleStoryVersionChange(message, versions.choices[versionPosition + 1].retry, historical)}>
+                                <ChevronRight size={15} aria-hidden="true" />
+                              </button>
+                            </div>
+                            {alternativePreview && displayVersion ? (
+                              <button type="button" className="story-reply-fork" disabled={versionDisabled}
+                                onClick={() => void handleStoryVersionFork(message.id, displayVersion.retry)}>从此版新建分线</button>
+                            ) : null}
+                          </div>
+                        )}
                         {activeMessageId === message.id && (() => {
                           const menu = (
                             <div
@@ -2210,16 +2289,16 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                               onPointerDown={(e) => e.stopPropagation()}
                             >
                               <div className="flex">
-                                <button onClick={() => handleStoryCopy(message.rawContent)} className="ctx-menu-btn story-ctx-btn">复制</button>
-                                <button onClick={() => handleStoryEditStart(message)} className="ctx-menu-btn story-ctx-btn">编辑</button>
+                                <button onClick={() => handleStoryCopy(contentMessage.rawContent)} className="ctx-menu-btn story-ctx-btn">复制</button>
+                                {!alternativePreview && <button onClick={() => handleStoryEditStart(message)} className="ctx-menu-btn story-ctx-btn">编辑</button>}
                                 {(message.role === "assistant" || message.role === "user") && (
-                                  <button onClick={() => { void handleStoryRetry(message.id); }} className="ctx-menu-btn story-ctx-btn ctx-menu-btn-danger story-ctx-btn-danger">重试</button>
+                                  <button disabled={versionDisabled} onClick={() => { void handleStoryRetry(message.id); }} className="ctx-menu-btn story-ctx-btn">重试</button>
                                 )}
                               </div>
-                              <div className="flex">
+                              {!alternativePreview && <div className="flex">
                                 <button onClick={() => handleStoryDelete(message.id)} className="ctx-menu-btn story-ctx-btn ctx-menu-btn-danger story-ctx-btn-danger">删除</button>
                                 <button onClick={() => handleStoryDeleteFrom(message.id)} className="ctx-menu-btn story-ctx-btn ctx-menu-btn-danger story-ctx-btn-danger">删除以下</button>
-                              </div>
+                              </div>}
                               <div data-menu-triangle className="ctx-menu-triangle story-ctx-triangle" />
                             </div>
                           );

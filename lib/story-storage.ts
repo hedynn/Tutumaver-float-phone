@@ -373,6 +373,25 @@ export type StorySession = {
 
 export type StoryMessageRole = "user" | "assistant" | "system";
 
+/** Alternate text is stored with its reply, never as another turn in model history. */
+export type StoryReplyText = Pick<StoryMessage, "rawContent" | "renderedContent" | "storySummary" | "regexSignature" | "parserVersion">;
+export type StoryReplyVersion = StoryReplyText & { retry: number };
+export type StoryReplyVersions = { selected: number; nextRetry: number; choices: StoryReplyVersion[] };
+
+export function storyReplyText(message: StoryReplyText): StoryReplyText {
+    return {
+        rawContent: message.rawContent, renderedContent: message.renderedContent,
+        storySummary: message.storySummary, regexSignature: message.regexSignature, parserVersion: message.parserVersion,
+    };
+}
+
+export function storyMessageHistoryKey(messages: StoryMessage[]): string {
+    return JSON.stringify(messages.map(m => [
+        m.id, m.role, m.createdAt, m.rawContent,
+        m.replyVersions?.selected, m.replyVersions?.nextRetry, m.replyVersions?.choices.map(v => [v.retry, v.rawContent]),
+    ]));
+}
+
 export type StoryMessage = {
   id: string;
   sessionId: string;
@@ -382,6 +401,7 @@ export type StoryMessage = {
   storySummary?: string;
   regexSignature?: string;
   parserVersion?: number;
+  replyVersions?: StoryReplyVersions;
   createdAt: string;
 };
 
@@ -675,7 +695,7 @@ export function loadStorySessions(): StorySession[] {
 export function loadStoryMessages(sessionId: string): StoryMessage[] {
   return _messagesCache
     .filter((message) => message.sessionId === sessionId)
-    .sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+    .sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || "") || a.id.localeCompare(b.id));
 }
 
 export type CreateStorySessionOptions = {
@@ -855,7 +875,7 @@ export function pushStoryMessage(
   const message: StoryMessage = {
     ...input,
     id: generateId("story_msg"),
-    createdAt: new Date().toISOString(),
+    createdAt: nextStoryTimestamp(input.sessionId),
   };
   _messagesCache.push(message);
   storyDb.messages.put(message).catch(() => undefined);
@@ -872,25 +892,176 @@ export function pushStoryMessage(
   return message;
 }
 
-/** A background completion stays busy until the original branch has a durable result. */
+function nextStoryTimestamp(sessionId: string): string {
+    const last = loadStoryMessages(sessionId).at(-1)?.createdAt;
+    return new Date(Math.max(Date.now(), last ? (Date.parse(last) || 0) + 1 : 0)).toISOString();
+}
+
+function storyPreview(session: StorySession, message: StoryMessage): StorySession {
+    const text = (message.renderedContent || message.rawContent).replace(/\s+/g, " ").trim().slice(0, 64);
+    return { ...session, lastMessageId: message.id, lastMessagePreview: text, lastMessageAt: message.createdAt, updatedAt: new Date().toISOString() };
+}
+
+function applyCommittedStoryRows(session: StorySession, rows: StoryMessage[]): void {
+    const index = _sessionsCache.findIndex(item => item.id === session.id);
+    if (index < 0) return; // A branch deleted while committing must not be revived.
+    const current = _sessionsCache[index];
+    _sessionsCache[index] = { ...current, lastMessageId: session.lastMessageId, lastMessagePreview: session.lastMessagePreview, lastMessageAt: session.lastMessageAt, updatedAt: session.updatedAt };
+    const updates = new Map(rows.map(row => [row.id, row]));
+    _messagesCache = _messagesCache.map(row => {
+        const next = updates.get(row.id);
+        if (!next) return row;
+        updates.delete(row.id);
+        return next;
+    });
+    _messagesCache.push(...updates.values());
+}
+
+async function readStoryRows(sessionId: string): Promise<StoryMessage[]> {
+    return (await storyDb.messages.where("sessionId").equals(sessionId).toArray())
+        .sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || "") || a.id.localeCompare(b.id));
+}
+
+function requireCurrentStoryHistory(sessionId: string, rows: StoryMessage[], expected: string): void {
+    if (storyMessageHistoryKey(rows) !== expected || storyMessageHistoryKey(loadStoryMessages(sessionId)) !== expected) {
+        throw new Error("剧情记录已变化，未覆盖原文，请重新操作。");
+    }
+}
+
+function assertStoryWriteActive(shouldSave: () => boolean): void {
+    if (!shouldSave()) throw new DOMException("剧情生成已停止", "AbortError");
+}
+
+/** Save the completion and finalize only the version used for this continuation, together. */
 export async function saveGeneratedStoryMessage(
     input: Omit<StoryMessage, "id" | "createdAt">,
     shouldSave: () => boolean,
+    expectedHistory?: string,
 ): Promise<StoryMessage | null> {
-    const message: StoryMessage = { ...input, id: generateId("story_msg"), createdAt: new Date().toISOString() };
+    const message: StoryMessage = { ...input, id: generateId("story_msg"), createdAt: nextStoryTimestamp(input.sessionId) };
     const committed = await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
-        if (!shouldSave() || !await storyDb.sessions.get(message.sessionId) || !shouldSave()) return false;
-        await storyDb.messages.put(message);
-        if (!shouldSave()) throw new DOMException("剧情生成已停止", "AbortError");
-        return true;
+        const session = await storyDb.sessions.get(message.sessionId);
+        if (!session || !shouldSave()) return null;
+        const updates: StoryMessage[] = [message];
+        if (expectedHistory !== undefined) {
+            const rows = await readStoryRows(session.id);
+            requireCurrentStoryHistory(session.id, rows, expectedHistory);
+            const previous = rows.filter(row => row.role === "assistant").at(-1);
+            if (previous?.replyVersions) {
+                const { replyVersions: _archived, ...selected } = previous;
+                updates.push(selected);
+            }
+        }
+        assertStoryWriteActive(shouldSave);
+        const nextSession = storyPreview(session, message);
+        await storyDb.messages.bulkPut(updates);
+        await storyDb.sessions.put(nextSession);
+        assertStoryWriteActive(shouldSave);
+        if (expectedHistory !== undefined && storyMessageHistoryKey(loadStoryMessages(session.id)) !== expectedHistory) {
+            throw new Error("剧情记录已变化，未覆盖原文，请重新操作。");
+        }
+        return { nextSession, updates };
     });
     if (!committed || !_sessionsCache.some(session => session.id === message.sessionId)) return null;
-    _messagesCache.push(message);
-    const preview = (message.renderedContent || message.rawContent).replace(/\s+/g, " ").trim().slice(0, 64);
-    updateStorySession(message.sessionId, {
-        lastMessageId: message.id, lastMessagePreview: preview, lastMessageAt: message.createdAt, updatedAt: message.createdAt,
-    });
+    applyCommittedStoryRows(committed.nextSession, committed.updates);
     return message;
+}
+
+function latestStoryReply(rows: StoryMessage[], targetId: string): boolean {
+    return rows.filter(row => row.role === "assistant").at(-1)?.id === targetId;
+}
+
+async function changeStoryReply(
+    sessionId: string, messageId: string, expectedHistory: string,
+    shouldSave: () => boolean, change: (message: StoryMessage, latest: boolean) => StoryMessage,
+): Promise<void> {
+    const committed = await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
+        const session = await storyDb.sessions.get(sessionId);
+        const rows = await readStoryRows(sessionId);
+        const target = rows.find(row => row.id === messageId && row.role === "assistant");
+        if (!session || !target) throw new Error("原回复已不存在，未修改剧情。");
+        requireCurrentStoryHistory(sessionId, rows, expectedHistory);
+        assertStoryWriteActive(shouldSave);
+        const next = change(target, latestStoryReply(rows, target.id));
+        const nextSession = rows.at(-1)?.id === target.id ? storyPreview(session, next) : session;
+        await storyDb.messages.put(next);
+        if (nextSession !== session) await storyDb.sessions.put(nextSession);
+        assertStoryWriteActive(shouldSave);
+        if (storyMessageHistoryKey(loadStoryMessages(sessionId)) !== expectedHistory) throw new Error("剧情记录已变化，未覆盖原文。");
+        return { nextSession, next };
+    });
+    applyCommittedStoryRows(committed.nextSession, [committed.next]);
+}
+
+/** Like offline replies, keep the original and the five most recent retries. */
+export async function saveStoryReplyRetry(
+    sessionId: string, messageId: string, output: StoryReplyText, expectedHistory: string, shouldSave: () => boolean,
+): Promise<number> {
+    let retry = 0;
+    await changeStoryReply(sessionId, messageId, expectedHistory, shouldSave, (target, latest) => {
+        const current = target.replyVersions;
+        retry = current?.nextRetry ?? 1;
+        const selected = current?.selected ?? 0;
+        const choices = (current?.choices ?? [{ ...storyReplyText(target), retry: 0 }])
+            .map(choice => choice.retry === selected ? { ...storyReplyText(target), retry: selected } : choice);
+        const added = { ...output, retry };
+        // Also retain the canonical version if this is a historical preview.
+        const keepsOlderSelection = !latest && selected > 0;
+        const keep = new Set([0, ...(keepsOlderSelection ? [selected] : []), ...choices.filter(v => v.retry > 0 && (!keepsOlderSelection || v.retry !== selected)).slice(keepsOlderSelection ? -3 : -4).map(v => v.retry)]);
+        return {
+            ...target, ...(latest ? output : {}),
+            replyVersions: { selected: latest ? retry : selected, nextRetry: retry + 1, choices: [...choices.filter(v => keep.has(v.retry)), added] },
+        };
+    });
+    return retry;
+}
+
+export async function selectStoryReplyVersion(sessionId: string, messageId: string, retry: number, expectedHistory: string): Promise<void> {
+    await changeStoryReply(sessionId, messageId, expectedHistory, () => true, (target, latest) => {
+        const versions = target.replyVersions;
+        const chosen = versions?.choices.find(v => v.retry === retry);
+        if (!latest || !versions || !chosen) throw new Error("这段已有后续，请从所选版本新建分线。");
+        if (versions.selected === retry) return target;
+        const choices = versions.choices.map(v => v.retry === versions.selected ? { ...storyReplyText(target), retry: v.retry } : v);
+        return { ...target, ...storyReplyText(chosen), replyVersions: { ...versions, choices, selected: retry } };
+    });
+}
+
+/** Continue a historical candidate on a separate branch without editing the original chain. */
+export async function forkStoryReplyVersion(sessionId: string, messageId: string, retry: number, expectedHistory: string): Promise<StorySession> {
+    const committed = await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
+        const original = await storyDb.sessions.get(sessionId);
+        const rows = await readStoryRows(sessionId);
+        const index = rows.findIndex(row => row.id === messageId && row.role === "assistant");
+        const candidate = rows[index]?.replyVersions?.choices.find(v => v.retry === retry);
+        if (!original || !candidate) throw new Error("这个版本已不存在，未修改原剧情。");
+        requireCurrentStoryHistory(sessionId, rows, expectedHistory);
+        const ownerKey = getStorySessionOwnerKey(original);
+        const siblings = (await storyDb.sessions.toArray()).filter(row => getStorySessionOwnerKey(row) === ownerKey);
+        const now = new Date().toISOString();
+        const branch: StorySession = {
+            id: generateId("story_sess"), characterId: original.characterId,
+            ownerType: original.ownerType, ownerId: original.ownerId, participantIds: original.participantIds,
+            branchId: generateId("branch"), branchName: `重试分线 ${Math.max(0, ...siblings.map(row => row.branchOrder ?? 0)) + 1}`,
+            branchOrder: Math.max(0, ...siblings.map(row => row.branchOrder ?? 0)) + 1,
+            inheritRecentMemory: false, independentStory: true, createdAt: now, updatedAt: now,
+            foldTags: original.foldTags, contextExcludedTags: original.contextExcludedTags,
+            settings: original.settings, uiPrefs: original.uiPrefs, customCSS: original.customCSS,
+        };
+        let lastTime = 0;
+        const copies = rows.slice(0, index + 1).filter(row => row.role !== "system").map(({ replyVersions: _versions, ...row }) => {
+            lastTime = Math.max(lastTime + 1, Date.parse(row.createdAt) || 0);
+            return { ...row, ...(row.id === messageId ? storyReplyText(candidate) : {}), id: generateId("story_msg"), sessionId: branch.id, createdAt: new Date(lastTime).toISOString() };
+        });
+        const next = storyPreview(branch, copies[copies.length - 1]);
+        await storyDb.sessions.add(next);
+        await storyDb.messages.bulkAdd(copies);
+        if (storyMessageHistoryKey(loadStoryMessages(sessionId)) !== expectedHistory) throw new Error("剧情记录已变化，未新建分线。");
+        return { next, copies };
+    });
+    _sessionsCache.unshift(committed.next);
+    _messagesCache.push(...committed.copies);
+    return committed.next;
 }
 
 /** 把指定分页设为剧情 APP 下次打开的目标页，可由聊天邀请等跨 APP 流程调用。 */
@@ -940,11 +1111,18 @@ export function editStoryMessage(messageId: string, newRawContent: string): void
 }
 
 export function replaceStoryMessages(sessionId: string, messages: StoryMessage[]): void {
-  _messagesCache = _messagesCache.filter((message) => message.sessionId !== sessionId);
-  _messagesCache.push(...messages);
-  storyDb.messages.where("sessionId").equals(sessionId).delete()
-    .then(() => storyDb.messages.bulkPut(messages))
-    .catch(() => undefined);
+    const rendered = new Map(messages.map(row => [row.id, row]));
+    const merge = (row: StoryMessage) => {
+        const next = row.sessionId === sessionId ? rendered.get(row.id) : undefined;
+        if (!next || next.rawContent !== row.rawContent) return row;
+        return { ...row, ...storyReplyText(next) };
+    };
+    _messagesCache = _messagesCache.map(merge);
+    void storyDb.transaction("rw", storyDb.messages, async () => {
+        const current = await readStoryRows(sessionId);
+        const updates = current.map(merge).filter((row, index) => row !== current[index]);
+        await storyDb.messages.bulkPut(updates);
+    }).catch(() => undefined);
 }
 
 function compactProjectionText(text: string, maxLen = 160): string {

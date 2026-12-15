@@ -1622,3 +1622,39 @@
   backdrop-filter: none !important;
 }
 .story-app-shell .story-top-btn > svg { flex: none; display: block; }
+
+/* Inline history controls stay quiet against the story paper. */
+.story-reply-versions, .story-reply-version-stepper {
+  display: flex;
+  align-items: center;
+}
+.story-reply-versions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  color: var(--c-story-sub, #64748b);
+  font-size: calc(11px * var(--app-text-scale, 1));
+}
+.story-reply-version-stepper span {
+  min-width: 3ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.story-reply-versions button {
+  display: grid;
+  min-width: 40px;
+  min-height: 38px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.story-reply-versions button:disabled {
+  opacity: .36;
+  cursor: default;
+}
+.story-reply-versions .story-reply-fork {
+  color: var(--c-story-heading, #1e293b);
+}

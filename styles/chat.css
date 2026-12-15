@@ -7746,8 +7746,9 @@
 .chat-offline-archive-turn{border-top:1px solid var(--c-input-border,#9995);padding-top:14px;display:flex;flex-direction:column;gap:8px}
 .offline-archive-detail-sheet{overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none}
 .offline-archive-detail-sheet::-webkit-scrollbar{display:none}
-.chat-offline-scenes-sheet .offline-archive-detail-top{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:start;gap:4px}
+.chat-offline-scenes-sheet .offline-archive-detail-top{display:grid;grid-template-columns:34px minmax(0,1fr) 38px;align-items:start;gap:4px}
 .chat-offline-scenes-sheet .offline-archive-detail-top > button{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;-webkit-tap-highlight-color:transparent}
+.chat-offline-scenes-sheet .offline-archive-detail-top > button:first-child svg{position:relative;inset-inline-start:-4px}
 .chat-offline-scenes-sheet .offline-archive-detail-top .offline-archive-delete{color:#c65454}
 .chat-offline-scenes-sheet .offline-archive-detail-heading{display:grid;gap:4px;padding-block:1px;min-width:0;overflow-wrap:anywhere}
 .offline-archive-detail-heading>span{color:var(--offline-muted,var(--c-text-secondary,#72727b));font-size:calc(11px * var(--app-text-scale,1));line-height:1.4}
@@ -7844,7 +7845,6 @@
 .chat-room-wrapper[data-offline-notes="true"] .chat-offline-scenes-sheet > header strong { font-size:calc(17px * var(--app-text-scale,1)) !important; }
 .chat-room-wrapper[data-offline-notes="true"] .chat-offline-scenes-sheet > .offline-archive-detail-top{display:grid !important;align-items:start !important;gap:4px !important;padding-bottom:2px !important}
 .chat-room-wrapper[data-offline-notes="true"] .chat-offline-scenes-sheet > .offline-archive-detail-top > button{padding:0 !important}
-.chat-room-wrapper[data-offline-notes="true"] .chat-offline-scenes-sheet > .offline-archive-detail-top > .offline-archive-delete{color:#c65454 !important}
 .chat-room-wrapper[data-offline-notes="true"] .offline-archive-summary .offline-archive-summary-actions{justify-content:flex-end !important;gap:4px 10px !important}
 .chat-room-wrapper[data-offline-notes="true"] .offline-archive-summary .offline-archive-summary-actions > button{padding:5px 0 !important}
 .chat-room-wrapper[data-offline-notes="true"] .chat-offline-scenes-sheet button { color:var(--offline-gold) !important; background:transparent !important; border:0 !important; padding:8px !important; font:inherit !important; }
