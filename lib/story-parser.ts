@@ -1,6 +1,7 @@
 import type { RegexConfig } from "./settings-types";
 import { applyAllOutputRegex, applyAllReasoningRegex } from "./llm-prompt-assembler";
 import type { MacroEngine } from "./macro-engine";
+import { prepareLongShotRendering, readLongShotOverrides, resolveStoryLongShot } from "./story-long-shot";
 
 export const STORY_PARSER_VERSION = 8;
 
@@ -28,7 +29,7 @@ function extractXmlField(rawText: string, preferredTag?: string): string {
 }
 
 /** Convert `<tagname>...</tagname>` into renderer fold markers for each configured fold tag. */
-function applyFoldTags(text: string, foldTags?: string): string {
+function applyFoldTags(text: string, foldTags?: string, overridden?: ReadonlySet<string>): string {
   // 状态栏和小剧场是剧情页的固定尾部区域：即使用户改过高级折叠标签，
   // 这两类输出也始终保留为可展开的折叠块。
   const tags = Array.from(new Set([
@@ -43,7 +44,7 @@ function applyFoldTags(text: string, foldTags?: string): string {
   const rx = new RegExp(`<(${tagAlternation})>([\\s\\S]*?)<\\/\\1>`, "gi");
   const protectedText = text.replace(rx, (_match, tag: string, content: string) => {
     const trimmed = content.trim();
-    if (!trimmed) return "";
+    if (!trimmed || overridden?.has(tag.toLowerCase())) return "";
     const placeholder = `\x00STORY_FOLD_${placeholders.length}\x00`;
     placeholders.push({
       placeholder,
@@ -97,12 +98,15 @@ export function parseStoryResponse(
       });
     }
   }
-  const regexRendered = applyAllOutputRegex(textForRegex, regexes, {
+  const longShot = resolveStoryLongShot(regexes, options?.activeTags ?? []);
+  const prepared = prepareLongShotRendering(textForRegex, regexes, longShot, foldPlaceholders.map(block => block.original));
+  const regexRendered = applyAllOutputRegex(prepared.text, prepared.groups, {
     macroEngine: options?.macroEngine,
     activeTags: options?.activeTags,
   });
   // Restore fold blocks and apply reasoning regex inside them
-  let reasoningProcessed = regexRendered;
+  const overrides = readLongShotOverrides(regexRendered, longShot);
+  let reasoningProcessed = overrides.text;
   for (const { placeholder, original } of foldPlaceholders) {
     let restored = original;
     // Apply placement=6 (reasoning) regex inside the fold block
@@ -121,7 +125,7 @@ export function parseStoryResponse(
     reasoningProcessed = reasoningProcessed.replace(placeholder, restored);
   }
 
-  const folded = applyFoldTags(reasoningProcessed, options?.foldTags);
+  const folded = applyFoldTags(reasoningProcessed, options?.foldTags, overrides.replaced);
   const renderedText = folded
     .replace(/\r\n/g, "\n")
     .replace(/\n{4,}/g, "\n\n\n")

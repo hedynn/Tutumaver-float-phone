@@ -20,6 +20,7 @@ import { loadStoryOfflineContinuityEntries } from "./chat-offline-context";
 import { buildCalendarScheduleMarker, getCurrentCalendarScheduleForPrompt } from "./calendar-storage";
 import { getWeekStartIso } from "./calendar-utils";
 import { parseStoryResponse } from "./story-parser";
+import { longShotTailTags, resolveLongShotPrompt, resolveStoryLongShot } from "./story-long-shot";
 import { STORY_PARSER_VERSION } from "./story-parser";
 import { loadStoryMessages, replaceStoryMessages, resolveActiveStorySchemes, type StoryCharacterSettings, type StoryMessage } from "./story-storage";
 import type { ChatMessage } from "./chat-storage";
@@ -63,8 +64,11 @@ function selectStoryPresetPrompts(preset: PresetConfig | null, selectedIds?: str
   };
 }
 
-function buildStorySettingsPrompt(settings: StoryCharacterSettings | undefined, userName: string): string {
-  if (!settings) return "";
+function buildStorySettingsPrompt(settings: StoryCharacterSettings | undefined, userName: string, regexes: RegexConfig[]): string {
+  const longShot = resolveStoryLongShot(regexes);
+  const longShotStatus = resolveLongShotPrompt("status", longShot);
+  const longShotTheater = resolveLongShotPrompt("theater", longShot);
+  if (!settings) return [longShotStatus, longShotTheater].filter(Boolean).join("\n");
   // 字数收敛到 50–10000：用户存 0/负数按 50 生效，超过 10000 按 10000 生效
   const minChars = Math.max(50, Math.min(10000, settings.minChars ?? 800));
   const maxChars = Math.max(minChars, Math.min(10000, settings.maxChars ?? 1500));
@@ -84,8 +88,8 @@ function buildStorySettingsPrompt(settings: StoryCharacterSettings | undefined, 
     proseStyle?.prompt?.trim() ? "" : (settings.proseStylePrompt?.trim() || ""),
     settings.extraPrompt?.trim() || "",
     ...(settings.customPromptEntries || []).filter((item) => item.enabled && item.content.trim()).map((item) => `专属条目【${item.name || "未命名"}】：${item.content.trim()}`),
-    status?.prompt?.trim() || "",
-    theater?.prompt?.trim() || "",
+    longShotStatus || status?.prompt?.trim() || "",
+    longShotTheater || theater?.prompt?.trim() || "",
   ].filter(Boolean).join("\n");
 }
 
@@ -182,7 +186,11 @@ function resolveStoryConfigs(characterId: string): {
     preset,
     regexes,
     worldBooks,
-    regexSignature: [...regexes.map((regex) => `${regex.id}:${regex.updatedAt}`), `summary:${summaryTag}`].join("|"),
+    regexSignature: [
+      ...regexes.map((regex) => `${regex.id}:${regex.updatedAt}`),
+      `summary:${summaryTag}`,
+      ...(longShotTailTags(resolveStoryLongShot(regexes)).length ? ["long-shot:v1"] : []),
+    ].join("|"),
     summaryTag,
   };
 }
@@ -238,7 +246,7 @@ export async function generateStoryCompletion(
   if (options?.settings?.streamingEnabled === true) {
     const preview = options.onStreamPreview ? createStoryPreviewWriter(
       options.onStreamPreview,
-      [...effectiveFoldTags.split(","), summaryTag || "", preset?.thinking_tag || ""],
+      [...effectiveFoldTags.split(","), ...longShotTailTags(resolveStoryLongShot(regexes)), summaryTag || "", preset?.thinking_tag || ""],
       raw => stripPresetTexts(raw, preset),
       options.signal,
     ) : null;
@@ -299,7 +307,12 @@ async function buildStoryPromptMessages(
   }
 
   const userIdentity = resolveUserIdentity(characterId, "story");
-  const historyMessages = history.map((message) => toHistoryMessage(message, contextExcludedTags));
+  const excludeTags = contextExcludedTags.split(",").map(tag => tag.trim().toLowerCase());
+  const longShot = resolveStoryLongShot(regexes);
+  // A Long Shot theater follows the same history-exclusion preference as the native theater.
+  const historyExclusions = longShot.theater && excludeTags.includes("story_theater")
+    ? `${contextExcludedTags},loom` : contextExcludedTags;
+  const historyMessages = history.map((message) => toHistoryMessage(message, historyExclusions));
   const memConfig = loadMemoryConfig();
   const independent = Boolean(storyMemory?.independent);
   const afterTimestamp = storyMemory?.inheritRecentMemory === false ? storyMemory.startedAt : undefined;
@@ -355,7 +368,7 @@ async function buildStoryPromptMessages(
     recentBlocks,
     unifiedRecentItems,
   });
-  const settingsPrompt = buildStorySettingsPrompt(settings, userIdentity?.name ?? "用户");
+  const settingsPrompt = buildStorySettingsPrompt(settings, userIdentity?.name ?? "用户", regexes);
   const participantCharacters = Array.from(new Set(participantIds || []))
     .map((id) => loadCharacters().find((item) => item.id === id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));

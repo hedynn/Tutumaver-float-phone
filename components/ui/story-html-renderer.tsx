@@ -146,26 +146,44 @@ function splitContent(text: string): Segment[] {
 }
 
 function splitNonFoldContent(text: string): Segment[] {
-    const whole = text.trim();
-    // 带脚本的生成页必须放进可执行脚本的隔离 iframe；Markdown 路径会为安全
-    // 删除 script，正是剧情页 HTML 看起来“不能交互”的原因。
-    if (whole && /<script\b/i.test(whole)) {
-        return [{ type: "html-page", content: whole }];
-    }
     const segments: Segment[] = [];
-    const rx = /```html\s*\n([\s\S]*?)```/g;
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
+    const pushUnfenced = (source: string) => {
+        const content = source.trim();
+        if (content) segments.push({ type: /<script\b/i.test(content) ? "html-page" : "markdown", content });
+    };
 
-    while ((match = rx.exec(text)) !== null) {
-        const before = text.slice(lastIndex, match.index).trim();
-        if (before) segments.push({ type: "markdown", content: before });
-        const html = match[1].trim();
-        if (html) segments.push({ type: "html-page", content: html });
-        lastIndex = match.index + match[0].length;
+    // Identify complete fences before looking for scripts. Otherwise a script inside
+    // one HTML fence sends the entire reply, including its Markdown, into the iframe.
+    const openFence = /^[ \t]*(`{3,}|~{3,})[ \t]*([^`\r\n]*)\r?\n/gm;
+    let cursor = 0;
+    let match: RegExpExecArray | null;
+    while ((match = openFence.exec(text)) !== null) {
+        const [delimiter, info] = [match[1], match[2].trim().toLowerCase()];
+        const htmlFence = delimiter.startsWith("`") && info === "html";
+        const marker = `${delimiter[0]}{${delimiter.length},}`;
+        // Keep compatibility with generated HTML whose closing fence is on the
+        // same line as its final tag. Do not match backticks inside script text.
+        const closeFence = new RegExp(
+            htmlFence
+                ? `^[ \\t]*${marker}[ \\t]*(?=\\r?$)|(?<=>)${marker}[ \\t]*(?=\\r?$)`
+                : `^[ \\t]*${marker}[ \\t]*(?=\\r?$)`,
+            "gm",
+        );
+        closeFence.lastIndex = openFence.lastIndex;
+        const end = closeFence.exec(text);
+
+        pushUnfenced(text.slice(cursor, match.index));
+        if (!end) {
+            // An unfinished or non-HTML code example is text, not a runnable page.
+            const content = text.slice(match.index).trim();
+            if (content) segments.push({ type: "markdown", content });
+            return segments;
+        }
+        const content = (htmlFence ? text.slice(openFence.lastIndex, end.index) : text.slice(match.index, closeFence.lastIndex)).trim();
+        if (content) segments.push({ type: htmlFence ? "html-page" : "markdown", content });
+        cursor = openFence.lastIndex = closeFence.lastIndex;
     }
-    const remaining = text.slice(lastIndex).trim();
-    if (remaining) segments.push({ type: "markdown", content: remaining });
+    pushUnfenced(text.slice(cursor));
     return segments;
 }
 
