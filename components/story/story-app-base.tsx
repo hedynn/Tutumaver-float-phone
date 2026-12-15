@@ -576,7 +576,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const messagesLengthRef = useRef(0);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTriggeredRef = useRef(false);
-  const startPosRef = useRef<{ x: number; y: number } | null>(null);
+  const startPosRef = useRef<{ x: number; y: number; pointerId: number; messageId: string } | null>(null);
   const voicePlaybackRef = useRef<{ abort: () => void } | null>(null);
   const voiceRequestIdRef = useRef(0);
   const voiceNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1742,11 +1742,11 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
 
   // ── Long-press & context menu handlers ──
   function handleMsgPointerDown(e: React.PointerEvent, msgId: string) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     const target = e.target as HTMLElement;
     if (target.closest("button,a,input,textarea,select,summary,iframe,[data-action],[data-story-interactive]")) return;
     // Don't preventDefault — it blocks clicks on <details>, <summary>, <input> etc. inside messages
-    startPosRef.current = { x: e.clientX, y: e.clientY };
+    startPosRef.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId, messageId: msgId };
     longPressTriggeredRef.current = false;
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
     longPressTimerRef.current = setTimeout(() => {
@@ -1758,15 +1758,27 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     }, 500);
   }
   function handleMsgPointerMove(e: React.PointerEvent) {
-    if (!startPosRef.current) return;
+    if (startPosRef.current?.pointerId !== e.pointerId) return;
     if (Math.abs(e.clientX - startPosRef.current.x) > 10 || Math.abs(e.clientY - startPosRef.current.y) > 10) {
       if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; }
     }
   }
-  function handleMsgPointerUp(e: React.PointerEvent) {
+  function handleMsgPointerUp(e: React.PointerEvent, messageId: string, onSwipe?: (step: number) => void) {
+    const start = startPosRef.current;
+    if (start?.pointerId !== e.pointerId) return;
     startPosRef.current = null;
     if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; }
-    if (longPressTriggeredRef.current) { e.stopPropagation(); e.preventDefault(); longPressTriggeredRef.current = false; }
+    if (longPressTriggeredRef.current) {
+      e.stopPropagation();
+      e.preventDefault();
+      longPressTriggeredRef.current = false;
+      return;
+    }
+    if (!onSwipe || start.messageId !== messageId || e.pointerType !== "touch" ||
+      start.x < 32 || start.x > window.innerWidth - 32 || window.getSelection()?.isCollapsed === false) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) >= 56 && Math.abs(dx) >= 1.6 * Math.abs(dy)) onSwipe(dx < 0 ? 1 : -1);
   }
   function handleMsgPointerCancel() {
     startPosRef.current = null; longPressTriggeredRef.current = false;
@@ -2197,6 +2209,12 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                   const contentMessage = alternativePreview && displayVersion ? displayVersion : message;
                   const versionPosition = Math.max(0, versions?.choices.indexOf(displayVersion!) ?? 0);
                   const versionDisabled = storyVersionBusy || isGenerating || Boolean(editingMessageId);
+                  const swipeVersion = !historical && !versionDisabled && versions && versions.choices.length > 1
+                    ? (step: number) => {
+                        const candidate = versions.choices[versionPosition + step];
+                        if (candidate) void handleStoryVersionChange(message, candidate.retry, false);
+                      }
+                    : undefined;
                   const speakerName = message.role === "user"
                     ? (userIdentity?.name?.trim() || "我")
                     : message.role === "assistant"
@@ -2210,12 +2228,12 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                   return (
                     <article
                       key={message.id}
-                      className="story-row"
+                      className={swipeVersion ? "story-row story-row-version-swipe" : "story-row"}
                       data-role={message.role}
                       data-story-message-id={message.id}
                       onPointerDown={(e) => handleMsgPointerDown(e, message.id)}
                       onPointerMove={handleMsgPointerMove}
-                      onPointerUp={handleMsgPointerUp}
+                      onPointerUp={(e) => handleMsgPointerUp(e, message.id, swipeVersion)}
                       onPointerCancel={handleMsgPointerCancel}
                       onContextMenu={(e) => {
                         e.preventDefault();

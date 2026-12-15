@@ -493,6 +493,8 @@
         }
 
         /* 消息排版：头部行（头像+名字/日期）在上，正文整宽在下 */
+        .story-row-version-swipe { touch-action: pan-y pinch-zoom; }
+
         .story-row {
           display: flex;
           flex-direction: column;
