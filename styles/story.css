@@ -1096,9 +1096,14 @@
         .story-header-person > svg { flex:none; opacity:.58; }
         .story-floating-phone-ball { touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; cursor:grab; }
         .story-floating-phone-ball[data-dragging] { transform:scale(1.1); cursor:grabbing; opacity:.85; }
+        .story-mini-phone-overlay[data-keyboard-visible] {
+          padding-top:calc(var(--story-phone-top-occluded, 0px) + max(8px, env(safe-area-inset-top, 0px)));
+          padding-bottom:calc(var(--story-phone-bottom-occluded, 0px) + 8px);
+        }
         .story-mini-phone {
-          width:min(82vw, 34vh, 302px); width:min(82vw, 34dvh, 302px);
-          aspect-ratio:393 / 852; max-height:100%; max-width:100%; box-sizing:border-box;
+          width:var(--story-phone-resting-width, min(82vw, 34vh, 302px));
+          width:var(--story-phone-resting-width, min(82vw, 34dvh, 302px));
+          aspect-ratio:393 / 852; flex:none; min-height:0; max-height:100%; max-width:100%; box-sizing:border-box;
           display:flex; flex-direction:column; overflow:hidden; isolation:isolate;
           background:white; color:#19191b; font:400 12px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
           border:2.5px solid #202123; border-radius:12.5% / 5.77%;

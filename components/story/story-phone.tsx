@@ -81,6 +81,66 @@ export function PhoneLauncher({ onOpen, children }: { onOpen: () => void; childr
     onContextMenu={e=>e.preventDefault()} onClick={e=>{ if (!suppress.current || e.detail === 0) onOpen(); }}>{children}</button>;
 }
 
+export function PhoneOverlay({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const overlay = ref.current;
+    const viewport = window.visualViewport;
+    const phone = overlay?.querySelector<HTMLElement>(".story-mini-phone");
+    if (!overlay || !phone || !viewport) return;
+
+    let restingWidth = phone.offsetWidth;
+    let restingHeight = Math.max(window.innerHeight, viewport.height);
+    let keyboardVisible = false;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const composerFocused = Boolean(overlay.querySelector(".story-mini-phone-composer :is(textarea, input):focus"));
+      const layoutHeight = Math.max(window.innerHeight, document.documentElement.clientHeight);
+      keyboardVisible = (composerFocused || keyboardVisible)
+        && Math.max(restingHeight, layoutHeight) - viewport.height > 80;
+      if (!keyboardVisible) {
+        if (!composerFocused) restingHeight = Math.max(window.innerHeight, viewport.height);
+        overlay.removeAttribute("data-keyboard-visible");
+        overlay.style.removeProperty("--story-phone-resting-width");
+        if (!composerFocused) restingWidth = phone.offsetWidth;
+        overlay.style.removeProperty("--story-phone-top-occluded");
+        overlay.style.removeProperty("--story-phone-bottom-occluded");
+        return;
+      }
+
+      // Keep layout within the visible part of the app, including Safari's native pan.
+      const bounds = overlay.getBoundingClientRect();
+      const scale = bounds.width / (overlay.offsetWidth || 1) || 1;
+      const topOccluded = Math.max(0, viewport.offsetTop - bounds.top);
+      const bottomOccluded = Math.max(0, bounds.bottom - viewport.offsetTop - viewport.height);
+      if (restingWidth > 0) overlay.style.setProperty("--story-phone-resting-width", restingWidth + "px");
+      overlay.style.setProperty("--story-phone-top-occluded", Math.ceil(topOccluded / scale) + "px");
+      overlay.style.setProperty("--story-phone-bottom-occluded", Math.ceil(bottomOccluded / scale) + "px");
+      overlay.setAttribute("data-keyboard-visible", "");
+    };
+    const refresh = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    viewport.addEventListener("resize", refresh);
+    viewport.addEventListener("scroll", refresh);
+    window.addEventListener("resize", refresh);
+    overlay.addEventListener("focusin", refresh);
+    overlay.addEventListener("focusout", refresh);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      viewport.removeEventListener("resize", refresh);
+      viewport.removeEventListener("scroll", refresh);
+      window.removeEventListener("resize", refresh);
+      overlay.removeEventListener("focusin", refresh);
+      overlay.removeEventListener("focusout", refresh);
+    };
+  }, []);
+
+  return <div ref={ref} className="story-mini-phone-overlay" onClick={onClose}>{children}</div>;
+}
+
 export function PhoneStatus() {
   const clock = () => new Date().toTimeString().slice(0,5);
   const [time,setTime] = useState(clock);

@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Smile } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { StickerPanel } from "@/components/chat/emoji-panel";
-import { PhoneLauncher, PhoneStatus, PhoneSkin } from "./story-phone";
+import { PhoneLauncher, PhoneOverlay, PhoneStatus, PhoneSkin } from "./story-phone";
 import { placeChatContextMenu } from "../chat/chat-context-menu-position";
 
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -2375,7 +2375,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         <PhoneLauncher onOpen={() => { setShowStickers(false); setFloatingPhoneOpen(true); }}><MiniPhoneIcon size={22} /></PhoneLauncher>
       ) : null}
       {floatingPhoneOpen ? (
-        <div className="story-mini-phone-overlay" onClick={() => setFloatingPhoneOpen(false)}>
+        <PhoneOverlay onClose={() => setFloatingPhoneOpen(false)}>
           <section className="story-mini-phone" role="dialog" aria-label="悬浮小手机" onClick={(event) => event.stopPropagation()}>
             <PhoneStatus />
             <header>
@@ -2440,7 +2440,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                 onSend={(label, stickerUrl) => void handleFloatingChatSend({ label, stickerUrl })} />
             </div>}
           </section>
-        </div>
+        </PhoneOverlay>
       ) : null}
 
       {quickStoryOpen ? (
