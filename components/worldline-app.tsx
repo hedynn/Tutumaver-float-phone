@@ -141,7 +141,18 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
           <div className="wl-section-head"><span>当前进度</span><span>每次保存都会留下记录</span></div>
           <button className="wl-ai-entry" onClick={() => { setAiMode("progress"); setAiError(""); setAiOpen(true); }}>让 AI 推进当前进度 <ChevronRight size={16}/></button>
           <div className="wl-text-card"><span>新进度</span><textarea placeholder="写下新的进度……" value={progressDraft} onChange={e => setProgressDraft(e.target.value)}/><button className="wl-progress-save" disabled={!progressDraft.trim()} onClick={saveProgress}>保存新进度</button></div>
-          <div className="wl-progress-history">{[...(world.progressHistory || [])].reverse().map(item => <div key={item.id} style={{padding:12}}><div style={{display:"flex",gap:8,alignItems:"center"}}><details style={{flex:1,minWidth:0}}><summary style={{cursor:"pointer"}}><time>{dateLabel(item.recordedAt)}</time> · {item.text.slice(0,42)}{item.text.length>42?"…":""}</summary><p style={{whiteSpace:"pre-wrap"}}>{item.text}</p></details><button aria-label="编辑这条进度" onClick={()=>setProgressEdit({id:item.id,text:item.text})}><Pencil size={16}/></button><button aria-label="删除这条进度" onClick={()=>deleteProgress(item.id)}><Trash2 size={16}/></button></div></div>)}</div>
+          {!!world.progressHistory?.length && <div className="wl-progress-history">
+            {[...world.progressHistory].reverse().map(item => <div className="wl-progress-record" key={item.id}>
+              <details>
+                <summary><time dateTime={item.recordedAt}>{dateLabel(item.recordedAt)}</time></summary>
+                <p>{item.text}</p>
+              </details>
+              <div className="wl-progress-record-actions">
+                <button type="button" aria-label="编辑这条进度" onClick={() => setProgressEdit({id:item.id,text:item.text})}><Pencil size={16}/></button>
+                <button type="button" aria-label="删除这条进度" onClick={() => deleteProgress(item.id)}><Trash2 size={16}/></button>
+              </div>
+            </div>)}
+          </div>}
           {progressEdit&&<div className="modal-overlay" onClick={()=>setProgressEdit(null)}><div className="modal-dialog" onClick={e=>e.stopPropagation()} style={{padding:20,width:"min(90%,480px)"}}><h3>编辑进度</h3><textarea style={{width:"100%",minHeight:180}} value={progressEdit.text} onChange={e=>setProgressEdit({...progressEdit,text:e.target.value})}/><button onClick={()=>setProgressEdit(null)}>取消</button><button disabled={!progressEdit.text.trim()} onClick={()=>{const progressHistory=world.progressHistory.map(p=>p.id===progressEdit.id?{...p,text:progressEdit.text.trim()}:p);patchWorld({progressHistory,currentState:progressHistory.at(-1)?.text||""});setProgressEdit(null);}}>保存修改</button></div></div>}
           <div className="wl-section-head"><span>最近发生</span><button onClick={() => setTab("events")}>全部事件 <ChevronRight size={14}/></button></div>
           {orderedEvents.slice(0,3).map(event => <button className="wl-event-row" key={event.id} onClick={() => { setTab("events"); setExpandedId(event.id); }}><span className="wl-event-dot"/><span><strong>{liveBadge(event)}{event.title}</strong><small>{worldlineTimeLabel(event)} · {event.visibility === "public" ? "已公开" : "未公开"}</small></span><ChevronRight size={16}/></button>)}

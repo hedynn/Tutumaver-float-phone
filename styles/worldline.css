@@ -12,7 +12,16 @@
 .wl-archive-entry strong{font-size:12px}.wl-archive-entry span{grid-column:1;max-height:2.9em;overflow:hidden;color:#9097a1;font-size:11px;line-height:1.45;white-space:pre-wrap}.wl-archive-entry svg{grid-row:1/3;grid-column:2;align-self:center;color:#b6bcc8}
 .wl-progress-current{font-size:12px;white-space:pre-wrap;color:#626c79;line-height:1.6;margin:5px 0 14px;padding-bottom:12px;border-bottom:1px solid #f0f1f4}
 .wl-progress-save{display:block;margin-left:auto;border:0;border-radius:8px;background:#e9eef9;color:#536da3;padding:8px 11px;font-size:11px;font-weight:650}.wl-progress-save:disabled{opacity:.45}
-.wl-progress-history{background:#fff;border-radius:14px;padding:2px 14px;max-height:230px;overflow-y:auto}.wl-progress-history>div{padding:11px 0}.wl-progress-history>div+div{border-top:1px solid #f1f2f5}.wl-progress-history time{font-size:10px;color:#8798b5}.wl-progress-history p{font-size:11px;white-space:pre-wrap;color:#727c8b;line-height:1.5;margin:5px 0 0}
+.wl-progress-history{background:#fff;border-radius:14px;padding:2px 14px;max-height:230px;overflow-y:auto}
+.wl-progress-history>div+div{border-top:1px solid #f1f2f5}
+.wl-progress-record{position:relative}
+.wl-progress-record summary{display:flex;align-items:center;justify-content:flex-start;text-align:left;list-style:none;min-height:42px;padding-inline-end:76px;cursor:pointer}
+.wl-progress-record summary::-webkit-details-marker{display:none}
+.wl-progress-record summary::marker{content:""}
+.wl-progress-history time{font-size:calc(13px * var(--app-text-scale,1));font-weight:600;color:#526789}
+.wl-progress-history p{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;color:#727c8b;line-height:1.5;margin:0;padding:0 0 12px}
+.wl-progress-record-actions{position:absolute;inset-block-start:0;inset-inline-end:0;display:flex}
+.wl-progress-record-actions button{display:grid;place-items:center;width:36px;height:42px;padding:0;border:0;background:transparent;color:inherit}
 .wl-ai-entry{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;margin:0 0 13px;border:1px solid #e4e9f4;border-radius:13px;background:#f0f3f9;color:#516b9f;font-size:12px;font-weight:650}
 .wl-ai-note{font-size:11px;line-height:1.6;color:#677da6;background:#eaf0fa;padding:11px;border-radius:9px;margin:0 0 12px}.wl-ai-direction{min-height:100px;resize:vertical;border:0;border-radius:12px;background:#fff;padding:12px;font:inherit;font-size:12px;line-height:1.6;color:#2c3543}.wl-ai-generate{width:100%;margin-top:16px}.wl-ai-generate:disabled{opacity:.5}.wl-ai-error{color:#b94747;font-size:11px}.wl-danger{display:block;margin:20px auto;border:0;background:none;color:#b85151;font-size:12px}
 .wl-top-placeholder{width:36px;flex:none}.wl-setting-note{margin-top:16px}.wl-setting-note textarea{min-height:65px;resize:vertical;padding:12px;border:0;border-radius:11px;background:#fff;color:#26303d;font:inherit}.wl-bindings{background:#fff;border-radius:13px;overflow:hidden}.wl-bindings label{display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:11px 13px;color:#303847;font-size:13px}.wl-bindings label+label{border-top:1px solid #f0f1f4}.wl-bindings input{width:19px;height:19px;accent-color:#6e88ba}.wl-memory-notice{position:absolute;z-index:15;left:16px;right:16px;bottom:20px;background:#303847;color:white;border-radius:12px;padding:14px;font-size:12px;line-height:1.5;box-shadow:0 5px 20px #0003}.wl-memory-notice button{display:block;margin:8px 0 0 auto;border:0;background:none;color:#b9d1ff}
