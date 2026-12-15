@@ -46,7 +46,6 @@
 .contextShade{display:block;padding:0;background:rgba(12,22,36,.19);backdrop-filter:none;-webkit-backdrop-filter:none}
 .contextPanel{position:absolute;width:min(254px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;padding:6px 10px;border:1px solid #b9c7d783;border-radius:21px;background:linear-gradient(140deg,#34485cfa,#17293bee);box-shadow:0 12px 32px #0b1c3190,inset 0 1px #ffffff38;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:white}
 .contextPanel>button{display:flex;align-items:center;gap:12px;width:100%;padding:13px 9px;border:0;border-bottom:1px solid #ffffff25;background:transparent;color:#fff;text-align:left;font-size:calc(13px * var(--app-text-scale, 1))}
-.contextPanel>button:last-child{border-bottom:0}
 .contextPanel .redOption{color:#ff696e}
 .contextEditor{top:50%;left:50%;transform:translate(-50%,-50%);width:min(320px,calc(100% - 32px))}
 .contextEditor h3,.contextEditor label{color:#fff}

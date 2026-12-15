@@ -1972,7 +1972,7 @@ export function nativeChatToolCallToTextCall(call: LlmToolCall, bundle: NativeCh
  * Supports multi-round tool calling loop.
  */
 /**
- * Shared prompt builder — used by both generateChatCompletion and previewPromptPayload.
+ * Shared prompt builder — used by both generateChatCompletion and previewPromptRequestSnapshot.
  * Single source of truth for chat prompt assembly.
  */
 export async function buildChatPromptMessages(
@@ -3273,74 +3273,6 @@ async function generateChatCompletionCore(
 
     // Memory counts are acknowledged after committed new messages, not model attempts.
     return { parts };
-}
-
-/**
- * Preview-only: assembles the full prompt payload without sending an API request.
- * Reuses the same binding resolution logic as generateChatCompletion.
- */
-export async function previewPromptPayload(
-    session: ChatSession,
-    history: ChatMessage[],
-    options?: ChatPromptBuildOptions & { followUpAuto?: boolean }
-): Promise<{ messages: LLMMessage[]; characterName: string; model: string; presetName: string }> {
-    // Auto-resolve follow-up count/delay from current schedule
-    if (options?.followUpAuto) {
-        const sched = loadFollowUpSchedule(session.id);
-        options = {
-            ...options,
-            followUpCount: (sched?.count ?? 0) + 1,
-            followUpDelay: sched?.delaySec ?? 60,
-        };
-    }
-
-    // Inject follow-up silence markers so preview matches actual API call
-    let effectiveHistory = history;
-    if (options?.followUpCount && options.followUpCount > 0) {
-        const lastUserMsg = [...history].reverse().find(m => m.role === "user");
-        const lastUserTime = lastUserMsg ? new Date(lastUserMsg.createdAt).getTime() : Date.now();
-        const annotated: ChatMessage[] = [];
-        let currentRound = 0;
-        for (const msg of history) {
-            if (msg.role === "assistant" && msg.followUpIndex && msg.followUpIndex > currentRound) {
-                currentRound = msg.followUpIndex;
-                const markerTime = new Date(msg.createdAt).getTime();
-                const silenceSec = Math.round((markerTime - lastUserTime) / 1000);
-                annotated.push({
-                    id: `_marker_${currentRound}_${Date.now()}`,
-                    sessionId: session.id,
-                    role: "user",
-                    content: `[对方没有回复你的消息，距上次回复已过约${silenceSec}秒]`,
-                    status: "sent",
-                    createdAt: msg.createdAt,
-                });
-            }
-            annotated.push(msg);
-        }
-        const nowMs = Date.now();
-        const finalSilenceSec = Math.round((nowMs - lastUserTime) / 1000);
-        annotated.push({
-            id: `_silence_${nowMs}`,
-            sessionId: session.id,
-            role: "system",
-            content: `[对方没有回复你的消息，距上次回复已过约${finalSilenceSec}秒]`,
-            status: "sent",
-            createdAt: new Date().toISOString(),
-        });
-        effectiveHistory = annotated;
-    }
-
-    // Use the SAME shared builder as generateChatCompletion
-    const { llmMessages, character, config, preset } = await buildChatPromptMessages(session, effectiveHistory, options);
-
-    const apiMessages = previewMessagesForApi(config, preset, llmMessages);
-
-    return {
-        messages: apiMessages,
-        characterName: character.name,
-        model: config.defaultModel,
-        presetName: preset?.name ?? "(无预设)",
-    };
 }
 
 export async function previewPromptRequestSnapshot(

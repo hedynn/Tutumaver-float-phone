@@ -779,85 +779,6 @@ export async function dmScene(ctx: DMContext, apiConfig: ApiConfig): Promise<DMS
   };
 }
 
-// ── 2b. Character Reaction — uses full preset system (character card + worldbook + memory) ──
-
-export type CharacterReaction = {
-  speaker: string;
-  text: string;           // 角色的台词/反应
-  emotion: string;
-  action?: string;        // 角色决定做什么（选了哪个选项或自由行动）
-};
-
-export async function characterReact(
-  characterId: string,
-  situation: string,
-  previousDialogue: string,
-  _apiConfigFallback: ApiConfig,
-  options?: {
-    userChoice?: string;           // 用户刚做的选择
-    availableChoices?: string[];   // DM 给出的选项列表
-  },
-): Promise<CharacterReaction> {
-  const allChars = loadCharacters();
-  const character = allChars.find(c => c.id === characterId);
-  if (!character) return { speaker: characterId, text: "……", emotion: "neutral" };
-
-  try {
-    const bindings = loadBindingConfig();
-    const slot = resolveBinding(bindings, characterId, "adventure");
-    const allPresets = loadPresets();
-    const preset = slot.presetId ? allPresets.find(p => p.id === slot.presetId) ?? allPresets.find(p => p.builtIn) ?? null : allPresets.find(p => p.builtIn) ?? null;
-    const allWorldBooks = loadWorldBooks();
-    const worldBooks = (slot.worldBookIds || []).map(id => allWorldBooks.find(w => w.id === id)).filter(Boolean) as typeof allWorldBooks;
-    const allRegexes = loadRegexes();
-    const regexes = (slot.regexIds || []).map(id => allRegexes.find(r => r.id === id)).filter(Boolean) as typeof allRegexes;
-    const userIdentity = resolveUserIdentity(characterId, "adventure");
-    const apiConfigs = loadApiConfigs();
-    const apiConfig = slot.apiConfigId ? apiConfigs.find(c => c.id === slot.apiConfigId) ?? _apiConfigFallback : _apiConfigFallback;
-    const adventureConfig = loadAdventureInteractionConfig();
-
-    // Build context for the character
-    let historyContent = `[冒险梦境·当前场景]\n${situation}`;
-    if (previousDialogue) historyContent += `\n\n${previousDialogue}`;
-    if (options?.userChoice) historyContent += `\n\n{{user}}选择了：「${options.userChoice}」`;
-    if (options?.availableChoices?.length) {
-      historyContent += `\n\n你也可以从以下选项中选择，或者做别的事：\n${options.availableChoices.map((c, i) => `${i + 1}. ${c}`).join("\n")}`;
-    }
-    historyContent += `\n\n请以你的身份：1)对当前情况说点什么 2)决定你要做什么（可以选选项、做别的事、或跟随{{user}}的选择）`;
-
-    const history = [{ id: "adv_scene", sessionId: "", role: "user" as const, content: historyContent, status: "sent" as const, createdAt: new Date().toISOString() }];
-
-    const llmMessages = assemblePromptPayload({
-       character, history, preset, worldBooks, regexes, userIdentity, appId: "adventure",
-      chatBilingualInstruction: buildAdventureCharacterBilingualInstruction(
-        adventureConfig.bilingualTranslationEnabled === true,
-        adventureConfig.bilingualTranslationPrompt,
-      ),
-    });
-
-    const rawOutput = await sendLLMRequest(apiConfig, preset, llmMessages, regexes, { characterName: character.name }, { operation: "characterReact",
-      appId: "adventure",
-      appTags: ["adventure"],
-    });
-
-    if (!rawOutput) return { speaker: character.name, text: "……", emotion: "neutral" };
-
-    // Try JSON parse first, fallback to plain text
-    try {
-      const p = JSON.parse(extractJSON(rawOutput));
-      return { speaker: character.name, text: p.text || "……", emotion: p.emotion || "neutral", action: p.action || undefined };
-    } catch {
-      // If not JSON, use raw text as dialogue
-      return { speaker: character.name, text: rawOutput.slice(0, 300), emotion: "neutral" };
-    }
-  } catch (e) {
-    console.warn("[characterReact] Error:", e);
-    return { speaker: character.name, text: "……", emotion: "neutral" };
-  }
-}
-
-// ── 2c. Assemble full scene from DM + character reactions ──
-
 /** DM-only call — returns scene without character reactions */
 export async function expandEvent(
   ctx: DMContext,
@@ -896,34 +817,7 @@ export async function expandEvent(
   };
 }
 
-/** Trigger character reactions separately (call after DM scene is displayed) */
-export async function triggerCharacterReactions(
-  companionIds: string[],
-  situation: string,
-  previousDialogue: string,
-  apiConfig: ApiConfig,
-): Promise<{ speaker: string; text: string; emotion: string }[]> {
-  return Promise.all(
-    companionIds.map(cid => characterReact(cid, situation, previousDialogue, apiConfig))
-  );
-}
-
-// ── 2d. Continue after player choice ──
-
-export async function continueEvent(
-  ctx: DMContext,
-  choiceLabel: string,
-  companionIds: string[],
-  apiConfig: ApiConfig,
-): Promise<EventScene & { gained?: string[]; lost?: string[]; npcsInvolved?: string[]; moveTo?: string | Record<string, string>;  worldEvents?: string[] }> {
-  const continueCtx: DMContext = {
-    ...ctx,
-    previousDialogue: `${ctx.previousDialogue || ""}\n玩家选择了：「${choiceLabel}」`,
-  };
-  return expandEvent(continueCtx, companionIds, apiConfig);
-}
-
-// ── 2e. Companion Declaration (Collect-Resolve-Narrate loop) ──
+// ── 2b. Companion Declaration (Collect-Resolve-Narrate loop) ──
 
 export async function companionDeclare(
   characterId: string,

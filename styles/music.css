@@ -1965,9 +1965,6 @@
     text-overflow: ellipsis;
 }
 
-.music-queue-item[data-current] .music-queue-item-title {
-    font-weight: 600;
-}
 
 .music-queue-item-artist {
     font-size: calc(9.9px*var(--app-text-scale,1));

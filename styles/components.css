@@ -1416,9 +1416,6 @@
   align-self: end;
 }
 
-.card-featured .card-icon {
-  flex-shrink: 0;
-}
 
 .menu-item .card-icon {
   flex: 0 0 auto;

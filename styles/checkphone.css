@@ -19414,7 +19414,6 @@
   color: #111 !important;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif !important;
 }
-.cp-phone-module::before { display: none !important; }
 .cp-phone-cyber-header {
   background: rgba(242, 242, 247, .96) !important;
   border-bottom: 1px solid #dedee3 !important;
