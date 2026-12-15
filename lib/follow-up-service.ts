@@ -1,3 +1,4 @@
+import { currentLetters } from "./time-letters-events";
 import { lettersEnabled, LETTERS_CHANGED_EVENT } from "./time-letters-storage";
 import {takeFollowUpIntent} from "./follow-up-intent";
 import {getCharacterSleep} from "./character-routine";
@@ -244,11 +245,12 @@ export async function requestBackgroundChatReply(sessionId: string, lettersReque
             return { ok: false, skipped: "letters_reply_rejected" };
         }
         console.error("[BackgroundReply] Error:", error);
-        pushChatMessage({
+        const errorMsg = pushChatMessage({
             sessionId,
             role: "system",
             content: `⚠️ 后台回复失败: ${error?.message || String(error)}`,
         });
+        if (lettersRequestId) currentLetters()?.replyFailed({ sessionId, requestId: lettersRequestId, errorMessageId: errorMsg.id });
         window.dispatchEvent(new CustomEvent("followup-fired", { detail: { sessionId } }));
         return { ok: false };
     } finally {

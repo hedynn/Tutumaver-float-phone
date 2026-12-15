@@ -210,10 +210,9 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         });
 
         closeComposer();
-        refreshPosts();
         window.dispatchEvent(new CustomEvent("moments-updated"));
         onUserComment(target.postId, submitted.id);
-    }, [activeComposer, closeComposer, composerText, refreshPosts]);
+    }, [activeComposer, closeComposer, composerText]);
 
     useEffect(() => {
         if (!activeComposer) return;
@@ -285,7 +284,6 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         if (postDelete) {
             deleteMomentPost(postDelete.id);
             setPostDelete(null);
-            refreshPosts();
             window.dispatchEvent(new CustomEvent("moments-updated"));
         }
     };
@@ -293,7 +291,6 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
     const handlePublished = () => {
         setSharedPhoto(null);
         setShowCompose(false);
-        refreshPosts();
         window.dispatchEvent(new CustomEvent("moments-updated"));
     };
 

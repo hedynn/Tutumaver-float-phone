@@ -145,7 +145,7 @@ import { abortableDelay, throwIfAborted } from "@/lib/abort-utils";
 import { GROUP_SELF_KEY, canGroupAdminAct, applyGroupAdminAction, buildGroupAdminNoticeText, getGroupMemberDisplayName, getGroupMuteRemainingMs, getGroupRole, isGroupMuted, formatMuteRemainingLabel, resolveGroupMemberKeyByName, type GroupAdminAction } from "@/lib/group-admin";
 import { extractTextToolDirectiveText } from "@/lib/text-tool-protocol";
 import { emitChatPluginEvent, getChatPluginHookBus, runChatPluginTransform } from "@/lib/chat-plugin-hooks";
-import { noteLettersOfflineInteraction, openLettersRoom, updateLettersMode, LETTERS_TOAST_EVENT } from "@/lib/time-letters-events";
+import { currentLetters, noteLettersOfflineInteraction, openLettersRoom, updateLettersMode, LETTERS_TOAST_EVENT } from "@/lib/time-letters-events";
 import { CHAT_PLUGIN_TOAST_EVENT, getChatPluginRuntime } from "@/lib/chat-plugin-runtime";
 import { ChatPluginSlot } from "@/components/chat/chat-plugin-slot";
 import { createOrGetStorySession, hydrateStoryStorage, loadStorySessionsForOwner, saveStoryLaunchTarget, updateStorySession } from "@/lib/story-storage";
@@ -1513,6 +1513,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const [editingResponseBatchId, setEditingResponseBatchId] = useState<string | null>(null);
     const [editingResponseRoundId, setEditingResponseRoundId] = useState<string | null>(null);
     const [editingResponseContent, setEditingResponseContent] = useState("");
+    const [savingEditedResponse, setSavingEditedResponse] = useState(false);
+    const savingEditedResponseRef = useRef(false);
     const [expandedVoiceCallIds, setExpandedVoiceCallIds] = useState<Set<string>>(new Set());
     const [searchCallPreview, setSearchCallPreview] = useState<{ callStartId: string; messageId: string } | null>(null);
     const [expandedBlacklistEventIds, setExpandedBlacklistEventIds] = useState<Set<string>>(new Set());
@@ -4194,6 +4196,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 role: "system",
                 content: `⚠️ 发送失败: ${error?.message || String(error)}`
             });
+            if (lettersRequestId) currentLetters()?.replyFailed({ sessionId: session.id, requestId: lettersRequestId, errorMessageId: errorMsg.id });
             setMessages(prev => [...prev, errorMsg]);
         } finally {
             if (finishGenerationRun(session.id, generationRunId)) {
@@ -4954,13 +4957,38 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         setActiveMessageId(null);
     };
 
-    const handleEditResponseSave = () => {
-        if (!editingResponseContent.trim()) {
-            setEditingResponseBatchId(null);
-            setEditingResponseRoundId(null);
-            setEditingResponseContent("");
+    const closeReplyEditor = () => {
+        if (savingEditedResponseRef.current) return;
+        setEditingResponseBatchId(null);
+        setEditingResponseRoundId(null);
+        setEditingResponseContent("");
+    };
+
+    const saveEditedReply = async (commit: () => Promise<ChatMessage[]>) => {
+        if (savingEditedResponseRef.current) return;
+        savingEditedResponseRef.current = true;
+        setSavingEditedResponse(true);
+        try {
+            const saved = await commit();
+            if (!saved.length) {
+                showChatToast("没有找到原回复，编辑草稿已保留");
+                return;
+            }
+        } catch {
+            showChatToast("保存失败，编辑草稿已保留。请重试");
             return;
+        } finally {
+            savingEditedResponseRef.current = false;
+            setSavingEditedResponse(false);
         }
+        syncMessagesFromStorage();
+        closeReplyEditor();
+        setActiveMessageId(null);
+    };
+
+    const handleEditResponseSave = () => {
+        if (savingEditedResponseRef.current) return;
+        if (!editingResponseContent.trim()) return;
 
         const editedResponseContent = replyTextWithoutPhotoDirectives(applyEditTextRegex(editingResponseContent.trim(), 2, false));
         if (!editedResponseContent) {
@@ -4973,8 +5001,6 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             const roundMessages = storedMessages.filter(msg => msg.responseRoundId === editingResponseRoundId);
             if (roundMessages.length === 0) {
                 showChatToast("没有找到这轮群聊回复");
-                setEditingResponseRoundId(null);
-                setEditingResponseContent("");
                 return;
             }
 
@@ -5023,9 +5049,21 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 currentStateByCharacter.set(characterId, latest);
                 return latest;
             };
+            const historicalModes = new Map<string, Map<string, ChatMessage["statusRegionMode"]>>();
+            for (const row of roundMessages) {
+                if (!row.senderCharacterId) continue;
+                const batches = historicalModes.get(row.senderCharacterId) ?? new Map();
+                const batchKey = row.responseBatchId || "";
+                batches.set(batchKey, batches.get(batchKey) ?? row.statusRegionMode);
+                historicalModes.set(row.senderCharacterId, batches);
+            }
+            const nextModeIndex = new Map<string, number>();
             for (const segment of segments) {
                 const responseBatchId = createResponseBatchId();
                 if(segment.characterId===FACE_SCENE_ID){replacementMessages.push({content:segment.responseText,faceToFaceMode:true,faceToFaceKind:"action",rawResponseText:segment.responseText,responseBatchId});continue;}
+                const modeIndex = nextModeIndex.get(segment.characterId) ?? 0;
+                const originalMode = Array.from(historicalModes.get(segment.characterId)?.values() ?? [])[modeIndex];
+                nextModeIndex.set(segment.characterId, modeIndex + 1);
                 const groupText = applyGroupSelfNicknameTag(session, segment.characterId, segment.responseText);
                 const { parts: rawParts, stateValues, freshStateValues, statusPanel, innerMonologue } = parseAIResponse(groupText, getCurrentStateForCharacter(segment.characterId));
                 const parts = stripInvalidStickerParts(rawParts, segment.characterId, roundMessages);
@@ -5047,7 +5085,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         rawResponseText: segment.responseText,
                         responseBatchId,
                         statusPanel: attachHere && statusPanel ? statusPanel : undefined,
-                        statusRegionMode: customStatusActive && attachHere && statusPanel ? "custom" as const : undefined,
+                        statusRegionMode: attachHere && statusPanel ? originalMode : undefined,
                         innerMonologue: attachHere && innerMonologue ? innerMonologue : undefined,
                         stateValues: attachHere && stateValues.length > 0 ? stateValues : undefined,
                         freshStateValues: attachHere ? freshStateValues : undefined,
@@ -5062,7 +5100,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         rawResponseText: segment.responseText,
                         responseBatchId,
                         statusPanel,
-                        statusRegionMode: customStatusActive && statusPanel ? "custom" as const : undefined,
+                        statusRegionMode: statusPanel ? originalMode : undefined,
                         innerMonologue,
                         stateValues: stateValues.length > 0 ? stateValues : undefined,
                         freshStateValues,
@@ -5091,26 +5129,16 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 return;
             }
 
-            replaceGroupResponseRound(
+            void saveEditedReply(() => replaceGroupResponseRound(
                 session.id,
                 editingResponseRoundId,
                 editedResponseContent,
                 replacementMessages,
-            );
-            syncMessagesFromStorage();
-            setEditingResponseBatchId(null);
-            setEditingResponseRoundId(null);
-            setEditingResponseContent("");
-            setActiveMessageId(null);
+            ));
             return;
         }
 
-        if (!editingResponseBatchId) {
-            setEditingResponseBatchId(null);
-            setEditingResponseRoundId(null);
-            setEditingResponseContent("");
-            return;
-        }
+        if (!editingResponseBatchId) return;
 
         const storedMessages = loadChatMessages(session.id);
         const batchMessages = storedMessages.filter(msg => msg.responseBatchId === editingResponseBatchId);
@@ -5157,7 +5185,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         // 否则编辑一次就退回原生渲染，而且切回原生后再编辑又会反向串档。
         const originalStatusRegionMode = batchMessages.find(m => m.statusRegionMode === "custom")?.statusRegionMode;
 
-        replaceResponseBatchWithParts(
+        void saveEditedReply(() => replaceResponseBatchWithParts(
             session.id,
             editingResponseBatchId,
             editedResponseContent,
@@ -5171,12 +5199,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 metaPartIndex,
                 toolCallContent: extractTextToolDirectiveText(editedResponseContent),
             },
-        );
-        syncMessagesFromStorage();
-        setEditingResponseBatchId(null);
-        setEditingResponseRoundId(null);
-        setEditingResponseContent("");
-        setActiveMessageId(null);
+        ));
     };
 
     const handleMessagePointerDown = (e: React.PointerEvent, msgId: string) => {
@@ -7393,7 +7416,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             )}
 
             {(editingResponseBatchId || editingResponseRoundId) && (
-                <div className="chat-html-overlay" onClick={() => { setEditingResponseBatchId(null); setEditingResponseRoundId(null); setEditingResponseContent(""); }}>
+                <div className="chat-html-overlay" onClick={closeReplyEditor}>
                     <div
                         className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"
                         onClick={(e) => e.stopPropagation()}
@@ -7404,7 +7427,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 <span className="menu-desc !mt-0">保存只更新回复文字，照片保留</span>
                             </div>
                             <button
-                                onClick={() => { setEditingResponseBatchId(null); setEditingResponseRoundId(null); setEditingResponseContent(""); }}
+                                onClick={closeReplyEditor}
+                                disabled={savingEditedResponse}
                                 className="ui-bare-btn text-[var(--c-icon)] ts-18 leading-none"
                                 type="button"
                             >✕</button>
@@ -7412,21 +7436,23 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         <textarea
                             autoFocus
                             value={editingResponseContent}
+                            readOnly={savingEditedResponse}
                             onChange={(e) => setEditingResponseContent(e.target.value)}
                             className="w-full min-h-[220px] max-h-[52vh] resize-none rounded-2xl border border-[var(--c-border)] bg-[var(--c-input)] px-4 py-3 ts-14 text-[var(--c-text)] outline-none"
                         />
                         <div className="flex justify-end gap-2">
                             <button
-                                onClick={() => { setEditingResponseBatchId(null); setEditingResponseRoundId(null); setEditingResponseContent(""); }}
+                                onClick={closeReplyEditor}
+                                disabled={savingEditedResponse}
                                 className="ui-btn ui-btn-outline"
                                 type="button"
                             >取消</button>
                             <button
                                 onClick={handleEditResponseSave}
-                                disabled={!editingResponseContent.trim()}
+                                disabled={savingEditedResponse || !editingResponseContent.trim()}
                                 className="ui-btn ui-btn-primary"
                                 type="button"
-                            >保存</button>
+                            >{savingEditedResponse ? "保存中…" : "保存"}</button>
                         </div>
                     </div>
                 </div>

@@ -149,7 +149,7 @@ export async function hydrateCheckPhoneStorage(): Promise<void> {
       manifestCache.set(row.characterId, row);
     }
     for (const row of snapshots) {
-      snapshotCache.set(row.id, row);
+      if (!snapshotCache.has(row.id)) snapshotCache.set(row.id, row);
     }
   } catch (error) {
     console.warn("[CheckPhoneStorage] hydrate error:", error);
@@ -213,10 +213,10 @@ export async function loadPhoneSnapshot<AppPayload = unknown>(
   if (cached) return cached as CheckPhoneSnapshot<AppPayload>;
   try {
     const row = await db.snapshots.get(key);
-    if (row) {
-      snapshotCache.set(key, row);
-      return row as CheckPhoneSnapshot<AppPayload>;
-    }
+    // Another read or a completed refresh may have populated the cache while
+    // IndexedDB was pending. Keep that canonical version for pending batches.
+    if (row && !snapshotCache.has(key)) snapshotCache.set(key, row);
+    return readPhoneSnapshotCache<AppPayload>(characterId, appId);
   } catch (error) {
     console.warn("[CheckPhoneStorage] load snapshot error:", error);
   }

@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('n
 const esbuild=require(path.join(process.cwd(),'node_modules/esbuild'));
 require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
 (async()=>{
- const built=await esbuild.build({stdin:{contents:'export {createLettersEngine} from "./lib/time-letters";export {hydrateKvDb,kvGet,kvSet} from "./lib/kv-db";export {openLettersRoom,updateLettersMode,noteLettersOfflineInteraction,getLettersOfflineInteraction} from "./lib/time-letters-events";',resolveDir:process.cwd()},bundle:true,platform:'node',write:false,jsx:'automatic',plugins:[{name:'test-entry',setup(build){build.onLoad({filter:/\/lib\/time-letters\.js$/},args=>{const raw=fs.readFileSync(args.path,'utf8');return {contents:raw.replace(/return\s*\{\s*mount,\s*openRoom,/, 'return { drainUnifiedTaskQueue, completeNativeReply, releaseFailedNativeReply, hostChatGenerationSessions, mount, openRoom,'),loader:'js'};});}}]});
+ const built=await esbuild.build({stdin:{contents:'export {createLettersEngine} from "./lib/time-letters";export {hydrateKvDb,kvGet,kvSet} from "./lib/kv-db";export {openLettersRoom,updateLettersMode,noteLettersOfflineInteraction,getLettersOfflineInteraction} from "./lib/time-letters-events";',resolveDir:process.cwd()},bundle:true,platform:'node',write:false,jsx:'automatic',plugins:[{name:'test-entry',setup(build){build.onLoad({filter:/\/lib\/time-letters\.js$/},args=>{const raw=fs.readFileSync(args.path,'utf8');return {contents:raw.replace(/return\s*\{\s*mount,\s*openRoom,/, 'return { drainUnifiedTaskQueue, reconcilePendingNativeReply, completeNativeReply, releaseFailedNativeReply, hostChatGenerationSessions, mount, openRoom,'),loader:'js'};});}}]});
  const module={exports:{}};new Function('module','require',built.outputFiles[0].text)(module,require);
  const api=module.exports;
  process.env.TZ='UTC';
@@ -13,6 +13,7 @@ require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
  global.CustomEvent=class extends Event{constructor(type,opts={}){super(type,opts);this.detail=opts.detail}};
  await api.hydrateKvDb();
  const scenario=(ids,missFirst=false,bases=[])=>{
+  const timers=new Set();
   const rounds=[],mode=new Set(),sessions=ids.map(id=>({id,contactId:id+'char',isGroup:false})),settings={enableCommitments:false,enableContextFollowups:false},messages={};
   const store={'character-time-state-v2':{activeProactiveSessionId:ids[2],sessions:{},roleSettings:{}}};
   const data=()=>store['character-time-state-v2'];
@@ -26,7 +27,7 @@ require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
     signal:new AbortController().signal, isRoomOffline:id=>mode.has(id),toast:()=>{},settings:()=>settings,setSetting:(k,v)=>settings[k]=v,
     getChatDirectory:()=>({sessions,contacts:[]}),loadCharacters:()=>sessions.map(s=>({id:s.contactId,name:s.id})),
     loadChatMessages:id=>messages[id]||[],read:k=>structuredClone(store[k]),write:(k,v)=>{store[k]=structuredClone(v)},
-    delay:()=>()=>{},every:()=>()=>{},recognize:async()=>{throw Error('unexpected paid request')},
+    delay:(fn,ms)=>{const t={fn,ms};timers.add(t);return ()=>timers.delete(t)},every:()=>()=>{},recognize:async()=>{throw Error('unexpected paid request')},
   });
   const captured=[];
   const listener=e=>{
@@ -56,7 +57,11 @@ require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
     api.updateLettersMode(id,on);
     return engine.changeMode({sessionId:id,isGroup:false,offline:on});
   }
-  return {engine,data,rounds,complete,setOffline,closeRoom:id=>{mode.delete(id);roomClosers.get(id)?.();roomClosers.delete(id);},close:()=>{
+  async function flush(ms){
+    for(const t of [...timers]) if(t.ms===ms && timers.delete(t)) t.fn();
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  return {engine,data,rounds,complete,setOffline,messages,flush,closeRoom:id=>{mode.delete(id);roomClosers.get(id)?.();roomClosers.delete(id);},close:()=>{
     window.removeEventListener('chat-request-reply',listener);
     for(const {payload,request} of captured){
       assert.match(payload.messages[0].content,/按平时聊天习惯自然分条/);
@@ -155,6 +160,67 @@ require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
   timed.complete('timedA');
  }
  timed.close();
+ // Normal prose and unrelated errors are never failure signals, even during recovery polling.
+ fakeNow=at('08:05');
+ const talk=scenario(['talk']);
+ await talk.engine.drainUnifiedTaskQueue();
+ const talking=talk.data().pendingNativeReplies.talk.requestId;
+ for(const [role,content] of [['user','我刚收到一个加载失败提示'],['assistant','我这边是请求失败'],['system','⚠️ 发送失败: Load failed'],['tool','Network error']]){
+   const message={id:'example-'+role,sessionId:'talk',role,content,createdAt:new Date(fakeNow).toISOString()};
+   talk.messages.talk.push(message);
+   await talk.engine.persisted({message});
+   await talk.engine.reconcilePendingNativeReply('talk','background-poll');
+   assert.equal(talk.data().pendingNativeReplies.talk?.requestId,talking,role);
+ }
+ // A tool round may fail after this request has already written a normal visible bubble.
+ const delivered={id:'real',sessionId:'talk',role:'assistant',content:'别急，加载失败了？',lettersRequestId:talking,createdAt:new Date(at('08:00')).toISOString()};
+ talk.messages.talk.push(delivered);
+ await talk.engine.persisted({message:delivered});
+ talk.engine.replyFailed({sessionId:'talk',requestId:talking,errorMessageId:'late-tool'});
+ assert.equal(talk.data().pendingNativeReplies.talk?.lastMessage?.id,delivered.id);
+ fakeNow+=5100;
+ await talk.flush(5100);await talk.flush(250);
+ assert(!talk.data().pendingNativeReplies.talk);
+ assert.equal(talk.rounds.length,1,'delivered reply must not be repeated');
+ talk.close();
+
+ // Only the matching callback releases the lane; A waits a minute but B can proceed.
+ fakeNow=at('09:01');
+ const failed=scenario(['failedA','readyB']);
+ const schedule=failed.engine.drainUnifiedTaskQueue;
+ await schedule();
+ const fault={sessionId:'failedA',requestId:failed.data().pendingNativeReplies.failedA.requestId,errorMessageId:'api-500'};
+ failed.engine.replyFailed({...fault,sessionId:'readyB'});
+ failed.engine.replyFailed({...fault,requestId:'old'});
+ assert.equal(failed.data().pendingNativeReplies.failedA?.requestId,fault.requestId);
+ failed.engine.replyFailed(fault);
+ assert(!failed.data().pendingNativeReplies.failedA);
+ assert.equal(failed.data().sessions.failedA.proactiveRetryAfter,fakeNow+60000);
+ fakeNow+=250;await failed.flush(250);
+ assert.deepEqual(failed.rounds,[['failedA',at('08:00')],['readyB',at('09:00')]]);
+ failed.complete('readyB');
+ fakeNow+=59749;await failed.flush(250);await schedule();
+ assert.equal(failed.rounds.length,2,'no immediate retry on queue release or poll');
+ fakeNow++;await Promise.all([schedule(),schedule()]);
+ assert.deepEqual(failed.rounds[2],['failedA',at('08:00')]);
+ const next=failed.data().pendingNativeReplies.failedA.requestId;
+ assert.notEqual(next,fault.requestId);
+ failed.engine.replyFailed(fault);
+ assert.equal(failed.data().pendingNativeReplies.failedA?.requestId,next);
+ failed.complete('failedA');await failed.flush(250);await schedule();
+ assert.equal(failed.rounds.length,3,'one recovery only');
+ failed.close();
+
+ fakeNow=at('08:05');
+ const timeout=scenario(['unaccepted'],true);
+ await timeout.engine.drainUnifiedTaskQueue();
+ fakeNow+=8000;await timeout.flush(8000);
+ assert(!timeout.data().pendingNativeReplies.unaccepted);
+ fakeNow+=250;await timeout.flush(250);
+ assert.equal(timeout.rounds.length,0,'missed handoff must also respect cooldown');
+ fakeNow+=59750;await timeout.engine.drainUnifiedTaskQueue();
+ assert.deepEqual(timeout.rounds,[['unaccepted',at('08:00')]]);
+ timeout.complete('unaccepted');timeout.close();
  Date.now=realNow;
- console.log('PASS due order A/B/A, no parallel requests, disabled session no interference, per-session offline isolation, fresh countdown at offline exit, archive-only visit preserves clock, quiet-window ordering, same-room retry order, threshold and host clock alignment');
+ console.log('PASS due order A/B/A, no parallel requests, disabled session no interference, per-session offline isolation, fresh countdown at offline exit, archive-only visit preserves clock, quiet-window ordering, same-room retry order, threshold, host clock alignment, correlated API failures, prose isolation, retry cooldown and recovery');
 })().then(()=>process.exit(0)).catch(e=>{console.error(e);process.exit(1)});

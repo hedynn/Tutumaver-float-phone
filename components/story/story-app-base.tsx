@@ -4,6 +4,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Smile } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { StickerPanel } from "@/components/chat/emoji-panel";
 import { PhoneLauncher, PhoneOverlay, PhoneStatus, PhoneSkin } from "./story-phone";
+import { formatStoryPhoneContext, loadStoryPhoneMessages } from "@/lib/story-phone-context";
 import { placeChatContextMenu } from "../chat/chat-context-menu-position";
 
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -68,7 +69,9 @@ import {
   createStoryGroup,
   deleteStoryGroup,
   deleteStorySessions,
-  getStorySessionOwnerKey,
+  loadActiveStorySessionForOwner,
+  saveStoryLaunchTarget,
+  appendStoryFloatingChatTranscript,
   hydrateStoryStorage,
   loadStoryGroups,
   loadStoryMessages,
@@ -82,7 +85,8 @@ import {
   saveStoryReplyRetry,
   selectStoryReplyVersion,
   forkStoryReplyVersion,
-  storyMessageHistoryKey,
+  captureStoryHistoryRevision,
+  storyHistoryMatches,
   resolveActiveQuickInputScheme,
   saveStorySchemeRepository,
   STORY_DEFAULT_QUICK_INPUT_OPTIONS,
@@ -132,27 +136,12 @@ const storyVoiceCache = new Map<string, Blob>();
 const STORY_VOICE_CACHE_LIMIT = 24;
 const STORY_ACTIVE_CHARACTER_KEY = "story-last-active-character-id";
 const STORY_ACTIVE_TARGET_KEY = "story-last-active-target-v1";
-const STORY_ACTIVE_PAGE_MAP_KEY = "story-active-page-map-v1";
 const DEFAULT_AUTO_READING_SPEED = 36;
 
 registerKvMigration(STORY_ACTIVE_CHARACTER_KEY);
 registerKvMigration(STORY_ACTIVE_TARGET_KEY);
-registerKvMigration(STORY_ACTIVE_PAGE_MAP_KEY);
 
 type StoryActiveTarget = { ownerType: StoryOwnerType; ownerId: string };
-
-function loadStoryActivePageMap(): Record<string, string> {
-  try {
-    const parsed = JSON.parse(kvGet(STORY_ACTIVE_PAGE_MAP_KEY) || "{}");
-    return parsed && typeof parsed === "object" ? parsed as Record<string, string> : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveStoryActivePage(ownerKey: string, sessionId: string): void {
-  kvSet(STORY_ACTIVE_PAGE_MAP_KEY, JSON.stringify({ ...loadStoryActivePageMap(), [ownerKey]: sessionId }));
-}
 
 function loadStoryActiveTarget(): StoryActiveTarget | null {
   try {
@@ -687,16 +676,10 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     };
   }, [floatingPhoneOpen]);
   const floatingChatMessages = useMemo(() => floatingChatSession
-    ? loadChatMessages(floatingChatSession.id).filter(item =>
-      (item.role === "user" || item.role === "assistant") && !item.isRetracted &&
-      item.mediaType !== "tool_call" && item.mediaType !== "tool_result"
-    ).slice(-30)
-    : [], [floatingChatSession, floatingChatVersion]);
-  const floatingChatContext = useMemo(() => floatingChatMessages.map((message) => {
-    const name = message.role === "user" ? (phoneUser?.name || "用户") : (message.senderName || currentCharacter?.name || "角色");
-    const text = message.content.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() || message.mediaData?.label || (message.mediaType ? `[${message.mediaType}]` : "");
-    return `${new Date(message.createdAt).toLocaleString()} ${name}：${text}`;
-  }).join("\n"), [currentCharacter?.name, floatingChatMessages, phoneUser?.name]);
+    ? loadStoryPhoneMessages(floatingChatSession.id) : [], [floatingChatSession, floatingChatVersion]);
+  const floatingChatContext = useMemo(() => formatStoryPhoneContext(
+    floatingChatMessages, currentCharacter?.name || "角色", phoneUser?.name || "用户",
+  ), [currentCharacter?.name, floatingChatMessages, phoneUser?.name]);
   const isGenerating = Boolean(activeSessionId) && generatingSessionIds.has(activeSessionId);
   const inlineRetryTarget = generatingSessionIds.get(activeSessionId);
   const latestAssistantMessageId = useMemo(
@@ -771,17 +754,13 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     setCustomCssDraft(session.customCSS || "");
     setFoldTagsDraft(session.foldTags ?? "think,thinking,story_status,story_theater");
     setContextExcludedTagsDraft(session.contextExcludedTags ?? "think,thinking,story_theater");
-    const ownerKey = getStorySessionOwnerKey(session);
-    saveStoryActivePage(ownerKey, session.id);
-    kvSet(STORY_ACTIVE_TARGET_KEY, JSON.stringify({ ownerType: session.ownerType || "single", ownerId: session.ownerId || session.characterId }));
-    kvSet(STORY_ACTIVE_CHARACTER_KEY, session.characterId);
+    saveStoryLaunchTarget(session);
     setStorageVersion((value) => value + 1);
   }
 
   function resolveOwnerSession(ownerType: StoryOwnerType, ownerId: string, primaryCharacterId: string, participantIds?: string[]): StorySession {
     const main = createOrGetStorySession(primaryCharacterId, { ownerType, ownerId, participantIds, branchId: "main" });
-    const rememberedId = loadStoryActivePageMap()[`${ownerType}:${ownerId}`];
-    return loadStorySessionsForOwner(ownerType, ownerId).find((session) => session.id === rememberedId) || main;
+    return loadActiveStorySessionForOwner(ownerType, ownerId) || main;
   }
 
   useEffect(() => {
@@ -1559,7 +1538,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         storySummary: result.storySummary,
         regexSignature: result.regexSignature,
         parserVersion: result.parserVersion,
-      }, isCurrentGeneration, storyMessageHistoryKey(historyForGeneration));
+      }, isCurrentGeneration, captureStoryHistoryRevision(historyForGeneration));
       if (!saved || !isCurrentGeneration()) return;
       if (activeSessionIdRef.current === sessionId) {
         setMessages(loadStoryMessages(sessionId)); // 按会话从存储重读，杜绝跨会话串消息
@@ -1721,8 +1700,13 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         ...replyLines,
       ].join("\n");
       if (storySessionId) {
-        pushStoryMessage({ sessionId: storySessionId, role: "system", rawContent: transcript, renderedContent: transcript });
-        if (activeSessionIdRef.current === storySessionId) setMessages(loadStoryMessages(storySessionId));
+        // A transcript write failure must not mark the already saved native chat as failed.
+        try {
+          await appendStoryFloatingChatTranscript(storySessionId, transcript);
+          if (activeSessionIdRef.current === storySessionId) setMessages(loadStoryMessages(storySessionId));
+        } catch {
+          showVoiceNotice("线上聊天已保存，但未能同步到剧情。");
+        }
       }
       // 这轮聊天就在悬浮小手机里完成，用户已经看过，不在剧情 APP 外保留未读红点。
       markChatSessionRead(chatSession.id);
@@ -1877,7 +1861,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     storyVersionWriteRef.current = true;
     setStoryVersionBusy(true);
     try {
-      await selectStoryReplyVersion(sessionId, message.id, retry, storyMessageHistoryKey(loadStoryMessages(sessionId)));
+      await selectStoryReplyVersion(sessionId, message.id, retry, captureStoryHistoryRevision(loadStoryMessages(sessionId)));
       if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
       setStorageVersion(v => v + 1);
     } catch (error) {
@@ -1895,7 +1879,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     storyVersionWriteRef.current = true;
     setStoryVersionBusy(true);
     try {
-      const created = await forkStoryReplyVersion(sessionId, messageId, retry, storyMessageHistoryKey(loadStoryMessages(sessionId)));
+      const created = await forkStoryReplyVersion(sessionId, messageId, retry, captureStoryHistoryRevision(loadStoryMessages(sessionId)));
       if (activeSessionIdRef.current === sessionId) activateStorySession(created);
       else setStorageVersion(v => v + 1);
     } catch (error) {
@@ -1937,8 +1921,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       if (!isCurrentGeneration()) return;
       const currentHistory = loadStoryMessages(sessionId);
       const retryIndex = currentHistory.findIndex(message => message.id === msgId);
-      const expectedHistory = storyMessageHistoryKey(history.filter(message => !cleared?.has(message.id)));
-      if (retryIndex < 0 || storyMessageHistoryKey(currentHistory) !== expectedHistory) {
+      const expectedHistory = captureStoryHistoryRevision(history.filter(message => !cleared?.has(message.id)));
+      if (retryIndex < 0 || !storyHistoryMatches(sessionId, currentHistory, expectedHistory, true)) {
         throw new Error("剧情记录已变化，未覆盖原文，请重新操作。");
       }
       const contextMessages = currentHistory.slice(0, retryMessage.role === "user" ? retryIndex + 1 : retryIndex)

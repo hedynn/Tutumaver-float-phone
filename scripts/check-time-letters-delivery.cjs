@@ -22,6 +22,7 @@ let calls=[],output=bad;
 global.fetch=async (url,init)=>{
  const body=JSON.parse(init.body);
  calls.push([String(url),body]);
+ if(output===null) return new Response(JSON.stringify({error:{message:"service unavailable"}}),{status:500});
  if(body.stream){
  const chunks=output.match(/[\s\S]{1,11}/g).map(content=>"data: "+JSON.stringify({choices:[{delta:{content}}]})+"\n\n").join("");
  return new Response(chunks+"data: [DONE]\n\n",{headers:{"content-type":"text/event-stream"}});
@@ -55,7 +56,18 @@ global.fetch=async (url,init)=>{
   output=good;set("clean");
   await a.generateChatCompletion(session,a.loadChatMessages(id),{lettersRequestId:"clean",appTags:["chat","text"]},{onStreamDelta:t=>deltas.push(t),onTextPart:t=>parts.push(t)});
   assert.equal(calls.length,3);assert.equal(deltas.length,0);assert.equal(parts[0],good);
+  session.streamOnline=false; a.saveChatSessions([session]); output=null;
+  set("failure");
+  const started=Date.now();
+  const failed=await a.requestBackgroundChatReply(id,"failure");
+  assert.deepEqual(failed,{ok:false});
+  assert.equal(calls.length,4);
+  assert.equal(a.loadChatMessages(id).at(-1).role,"system");
+  assert(!storage[key].pendingNativeReplies[id]);
+  const event=storage[key].events[0];
+  assert.equal(event.status,"pending");
+  assert(event.retryAfter>=started+60000);
   assert.ok(calls.every(([url])=>url.includes("provider.invalid")),JSON.stringify(calls.map(c=>c[0])));
-  console.log("PASS: actual host background rejects without persisting; streamed rejected content stays out of preview; clean >3 bubbles unchanged; exactly one mock request each");
+  console.log("PASS: actual host background rejects without persisting; streamed rejected content stays out of preview; clean >3 bubbles unchanged; mock HTTP 500 releases the correct pending request with cooldown; exactly one mock request each");
   dom.window.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)})

@@ -26,7 +26,8 @@ import { loadCharacters } from "@/lib/character-storage";
 import { getAllPosts } from "@/lib/moments-storage";
 import type { LLMMessage } from "@/lib/llm-prompt-assembler";
 import { getWeekStartIso } from "@/lib/calendar-utils";
-import { loadStorySessions, loadStoryMessages } from "@/lib/story-storage";
+import { isStoryGenerationError, loadActiveStorySessionForOwner, loadStoryMessages } from "@/lib/story-storage";
+import { formatStoryPhoneContext, loadStoryPhoneMessages } from "@/lib/story-phone-context";
 import { previewStoryPromptPayload } from "@/lib/story-engine";
 import { loadVnSessions, loadVnMessages } from "@/lib/vn-storage";
 import { previewVnPromptPayload } from "@/lib/vn-engine";
@@ -454,11 +455,23 @@ export function DebugPromptPanel() {
         setError(null);
         setLoading(true);
         try {
-            const session = loadStorySessions().find(s => s.characterId === storyCharacterId);
-            const history = session ? loadStoryMessages(session.id) : [];
+            const session = loadActiveStorySessionForOwner("single", storyCharacterId);
+            const history = session ? loadStoryMessages(session.id).filter(message => !isStoryGenerationError(message)) : [];
+            let floatingChatContext: string | undefined;
+            // A character preview follows their selected single-character branch, never a group's chat.
+            if (session?.settings?.floatingPhoneInContext) {
+                await hydrateChatStorage();
+                const chat = loadChatSessions().find(item => !item.isGroup && item.contactId === storyCharacterId);
+                if (chat) {
+                    floatingChatContext = formatStoryPhoneContext(loadStoryPhoneMessages(chat.id),
+                        loadCharacters().find(item => item.id === storyCharacterId)?.name || "角色",
+                        resolveUserIdentity(storyCharacterId, "chat")?.name || "用户");
+                }
+            }
             const result = await previewStoryPromptPayload(storyCharacterId, history, {
                 sessionContextExcludedTags: session?.contextExcludedTags,
                 settings: session?.settings,
+                floatingChatContext,
                 participantIds: session?.participantIds,
                 storyMemory: session ? {
                     independent: session.independentStory,

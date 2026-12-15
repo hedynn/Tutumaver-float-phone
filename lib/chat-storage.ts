@@ -18,7 +18,7 @@ import {
     initChatDb,
     dbPutMessage, dbDeleteMessage, dbDeleteMessagesBySession, dbDeleteMessagesByIds,
     dbPutMessages, dbPutSessions, dbPutContacts, dbDeleteSession,
-    dbReplaceContacts, dbReplaceSessions, dbBulkPutMessages,
+    dbReplaceContacts, dbReplaceSessions, dbBulkPutMessages, dbCommitReplyEdit,
 } from "./chat-db";
 import { resolveUserIdentity } from "./settings-storage";
 import { loadCharacters } from "./character-storage";
@@ -2635,7 +2635,73 @@ export function updateChatMessageTranslation(messageId: string, expected: string
     return changed;
 }
 
-export function replaceResponseBatchWithParts(
+const editingReplySessions = new Set<string>();
+
+async function commitReplyEdit(
+    sessionId: string,
+    previous: ChatMessage[],
+    replacement: ChatMessage[],
+): Promise<ChatMessage[]> {
+    // Rebuild sequence and preview without exposing an uncommitted edit in the memory cache.
+    const session = _sessionsCache.find(row => row.id === sessionId);
+    if (!_hydrated || !session || editingReplySessions.has(sessionId)) throw new Error("暂时无法保存这次编辑");
+
+    const previousIds = new Set(previous.map(row => row.id));
+    const replacementIds = new Set(replacement.map(row => row.id));
+    const deletedIds = previous.filter(row => !replacementIds.has(row.id)).map(row => row.id);
+    const kept = new Map(_messagesCache
+        .filter(row => row.sessionId === sessionId && !previousIds.has(row.id)).map(row => [row.id, row]));
+    const ordered = [...kept.values(), ...replacement].sort(compareChatMessages);
+    const changed = new Map<string, ChatMessage>();
+    ordered.forEach((row, order) => {
+        if (row.order === order && kept.has(row.id)) return;
+        const updated = row.order === order ? row : { ...row, order };
+        ordered[order] = updated;
+        changed.set(row.id, updated);
+    });
+    let last: ChatMessage | undefined;
+    for (let i = ordered.length - 1; i >= 0; i--) {
+        if (isSessionPreviewCandidate(ordered[i])) { last = ordered[i]; break; }
+    }
+    const preview = {
+        lastMessageId: last?.id,
+        lastMessagePreview: last ? getChatMessagePreview(last) : "",
+        updatedAt: last?.createdAt || session.updatedAt,
+    };
+    // Keep the cache in sync only after the IndexedDB transaction commits.
+    editingReplySessions.add(sessionId);
+    try {
+        await dbCommitReplyEdit(sessionId, deletedIds, [...changed.values()], preview);
+        const committed = ordered.filter(row => replacementIds.has(row.id));
+        const firstIndex = _messagesCache.findIndex(row => row.id === previous[0].id);
+        const next: ChatMessage[] = [];
+        for (const [index, row] of _messagesCache.entries()) {
+            if (index === firstIndex) next.push(...committed);
+            if (previousIds.has(row.id)) continue;
+            const planned = changed.get(row.id);
+            // Concurrent updates to unrelated rows (e.g. a new incoming bubble) take precedence.
+            next.push(planned && kept.get(row.id) === row ? planned : row);
+        }
+        _messagesCache = firstIndex < 0 ? [...next, ...committed] : next;
+        // Don't overwrite unrelated in-memory session fields, or a preview updated by a newer message.
+        const latest = getLastVisibleSessionMessage(sessionId);
+        const actualPreview = latest?.id === preview.lastMessageId ? preview : {
+            lastMessageId: latest?.id,
+            lastMessagePreview: latest ? getChatMessagePreview(latest) : "",
+            updatedAt: latest?.createdAt || session.updatedAt,
+        };
+        const latestSession = _sessionsCache.find(row => row.id === sessionId);
+        if (latestSession) {
+            _sessionsCache = _sessionsCache.map(row => row.id === sessionId ? { ...row, ...actualPreview } : row);
+            if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("chat-sessions-updated"));
+        }
+        return committed;
+    } finally {
+        editingReplySessions.delete(sessionId);
+    }
+}
+
+export async function replaceResponseBatchWithParts(
     sessionId: string,
     responseBatchId: string,
     rawResponseText: string,
@@ -2651,7 +2717,7 @@ export function replaceResponseBatchWithParts(
         metaPartIndex?: number;
         toolCallContent?: string;
     },
-): ChatMessage[] {
+): Promise<ChatMessage[]> {
     parts = parts.filter(part => !isChatReplyPhoto(part));
     if (parts.length === 0) return [];
     if (parts.some(part => part.mediaType === "quote")) {
@@ -2666,8 +2732,6 @@ export function replaceResponseBatchWithParts(
 
     const firstMessage = batchMessages[0];
     const baseOrder = getStableMessageOrder(firstMessage) ?? getNextMessageOrder(sessionId);
-    const insertIdx = _messagesCache.findIndex(m => m.id === firstMessage.id);
-    if (insertIdx === -1) return [];
 
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(batchMessages);
@@ -2701,6 +2765,8 @@ export function replaceResponseBatchWithParts(
         stateValues: index === (options?.metaPartIndex ?? 0) ? options?.stateValues : undefined,
         freshStateValues: index === (options?.metaPartIndex ?? 0) ? options?.freshStateValues : undefined,
         followUpIndex: firstMessage.followUpIndex,
+        lettersRequestId: firstMessage.lettersRequestId,
+        pluginRequestId: firstMessage.pluginRequestId,
         senderCharacterId: firstMessage.senderCharacterId,
         senderName: firstMessage.senderName,
     }));
@@ -2729,32 +2795,9 @@ export function replaceResponseBatchWithParts(
         ? [...restored, { ...toolCallMessage, order: baseOrder + restored.length * 0.001 }]
         : restored;
 
-    const retainedIds = new Set(newMessages.map(m => m.id));
-    const replacedIds = new Set(batchMessages.map(m => m.id));
-    const deletedIds = batchMessages.filter(m => !retainedIds.has(m.id)).map(m => m.id);
-    _messagesCache = _messagesCache.filter(m => !replacedIds.has(m.id));
-    if (deletedIds.length) dbDeleteMessagesByIds(deletedIds);
-    _messagesCache.splice(insertIdx, 0, ...newMessages);
-    dbPutMessages(newMessages);
-    reindexSessionMessageOrders(sessionId);
-
-    const lastMsg = getLastVisibleSessionMessage(sessionId);
-    const sessions = loadChatSessions();
-    const sessIdx = sessions.findIndex(s => s.id === sessionId);
-    if (sessIdx !== -1) {
-        if (lastMsg) {
-            sessions[sessIdx].lastMessageId = lastMsg.id;
-            sessions[sessIdx].lastMessagePreview = getChatMessagePreview(lastMsg);
-            sessions[sessIdx].updatedAt = lastMsg.createdAt;
-        } else {
-            sessions[sessIdx].lastMessageId = undefined;
-            sessions[sessIdx].lastMessagePreview = "";
-        }
-        saveChatSessions(sessions);
-    }
-
-    dispatchResponseBatchReplaced(sessionId, newMessages, rawResponseText);
-    return newMessages;
+    const committed = await commitReplyEdit(sessionId, batchMessages, newMessages);
+    dispatchResponseBatchReplaced(sessionId, committed, rawResponseText);
+    return committed;
 }
 
 /**
@@ -2769,7 +2812,7 @@ function dispatchResponseBatchReplaced(sessionId: string, messages: ChatMessage[
     }));
 }
 
-export function replaceGroupResponseRound(
+export async function replaceGroupResponseRound(
     sessionId: string,
     responseRoundId: string,
     editableResponseText: string,
@@ -2790,7 +2833,7 @@ export function replaceGroupResponseRound(
         senderCharacterId?: string;
         senderName?: string;
     }>,
-): ChatMessage[] {
+): Promise<ChatMessage[]> {
     messages = messages.filter(message => !isChatReplyPhoto(message));
     if (messages.length === 0) return [];
     if (messages.some(message => message.mediaType === "quote")) {
@@ -2805,8 +2848,6 @@ export function replaceGroupResponseRound(
 
     const firstMessage = roundMessages[0];
     const baseOrder = getStableMessageOrder(firstMessage) ?? getNextMessageOrder(sessionId);
-    const insertIdx = _messagesCache.findIndex(m => m.id === firstMessage.id);
-    if (insertIdx === -1) return [];
 
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(roundMessages);
@@ -2843,31 +2884,7 @@ export function replaceGroupResponseRound(
     }));
 
     const newMessages = restoreReplyPhotos(roundMessages, textMessages, baseOrder, { editableResponseText });
-    const retainedIds = new Set(newMessages.map(m => m.id));
-    const replacedIds = new Set(roundMessages.map(m => m.id));
-    const deletedIds = roundMessages.filter(m => !retainedIds.has(m.id)).map(m => m.id);
-    _messagesCache = _messagesCache.filter(m => !replacedIds.has(m.id));
-    if (deletedIds.length) dbDeleteMessagesByIds(deletedIds);
-    _messagesCache.splice(insertIdx, 0, ...newMessages);
-    dbPutMessages(newMessages);
-    reindexSessionMessageOrders(sessionId);
-
-    const lastMsg = getLastVisibleSessionMessage(sessionId);
-    const sessions = loadChatSessions();
-    const sessIdx = sessions.findIndex(s => s.id === sessionId);
-    if (sessIdx !== -1) {
-        if (lastMsg) {
-            sessions[sessIdx].lastMessageId = lastMsg.id;
-            sessions[sessIdx].lastMessagePreview = getChatMessagePreview(lastMsg);
-            sessions[sessIdx].updatedAt = lastMsg.createdAt;
-        } else {
-            sessions[sessIdx].lastMessageId = undefined;
-            sessions[sessIdx].lastMessagePreview = "";
-        }
-        saveChatSessions(sessions);
-    }
-
-    return newMessages;
+    return commitReplyEdit(sessionId, roundMessages, newMessages);
 }
 
 /** Scan messages in reverse to find the most recent stateValues. */

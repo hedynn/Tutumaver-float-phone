@@ -427,18 +427,38 @@ export function storyReplyText(message: StoryReplyText): StoryReplyText {
     };
 }
 
-export function storyMessageHistoryKey(messages: StoryMessage[]): string {
+function storyMessageHistoryKey(messages: StoryMessage[]): string {
     return JSON.stringify(messages.map(m => [
-        m.id, m.role, m.createdAt, m.rawContent,
+        m.id, m.sessionId, m.role, m.kind, m.createdAt, m.rawContent,
         m.replyVersions?.selected, m.replyVersions?.nextRetry, m.replyVersions?.choices.map(v => [v.retry, v.rawContent]),
     ]));
+}
+
+type StoryHistoryRevision = { readonly count: number; readonly key: string };
+
+export function captureStoryHistoryRevision(messages: StoryMessage[]): StoryHistoryRevision {
+    return { count: messages.length, key: storyMessageHistoryKey(messages) };
+}
+
+/** Paid generation may finish after the separate mini-phone chat appends a transcript.
+ * Only a typed transcript appended after the entire unchanged prefix is safe;
+ * an old transcript edit, a removed version or a normal extra turn is not. */
+export function storyHistoryMatches(
+    sessionId: string, messages: StoryMessage[], expected: StoryHistoryRevision, allowNewTranscripts = false,
+): boolean {
+    if (messages.length < expected.count) return false;
+    if (messages.length === expected.count) return storyMessageHistoryKey(messages) === expected.key;
+    return allowNewTranscripts
+        && messages.slice(expected.count).every(row => row.sessionId === sessionId
+            && row.role === "system" && row.kind === "floating-chat-transcript")
+        && storyMessageHistoryKey(messages.slice(0, expected.count)) === expected.key;
 }
 
 export type StoryMessage = {
   id: string;
   sessionId: string;
   role: StoryMessageRole;
-  kind?: "generation-error";
+  kind?: "generation-error" | "floating-chat-transcript";
   rawContent: string;
   renderedContent?: string;
   storySummary?: string;
@@ -945,9 +965,15 @@ export function pushStoryMessage(
   return message;
 }
 
-function nextStoryTimestamp(sessionId: string): string {
+function nextStoryTimestamp(sessionId: string, lastPersisted?: string): string {
     const last = loadStoryMessages(sessionId).at(-1)?.createdAt;
-    return new Date(Math.max(Date.now(), last ? (Date.parse(last) || 0) + 1 : 0)).toISOString();
+    return new Date(Math.max(Date.now(), (Date.parse(last || "") || 0) + 1,
+        (Date.parse(lastPersisted || "") || 0) + 1)).toISOString();
+}
+
+export function appendStoryFloatingChatTranscript(sessionId: string, text: string): Promise<StoryMessage | null> {
+    return commitStoryMessage({ sessionId, role: "system", kind: "floating-chat-transcript",
+        rawContent: text, renderedContent: text }, () => true);
 }
 
 function storyPreview(session: StorySession, message: StoryMessage): StorySession {
@@ -975,8 +1001,11 @@ async function readStoryRows(sessionId: string): Promise<StoryMessage[]> {
         .sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || "") || a.id.localeCompare(b.id));
 }
 
-function requireCurrentStoryHistory(sessionId: string, rows: StoryMessage[], expected: string): void {
-    if (storyMessageHistoryKey(rows) !== expected || storyMessageHistoryKey(loadStoryMessages(sessionId)) !== expected) {
+function requireCurrentStoryHistory(
+    sessionId: string, rows: StoryMessage[], expected: StoryHistoryRevision, allowNewTranscripts = false,
+): void {
+    if (!storyHistoryMatches(sessionId, rows, expected, allowNewTranscripts)
+        || !storyHistoryMatches(sessionId, loadStoryMessages(sessionId), expected, allowNewTranscripts)) {
         throw new Error("剧情记录已变化，未覆盖原文，请重新操作。");
     }
 }
@@ -1042,16 +1071,25 @@ function assertStoryWriteActive(shouldSave: () => boolean): void {
 export async function saveGeneratedStoryMessage(
     input: Omit<StoryMessage, "id" | "createdAt">,
     shouldSave: () => boolean,
-    expectedHistory?: string,
+    expectedHistory?: StoryHistoryRevision,
 ): Promise<StoryMessage | null> {
-    const message: StoryMessage = { ...input, id: generateId("story_msg"), createdAt: nextStoryTimestamp(input.sessionId) };
+    return commitStoryMessage(input, shouldSave, expectedHistory);
+}
+
+async function commitStoryMessage(
+    input: Omit<StoryMessage, "id" | "createdAt">,
+    shouldSave: () => boolean,
+    expectedHistory?: StoryHistoryRevision,
+): Promise<StoryMessage | null> {
     const committed = await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
-        const session = await storyDb.sessions.get(message.sessionId);
+        const session = await storyDb.sessions.get(input.sessionId);
         if (!session || !shouldSave()) return null;
+        const rows = expectedHistory ? await readStoryRows(session.id) : [];
+        const message: StoryMessage = { ...input, id: generateId("story_msg"),
+            createdAt: nextStoryTimestamp(session.id, rows.at(-1)?.createdAt ?? session.lastMessageAt) };
         const updates: StoryMessage[] = [message];
-        if (expectedHistory !== undefined) {
-            const rows = await readStoryRows(session.id);
-            requireCurrentStoryHistory(session.id, rows, expectedHistory);
+        if (expectedHistory && message.role === "assistant") {
+            requireCurrentStoryHistory(session.id, rows, expectedHistory, true);
             const previous = rows.filter(row => row.role === "assistant").at(-1);
             if (previous?.replyVersions) {
                 const { replyVersions: _archived, ...selected } = previous;
@@ -1063,14 +1101,14 @@ export async function saveGeneratedStoryMessage(
         await storyDb.messages.bulkPut(updates);
         await storyDb.sessions.put(nextSession);
         assertStoryWriteActive(shouldSave);
-        if (expectedHistory !== undefined && storyMessageHistoryKey(loadStoryMessages(session.id)) !== expectedHistory) {
+        if (expectedHistory && !storyHistoryMatches(session.id, loadStoryMessages(session.id), expectedHistory, true)) {
             throw new Error("剧情记录已变化，未覆盖原文，请重新操作。");
         }
-        return { nextSession, updates };
+        return { nextSession, updates, message };
     });
-    if (!committed || !_sessionsCache.some(session => session.id === message.sessionId)) return null;
+    if (!committed || !_sessionsCache.some(session => session.id === input.sessionId)) return null;
     applyCommittedStoryRows(committed.nextSession, committed.updates);
-    return message;
+    return committed.message;
 }
 
 function latestStoryReply(rows: StoryMessage[], targetId: string): boolean {
@@ -1078,22 +1116,25 @@ function latestStoryReply(rows: StoryMessage[], targetId: string): boolean {
 }
 
 async function changeStoryReply(
-    sessionId: string, messageId: string, expectedHistory: string,
+    sessionId: string, messageId: string, expectedHistory: StoryHistoryRevision,
     shouldSave: () => boolean, change: (message: StoryMessage, latest: boolean) => StoryMessage,
+    allowNewTranscripts = false,
 ): Promise<void> {
     const committed = await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
         const session = await storyDb.sessions.get(sessionId);
         const rows = await readStoryRows(sessionId);
         const target = rows.find(row => row.id === messageId && row.role === "assistant");
         if (!session || !target) throw new Error("原回复已不存在，未修改剧情。");
-        requireCurrentStoryHistory(sessionId, rows, expectedHistory);
+        requireCurrentStoryHistory(sessionId, rows, expectedHistory, allowNewTranscripts);
         assertStoryWriteActive(shouldSave);
         const next = change(target, latestStoryReply(rows, target.id));
         const nextSession = rows.at(-1)?.id === target.id ? storyPreview(session, next) : session;
         await storyDb.messages.put(next);
         if (nextSession !== session) await storyDb.sessions.put(nextSession);
         assertStoryWriteActive(shouldSave);
-        if (storyMessageHistoryKey(loadStoryMessages(sessionId)) !== expectedHistory) throw new Error("剧情记录已变化，未覆盖原文。");
+        if (!storyHistoryMatches(sessionId, loadStoryMessages(sessionId), expectedHistory, allowNewTranscripts)) {
+            throw new Error("剧情记录已变化，未覆盖原文。");
+        }
         return { nextSession, next };
     });
     applyCommittedStoryRows(committed.nextSession, [committed.next]);
@@ -1101,7 +1142,7 @@ async function changeStoryReply(
 
 /** Like offline replies, keep the original and the five most recent retries. */
 export async function saveStoryReplyRetry(
-    sessionId: string, messageId: string, output: StoryReplyText, expectedHistory: string, shouldSave: () => boolean,
+    sessionId: string, messageId: string, output: StoryReplyText, expectedHistory: StoryHistoryRevision, shouldSave: () => boolean,
 ): Promise<number> {
     let retry = 0;
     await changeStoryReply(sessionId, messageId, expectedHistory, shouldSave, (target, latest) => {
@@ -1118,11 +1159,11 @@ export async function saveStoryReplyRetry(
             ...target, ...(latest ? output : {}),
             replyVersions: { selected: latest ? retry : selected, nextRetry: retry + 1, choices: [...choices.filter(v => keep.has(v.retry)), added] },
         };
-    });
+    }, true);
     return retry;
 }
 
-export async function selectStoryReplyVersion(sessionId: string, messageId: string, retry: number, expectedHistory: string): Promise<void> {
+export async function selectStoryReplyVersion(sessionId: string, messageId: string, retry: number, expectedHistory: StoryHistoryRevision): Promise<void> {
     await changeStoryReply(sessionId, messageId, expectedHistory, () => true, (target, latest) => {
         const versions = target.replyVersions;
         const chosen = versions?.choices.find(v => v.retry === retry);
@@ -1134,7 +1175,7 @@ export async function selectStoryReplyVersion(sessionId: string, messageId: stri
 }
 
 /** Continue a historical candidate on a separate branch without editing the original chain. */
-export async function forkStoryReplyVersion(sessionId: string, messageId: string, retry: number, expectedHistory: string): Promise<StorySession> {
+export async function forkStoryReplyVersion(sessionId: string, messageId: string, retry: number, expectedHistory: StoryHistoryRevision): Promise<StorySession> {
     const committed = await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
         const original = await storyDb.sessions.get(sessionId);
         const rows = await readStoryRows(sessionId);
@@ -1162,7 +1203,7 @@ export async function forkStoryReplyVersion(sessionId: string, messageId: string
         const next = storyPreview(branch, copies[copies.length - 1]);
         await storyDb.sessions.add(next);
         await storyDb.messages.bulkAdd(copies);
-        if (storyMessageHistoryKey(loadStoryMessages(sessionId)) !== expectedHistory) throw new Error("剧情记录已变化，未新建分线。");
+        if (!storyHistoryMatches(sessionId, loadStoryMessages(sessionId), expectedHistory)) throw new Error("剧情记录已变化，未新建分线。");
         return { next, copies };
     });
     _sessionsCache.unshift(committed.next);
@@ -1170,17 +1211,31 @@ export async function forkStoryReplyVersion(sessionId: string, messageId: string
     return committed.next;
 }
 
+const STORY_ACTIVE_PAGE_MAP_KEY = "story-active-page-map-v1";
+registerKvMigration(STORY_ACTIVE_PAGE_MAP_KEY);
+
+function loadStoryActivePageMap(): Record<string, string> {
+  try {
+    const parsed = JSON.parse(kvGet(STORY_ACTIVE_PAGE_MAP_KEY) || "{}");
+    return parsed && typeof parsed === "object" ? parsed as Record<string, string> : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Use the same remembered branch in Story and in the prompt preview; never create one to preview. */
+export function loadActiveStorySessionForOwner(ownerType: StoryOwnerType, ownerId: string): StorySession | undefined {
+  const sessions = loadStorySessionsForOwner(ownerType, ownerId);
+  const rememberedId = loadStoryActivePageMap()[`${ownerType}:${ownerId}`];
+  return sessions.find(session => session.id === rememberedId)
+    || sessions.find(session => (session.branchId || "main") === "main");
+}
+
 /** 把指定分页设为剧情 APP 下次打开的目标页，可由聊天邀请等跨 APP 流程调用。 */
 export function saveStoryLaunchTarget(session: StorySession): void {
   const ownerType: StoryOwnerType = session.ownerType === "group" ? "group" : "single";
   const ownerId = session.ownerId || session.characterId;
-  const ownerKey = `${ownerType}:${ownerId}`;
-  let pageMap: Record<string, string> = {};
-  try {
-    const parsed = JSON.parse(kvGet("story-active-page-map-v1") || "{}");
-    if (parsed && typeof parsed === "object") pageMap = parsed as Record<string, string>;
-  } catch { /* 损坏的旧值直接重建 */ }
-  kvSet("story-active-page-map-v1", JSON.stringify({ ...pageMap, [ownerKey]: session.id }));
+  kvSet(STORY_ACTIVE_PAGE_MAP_KEY, JSON.stringify({ ...loadStoryActivePageMap(), [getStorySessionOwnerKey(session)]: session.id }));
   kvSet("story-last-active-target-v1", JSON.stringify({ ownerType, ownerId }));
   kvSet("story-last-active-character-id", session.characterId);
 }

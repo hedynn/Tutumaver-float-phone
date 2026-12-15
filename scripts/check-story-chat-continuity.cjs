@@ -14,6 +14,8 @@ const {outputFiles} = esbuild.buildSync({
     export { saveChatSessions, pushChatMessage } from "./lib/chat-storage";
     export { saveChatOfflineTurns } from "./lib/chat-offline-storage";
     export { loadMemoryConfig, saveMemoryConfig } from "./lib/memory-storage";
+    export { formatStoryPhoneContext, loadStoryPhoneMessages } from "./lib/story-phone-context";
+    export { hydrateStoryStorage, createOrGetStorySession, loadActiveStorySessionForOwner, saveStoryLaunchTarget } from "./lib/story-storage";
     export { generateStoryCompletion, previewStoryPromptPayload } from "./lib/story-engine";
   `},
   jsx: "automatic", bundle: true, platform: "node", write: false,
@@ -93,6 +95,36 @@ async function generate(options = {}) {
   assert.ok(isolated.includes("场景原文故事继续") && !isolated.includes("ACTIVE_DETAIL_A") && !isolated.includes("ONLINE_FOR_A"));
   const preview = await app.previewStoryPromptPayload("a", history, {storyMemory:{independent:true}});
   assert.ok(!JSON.stringify(preview.messages).includes("ACTIVE_DETAIL_A"));
+
+  await app.hydrateStoryStorage();
+  const main = app.createOrGetStorySession("a");
+  const isolatedBranch = app.createOrGetStorySession("a", { branchId: "isolated", independentStory: true, baseSession: main });
+  app.saveStoryLaunchTarget(isolatedBranch);
+  assert.equal(app.loadActiveStorySessionForOwner("single", "a").id, isolatedBranch.id);
+  const group = app.createOrGetStorySession("a", { ownerType: "group", ownerId: "grp", participantIds: ["a","b"] });
+  app.saveStoryLaunchTarget(group);
+  assert.equal(app.loadActiveStorySessionForOwner("single", "a").id, isolatedBranch.id,
+    "a different group with the same lead character cannot change the personal preview target");
+
+  app.pushChatMessage({sessionId:"sb",role:"user",content:"OTHER_ROLE_ONLINE",createdAt:at(40)});
+  app.pushChatMessage({sessionId:"sg",role:"user",content:"GROUP_ONLINE",createdAt:at(40)});
+  app.pushChatMessage({sessionId:"sa",role:"system",content:"SYSTEM_NOT_A_MESSAGE",createdAt:at(41)});
+  app.pushChatMessage({sessionId:"sa",role:"assistant",content:"RETRACTED_NOT_A_MESSAGE",isRetracted:true,createdAt:at(42)});
+  const floatingChatContext = app.formatStoryPhoneContext(app.loadStoryPhoneMessages("sa"), "a", "用户");
+  for (const secret of ["OTHER_ROLE_ONLINE","GROUP_ONLINE","SYSTEM_NOT_A_MESSAGE","RETRACTED_NOT_A_MESSAGE"]) {
+    assert.ok(!floatingChatContext.includes(secret), secret);
+  }
+  const beforePreview = calls.length;
+  const optIn = {settings:{floatingPhoneInContext:true},floatingChatContext,storyMemory:{independent:true}};
+  const phonePreview = JSON.stringify((await app.previewStoryPromptPayload("a", history, optIn)).messages);
+  const offPreview = JSON.stringify((await app.previewStoryPromptPayload("a", history, {...optIn,settings:{floatingPhoneInContext:false}})).messages);
+  assert.equal(calls.length, beforePreview, "preview never generates");
+  assert.ok(!offPreview.includes("ONLINE_FOR_A") && !offPreview.includes("ACTIVE_DETAIL_A"));
+  const phoneRequest = await generate(optIn);
+  for (const mode of [phonePreview, phoneRequest]) {
+    assert.ok(mode.includes("悬浮小手机最近线上聊天") && mode.includes("ONLINE_FOR_A"));
+    assert.ok(!mode.includes("ACTIVE_DETAIL_A") && !mode.includes("OTHER_ROLE_ONLINE") && !mode.includes("GROUP_ONLINE"));
+  }
   const branchCut = await generate({storyMemory: {inheritRecentMemory: false, startedAt: at(20)}});
   assert.ok(branchCut.includes("ACTIVE_DETAIL_A") && !branchCut.includes("ARCHIVE_DETAIL_A"));
   const groupStory = await generate({participantIds: ["a","b"]});

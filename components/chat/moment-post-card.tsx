@@ -216,7 +216,6 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
             location: postLocationDraft.trim() || undefined,
         });
         setEditingPostOpen(false);
-        onUpdate();
         dispatchMomentsUpdated();
     };
 
@@ -232,8 +231,6 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
         updateMomentComment(editingComment.id, { content });
         setEditingComment(null);
         setCommentDraft("");
-        setComments(loadMomentComments(post.id));
-        onUpdate();
         dispatchMomentsUpdated();
     };
 
@@ -300,8 +297,6 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
             return;
         }
         closeCommentDelete();
-        setComments(loadMomentComments(post.id));
-        onUpdate();
         dispatchMomentsUpdated();
     };
 

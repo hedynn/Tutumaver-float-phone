@@ -18,6 +18,7 @@ import { getChatMessagePreview, loadChatMessages, loadChatSessions, type ChatMes
 import {
   CHECKPHONE_APP_SPECS,
   type CheckPhoneAssetsPayload,
+  type CheckPhoneSnapshot,
   type CheckPhoneBilibiliPayload,
   type CheckPhoneBrowserPayload,
   type CheckPhoneDouyinComment,
@@ -8310,7 +8311,11 @@ export async function generateCheckPhoneAppBatch(
   characterId: string,
   requestedAppIds: CheckPhoneAppId[],
   batchInstructions: Partial<Record<CheckPhoneAppId, string>> = {},
-): Promise<{ items: CheckPhoneBatchItem[]; error?: string; debugRawOutput?: string }> {
+): Promise<{
+  items: (CheckPhoneBatchItem & { source: CheckPhoneSnapshot | null })[];
+  error?: string;
+  debugRawOutput?: string;
+}> {
   const appIds = uniqueAppIds(requestedAppIds);
   if (appIds.length === 0) return { items: [], error: "请至少选择一个应用" };
 
@@ -8362,7 +8367,10 @@ export async function generateCheckPhoneAppBatch(
         return { appId, payload: null, summary: "", error: `无法解析${CHECKPHONE_APP_SPECS[appId].label}内容` };
       }
     });
-    return { items, debugRawOutput: rawOutput };
+    return {
+      items: items.map((item, index) => ({ ...item, source: snapshots[index] })),
+      debugRawOutput: rawOutput,
+    };
   } catch (error) {
     const message = error instanceof Error ? error.message : "批量生成失败";
     return { items: [], error: message, debugRawOutput: "" };

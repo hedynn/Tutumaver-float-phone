@@ -191,6 +191,26 @@ export function dbPutMessages(msgs: ChatMessage[]): void {
     chatDb.messages.bulkPut(msgs).catch(err => { console.warn("[ChatDB] bulkPut messages failed:",err);reportStorageFailure(err); });
 }
 
+/** A reply and its list preview move together, or both stay unchanged. */
+export async function dbCommitReplyEdit(
+    sessionId: string,
+    deletedIds: string[],
+    messages: ChatMessage[],
+    preview: Pick<ChatSession, "lastMessageId" | "lastMessagePreview" | "updatedAt">,
+): Promise<void> {
+    try {
+        await chatDb.transaction("rw", chatDb.messages, chatDb.sessions, async () => {
+            if (deletedIds.length) await chatDb.messages.bulkDelete(deletedIds);
+            await chatDb.messages.bulkPut(messages);
+            if (!await chatDb.sessions.update(sessionId, preview)) throw new Error("会话已不存在");
+        });
+    } catch (error) {
+        reportStorageFailure(error);
+        throw error;
+    }
+    for (const id of deletedIds) pendingMessages.delete(id);
+}
+
 // 可等待、错误上抛、分块提交的批量写入。导入聊天记录这类大批量落库必须
 // 感知真实结果（配额满/写入失败要能反馈给用户），且分块避免巨型单事务
 // 卡死主线程；每块之间自然让出事件循环，页面保持可响应。

@@ -8,6 +8,7 @@ export interface LettersEngine {
     beforeRequest<T extends {purpose: string; sessionId?: string; messages: unknown[]; lettersRequestId?: string}>(payload: T): T;
     validateGeneratedReply(payload: {sessionId: string; requestId: string; text: string}):
         {allowed: true; text: string} | {allowed: false; stale: boolean};
+    replyFailed(payload: {sessionId: string; requestId: string; errorMessageId: string}): void;
     persisted(payload: {message: ChatMessage}): void;
     deleted(payload: Pick<ChatMessage, "sessionId" | "id"> & Partial<Pick<ChatMessage, "role" | "responseBatchId" | "lettersRequestId">> & { suppressReplay?: boolean }): void;
     updated(payload: {id: string; patch: unknown}): void;

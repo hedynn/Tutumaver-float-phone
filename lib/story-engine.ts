@@ -396,7 +396,7 @@ async function buildStoryPromptMessages(
 export async function previewStoryPromptPayload(
   characterId: string,
   history: StoryMessage[],
-  options?: Pick<StoryGenerationOptions, "sessionContextExcludedTags" | "settings" | "participantIds" | "storyMemory">,
+  options?: Pick<StoryGenerationOptions, "sessionContextExcludedTags" | "settings" | "floatingChatContext" | "participantIds" | "storyMemory">,
 ): Promise<StoryPreviewResult> {
   const character = loadCharacters().find((item) => item.id === characterId);
   if (!character) {
@@ -406,7 +406,7 @@ export async function previewStoryPromptPayload(
   const preset = selectStoryPresetPrompts(resolvedPreset, options?.settings?.enabledPresetPromptIds);
   const effectiveContextExcludedTags = options?.sessionContextExcludedTags?.trim() || DEFAULT_STORY_CONTEXT_EXCLUDED_TAGS;
   const llmMessages = await buildStoryPromptMessages(characterId, history, preset, regexes, worldBooks, effectiveContextExcludedTags,
-    options?.settings, undefined, options?.participantIds, options?.storyMemory);
+    options?.settings, options?.floatingChatContext, options?.participantIds, options?.storyMemory);
   return {
     messages: previewMessagesForApi(apiConfig, preset, llmMessages),
     characterName: character.name,

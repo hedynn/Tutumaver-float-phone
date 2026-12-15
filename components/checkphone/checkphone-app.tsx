@@ -46,8 +46,8 @@ import { CheckPhoneTakeoutPage } from "@/components/checkphone/checkphone-takeou
 import { CheckPhoneWeiboPage } from "@/components/checkphone/checkphone-weibo-page";
 import { CheckPhoneXiaohongshuPage } from "@/components/checkphone/checkphone-xiaohongshu-page";
 import { CheckPhoneYoutubePage } from "@/components/checkphone/checkphone-youtube-page";
-import { prepareCheckPhoneTwitterBatch } from "@/lib/twitter-checkphone-bridge";
-import { prepareCheckPhoneWalletBatch } from "@/lib/wallet-life-generation";
+import { generateCheckPhoneSelection } from "@/lib/checkphone-batch";
+import { subscribeCheckPhoneRefresh, type CheckPhoneBatchStatus } from "@/lib/checkphone-refresh-tracker";
 import { CheckPhoneXPage } from "@/components/checkphone/checkphone-x-page";
 import { CheckPhoneAvatarImage, CheckPhoneAvatarProvider } from "./checkphone-avatar";
 import { resolveChatCharacterAvatar } from "@/lib/chat-profile-storage";
@@ -61,13 +61,11 @@ import {
   type CheckPhoneAppId,
   type CheckPhoneManifest,
 } from "@/lib/checkphone-config";
-import { generateCheckPhoneAppBatch, generateCheckPhoneManifest } from "@/lib/checkphone-engine";
+import { generateCheckPhoneManifest } from "@/lib/checkphone-engine";
 import {
   clearPhoneManifest,
   loadPhoneManifest,
-  loadPhoneSnapshot,
   savePhoneManifest,
-  savePhoneSnapshot,
   hydrateCheckPhoneStorage,
   readPhoneManifestCache,
   loadCheckPhoneUnreadAppIds,
@@ -372,9 +370,8 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchAppIds, setBatchAppIds] = useState<CheckPhoneAppId[]>([]);
   const [batchLoading, setBatchLoading] = useState(false);
-  const batchRunning = useRef(false);
-  const [batchStatus, setBatchStatus] = useState<{ success: boolean; message: string } | null>(null);
-  const [unreadAppIdsByCharacter, setUnreadAppIdsByCharacter] = useState<Record<string, CheckPhoneAppId[]>>({});
+  const [batchStatus, setBatchStatus] = useState<CheckPhoneBatchStatus | null>(null);
+  const [unreadAppIds, setUnreadAppIds] = useState<CheckPhoneAppId[]>([]);
   const [promptEditorOpen, setPromptEditorOpen] = useState(false);
   const [promptDraft, setPromptDraft] = useState(DEFAULT_CHECKPHONE_BILINGUAL_PROMPT);
   const [checkPhoneSettings, setCheckPhoneSettings] = useState<CheckPhoneSettings>({
@@ -388,9 +385,6 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
     const all = loadCharacters();
     setCharacters(all);
     setCheckPhoneSettings(loadCheckPhoneSettings());
-    setUnreadAppIdsByCharacter(Object.fromEntries(
-      all.map((character) => [character.id, loadCheckPhoneUnreadAppIds(character.id)]),
-    ));
 
     (async () => {
       await hydrateCheckPhoneStorage();
@@ -462,12 +456,17 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
 
   const closeSelectedApp = () => setSelectedAppId(null);
 
+  useEffect(() => {
+    if (!activeCharId) return;
+    const syncUnread = () => setUnreadAppIds(loadCheckPhoneUnreadAppIds(activeCharId));
+    syncUnread();
+    return subscribeCheckPhoneRefresh(syncUnread);
+  }, [activeCharId]);
+
   function updateUnreadApps(characterId: string, update: (current: CheckPhoneAppId[]) => CheckPhoneAppId[]) {
-    setUnreadAppIdsByCharacter((previous) => {
-      const nextIds = [...new Set(update(previous[characterId] || []))];
-      saveCheckPhoneUnreadAppIds(characterId, nextIds);
-      return { ...previous, [characterId]: nextIds };
-    });
+    const nextIds = update(loadCheckPhoneUnreadAppIds(characterId));
+    saveCheckPhoneUnreadAppIds(characterId, nextIds);
+    setUnreadAppIds(nextIds);
   }
 
   function openApp(appId: CheckPhoneAppId) {
@@ -597,79 +596,16 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   }
 
   async function handleBatchGenerate() {
-    if (!activeCharacter || batchRunning.current || selectedBatchAppIds.length === 0) return;
-    batchRunning.current = true;
+    if (!activeCharacter || batchLoading || selectedBatchAppIds.length === 0) return;
     setBatchLoading(true);
     setBatchStatus(null);
-
-    const characterId = activeCharacter.id;
-    const updated: CheckPhoneAppId[] = [];
-    const errors: string[] = [];
     try {
-      const nativeSections = new Map<CheckPhoneAppId, {
-        prompt: string;
-        apply: (section: string) => string | void;
-      }>();
-      const runnable: CheckPhoneAppId[] = [];
-      for (const id of selectedBatchAppIds) {
-        try {
-          if (id === "assets") nativeSections.set(id, prepareCheckPhoneWalletBatch(characterId));
-          if (id === "x") nativeSections.set(id, prepareCheckPhoneTwitterBatch(activeCharacter));
-          runnable.push(id);
-        } catch (error) {
-          errors.push(`${CHECKPHONE_APP_SPECS[id].label}：${error instanceof Error ? error.message : "无法生成"}`);
-        }
-      }
-
-      if (runnable.length > 0) {
-        const result = await generateCheckPhoneAppBatch(
-          characterId,
-          runnable,
-          Object.fromEntries([...nativeSections].map(([id, section]) => [id, section.prompt])),
-        );
-        if (result.error) errors.push(result.error);
-        const now = new Date().toISOString();
-        for (const item of result.items) {
-          const id = item.appId;
-          if (item.payload === null) {
-            errors.push(item.error || `${CHECKPHONE_APP_SPECS[id].label}未返回可用内容`);
-            continue;
-          }
-          try {
-            const native = nativeSections.get(id);
-            if (native) {
-              if (typeof item.payload !== "string") throw new Error("返回格式有误");
-              const warning = native.apply(item.payload);
-              if (warning) errors.push(warning);
-            } else {
-              const previous = await loadPhoneSnapshot(characterId, id);
-              await savePhoneSnapshot({
-                id: `${characterId}:${id}`,
-                characterId,
-                appId: id,
-                generatedAt: previous?.generatedAt ?? now,
-                updatedAt: now,
-                summary: item.summary,
-                payload: item.payload,
-              });
-            }
-            updated.push(id);
-          } catch (error) {
-            errors.push(`${CHECKPHONE_APP_SPECS[id].label}：${error instanceof Error ? error.message : "保存失败"}`);
-          }
-        }
-      }
+      setBatchStatus(await generateCheckPhoneSelection(activeCharacter, selectedBatchAppIds));
     } catch (error) {
-      errors.push(error instanceof Error ? error.message : "批量生成失败");
+      setBatchStatus({ success: false, message: error instanceof Error ? error.message : "批量生成失败" });
     } finally {
-      batchRunning.current = false;
       setBatchLoading(false);
     }
-    if (updated.length) updateUnreadApps(characterId, (current) => [...current, ...updated]);
-    setBatchStatus({
-      success: errors.length === 0,
-      message: [`已更新 ${updated.length}/${selectedBatchAppIds.length} 个应用。`, ...errors].join(" "),
-    });
   }
 
   const handleBack = () => {
@@ -705,7 +641,6 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
     setConfirmClearOpen(false);
   }
 
-  const unreadAppIds = activeCharId ? unreadAppIdsByCharacter[activeCharId] || [] : [];
   const selectedAppSpec = selectedAppId && isCheckPhoneAppId(selectedAppId) ? CHECKPHONE_APP_SPECS[selectedAppId] : null;
 
   // STAGE 2: PURE FULLSCREEN IMMERSIVE SIMULATOR

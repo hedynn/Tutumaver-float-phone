@@ -273,7 +273,9 @@ function parseRangeScheduleResponse(
   if (!responseCharacters.length && Array.isArray(root.items) && request.characterIds.length === 1) {
     byOwner.set(request.characterIds[0], normalize(root.items));
   }
-  // Missing owners stay untouched; never create an empty replacement for them.
+  // Only a personal list (including an explicit []) covers an owner for replacement.
+  // Appearing in a shared item cannot make an omitted personal list complete.
+  const missingOwners = request.characterIds.filter(id => !byOwner.has(id));
   for (const row of Array.isArray(root.sharedItems)?root.sharedItems:[]) {
     if(!row||typeof row!=="object"){discarded=true;returned++;continue;}
     const participants = Array.isArray(row.participantIds)
@@ -291,7 +293,6 @@ function parseRangeScheduleResponse(
     const sourceId = participants.find(id => chosen.has(id)) || participants[0];
     for (const id of participants) byOwner.set(id, [...(byOwner.get(id) || []), { ...calendarItemForParticipant(shared, sourceId, id, ownerNames), id: `calendar_item_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` }]);
   }
-  const missingOwners = request.characterIds.filter(id => !byOwner.has(id));
   if(!byOwner.size || (returned>0 && !kept))throw Error('没有可保存的有效日程，原日程已保留。');
   const output=withBatchReport(Array.from(byOwner, ([ownerId, items]) => ({ ownerId, items })),{returned,invalid:returned-kept,kept});
   return Object.assign(output,{incomplete:discarded||missingOwners.length>0||kept<returned,missingOwners:missingOwners.length});

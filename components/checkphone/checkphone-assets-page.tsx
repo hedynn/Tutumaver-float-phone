@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { WalletPanel } from "@/components/chat/wallet-panel";
 import { refreshWalletLiving } from "@/lib/wallet-life-generation";
 import type { Character } from "@/lib/character-types";
 
 export function CheckPhoneAssetsPage({ character, onBack }: { character: Character; onBack: () => void }) {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useCheckPhoneRefresh(character.id, "assets");
   const setError = (message:string)=>{if(message)window.dispatchEvent(new CustomEvent("global-notice",{detail:message}));};
   async function refresh() {
     if (loading) return;

@@ -80,7 +80,10 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
         const overlay = findBottomOverlay(wrapper);
         if (overlay && typeof ResizeObserver !== "undefined") {
             observer = new ResizeObserver(useNativeGeometry ? measure : requestMeasure);
-            observer.observe(overlay);
+            // The iOS keyboard toggle can change only the composer's safe-area
+            // padding. Observe the same outer box that measure() reads.
+            if (useNativeGeometry) observer.observe(overlay, { box: "border-box" });
+            else observer.observe(overlay);
         }
 
         measure();

@@ -32,6 +32,15 @@ on:
       - "components/chat/reverse-phone-overlay.tsx"
       - ".github/workflows/share-browser-check.yml"
       - "components/chat/**"
+      - "components/story/**"
+      - "components/calendar/**"
+      - "lib/chat-db.ts"
+      - "lib/chat-offline-scene-memory.ts"
+      - "lib/time-letters*"
+      - "lib/follow-up-service.ts"
+      - "lib/story-*"
+      - "lib/calendar-*"
+      - "scripts/check-*.cjs"
       - "components/lysn/**"
       - "components/twitter/**"
       - "components/diary/**"
@@ -99,6 +108,27 @@ jobs:
         run: node scripts/check-face-menu-skins.cjs
       - name: TypeScript check
         run: npm run typecheck
+      - name: Chat, story, and calendar data integrity
+        run: |
+          node scripts/check-chat-reply-atomic.cjs
+          node scripts/check-offline-reply-versions.cjs
+          node scripts/check-story-chat-concurrent-save.cjs
+          node scripts/check-story-chat-continuity.cjs
+          node scripts/check-story-long-shot.cjs
+          node scripts/check-calendar-replan-completeness.cjs
+      - name: Request deduplication and summary retry budgets
+        run: |
+          node scripts/check-time-letters.cjs
+          node scripts/check-time-letters-delivery.cjs
+          node scripts/check-time-letters-deleted-replay.cjs
+          node scripts/check-time-letters-multi-role.cjs
+          node scripts/check-offline-summary-output.cjs
+          node scripts/check-checkphone-batch.cjs
+      - name: Keyboard, Moments, and shared UI scoping
+        run: |
+          node scripts/check-chat-keyboard-reserve.cjs
+          node scripts/check-moments-delete-refresh.cjs
+          node scripts/check-shared-ui-style-scope.cjs
       - name: Next.js production build
         run: npm run build
       - name: Resource 080 built-in Chat preset migration

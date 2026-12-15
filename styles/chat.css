@@ -8064,7 +8064,6 @@
 
 /* Resource 035: shared linear tuck/shuffle, with sender-side expand control. */
 .chat-photo-deck { gap: 10px; padding: 6px 4px; }
-.chat-photo-deck--mine { flex-direction: row-reverse; }
 .chat-photo-deck-stack { flex: 0 0 204px; width: 204px; height: 255px; touch-action: pan-y; }
 .chat-photo-deck-card { left: 12px; width: 180px; height: 240px; border-radius: 15px; outline: 1px solid rgba(32,31,44,.1); outline-offset: -1px;
   transition: transform .41s cubic-bezier(.2,.82,.25,1), opacity .26s ease, filter .41s; will-change: transform; transform-origin: 50% 50%; }

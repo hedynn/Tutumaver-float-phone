@@ -4,14 +4,17 @@
 // Page state alone can't do this: switching apps unmounts the page, dropping its
 // local `loading` while the async generate keeps running.
 
-import { useCallback, useEffect, useReducer, useRef, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useSyncExternalStore, useRef, type Dispatch, type SetStateAction } from "react";
 
 import type { CheckPhoneAppId, CheckPhoneSnapshot } from "./checkphone-config";
 import { loadPhoneSnapshot } from "./checkphone-storage";
 
 type Listener = () => void;
 
-const inFlight = new Set<string>();
+const singleRefresh = Symbol("single refresh");
+const inFlight = new Map<string, symbol>();
+export type CheckPhoneBatchStatus = { success: boolean; message: string };
+const batches = new Map<string, Promise<CheckPhoneBatchStatus>>();
 const listeners = new Set<Listener>();
 
 export function isCheckPhoneRefreshing(key: string): boolean {
@@ -19,12 +22,46 @@ export function isCheckPhoneRefreshing(key: string): boolean {
 }
 
 export function beginCheckPhoneRefresh(key: string): void {
-  inFlight.add(key);
+  inFlight.set(key, singleRefresh);
   emit();
 }
 
 export function endCheckPhoneRefresh(key: string): void {
-  if (inFlight.delete(key)) emit();
+  if (inFlight.get(key) === singleRefresh && inFlight.delete(key)) emit();
+}
+
+// A batch owns the request AND its writes, not the component that started it.
+// Identical selections join the same completion. Different selections can
+// overlap for snapshots; only the newest owner of each app can commit it.
+export function runCheckPhoneBatch(
+  characterId: string,
+  appIds: CheckPhoneAppId[],
+  execute: (owns: (id: CheckPhoneAppId) => boolean) => Promise<CheckPhoneBatchStatus>,
+): Promise<CheckPhoneBatchStatus> {
+  const batchKey = JSON.stringify([characterId, [...appIds].sort()]);
+  const existing = batches.get(batchKey);
+  if (existing) return existing;
+
+  const key = (id: CheckPhoneAppId) => `${characterId}:${id}`;
+  for (const id of appIds) {
+    const owner = inFlight.get(key(id));
+    // Don't supersede single-app refreshes or non-idempotent ledger/post writes.
+    if (owner && (owner === singleRefresh || id === "assets" || id === "x")) {
+      return Promise.resolve({ success: false, message: "所选应用正在生成，请稍后重试。" });
+    }
+  }
+
+  const owner = Symbol();
+  const owns = (id: CheckPhoneAppId) => inFlight.get(key(id)) === owner;
+  for (const id of appIds) inFlight.set(key(id), owner);
+  const task = Promise.resolve().then(() => execute(owns)).finally(() => {
+    batches.delete(batchKey);
+    for (const id of appIds) if (owns(id)) inFlight.delete(key(id));
+    emit();
+  });
+  batches.set(batchKey, task);
+  emit();
+  return task;
 }
 
 export function subscribeCheckPhoneRefresh(listener: Listener): () => void {
@@ -56,21 +93,20 @@ function emit(): void {
 export function useCheckPhoneRefresh<T>(
   characterId: string,
   appId: CheckPhoneAppId,
-  onSnapshot: Dispatch<SetStateAction<CheckPhoneSnapshot<T> | null>>,
+  onSnapshot?: Dispatch<SetStateAction<CheckPhoneSnapshot<T> | null>>,
 ): [boolean, (loading: boolean) => void] {
   const key = `${characterId}:${appId}`;
-  const [, force] = useReducer((count: number) => count + 1, 0);
-  const loading = isCheckPhoneRefreshing(key);
+  const loading = useSyncExternalStore(
+    subscribeCheckPhoneRefresh, () => isCheckPhoneRefreshing(key), () => false,
+  );
   const onSnapshotRef = useRef(onSnapshot);
   onSnapshotRef.current = onSnapshot;
   const wasLoading = useRef(loading);
 
-  useEffect(() => subscribeCheckPhoneRefresh(() => force()), []);
-
   useEffect(() => {
-    if (wasLoading.current && !loading) {
+    if (wasLoading.current && !loading && onSnapshotRef.current) {
       // A refresh just ended (here or in another mount) → pull the latest snapshot.
-      void loadPhoneSnapshot<T>(characterId, appId).then((latest) => onSnapshotRef.current(latest));
+      void loadPhoneSnapshot<T>(characterId, appId).then((latest) => onSnapshotRef.current?.(latest));
     }
     wasLoading.current = loading;
   }, [loading, characterId, appId]);
