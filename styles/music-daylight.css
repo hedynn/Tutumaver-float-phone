@@ -26,8 +26,8 @@
     background-image: none;
 }
 
-/* Shared neutral materials for Music and the offline chat player. */
-:is(.music-app, .music-player, .offline-music-v2) {
+/* Shared materials for Music, the offline player, and message notifications. */
+:is(.music-app, .music-player, .offline-music-v2, .chat-message-notice-bar:not([data-notice-app="phone"])) {
     --music-material-rgb: 255 255 255;
     --music-material-solid: rgb(var(--music-material-rgb));
     --music-chrome-tint: linear-gradient(110deg, rgb(255 255 255 / .90), rgb(255 255 255 / .95));
