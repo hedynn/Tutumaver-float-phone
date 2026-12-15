@@ -147,6 +147,17 @@
   }
 }
 
+/* The Profile scroll pane is already absolute. End it at the tab bar and
+   reserve only the small visible gap instead of stacking three spacers. */
+.chat-app:not([data-room-active]):not(:has(> .chat-main-content [data-chat-fullscreen-page])) .user-profile-page-root > .page-body {
+  bottom: var(--chat-tabbar-height, 59px);
+  padding-bottom: 25px;
+}
+
+.chat-app:not([data-room-active]):not(:has(> .chat-main-content [data-chat-fullscreen-page])) .user-profile-page-root > .page-body::after {
+  content: none;
+}
+
 .chat-search-bar {
   display: flex;
   align-items: center;

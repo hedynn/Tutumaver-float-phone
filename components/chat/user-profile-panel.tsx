@@ -638,7 +638,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                 }
             `}</style>
             <PageShell title="" onBack={onClose} className={`user-profile-page-root ${className || ""}`}>
-                <div className="relative z-[1] w-full max-w-2xl mx-auto flex flex-col pb-8">
+                <div className="relative z-[1] w-full max-w-2xl mx-auto flex flex-col">
 
                     <section className="chat-profile-overview mx-4 mb-4" aria-labelledby="chat-profile-name">
                         <div className="chat-profile-identity" data-has-background={profileBackground ? "" : undefined}>
