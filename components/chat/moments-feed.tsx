@@ -3,7 +3,7 @@ import { trackAnchorImages } from "./track-anchor-images";
 import {takeMomentScreenshot} from "@/lib/chat-screenshot";
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
-import { useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
+import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getAllPosts, deleteMomentPost, getUnreadMomentsNotifications, saveMomentsLastSeen, addMomentComment } from "@/lib/moments-storage";
 import { loadChatContacts } from "@/lib/chat-storage";
@@ -84,7 +84,11 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         ?? music?.queue.find(t => t.id === musicId)
         ?? musicTracks.find(t => t.id === musicId);
     const overlayHost = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".moments-feed-page");
-    const galleryPhotos = getMyMomentsPhotos(posts);
+    // Album data isn't needed for the feed; profile events also refresh featured.
+    const galleryPhotos = useMemo(() => {
+        if (!showGallery) return [];
+        return getMyMomentsPhotos(posts);
+    }, [showGallery, posts, featured]);
     const lightboxPhoto = lightboxIndex === null ? null : galleryPhotos[lightboxIndex];
     const lightboxSrc = useMomentsPhotoUrl(lightboxPhoto?.url);
 
@@ -477,7 +481,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
                 <section className="moments-featured-section" aria-label="主页照片">
                     <div className="moments-featured-scroll">
                         {featured.map(photo => <div className="moments-featured-tile" key={photo.url}>
-                            <button type="button" className="moments-featured-image" onClick={() => { setShowGallery(true); const index = galleryPhotos.findIndex(p => p.url === photo.url); if (index >= 0) setLightboxIndex(index); }}><MomentsPhotoImage url={photo.url} /></button>
+                            <button type="button" className="moments-featured-image" onClick={() => { setShowGallery(true); const index = getMyMomentsPhotos(posts).findIndex(p => p.url === photo.url); if (index >= 0) setLightboxIndex(index); }}><MomentsPhotoImage url={photo.url} /></button>
                         </div>)}
                         {featured.length < 3 && <button type="button" className="moments-featured-add" disabled={uploadingPhoto} onClick={() => manualInputRef.current?.click()}><Camera size={23}/><span>{uploadingPhoto ? "上传中…" : "添加照片"}</span></button>}
                     </div>

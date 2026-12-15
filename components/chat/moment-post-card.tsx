@@ -50,7 +50,12 @@ function MomentDefaultAvatar({ alt = "" }: { alt?: string }) {
     return <img src={DEFAULT_MOMENT_AVATAR_SRC} alt={alt} className="feed-default-avatar w-full h-full object-cover" />;
 }
 
+const COMMENT_PAGE_SIZE = 8;
+const REPLY_INITIAL_COUNT = 3;
+
 export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentComposer, onOpenReplyComposer, onFeaturePhoto }: Props) {
+    const [visibleRootCount, setVisibleRootCount] = useState(COMMENT_PAGE_SIZE);
+    const [visibleReplyCounts, setVisibleReplyCounts] = useState<Record<string, number>>({});
     const [comments, setComments] = useState<MomentComment[]>(() => loadMomentComments(post.id));
     const [showPhotoPromptEditor, setShowPhotoPromptEditor] = useState(false);
     const [photoPromptDraft, setPhotoPromptDraft] = useState("");
@@ -144,8 +149,9 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
         return authorType === "user" ? (userAvatar || null) : getCharAvatar(authorId);
     };
 
+    const commentsById = useMemo(() => new Map(comments.map(item => [item.id, item])), [comments]);
     const getReplyName = (comment: MomentComment): string | null => {
-        const target = comments.find(item => item.id === comment.replyToCommentId);
+        const target = comment.replyToCommentId ? commentsById.get(comment.replyToCommentId) : undefined;
         if (target) return getAuthorName(target.authorType, target.authorId, target.authorName);
         return comment.replyToAuthorId ? getAuthorName(comment.replyToAuthorType || "character", comment.replyToAuthorId, comment.replyToAuthorName) : null;
     };
@@ -749,7 +755,8 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                     {/* Comments list */}
                     {comments.length > 0 && (
                         <div className="feed-comments flex flex-col gap-1 w-full mt-1">
-                            {commentThreads.map(({ root, replies }) => {
+                            {commentThreads.slice(0, visibleRootCount).map(({ root, replies }) => {
+                                const visibleReplyCount = visibleReplyCounts[root.id] ?? REPLY_INITIAL_COUNT;
                                 const rootName = getAuthorName(root.authorType, root.authorId, root.authorName);
                                 const rootAvatar = getAuthorAvatar(root.authorType, root.authorId);
                                 const rootReplyName = getReplyName(root);
@@ -831,7 +838,7 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                                         </div>
                                         {replies.length > 0 && (
                                             <div className="feed-comment-replies flex flex-col gap-1 w-full mt-1 pl-[40px]">
-                                                {replies.map((reply) => {
+                                                {replies.slice(0, visibleReplyCount).map((reply) => {
                                                     const replyName = getAuthorName(reply.authorType, reply.authorId, reply.authorName);
                                                     const replyAvatar = getAuthorAvatar(reply.authorType, reply.authorId);
                                                     const replyTargetName = getReplyName(reply);
@@ -912,11 +919,26 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                                                         </div>
                                                     );
                                                 })}
+                                                {replies.length > visibleReplyCount && (
+                                                    <button type="button" className="chat-sys-msg chat-load-more-button self-start"
+                                                        onClick={() => setVisibleReplyCounts(current => ({
+                                                            ...current,
+                                                            [root.id]: (current[root.id] ?? REPLY_INITIAL_COUNT) + COMMENT_PAGE_SIZE,
+                                                        }))}>
+                                                        <span>查看更多回复</span>
+                                                    </button>
+                                                )}
                                             </div>
                                         )}
                                     </div>
                                 );
                             })}
+                            {commentThreads.length > visibleRootCount && (
+                                <button type="button" className="chat-sys-msg chat-load-more-button self-center"
+                                    onClick={() => setVisibleRootCount(count => count + COMMENT_PAGE_SIZE)}>
+                                    <span>查看更多评论</span>
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>

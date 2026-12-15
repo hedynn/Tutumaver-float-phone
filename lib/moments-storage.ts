@@ -152,10 +152,26 @@ export function loadAllMomentComments(): MomentComment[] {
     return _commentsCache ?? [];
 }
 
+// Comment writes and hydration replace the array; index each snapshot only once.
+let indexedComments: MomentComment[] | null = null;
+let commentsByPost = new Map<string, MomentComment[]>();
+
+function getMomentCommentsByPost(): ReadonlyMap<string, MomentComment[]> {
+    if (indexedComments === _commentsCache) return commentsByPost;
+    const index = new Map<string, MomentComment[]>();
+    for (const comment of loadAllMomentComments()) {
+        const group = index.get(comment.postId);
+        if (group) group.push(comment);
+        else index.set(comment.postId, [comment]);
+    }
+    for (const group of index.values()) group.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    indexedComments = _commentsCache;
+    commentsByPost = index;
+    return index;
+}
+
 export function loadMomentComments(postId: string): MomentComment[] {
-    return loadAllMomentComments()
-        .filter(c => c.postId === postId)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return getMomentCommentsByPost().get(postId)?.slice() ?? [];
 }
 
 export function addMomentComment(comment: Omit<MomentComment, "id" | "createdAt"> & { createdAt?: string }): MomentComment {
@@ -458,12 +474,14 @@ export function getUnreadMomentsNotifications(): { authorName: string; content: 
     const userPostIds = new Set(posts.filter(p => p.authorType === "user").map(p => p.id));
     const results: { authorName: string; content: string; type: "comment" | "reply" | "like"; createdAt: string }[] = [];
 
+    const comments = getMomentCommentsByPost();
     const chars = loadCharacters();
+    const contacts = loadChatContacts();
     const resolveAuthorName = (c: { authorType: string; authorId: string; authorName?: string }) => {
         const candidates = chars.filter(ch => ch.id === c.authorId || (c.authorType === "npc" && ch.name === c.authorName));
         const character = candidates.length === 1 ? candidates[0] : undefined;
         if (character && (c.authorType === "character" || c.authorType === "npc")) {
-            return loadChatContacts().find(contact => contact.characterId === character.id)?.nickname?.trim() || resolveChatCharacterDisplayName(character);
+            return contacts.find(contact => contact.characterId === character.id)?.nickname?.trim() || resolveChatCharacterDisplayName(character);
         }
         return c.authorName || c.authorId;
     };
@@ -480,20 +498,22 @@ export function getUnreadMomentsNotifications(): { authorName: string; content: 
         }
 
         // Comments and replies
-        const comments = loadMomentComments(post.id);
-        for (const c of comments) {
+        for (const c of comments.get(post.id) ?? []) {
             if (c.authorType === "user") continue;
             const ts = new Date(c.createdAt).getTime();
             if (ts <= lastSeen) continue;
 
+            const onUserPost = userPostIds.has(post.id) && !c.replyToAuthorId;
+            const toUser = c.replyToAuthorType === "user";
+            if (!onUserPost && !toUser) continue;
             const name = resolveAuthorName(c);
 
             // Comment on user's post
-            if (userPostIds.has(post.id) && !c.replyToAuthorId) {
+            if (onUserPost) {
                 results.push({ authorName: name, content: c.content, type: "comment", createdAt: c.createdAt });
             }
             // Reply to user's comment
-            if (c.replyToAuthorType === "user") {
+            if (toUser) {
                 results.push({ authorName: name, content: c.content, type: "reply", createdAt: c.createdAt });
             }
         }
