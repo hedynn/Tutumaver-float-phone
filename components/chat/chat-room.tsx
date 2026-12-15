@@ -1436,7 +1436,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const [bgLoading, setBgLoading] = useState(!!effectiveBackgroundImage);
 
     const wrapperRef = useRef<HTMLDivElement>(null);
-    useOnlineChatKeyboardInset(wrapperRef, !offlineMode && !session.isGroup);
+    const nativeOnlineKeyboard = !offlineMode && !session.isGroup;
+    useOnlineChatKeyboardInset(wrapperRef, nativeOnlineKeyboard);
 
     useEffect(() => {
         let cancelled = false;
@@ -1537,6 +1538,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         wrapperRef,
         scrollRef,
         `${session.id}:${offlineMode}:${isMultiSelectMode}:${showEmojiPanel}:${showStickerPanel}:${showPlusMenu}:${theaterMode}:${!!quotingMessage}`,
+        nativeOnlineKeyboard,
     );
 
     const selectStoredMessageWindow = useCallback((allMsgs: ChatMessage[]) => {

@@ -23,15 +23,15 @@ export function useOnlineChatKeyboardInset(roomRef: RefObject<HTMLDivElement | n
             }
 
             const focused = document.activeElement;
-            const composer = room.querySelector(":scope > .chat-input-bar");
             const textInput = focused?.matches('textarea, input:not([type]), input[type="text"], [contenteditable="true"]') ?? false;
-            const inComposer = Boolean(textInput && composer?.contains(focused));
+            const inComposer = textInput && focused?.closest(".chat-input-bar")?.parentElement === room;
             const keyboardVisible = Math.abs(viewport.scale - 1) <= 0.05
                 && Math.max(restingHeight, layoutHeight()) - viewport.height > 80;
             // Keep send/sticker controls stable while focus blurs but the
             // system keyboard is still dismissing. Don't retain it in another field.
             const keepForDismissal = room.hasAttribute(OPEN_ATTRIBUTE) && !textInput;
-            room.toggleAttribute(OPEN_ATTRIBUTE, keyboardVisible && (inComposer || keepForDismissal));
+            const shouldTrimInset = keyboardVisible && (inComposer || keepForDismissal);
+            if (room.hasAttribute(OPEN_ATTRIBUTE) !== shouldTrimInset) room.toggleAttribute(OPEN_ATTRIBUTE, shouldTrimInset);
             if (!keyboardVisible && !inComposer) restingHeight = Math.max(layoutHeight(), viewport.height);
         };
         const refresh = () => {
@@ -43,6 +43,10 @@ export function useOnlineChatKeyboardInset(roomRef: RefObject<HTMLDivElement | n
         window.addEventListener("resize", refresh);
         document.addEventListener("focusin", refresh);
         document.addEventListener("focusout", refresh);
+        // Returning from a system overlay can settle geometry without another
+        // input focus event. Re-read it, but never force focus or scroll.
+        document.addEventListener("visibilitychange", refresh);
+        window.addEventListener("pageshow", refresh);
         refresh();
         return () => {
             window.cancelAnimationFrame(frame);
@@ -51,6 +55,8 @@ export function useOnlineChatKeyboardInset(roomRef: RefObject<HTMLDivElement | n
             window.removeEventListener("resize", refresh);
             document.removeEventListener("focusin", refresh);
             document.removeEventListener("focusout", refresh);
+            document.removeEventListener("visibilitychange", refresh);
+            window.removeEventListener("pageshow", refresh);
             room.removeAttribute(OPEN_ATTRIBUTE);
         };
     }, [enabled, roomRef]);

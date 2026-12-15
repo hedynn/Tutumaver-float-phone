@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, type RefObject } from "react";
+import { isIOSBrowser } from "@/lib/download-utils";
 
 const CHAT_BOTTOM_RESERVE_CSS_VAR = "--chat-bottom-reserve";
 const STICK_TO_BOTTOM_THRESHOLD = 120;
@@ -18,12 +19,14 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
     wrapperRef: RefObject<TWrapper | null>,
     scrollRef: RefObject<TScroll | null>,
     refreshKey: string,
+    nativeOnlineKeyboard = false,
 ) {
     useLayoutEffect(() => {
         if (typeof window === "undefined") return;
         const wrapper = wrapperRef.current;
         if (!wrapper) return;
 
+        const useNativeGeometry = nativeOnlineKeyboard && isIOSBrowser();
         let frame = 0;
         let bottomScrollFrame = 0;
         let observer: ResizeObserver | null = null;
@@ -45,20 +48,28 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
                 return;
             }
 
+            const focusClearance = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--chat-composer-focus-clearance")) || 0;
+            const height = overlay.offsetHeight + focusClearance;
+            const reserve = height > 0 ? `${height}px` : "";
+            if (useNativeGeometry && wrapper.style.getPropertyValue(CHAT_BOTTOM_RESERVE_CSS_VAR) === reserve) return;
+
             const el = scrollRef.current;
             const wasNearBottom = el
                 ? el.scrollHeight - el.scrollTop - el.clientHeight < STICK_TO_BOTTOM_THRESHOLD
                 : false;
-            const focusClearance = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--chat-composer-focus-clearance")) || 0;
-            const height = overlay.offsetHeight + focusClearance;
 
-            if (height > 0) {
-                wrapper.style.setProperty(CHAT_BOTTOM_RESERVE_CSS_VAR, `${height}px`);
+            if (reserve) {
+                wrapper.style.setProperty(CHAT_BOTTOM_RESERVE_CSS_VAR, reserve);
             } else {
                 wrapper.style.removeProperty(CHAT_BOTTOM_RESERVE_CSS_VAR);
             }
 
-            if (wasNearBottom) scheduleStickToBottom();
+            if (wasNearBottom && el) {
+                // Apply a genuine resize and its scroll-anchor correction in
+                // the same paint; don't chase the native keyboard's panning.
+                if (useNativeGeometry) el.scrollTop = el.scrollHeight;
+                else scheduleStickToBottom();
+            }
         };
 
         const requestMeasure = () => {
@@ -68,16 +79,20 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
 
         const overlay = findBottomOverlay(wrapper);
         if (overlay && typeof ResizeObserver !== "undefined") {
-            observer = new ResizeObserver(requestMeasure);
+            observer = new ResizeObserver(useNativeGeometry ? measure : requestMeasure);
             observer.observe(overlay);
         }
 
         measure();
-        window.addEventListener("resize", requestMeasure);
-        wrapper.addEventListener("focusin", requestMeasure);
-        wrapper.addEventListener("focusout", requestMeasure);
-        window.visualViewport?.addEventListener("resize", requestMeasure);
-        window.visualViewport?.addEventListener("scroll", requestMeasure);
+        // The native visual viewport moves without necessarily resizing the
+        // composer. Only real composer resizes need to move the message list.
+        if (!useNativeGeometry || !observer) {
+            window.addEventListener("resize", requestMeasure);
+            wrapper.addEventListener("focusin", requestMeasure);
+            wrapper.addEventListener("focusout", requestMeasure);
+            window.visualViewport?.addEventListener("resize", requestMeasure);
+            window.visualViewport?.addEventListener("scroll", requestMeasure);
+        }
 
         return () => {
             if (frame) window.cancelAnimationFrame(frame);
@@ -89,5 +104,5 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
             window.visualViewport?.removeEventListener("resize", requestMeasure);
             window.visualViewport?.removeEventListener("scroll", requestMeasure);
         };
-    }, [wrapperRef, scrollRef, refreshKey]);
+    }, [wrapperRef, scrollRef, refreshKey, nativeOnlineKeyboard]);
 }
