@@ -1,8 +1,8 @@
 "use client";
 import type { OfflineHit } from "./offline-record-search";
-import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Clock, Folder, ChevronRight, Pencil, Trash2, X } from "lucide-react";
+import { Clock, Folder, ChevronRight, ChevronLeft, Pencil, Trash2, X } from "lucide-react";
 import type { ChatSession } from "@/lib/chat-storage";
 import { ensureChatOfflineScene, loadChatOfflineSceneState, loadChatOfflineTurns, updateChatOfflineScene, deleteChatOfflineArchive, changeChatOfflineArchivedTurn, OFFLINE_SCENE_UPDATED, type ChatOfflineArchive, type ChatOfflineTurn } from "@/lib/chat-offline-storage";
 import { DEFAULT_OFFLINE_SUMMARY_CHAR_LIMIT, DEFAULT_OFFLINE_SUMMARY_CHUNK_LIMIT, saveChatOfflineScene, summarizeChatOfflineScene, summarizeChatOfflineArchive, editChatOfflineArchive, offlineStoryLabel, validateOfflineStoryTime, type OfflineSceneDraft } from "@/lib/chat-offline-scene-memory";
@@ -11,6 +11,7 @@ import { loadCharacters } from "@/lib/character-storage";
 import { offlineSpeakerMap } from "@/lib/offline-speakers";
 import { parseOfflineDialogue } from "@/lib/offline-dialogue";
 import { OfflineDialogueText } from "./offline-dialogue-text";
+import { OfflineArchiveScrollRail } from "./offline-archive-scroll-rail";
 const OFFLINE_SUMMARY_DIRECT_LIMIT_KEY = "ai_phone_offline_summary_direct_char_limit";
 const OFFLINE_SUMMARY_CHUNK_LIMIT_KEY = "ai_phone_offline_summary_chunk_char_limit";
 
@@ -46,6 +47,8 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
     const [turnDraft, setTurnDraft] = useState<{ original: ChatOfflineTurn; userContent: string; assistantContent: string } | null>(null);
     const [turnError, setTurnError] = useState<{ id: string; message: string } | null>(null);
     const [jump, setJump] = useState<OfflineHit | null>(null);
+    const archiveSheet = useRef<HTMLElement>(null);
+    const archiveSheetId = useId();
     const editorAnchor = useRef<{ card: HTMLElement; sheet: HTMLElement; top: number } | null>(null);
     const pendingAnchor = useRef<typeof editorAnchor.current>(null);
     const editedTurnId = turnDraft?.original.id;
@@ -181,6 +184,23 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
         if (!selected) return;
         setParticipants(selected.participantIds || []); setTitle(selected.title); setSummary(selected.summary); setStart(localTime(selected.storyStartedAt || selected.startedAt)); setEnd(selected.storyEndedAt ? localTime(selected.storyEndedAt) : ""); setView("edit"); onBusyChange(true);
     }
+    function returnToArchives() {
+        editorAnchor.current = null;
+        pendingAnchor.current = null;
+        setSelected(null);
+        setTurnDraft(null);
+        setTurnError(null);
+        setError("");
+    }
+
+    function deleteWholeArchive() {
+        if (!selected || !window.confirm("删除这份归档及其原文？对应短期总结会移除，已经提炼的长期记忆会保留。")) return;
+        try {
+            deleteChatOfflineArchive(session.id, selected.id);
+            returnToArchives();
+            refresh();
+        } catch (e) { setError(e instanceof Error ? e.message : "删除失败，请重试。"); }
+    }
     function finishArchivedTurnEdit() {
         pendingAnchor.current = editorAnchor.current;
         editorAnchor.current = null;
@@ -199,11 +219,22 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
         }
     }
     if (!view) return null;
+    const archiveDetail = view === "archives" ? selected : null;
     const compact = view !== "archives";
     const timeFields = <div className="offline-time-fields"><label>开始时间<input type="datetime-local" aria-label="故事开始时间" required value={start} disabled={busy} onChange={e => setStart(e.target.value)} /></label><label>结束时间（可选）<input type="datetime-local" aria-label="故事结束时间" value={end} disabled={busy} onChange={e => setEnd(e.target.value)} /></label></div>;
     const dialog = <div className={`chat-offline-scenes-dialog ${compact ? "offline-centered" : ""}`} role="dialog" aria-modal="true" aria-label={view === "confirm" ? "结束本次线下" : view === "clock" ? "本场时间与状态" : view === "archives" ? "往期归档" : "归档详情"} onPointerDown={e => e.stopPropagation()}>
-        <section className={`chat-offline-scenes-sheet${view === "archives" && selected ? " offline-archive-detail-sheet" : ""}`}>
-            <header><strong>{view === "confirm" ? "结束本次线下？" : view === "clock" ? "本场时间与状态" : view === "archives" ? selected?.title || "往期归档" : "归档详情"}</strong><button type="button" disabled={saving.current} aria-label={selected && view === "archives" ? "返回列表" : "关闭"} onClick={selected && view === "archives" ? () => { setSelected(null); setTurnDraft(null); setTurnError(null); } : close}>{selected && view === "archives" ? "返回" : <X size={18} />}</button></header>
+        <section ref={archiveSheet} id={archiveDetail ? archiveSheetId : undefined} className={`chat-offline-scenes-sheet${archiveDetail ? " offline-archive-detail-sheet" : ""}`}>
+            {archiveDetail ? <header className="offline-archive-detail-top">
+                <button type="button" aria-label="返回归档列表" title="返回归档列表" onClick={returnToArchives}><ChevronLeft size={21} strokeWidth={1.8} aria-hidden="true" /></button>
+                <div className="offline-archive-detail-heading">
+                    <strong>{archiveDetail.title}</strong>
+                    <span>{offlineStoryLabel(archiveDetail.storyStartedAt || archiveDetail.startedAt, archiveDetail.storyEndedAt)}</span>
+                </div>
+                <button type="button" className="offline-archive-delete" aria-label="删除整份归档" title="删除整份归档" disabled={!!turnDraft} onClick={deleteWholeArchive}><Trash2 size={17} strokeWidth={1.7} aria-hidden="true" /></button>
+            </header> : <header>
+                <strong>{view === "confirm" ? "结束本次线下？" : view === "clock" ? "本场时间与状态" : view === "archives" ? "往期归档" : "归档详情"}</strong>
+                <button type="button" disabled={saving.current} aria-label="关闭" onClick={close}><X size={18} /></button>
+            </header>}
             {view === "confirm" ? <><p>结束后整理整场总结，审阅保存后进入短期记忆并归档。</p>{error ? <p role="alert" className="chat-offline-scenes-error">{error}</p> : null}<footer><button onClick={close}>取消</button><button disabled={!turnCount || !!error} onClick={beginSummary}>结束</button></footer></> : view === "clock" ? <>{timeFields}<div className="offline-state-choices"><button aria-pressed={status === "active"} onClick={() => setStatus("active")}>进行中</button><button aria-pressed={status === "paused"} onClick={() => setStatus("paused")}>暂停 · 待续写</button></div><p>暂停保留本场进度，不将角色锁定在现场。故事时间可手动调整。</p>{error ? <p role="alert" className="chat-offline-scenes-error">{error}</p> : null}<footer><button onClick={close}>取消</button><button onClick={saveClock}>保存</button></footer></> : view === "summary" || view === "edit" ? <>
                 <label>标题<input aria-label="归档标题" value={title} disabled={busy} placeholder="给这次见面起个名字" onChange={e => setTitle(e.target.value)} /></label>
                 {timeFields}{session.isGroup ? <fieldset className="offline-participants"><legend>本场实际参与者（请核对，只有勾选者接收场次总结）</legend>{roster.map(c=><label key={c.id}><input type="checkbox" checked={participants.includes(c.id)} disabled={busy} onChange={e=>setParticipants(ids=>e.target.checked?[...ids,c.id]:ids.filter(id=>id!==c.id))}/>{c.name}</label>)}</fieldset> : null}<label>线下总结<textarea aria-label="整场摘要" value={summary} disabled={busy} aria-busy={busy} onChange={e => setSummary(e.target.value)} placeholder={busy ? "正在整理整场经历…" : "直接手写本场总结，也可以点击“生成总结”"} /></label>
@@ -231,11 +262,14 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
                     </button>
                 </footer>
             </> : selected ? <>
-                <p>{offlineStoryLabel(selected.storyStartedAt || selected.startedAt, selected.storyEndedAt)}</p><div className="offline-archive-summary" data-archive-hit={jump?.role === "summary" || undefined}><h3>线下总结</h3><div className="chat-offline-archive-text">{selected.summary}</div><button type="button" onClick={editArchive}>{selected.memoryTarget === "short_term" ? "编辑归档与短期总结" : "编辑归档与长期记忆"}</button></div><button type="button" className="offline-archive-delete" onClick={() => {
-                    if (!window.confirm("删除这份归档及其原文？对应短期总结会移除，已经提炼的长期记忆会保留。")) return;
-                    try { deleteChatOfflineArchive(session.id, selected.id); setSelected(null); setError(""); refresh(); }
-                    catch(e) { setError(e instanceof Error ? e.message : "删除失败，请重试。"); }
-                }}>删除归档</button>{error ? <p role="alert" className="chat-offline-scenes-error">{error}</p> : null}<h3>原文</h3>
+                <div className="offline-archive-summary" data-archive-hit={jump?.role === "summary" || undefined}>
+                    <h3>线下总结</h3>
+                    <div className="chat-offline-archive-text">{selected.summary}</div>
+                    <footer className="offline-archive-summary-actions">
+                        <button type="button" onClick={editArchive}>{selected.memoryTarget === "short_term" ? "编辑归档与短期总结" : "编辑归档与长期记忆"}</button>
+                    </footer>
+                </div>
+                {error ? <p role="alert" className="chat-offline-scenes-error">{error}</p> : null}<h3>原文</h3>
                 {!selected.turns?.length ? <p>没有保留的原文。</p> : null}
                 {(selected.turns ?? []).map(turn => {
                     const editing = turnDraft?.original.id === turn.id ? turnDraft : null;
@@ -273,6 +307,7 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
                 })}
             </> : <>{archives.length ? <div className="offline-archive-list">{[...archives].sort((a,b) => (b.storyStartedAt || b.startedAt).localeCompare(a.storyStartedAt || a.startedAt)).map(a => <button type="button" className="chat-offline-archive-row" key={a.id} onClick={() => setSelected(a)}><Folder size={20} /><span><strong>{a.title}</strong><small>{offlineStoryLabel(a.storyStartedAt || a.startedAt, a.storyEndedAt)}</small></span><ChevronRight size={16} /></button>)}</div> : <p>还没有归档的见面。</p>}</>}
         </section>
+        {archiveDetail ? <OfflineArchiveScrollRail key={archiveDetail.id} sheet={archiveSheet} controlsId={archiveSheetId} /> : null}
     </div>;
     return getContainer() ? createPortal(dialog, getContainer()!) : dialog;
 }
