@@ -76,6 +76,7 @@ import {
   loadStorySessionsForOwner,
   loadStorySchemeRepository,
   pushStoryMessage,
+  saveGeneratedStoryMessage,
   resolveActiveQuickInputScheme,
   saveStorySchemeRepository,
   STORY_DEFAULT_QUICK_INPUT_OPTIONS,
@@ -111,6 +112,8 @@ import {
 
 type StoryAppProps = {
   onClose: () => void;
+  visible?: boolean;
+  onGeneratingChange?: (busy: boolean) => void;
 };
 
 type StoryGenerationRun = {
@@ -504,7 +507,7 @@ const StoryComposer = memo(function StoryComposer({
   );
 });
 
-export function StoryApp({ onClose }: StoryAppProps) {
+export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryAppProps) {
   const [ready, setReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -530,6 +533,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
   const [contextExcludedTagsDraft, setContextExcludedTagsDraft] = useState("");
   // 生成状态按会话记录：避免在 A 会话生成时切到 B 会话也显示"正在生成"
   const [generatingSessionIds, setGeneratingSessionIds] = useState<ReadonlySet<string>>(() => new Set());
+  const generatingSessionsRef = useRef<ReadonlySet<string>>(generatingSessionIds);
   const [storyStreamPreviews] = useState(createStoryStreamPreviews);
   // 抽屉滑动手势用 ref 而不是 state：手指按住时 touchmove 每帧都在触发，
   // 逐帧 setState 会让整个剧情页以事件频率重渲染（iOS 上拉到顶/底按住不动时
@@ -665,13 +669,14 @@ export function StoryApp({ onClose }: StoryAppProps) {
 
   const markGenerating = useCallback((sessionId: string, on: boolean) => {
     storyStreamPreviews.set(sessionId, "");
-    setGeneratingSessionIds((prev) => {
-      if (on === prev.has(sessionId)) return prev;
-      const next = new Set(prev);
-      if (on) next.add(sessionId); else next.delete(sessionId);
-      return next;
-    });
-  }, [storyStreamPreviews]);
+    const previous = generatingSessionsRef.current;
+    if (on === previous.has(sessionId)) return;
+    const next = new Set(previous);
+    if (on) next.add(sessionId); else next.delete(sessionId);
+    generatingSessionsRef.current = next;
+    if ((previous.size > 0) !== (next.size > 0)) onGeneratingChange?.(next.size > 0);
+    if (mountedRef.current) setGeneratingSessionIds(next);
+  }, [storyStreamPreviews, onGeneratingChange]);
 
   useEffect(() => {
     if (!activeGroup) {
@@ -690,11 +695,19 @@ export function StoryApp({ onClose }: StoryAppProps) {
       voiceRequestIdRef.current += 1;
       voicePlaybackRef.current?.abort();
       if (voiceNoticeTimerRef.current) clearTimeout(voiceNoticeTimerRef.current);
-      if (activeSessionIdRef.current) {
-        cancelStoryGenerationRun(activeSessionIdRef.current);
-      }
+      for (const id of generatingSessionsRef.current) cancelStoryGenerationRun(id);
+      generatingSessionsRef.current = new Set();
     };
   }, []);
+
+  useEffect(() => {
+    if (visible) return;
+    setAutoReading(false);
+    voiceRequestIdRef.current += 1;
+    voicePlaybackRef.current?.abort();
+    voicePlaybackRef.current = null;
+    setPlayingVoiceSegmentId(null);
+  }, [visible]);
 
   useEffect(() => {
     voiceSequenceIndexRef.current = 0;
@@ -1499,7 +1512,7 @@ export function StoryApp({ onClose }: StoryAppProps) {
         },
       });
       if (!isCurrentGeneration()) return;
-      pushStoryMessage({
+      const saved = await saveGeneratedStoryMessage({
         sessionId,
         role: "assistant",
         rawContent: result.rawText,
@@ -1507,7 +1520,8 @@ export function StoryApp({ onClose }: StoryAppProps) {
         storySummary: result.storySummary,
         regexSignature: result.regexSignature,
         parserVersion: result.parserVersion,
-      });
+      }, isCurrentGeneration);
+      if (!saved || !isCurrentGeneration()) return;
       if (activeSessionIdRef.current === sessionId) {
         setMessages(loadStoryMessages(sessionId)); // 按会话从存储重读，杜绝跨会话串消息
       }
@@ -1572,9 +1586,9 @@ export function StoryApp({ onClose }: StoryAppProps) {
       onStreamPreview: (text) => {
         if (isCurrentGeneration()) storyStreamPreviews.set(sessionId, text);
       },
-    }).then((result) => {
+    }).then(async (result) => {
       if (!isCurrentGeneration()) return;
-      pushStoryMessage({
+      const saved = await saveGeneratedStoryMessage({
         sessionId,
         role: "assistant",
         rawContent: result.rawText,
@@ -1582,7 +1596,8 @@ export function StoryApp({ onClose }: StoryAppProps) {
         storySummary: result.storySummary,
         regexSignature: result.regexSignature,
         parserVersion: result.parserVersion,
-      });
+      }, isCurrentGeneration);
+      if (!saved || !isCurrentGeneration()) return;
       if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
       setStorageVersion((value) => value + 1);
 
@@ -1843,11 +1858,12 @@ export function StoryApp({ onClose }: StoryAppProps) {
         },
       });
       if (!isCurrentGeneration()) return;
-      pushStoryMessage({
+      const saved = await saveGeneratedStoryMessage({
         sessionId, role: "assistant",
         rawContent: result.rawText, renderedContent: result.renderedText,
         storySummary: result.storySummary, regexSignature: result.regexSignature, parserVersion: result.parserVersion,
-      });
+      }, isCurrentGeneration);
+      if (!saved || !isCurrentGeneration()) return;
       if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
       setStorageVersion(v => v + 1);
     } catch (error) {

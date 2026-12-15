@@ -63,7 +63,7 @@ import { ResourceHubApp } from "@/components/resource-hub/resource-hub-app";
 import "@/lib/qa-error-log";
 import { DiaryApp } from "@/components/diary/diary-app";
 import { XiaohongshuApp } from "@/components/xiaohongshu/xiaohongshu-app";
-import { StoryApp } from "@/components/story/story-app";
+import { StoryAppHost } from "@/components/story/story-app-host";
 import ReadingApp from "@/components/reading/reading-app";
 import MapApp from "@/components/map/map-app";
 import { DwellingApp } from "@/components/dwelling/dwelling-app";
@@ -4546,9 +4546,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       return null;
     }
 
-    if (activeApp === "story") {
-      return <StoryApp onClose={() => setActiveApp(null)} />;
-    }
+    if (activeApp === "story") return null;
 
 
     if (activeApp === "browser") return <BrowserApp onClose={() => setActiveApp(null)} />;
@@ -5228,7 +5226,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                   </>
                 ) : (
                   <>
-                    <section className="phone-app-pane" style={activeApp === "chat" || activeApp === "weverse" || activeApp === "ytb" || activeApp === "netflix" || activeApp === "dwelling" || activeApp === "xiaohongshu" || activeApp === "shopping" || activeApp === "theqoo" || activeApp === toCustomAppIconId("theqoo.float.forum") ? { display: "none" } : undefined}>
+                    <section className="phone-app-pane" style={activeApp === "story" || activeApp === "chat" || activeApp === "weverse" || activeApp === "ytb" || activeApp === "netflix" || activeApp === "dwelling" || activeApp === "xiaohongshu" || activeApp === "shopping" || activeApp === "theqoo" || activeApp === toCustomAppIconId("theqoo.float.forum") ? { display: "none" } : undefined}>
                       {renderAppBody()}
                     </section>
                     {/* DwellingApp stays mounted while generating — auto-unmounts when idle */}
@@ -5243,6 +5241,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                     )}
                   </>
                 )}
+                <StoryAppHost visible={activeApp === "story"} onClose={() => setActiveApp(app => app === "story" ? null : app)} />
                 {(chatVisited||activeApp==="chat")&&<section className="phone-app-pane" style={activeApp!=="chat"?{display:"none"}:undefined}><PhoneChatApp onClose={handleCloseChat} initialSessionId={chatInitSessionId} onSessionChange={setActiveChatSession}/></section>}
                 {(netflixVisited||activeApp==="netflix")&&<section className="phone-app-pane" style={activeApp!=="netflix"?{display:"none"}:undefined}><NetflixApp visible={activeApp==="netflix"} onClose={()=>setActiveApp(null)}/></section>}
                 {(ytbVisited||activeApp==="ytb")&&<section className="phone-app-pane" style={activeApp!=="ytb"?{display:"none"}:undefined}><YtbApp visible={activeApp==="ytb"} onClose={()=>setActiveApp(null)} onNotice={setNotice}/></section>}

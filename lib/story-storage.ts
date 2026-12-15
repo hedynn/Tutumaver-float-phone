@@ -753,12 +753,11 @@ export function deleteStorySessions(sessionIds: string[], options?: { allowMain?
     .map((session) => session.id);
   if (!deletable.length) return;
   const ids = new Set(deletable);
-  const messageIds = _messagesCache.filter((message) => ids.has(message.sessionId)).map((message) => message.id);
   _sessionsCache = _sessionsCache.filter((session) => !ids.has(session.id));
   _messagesCache = _messagesCache.filter((message) => !ids.has(message.sessionId));
   storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
     await storyDb.sessions.bulkDelete(deletable);
-    if (messageIds.length) await storyDb.messages.bulkDelete(messageIds);
+    await storyDb.messages.where("sessionId").anyOf(deletable).delete();
   }).catch(() => undefined);
 }
 
@@ -871,6 +870,27 @@ export function pushStoryMessage(
   });
 
   return message;
+}
+
+/** A background completion stays busy until the original branch has a durable result. */
+export async function saveGeneratedStoryMessage(
+    input: Omit<StoryMessage, "id" | "createdAt">,
+    shouldSave: () => boolean,
+): Promise<StoryMessage | null> {
+    const message: StoryMessage = { ...input, id: generateId("story_msg"), createdAt: new Date().toISOString() };
+    const committed = await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
+        if (!shouldSave() || !await storyDb.sessions.get(message.sessionId) || !shouldSave()) return false;
+        await storyDb.messages.put(message);
+        if (!shouldSave()) throw new DOMException("剧情生成已停止", "AbortError");
+        return true;
+    });
+    if (!committed || !_sessionsCache.some(session => session.id === message.sessionId)) return null;
+    _messagesCache.push(message);
+    const preview = (message.renderedContent || message.rawContent).replace(/\s+/g, " ").trim().slice(0, 64);
+    updateStorySession(message.sessionId, {
+        lastMessageId: message.id, lastMessagePreview: preview, lastMessageAt: message.createdAt, updatedAt: message.createdAt,
+    });
+    return message;
 }
 
 /** 把指定分页设为剧情 APP 下次打开的目标页，可由聊天邀请等跨 APP 流程调用。 */
