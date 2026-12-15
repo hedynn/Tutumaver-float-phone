@@ -102,36 +102,25 @@ export function PhoneOverlay({ children, onClose }: { children: ReactNode; onClo
         && Math.max(restingHeight, layoutHeight) - viewport.height > 80;
       if (!keyboardVisible) {
         if (!composerFocused) restingHeight = Math.max(window.innerHeight, viewport.height);
-        overlay.removeAttribute("data-keyboard-visible");
         overlay.style.removeProperty("--story-phone-resting-width");
         if (!composerFocused) restingWidth = phone.offsetWidth;
-        overlay.style.removeProperty("--story-phone-top-occluded");
-        overlay.style.removeProperty("--story-phone-bottom-occluded");
         return;
       }
 
-      // Keep layout within the visible part of the app, including Safari's native pan.
-      const bounds = overlay.getBoundingClientRect();
-      const scale = bounds.width / (overlay.offsetWidth || 1) || 1;
-      const topOccluded = Math.max(0, viewport.offsetTop - bounds.top);
-      const bottomOccluded = Math.max(0, bounds.bottom - viewport.offsetTop - viewport.height);
+      // Keep its resting width only. Safari already pans to the active
+      // composer; a second vertical keyboard inset can collapse the whole phone.
       if (restingWidth > 0) overlay.style.setProperty("--story-phone-resting-width", restingWidth + "px");
-      overlay.style.setProperty("--story-phone-top-occluded", Math.ceil(topOccluded / scale) + "px");
-      overlay.style.setProperty("--story-phone-bottom-occluded", Math.ceil(bottomOccluded / scale) + "px");
-      overlay.setAttribute("data-keyboard-visible", "");
     };
     const refresh = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
     };
     viewport.addEventListener("resize", refresh);
-    viewport.addEventListener("scroll", refresh);
     window.addEventListener("resize", refresh);
     overlay.addEventListener("focusin", refresh);
     overlay.addEventListener("focusout", refresh);
     return () => {
       window.cancelAnimationFrame(frame);
       viewport.removeEventListener("resize", refresh);
-      viewport.removeEventListener("scroll", refresh);
       window.removeEventListener("resize", refresh);
       overlay.removeEventListener("focusin", refresh);
       overlay.removeEventListener("focusout", refresh);

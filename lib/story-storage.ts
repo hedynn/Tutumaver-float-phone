@@ -77,7 +77,7 @@ export const STORY_DEFAULT_STATUS_RENDER = STORY_LEGACY_STATUS_RENDER
     "if (/状态/.test(key.textContent)||value.textContent.length>24)item.classList.add('wide');item.append(key,value);root.append(item)",
   );
 
-export const STORY_DEFAULT_THEATER_RENDER = `<style>
+const STORY_LEGACY_THEATER_RENDER = `<style>
 :root{--paper:#fffdf8;--text:#4b5563;--sub:#9a8f80;--line:#eadfce}
 @media(prefers-color-scheme:dark){:root{--paper:#24211d;--text:#e7e1d8;--sub:#a89f94;--line:#4a433a}}
 *{box-sizing:border-box}body{margin:0;background:transparent;color:var(--text);font:13px/1.8 Georgia,"Songti SC",serif}
@@ -85,6 +85,15 @@ export const STORY_DEFAULT_THEATER_RENDER = `<style>
 .title{margin-bottom:7px;color:var(--sub);font:10px/1.2 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;letter-spacing:.22em}.text{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 <section class="theater"><div class="title">小剧场</div><div id="text" class="text"></div></section>
+<script>document.getElementById('text').textContent=window.STORY_RAW||''</script>`;
+
+export const STORY_DEFAULT_THEATER_RENDER = `<style>
+:root{--text:#3e3934}
+@media(prefers-color-scheme:dark){:root{--text:#e7e1d8}}
+*{box-sizing:border-box}body{margin:0;background:transparent;color:var(--text);font:13px/1.8 Georgia,"Songti SC",serif}
+.theater{padding:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<div id="text" class="theater"></div>
 <script>document.getElementById('text').textContent=window.STORY_RAW||''</script>`;
 
 export const STORY_DEFAULT_STATUS_SCHEME: StoryTailScheme = {
@@ -198,6 +207,13 @@ function withCurrentBuiltInStatusLayout(scheme: StoryTailScheme): StoryTailSchem
     : scheme;
 }
 
+function withCurrentBuiltInTheaterLayout(scheme: StoryTailScheme): StoryTailScheme {
+  const builtIn = scheme.id === STORY_DEFAULT_THEATER_SCHEME.id || scheme.id === STORY_DEFAULT_FURRY_THEATER_SCHEME.id;
+  return builtIn && scheme.renderHtml === STORY_LEGACY_THEATER_RENDER
+    ? { ...scheme, renderHtml: STORY_DEFAULT_THEATER_RENDER }
+    : scheme;
+}
+
 function sanitizeQuickInputScheme(raw: unknown): StoryQuickInputScheme | null {
   if (!raw || typeof raw !== "object") return null;
   const item = raw as Record<string, unknown>;
@@ -233,7 +249,7 @@ export function loadStorySchemeRepository(): StorySchemeRepository {
     ? item.statusSchemes.map(sanitizeTailScheme).filter((s): s is StoryTailScheme => s !== null).map(withCurrentBuiltInStatusLayout)
     : [];
   const theaterSchemes = Array.isArray(item.theaterSchemes)
-    ? item.theaterSchemes.map(sanitizeTailScheme).filter((s): s is StoryTailScheme => s !== null)
+    ? item.theaterSchemes.map(sanitizeTailScheme).filter((s): s is StoryTailScheme => s !== null).map(withCurrentBuiltInTheaterLayout)
     : [];
   const quickInputSchemes = Array.isArray(item.quickInputSchemes)
     ? item.quickInputSchemes.map(sanitizeQuickInputScheme).filter((s): s is StoryQuickInputScheme => s !== null)
@@ -649,7 +665,7 @@ async function migrateLegacyStorySchemeData(): Promise<void> {
     }
     if (settings?.theaterSchemes?.length) {
       const idMap = new Map<string, string>();
-      mergeTheater(settings.theaterSchemes, idMap);
+      mergeTheater(settings.theaterSchemes.map(withCurrentBuiltInTheaterLayout), idMap);
       if (idMap.has(settings.activeTheaterSchemeId || "")) {
         nextSettings = { ...nextSettings!, activeTheaterSchemeId: idMap.get(settings.activeTheaterSchemeId!) };
       }
