@@ -237,6 +237,33 @@ const STORY_GENERATION_STATUS = ["整理场景", "续写剧情", "打磨对白",
 const STORY_INITIAL_LOAD = 10;
 const STORY_LOAD_MORE_COUNT = 10;
 
+function StoryReplyContent({
+  sessionId, previews, retrying, children,
+}: {
+  sessionId: string;
+  previews: ReturnType<typeof createStoryStreamPreviews>;
+  retrying: boolean;
+  children: React.ReactNode;
+}) {
+  const subscribe = useCallback((notify: () => void) => retrying ? previews.subscribe(sessionId, notify) : () => {}, [previews, retrying, sessionId]);
+  const getSnapshot = useCallback(() => retrying ? previews.get(sessionId) : "", [previews, retrying, sessionId]);
+  const preview = useSyncExternalStore(subscribe, getSnapshot, () => "");
+  // Keep the existing renderer mounted when retry starts. Folded blocks and
+  // iframe heights should not reset just because the first chunk is pending.
+  return (
+    <div className={retrying ? "story-inline-retry-content" : "story-reply-layout-transparent"}>
+      <div
+        className={retrying ? undefined : "story-reply-layout-transparent"}
+        aria-hidden={preview ? true : undefined}
+        style={{ visibility: preview ? "hidden" : undefined }}
+      >
+        {children}
+      </div>
+      {preview ? <div className="story-stream-preview" aria-live="off">{preview}</div> : null}
+    </div>
+  );
+}
+
 function StoryGeneratingIndicator({
   characterName,
   avatar,
@@ -538,8 +565,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const [foldTagsDraft, setFoldTagsDraft] = useState("");
   const [contextExcludedTagsDraft, setContextExcludedTagsDraft] = useState("");
   // 生成状态按会话记录：避免在 A 会话生成时切到 B 会话也显示"正在生成"
-  const [generatingSessionIds, setGeneratingSessionIds] = useState<ReadonlySet<string>>(() => new Set());
-  const generatingSessionsRef = useRef<ReadonlySet<string>>(generatingSessionIds);
+  const [generatingSessionIds, setGeneratingSessionIds] = useState<ReadonlyMap<string, string | null>>(() => new Map());
+  const generatingSessionsRef = useRef<ReadonlyMap<string, string | null>>(generatingSessionIds);
   const [storyStreamPreviews] = useState(createStoryStreamPreviews);
   // 抽屉滑动手势用 ref 而不是 state：手指按住时 touchmove 每帧都在触发，
   // 逐帧 setState 会让整个剧情页以事件频率重渲染（iOS 上拉到顶/底按住不动时
@@ -671,17 +698,18 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     return `${new Date(message.createdAt).toLocaleString()} ${name}：${text}`;
   }).join("\n"), [currentCharacter?.name, floatingChatMessages, phoneUser?.name]);
   const isGenerating = Boolean(activeSessionId) && generatingSessionIds.has(activeSessionId);
+  const inlineRetryTarget = generatingSessionIds.get(activeSessionId);
   const latestAssistantMessageId = useMemo(
     () => [...messages].reverse().find((message) => message.role === "assistant")?.id || "",
     [messages],
   );
 
-  const markGenerating = useCallback((sessionId: string, on: boolean) => {
+  const markGenerating = useCallback((sessionId: string, on: boolean, retryTargetId?: string) => {
     storyStreamPreviews.set(sessionId, "");
     const previous = generatingSessionsRef.current;
     if (on === previous.has(sessionId)) return;
-    const next = new Set(previous);
-    if (on) next.add(sessionId); else next.delete(sessionId);
+    const next = new Map(previous);
+    if (on) next.set(sessionId, retryTargetId ?? null); else next.delete(sessionId);
     generatingSessionsRef.current = next;
     if ((previous.size > 0) !== (next.size > 0)) onGeneratingChange?.(next.size > 0);
     if (mountedRef.current) setGeneratingSessionIds(next);
@@ -704,8 +732,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       voiceRequestIdRef.current += 1;
       voicePlaybackRef.current?.abort();
       if (voiceNoticeTimerRef.current) clearTimeout(voiceNoticeTimerRef.current);
-      for (const id of generatingSessionsRef.current) cancelStoryGenerationRun(id);
-      generatingSessionsRef.current = new Set();
+      for (const id of generatingSessionsRef.current.keys()) cancelStoryGenerationRun(id);
+      generatingSessionsRef.current = new Map();
     };
   }, []);
 
@@ -845,7 +873,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   // 高度自适应改由纯 CSS 镜像（.story-grow-wrap::after）完成，打字零 JS 干预。
   const editingDraftRef = useRef("");
   const scrollStoryToBottom = useCallback(() => {
-    if (editingMessageIdRef.current) return; // 段落编辑期间任何路径都不允许自动贴底
+    if (editingMessageIdRef.current || generatingSessionsRef.current.get(activeSessionIdRef.current)) return;
     const node = scrollRef.current;
     if (!node) return;
     // 已经贴底（或 iOS 橡皮筋回弹超出底部）时不再强写 scrollTop：
@@ -856,7 +884,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     node.style.scrollBehavior = "auto";
     node.scrollTop = node.scrollHeight;
     requestAnimationFrame(() => {
-      node.scrollTop = node.scrollHeight;
+      if (!generatingSessionsRef.current.get(activeSessionIdRef.current)) node.scrollTop = node.scrollHeight;
       requestAnimationFrame(() => {
         node.style.scrollBehavior = prevBehavior;
       });
@@ -1895,7 +1923,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       showVoiceNotice("这条输入后已有其他剧情。请重试对应的回复，原记录不会被删除。");
       return;
     }
-    markGenerating(sessionId, true);
+    if (target) autoBottomLockRef.current = false;
+    markGenerating(sessionId, true, target?.id);
     const generationRun = createStoryGenerationRun(sessionId);
     const generationRunId = generationRun.runId;
     const isCurrentGeneration = () => mountedRef.current && isStoryGenerationRunActive(sessionId, generationRunId);
@@ -2144,7 +2173,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
             stageScrollMemoRef.current = node.scrollTop; // 持续记录，供设置页返回时恢复
             if (performance.now() < foldToggleSuppressUntilRef.current) return;
             const distanceFromBottom = node.scrollHeight - node.scrollTop - node.clientHeight;
-            autoBottomLockRef.current = distanceFromBottom <= 12;
+            autoBottomLockRef.current = !generatingSessionsRef.current.get(activeSessionIdRef.current) && distanceFromBottom <= 12;
           }}
         >
           <div className="story-stage-inner">
@@ -2248,7 +2277,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                           </div>
                           <div className="story-msg-meta">
                             <span className="story-msg-name">{speakerName}</span>
-                            <span className="story-msg-time">{formatStoryTime(message.createdAt)}</span>
+                            {message.id === inlineRetryTarget ? (
+                              <span className="story-msg-time story-generating-head" role="status">正在重试</span>
+                            ) : <span className="story-msg-time">{formatStoryTime(message.createdAt)}</span>}
                           </div>
                         </div>
                       ) : null}
@@ -2278,16 +2309,22 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                               </div>
                             </div>
                           ) : (
-                            <StoryHtmlRenderer
-                              content={contentMessage.renderedContent || contentMessage.rawContent}
-                              messageId={alternativePreview ? `${message.id}-retry-${displayVersion?.retry}` : message.id}
-                              onOptionSelect={alternativePreview ? undefined : handleOptionSelect}
-                              onVoicePlay={message.role === "assistant" ? handleStoryVoicePlay : undefined}
-                              playingVoiceSegmentId={playingVoiceSegmentId}
-                              statusRenderHtml={activeStatusRenderHtml}
-                              theaterRenderHtml={activeTheaterRenderHtml}
-                              serifIframeFallback
-                            />
+                            <StoryReplyContent
+                              sessionId={activeSessionId}
+                              previews={storyStreamPreviews}
+                              retrying={message.id === inlineRetryTarget}
+                            >
+                              <StoryHtmlRenderer
+                                content={contentMessage.renderedContent || contentMessage.rawContent}
+                                messageId={alternativePreview ? `${message.id}-retry-${displayVersion?.retry}` : message.id}
+                                onOptionSelect={alternativePreview || message.id === inlineRetryTarget ? undefined : handleOptionSelect}
+                                onVoicePlay={message.role === "assistant" ? handleStoryVoicePlay : undefined}
+                                playingVoiceSegmentId={playingVoiceSegmentId}
+                                statusRenderHtml={activeStatusRenderHtml}
+                                theaterRenderHtml={activeTheaterRenderHtml}
+                                serifIframeFallback
+                              />
+                            </StoryReplyContent>
                           )}
                         </div>
                         {versions && versions.choices.length > 1 && editingMessageId !== message.id && (
@@ -2343,7 +2380,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                 })}
               </>
             )}
-            {isGenerating ? (
+            {isGenerating && !inlineRetryTarget ? (
               <StoryGeneratingIndicator
                 characterName={storyDisplayName}
                 avatar={currentCharacter.avatar || undefined}

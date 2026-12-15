@@ -493,6 +493,11 @@
         }
 
         /* 消息排版：头部行（头像+名字/日期）在上，正文整宽在下 */
+        .story-reply-layout-transparent { display: contents; }
+        .story-inline-retry-content { display: grid; min-width: 0; }
+        .story-inline-retry-content > * { grid-area: 1 / 1; min-width: 0; }
+        .story-inline-retry-content > .story-stream-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+
         .story-row-version-swipe { touch-action: pan-y pinch-zoom; }
 
         .story-row {
