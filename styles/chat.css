@@ -5251,7 +5251,15 @@
 /* ── Moments feed ── */
 .chat-app .moments-feed-page > .page-body {
   padding-top: 0;
+  padding-bottom: 12px;
+  scroll-padding-bottom: 12px;
   background-color: var(--c-page-body-bg, var(--c-page-body-bg));
+}
+
+/* End the scrolling viewport above the dock instead of only padding its
+   final item; text and actions must not pass under the dock while swiping. */
+.chat-app:not([data-room-active], :has(> .chat-main-content [data-chat-fullscreen-page])) .moments-feed-page > .page-body {
+  margin-bottom: var(--chat-tabbar-height, 59px);
 }
 
 .feed-post-action-menu {
