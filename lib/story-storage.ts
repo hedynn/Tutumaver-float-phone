@@ -42,7 +42,7 @@ export type StoryTailScheme = {
 // ── 剧情尾部内置方案（剧情设置页与小卷工具共用）──────────
 // 渲染画布在沙盒 iframe 里运行，AI 输出原文经 window.STORY_RAW / {{RAW}} 注入。
 
-export const STORY_DEFAULT_STATUS_RENDER = `<style>
+const STORY_LEGACY_STATUS_RENDER = `<style>
 :root{--bg:#fff;--text:#334155;--sub:#94a3b8;--line:#e2e8f0}
 @media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--text:#e5e7eb;--sub:#94a3b8;--line:#334155}}
 *{box-sizing:border-box}body{margin:0;background:transparent;color:var(--text);font:13px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
@@ -56,6 +56,26 @@ const root=document.getElementById('status');
 const rows=(window.STORY_RAW||'').split(/\\n+/).flatMap(line=>line.split(/\\s{2,}/)).map(v=>v.trim()).filter(Boolean);
 for(const row of rows){const parts=row.split(/[｜|：:]/);const item=document.createElement('div');item.className='item';const key=document.createElement('span');key.className='key';key.textContent=parts.length>1?parts.shift().trim():'状态';const value=document.createElement('span');value.className='value';value.textContent=parts.join('｜').trim()||row;item.append(key,value);root.append(item)}
 </script>`;
+
+// Keep the previous built-in template for the editable HTML preset and to
+// recognize exact stock copies saved before the layout changed.
+export const STORY_DEFAULT_STATUS_RENDER = STORY_LEGACY_STATUS_RENDER
+  .replace(
+    /:root\{[\s\S]+?(?=<\/style>)/,
+    `:root{--text:#3e3934;--sub:#746b61;--line:#e4ddd2}
+@media(prefers-color-scheme:dark){:root{--text:#e7e1d8;--sub:#b7ab9f;--line:#50463b}}
+*{box-sizing:border-box}body{margin:0;background:transparent;color:var(--text);font:13px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+.status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;row-gap:8px;padding:2px 0}
+.item{min-width:0}.item.wide{grid-column:1/-1}
+.item:not(.wide)+.wide{border-top:1px solid var(--line);padding-top:8px}
+.key{display:block;color:var(--sub);font-size:11px;margin-bottom:2px}
+.value{display:block;overflow-wrap:anywhere;white-space:pre-wrap}
+`,
+  )
+  .replace(
+    "item.append(key,value);root.append(item)",
+    "if (/状态/.test(key.textContent)||value.textContent.length>24)item.classList.add('wide');item.append(key,value);root.append(item)",
+  );
 
 export const STORY_DEFAULT_THEATER_RENDER = `<style>
 :root{--paper:#fffdf8;--text:#4b5563;--sub:#9a8f80;--line:#eadfce}
@@ -79,7 +99,7 @@ export const STORY_DEFAULT_STATUS_HTML_SCHEME: StoryTailScheme = {
   id: "status-html",
   name: "自定义 HTML 状态栏",
   prompt: "在正文末尾输出 <story_status>，依次记录时间、地点、关系与双方状态；只输出结构化纯文本，不要自行输出 HTML。内容会进入下一轮上下文。",
-  renderHtml: STORY_DEFAULT_STATUS_RENDER,
+  renderHtml: STORY_LEGACY_STATUS_RENDER,
   preview: "时间｜夜晚  地点｜窗边\n关系｜逐渐靠近  状态｜安静相伴",
 };
 
@@ -172,6 +192,12 @@ function sanitizeTailScheme(raw: unknown): StoryTailScheme | null {
   };
 }
 
+function withCurrentBuiltInStatusLayout(scheme: StoryTailScheme): StoryTailScheme {
+  return scheme.id === STORY_DEFAULT_STATUS_SCHEME.id && scheme.renderHtml === STORY_LEGACY_STATUS_RENDER
+    ? { ...scheme, renderHtml: STORY_DEFAULT_STATUS_RENDER }
+    : scheme;
+}
+
 function sanitizeQuickInputScheme(raw: unknown): StoryQuickInputScheme | null {
   if (!raw || typeof raw !== "object") return null;
   const item = raw as Record<string, unknown>;
@@ -204,7 +230,7 @@ export function loadStorySchemeRepository(): StorySchemeRepository {
     ? item.proseStyleSchemes.map(sanitizeProseStyleScheme).filter((s): s is StoryProseStyleScheme => s !== null)
     : [];
   const statusSchemes = Array.isArray(item.statusSchemes)
-    ? item.statusSchemes.map(sanitizeTailScheme).filter((s): s is StoryTailScheme => s !== null)
+    ? item.statusSchemes.map(sanitizeTailScheme).filter((s): s is StoryTailScheme => s !== null).map(withCurrentBuiltInStatusLayout)
     : [];
   const theaterSchemes = Array.isArray(item.theaterSchemes)
     ? item.theaterSchemes.map(sanitizeTailScheme).filter((s): s is StoryTailScheme => s !== null)
@@ -615,7 +641,7 @@ async function migrateLegacyStorySchemeData(): Promise<void> {
     }
     if (settings?.statusSchemes?.length) {
       const idMap = new Map<string, string>();
-      mergeStatus(settings.statusSchemes, idMap);
+      mergeStatus(settings.statusSchemes.map(withCurrentBuiltInStatusLayout), idMap);
       if (idMap.has(settings.activeStatusSchemeId || "")) {
         nextSettings = { ...nextSettings!, activeStatusSchemeId: idMap.get(settings.activeStatusSchemeId!) };
       }
