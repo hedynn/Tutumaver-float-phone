@@ -12,7 +12,7 @@
   font-family: var(--app-font-family, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
   --photos-accent: #2767ce;
   --photos-copy-gap: 3px;
-  --photos-detail-control-note-gap: 6px;
+  --photos-detail-content-gap: 8px;
   --photos-menu-line: rgba(60, 60, 67, .16);
 }
 
@@ -997,7 +997,7 @@
 .photos-setting-card.photos-generated-owner {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--photos-detail-control-note-gap);
+  gap: var(--photos-detail-content-gap);
 }
 .photos-generated-owner .photos-edit-row {
   grid-template-columns: max-content minmax(0, 1fr);
@@ -1022,7 +1022,7 @@
 }
 .photos-stack-note {
   display: block;
-  margin-top: var(--photos-detail-control-note-gap);
+  margin-top: var(--photos-detail-content-gap);
   line-height: 1.5;
 }
 
@@ -1165,6 +1165,7 @@
   line-height: 1.55;
 }
 .photos-app.photos-detail-view .photos-generation-prompt {
+  margin-block-start: var(--photos-detail-content-gap);
   font: inherit;
   font-size: calc(12px * var(--app-text-scale, 1));
   line-height: 1.65;
