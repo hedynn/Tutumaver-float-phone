@@ -222,7 +222,7 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
     const archiveDetail = view === "archives" ? selected : null;
     const compact = view !== "archives";
     const timeFields = <div className="offline-time-fields"><label>开始时间<input type="datetime-local" aria-label="故事开始时间" required value={start} disabled={busy} onChange={e => setStart(e.target.value)} /></label><label>结束时间（可选）<input type="datetime-local" aria-label="故事结束时间" value={end} disabled={busy} onChange={e => setEnd(e.target.value)} /></label></div>;
-    const dialog = <div className={`chat-offline-scenes-dialog ${compact ? "offline-centered" : ""}`} role="dialog" aria-modal="true" aria-label={view === "confirm" ? "结束本次线下" : view === "clock" ? "本场时间与状态" : view === "archives" ? "往期归档" : "归档详情"} onPointerDown={e => e.stopPropagation()}>
+    const dialog = <div className={`chat-offline-scenes-dialog ${compact ? "offline-centered" : ""}`} role="dialog" aria-modal="true" aria-label={view === "confirm" ? "结束本次线下" : view === "clock" ? "本场时间与状态" : view === "archives" && !archiveDetail ? "往期归档" : "归档详情"} onPointerDown={e => e.stopPropagation()}>
         <section ref={archiveSheet} id={archiveDetail ? archiveSheetId : undefined} className={`chat-offline-scenes-sheet${archiveDetail ? " offline-archive-detail-sheet" : ""}`}>
             {archiveDetail ? <header className="offline-archive-detail-top">
                 <button type="button" aria-label="返回归档列表" title="返回归档列表" onClick={returnToArchives}><ChevronLeft size={21} strokeWidth={1.8} aria-hidden="true" /></button>
@@ -231,8 +231,10 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
                     <span>{offlineStoryLabel(archiveDetail.storyStartedAt || archiveDetail.startedAt, archiveDetail.storyEndedAt)}</span>
                 </div>
                 <button type="button" className="offline-archive-delete" aria-label="删除整份归档" title="删除整份归档" disabled={!!turnDraft} onClick={deleteWholeArchive}><Trash2 size={17} strokeWidth={1.7} aria-hidden="true" /></button>
+            </header> : view === "archives" ? <header className="offline-archive-list-top" data-has-archives={archives.length > 0}>
+                <button type="button" className="offline-archive-list-title" aria-label="往期归档，返回上一级" onClick={close}><strong>往期归档</strong></button>
             </header> : <header>
-                <strong>{view === "confirm" ? "结束本次线下？" : view === "clock" ? "本场时间与状态" : view === "archives" ? "往期归档" : "归档详情"}</strong>
+                <strong>{view === "confirm" ? "结束本次线下？" : view === "clock" ? "本场时间与状态" : "归档详情"}</strong>
                 <button type="button" disabled={saving.current} aria-label="关闭" onClick={close}><X size={18} /></button>
             </header>}
             {view === "confirm" ? <><p>结束后整理整场总结，审阅保存后进入短期记忆并归档。</p>{error ? <p role="alert" className="chat-offline-scenes-error">{error}</p> : null}<footer><button onClick={close}>取消</button><button disabled={!turnCount || !!error} onClick={beginSummary}>结束</button></footer></> : view === "clock" ? <>{timeFields}<div className="offline-state-choices"><button aria-pressed={status === "active"} onClick={() => setStatus("active")}>进行中</button><button aria-pressed={status === "paused"} onClick={() => setStatus("paused")}>暂停 · 待续写</button></div><p>暂停保留本场进度，不将角色锁定在现场。故事时间可手动调整。</p>{error ? <p role="alert" className="chat-offline-scenes-error">{error}</p> : null}<footer><button onClick={close}>取消</button><button onClick={saveClock}>保存</button></footer></> : view === "summary" || view === "edit" ? <>
