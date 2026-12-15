@@ -2,7 +2,7 @@
 import {takeMomentScreenshot} from "@/lib/chat-screenshot";
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
-import { startTransition, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { startTransition, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getAllPosts, deleteMomentPost, getUnreadMomentsNotifications, saveMomentsLastSeen, addMomentComment } from "@/lib/moments-storage";
 import { loadChatContacts } from "@/lib/chat-storage";
@@ -22,6 +22,7 @@ import { useMusicControlsOptional } from "@/lib/music-context";
 import { kvGet, kvSet, registerKvMigration } from "@/lib/kv-db";
 import { onUserComment, MOMENT_PHOTO_GENERATION_FAILED_EVENT } from "@/lib/moments-engine";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
+import confirmStyle from "./moment-comment-confirm.module.css";
 
 const COVER_ASSET_KEY = "moments_cover_asset_id";
 registerKvMigration(COVER_ASSET_KEY);
@@ -50,7 +51,8 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
     const [sharedPhoto,setSharedPhoto]=useState<Blob|null>(null);
     useEffect(()=>{const open=()=>{if(!scrollRef.current?.getClientRects().length)return;const blob=takeMomentScreenshot();if(blob){setSharedPhoto(blob);setShowCompose(true);}};open();window.addEventListener('chat-screenshot-to-moments',open);return()=>window.removeEventListener('chat-screenshot-to-moments',open);},[]);
     const openMyLife = () => setShowCompose(true);
-    const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+    const [postDelete, setPostDelete] = useState<{ id: string; host: HTMLElement; trigger: HTMLButtonElement; scrollTop: number } | null>(null);
+    const postDeleteRestoreRef = useRef<typeof postDelete>(null);
     // 后台生图失败：弹一次弹窗提示，关掉即消失（同时多条失败只提示第一条）
     const [photoFailureNotice, setPhotoFailureNotice] = useState<string | null>(null);
     const [coverUrl, setCoverUrl] = useState<string | null>(null);
@@ -131,7 +133,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
 
     const visiblePosts = posts.slice(0, visiblePostCount);
     const hasMorePosts = visiblePostCount < posts.length;
-    const pauseAutoLoad = showCompose || showGallery || Boolean(activeComposer);
+    const pauseAutoLoad = showCompose || showGallery || Boolean(activeComposer || postDelete);
 
     useEffect(() => {
         const root = scrollRef.current;
@@ -258,10 +260,31 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         };
     }, [refreshPosts]);
 
+    const openPostDelete = (id: string, trigger: HTMLButtonElement) => {
+        const body = scrollRef.current;
+        const host = body?.closest<HTMLElement>(".moments-feed-page");
+        if (!body || !host) return;
+        setPostDelete({ id, host, trigger, scrollTop: body.scrollTop });
+    };
+
+    const cancelPostDelete = () => {
+        postDeleteRestoreRef.current = postDelete;
+        setPostDelete(null);
+    };
+
+    useLayoutEffect(() => {
+        const restore = postDeleteRestoreRef.current;
+        if (postDelete || !restore) return;
+        postDeleteRestoreRef.current = null;
+        const body = scrollRef.current;
+        if (restore.trigger.isConnected) restore.trigger.focus({ preventScroll: true });
+        if (body && body.scrollTop !== restore.scrollTop) body.scrollTop = restore.scrollTop;
+    }, [postDelete]);
+
     const handleDeleteConfirm = () => {
-        if (confirmDeleteId) {
-            deleteMomentPost(confirmDeleteId);
-            setConfirmDeleteId(null);
+        if (postDelete) {
+            deleteMomentPost(postDelete.id);
+            setPostDelete(null);
             refreshPosts();
             window.dispatchEvent(new CustomEvent("moments-updated"));
         }
@@ -447,7 +470,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
                             key={post.id}
                             post={post}
                             onUpdate={refreshPosts}
-                            onRequestDelete={setConfirmDeleteId}
+                            onRequestDelete={openPostDelete}
                             onOpenCommentComposer={openCommentComposer}
                             onOpenReplyComposer={openReplyComposer}
                             onFeaturePhoto={(postId, url) => addFeaturedPhoto({ postId, url, addedAt: new Date().toISOString() })}
@@ -495,7 +518,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
             )}
 
             {/* Delete confirm dialog */}
-            {confirmDeleteId && (
+            {postDelete && createPortal(
                 <ConfirmDialog
                     title="确定删除这条朋友圈吗？"
                     message="删除后无法恢复，评论也会一并删除。"
@@ -504,8 +527,11 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
                     confirmLabel="删除"
                     cancelLabel="取消"
                     onConfirm={handleDeleteConfirm}
-                    onCancel={() => setConfirmDeleteId(null)}
-                />
+                    onCancel={cancelPostDelete}
+                    overlayClassName={confirmStyle.overlay}
+                    dialogClassName={confirmStyle.centered}
+                />,
+                postDelete.host,
             )}
 
             {/* Notification detail modal */}

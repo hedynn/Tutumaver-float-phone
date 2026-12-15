@@ -30,7 +30,7 @@ import { retryMomentGeneratedPhoto } from "@/lib/generated-image-retry";
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { AlertCircle, Trash2, MoreHorizontal, MapPin, Heart, MessageCircle, Pencil } from "lucide-react";
-import { bubbleContextAnchor, placeChatContextMenu } from "./chat-context-menu-position";
+import { placeMomentCommentConfirm } from "./moment-comment-confirm-position";
 import confirmStyle from "./moment-comment-confirm.module.css";
 import { getMomentsScreenName, getPostPhotos } from "@/lib/moments-profile";
 import { MomentsPhotoImage, useMomentsPhotoUrl } from "./moments-photo";
@@ -38,7 +38,7 @@ import { MomentsPhotoImage, useMomentsPhotoUrl } from "./moments-photo";
 type Props = {
     post: MomentPost;
     onUpdate: () => void;
-    onRequestDelete?: (postId: string) => void;
+    onRequestDelete?: (postId: string, focusTarget: HTMLButtonElement) => void;
     onOpenCommentComposer?: (post: MomentPost) => void;
     onOpenReplyComposer?: (post: MomentPost, comment: MomentComment, replyName: string) => void;
     onFeaturePhoto?: (postId: string, url: string) => void;
@@ -77,7 +77,7 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
     const [postLocationDraft, setPostLocationDraft] = useState("");
     const [editingComment, setEditingComment] = useState<MomentComment | null>(null);
     const [commentDraft, setCommentDraft] = useState("");
-    const [deleteCommentTarget, setDeleteCommentTarget] = useState<{ comment: MomentComment; button: HTMLButtonElement; host: HTMLElement; ids: ReadonlySet<string> } | null>(null);
+    const [deleteCommentTarget, setDeleteCommentTarget] = useState<{ comment: MomentComment; button: HTMLButtonElement; row: HTMLElement; host: HTMLElement; ids: ReadonlySet<string> } | null>(null);
     const [commentDeleteInvalid, setCommentDeleteInvalid] = useState(false);
     const commentConfirmRef = useRef<HTMLDivElement>(null);
     const commentConfirmId = useId();
@@ -186,10 +186,8 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
         handleReply(comment);
     };
 
-    const handleDelete = () => {
-        if (onRequestDelete) {
-            onRequestDelete(post.id);
-        }
+    const handleDelete = (event: React.MouseEvent<HTMLButtonElement>) => {
+        onRequestDelete?.(post.id, event.currentTarget);
     };
 
     const dispatchMomentsUpdated = () => {
@@ -242,11 +240,13 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
     const openCommentDelete = (comment: MomentComment, event: React.MouseEvent<HTMLButtonElement>) => {
         event.stopPropagation();
         const button = event.currentTarget;
-        const host = button.closest<HTMLElement>(".moments-feed-page") ?? document.body;
+        const host = button.closest<HTMLElement>(".moments-feed-page");
+        const row = button.closest<HTMLElement>(".feed-comment-row, .feed-comment-child");
+        if (!host || !row) return;
         const ids = collectMomentCommentThread(post.id, comment.id);
         if (!ids.size) return;
         setCommentDeleteInvalid(false);
-        setDeleteCommentTarget({ comment, button, host, ids });
+        setDeleteCommentTarget({ comment, button, row, host, ids });
     };
     const closeCommentDelete = useCallback((restoreFocus = false) => {
         if (restoreFocus && deleteCommentTarget?.button.isConnected) {
@@ -257,12 +257,15 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
 
     useLayoutEffect(() => {
         if (!deleteCommentTarget) return;
-        const { button, host } = deleteCommentTarget;
+        const { row, host } = deleteCommentTarget;
         const popup = commentConfirmRef.current;
-        if (!popup || !button.isConnected) return;
-        const layout = () => placeChatContextMenu(
-            popup, bubbleContextAnchor(button), host === document.body ? null : host,
-        );
+        const overlay = popup?.parentElement;
+        const feedBody = host.querySelector<HTMLElement>(":scope > .page-body");
+        const feedHeader = host.querySelector<HTMLElement>(":scope > header");
+        if (!popup || !overlay) return;
+        const layout = () => {
+            if (!placeMomentCommentConfirm(popup, overlay, row, feedBody, feedHeader)) closeCommentDelete();
+        };
         const closeWhenScrolling = (event: Event) => {
             if (event.target instanceof Node && popup.contains(event.target)) return;
             closeCommentDelete();
@@ -444,9 +447,9 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                             <button
                                 type="button"
                                 data-danger="true"
-                                onClick={() => {
+                                onClick={event => {
                                     setShowPostActions(false);
-                                    handleDelete();
+                                    onRequestDelete(post.id, postActionsBtnRef.current ?? event.currentTarget);
                                 }}
                             >
                                 <Trash2 size={14} strokeWidth={1.75} />

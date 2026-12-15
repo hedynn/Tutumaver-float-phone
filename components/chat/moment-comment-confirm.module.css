@@ -1,16 +1,29 @@
 .overlay:global(.modal-overlay) {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    width: auto;
+    height: auto;
     overscroll-behavior: contain;
+    animation: none;
 }
 
 .anchored:global(.modal-dialog) {
-    position: fixed;
+    position: absolute;
+}
+
+.anchored:global(.modal-dialog),
+.centered:global(.modal-dialog) {
     box-sizing: border-box;
     animation: none;
     text-align: center;
-    max-height: min(80%, calc(100dvh - 16px));
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
+
+.anchored > *, .centered > * { flex-shrink: 0; }
 
 .preview {
     display: -webkit-box;
