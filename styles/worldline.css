@@ -12,6 +12,17 @@
 .wl-archive-entry strong{font-size:12px}.wl-archive-entry span{grid-column:1;max-height:2.9em;overflow:hidden;color:#9097a1;font-size:11px;line-height:1.45;white-space:pre-wrap}.wl-archive-entry svg{grid-row:1/3;grid-column:2;align-self:center;color:#b6bcc8}
 .wl-progress-current{font-size:12px;white-space:pre-wrap;color:#626c79;line-height:1.6;margin:5px 0 14px;padding-bottom:12px;border-bottom:1px solid #f0f1f4}
 .wl-progress-save{display:block;margin-left:auto;border:0;border-radius:8px;background:#e9eef9;color:#536da3;padding:8px 11px;font-size:11px;font-weight:650}.wl-progress-save:disabled{opacity:.45}
+/* Progress editing follows the Worldline cards, not the shared generic modal. */
+.wl-progress-edit-overlay{align-items:center;justify-content:center;padding:20px;background:rgba(17,25,40,.26)}
+.wl-progress-edit-panel{width:min(100%,380px);min-width:0;max-height:100%;overflow:auto;overscroll-behavior:contain;background:#fff;border-radius:16px;padding:16px;box-shadow:0 12px 35px #20294019}
+.wl-progress-edit-panel h2{margin:0 0 10px;color:inherit;font-size:calc(16px * var(--app-text-scale,1));font-weight:650;line-height:1.25;text-align:left}
+.wl-progress-edit-panel textarea{display:block;width:100%;min-height:120px;max-height:38dvh;resize:vertical;padding:2px 0 8px;border:0;background:transparent;color:inherit;outline:none;box-shadow:none;font:inherit;font-size:max(16px,calc(14px * var(--app-text-scale,1)));line-height:1.6}
+.wl-progress-edit-panel textarea::placeholder{color:#959ba5}
+.wl-progress-edit-panel footer{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:6px}
+.wl-progress-edit-panel footer button{min-height:36px;padding:8px 12px;margin:0;font-size:calc(12px * var(--app-text-scale,1));}
+.wl-progress-edit-cancel{border:0;background:transparent;color:#69758b;font:inherit;-webkit-tap-highlight-color:transparent}
+[data-phone-appearance="night"] .wl-app .wl-progress-edit-panel{background:var(--wl-night-card);color:var(--wl-night-ink);box-shadow:none}
+[data-phone-appearance="night"] .wl-app .wl-progress-edit-cancel{color:var(--wl-night-muted)}
 .wl-progress-history{background:#fff;border-radius:14px;padding:2px 14px;max-height:230px;overflow-y:auto}
 .wl-progress-history>div+div{border-top:1px solid #f1f2f5}
 .wl-progress-record{position:relative}

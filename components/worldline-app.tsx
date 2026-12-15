@@ -69,6 +69,13 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
     const progressHistory = world.progressHistory.filter(item => item.id !== id);
     patchWorld({ progressHistory, currentState: progressHistory.at(-1)?.text || "" });
   };
+  const saveProgressEdit = () => {
+    if (!world || !progressEdit?.text.trim()) return;
+    const progressHistory = world.progressHistory.map(item =>
+      item.id === progressEdit.id ? { ...item, text: progressEdit.text.trim() } : item);
+    patchWorld({ progressHistory, currentState: progressHistory.at(-1)?.text || "" });
+    setProgressEdit(null);
+  };
   const saveWorldDetails = () => {
     if (!world || !worldName.trim()) return;
     patchWorld({ name: worldName.trim(), note: worldNote.trim(), characterIds: world.characterIds.filter(id => characters.some(c => c.id === id)) });
@@ -153,7 +160,20 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
               </div>
             </div>)}
           </div>}
-          {progressEdit&&<div className="modal-overlay" onClick={()=>setProgressEdit(null)}><div className="modal-dialog" onClick={e=>e.stopPropagation()} style={{padding:20,width:"min(90%,480px)"}}><h3>编辑进度</h3><textarea style={{width:"100%",minHeight:180}} value={progressEdit.text} onChange={e=>setProgressEdit({...progressEdit,text:e.target.value})}/><button onClick={()=>setProgressEdit(null)}>取消</button><button disabled={!progressEdit.text.trim()} onClick={()=>{const progressHistory=world.progressHistory.map(p=>p.id===progressEdit.id?{...p,text:progressEdit.text.trim()}:p);patchWorld({progressHistory,currentState:progressHistory.at(-1)?.text||""});setProgressEdit(null);}}>保存修改</button></div></div>}
+          {progressEdit && <div className="wl-overlay wl-progress-edit-overlay" onClick={() => setProgressEdit(null)}>
+            <form className="wl-progress-edit-panel" role="dialog" aria-modal="true" aria-labelledby="wl-progress-edit-title"
+              onClick={event => event.stopPropagation()}
+              onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setProgressEdit(null); } }}
+              onSubmit={event => { event.preventDefault(); saveProgressEdit(); }}>
+              <h2 id="wl-progress-edit-title">编辑进度</h2>
+              <textarea aria-label="进度内容" rows={5} placeholder="写下进度……" value={progressEdit.text}
+                onChange={event => setProgressEdit({ ...progressEdit, text: event.target.value })} />
+              <footer>
+                <button type="button" className="wl-progress-edit-cancel" onClick={() => setProgressEdit(null)}>取消</button>
+                <button type="submit" className="wl-progress-save" disabled={!progressEdit.text.trim()}>保存修改</button>
+              </footer>
+            </form>
+          </div>}
           <div className="wl-section-head"><span>最近发生</span><button onClick={() => setTab("events")}>全部事件 <ChevronRight size={14}/></button></div>
           {orderedEvents.slice(0,3).map(event => <button className="wl-event-row" key={event.id} onClick={() => { setTab("events"); setExpandedId(event.id); }}><span className="wl-event-dot"/><span><strong>{liveBadge(event)}{event.title}</strong><small>{worldlineTimeLabel(event)} · {event.visibility === "public" ? "已公开" : "未公开"}</small></span><ChevronRight size={16}/></button>)}
           {!orderedEvents.length && <div className="wl-hint">还没有事件。记录一件已发生的事，才能进入角色的事件时间线。</div>}
