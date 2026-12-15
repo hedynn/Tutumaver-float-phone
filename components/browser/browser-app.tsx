@@ -11,6 +11,10 @@ import {ChatSharePicker} from '@/components/chat/chat-share-picker';
 import {shareBrowserVideoToChat} from '@/lib/browser-video-share';
 import {readThemeProfile,getThemeAssetDataUrl} from '@/lib/theme-storage';
 import {useSnapshotNavigation} from '@/lib/shared-snapshot-navigation';
+import {createBrowserGenerationRun} from './browser-generation-run';
+
+// Only the desktop user's Browser submits generation requests; role previews remain read-only.
+const browserGeneration = createBrowserGenerationRun();
 type OrdinaryBrowserToolbar = {
  address?: string;
  onBack: () => void;
@@ -31,10 +35,10 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
  const toolbar=page===0?ordinaryToolbar:undefined;
  const [batchNotice,setBatchNotice]=useState('');
  const [errorDetail,setErrorDetail]=useState(''),[showErrorDetail,setShowErrorDetail]=useState(false);
- const scroller=useRef<HTMLDivElement>(null),scrollPos=useRef(0),gesture=useRef<{x:number;y:number}|null>(null),controller=useRef<AbortController|null>(null),requestOwner=useRef(owner);
- useEffect(()=>{requestOwner.current=owner;setData(loadBrowserCollection(owner));setDetail(null);setPage(0);setTranslated(new Set());},[owner]);
+ const scroller=useRef<HTMLDivElement>(null),scrollPos=useRef(0),gesture=useRef<{x:number;y:number}|null>(null);
+ useEffect(()=>{setData(loadBrowserCollection(owner));setDetail(null);setPage(0);setTranslated(new Set());setBusy(false);setError('');setErrorDetail('');setShowErrorDetail(false);setBatchNotice('');},[owner]);
  useEffect(()=>{const navigate=(e:Event)=>{const d=(e as CustomEvent).detail;if(d?.app!=='browser'||owner!=='user')return;setPage(d.view==='list'?0:1);const s=loadBrowserCollection(owner);setData(s);if(d.view==='video'){setDetail([...s.items,...s.favorites].find(v=>v.id===(d.browserId||d.bookId))||null)}else setDetail(null)};window.addEventListener('rabbit-reverse-page',navigate);if(reversePageIntent())navigate(new CustomEvent('rabbit-reverse-page',{detail:reversePageIntent()}));return()=>window.removeEventListener('rabbit-reverse-page',navigate)},[owner]);
- useEffect(()=>{const fn=()=>setData(loadBrowserCollection(owner));window.addEventListener(BROWSER_UPDATED,fn);return()=>{window.removeEventListener(BROWSER_UPDATED,fn);controller.current?.abort()}},[owner]);
+ useEffect(()=>{const fn=()=>setData(loadBrowserCollection(owner));window.addEventListener(BROWSER_UPDATED,fn);return()=>window.removeEventListener(BROWSER_UPDATED,fn)},[owner]);
  async function shareOrdinary() {
    if (!toolbar?.share) return;
    try {
@@ -52,7 +56,41 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
  const tr=(id:string)=><button className={`hb-translate ${translated.has(id)?'active':''}`} onClick={e=>{e.stopPropagation();translate(id)}} aria-label={translated.has(id)?'恢复原文':'翻译成中文'} aria-pressed={translated.has(id)}><Languages size={16}/></button>;
  const title=(v:BrowserVideo)=>translated.has(v.id)?v.titleZh:v.title;
  const open=(v:BrowserVideo,source:'items'|'favorites'='items')=>{setDetailSource(source);scrollPos.current=scroller.current?.scrollTop||0;setDetail(v);markBrowserOpened(owner,v.id);if(scroller.current)scroller.current.scrollTop=0};
- const generate=async(q:string,append=false)=>{if(busy)return;setBusy(true);setError('');setErrorDetail('');setShowErrorDetail(false);setShowHistory(false);const op=new AbortController();controller.current=op;const target=owner;try{const rows=await generateBrowserVideos(target,q,append,op.signal);if(requestOwner.current===target&&!op.signal.aborted){setData(loadBrowserCollection(target));const report=batchReportOf(rows);if(report)setBatchNotice(formatBatchReport(report));setResults(!!q);if(!append&&scroller.current)scroller.current.scrollTop=0}}catch(e){if(!op.signal.aborted){setError(e instanceof Error?e.message:String(e));setErrorDetail(e instanceof BrowserGenerationError?e.detail:'当前错误未提供进一步诊断，可检查 API 调用日志。')}}finally{if(!op.signal.aborted)setBusy(false)}};
+ useEffect(()=>{
+  if(isRole)return;
+  function apply(run: NonNullable<ReturnType<typeof browserGeneration.get>>) {
+   setBusy(run.state==='pending');
+   if(run.state==='pending')return;
+   if(run.state==='ready'){
+    setData(loadBrowserCollection(owner));
+    if(run.notice)setBatchNotice(run.notice);
+    setResults(!!run.query);
+    if(!run.append&&scroller.current)scroller.current.scrollTop=0;
+   }else{
+    const error=run.error;
+    setError(error instanceof Error?error.message:String(error));
+    setErrorDetail(error instanceof BrowserGenerationError?error.detail:'当前错误未提供进一步诊断，可检查 API 调用日志。');
+   }
+   browserGeneration.acknowledge(run);
+  }
+  const existing=browserGeneration.get();
+  if(existing){
+   setPage(1);
+   setQuery(existing.query);
+   setResults(!!existing.query);
+   apply(existing);
+  }
+  return browserGeneration.subscribe(apply);
+ },[isRole,owner]);
+ const generate=(q:string,append=false)=>{
+  if(isRole||browserGeneration.get()?.state==='pending')return;
+  setError('');setErrorDetail('');setShowErrorDetail(false);setShowHistory(false);
+  browserGeneration.start({query:q,append},async()=>{
+   const rows=await generateBrowserVideos(owner,q,append);
+   const report=batchReportOf(rows);
+   return report?formatBatchReport(report):'';
+  });
+ };
  const cover=(v:BrowserVideo)=><div className="hb-cover"><div className="hb-cover-placeholder" aria-label="Sensitive content placeholder"/><small>{v.duration}</small></div>;
  const choose=(kind:'include'|'exclude',p:Pairing)=>{if(!prefs)return;const other=kind==='include'?'exclude':'include';setPrefs({...prefs,[kind]:prefs[kind].includes(p)?prefs[kind].filter(v=>v!==p):[...prefs[kind],p],[other]:prefs[other].filter(v=>v!==p)})};
  return <div className="hb-browser" data-browser-page={page===0?"ordinary":"site"} data-browser-owner={owner} onPointerDown={e=>{if((e.target as HTMLElement).closest('input,textarea,button,.hb-favorites'))return;gesture.current={x:e.clientX,y:e.clientY}}} onPointerUp={e=>{const g=gesture.current;gesture.current=null;if(!g||prefs||detail)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6)setPage(dx<0?1:0)}}>

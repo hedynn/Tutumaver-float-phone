@@ -31,8 +31,20 @@ export function registerDeliveredPhoneMessage(visit: PhoneVisit, message: ChatMe
  save(row);
 }
 export function addPlayMessage(thread:PlayThread,text:string,direction:'incoming'|'outgoing'){const row=rows().find(t=>t.id===thread.id);if(!row||row.committed||row.removed)throw Error('本次聊天已结束');if(!text.trim())return row;row.messages.push({id:'play:'+phoneOperationId(),text:text.trim(),direction,timeLabel:new Date().toISOString()});save(row);return row;}
+/** Apply to the original visit only, including while that finished visit waits to settle. */
+export function addPlaySummonReply(threadId: string, visitId: string, owner: string, text: string, ask: string) {
+ const visit = phoneVisits().find(entry => entry.id === visitId && entry.owner === owner);
+ const row = getPlayThread(threadId);
+ if (!visit || visit.undone || visit.chatUndone || visit.settled ||
+     !row || row.visitId !== visitId || row.owner !== owner || row.isUser || row.committed || row.removed) return;
+ const content = text.trim();
+ if (!content) return;
+ const message: CheckPhoneChatBubble = { id: 'play:' + phoneOperationId(), text: content, direction: 'incoming', timeLabel: new Date().toISOString() };
+ row.messages.push(message);
+ if (ask && row.peerId) row.peerQuestion = { messageId: message.id, text: ask };
+ save(row);
+}
 export function editPlayMessage(id:string,messageId:string,text?:string){const row=rows().find(t=>t.id===id);if(!row||row.committed||row.chatIds.some(m=>m.id===messageId))return;row.messages=text===undefined?row.messages.filter(m=>m.id!==messageId):row.messages.map(m=>m.id===messageId?{...m,text}:m);save(row);}
-export function setPeerQuestion(id:string,messageId:string,text:string){const row=rows().find(t=>t.id===id);if(row&&!row.committed){row.peerQuestion={messageId,text};save(row);}}
 export function hasPlayChats(owner:string){return rows().some(t=>!t.removed&&t.committed&&(t.owner===owner||t.peerId===owner)&&t.messages.length);}
 export function getPlayThread(id:string){return rows().find(t=>t.id===id);}
 export function playThreads(visitId:string){return rows().filter(t=>t.visitId===visitId&&!t.removed);}

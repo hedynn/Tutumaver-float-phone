@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, Fragment, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, Fragment, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { AlertCircle, Camera, ChevronDown, Image, Info, Plus, Power, RefreshCw, ScanFace, Sparkles, Trash2, Upload } from "lucide-react";
 import type { ImageGenerationSettings as ImageGenerationSettingsType, NovelAiPreset, OpenAiImagePreset } from "@/lib/settings-types";
 import {
@@ -26,6 +26,7 @@ import {
 import { Alert } from "@/components/ui/feedback";
 import { Input, Select, Textarea, Toggle } from "@/components/ui/form";
 import { ConfirmDialog, ContentDialog } from "@/components/ui/modal";
+import { getImageTestRun, getInitialImageTestRun, runImageTest, subscribeImageTestRun } from "./image-test-run";
 import {
     NOVELAI_COMMON_MODELS,
     NOVELAI_NOISE_SCHEDULE_OPTIONS,
@@ -85,8 +86,10 @@ export function ImageGenerationSettings() {
     const [isFetchingModels, setIsFetchingModels] = useState(false);
     const [naiModels, setNaiModels] = useState<string[]>(NOVELAI_COMMON_MODELS);
     const [isFetchingNaiModels, setIsFetchingNaiModels] = useState(false);
-    const [isTesting, setIsTesting] = useState(false);
+    const test = useSyncExternalStore(subscribeImageTestRun, getImageTestRun, getInitialImageTestRun);
+    const isTesting = test.busy;
     const [status, setStatus] = useState<Status | null>(null);
+    const shownStatus = status ?? test.status;
     const [naiTokenStatus, setNaiTokenStatus] = useState<Status | null>(null);
     const [testPreviewUrl, setTestPreviewUrl] = useState<string | null>(null);
     const [pendingDeletePresetId, setPendingDeletePresetId] = useState<string | null>(null);
@@ -174,10 +177,11 @@ export function ImageGenerationSettings() {
     }, [settings.characterReferences, settings.userReferences]);
 
     useEffect(() => {
-        return () => {
-            if (testPreviewUrl) URL.revokeObjectURL(testPreviewUrl);
-        };
-    }, [testPreviewUrl]);
+        if (!test.blob) { setTestPreviewUrl(null); return; }
+        const url = URL.createObjectURL(test.blob);
+        setTestPreviewUrl(url);
+        return () => URL.revokeObjectURL(url);
+    }, [test.blob]);
 
     const persist = useCallback((next: ImageGenerationSettingsType) => {
         setSettings(next);
@@ -330,25 +334,17 @@ export function ImageGenerationSettings() {
         }
     };
 
-    const testGeneration = async () => {
+    const testGeneration = () => {
         setStatus(null);
-        setIsTesting(true);
-        try {
-            const result = await generateImageFromConfiguredApi({userInitiated:true,
+        void runImageTest(async () => {
+            const result = await generateImageFromConfiguredApi({ userInitiated: true,
                 description: settings.provider === "novelai"
                     ? "1girl, solo, upper body, white coffee cup on the wooden table, soft window light"
                     : "一张放在桌面上的白色咖啡杯，柔和自然光，真实照片风格",
                 settings: { ...settings, enabled: true },
             });
-            if (!result) throw new Error("图像生成未返回结果。");
-            if (testPreviewUrl) URL.revokeObjectURL(testPreviewUrl);
-            setTestPreviewUrl(URL.createObjectURL(result.blob));
-            setStatus({ success: true, message: "测试生图成功。" });
-        } catch (err) {
-            setStatus({ success: false, message: err instanceof Error ? err.message : String(err) });
-        } finally {
-            setIsTesting(false);
-        }
+            return result?.blob ?? null;
+        });
     };
 
     const referenceFor = (targetId: string) => targetId.startsWith("user:")
@@ -879,11 +875,11 @@ export function ImageGenerationSettings() {
                     </button>
                 </div>
 
-                {status && (
-                    <div role={status.success ? "status" : "alert"}>
-                        <Alert variant={status.success ? "success" : "danger"}>
+                {shownStatus && (
+                    <div role={shownStatus.success ? "status" : "alert"}>
+                        <Alert variant={shownStatus.success ? "success" : "danger"}>
                             <AlertCircle size={16} className="mt-[2px] shrink-0" />
-                            <span className="break-all leading-[1.5]">{status.message}</span>
+                            <span className="break-all leading-[1.5]">{shownStatus.message}</span>
                         </Alert>
                     </div>
                 )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, LockKeyhole, Plus, Check, Globe2, Pencil, Trash2, X } from "lucide-react";
 import { CHARACTERS_UPDATED_EVENT, loadCharacters } from "@/lib/character-storage";
 import { syncLiveWorldEvent } from "@/lib/live-world-sync";
@@ -18,7 +18,7 @@ const dateLabel = (value: string) => { const d = new Date(value); return Number.
 type Draft = { title: string; detail: string; occurredAt: string; endsAt?: string; visibility: "private" | "public"; category: string; people: WorldlineEvent["people"]; locked: boolean };
 const blankEvent = (): Draft => ({ title: "", detail: "", occurredAt: today(), visibility: "private", category: "", people: {}, locked: false });
 
-export function WorldlineApp({ onClose }: { onClose: () => void }) {
+export function WorldlineApp({ onClose, onGenerationStateChange }: { onClose: () => void; onGenerationStateChange?: (shouldRetain: boolean) => void }) {
   const [state, setState] = useState<WorldlineState>(loadWorldlineState);
   const [tab, setTab] = useState<"overview" | "events" | "people">("overview");
   const [editingWorld, setEditingWorld] = useState(false);
@@ -28,6 +28,8 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
   const [collapsedArchives, setCollapsedArchives] = useState<Record<string, boolean>>({});
   const [aiDirection, setAiDirection] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
+  const aiBusyRef = useRef(false);
+  const [hasGeneratedProgress, setHasGeneratedProgress] = useState(false);
   const [aiError, setAiError] = useState("");
   const [aiOpen, setAiOpen] = useState(false);
   const [aiProposed, setAiProposed] = useState(false);
@@ -48,15 +50,17 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
     const refreshWorld=()=>setState(loadWorldlineState());window.addEventListener("worldline-updated",refreshWorld);
     return () => {window.removeEventListener(CHARACTERS_UPDATED_EVENT, refresh);window.removeEventListener("worldline-updated",refreshWorld);};
   }, []);
+  const retainGeneration = aiBusy || Boolean(aiProposed && draft) || Boolean(hasGeneratedProgress && progressDraft.trim());
+  useEffect(() => { onGenerationStateChange?.(retainGeneration); }, [onGenerationStateChange, retainGeneration]);
   const world = state.worlds.find(w => w.id === state.activeId) ?? state.worlds[0];
   const linkedCount = world?.characterIds.filter(id => characters.some(c => c.id === id)).length ?? 0;
   const apps = [...Object.values(ICONS).filter(item => !["worldline", "appmarket", "resource_hub", "settings", "photos", "music", "reading", "game", "mapmode", "group_chat", "moments", "theme", "resources", "characters", "qa"].includes(item.id)).map(item => ({ id: item.id, name: item.label })), ...loadInstalledCustomApps().map(app => ({ id: `custom_app:${app.id}`, name: app.name }))];
   const save = (next: WorldlineState) => { setState(next); saveWorldlineState(next); };
   const back = () => {
     if (confirmDelete) { setConfirmDelete(null); return; }
-    if (draft) { setDraft(null); return; }
+    if (draft) { setDraft(null); setAiProposed(false); return; }
     if (archiveDraft) { setArchiveDraft(null); return; }
-    if (aiOpen) { setAiOpen(false); return; }
+    if (aiOpen) { if (!aiBusyRef.current) setAiOpen(false); return; }
     if (editingWorld) { setEditingWorld(false); return; }
     onClose();
   };
@@ -101,12 +105,13 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
   const retryLive=async(event:WorldlineEvent)=>{if(!event.liveSource||liveRetry)return;if(event.detail.trim()&&!window.confirm("重新生成将替换当前摘要，是否继续？"))return;setLiveRetry(event.id);try{await syncLiveWorldEvent(event.liveSource.platform,event.liveSource.id,true);setState(loadWorldlineState());}catch(e){setMemoryNotice(e instanceof Error?e.message:"摘要生成失败，请重试");}finally{setLiveRetry(null)}};
   const liveBadge=(e:WorldlineEvent)=>e.liveSource?<span style={{display:"inline-block",background:e.liveSource.platform==="ytb"?"#F01831":"#08A987",color:"#fff",borderRadius:3,padding:"2px 4px",fontSize:"calc(9px * var(--app-text-scale,1))",fontWeight:650,marginRight:6,verticalAlign:"middle"}}>LIVE</span>:null;
   const orderedEvents = [...(world?.events ?? [])].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
-  const openEvent = (event?: WorldlineEvent) => { setEditingId(event?.id ?? null); setDraft(event ? { title: event.title, detail: event.detail, occurredAt: worldlineLocalTime(event.occurredAt), endsAt:event.endsAt?worldlineLocalTime(event.endsAt):undefined, visibility: event.visibility, category: event.category, people: Object.fromEntries(Object.entries(event.people || {}).map(([id, info]) => [id, { ...info, access: info.access === "public" ? "heard" as const : info.access }])), locked: event.locked } : blankEvent()); };
+  const openEvent = (event?: WorldlineEvent) => { setAiProposed(false); setEditingId(event?.id ?? null); setDraft(event ? { title: event.title, detail: event.detail, occurredAt: worldlineLocalTime(event.occurredAt), endsAt:event.endsAt?worldlineLocalTime(event.endsAt):undefined, visibility: event.visibility, category: event.category, people: Object.fromEntries(Object.entries(event.people || {}).map(([id, info]) => [id, { ...info, access: info.access === "public" ? "heard" as const : info.access }])), locked: event.locked } : blankEvent()); };
   const saveProgress = () => {
     if (!world || !progressDraft.trim()) return;
     const text = progressDraft.trim();
     patchWorld({ currentState: text, progressHistory: [...(world.progressHistory || []), { id: uid(), text, recordedAt: new Date().toISOString() }] });
     setProgressDraft("");
+    setHasGeneratedProgress(false);
   };
   const saveArchive = () => {
     if (!world || !archiveDraft?.name.trim() || !archiveDraft.title.trim() || !archiveDraft.content.trim()) return;
@@ -120,17 +125,18 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
     patchWorld({ archive: updated }); setArchiveDraft(null);
   };
   const generate = async () => {
-    if (!world || aiBusy) return;
+    if (!world || aiBusyRef.current) return;
+    aiBusyRef.current = true;
     setAiBusy(true); setAiError("");
     try {
-      if (aiMode === "progress") { setProgressDraft(await proposeWorldlineProgress(world, aiDirection)); setAiOpen(false); setTab("overview"); return; }
+      if (aiMode === "progress") { setProgressDraft(await proposeWorldlineProgress(world, aiDirection)); setHasGeneratedProgress(true); setAiOpen(false); setTab("overview"); return; }
       if (!aiDirection.trim()) throw new Error("请先写推进方向。");
       const result = await proposeWorldlineEvent(world, aiDirection);
       setEditingId(null);
       setDraft({ ...result, occurredAt: worldlineLocalTime(result.occurredAt), endsAt:result.endsAt?worldlineLocalTime(result.endsAt):undefined, visibility: "private", locked: false });
       setAiProposed(true); setAiOpen(false);
     } catch (e) { setAiError(e instanceof Error ? e.message : "生成失败，请重试。"); }
-    finally { setAiBusy(false); }
+    finally { aiBusyRef.current = false; setAiBusy(false); }
   };
   return <div className="wl-app">
     <header className="wl-top"><button aria-label="返回" onClick={back}><ChevronLeft size={21}/></button><span>世界线</span><span className="wl-top-placeholder"/></header>
@@ -147,7 +153,7 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
           </div>) : <div className="wl-hint">按你自己的方式添加分类和条目。已保存的设定会作为 AI 推进时的事实依据。</div>}
           <div className="wl-section-head"><span>当前进度</span><span>每次保存都会留下记录</span></div>
           <button className="wl-ai-entry" onClick={() => { setAiMode("progress"); setAiError(""); setAiOpen(true); }}>让 AI 推进当前进度 <ChevronRight size={16}/></button>
-          <div className="wl-text-card"><span>新进度</span><textarea placeholder="写下新的进度……" value={progressDraft} onChange={e => setProgressDraft(e.target.value)}/><button className="wl-progress-save" disabled={!progressDraft.trim()} onClick={saveProgress}>保存新进度</button></div>
+          <div className="wl-text-card"><span>新进度</span><textarea placeholder="写下新的进度……" value={progressDraft} onChange={e => { setProgressDraft(e.target.value); if (!e.target.value.trim()) setHasGeneratedProgress(false); }}/><button className="wl-progress-save" disabled={!progressDraft.trim()} onClick={saveProgress}>保存新进度</button></div>
           {!!world.progressHistory?.length && <div className="wl-progress-history">
             {[...world.progressHistory].reverse().map(item => <div className="wl-progress-record" key={item.id}>
               <details>
@@ -184,7 +190,7 @@ export function WorldlineApp({ onClose }: { onClose: () => void }) {
     </main>
     {editingWorld && <div className="wl-overlay" onClick={() => setEditingWorld(false)}><div className="wl-sheet" onClick={e => e.stopPropagation()}><div className="wl-sheet-head"><button onClick={() => setEditingWorld(false)}>取消</button><strong>当前世界</strong><button onClick={world ? saveWorldDetails : createWorld} disabled={!worldName.trim()}>保存</button></div><label>世界名称<input autoFocus placeholder="例如：首尔 · 2026" value={worldName} onChange={e => setWorldName(e.target.value)}/></label><label className="wl-setting-note">本地备注（AI 不读取）<textarea placeholder="只给自己看的备忘" value={worldNote} onChange={e => setWorldNote(e.target.value)}/></label>{world && <><h3>世界线绑定的 APP</h3><p className="wl-footnote">关闭后该 APP 的生成不会读取这条世界线。</p><div className="wl-bindings">{apps.map(app => <label key={app.id}><span>{app.name}</span><input type="checkbox" checked={worldlineEnabledForApp(world, app.id)} onChange={e => patchWorld({ appBindings: { ...world.appBindings, [app.id]: e.target.checked } })}/></label>)}</div></>}</div></div>}
     {archiveDraft && <div className="wl-editor"><header className="wl-top"><button onClick={() => setArchiveDraft(null)}><X size={21}/></button><span>{archiveDraft.entryId ? "编辑条目" : "档案条目"}</span><button className="wl-save" onClick={saveArchive} disabled={!archiveDraft.name.trim() || !archiveDraft.title.trim() || !archiveDraft.content.trim()}>保存</button></header><div className="wl-editor-scroll"><div className="wl-form-group"><label>分类名称<input placeholder="例如：节目设定" value={archiveDraft.name} onChange={e => setArchiveDraft({ ...archiveDraft, name: e.target.value })}/></label><label>条目标题<input placeholder="例如：播出规则" value={archiveDraft.title} onChange={e => setArchiveDraft({ ...archiveDraft, title: e.target.value })}/></label><label>内容<textarea placeholder="一条只写一个设定，方便以后单独编辑。" value={archiveDraft.content} onChange={e => setArchiveDraft({ ...archiveDraft, content: e.target.value })}/></label></div>{archiveDraft.entryId && <button className="wl-danger" onClick={() => { if (!world) return; patchWorld({ archive: world.archive.map(c => c.id === archiveDraft.categoryId ? { ...c, entries: c.entries.filter(e => e.id !== archiveDraft.entryId) } : c).filter(c => c.entries.length) }); setArchiveDraft(null); }}>删除这条档案</button>}</div></div>}
-    {aiOpen && <div className="wl-overlay" onClick={() => setAiOpen(false)}><div className="wl-sheet" onClick={e => e.stopPropagation()}><div className="wl-sheet-head"><button onClick={() => setAiOpen(false)}>取消</button><strong>{aiMode === "progress" ? "推进当前进度" : "推进一件事"}</strong><span/></div><p className="wl-footnote">{aiMode === "progress" ? "只参考世界档案、广播历史、已公开事件与公开日程；生成后会填入进度输入框，由你审核保存。" : "生成一条待审核事件；不会覆盖已锁定事实，也不会自动写进角色记忆。"}</p><label>给 AI 的方向<textarea className="wl-ai-direction" placeholder="例如：从 EP.1 播出后的一周推进，角色各自知道的事情不能越界……" value={aiDirection} onChange={e => setAiDirection(e.target.value)}/></label>{aiError && <p className="wl-ai-error">{aiError}</p>}<button className="wl-primary wl-ai-generate" disabled={(aiMode === "event" && !aiDirection.trim()) || aiBusy} onClick={generate}>{aiBusy ? "生成中…" : "生成草稿"}</button></div></div>}
+    {aiOpen && <div className="wl-overlay" onClick={() => { if (!aiBusyRef.current) setAiOpen(false); }}><div className="wl-sheet" onClick={e => e.stopPropagation()}><div className="wl-sheet-head"><button disabled={aiBusy} onClick={() => { if (!aiBusyRef.current) setAiOpen(false); }}>取消</button><strong>{aiMode === "progress" ? "推进当前进度" : "推进一件事"}</strong><span/></div><p className="wl-footnote">{aiMode === "progress" ? "只参考世界档案、广播历史、已公开事件与公开日程；生成后会填入进度输入框，由你审核保存。" : "生成一条待审核事件；不会覆盖已锁定事实，也不会自动写进角色记忆。"}</p><label>给 AI 的方向<textarea className="wl-ai-direction" placeholder="例如：从 EP.1 播出后的一周推进，角色各自知道的事情不能越界……" value={aiDirection} onChange={e => setAiDirection(e.target.value)}/></label>{aiError && <p className="wl-ai-error">{aiError}</p>}<button className="wl-primary wl-ai-generate" disabled={(aiMode === "event" && !aiDirection.trim()) || aiBusy} onClick={generate}>{aiBusy ? "生成中…" : "生成草稿"}</button></div></div>}
     {draft && world?.events.find(e=>e.id===editingId)?.liveSource ? <div className="wl-editor"><header className="wl-top"><button onClick={()=>setDraft(null)}><X size={21}/></button><span>编辑直播事件</span><button className="wl-save" onClick={saveEvent}>完成</button></header><div className="wl-editor-scroll"><div className="wl-form-group"><strong>{draft.title}</strong><p className="wl-footnote">{worldlineTimeLabel(world.events.find(e=>e.id===editingId)!,true)} · 已锁定公开事件</p><label>公开摘要<textarea value={draft.detail} onChange={e=>setDraft({...draft,detail:e.target.value})}/></label><div className="wl-pills">{Object.keys(draft.people).map(id=><span key={id}>{characters.find(c=>c.id===id)?.name||"已移除角色"} · 亲历</span>)}</div></div></div></div> : draft && <div className="wl-editor"><header className="wl-top"><button onClick={() => { setDraft(null); setAiProposed(false); }}><X size={21}/></button><span>{editingId ? "编辑事件" : aiProposed ? "审核 AI 草稿" : "新事件"}</span><button className="wl-save" onClick={saveEvent} disabled={!draft.title.trim()||!!worldlineTimeError(draft.occurredAt,draft.endsAt)}>完成</button></header><div className="wl-editor-scroll">{aiProposed && <p className="wl-ai-note">AI 只生成草稿。请检查事实、时间和每位角色知道的内容；点击完成后才会保存。</p>}<div className="wl-form-group"><label>标题<input placeholder="发生了什么？" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })}/></label><div className="wl-time-editor"><span className="wl-time-caption">事件时间</span><div className="wl-segment wl-time-mode"><button className={draft.endsAt===undefined?"active":""} onClick={()=>setDraft({...draft,endsAt:undefined})}>具体时刻</button><button className={draft.endsAt!==undefined?"active":""} onClick={()=>setDraft({...draft,endsAt:draft.endsAt??worldlineLocalTime(new Date((Date.parse(draft.occurredAt)||Date.now())+3600000).toISOString())})}>时间段</button></div><span className="wl-time-caption">{draft.endsAt===undefined?"发生时间":"开始时间"}</span><div className="wl-time-row"><label>日期<input aria-label="事件开始日期" type="date" value={draft.occurredAt.slice(0,10)} onChange={e=>setDraft({...draft,occurredAt:`${e.target.value}T${draft.occurredAt.slice(11)||"00:00"}`})}/></label><label>时间<input aria-label="事件开始时间" type="time" step="60" value={draft.occurredAt.slice(11)} onChange={e=>setDraft({...draft,occurredAt:`${draft.occurredAt.slice(0,10)}T${e.target.value}`})}/></label></div>{draft.endsAt!==undefined&&<><span className="wl-time-caption">结束时间</span><div className="wl-time-row"><label>日期<input aria-label="事件结束日期" type="date" value={draft.endsAt.slice(0,10)} onChange={e=>setDraft({...draft,endsAt:`${e.target.value}T${draft.endsAt?.slice(11)||"00:00"}`})}/></label><label>时间<input aria-label="事件结束时间" type="time" step="60" value={draft.endsAt.slice(11)} onChange={e=>setDraft({...draft,endsAt:`${draft.endsAt?.slice(0,10)}T${e.target.value}`})}/></label></div></>}{worldlineTimeError(draft.occurredAt,draft.endsAt)&&<p className="wl-time-error" role="alert">{worldlineTimeError(draft.occurredAt,draft.endsAt)}</p>}</div><label>经过<textarea placeholder="只写确认发生的事实；人物各自的理解写在下面。" value={draft.detail} onChange={e => setDraft({ ...draft, detail: e.target.value })}/></label><label>分类<input placeholder="可选，如演出、恋综、日常" value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })}/></label></div><div className="wl-section-head"><span>公开程度</span></div><div className="wl-segment"><button className={draft.visibility === "private" ? "active" : ""} onClick={() => setDraft({ ...draft, visibility: "private" })}>未公开</button><button className={draft.visibility === "public" ? "active" : ""} onClick={() => setDraft({ ...draft, visibility: "public" })}>已公开</button></div><p className="wl-footnote">已公开事件会进入所有角色可见的公共事实，也可供已绑定的公开平台参考；不会自动发帖。</p><div className="wl-section-head"><span>角色知情</span><span>{Object.keys(draft.people).length} 人</span></div><p className="wl-footnote">未公开事件仅勾选角色可知：单人进入短期，多人进入共享；已公开事件所有角色都知道。勾选角色可追加其亲历细节和个人想法。</p>{characters.map(char => { const info = draft.people[char.id]; return <div className="wl-knowledge" key={char.id}><button onClick={() => { const people = { ...draft.people }; if (info) delete people[char.id]; else people[char.id] = { access: "witnessed", perspective: "" }; setDraft({ ...draft, people }); }}><span className="wl-avatar">{char.avatar ? <img src={char.avatar} alt=""/> : char.name.slice(0, 1)}</span><strong>{char.name}</strong><span className={`wl-checkbox ${info ? "checked" : ""}`}>{info && <Check size={13}/>}</span></button>{info && <div className="wl-knowledge-extra"><select value={info.access} onChange={e => setDraft({ ...draft, people: { ...draft.people, [char.id]: { ...info, access: e.target.value as WorldlineAccess } } })}><option value="witnessed">亲历</option><option value="heard">后来得知</option></select><textarea placeholder="这个角色的个人想法或额外细节（与事件经过一起读取）" value={info.perspective} onChange={e => setDraft({ ...draft, people: { ...draft.people, [char.id]: { ...info, perspective: e.target.value } } })}/></div>}</div>; })}<button className="wl-lock" onClick={() => setDraft({ ...draft, locked: !draft.locked })}><LockKeyhole size={17}/> 标记为已锁定事实 <span className={`wl-checkbox ${draft.locked ? "checked" : ""}`}>{draft.locked && <Check size={13}/>}</span></button></div></div>}
     {memoryNotice && <div className="wl-memory-notice" role="status">{memoryNotice}<button onClick={() => setMemoryNotice("")}>知道了</button></div>}
     {confirmDelete && <div className="wl-overlay"><div className="wl-confirm"><h3>删除这件事？</h3><p>这件事会从世界线和角色短期事件中移除。已生成的长期记忆摘要不会自动撤回。</p><button onClick={() => { const event=world!.events.find(e=>e.id===confirmDelete);if(event?.liveSource){dismissLiveWorldEvent(event);setState(loadWorldlineState());}else patchWorld({ events: world!.events.filter(e => e.id !== confirmDelete) }); setConfirmDelete(null); setExpandedId(null); setMemoryNotice("事件已删除。如果曾提炼成长期记忆，请到记忆库手动核对旧摘要。"); }}>删除事件</button><button onClick={() => setConfirmDelete(null)}>取消</button></div></div>}

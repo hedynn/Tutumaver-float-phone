@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -63,6 +63,8 @@ import { loadUserIdentities, resolveUserIdentity } from "@/lib/settings-storage"
 
 type Props = {
   onClose: () => void;
+  isActive?: boolean;
+  onGenerationStateChange?: (shouldRetain: boolean) => void;
 };
 
 type Screen = "home" | "setup" | "interview" | "generating" | "article";
@@ -206,7 +208,7 @@ function BackgroundLayer({ imageUrl }: { imageUrl?: string | null }) {
   );
 }
 
-export function InterviewMagazineApp({ onClose }: Props) {
+export function InterviewMagazineApp({ onClose, isActive = true, onGenerationStateChange }: Props) {
   const [screen, setScreen] = useState<Screen>("home");
   const [issues, setIssues] = useState<InterviewIssue[]>([]);
   const [drafts, setDrafts] = useState<InterviewDraft[]>([]);
@@ -260,9 +262,15 @@ export function InterviewMagazineApp({ onClose }: Props) {
     setUserIdentityId(resolveSuggestedIdentityId(firstCharacterId ? [firstCharacterId] : [], loadedIdentities));
   }, []);
 
+  // The live transcript is a draft until the user leaves the recording or publishes it.
+  // Keep that draft and any in-flight turn when the shell merely hides this app.
+  useLayoutEffect(() => {
+    onGenerationStateChange?.(screen === "interview" || screen === "generating");
+  }, [screen, onGenerationStateChange]);
+
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, phase]);
+    if (isActive) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [isActive, messages, phase]);
 
   useEffect(() => {
     if (userIdentities.length === 0) return;
@@ -790,6 +798,7 @@ export function InterviewMagazineApp({ onClose }: Props) {
           />
         ) : screen === "interview" ? (
           <InterviewScreen
+            isActive={isActive}
             theme={theme}
             programmeName={programme.name}
             hostName={selectedHostName}
@@ -1327,6 +1336,7 @@ function SetupScreen({
 }
 
 function InterviewScreen({
+  isActive,
   theme,
   programmeName,
   hostName,
@@ -1355,6 +1365,7 @@ function InterviewScreen({
   onWrap,
   onAbort,
 }: {
+  isActive: boolean;
   theme: string;
   programmeName: string;
   hostName: string;
@@ -1451,7 +1462,7 @@ function InterviewScreen({
                 <div className={`interview-glass-panel p-4 max-w-[85%] ${isUser ? 'bg-white/10 border-white/20' : 'bg-white/5 border-white/10'}`}>
                   <SmallCaps className={`mb-1 flex items-center ${isUser ? 'text-white/40 justify-end' : 'text-white/60'}`}>
                     {isUser ? '用户 // 共同受访' : `[ ${speakerName.toUpperCase()} ]`}
-                    {message.role === "character" && <InterviewVoiceButton key={message.content} text={message.content} characterId={message.speakerCharacterId} />}
+                    {isActive && message.role === "character" && <InterviewVoiceButton key={message.content} text={message.content} characterId={message.speakerCharacterId} />}
                   </SmallCaps>
                   <p className="text-[calc(15px*var(--app-text-scale,1))] leading-relaxed text-white/90 whitespace-pre-wrap">
                     {isUser ? message.content : <InterviewBilingualAnswer text={message.content} />}

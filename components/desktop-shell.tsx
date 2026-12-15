@@ -44,7 +44,7 @@ import { SmsApp } from "@/components/sms/sms-app";
 import { PhoneApp } from "@/components/phone/phone-app";
 import { TwitterApp } from "@/components/twitter/twitter-app";
 import { TheqooApp } from "@/components/theqoo/theqoo-app";
-import { QuestionBoxApp } from "@/components/question-box/question-box-app";
+import { InterviewMagazinePane, QuestionBoxPane, RetainedGenerationPane } from "@/components/retained-generation-panes";
 import { maybeGenerateLysnBackgroundMessage } from "@/lib/lysn-background";
 import { maybeGenerateSmsBackgroundMessage } from "@/lib/sms-background";
 import { PhoneSettingsApp } from "@/components/phone-settings-app";
@@ -74,7 +74,6 @@ import { PhoneResourcesApp, type ResourceSubPage } from "@/components/phone-reso
 import { CheckPhoneApp } from "@/components/checkphone/checkphone-app";
 import { ShoppingApp } from "@/components/shopping/shopping-app";
 import { GameHubApp } from "@/components/game/game-hub-app";
-import InterviewMagazineApp from "@/components/interview/interview-magazine-app";
 import { AppMarketApp } from "@/components/app-market/app-market-app";
 import { CustomAppRunner } from "@/components/app-market/custom-app-runner";
 import { CustomAppForegroundBoundary } from "@/components/app-market/custom-app-failure";
@@ -4477,15 +4476,11 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     if (activeApp === "phone") {
       return <PhoneApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
     }
-    if (activeApp === "twitter") {
-      return <TwitterApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
-    }
+    if (activeApp === "twitter") return null;
     if (activeApp === "theqoo") {
       return null;
     }
-    if (activeApp === "question_box") {
-      return <QuestionBoxApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
-    }
+    if (activeApp === "question_box") return null;
 
     if (activeApp === "characters") {
       return (
@@ -4519,13 +4514,11 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       return <MusicApp onClose={() => setActiveApp(null)} />;
     }
 
-    if (activeApp === "worldline") {
-      return <WorldlineApp onClose={() => setActiveApp(null)} />;
-    }
+    if (activeApp === "worldline") return null;
     if (activeApp === "calendar") {
       return <PhoneCalendarApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
     }
-    if (activeApp === "novel") return <NovelApp onClose={() => setActiveApp(null)} onNotice={setNotice}/>;
+    if (activeApp === "novel") return null;
     if (activeApp === "netflix") return null;
     if (activeApp === "qa") {
       return (
@@ -4538,9 +4531,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       return <ResourceHubApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
     }
 
-    if (activeApp === "diary") {
-      return <DiaryApp onClose={() => setActiveApp(null)} />;
-    }
+    if (activeApp === "diary") return null;
 
     if (activeApp === "xiaohongshu") {
       return null;
@@ -4555,9 +4546,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       return <ReadingApp onClose={() => setActiveApp(null)} />;
     }
 
-    if (activeApp === "mapmode") {
-      return <MapApp onClose={() => setActiveApp(null)} />;
-    }
+    if (activeApp === "mapmode") return null;
 
     if (activeApp === "dwelling") {
       // DwellingApp is rendered separately (kept alive) — see below
@@ -4594,9 +4583,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       );
     }
 
-    if (activeApp === "interview_magazine") {
-      return <InterviewMagazineApp onClose={() => setActiveApp(null)} />;
-    }
+    if (activeApp === "interview_magazine") return null;
 
     return activeApp in ICONS
       ? <PhonePlaceholderApp icon={ICONS[activeApp as IconId]} onClose={() => setActiveApp(null)} />
@@ -5226,7 +5213,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                   </>
                 ) : (
                   <>
-                    <section className="phone-app-pane" style={activeApp === "story" || activeApp === "chat" || activeApp === "weverse" || activeApp === "ytb" || activeApp === "netflix" || activeApp === "dwelling" || activeApp === "xiaohongshu" || activeApp === "shopping" || activeApp === "theqoo" || activeApp === toCustomAppIconId("theqoo.float.forum") ? { display: "none" } : undefined}>
+                    <section className="phone-app-pane" style={["story", "novel", "worldline", "mapmode", "question_box", "interview_magazine", "twitter", "diary"].includes(activeApp) || activeApp === "chat" || activeApp === "weverse" || activeApp === "ytb" || activeApp === "netflix" || activeApp === "dwelling" || activeApp === "xiaohongshu" || activeApp === "shopping" || activeApp === "theqoo" || activeApp === toCustomAppIconId("theqoo.float.forum") ? { display: "none" } : undefined}>
                       {renderAppBody()}
                     </section>
                     {/* DwellingApp stays mounted while generating — auto-unmounts when idle */}
@@ -5242,6 +5229,13 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                   </>
                 )}
                 <StoryAppHost visible={activeApp === "story"} onClose={() => setActiveApp(app => app === "story" ? null : app)} />
+                <RetainedGenerationPane visible={activeApp === "novel"} render={retain => <NovelApp isActive={activeApp === "novel"} onGenerationStateChange={retain} onClose={() => setActiveApp(app => app === "novel" ? null : app)} onNotice={setNotice} />} />
+                <RetainedGenerationPane visible={activeApp === "worldline"} render={retain => <WorldlineApp onGenerationStateChange={retain} onClose={() => setActiveApp(app => app === "worldline" ? null : app)} />} />
+                <RetainedGenerationPane visible={activeApp === "mapmode"} render={retain => <MapApp isActive={activeApp === "mapmode"} onGenerationStateChange={retain} onClose={() => setActiveApp(app => app === "mapmode" ? null : app)} />} />
+                <QuestionBoxPane visible={activeApp === "question_box"} onClose={() => setActiveApp(app => app === "question_box" ? null : app)} onNotice={setNotice} />
+                <InterviewMagazinePane visible={activeApp === "interview_magazine"} onClose={() => setActiveApp(app => app === "interview_magazine" ? null : app)} />
+                <RetainedGenerationPane visible={activeApp === "twitter"} render={retain => <TwitterApp isActive={activeApp === "twitter"} onGenerationStateChange={retain} onClose={() => setActiveApp(app => app === "twitter" ? null : app)} onNotice={setNotice} />} />
+                <RetainedGenerationPane visible={activeApp === "diary"} render={retain => <DiaryApp isActive={activeApp === "diary"} onGenerationStateChange={retain} onClose={() => setActiveApp(app => app === "diary" ? null : app)} />} />
                 {(chatVisited||activeApp==="chat")&&<section className="phone-app-pane" style={activeApp!=="chat"?{display:"none"}:undefined}><PhoneChatApp onClose={handleCloseChat} initialSessionId={chatInitSessionId} onSessionChange={setActiveChatSession}/></section>}
                 {(netflixVisited||activeApp==="netflix")&&<section className="phone-app-pane" style={activeApp!=="netflix"?{display:"none"}:undefined}><NetflixApp visible={activeApp==="netflix"} onClose={()=>setActiveApp(null)}/></section>}
                 {(ytbVisited||activeApp==="ytb")&&<section className="phone-app-pane" style={activeApp!=="ytb"?{display:"none"}:undefined}><YtbApp visible={activeApp==="ytb"} onClose={()=>setActiveApp(null)} onNotice={setNotice}/></section>}

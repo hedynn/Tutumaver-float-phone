@@ -86,7 +86,7 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
   const { onNotice, feedback: generationFeedback } = useGenerationFeedback(busy ? (generationKind === "search" ? "正在生成搜索结果…" : "正在刷新 theqoo 帖子…") : moreCommentsPostId ? "正在生成更多评论…" : imageBusy ? "正在生成图片…" : publishing ? "正在发布帖子…" : commentBusy ? "正在发布评论…" : null, externalNotice, visible);
   const [imagePrompt, setImagePrompt] = useState("");
   const [includeImageUserReference,setIncludeImageUserReference] = useState(false);
-  const [imagePreview,setImagePreview]=useState<{ref:string;prompt:string;targetId:string|null}|null>(null);
+  const [imagePreview,setImagePreview]=useState<{postId:string;ref:string;prompt:string;targetId:string|null}|null>(null);
   const [textImageDraft, setTextImageDraft] = useState("");
   const [textImageTargetId, setTextImageTargetId] = useState<string | null>(null);
   const [imageTargetId, setImageTargetId] = useState<string | null>(null);
@@ -127,11 +127,13 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
     }).catch(() => { /* Keep the legacy data for the next migration attempt. */ });
     return () => { cancelled = true; };
   }, []);
+  // Refresh, publishing, comments and media all complete into this app's state.
+  // Keep an unconfirmed generated image available without automatically applying it.
+  const retainGeneration = busy || moreCommentsPostId !== null || publishing || commentBusy || imageBusy || imagePreview !== null;
   useEffect(() => {
-    const generating = busy || moreCommentsPostId !== null;
-    onBusyChange?.(generating);
-    if (!visible && !generating) onIdle?.();
-  }, [busy, moreCommentsPostId, visible, onBusyChange, onIdle]);
+    onBusyChange?.(retainGeneration);
+    if (!visible && !retainGeneration) onIdle?.();
+  }, [retainGeneration, visible, onBusyChange, onIdle]);
 
   const visiblePosts = dedupeTheqooPosts(state.posts).filter(p => {
     if (page === "favorites" && !p.favorite) return false;
@@ -140,9 +142,14 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
     return true;
   });
 
+  const closeImageEditor = () => {
+    if (imageBusy) return;
+    setImageEditor(false);
+    setImagePreview(null);
+  };
   const goBack = () => {
     if (shareOpen) { setShareOpen(false); return; }
-    if (imageEditor) { setImageEditor(false); return; }
+    if (imageEditor) { closeImageEditor(); return; }
     if (page === "detail") { setPage(previousPage); return; }
     if (page === "editor") { setPage(selected ? "detail" : "home"); return; }
     if (languageOpen) { setLanguageOpen(false); return; }
@@ -152,7 +159,7 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
     }
     if (page === "my") { setPage("settings"); return; }
     if (page === "settings") { setPage("home"); return; }
-    onClose(busyRef.current || moreBusyRef.current);
+    onClose(retainGeneration || busyRef.current || moreBusyRef.current);
   };
 
   const openPost = (p: TheqooPost) => {
@@ -353,7 +360,7 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
       const description = `韩国匿名论坛 theqoo 帖子配图。图片生成提示词与画面中出现的所有可见文字都必须使用简体中文，禁止出现韩文/韩语文字。排版清楚，不使用真人肖像。${imagePrompt.trim() ? `中文画面描述：${imagePrompt.trim()}` : "以简约论坛信息卡片或氛围配图呈现，不包含具体人物姓名或帖子标题。"}`;
       const result = await generateImageFromConfiguredApi({userInitiated:true, description, appId: "theqoo", includeUserReference: includeImageUserReference, userReferenceMode: "solo" });
       if (!result) throw new Error("生图没有返回图片，请检查生图设置。");
-      setImagePreview({ref:result.mediaRef,prompt:imagePrompt.trim(),targetId:imageTargetId});
+      setImagePreview({postId:post.id,ref:result.mediaRef,prompt:imagePrompt.trim(),targetId:imageTargetId});
       onNotice('图片已生成，请确认是否使用');
     } catch (error) {
       onNotice?.(error instanceof Error ? `操作失败：${error.message}` : "生图失败，请重试。");
@@ -596,8 +603,8 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
       <GroupShareTargets onSelect={shareTo}/><div className={styles.recipientList}>{characters.map(char => <button key={char.id} onClick={() => shareTo(char.id)}>{char.name}<ChevronRight size={17} /></button>)}{!characters.length && <p>{t("연락처가 없습니다.", "还没有角色联系人。")}</p>}</div>
     </div></div>}
 
-    {imageEditor && selected && <div className={styles.overlay} onClick={() => setImageEditor(false)}><div className={styles.dialog} onClick={e => e.stopPropagation()}>
-      <div className={styles.dialogTitle}>{t("사진 관리", "配图管理")}<button onClick={() => setImageEditor(false)}><X size={20} /></button></div>
+    {imageEditor && selected && <div className={styles.overlay} onClick={closeImageEditor}><div className={styles.dialog} onClick={e => e.stopPropagation()}>
+      <div className={styles.dialogTitle}>{t("사진 관리", "配图管理")}<button disabled={imageBusy} onClick={closeImageEditor}><X size={20} /></button></div>
       <div className={styles.imageList}>{imagesOf(selected).map(image => <div className={styles.imageListRow} key={image.id}>
         <span>{image.kind === "text" ? (image.translatedText || image.originalText || "文字图") : image.prompt || t("생성 이미지", "生成图片")}</span>
         {image.kind === "text"
@@ -609,7 +616,7 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
       <label className={styles.imageLabel}>{t("문자 이미지 · 중국어", "添加文字图 · 仅中文")}<textarea value={textImageDraft} onChange={e => setTextImageDraft(e.target.value)} placeholder="输入中文文字图内容；不会调用翻译 API" /></label>
       <button className={styles.secondary} disabled={imageBusy || !textImageDraft.trim()} onClick={() => void addTextImage()}>{textImageTargetId ? t("문자 이미지 저장", "保存文字图") : t("문자 이미지 추가", "添加文字图")}</button>
       <label className={styles.imageLabel}>{imageTargetId ? t("이미지 재생성 · 중국어 설명", "重新生成 · 中文描述") : t("AI 이미지 · 중국어 설명", "AI 生图 · 中文描述")}<textarea value={imagePrompt} onChange={e => setImagePrompt(e.target.value)} placeholder="图片描述请直接写中文；生成图内文字也只使用中文" /></label>
-      {imagePreview&&<><ForumImage assetId={imagePreview.ref}/><button className={styles.primary} disabled={imageBusy} onClick={()=>{const image={id:imagePreview.targetId||newId(),kind:'generated' as const,mediaRef:imagePreview.ref,prompt:imagePreview.prompt};const images=imagesOf(selected);const index=images.findIndex(i=>i.id===image.id);if(index>=0)images[index]=image;else images.push(image);replaceImages(selected,images);setImagePreview(null);setImageEditor(false);}}>使用这张图</button></>}
+      {imagePreview?.postId===selected.id&&<><ForumImage assetId={imagePreview.ref}/><button className={styles.primary} disabled={imageBusy} onClick={()=>{const image={id:imagePreview.targetId||newId(),kind:'generated' as const,mediaRef:imagePreview.ref,prompt:imagePreview.prompt};const images=imagesOf(selected);const index=images.findIndex(i=>i.id===image.id);if(index>=0)images[index]=image;else images.push(image);replaceImages(selected,images);setImagePreview(null);setImageEditor(false);}}>使用这张图</button></>}
       <label className="ti-user-reference"><input type="checkbox" checked={includeImageUserReference} disabled={imageBusy} onChange={e=>setIncludeImageUserReference(e.target.checked)}/><span>参考当前用户的提示词和参考图（User 单人）</span></label>
       <button className={styles.primary} disabled={imageBusy} onClick={() => void generateImage()}>{imageBusy ? t("생성 중…", "生成中…") : imageTargetId ? t("다시 생성", "重新生图") : t("이미지 생성", "生成图片预览")}</button>
     </div></div>}

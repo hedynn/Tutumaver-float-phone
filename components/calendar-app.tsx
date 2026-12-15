@@ -60,6 +60,9 @@ import { CalendarDetailPage } from "./calendar/detail-page";
 import { CalendarEventEditModal, type CalendarEventDraft } from "./calendar/event-edit-modal";
 import { removeWeverseScheduleItemEverywhere, syncCalendarProjectionBackToWeverse } from "@/lib/weverse-schedule-sync";
 
+// A remounted Calendar should not launch a second paid automatic request for the same week.
+const runningCalendarAutoWeeks = new Set<string>();
+
 type OwnerOption = {
   key: string;
   ownerType: CalendarOwnerType;
@@ -289,19 +292,20 @@ export function PhoneCalendarApp({
   useEffect(() => {
     if (!selectedOwner || !autoGenerateEnabled || selectedOwner.ownerType !== "character" || isGenerating) return;
     const autoKey = `${selectedOwner.ownerType}:${selectedOwner.ownerId}:${weekStart}`;
-    if (autoAttemptedRef.current.has(autoKey)) return;
+    if (autoAttemptedRef.current.has(autoKey) || runningCalendarAutoWeeks.has(autoKey)) return;
     const existing = loadOwnerCalendarPlans(selectedOwner.ownerType, selectedOwner.ownerId)
       .find(plan => plan.weekStart === weekStart);
     if (existing && existing.items.length > 0) return;
     void (async () => {
       autoAttemptedRef.current.add(autoKey);
+      runningCalendarAutoWeeks.add(autoKey);
       setIsGenerating(true);
       try {
         const result = await generateWeeklyCalendarSchedule(selectedOwner.ownerType, selectedOwner.ownerId, weekStart);
         if (!result.success) { onNotice(`自动生成失败：${result.error || "请重试"}`); return; }
         refreshPlans(); onNotice("已自动生成本周角色日程");
       } catch(error) { onNotice(`自动生成失败：${error instanceof Error ? error.message : String(error)}`); }
-      finally { setIsGenerating(false); }
+      finally { runningCalendarAutoWeeks.delete(autoKey); setIsGenerating(false); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoGenerateEnabled, isGenerating, selectedOwner, weekStart]);

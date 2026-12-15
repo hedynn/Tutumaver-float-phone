@@ -9,7 +9,7 @@ import {useSnapshotNavigation} from "@/lib/shared-snapshot-navigation";
 import { AppNotificationSetting, useSocialNotices } from "@/components/social/app-notifications";
 import { readSocialTarget } from "@/lib/social-notifications";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Check, ChevronDown, ChevronRight, Clock3, Plus, RefreshCw, Send, Settings2, Share2, Trash2, X } from "lucide-react";
 import { pushChatMessage } from "@/lib/chat-storage";
 import type { QuestionBoxSnapshot } from "@/lib/question-box-chat";
@@ -42,9 +42,16 @@ async function imageData(file: File, cover: boolean): Promise<string> {
   } finally { bitmap.close(); }
 }
 
-export function QuestionBoxApp({ onClose, onNotice }: { onClose: () => void; onNotice?: (text: string) => void }) {
+type QuestionBoxProps = {
+  onClose: () => void;
+  onNotice?: (text: string) => void;
+  isActive?: boolean;
+  onGenerationStateChange?: (shouldRetain: boolean) => void;
+};
+
+export function QuestionBoxApp({ onClose, onNotice, isActive = true, onGenerationStateChange }: QuestionBoxProps) {
   const [state, setState] = useState<BoxState>(() => loadBoxState());
- useSnapshotNavigation('question_box',target=>{const source=loadBoxState().sessions.find(box=>box.id===(target.parentId||target.id));if(!source?.questions.some(q=>q.id===target.id)){onNotice?.('原问题已删除，已分享的快照仍可查看');return;}setBoxId(source.id);setBoxOrigin(source.endsAt>Date.now()?'home':'archive');setPage('box');window.setTimeout(()=>document.getElementById('question-'+target.id)?.scrollIntoView({block:'center'}),100);});
+ useSnapshotNavigation('question_box',target=>{const source=loadBoxState().sessions.find(box=>box.id===(target.parentId||target.id));if(!source?.questions.some(q=>q.id===target.id)){onNotice?.('原问题已删除，已分享的快照仍可查看');return;}setBoxId(source.id);setBoxOrigin(source.endsAt>Date.now()?'home':'archive');setPage('box');window.setTimeout(()=>document.getElementById('question-'+target.id)?.scrollIntoView({block:'center'}),100);}, isActive);
   useEffect(()=>{const fn=(e:Event)=>{const n=(e as CustomEvent).detail;if(n.app==='question_box'){setBoxId(n.targetId);setPage('box');}};window.addEventListener('social-notification-open',fn);return()=>window.removeEventListener('social-notification-open',fn);},[]);
   const [page, setPage] = useState<Page>("home");
   const [boxOrigin, setBoxOrigin] = useState<"home" | "archive">("home");
@@ -58,6 +65,15 @@ export function QuestionBoxApp({ onClose, onNotice }: { onClose: () => void; onN
   const [boxId, setBoxId] = useState<string | null>(null);
   const [expandedQuestion, setExpandedQuestion] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const generationRunning = useRef(false);
+  const beginGeneration = () => {
+    generationRunning.current = true;
+    setBusy(true);
+  };
+  const finishGeneration = () => {
+    generationRunning.current = false;
+    setBusy(false);
+  };
   const [topic, setTopic] = useState("");
   const [topicMode, setTopicMode] = useState<BoxTopicMode>("persona");
   const [duration, setDuration] = useState(24);
@@ -69,6 +85,10 @@ export function QuestionBoxApp({ onClose, onNotice }: { onClose: () => void; onN
   const [deliveryMode, setDeliveryMode] = useState<"solo" | "mixed">("solo");
   const characters = useMemo(() => loadCharacters(), []);
   useEffect(() => saveBoxState(state), [state]);
+  useEffect(() => {
+    // Runs after the state persistence effect above.
+    onGenerationStateChange?.(busy);
+  }, [busy, onGenerationStateChange]);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
   useEffect(() => { const reload = () => setUserIdentity(resolveUserIdentity(undefined, "question_box")); window.addEventListener(USER_IDENTITIES_UPDATED_EVENT, reload); return () => window.removeEventListener(USER_IDENTITIES_UPDATED_EVENT, reload); }, []);
 
@@ -80,8 +100,8 @@ export function QuestionBoxApp({ onClose, onNotice }: { onClose: () => void; onN
   const unreadBoxes = new Set(notices.filter(notice => notice.app === "question_box" && !notice.read).map(notice => notice.targetId));
   const currentBoxUnread = page === "box" && !!boxId && unreadBoxes.has(boxId);
   useEffect(() => {
-    if (boxId && currentBoxUnread) readSocialTarget("question_box", boxId);
-  }, [boxId, currentBoxUnread]);
+    if (isActive && boxId && currentBoxUnread) readSocialTarget("question_box", boxId);
+  }, [boxId, currentBoxUnread, isActive]);
   const name = (ownerId: string) => ownerId === "user" ? userIdentity?.name || "U" : characters.find(c => c.id === ownerId)?.name || "已移除的角色";
   const fallbackAvatar = (ownerId: string) => ownerId === "user" ? userIdentity?.avatarUrl || "" : characters.find(c => c.id === ownerId)?.avatar || "";
   const profile = (ownerId: string, archived = false, row?: BoxSession): BoxProfile => archived ? row?.profileSnapshot || {} : state.profiles[ownerId] || {};
@@ -116,13 +136,13 @@ export function QuestionBoxApp({ onClose, onNotice }: { onClose: () => void; onN
   };
   const refresh = async (mode: "questions" | "answers" = "questions") => {
     const target = box;
-    if (!target || !boxOpen || busy) return;
+    if (!target || !boxOpen || generationRunning.current) return;
     setModal(null);
     if (mode === "answers" && (target.ownerId === "user" || !target.questions.some(question => !question.answer))) {
       onNotice?.("暂无待答问题。");
       return;
     }
-    setBusy(true);
+    beginGeneration();
     try {
       const requested = mode === "questions" ? randomCount(target.maxQuestions) : 0;
       const batch = mode === "questions"
@@ -148,26 +168,26 @@ export function QuestionBoxApp({ onClose, onNotice }: { onClose: () => void; onN
       onNotice?.(`${notices.join("；")}。`);
     } catch (error) {
       onNotice?.(error instanceof Error ? error.message : "刷新失败，请重试。");
-    } finally { setBusy(false); }
+    } finally { finishGeneration(); }
   };
   const answer = async (questionId: string) => {
-    if (!box || box.ownerId !== "user" || !boxOpen || busy || !draft.trim()) return;
+    if (!box || box.ownerId !== "user" || !boxOpen || generationRunning.current || !draft.trim()) return;
     const target = box; const input = draft.trim();
-    setBusy(true);
+    beginGeneration();
     try {
       const translated = await translateBoxUserAnswer(input);
       if (Date.now() >= target.endsAt) { setNow(Date.now()); onNotice?.("本期已结束，回答没有发布。"); return; }
       updateBox(target.id, row => ({ ...row, questions: row.questions.map(q => q.id === questionId && !q.answer ? { ...q, answer: { original: input, translated, createdAt: Date.now() } } : q) }));
       setDraft(""); setExpandedQuestion(null);
-    } catch (error) { onNotice?.(error instanceof Error ? error.message : "翻译失败，请重试。"); } finally { setBusy(false); }
+    } catch (error) { onNotice?.(error instanceof Error ? error.message : "翻译失败，请重试。"); } finally { finishGeneration(); }
   };
   const deliver = async () => {
-    if (!box || box.ownerId === "user" || box.endsAt <= Date.now() || !draft.trim() || busy) return;
+    if (!box || box.ownerId === "user" || box.endsAt <= Date.now() || !draft.trim() || generationRunning.current) return;
     const target = box; const body = draft.trim().slice(0, 600);
     const userQuestion: BoxQuestion = { id: newBoxId(), recipientId: target.ownerId, senderId: "user", senderName: "匿名", text: body, createdAt: Date.now() };
     setDraft(""); setModal(null);
     if (deliveryMode === "solo" || target.maxQuestions <= 1) { updateBox(target.id, row => ({ ...row, questions: [...row.questions, userQuestion] })); onNotice?.(target.maxQuestions <= 1 && deliveryMode === "mixed" ? "每次最多 1 题，这次已单独匿名投递。" : "匿名问题已投递。"); return; }
-    setBusy(true);
+    beginGeneration();
     try {
       const others = await generateBoxQuestions(target, randomCount(Math.max(1, target.maxQuestions - 1)), true);
       const position = Math.floor(Math.random() * (others.length + 1));
@@ -175,7 +195,7 @@ export function QuestionBoxApp({ onClose, onNotice }: { onClose: () => void; onN
       if (Date.now() >= target.endsAt) { setNow(Date.now()); onNotice?.("本期已结束，问题没有投递。"); setDraft(body); return; }
       updateBox(target.id, row => ({ ...row, questions: [...row.questions, ...others], lastArrivalAt: Date.now() }));
       onNotice?.("你的匿名问题已投递。"+formatBatchReport(batchReportOf(others)!));
-    } catch { if (Date.now() < target.endsAt) { updateBox(target.id, row => ({ ...row, questions: [...row.questions, userQuestion] })); onNotice?.("其他问题暂时生成失败，你的问题已单独投递。"); } else { setDraft(body); onNotice?.("本期已结束，问题没有投递。"); } } finally { setBusy(false); }
+    } catch { if (Date.now() < target.endsAt) { updateBox(target.id, row => ({ ...row, questions: [...row.questions, userQuestion] })); onNotice?.("其他问题暂时生成失败，你的问题已单独投递。"); } else { setDraft(body); onNotice?.("本期已结束，问题没有投递。"); } } finally { finishGeneration(); }
   };
   const eraseAll = () => { if (!window.confirm("将删除全部提问箱记录、头像和封面。确定继续？")) return; if (!window.confirm("再次确认：全部提问箱数据删除后无法恢复。")) return; setState(emptyBoxState()); setPage("home"); setBoxId(null); setDrawer(false); onNotice?.("提问箱数据已清除。"); };
   const deleteBox = () => { if (!box || !window.confirm("删除这一期提问箱、全部问题和回答？删除后不会再作为角色记忆读取。")) return; const id = box.id; setState(prev => ({ ...prev, sessions: prev.sessions.filter(row => row.id !== id) })); setBoxId(null); setExpandedQuestion(null); setPage(boxOrigin); onNotice?.("本期提问箱已删除。"); };

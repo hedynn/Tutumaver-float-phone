@@ -22,13 +22,20 @@ type Props = {
   save: GameSave;
   onSaveUpdate: (save: GameSave) => void;
   onBack: () => void;
+  isActive?: boolean;
+  onGenerationStateChange?: (shouldRetain: boolean) => void;
 };
 
-export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
+export default function MapView({ world, save, onSaveUpdate, onBack, isActive = true, onGenerationStateChange }: Props) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [showJournal, setShowJournal] = useState(false);
   const [showMemorySettings, setShowMemorySettings] = useState(false);
   const [eventLoading, setEventLoading] = useState(false);
+  const [encounterQueued, setEncounterQueued] = useState(false);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [exitAfterGeneration, setExitAfterGeneration] = useState(false);
+  const activeRef = useRef(isActive);
+  activeRef.current = isActive;
   const [activeEventMeta, setActiveEventMeta] = useState<{ type: string; questId?: string } | null>(save.pendingEvent?.eventMeta || null);
   const [eventContext, setEventContext] = useState(save.pendingEvent?.eventContext || "");
   const [eventContinueLoading, setEventContinueLoading] = useState(false);
@@ -154,6 +161,20 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
     persistSave(saveRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streamMessages]);
+
+  // Let the stream persistence effect run before the shell releases this hidden view.
+  const generationBusy = eventLoading || eventContinueLoading || freeModeReplying || summaryLoading || encounterQueued;
+  const retainGeneration = generationBusy || Boolean(endingData || diceOverlay || pickerOverlay);
+  useEffect(() => { onGenerationStateChange?.(retainGeneration); }, [onGenerationStateChange, retainGeneration]);
+  useEffect(() => {
+    if (exitAfterGeneration && !generationBusy && !endingData) {
+      persistSave({ ...saveRef.current, timestamp: new Date().toISOString() });
+      onBack();
+    }
+  }, [exitAfterGeneration, generationBusy, endingData, persistSave, onBack]);
+  const focusComposer = useCallback(() => {
+    setTimeout(() => { if (activeRef.current) inputRef.current?.focus(); }, 200);
+  }, []);
 
   // Connect debug callback
   React.useEffect(() => {
@@ -486,7 +507,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       // Set choices if available
       if (scene.choices && scene.choices.length > 0) {
         setCurrentChoices(scene.choices);
-        setTimeout(() => inputRef.current?.focus(), 200);
+        focusComposer();
       } else {
         // No choices — event done immediately
         setCurrentChoices(null);
@@ -504,7 +525,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
     } finally {
       setEventLoading(false);
     }
-  }, [save, skeleton, currentNode, characters, inEvent, eventLoading, pushSceneToStream, pushMessages]);
+  }, [save, skeleton, currentNode, characters, inEvent, eventLoading, pushSceneToStream, pushMessages, focusComposer]);
 
   // ── Handle player action — Collect-Resolve-Narrate loop ──
   const handlePlayerAction = useCallback(async (actionText: string, skipDisplay?: boolean) => {
@@ -847,7 +868,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         if (continuation.choices && continuation.choices.length > 0) {
           setCurrentChoices(continuation.choices);
           setLastFailedAction(null); setCompletedCompanions([]); // success — clear pending action
-          setTimeout(() => inputRef.current?.focus(), 200);
+          focusComposer();
         } else {
           // Event finished — run growth roll
           setLastFailedAction(null);          pushMessages({ id: mkId(), type: "system", text: "—— 事件结束 ——" });
@@ -884,7 +905,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
         }
       }
     }
-  }, [eventContext, accumulatedEvent, save, currentNode, activeEventMeta, persistSave, allNodes, characters, pushMessages, pushSceneToStream, userIdentity, skeleton]);
+  }, [eventContext, accumulatedEvent, save, currentNode, activeEventMeta, persistSave, allNodes, characters, pushMessages, pushSceneToStream, userIdentity, skeleton, focusComposer]);
 
   // ── Growth roll ref (defined below, used by handlePlayerAction) ──
   const runGrowthRollRef = useRef<(s: GameSave) => GameSave>((s) => s);
@@ -962,18 +983,20 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
               pushMessages({ id: mkId(), type: "character", speaker: decl.speaker, text: decl.speech, emotion: decl.emotion });
             }
           }
-          setEventContinueLoading(false);
-          setLoadingPhase("");
         }
       }
     } catch { /* ignore errors on exit */ }
+    finally {
+      setEventContinueLoading(false);
+      setLoadingPhase("");
+    }
 
     // Exit event
     pushMessages({ id: mkId(), type: "system", text: "—— 事件结束 ——" });
     setInEvent(false);
     setActiveEventMeta(null);
     setAccumulatedEvent(null);
-    setLastFailedAction(null);  }, [save, characters, userIdentity, pushMessages]);
+    setLastFailedAction(null);  }, [save, characters, userIdentity, pushMessages, setLoadingPhase]);
 
   // ── Handle choice click — if statCheck, everyone rolls, then proceed ──
   const handleChoiceClick = useCallback(async (choice: EventChoice) => {
@@ -1223,7 +1246,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
 
         if (continuation.choices && continuation.choices.length > 0) {
           setCurrentChoices(continuation.choices);
-          setLastFailedAction(null);          setTimeout(() => inputRef.current?.focus(), 200);
+          setLastFailedAction(null);          focusComposer();
         } else {
           setLastFailedAction(null);          pushMessages({ id: mkId(), type: "system", text: "—— 事件结束 ——" });
           setCurrentChoices(null);
@@ -1248,7 +1271,7 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       setEventContinueLoading(false);
       setLoadingPhase("");
     }
-  }, [inEvent, eventContinueLoading, eventContext, save, characters, userIdentity, pushMessages, pushSceneToStream, persistSave]);
+  }, [inEvent, eventContinueLoading, eventContext, save, characters, userIdentity, pushMessages, pushSceneToStream, persistSave, focusComposer]);
 
   // ── Handle interaction button click ──
   const handleInteraction = useCallback((ia: NodeInteraction) => {
@@ -1306,7 +1329,11 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
       if (encounter) {
         const newSave = { ...save, usedEncounterIds: [...save.usedEncounterIds, encounter.id] };
         persistSave(newSave);
-        setTimeout(() => triggerEvent("encounter", encounter.brief), 300);
+        setEncounterQueued(true);
+        setTimeout(() => {
+          setEncounterQueued(false);
+          void triggerEvent("encounter", encounter.brief);
+        }, 300);
       }
     }
   }, [handleMove, save, nodeMap, skeleton, triggerEvent, persistSave, inEvent, eventLoading]);
@@ -2477,16 +2504,17 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
 
                 {/* Manual summary button (for this world) */}
                 <div style={{ fontSize: "calc(10px*var(--app-text-scale,1))", color: "var(--c-adv-text-muted)", marginTop: 14, marginBottom: 8, fontFamily: "monospace", letterSpacing: "0.1em" }}>冒险总结</div>
-                <button onClick={async () => {
+                <button disabled={summaryLoading} onClick={async () => {
                   const apiConfig = resolveAuxiliaryApiConfig("memorySummaryApiConfigId") || loadApiConfigs().find(c => c.apiKey);
                   if (!apiConfig?.apiKey) return;
+                  setSummaryLoading(true);
                   pushMessages({ id: mkId(), type: "system", text: "正在总结冒险经历..." });
                   try {
                     await generateAdventureSummary(save, skeleton.world.name, apiConfig);
                     pushMessages({ id: mkId(), type: "system", text: "冒险总结已更新" });
                   } catch (e) {
                     pushMessages({ id: mkId(), type: "system", text: `总结失败：${e instanceof Error ? e.message : String(e)}` });
-                  }
+                  } finally { setSummaryLoading(false); }
                 }} style={{
                   width: "100%", padding: "7px 0", borderRadius: 6, marginBottom: 8,
                   border: "1px solid var(--c-adv-accent-dim)", background: "var(--c-adv-choice-bg)",
@@ -3220,13 +3248,17 @@ export default function MapView({ world, save, onSaveUpdate, onBack }: Props) {
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <button onClick={() => { persistSave({ ...save, timestamp: new Date().toISOString() }); onBack(); }} style={{
+              <button onClick={() => {
+                if (generationBusy) { setExitAfterGeneration(true); setShowArchiveConfirm(false); return; }
+                persistSave({ ...save, timestamp: new Date().toISOString() });
+                onBack();
+              }} style={{
                 width: "100%", padding: "11px 0", borderRadius: 10,
                 background: "var(--c-adv-primary-bg)", border: "none",
                 color: "var(--c-adv-primary-text)", fontSize: "calc(13px*var(--app-text-scale,1))", fontWeight: 500,
                 cursor: "pointer", fontFamily: "inherit", letterSpacing: "0.05em",
               }}>
-                保存并离开
+                {generationBusy ? "生成后保存并离开" : "保存并离开"}
               </button>
               <button onClick={() => setShowArchiveConfirm(false)} style={{
                 width: "100%", padding: "11px 0", borderRadius: 10,

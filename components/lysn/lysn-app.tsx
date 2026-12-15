@@ -68,6 +68,9 @@ import { PHOTO_DECK_THRESHOLD, photoDeckLayer } from "@/lib/photo-deck-motion";
 
 type Tab = "friends" | "chats" | "more";
 type Route = "artist" | "chat" | "details" | "calendar" | "ourBox" | "media" | "stickers" | "myStickers" | "artistEdit" | "myProfile" | "myEdit" | "settings" | null;
+// An opening message owns its subscription even if the phone app is remounted.
+const runningLysnOpeners = new Map<string, Promise<void>>();
+
 type UploadTarget = "artistAvatar" | "artistCover" | "userAvatar" | "userCover" | "roomAvatar" | "roomBackground";
 const QUICK_EMOJI = ["💜", "🥹", "😂", "😭", "🫶", "🥰", "😍", "😎", "🤍", "✨", "🎂", "🐰", "👍", "👏", "💕", "😴"];
 function AssetImage({ src, className = "" }: { src: string; className?: string }) {
@@ -224,7 +227,7 @@ export function LysnApp({ onClose, onNotice }: { onClose: () => void; onNotice?:
   const uploadRef = useRef<HTMLInputElement>(null);
   const uploadTarget = useRef<UploadTarget>("artistAvatar");
   const openRef = useRef<(id: string) => void>(() => {});
-  const openingRef = useRef<Set<string>>(new Set());
+  const visibleChatRef = useRef<string | null>(null);
   const touchTimer = useRef<number | null>(null);
   const touchActionOpened = useRef(false);
 
@@ -244,6 +247,11 @@ export function LysnApp({ onClose, onNotice }: { onClose: () => void; onNotice?:
       window.removeEventListener("lysn-open-character", handleOpen);
     };
   }, []);
+
+  useEffect(() => {
+    visibleChatRef.current = route === "chat" ? selected : null;
+    return () => { visibleChatRef.current = null; };
+  }, [route, selected]);
 
   useEffect(() => {
     if (route === "chat") endRef.current?.scrollIntoView({ block: "end" });
@@ -430,13 +438,18 @@ export function LysnApp({ onClose, onNotice }: { onClose: () => void; onNotice?:
     setTab("chats");
     const latest = loadLysn();
     if (!latest.subscribedIds.includes(id)) return;
-    if (!latest.rooms[id]?.openerShown && !openingRef.current.has(id)) {
-      openingRef.current.add(id);
-      setOpening(id);
+    if (!latest.rooms[id]?.openerShown) {
+      const openingKey = JSON.stringify([id, latest.subscribedAt[id]]);
+      const watchOpening = (job: Promise<void>) => {
+        setOpening(id);
+        void job.finally(() => setOpening(current => current === id ? null : current));
+      };
+      const existing = runningLysnOpeners.get(openingKey);
+      if (existing) { watchOpening(existing); return; }
       const configured = latest.rooms[id]?.openerText?.trim();
       const historicalDate = latest.rooms[id]?.onboardingComplete && !latest.rooms[id]?.historyInitialized ? latest.rooms[id]?.subscriptionDate : undefined;
       const firstMessage = generateLysn(id, latest.messages.filter(m => m.characterId === id), "opening", undefined, configured, undefined, historicalDate);
-      void firstMessage
+      const job = firstMessage
         .then(async generated => {
           if (!loadLysn().subscribedIds.includes(id) || loadLysn().subscribedAt[id]!==latest.subscribedAt[id] || !generated.length) return;
           const latestState = loadLysn();
@@ -460,10 +473,11 @@ export function LysnApp({ onClose, onNotice }: { onClose: () => void; onNotice?:
         })
         .catch(error => onNotice?.(error instanceof Error ? `开场白生成失败：${error.message}` : "开场白生成失败，可重新进入聊天室重试"))
         .finally(() => {
-          openingRef.current.delete(id);
-          setOpening(null);
+          runningLysnOpeners.delete(openingKey);
           if (loadLysn().subscribedIds.includes(id) && loadLysn().rooms[id]?.openerShown) void maybeCelebrateLysn(id);
         });
+      runningLysnOpeners.set(openingKey, job);
+      watchOpening(job);
     } else if (latest.rooms[id]?.openerShown) {
       void maybeCelebrateLysn(id);
     }
@@ -535,7 +549,7 @@ export function LysnApp({ onClose, onNotice }: { onClose: () => void; onNotice?:
       newlyObserved.forEach(message => noteLysnFanMessage(id, message.original));
       if (generated[0]?.profileUpdate) await applyLysnProfileAction(id, JSON.stringify(generated[0].profileUpdate));
       const latest = loadLysn();
-      if (route === "chat" && selected === id) {
+      if (visibleChatRef.current === id && !document.hidden) {
         latest.readAt[id] = Date.now();
         saveLysn(latest);
       } else { notifyLysn(id); }

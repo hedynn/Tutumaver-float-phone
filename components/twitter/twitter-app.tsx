@@ -6,7 +6,7 @@ import { isSupportingCharacter } from "@/lib/character-types";
 import { contentQuantity, quantityTarget } from "@/lib/content-quantity";
 import { syncBilingualEdit, translatePublication } from "@/lib/bilingual-edit";
 import {findTextImageByRef} from '@/lib/text-image-storage';
-import {TextImage} from '@/components/media/text-image';
+import {TextImage, TextImageAppActive} from '@/components/media/text-image';
 
 import {useSnapshotNavigation} from "@/lib/shared-snapshot-navigation";
 
@@ -54,8 +54,7 @@ import { CHARACTERS_UPDATED_EVENT, loadCharacters } from "@/lib/character-storag
 import type { Character } from "@/lib/character-types";
 import { resolveUserIdentity } from "@/lib/settings-storage";
 import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
-import { appendPhotoRecords, createPhotoId, loadPhotoLibrary } from "@/lib/photo-library-storage";
-import { generateImageFromConfiguredApi, type ImageGenerationResult } from "@/lib/image-generation-service";
+import { loadPhotoLibrary } from "@/lib/photo-library-storage";
 import { recordPreparedPhotoUse, resolveMediaForUse } from "@/lib/media-resolver";
 import { generateTwitterText, type TwitterGeneratedLine, type TwitterCommentDraft } from "@/lib/twitter-engine";
 import { translatePublicTweet, generateTwitterComments, generateTwitterCommunityText, generateTwitterDelayedReplies, generateTwitterStrangerDms, generateTwitterStrangerReply, generateTwitterTrends, generateTwitterWorldBatch, translateTwitterLegacy, type TwitterWorldComment } from "@/lib/twitter-world-engine";
@@ -69,7 +68,7 @@ import styles from "./twitter-app.module.css";
 
 type Tab = "home" | "explore" | "notices" | "messages";
 type Picker = "post" | "reply" | "dm" | null;
-type Props = { onClose: () => void; onNotice?: (text: string) => void };
+type Props = { onClose: () => void; onNotice?: (text: string) => void; isActive?: boolean; onGenerationStateChange?: (shouldRetain: boolean) => void };
 
 const timestamp = (value: number) => {
   const delta = Date.now() - value;
@@ -150,7 +149,7 @@ function DmMessage({ message, reference, speaker, avatar, onJump, onContext }: {
   </div>;
 }
 
-export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
+export function TwitterApp({ onClose, onNotice: externalNotice, isActive = true, onGenerationStateChange }: Props) {
   const [state, setState] = useState<TwitterState>(() => loadTwitterState());
   const stateRef = useRef(state);
   const [characters, setCharacters] = useState<Character[]>(() => loadCharacters());
@@ -180,11 +179,11 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
   const [albumAssets, setAlbumAssets] = useState<Array<{ id: string; assetId: string }>>([]);
   const [imagePromptOpen, setImagePromptOpen] = useState(false);
   const imageDraftId=useRef(createTwitterId());
+  const currentImageDraftId=imageDraftId.current;
   const [textImagePostId, setTextImagePostId] = useState<string | null>(null);
   const [imagePrompt, setImagePrompt] = useState("");
   const [textImageDescription, setTextImageDescription] = useState("");
-  const [generatedPreview, setGeneratedPreview] = useState<ImageGenerationResult | null>(null);
-  const [generatedPreviewUrl, setGeneratedPreviewUrl] = useState("");
+  const [draftImageGenerating, setDraftImageGenerating] = useState(false);
   const [replyPermission, setReplyPermission] = useState<"everyone" | "following" | "mentioned">("everyone");
   const [pollEnabled, setPollEnabled] = useState(false);
   const [pollOptions, setPollOptions] = useState(["", ""]);
@@ -503,47 +502,20 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     } catch { alert("图片保存失败，请重试。"); }
   };
   const openComposer = (kind: "post" | "reply" | "quote" = "post", targetId?: string) => {
+    imageDraftId.current=createTwitterId();
     setReplyTextImageEditor(false); setReplyMediaMenu(false); setComposeKind(kind); setComposeTarget(targetId || null); setCompose(true); setAttachmentMenu(false);
   };
   const openAlbum = () => { setAlbumAssets(loadPhotoLibrary().photos.map(photo => ({ id: photo.id, assetId: photo.assetId }))); setAlbumOpen(true); };
-  const generateComposerImage = async () => {
-    if (!imagePrompt.trim() || !claimGeneration("图片")) return;
-    try {
-      const result = await generateImageFromConfiguredApi({userInitiated:true, description: imagePrompt.trim(), appId: "twitter" });
-      if (!result) throw new Error("请先配置并启用小手机的图片生成方案。");
-      setGeneratedPreview(result);
-      setGeneratedPreviewUrl(result.dataUrl);
-    } catch (error) { alert(error instanceof Error ? `生成失败：${error.message}` : "图片生成失败。"); }
-    finally { finishGeneration(); }
-  };
-  const attachGeneratedImage = async (addToPost = true) => {
-    if (!generatedPreview) return;
-    try {
-      const ref = await saveChatImageToIndexedDB(generatedPreview.blob);
-      const now = Date.now();
-      if(!addToPost) appendPhotoRecords([{
-        id: createPhotoId(), assetId: ref, originalName: `X-image-${now}.png`,
-        linkedCharacterIds: [], sharedPairIds: [], aiUsable: false, visionStatus: "unprocessed", usageHistory: [],
-        origin: "generated", generatedByUser:activeAccount==='user'||activeAccount==='user:alt', generatedByCharacterId:activeAccount!=='user'&&activeAccount!=='user:alt'?activeAccount.replace(/:alt$/,''):undefined, generationPrompt: generatedPreview.prompt, sourceAppId: "twitter",
-        sourceAccountId: activeAccount.endsWith(":alt") ? activeAccount : undefined, createdAt: now, updatedAt: now,
-      }]);
-      if (addToPost && textImagePostId) commit(current => ({ ...current, posts: current.posts.map(post => post.id === textImagePostId ? { ...post, imageRef: ref, imageDescription: undefined } : post) }));
-      else if (addToPost && replyTextImageEditor) { setReplyImages(current => [...current, ref].slice(0, 4)); setReplyTextImageEditor(false); }
-      else if (addToPost) setImageRefs(current => [...current, ref].slice(0, 4));
-      else alert("已保存到相册。");
-      setImagePromptOpen(false);
-      setTextImagePostId(null);
-      setGeneratedPreview(null);
-      setGeneratedPreviewUrl("");
-    }
-    catch { alert("保存图片失败。"); }
-  };
   const [publishLanguage, setPublishLanguage] = useState("");
   const [translationBusy, setTranslationBusy] = useState(false);
+  // Keep the owning composer, not just the shared album copy, until the draft is resolved.
+  const shouldRetain = busy || translationBusy || draftImageGenerating || imagePromptOpen || !!textImagePostId
+    || (compose && imageRefs.length > 0) || (!!threadId && replyImages.length > 0);
+  useEffect(() => { onGenerationStateChange?.(shouldRetain); }, [onGenerationStateChange, shouldRetain]);
   useEffect(() => { if (!compose) setPublishLanguage(""); }, [compose]);
   const publish = async () => {
     const text = draft.trim();
-    if (mediaBusy || translationBusy)return;
+    if (mediaBusy || translationBusy || draftImageGenerating)return;
     if (!text && !composeMedia && !imageRefs.length && !imageRef && !textImageDescription && !pollEnabled && composeKind !== "quote") return;
     const id = createTwitterId();
     const authorId = activeAccount === "user" || stateRef.current.accounts[activeAccount] ? activeAccount : "user";
@@ -580,7 +552,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
   };
   const reply = () => {
     const text = replyDraft.trim();
-    if(mediaBusy)return;
+    if(mediaBusy || draftImageGenerating)return;
     if ((!text&&!replyImages.length&&!replyMedia&&!replyTextImage) || !threadId) return;
     const targetId = commentTargetId && stateRef.current.posts.some(p => p.id === commentTargetId) ? commentTargetId : threadId;
     const commentId = createTwitterId();
@@ -735,7 +707,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
         {post.sensitive && (post.imageDescription || post.imageRefs?.length || post.imageRef) && !sensitiveRevealed[post.id] ? <button type="button" className={styles.sensitiveCover} onClick={() => setSensitiveRevealed(current => ({ ...current, [post.id]: true }))} aria-label="查看遮罩下的内容">{state.sensitiveTopics.coverRef && <StoredImage imageRef={state.sensitiveTopics.coverRef} />}</button> : <>
           {post.media && <OnceMedia media={post.media} mediaKey={post.id}/>}
           {!post.imageDescription && (post.imageRefs?.length || post.imageRef) && <div className={styles.postImageGrid}>{(post.imageRefs?.length ? post.imageRefs : [post.imageRef!]).map((ref, i) => <div role="button" tabIndex={0} className={styles.postImage} key={`${ref}-${i}`} onClick={() => { setThreadId(post.id); }}>{findTextImageByRef('twitter',ref)?<TextImage userOwned={post.authorId==='user'||post.authorId==='user:alt'} appId="twitter" contentId={post.id+':'+i} prompt={findTextImageByRef('twitter',ref)!.originalPrompt} initialRef={ref} onApply={(next,prompt)=>commit(current=>({...current,posts:current.posts.map(p=>p.id===post.id?{...p,imageRefs:(p.imageRefs?.length?p.imageRefs:[p.imageRef!]).map((old,j)=>j===i?next?.replace(/^asset:\/\//,'')||old:old)}:p)}))}/>:<StoredImage imageRef={ref} />}</div>)}</div>}
-          {post.imageDescription && <div className={post.sensitive ? styles.sensitiveRevealed : ""}><TextImage userOwned={post.authorId==='user'||post.authorId==='user:alt'} appId="twitter" contentId={post.id} prompt={post.imageDescription} characterId={post.authorId} initialRef={post.imageRef} onApply={(ref,prompt)=>commit(current=>({...current,posts:current.posts.map(p=>p.id===post.id?{...p,imageRef:ref?.replace(/^asset:\/\//,''),imageDescription:prompt}:p)}))}/>{post.sensitive && <button type="button" className={styles.sensitiveEdit} onClick={() => { setTextImagePostId(post.id); setImagePrompt(post.imageDescription || ""); setGeneratedPreview(null); setGeneratedPreviewUrl(""); }}>编辑或生成图片</button>}</div>}
+          {post.imageDescription && <div className={post.sensitive ? styles.sensitiveRevealed : ""}><TextImage userOwned={post.authorId==='user'||post.authorId==='user:alt'} appId="twitter" contentId={post.id} prompt={post.imageDescription} characterId={post.authorId} initialRef={post.imageRef} onApply={(ref,prompt)=>commit(current=>({...current,posts:current.posts.map(p=>p.id===post.id?{...p,imageRef:ref?.replace(/^asset:\/\//,''),imageDescription:prompt}:p)}))}/>{post.sensitive && <button type="button" className={styles.sensitiveEdit} disabled={draftImageGenerating} onClick={() => { setTextImagePostId(post.id); setImagePrompt(post.imageDescription || "");  }}>编辑或生成图片</button>}</div>}
         </>}
         {quote && <button className={styles.quotedPost} onClick={() => { setThreadId(quote.id); }}><span><b>{display(quote.authorId).name}</b> @{display(quote.authorId).handle}</span><span>{quote.translated || quote.original}</span>{quote.imageRef && <StoredImage imageRef={quote.imageRef} />}</button>}
         {post.poll && <div className={styles.pollResults}>{post.poll.options.map((option, index) => <button key={index} onClick={() => commit(current => ({ ...current, posts: current.posts.map(p => p.id === post.id && p.poll && !p.poll.votedBy?.includes(activeAccount) ? { ...p, poll: { ...p.poll, votes: p.poll.votes.map((count, i) => i === index ? count + 1 : count), votedBy: [...(p.poll.votedBy || []), activeAccount] } } : p) }))}>{option} <span>{post.poll!.votes[index] || 0}</span></button>)}</div>}
@@ -777,7 +749,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     return notice.kind === "reply" && !!state.posts.find(post => post.id === notice.postId && post.authorId.startsWith("user") && !!post.replyToId);
   });
 
-  return <div className={styles.app}>
+  return <TextImageAppActive.Provider value={isActive}><div className={styles.app}>
       {generationFeedback}
     <header className={styles.header}>
       <button className={styles.headerAvatar} onClick={() => setDrawerOpen(true)} aria-label="打开我的菜单"><Avatar image={currentUserAccount.avatarUrl} label={currentUserAccount.name} /></button>
@@ -885,11 +857,11 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
 {replyAccountPicker&&<div className={styles.replyAccountPicker}>{["user","user:alt"].map(id=><button type="button" key={id} onClick={()=>{setReplyAccountPicker(false);if(id==="user:alt"&&!state.accounts[id])openManagement({initialAccountId:id,closeOnSave:true});else setActiveAccount(id);}}><Avatar image={display(id).avatarUrl} label={display(id).name}/><span>{id==="user"?"主账号":"副账号"} · {display(id).name}</span>{activeAccount===id&&"✓"}</button>)}</div>}
 <button className={styles.replyAvatar} type="button" aria-label="切换回复主副账号" aria-expanded={replyAccountPicker} onClick={()=>setReplyAccountPicker(v=>!v)}><Avatar image={currentUserAccount.avatarUrl} label={currentUserAccount.name}/></button>
 <input value={replyDraft} onChange={event=>setReplyDraft(event.target.value)} placeholder="发布你的回复"/>
-{replyMediaMenu && <div style={{position:'absolute',bottom:65,left:10,zIndex:35,background:'var(--c-card,#fff)',color:'var(--c-text,#111)',borderRadius:15,padding:8,boxShadow:'0 5px 24px #0003',display:'grid',gap:4}} role="menu"><button type="button" onClick={()=>{setReplyMediaMenu(false);replyFileRef.current?.click();}}>从相册发图</button><button type="button" onClick={()=>{setReplyMediaMenu(false);setReplyTextImageEditor(true);setImagePrompt(replyTextImage);setImagePromptOpen(true);}}>文字描述</button><button type="button" onClick={()=>{setReplyMediaMenu(false);pickMedia('reply','live');}}>实况照片</button></div>}
+{replyMediaMenu && <div style={{position:'absolute',bottom:65,left:10,zIndex:35,background:'var(--c-card,#fff)',color:'var(--c-text,#111)',borderRadius:15,padding:8,boxShadow:'0 5px 24px #0003',display:'grid',gap:4}} role="menu"><button type="button" onClick={()=>{setReplyMediaMenu(false);replyFileRef.current?.click();}}>从相册发图</button><button type="button" disabled={draftImageGenerating} onClick={()=>{setReplyMediaMenu(false);setReplyTextImageEditor(true);setImagePrompt(replyTextImage);setImagePromptOpen(true);}}>文字描述</button><button type="button" onClick={()=>{setReplyMediaMenu(false);pickMedia('reply','live');}}>实况照片</button></div>}
 {replyMedia && <button type="button" onClick={()=>setReplyMedia(null)}>已选{replyMedia.kind==='gif'?' GIF':'实况'} · 点击移除</button>}{replyTextImage && <button type="button" onClick={()=>setReplyTextImage('')}>文字图 · 点击移除</button>}
 <input ref={replyFileRef} type="file" accept="image/*" multiple hidden onChange={event=>{void uploadReplyImage(event);}}/>
 <button type="button" aria-label="添加回复图片" disabled={replyImages.length>=4} onClick={()=>setReplyMediaMenu(v=>!v)}><ImagePlus size={22}/></button>
-<button disabled={mediaBusy || (!replyDraft.trim()&&!replyImages.length&&!replyMedia&&!replyTextImage)} aria-label="发送回复"><Send size={21}/></button>
+<button disabled={mediaBusy || draftImageGenerating || (!replyDraft.trim()&&!replyImages.length&&!replyMedia&&!replyTextImage)} aria-label="发送回复"><Send size={21}/></button>
 </div></form></div>}
 
     {dmSearchOpen && <div className={`${styles.page} ${styles.topPage}`}><div className={styles.pageHeader}><button onClick={() => { setDmSearchOpen(false); setDmSearch(""); }} aria-label="返回"><ChevronLeft size={21} /></button><b>新私信</b></div><div className={styles.searchBox}><Search size={18} /><input autoFocus value={dmSearch} onChange={event => setDmSearch(event.target.value)} placeholder="搜索已关注的角色账号" /></div><div className={styles.followList}>{groupedAccounts([...characters.map(char => char.id), ...activeCommunityIds].filter(id => state.following.includes(id) || state.following.includes(`${id}:alt`)).flatMap(id => [id, ...(state.accounts[`${id}:alt`] ? [`${id}:alt`] : [])]).filter(id=>knownTwitterAccount(state,id)).filter(id => `${display(id).name} ${display(id).handle}`.toLowerCase().includes(dmSearch.toLowerCase())), id => <button key={id} className={`${styles.dmSearchResult} ${id.endsWith(":alt") ? styles.dmSearchAlt : ""}`} onClick={() => confirmConversation(id.replace(/:alt$/, ""), id)}><Avatar image={display(id).avatarUrl} label={display(id).name} /><span><b>{display(id).name}</b><small>@{display(id).handle} · {id.endsWith(":alt") ? "副账号" : state.communityCharacters[id] ? "社群角色" : "主账号"}</small></span></button>)}</div></div>}
@@ -947,14 +919,14 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     }}>保存</button></div></div></div>}
     {repostTarget && <div className={styles.overlay} onClick={() => setRepostTarget(null)}><div className={styles.repostSheet} onClick={event => event.stopPropagation()}><div className={styles.sheetGrip} /><button onClick={() => repost(repostTarget)}><Repeat2 size={23} />{state.posts.some(p => p.repostOfId === repostTarget && p.authorId === activeAccount) ? "撤销转帖" : "转帖"}</button><button onClick={() => { const id = repostTarget; setRepostTarget(null); openComposer("quote", id); }}><MessageCircle size={23} />引用</button></div></div>}
 
-    {compose && <div className={`${styles.page} ${styles.composePage}`}><div className={styles.composeHeader}><button onClick={() => { setCompose(false); setComposeCommunityId(null); setComposeTarget(null); }} aria-label="取消"><X size={24} /></button><button className={styles.publish} onClick={() => void publish()} disabled={translationBusy || mediaBusy || (!composeMedia && !textImageDescription && !draft.trim() && !imageRefs.length && !pollEnabled && composeKind !== "quote")}>{composeKind === "reply" ? "回复" : "发帖"}</button></div><div className={styles.composeScroll}>
+    {compose && <div className={`${styles.page} ${styles.composePage}`}><div className={styles.composeHeader}><button onClick={() => { imageDraftId.current=createTwitterId(); setCompose(false); setComposeCommunityId(null); setComposeTarget(null); }} aria-label="取消"><X size={24} /></button><button className={styles.publish} onClick={() => void publish()} disabled={translationBusy || mediaBusy || draftImageGenerating || (!composeMedia && !textImageDescription && !draft.trim() && !imageRefs.length && !pollEnabled && composeKind !== "quote")}>{composeKind === "reply" ? "回复" : "发帖"}</button></div><div className={styles.composeScroll}>
       <div className={styles.composeAuthorLine}><button onClick={() => { if (!state.accounts["user:alt"]) { openManagement({ initialAccountId: "user:alt", closeOnSave: true }); return; } setActiveAccount(id => id === "user" ? "user:alt" : "user"); }} title="切换我的主账号与副账号" aria-label="切换发帖身份"><Avatar image={currentUserAccount.avatarUrl} label={currentUserAccount.name} /></button>{composeKind === "reply" && composeTarget && <span>回复 @{display(state.posts.find(p => p.id === composeTarget)?.authorId || "user").handle}</span>}</div>
-      <div className={styles.composeBody}><textarea autoFocus value={draft} onChange={event => setDraft(event.target.value)} placeholder={composeKind === "reply" ? "发布你的回复" : "有什么新鲜事？"} maxLength={1200} /></div>
+      <div className={styles.composeBody}><textarea autoFocus={isActive} value={draft} onChange={event => setDraft(event.target.value)} placeholder={composeKind === "reply" ? "发布你的回复" : "有什么新鲜事？"} maxLength={1200} /></div>
       {composeKind === "quote" && composeTarget && state.posts.find(p => p.id === composeTarget) && <div className={styles.composeQuote}><button className={styles.removeQuote} onClick={() => { setComposeKind("post"); setComposeTarget(null); }} aria-label="移除引用"><X size={16} /></button><div><Avatar image={display(state.posts.find(p => p.id === composeTarget)!.authorId).avatarUrl} label={display(state.posts.find(p => p.id === composeTarget)!.authorId).name} /><b>{display(state.posts.find(p => p.id === composeTarget)!.authorId).name}</b><span>@{display(state.posts.find(p => p.id === composeTarget)!.authorId).handle}</span></div><p>{state.posts.find(p => p.id === composeTarget)!.translated || state.posts.find(p => p.id === composeTarget)!.original}</p></div>}
       {composeMedia && <div><img src={composeMedia.cover} style={{maxWidth:120}} alt="媒体预览"/><button onClick={()=>setComposeMedia(null)}>移除{composeMedia.kind==='gif'?'GIF':'实况'}</button></div>}<div className={styles.composeImages}>{imageRefs.map((ref, i) => <div key={`${ref}-${i}`}><StoredImage imageRef={ref} /><button onClick={() => setImageRefs(current => current.filter((_, j) => i !== j))} aria-label="移除图片"><X size={18} /></button></div>)}</div>{textImageDescription && <button className={styles.textImageCard} onClick={() => setTextImageDescription("")}>{textImageDescription}　×</button>}
       {pollEnabled && <div className={styles.pollEditor}>{pollOptions.map((option, index) => <input key={index} value={option} onChange={event => setPollOptions(current => current.map((v, i) => i === index ? event.target.value : v))} placeholder={`选项 ${index + 1}`} />)}<button onClick={() => setPollOptions(current => [...current, ""])}>添加选项</button><button onClick={() => setPollEnabled(false)}>移除投票</button></div>}
       {locationDraft && <button className={styles.composeLocation} onClick={() => setLocationDraft("")}><MapPin size={15} />{locationDraft} ×</button>}
-      <div className={styles.cameraRail}><button onClick={() => { setImagePrompt(""); setImagePromptOpen(true); }} aria-label="描述图片并生成"><Camera size={31} /><span>描述图片</span></button>{imageRefs.map((ref, i) => <button key={i} onClick={() => setImageRefs(current => current.filter((_, j) => j !== i))}><StoredImage imageRef={ref} /></button>)}</div>
+      <div className={styles.cameraRail}><button disabled={draftImageGenerating} onClick={() => { setImagePrompt(""); setImagePromptOpen(true); }} aria-label="描述图片并生成"><Camera size={31} /><span>描述图片</span></button>{imageRefs.map((ref, i) => <button key={i} onClick={() => setImageRefs(current => current.filter((_, j) => j !== i))}><StoredImage imageRef={ref} /></button>)}</div>
       {composeKind !== "reply" && <details className={styles.composeTranslation} onToggle={event => { if (!event.currentTarget.open) setPublishLanguage(""); }}><summary>翻译</summary><label>目标语言<input placeholder="例如英语、日语、韩语" value={publishLanguage} maxLength={60} disabled={translationBusy} onChange={event => setPublishLanguage(event.target.value)} /></label></details>}
       <div className={styles.replyPermission}><button tabIndex={-1}><MessageCircle size={15} />{replyPermission === "everyone" ? "所有人可以回复" : replyPermission === "following" ? "关注的账号可以回复" : "仅提及的账号可以回复"}<ChevronDown size={15} /></button><select value={replyPermission} onChange={event => setReplyPermission(event.target.value as typeof replyPermission)} aria-label="谁可以回复"><option value="everyone">所有人可以回复</option><option value="following">关注的账号可以回复</option><option value="mentioned">仅提及的账号可以回复</option></select></div>
     </div><div className={styles.composeToolbar}><input ref={fileInputRef} type="file" multiple accept="image/*" hidden onChange={event => { void uploadImage(event); }} /><input ref={cameraInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void uploadImage(event); }} /><button onClick={() => fileInputRef.current?.click()} title="打开设备相册"><ImagePlus size={22} /></button><button type="button" aria-label="选择GIF" onClick={()=>pickMedia("post","gif")}><span style={{border:"1.5px solid currentColor",borderRadius:4,fontSize:11,padding:2}}>GIF</span></button><button type="button" aria-label="选择实况视频" onClick={()=>pickMedia("post","live")}><span style={{fontSize:23}}>◉</span></button><button onClick={() => cameraInputRef.current?.click()} title="拍照"><Camera size={22} /></button><button onClick={() => setPollEnabled(open => !open)} title="投票"><ListPlus size={22} /></button><button onClick={() => setLocationOpen(true)} title="添加位置"><MapPin size={22} /></button></div></div>}
@@ -962,7 +934,7 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     {locationOpen && <div className={styles.overlay} onClick={() => setLocationOpen(false)}><div className={styles.repostSheet} onClick={event => event.stopPropagation()}><div className={styles.sheetGrip} /><label className={styles.locationEditor}>输入要显示的位置<input value={locationDraft} onChange={event => setLocationDraft(event.target.value)} placeholder="例如：霓湾区" autoFocus /></label><button onClick={() => setLocationOpen(false)}><MapPin size={19} />保存位置</button></div></div>}
     {attachmentMenu && <div className={styles.overlay} onClick={() => setAttachmentMenu(false)}><div className={styles.repostSheet} onClick={e => e.stopPropagation()}><div className={styles.sheetGrip} /><button onClick={() => { setAttachmentMenu(false); openAlbum(); }}><ImagePlus size={22} />从小手机相册选择</button><button onClick={() => { setAttachmentMenu(false); fileInputRef.current?.click(); }}><Camera size={22} />从设备添加照片</button><button onClick={() => { setAttachmentMenu(false); setImagePromptOpen(true); }}><Sparkles size={22} />文字描述图片</button></div></div>}
     {albumOpen && <div className={styles.overlay} onClick={() => setAlbumOpen(false)}><div className={styles.albumSheet} onClick={event => event.stopPropagation()}><div className={styles.sheetHeader}><b>选择照片 · {imageRefs.length}/4</b><button onClick={() => setAlbumOpen(false)}><X size={20} /></button></div><div className={styles.albumGrid}>{albumAssets.length ? albumAssets.map(photo => <button key={photo.id} className={imageRefs.includes(photo.assetId) ? styles.albumSelected : ""} onClick={() => setImageRefs(current => current.includes(photo.assetId) ? current.filter(ref => ref !== photo.assetId) : [...current, photo.assetId].slice(0, 4))}><StoredImage imageRef={photo.assetId} />{imageRefs.includes(photo.assetId) && <span>✓</span>}</button>) : <p>相册里还没有照片。可以先从设备添加。</p>}</div><div className={styles.albumFooter}><button onClick={() => { setAlbumOpen(false); fileInputRef.current?.click(); }}>从设备添加</button><button onClick={() => setAlbumOpen(false)}>完成</button></div></div></div>}
-      {(imagePromptOpen || textImagePostId) && <TextImage userOwned={activeAccount==='user'||activeAccount==='user:alt'} autoOpen appId="twitter" contentId={textImagePostId||imageDraftId.current} prompt={imagePrompt} characterId={activeAccount} onClose={()=>{setImagePromptOpen(false);setTextImagePostId(null);setReplyTextImageEditor(false);}} onApply={(ref,prompt)=>{const raw=ref?.replace(/^asset:\/\//,'');if(textImagePostId)commit(current=>({...current,posts:current.posts.map(p=>p.id===textImagePostId?{...p,imageRef:raw,imageDescription:prompt}:p)}));else if(replyTextImageEditor){if(raw)setReplyImages(current=>[...current,raw].slice(0,4));else setReplyTextImage(prompt);}else{if(raw)setImageRefs(current=>[...current,raw].slice(0,4));else setTextImageDescription(prompt);}}}/>}
+      {(imagePromptOpen || textImagePostId) && <TextImage userOwned={activeAccount==='user'||activeAccount==='user:alt'} autoOpen onGenerating={setDraftImageGenerating} appId="twitter" contentId={textImagePostId||currentImageDraftId} prompt={imagePrompt} characterId={activeAccount} onClose={()=>{setImagePromptOpen(false);setTextImagePostId(null);setReplyTextImageEditor(false);}} onApply={(ref,prompt)=>{if(!textImagePostId&&imageDraftId.current!==currentImageDraftId)return;const raw=ref?.replace(/^asset:\/\//,'');if(textImagePostId)commit(current=>({...current,posts:current.posts.map(p=>p.id===textImagePostId?{...p,imageRef:raw,imageDescription:prompt}:p)}));else if(replyTextImageEditor){if(raw)setReplyImages(current=>[...current,raw].slice(0,4));else setReplyTextImage(prompt);}else{if(raw)setImageRefs(current=>[...current,raw].slice(0,4));else setTextImageDescription(prompt);}}}/>}
 
     {picker && <div className={styles.overlay} onClick={() => setPicker(null)}><div className={styles.sheet} onClick={event => event.stopPropagation()}>
       <div className={styles.sheetHeader}><b>{picker === "post" ? "选择要发帖的角色账号" : picker === "reply" ? "选择回复账号 · 可多选" : "开始私信"}</b><button onClick={() => setPicker(null)} aria-label="关闭"><X size={20} /></button></div>
@@ -972,6 +944,6 @@ export function TwitterApp({ onClose, onNotice: externalNotice }: Props) {
     </div></div>}
 
     {manageOpen && <TwitterManagement key={`${managementOptions.initialTab || "accounts"}-${managementOptions.initialAccountId || ""}-${managementOptions.createCommunity || ""}`} {...managementOptions} state={state} characters={characters} onChange={commit} onClose={() => setManageOpen(false)} onNotice={alert} onUserAccount={id => { setActiveAccount(id); setManageOpen(false); setProfileId(null); }} onCommunity={id => { setThreadId(null); setProfileId(null); setConversationId(null); setCommunityId(id); setManageOpen(false); }} />}
-  </div>;
+  </div></TextImageAppActive.Provider>;
 }
 

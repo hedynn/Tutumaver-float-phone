@@ -2,12 +2,20 @@ import {registerPendingBrowserShares} from './browser-video-share';
 import {commitPlayVisit,playThreads,updatePlayKnowledge,getPlayThread,patchPlayThread} from './checkphone-play';
 import {phoneVisits,phoneAccess,setPhonePassword,savePhoneVisit,phoneKnowledge,applyPhoneControl,type PhoneVisit} from './checkphone-access';
 import {requestPhonePlay} from './checkphone-engine';
+import {waitForPhonePlaySummons} from './checkphone-play-summon';
 import {pushChatMessage,createOrGetSession} from './chat-storage';
 const running=new Set<string>();
 export async function settlePhoneVisit(visit:PhoneVisit){
  if(running.has(visit.id)||phoneVisits().find(v=>v.id===visit.id)?.settled)return;
  running.add(visit.id);
- try{await runSettlement(visit);const current=phoneVisits().find(v=>v.id===visit.id);if(current&&!current.undone)savePhoneVisit({...current,settled:true,settleError:undefined});}
+ try{
+  // Finish requests the user already started; do not send a second summon.
+  await waitForPhonePlaySummons(visit.id);
+  const latest = phoneVisits().find(v => v.id === visit.id);
+  if (!latest || latest.undone || latest.settled) return;
+  await runSettlement(latest);
+  const current=phoneVisits().find(v=>v.id===visit.id);if(current&&!current.undone)savePhoneVisit({...current,settled:true,settleError:undefined});
+ }
  catch(e){const current=phoneVisits().find(v=>v.id===visit.id);if(current)savePhoneVisit({...current,settleError:String(e)});throw e;}finally{running.delete(visit.id);}
 }
 async function runSettlement(visit:PhoneVisit){

@@ -6,7 +6,11 @@ import type { MapWorld, GameSave } from "@/lib/map-types";
 
 type View = "lobby" | "playing";
 
-export default function MapApp({ onClose }: { onClose: () => void }) {
+export default function MapApp({ onClose, isActive = true, onGenerationStateChange }: {
+  onClose: () => void;
+  isActive?: boolean;
+  onGenerationStateChange?: (shouldRetain: boolean) => void;
+}) {
   const [view, setView] = useState<View>("lobby");
   const [activeWorld, setActiveWorld] = useState<MapWorld | null>(null);
   const [activeSave, setActiveSave] = useState<GameSave | null>(null);
@@ -21,7 +25,8 @@ export default function MapApp({ onClose }: { onClose: () => void }) {
     setView("lobby");
     setActiveWorld(null);
     setActiveSave(null);
-  }, []);
+    onGenerationStateChange?.(false);
+  }, [onGenerationStateChange]);
 
   if (view === "playing" && activeWorld && activeSave) {
     return (
@@ -30,6 +35,8 @@ export default function MapApp({ onClose }: { onClose: () => void }) {
         save={activeSave}
         onSaveUpdate={setActiveSave}
         onBack={handleBackToLobby}
+        isActive={isActive}
+        onGenerationStateChange={onGenerationStateChange}
       />
     );
   }
