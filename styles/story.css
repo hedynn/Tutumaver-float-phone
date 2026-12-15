@@ -1106,6 +1106,7 @@
         .story-mini-phone {
           width:var(--story-phone-resting-width, min(82vw, 34vh, 302px));
           width:var(--story-phone-resting-width, min(82vw, 34dvh, 302px));
+          translate:var(--story-phone-keyboard-offset, none);
           aspect-ratio:393 / 852; max-height:100%; max-width:100%; box-sizing:border-box;
           display:flex; flex-direction:column; overflow:hidden; isolation:isolate;
           background:white; color:#19191b; font:400 12px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;

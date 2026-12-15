@@ -93,7 +93,14 @@ export function PhoneOverlay({ children, onClose }: { children: ReactNode; onClo
     let restingWidth = phone.offsetWidth;
     let restingHeight = Math.max(window.innerHeight, viewport.height);
     let keyboardVisible = false;
+    let dockOffset = 0;
     let frame = 0;
+    const setDockOffset = (offset: number) => {
+      if (dockOffset === offset) return;
+      dockOffset = offset;
+      if (offset > 0) overlay.style.setProperty("--story-phone-keyboard-offset", "0 " + offset + "px");
+      else overlay.style.removeProperty("--story-phone-keyboard-offset");
+    };
     const update = () => {
       frame = 0;
       const composerFocused = Boolean(overlay.querySelector(".story-mini-phone-composer :is(textarea, input):focus"));
@@ -103,24 +110,38 @@ export function PhoneOverlay({ children, onClose }: { children: ReactNode; onClo
       if (!keyboardVisible) {
         if (!composerFocused) restingHeight = Math.max(window.innerHeight, viewport.height);
         overlay.style.removeProperty("--story-phone-resting-width");
+        setDockOffset(0);
         if (!composerFocused) restingWidth = phone.offsetWidth;
         return;
       }
 
-      // Keep its resting width only. Safari already pans to the active
-      // composer; a second vertical keyboard inset can collapse the whole phone.
       if (restingWidth > 0) overlay.style.setProperty("--story-phone-resting-width", restingWidth + "px");
+
+      // Safari already lifts the focused composer. Close only the extra gap it
+      // leaves below the phone; never lift again, or resize the phone to fit.
+      if (Math.abs(viewport.scale - 1) > 0.05) {
+        setDockOffset(0);
+        return;
+      }
+      const bounds = phone.getBoundingClientRect();
+      const scale = bounds.width / (phone.offsetWidth || 1) || 1;
+      const unshiftedBottom = bounds.bottom - dockOffset * scale;
+      const visibleBottom = Math.min(overlay.getBoundingClientRect().bottom, viewport.offsetTop + viewport.height);
+      const gap = (visibleBottom - unshiftedBottom) / scale - 12;
+      setDockOffset(Number.isFinite(gap) ? Math.floor(Math.max(0, Math.min(128, gap))) : 0);
     };
     const refresh = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
     };
     viewport.addEventListener("resize", refresh);
+    viewport.addEventListener("scroll", refresh);
     window.addEventListener("resize", refresh);
     overlay.addEventListener("focusin", refresh);
     overlay.addEventListener("focusout", refresh);
     return () => {
       window.cancelAnimationFrame(frame);
       viewport.removeEventListener("resize", refresh);
+      viewport.removeEventListener("scroll", refresh);
       window.removeEventListener("resize", refresh);
       overlay.removeEventListener("focusin", refresh);
       overlay.removeEventListener("focusout", refresh);
