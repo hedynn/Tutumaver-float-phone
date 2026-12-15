@@ -7724,7 +7724,7 @@
 .kkt-group-text strong { color:var(--c-text-title); }
 .kkt-group-text small { opacity:.8; font-weight:400; }
 
-/* Single offline meetings: explicit end, reviewed memory, read-only archives. */
+/* Single offline meetings: explicit end, reviewed memory, and archived rounds. */
 .chat-offline-scene-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 14px;font-size:calc(12px * var(--app-text-scale,1))}
 .chat-offline-scene-toolbar>span{flex:1;min-width:100px;opacity:.65}
 .chat-offline-scene-toolbar button{border:1px solid var(--c-input-border,#9995);background:var(--c-card,#f6f6f6);color:var(--c-text,#333);border-radius:18px;padding:7px 11px;font:inherit}
@@ -7744,6 +7744,15 @@
 .chat-offline-archive-row small,.chat-offline-archive-turn small{opacity:.6}
 .chat-offline-archive-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .chat-offline-archive-turn{border-top:1px solid var(--c-input-border,#9995);padding-top:14px;display:flex;flex-direction:column;gap:8px}
+.offline-archive-turn-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.offline-archive-turn-heading>small{overflow-wrap:anywhere}
+.offline-archive-turn-actions{display:flex;flex:none;align-items:center;margin:-8px -9px -5px 0}
+.chat-offline-scenes-sheet .offline-archive-turn-actions button{
+  display:grid;place-items:center;width:44px;height:44px;padding:0!important;border:0!important;border-radius:0;
+  color:var(--offline-muted,var(--c-text-secondary,#696970))!important;
+  background:transparent!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent
+}
+.chat-offline-scenes-sheet .offline-archive-turn-actions button:focus-visible{outline:1px solid currentColor;outline-offset:-5px}
 .chat-offline-scenes-sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
 
 /* 单人线下 · iOS 备忘录：以下规则只作用于 data-offline-notes，不影响线上及群聊。 */

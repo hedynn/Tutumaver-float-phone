@@ -73,6 +73,32 @@ export function deleteChatOfflineArchive(sessionId: string, archiveId: string): 
     if (typeof window !== "undefined") window.dispatchEvent(new Event(OFFLINE_SCENE_UPDATED));
 }
 
+/** Edit or remove only this archived round, without rewriting the scene summary or active turns. */
+export function changeChatOfflineArchivedTurn(
+    sessionId: string, archiveId: string, expected: ChatOfflineTurn,
+    text: Pick<ChatOfflineTurn, "userContent" | "assistantContent"> | null,
+): ChatOfflineArchive {
+    const state = loadChatOfflineSceneState(sessionId);
+    const archive = state?.archives.find(item => item.id === archiveId);
+    if (!state || !archive) throw new Error("这份归档已不存在。");
+    const current = archive.turns.find(turn => turn.id === expected.id);
+    if (!current || JSON.stringify(current) !== JSON.stringify(expected)) throw new Error("这轮原文已变化，请重新打开后再试。");
+    if (text && !text.userContent.trim() && !text.assistantContent.trim() && !current.userImage && !current.assistantImage) {
+        throw new Error("原文不能为空。要移除这轮，请用删除按钮。");
+    }
+    if (text && text.userContent === current.userContent && text.assistantContent === current.assistantContent) return archive;
+    const turns = text
+        ? archive.turns.map(turn => turn.id === current.id ? {
+            ...turn, ...text, summary: "", rawText: undefined, reasoningText: undefined, thinkingText: undefined, thinkingTag: undefined,
+        } : turn)
+        : archive.turns.filter(turn => turn.id !== current.id);
+    const updated = { ...archive, turns };
+    saveSceneState(sessionId, { ...state, archives: state.archives.map(item => item.id === archiveId ? updated : item) });
+    notifyOfflineMemorySources();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(OFFLINE_SCENE_UPDATED));
+    return updated;
+}
+
 export function assertChatOfflineSceneUnchanged(sessionId: string, sceneId: string, expectedTurns: string): ChatOfflineScene {
     const active = loadChatOfflineSceneState(sessionId)?.active;
     if (!active || active.id !== sceneId || JSON.stringify(loadChatOfflineTurns(sessionId)) !== expectedTurns)
