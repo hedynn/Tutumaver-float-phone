@@ -134,9 +134,7 @@ function requireDeliverableLettersReply(sessionId: string, requestId: string | u
     if (!requestId) return text;
     const verdict = currentLetters()?.validateGeneratedReply({ sessionId, requestId, text });
     if (verdict?.allowed === true) return applyPhoneControl(characterId, verdict.text);
-    throw new TimeLettersReplyRejectedError(verdict?.stale === false
-        ? "时间来信回复混入生成指令或分析，已拦截"
-        : "本轮时间来信已结束，未写入聊天");
+    throw new TimeLettersReplyRejectedError("本轮时间来信已结束，未写入聊天");
 }
 
 const LLM_IMAGE_MAX_SIDE = 512;
@@ -2868,7 +2866,7 @@ export async function generateChatCompletion(
         shortcutCancelled: false,
     };
     try {
-        // Scheduled replies must be validated before exposing any of their text.
+        // Hold scheduled preview until the request still owns this delivery.
         const deliveryCallbacks = options?.lettersRequestId && callbacks
             ? { ...callbacks, onStreamDelta: undefined }
             : callbacks;

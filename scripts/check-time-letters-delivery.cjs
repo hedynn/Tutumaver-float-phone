@@ -44,15 +44,16 @@ global.fetch=async (url,init)=>{
     storage[key]={events:[{sessionId:id,type:"commitment",status:"sending",id:"due"}],pendingNativeReplies:{[id]:{requestId:name,type:"commitment",eventId:"due",scheduledAt:when+1000,requestedAt:Date.now(),instruction:"按平时聊天习惯自然分条"}}};
   };
   set("one");
-  const rejected=await a.requestBackgroundChatReply(id,"one");
-  assert.deepEqual(rejected,{ok:false,skipped:"letters_reply_rejected"});
+  const delivered=await a.requestBackgroundChatReply(id,"one");
+  assert.equal(delivered.ok,true);
   assert.equal(calls.length,1);
-  assert.equal(a.loadChatMessages(id).length,1);
-  assert.ok(storage[key].events[0].replyOutputBlockedAt);
+  assert.ok(a.loadChatMessages(id).some(message=>message.role==="assistant" && message.content.includes("看系统提示")));
+  assert.equal(storage[key].events[0].replyOutputBlockedAt,undefined);
   session.streamOnline=true; a.saveChatSessions([session]); set("stream");
   const deltas=[],parts=[];
-  await assert.rejects(a.generateChatCompletion(session,a.loadChatMessages(id),{lettersRequestId:"stream",appTags:["chat","text"]},{onStreamDelta:t=>deltas.push(t),onTextPart:t=>parts.push(t)}),/已拦截/);
-  assert.equal(calls.length,2);assert.equal(calls[1][1].stream,true);assert.equal(deltas.length,0);assert.equal(parts.length,0);
+  await a.generateChatCompletion(session,a.loadChatMessages(id),{lettersRequestId:"stream",appTags:["chat","text"]},{onStreamDelta:t=>deltas.push(t),onTextPart:t=>parts.push(t)});
+  assert.equal(calls.length,2);assert.equal(calls[1][1].stream,true);assert.equal(deltas.length,0);assert.equal(parts[0],bad);
+  deltas.length=parts.length=0;
   output=good;set("clean");
   await a.generateChatCompletion(session,a.loadChatMessages(id),{lettersRequestId:"clean",appTags:["chat","text"]},{onStreamDelta:t=>deltas.push(t),onTextPart:t=>parts.push(t)});
   assert.equal(calls.length,3);assert.equal(deltas.length,0);assert.equal(parts[0],good);
@@ -68,6 +69,6 @@ global.fetch=async (url,init)=>{
   assert.equal(event.status,"pending");
   assert(event.retryAfter>=started+60000);
   assert.ok(calls.every(([url])=>url.includes("provider.invalid")),JSON.stringify(calls.map(c=>c[0])));
-  console.log("PASS: actual host background rejects without persisting; streamed rejected content stays out of preview; clean >3 bubbles unchanged; mock HTTP 500 releases the correct pending request with cooldown; exactly one mock request each");
+  console.log("PASS: actual host background saves mixed body for editing; streamed scheduled content also passes; clean >3 bubbles unchanged; mock HTTP 500 releases the correct pending request with cooldown; exactly one mock request each");
   dom.window.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)})
