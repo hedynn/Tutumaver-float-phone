@@ -12,6 +12,7 @@ import {
   Code2,
   Download,
   LayoutGrid,
+  Layers,
   LockKeyhole,
   PaintBucket,
   Plus,
@@ -534,16 +535,13 @@ export function PhoneThemeApp({
                       </button>;
                     })}
                   </div>
-                  <p className="mt-2 ts-11 text-[var(--c-text)]">自定义会编辑当前预览的{editingNight ? "夜间" : "日间"}外观。</p>
-                  <button type="button" className="ui-bare-btn mt-2 ts-13 font-medium text-[var(--c-icon-active)]"
-                    onClick={() => scrollBody.current?.scrollTo({ top: 0 })}>自定义</button>
                 </section>
-                <button type="button" className="menu-item" onClick={event => openThemeReset(event.currentTarget, "night")}>
-                  <span className="menu-label appearance-menu-item-label">恢复夜间默认</span>
-                  <span className="menu-right"><IconChevronRight /></span>
-                </button>
-                <details className="appearance-glass-settings">
-                  <summary className="menu-item glass-material-summary"><span className="menu-label appearance-menu-item-label">玻璃材质</span><span className="menu-right"><ChevronDown size={17} aria-hidden="true"/></span></summary>
+                <details className="menu-item appearance-glass-settings">
+                  <summary className="menu-item glass-material-summary">
+                    <span className="card-icon card-icon-glass"><Layers size={20} aria-hidden="true" /></span>
+                    <span className="menu-label appearance-menu-item-label">玻璃材质</span>
+                    <span className="menu-right"><ChevronDown size={17} aria-hidden="true" /></span>
+                  </summary>
                   <div className="flex flex-col gap-3 px-4 pt-3 pb-4">
                     <ThemeGlassPreview draft={draft} night={editingNight}/>
                     <p className="ts-11 text-[var(--c-text)]">实时预览 · {editingNight ? "夜间" : "日间"}</p>
@@ -673,6 +671,11 @@ export function PhoneThemeApp({
                 <button type="button" className="menu-item" onClick={() => setShowTextAdjust(true)}>
                   <span className="card-icon card-icon-glass"><GlassIcon name="text" /></span>
                   <span className="menu-label appearance-menu-item-label">文字</span>
+                  <span className="menu-right"><IconChevronRight /></span>
+                </button>
+                <button type="button" className="menu-item" onClick={event => openThemeReset(event.currentTarget, "night")}>
+                  <span className="card-icon card-icon-glass"><RotateCcw size={20} aria-hidden="true" /></span>
+                  <span className="menu-label appearance-menu-item-label">恢复默认</span>
                   <span className="menu-right"><IconChevronRight /></span>
                 </button>
               </div>
