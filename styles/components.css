@@ -1054,6 +1054,12 @@
 }
 .ui-textarea::placeholder { color: var(--c-icon); }
 
+.ui-select,
+.image-settings-page .ai-media-row > select {
+  font-size: calc(13.5px*var(--app-text-scale,1));
+}
+.image-settings-page .ai-media-row > select { font-weight: 400; }
+
 .ui-select {
   width: 100%;
   padding: 10px 14px;
@@ -1061,7 +1067,6 @@
   border: 1px solid var(--c-input-border);
   background: var(--ui-field-fill, var(--c-input));
   color: var(--c-text-title);
-  font-size: calc(13.5px*var(--app-text-scale,1));
   cursor: pointer;
   outline: none;
 }

@@ -152,7 +152,7 @@ export function CheckPhoneNotesPage({
         </div>
       )}
 
-      <div className="cp-notes-native-scroll">
+      <div key={selectedNote ? `detail:${selectedNote.id}` : "list"} className="cp-notes-native-scroll">
         {!selectedNote ? (
           <>
             <div className="cp-notes-native-heading">

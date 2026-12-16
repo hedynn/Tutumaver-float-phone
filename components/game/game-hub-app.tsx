@@ -2194,6 +2194,7 @@ export function GameHubApp({ onClose, autoOpenLocalId }: { onClose: () => void; 
       <button
         key={item.localId}
         type="button"
+        data-list-item={item.localId}
         className={compact ? "game-collection-mini" : "game-recent-card"}
         onClick={() => openInstalledGameDetails(item)}
       >
@@ -2338,7 +2339,7 @@ export function GameHubApp({ onClose, autoOpenLocalId }: { onClose: () => void; 
     const installed = installedTemplateIds.has(template.id);
     const displayTags = gameDisplayTags(template);
     return (
-      <article key={template.id} className="game-discover-card">
+      <article key={template.id} data-list-item={template.id} className="game-discover-card">
         <button type="button" className="game-discover-main" onClick={() => openTemplateDetails(template)}>
           <div className={`game-discover-cover game-discover-cover--${index % 4} ${hasCover ? "has-image" : ""}`}>
             {hasCover ? (
@@ -2793,7 +2794,7 @@ export function GameHubApp({ onClose, autoOpenLocalId }: { onClose: () => void; 
         )}
       </header>
 
-      <main className={`game-hub-scroll ${creatorPageOpen || selectedTemplate ? "game-hub-scroll--page" : ""} ${selectedTemplate ? "game-hub-scroll--detail" : ""}`}>
+      <main key={selectedTemplate ? `detail:${selectedTemplate.id}` : creatorPageOpen ? "creator" : "main"} className={`game-hub-scroll ${creatorPageOpen || selectedTemplate ? "game-hub-scroll--page" : ""} ${selectedTemplate ? "game-hub-scroll--detail" : ""}`}>
         {selectedTemplate ? renderTemplateDetailPage(selectedTemplate) : null}
 
         {!selectedTemplate && !creatorPageOpen && mainView === "hall" ? (

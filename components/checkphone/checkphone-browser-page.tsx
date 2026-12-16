@@ -139,7 +139,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   const articleTitle = selectedItem ? readBrowserText(selectedItem.title) : null;
   const ordinary = (
     <div className={`cp-browser-module cp-safari-module${selectedItem ? " is-reading" : ""}`}>
-      <div className="cp-safari-content">
+      <div key={selectedItem ? `detail:${selectedItem.id}` : "list"} className="cp-safari-content">
         {selectedItem ? (
           <>
             <article className="cp-safari-reading-page" data-theme={inferSafariTheme(selectedItem)}>
@@ -228,7 +228,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
             {!visibleItems.length && <div className="cp-safari-empty-list">{query ? "没有找到相关网页" : activeTab === "history" ? "暂无历史记录" : "暂无收藏网页"}</div>}
             {activeTab === "history" && visibleHistory.map((item) => {
               return (
-                <article key={item.id} className="cp-safari-row">
+                <article key={item.id} data-list-item={item.id} className="cp-safari-row">
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <span className="cp-safari-favicon"><Globe size={17} /></span>
                     <span className="cp-safari-row-copy">
@@ -244,7 +244,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
             })}
             {activeTab === "bookmarks" && visibleBookmarks.map((item) => {
               return (
-                <article key={item.id} className="cp-safari-row cp-safari-bookmark-row">
+                <article key={item.id} data-list-item={item.id} className="cp-safari-row cp-safari-bookmark-row">
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <span className="cp-safari-favicon cp-safari-bookmark-favicon"><Bookmark size={16} /></span>
                     <span className="cp-safari-row-copy">

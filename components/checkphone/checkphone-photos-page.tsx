@@ -194,7 +194,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
         </div>
       )}
 
-      <div className="cp-photos-body">
+      <div key={selectedPhoto ? `photo:${selectedPhoto.id}` : selectedAlbum ? `album:${selectedAlbum.id}` : "library"} className="cp-photos-body">
         {!loaded && <div className="cp-photos-status">正在同步相册…</div>}
 
         {loaded && !payload && !loading && (
@@ -230,6 +230,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                     {highlightedPhotos.slice(1).map((photo) => (
                       <button
                         key={photo.id}
+                        data-list-item={photo.id}
                         type="button"
                         className={`cp-photo-mini-card ${getToneClass(photo.tone)}`}
                         aria-label={photo.title}
@@ -274,6 +275,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                   {photos.map((photo) => (
                     <button
                       key={photo.id}
+                      data-list-item={photo.id}
                       type="button"
                       className={`cp-photo-grid-item ${getToneClass(photo.tone)}`}
                       aria-label={photo.title}
@@ -303,6 +305,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
               {albumPhotos.map((photo) => (
                 <button
                   key={photo.id}
+                  data-list-item={photo.id}
                   type="button"
                   className={`cp-photo-grid-item ${getToneClass(photo.tone)}`}
                   aria-label={photo.title}

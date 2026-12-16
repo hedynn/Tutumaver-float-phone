@@ -227,7 +227,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
         </div>
       )}
 
-      <div className="cp-messages-body">
+      <div key={selectedThread ? `detail:${selectedThread.id}` : "list"} className="cp-messages-body">
         {!selectedThread && (
           <div className="cp-app-searchbar">
             <Search size={14} strokeWidth={2.2} />

@@ -682,7 +682,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
           const privateChannels = ["dm_user", "moments", "bubble", ...(Object.entries(loadTwitterState().accounts).some(([id, profile]) => id.endsWith(":alt") && profile.disclosure === "full") ? ["twitter_alt"] : [])] as const;
           const publicChannels = ["wvs_artist", "twitter_main"] as const;
           const locked = used.some((item) => item.channel === "wvs_official") || (used.some((item) => privateChannels.includes(item.channel as typeof privateChannels[number])) && privateChannels.every((channel) => used.some((item) => item.channel === channel))) || (used.some((item) => publicChannels.includes(item.channel as typeof publicChannels[number])) && publicChannels.every((channel) => used.some((item) => item.channel === channel)));
-          return <button type="button" aria-label={photo.displayName || photo.originalName || "照片"} aria-pressed={selecting ? selectedIds.includes(photo.id) : undefined} data-photo-id={photo.id} className={`photos-grid-item${dropId===photo.id ? " is-drop-target" : ""}${dragId===photo.id ? " is-dragging" : ""}${locked ? " is-used" : ""}`} key={photo.id} draggable={!selecting} onDragStart={event=>{event.dataTransfer.setData("text/plain",photo.id);dragRef.current=photo.id;setDragId(photo.id);}} onDragEnd={()=>{dragRef.current=null;setDragId(null);setDropId(null);}} onDragOver={event=>{event.preventDefault();setDropId(photo.id);}} onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData("text/plain");if(id&&id!==photo.id)mergeDragged(id,photo.id);setDragId(null);setDropId(null);}} onPointerDown={event=>{
+          return <button type="button" aria-label={photo.displayName || photo.originalName || "照片"} aria-pressed={selecting ? selectedIds.includes(photo.id) : undefined} data-photo-id={photo.id} data-list-item={photo.id} className={`photos-grid-item${dropId===photo.id ? " is-drop-target" : ""}${dragId===photo.id ? " is-dragging" : ""}${locked ? " is-used" : ""}`} key={photo.id} draggable={!selecting} onDragStart={event=>{event.dataTransfer.setData("text/plain",photo.id);dragRef.current=photo.id;setDragId(photo.id);}} onDragEnd={()=>{dragRef.current=null;setDragId(null);setDropId(null);}} onDragOver={event=>{event.preventDefault();setDropId(photo.id);}} onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData("text/plain");if(id&&id!==photo.id)mergeDragged(id,photo.id);setDragId(null);setDropId(null);}} onPointerDown={event=>{
  clearTimeout(hold.current.timer);hold.current={x:event.clientX,y:event.clientY,consumed:false};
  if(!selecting){const el=event.currentTarget, pid=event.pointerId;hold.current.timer=setTimeout(()=>{hold.current.consumed=true;dragRef.current=photo.id;setDragId(photo.id);el.setPointerCapture(pid);},450);}
  }} onPointerMove={event=>{if(dragRef.current){event.preventDefault();const target=document.elementsFromPoint(event.clientX,event.clientY).map(x=>x.closest<HTMLElement>('[data-photo-id]')).find(x=>x&&x.dataset.photoId!==dragRef.current);dropRef.current=target?.dataset.photoId||null;setDropId(dropRef.current);}else if(Math.hypot(event.clientX-hold.current.x,event.clientY-hold.current.y)>9)clearTimeout(hold.current.timer);}} onPointerUp={()=>{clearTimeout(hold.current.timer);if(dragRef.current&&dropRef.current)mergeDragged(dragRef.current,dropRef.current);dragRef.current=null;dropRef.current=null;setDragId(null);setDropId(null);}} onPointerCancel={()=>{clearTimeout(hold.current.timer);dragRef.current=null;dropRef.current=null;setDragId(null);setDropId(null);}} onContextMenu={event=>event.preventDefault()} onClick={() => { if (hold.current.consumed) { hold.current.consumed = false; return; } if (selecting) setSelectedIds(ids => ids.includes(photo.id) ? ids.filter(id => id !== photo.id) : [...ids, photo.id]); else if (stackCount > 0 && !expandedStackId) setExpandedStackId(photo.id); else setDetailId(photo.id); }}>
@@ -706,7 +706,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
     const cards = [{ id: "all", name: albumOrigin ? "全部生图" : "全部照片", items },
       ...ownAlbums.map(album => ({ id: album.id, name: album.name, items: items.filter(photo => album.photoIds.includes(photo.id)) }))];
     return <><div className="photos-library-summary"><strong>我的相册</strong><span>{ownAlbums.length} 个自建相册</span></div>
-      <div className="photos-album-grid">{cards.map(card => <button type="button" className="photos-album-card" key={card.id} onClick={() => setSelectedAlbumId(card.id)}>
+      <div className="photos-album-grid">{cards.map(card => <button type="button" className="photos-album-card" data-list-item={card.id} key={card.id} onClick={() => setSelectedAlbumId(card.id)}>
         <span className="photos-album-cover">{card.items[0] && imageMap[card.items[0].assetId] ? <img src={imageMap[card.items[0].assetId]} alt="" /> : <Images size={32} />}</span><strong>{card.name}</strong><span>{card.items.length} 张</span>
       </button>)}</div></>;
   }
@@ -790,7 +790,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
             { id: "delete", label: "删除照片", icon: Trash2, danger: true, run: () => void deleteDetailPhoto() },
           ]} />
 
-        <main className="photos-detail-scroll">
+        <main key={`detail:${detailPhoto.id}`} className="photos-detail-scroll">
           <div className="photos-detail-image-wrap">
             {imageUrl ? <img src={imageUrl} alt="" className="photos-detail-image" /> : <div className="photos-detail-image-loading"><ImageIcon size={30} /></div>}
           </div>
@@ -1042,7 +1042,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
               },
             }] : []),
           ]} />
-        <main className="photos-library-scroll">
+        <main key={selectedAlbumId ? `scope:album:${selectedAlbumId}` : "scope:index"} className="photos-library-scroll">
           {scope.type === "character" && !selectedAlbumId ? (
             <section className="photos-current-traits-card">
               <div className="photos-current-traits-head">
@@ -1162,7 +1162,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
           usageAction,
         ]} />
 
-      <main className="photos-library-scroll photos-home-scroll">
+      <main key="home" className="photos-library-scroll photos-home-scroll">
         {tab === "library" ? selecting ? renderPhotoGrid(generatedPhotos) : (
           <>
             {photos.length > 0 ? (
@@ -1173,7 +1173,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
             ) : null}
             {generatedAlbums.length ? <div className="photos-album-grid">
               {generatedAlbums.map(({ id, character, items, cover }) => (
-                <button type="button" className="photos-album-card" key={id ?? "unattributed"} onClick={() => setScope({ type: "generated", characterId: id })}>
+                <button type="button" className="photos-album-card" data-list-item={id ?? "unattributed"} key={id ?? "unattributed"} onClick={() => setScope({ type: "generated", characterId: id })}>
                   <span className="photos-album-cover">
                     {cover && imageMap[cover.assetId] ? <img src={imageMap[cover.assetId]} alt="" /> : character ? <CharacterAvatar character={character} size={70} /> : <Images size={32} />}
                     {character && <span className="photos-album-avatar"><CharacterAvatar character={character} size={28} /></span>}
@@ -1190,7 +1190,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
           peopleAlbums.length > 0 ? (
             <div className="photos-album-grid">
               {peopleAlbums.map(({ character, items, cover }) => (
-                <button type="button" className="photos-album-card" key={character.id} onClick={() => setScope({ type: "character", characterId: character.id })}>
+                <button type="button" className="photos-album-card" data-list-item={character.id} key={character.id} onClick={() => setScope({ type: "character", characterId: character.id })}>
                   <span className="photos-album-cover">
                     {cover && imageMap[cover.assetId] ? <img src={imageMap[cover.assetId]} alt="" /> : <CharacterAvatar character={character} size={70} />}
                     <span className="photos-album-avatar"><CharacterAvatar character={character} size={28} /></span>
@@ -1213,7 +1213,7 @@ export function PhotosApp({ onClose, onNotice }: Props) {
           sharedAlbums.length > 0 ? (
             <div className="photos-album-grid">
               {sharedAlbums.map(({ pairId, first, second, items, cover }) => (
-                <button type="button" className="photos-album-card" key={pairId} onClick={() => setScope({ type: "shared", pairId })}>
+                <button type="button" className="photos-album-card" data-list-item={pairId} key={pairId} onClick={() => setScope({ type: "shared", pairId })}>
                   <span className="photos-album-cover photos-shared-cover">
                     {cover && imageMap[cover.assetId] ? <img src={imageMap[cover.assetId]} alt="" /> : <Link2 size={34} />}
                     <span className="photos-shared-avatars">

@@ -266,7 +266,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
         </div>
       )}
 
-      <div className="cp-steam-body">
+      <div key={activeEntry ? `detail:${activeEntry.id}` : "list"} className="cp-steam-body">
         {!loaded && <div className="cp-steam-status">正在同步游戏库档案...</div>}
 
         {loaded && !payload && !loading && (
@@ -351,6 +351,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
                   return (
                     <button
                       key={entry.id}
+                      data-list-item={entry.id}
                       type="button"
                       className={`cp-steam-card${progress === null ? " cp-steam-card--no-progress" : ""}`}
                       style={cardStyle}

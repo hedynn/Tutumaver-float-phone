@@ -1,7 +1,12 @@
 // Positions live only while an app is open. Each nested list owns a separate return point.
 const itemSelector = "[data-list-item],[data-moment-post-id]";
-const controls = "button,a,[role=button],article,li,[role=listitem]";
-
+const rowElements = "article,li,[role=listitem]";
+const localControls = [
+    "input,textarea,select,label,[contenteditable=true],summary",
+    "[role=switch],[role=tab],[role=tablist],[role=menu],[role=menuitem],[role=combobox],[role=listbox],[role=option],nav",
+    "[aria-haspopup]:not([aria-haspopup=false]),[aria-expanded],[aria-pressed]",
+    "dialog,[role=dialog],[role=alertdialog],[aria-modal=true],[data-ui=modal],.modal-overlay,.binding-picker-overlay",
+].join(",");
 
 function selector(node: HTMLElement) {
     const name = node.classList[0];
@@ -16,19 +21,17 @@ function identity(item: HTMLElement) {
 function findRow(target: Element, scroller: HTMLElement) {
     const marked = target.closest<HTMLElement>(itemSelector);
     if (marked && scroller.contains(marked)) return marked;
-    let row: HTMLElement | null = null;
     for (let node = target instanceof HTMLElement ? target : target.parentElement; node && node !== scroller; node = node.parentElement) {
-        const peer = node.nextElementSibling || node.previousElementSibling;
-        if (peer?.matches(selector(node)) && (node.classList.length || node.matches(controls))) {
-            if (node.matches("article,li,[role=listitem]") || /card|item|row|post|tile/i.test(node.className)) return node;
-            row = node;
-        }
+        const isRow = node.matches(rowElements) || /card|item|row|post|tile/i.test(node.className);
+        if (!isRow) continue;
+        const shape = selector(node);
+        if (node.nextElementSibling?.matches(shape) || node.previousElementSibling?.matches(shape)) return node;
     }
-    return row || target.closest<HTMLElement>(controls);
+    return null;
 }
 
 function capture(target: Element, pane: HTMLElement) {
-    if (target.closest("input,textarea,select,[contenteditable=true],[role=switch],nav,[role=tablist]")) return;
+    if (target.closest(localControls)) return;
     for (let node = target.parentElement; node && node !== pane; node = node.parentElement) {
         if (node.scrollTop <= 0 || !/auto|scroll/.test(getComputedStyle(node).overflowY)) continue;
         if (node.matches(".chat-room-main-pane,.cp-kakao-thread-scroll,textarea,[contenteditable=true]")) return;
@@ -139,14 +142,13 @@ export function installListReturn(shell: HTMLElement) {
             restore(found.offset, found.row, found.scroller);
             return;
         }
-        if (pending && (!pending.row.isConnected || !pending.row.getClientRects().length || !exposed(pending.scroller))) {
+        // A modal can cover a list while leaving its rows and scroll position intact.
+        if (pending && (!pending.row.isConnected || !pending.row.getClientRects().length)) {
             // A list update can replace a row without opening a new page.
             if (locate(pane, pending)) {
                 pending = undefined;
                 return;
             }
-            if (pending.scroller.isConnected && !pending.row.isConnected && exposed(pending.scroller)
-                && !pending.scroller.querySelector(pending.rowSelector)) pending.scroller.scrollTop = 0;
             stack.push(pending);
             if (stack.length > 8) stack.shift();
             pending = undefined;

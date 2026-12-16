@@ -399,7 +399,7 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
         </div>
       )}
 
-      <div className="cp-youtube-body">
+      <div key={view} className="cp-youtube-body">
         {!loaded && <div className="cp-youtube-status">Syncing YouTube...</div>}
 
         {loaded && !payload && !loading && (
