@@ -1958,7 +1958,7 @@ html[data-zoom-fallback] .phone-shell-wrap {
 .glass-material-summary { list-style: none; }
 .glass-material-summary::-webkit-details-marker{display:none}.glass-material-summary::marker{content:""}
 .glass-material-summary .menu-right { transition: transform .15s ease; }
-.appearance-glass-settings[open] > .glass-material-summary .menu-right { transform: rotate(180deg); }
+.appearance-glass-settings[open] > .glass-material-summary .menu-right { transform: rotate(90deg); }
 .glass-material-actions{display:flex;flex-wrap:wrap;gap:10px}
 .glass-material-actions .glass-material-action{display:inline-flex;flex:1 1 110px;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 14px;border:1px solid var(--c-card-border,#ddd);border-radius:12px;font-family:inherit;font-size:calc(12px * var(--app-text-scale,1));line-height:1.4;cursor:pointer}
 .glass-material-reset{background:var(--c-input,#f2f3f5);color:var(--c-text-title,#222)}

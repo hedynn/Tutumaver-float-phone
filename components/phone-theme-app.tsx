@@ -8,7 +8,6 @@ import {
   AppWindow,
   Bookmark,
   CheckCircle2,
-  ChevronDown,
   Code2,
   Download,
   LayoutGrid,
@@ -540,7 +539,7 @@ export function PhoneThemeApp({
                   <summary className="menu-item glass-material-summary">
                     <span className="card-icon card-icon-glass"><Layers size={20} aria-hidden="true" /></span>
                     <span className="menu-label appearance-menu-item-label">玻璃材质</span>
-                    <span className="menu-right"><ChevronDown size={17} aria-hidden="true" /></span>
+                    <span className="menu-right" aria-hidden="true"><IconChevronRight /></span>
                   </summary>
                   <div className="flex flex-col gap-3 px-4 pt-3 pb-4">
                     <ThemeGlassPreview draft={draft} night={editingNight}/>
