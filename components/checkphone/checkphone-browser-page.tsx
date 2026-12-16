@@ -25,16 +25,21 @@ function readBrowserText(value: string) {
   return { title: split?.original ?? normalized, translation: split?.translated };
 }
 
-function inferSafariTheme(item: CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number]): SafariTheme {
+function classifySiteLabel(label: string): SafariTheme | undefined {
+  if (/(?:\b(?:auto|autos|car|cars|vehicle|automotive)\b|汽车|防冻液|胎压|车主|车型|用车|冬季保养)/i.test(label)) return "guide";
+  if (/(?:\b(?:youtube|bilibili|tiktok|instagram|weibo|reddit|forum|community|social|video)\b|论坛|社交|视频|帖子|社区)/i.test(label)) return "social";
+  if (/(?:\b(?:shop|store|mall|market|amazon|taobao|tmall|jd)\b|淘宝|天猫|京东|购物|旗舰店|商品|优惠)/i.test(label)) return "commerce";
+  if (/(?:\b(?:travel|trip|hotel|flight|booking)\b|旅游|旅行|酒店|机票|景点|民宿)/i.test(label)) return "travel";
+  if (/(?:\b(?:github|developer|docs|software|technology|tech)\b|代码|编程|开发文档|技术资料)/i.test(label)) return "technology";
+  if (/(?:\b(?:news|journal|times|daily|report)\b|新闻|资讯|报道|专栏|时政|财经)/i.test(label)) return "editorial";
+  return undefined;
+}
+
+function inferSafariTheme(item: SafariPageItem, hostname: string): SafariTheme {
   const category = "categoryLabel" in item ? item.categoryLabel : "";
-  const source = `${item.urlLabel} ${item.title} ${category} ${(item.content || "").slice(0, 500)}`.toLocaleLowerCase();
-  if (/(shop|store|mall|market|淘宝|天猫|京东|商品|购物|价格|优惠|购买|旗舰店)/i.test(source)) return "commerce";
-  if (/(video|youtube|bilibili|tiktok|instagram|weibo|social|community|论坛|社交|视频|短视频|动态|帖子)/i.test(source)) return "social";
-  if (/(travel|trip|hotel|flight|booking|旅游|旅行|酒店|机票|景点|攻略|民宿)/i.test(source)) return "travel";
-  if (/(github|developer|docs\.|api\.|software|technology|tech|代码|开发|编程|技术|人工智能|ai模型)/i.test(source)) return "technology";
-  if (/(?:\bauto\.|\bvehicle\b|汽车|防冻液|胎压|车主|车型|用车|冬季保养)/i.test(source)) return "guide";
-  if (/(news|journal|times|post|daily|report|新闻|资讯|报道|专栏|时政|财经|文章)/i.test(source)) return "editorial";
-  return "neutral";
+  // Site identity beats article subject. Article body and URL path never choose a masthead.
+  return classifySiteLabel(item.siteTitle ?? "") ?? classifySiteLabel(hostname)
+    ?? classifySiteLabel(category) ?? classifySiteLabel(item.title) ?? "neutral";
 }
 
 function getSafariSourceLabel(value: string): string {
@@ -94,9 +99,11 @@ type SafariPageItem = CheckPhoneBrowserPayload["history"][number] | CheckPhoneBr
 
 function SafariWebpage({ item }: { item: SafariPageItem }) {
   const title = readBrowserText(item.title);
-  const theme = inferSafariTheme(item);
   const source = getSafariSourceLabel(item.urlLabel);
-  const masthead = item.siteTitle?.trim() ? readBrowserText(item.siteTitle).title : defaultSiteMasthead[theme];
+  const theme = inferSafariTheme(item, source);
+  const masthead = item.siteTitle?.trim()
+    ? readBrowserText(item.siteTitle).title
+    : theme === "neutral" && source ? source : defaultSiteMasthead[theme];
   const notes = "createdAt" in item
     ? [{ label: "浏览情境", value: item.context }, { label: "当时想法", value: item.innerThought }]
     : [{ label: "收藏原因", value: item.reason }];
@@ -110,10 +117,10 @@ function SafariWebpage({ item }: { item: SafariPageItem }) {
       </header>
       <article className="cp-safari-site-article">
         <header className="cp-safari-article-heading">
-          {(siteSection[theme] || source) && (
+          {(siteSection[theme] || (source && source !== masthead)) && (
             <div className="cp-safari-article-kicker">
               {siteSection[theme] && <span>{siteSection[theme]}</span>}
-              {source && <span className="cp-safari-article-source">{source}</span>}
+              {source && source !== masthead && <span className="cp-safari-article-source">{source}</span>}
             </div>
           )}
           <h1>{title.title}</h1>
