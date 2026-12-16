@@ -9,6 +9,7 @@ const forbidden = () => { writes++; throw Error('Manual draft changed automatic 
 const classification={exports:{}};
 new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(root,'lib/memory-classification.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,classification,classification.exports);
 const mocks = {
+  "./token-counter": {estimateTokens:forbidden,takeTokenBoundedPrefix:forbidden},
   "./memory-runtime": {withMemoryRun:(_id,fn)=>fn(),memoryRunSignal:()=>undefined,memoryRunState:()=>({}),updateMemoryRunState:forbidden,memoryRunFailed:forbidden,memoryRunSucceeded:forbidden},
   './memory-classification': classification.exports,
   './memory-event-meta': { memoryOccurredDay: s => s.slice(0, 10) },

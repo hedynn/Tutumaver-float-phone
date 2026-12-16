@@ -25,6 +25,50 @@ import { maybeRunCoreMemoryPipeline } from "./core-memory-builder";
 import { estimateTokens, takeTokenBoundedPrefix } from "./token-counter";
 
 
+// Providers sometimes emit real line breaks inside an otherwise complete
+// JSON string. Escape just those characters; never invent missing delimiters.
+function escapeSummaryJsonWhitespace(json: string): string {
+    let inString = false;
+    let escaped = false;
+    let result = "";
+    for (const char of json) {
+        if (escaped) {
+            result += char;
+            escaped = false;
+        } else if (inString && char === "\\") {
+            result += char;
+            escaped = true;
+        } else if (char === '"') {
+            result += char;
+            inString = !inString;
+        } else if (inString && (char === "\n" || char === "\r" || char === "\t")) {
+            result += JSON.stringify(char).slice(1, -1);
+        } else {
+            result += char;
+        }
+    }
+    return result;
+}
+
+function parseSummarySegments(text: string): unknown[] | null {
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    const looksStructured = /^\s*(?:```(?:json)?\s*)?\{/i.test(text)
+        || (start >= 0 && /^\{\s*"segments"\s*:/.test(text.slice(start)));
+    if (start < 0 || end < start) return looksStructured ? [] : null;
+    const candidate = text.slice(start, end + 1);
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(candidate);
+    } catch {
+        if (!looksStructured) return null;
+        try { parsed = JSON.parse(escapeSummaryJsonWhitespace(candidate)); }
+        catch { return []; }
+    }
+    const segments = (parsed as { segments?: unknown } | null)?.segments;
+    return Array.isArray(segments) ? segments : looksStructured ? [] : null;
+}
+
 /**
  * Check if summarization should run based on event counter, then execute.
  * Trigger: counter >= summarizationEventInterval.
@@ -148,16 +192,15 @@ async function runSummarizationBatchUnlocked(
     const template=config.summarizationPrompt?.trim()||DEFAULT_SUMMARIZATION_PROMPT;
     const eventsTextForBatch=selected.map((e,i)=>`[e${i}] [${e.timestamp}] ${e.content}`).join("\n");
     const request=template.replace(/\{\{char\}\}/gi,characterName).replace(/\{\{earliest\}\}/gi,selected[0].timestamp).replace(/\{\{latest\}\}/gi,selected.at(-1)!.timestamp).replace(/\{\{events\}\}/gi,eventsTextForBatch)+
-      '\n按完整事件/日期分段，保留关键事实，不按每句拆分。每段正文尽量不超过3000字；内容多时多段，不遗漏或截断。返回JSON {"segments":[{"entryIds":["e0"],"content":"事实总结"}]}，entryIds只能引用本批实际提供的编号，每段只能写所引用事件。';
+      '\n按完整事件/日期分段，保留关键事实，不按每句拆分。每段正文尽量不超过3000字；内容多时多段，不遗漏或截断。返回JSON {"segments":[{"entryIds":["e0"],"content":"事实总结"}]}，entryIds只能引用本批实际提供的编号，每段只能写所引用事件。字符串中的换行请用 \\n 转义，不要直接在双引号内换行。';
     updateMemoryRunState(characterId,{pending:available.length,rangeFrom:selected[0].timestamp,rangeTo:selected.at(-1)!.timestamp,activeTask:'summary'});
     const estimatedPromptTokens=estimateTokens(request)+4;
     const result=await simpleLLMCall(apiConfig,[{role:'user',content:request}],{appId:"memory",temperature:.3,signal:memoryRunSignal(characterId),label:`${options?.automatic?'自动记忆总结':'历史补总结'}·${characterName}·${selected.length}事件/${batch.usedTokens}估算Token`});
     if(result.usage?.prompt_tokens&&result.usage.prompt_tokens>0){const observed=result.usage.prompt_tokens/Math.max(1,estimatedPromptTokens);const old=memoryRunState(characterId).tokenEstimateRatio||observed;updateMemoryRunState(characterId,{tokenEstimateRatio:Math.min(2,Math.max(0.5,old*0.7+observed*0.3)),tokenEstimateModel:calibrationModel,lastPromptTokens:result.usage.prompt_tokens,lastEstimatedTokens:estimatedPromptTokens});}
     if(memoryRunSignal(characterId)?.aborted)return {success:false,error:"总结已暂停，原文与已有进度保留"};
     if(!result.content?.trim()||result.error||result.wasTruncated)return {success:false,error:result.error||'总结为空或被截断，未保存'};
-    let parsed:unknown;try{parsed=JSON.parse(result.content.slice(result.content.indexOf('{'),result.content.lastIndexOf('}')+1))}catch{}
-    if(!parsed&&/^\s*(?:```(?:json)?\s*)?\{/.test(result.content))return {success:false,error:"总结JSON格式不完整，未保存且不推进进度"};
-    const structured=parsed&&typeof parsed==='object'&&Array.isArray((parsed as {segments?:unknown}).segments)?(parsed as {segments:unknown[]}).segments:null;
+    const structured = parseSummarySegments(result.content);
+    if (structured && !structured.length) return {success:false,error:"总结 JSON 格式不完整或没有有效分段，原文和进度保留"};
     const segments:SummarySegment[]=[];const covered=new Set<string>();
     const rows=structured||[{entryIds:selected.map((_,i)=>`e${i}`),content:result.content.trim()}];
     for(const value of rows){if(!value||typeof value!=='object')continue;const row=value as {entryIds?:unknown;content?:unknown};if(typeof row.content!=='string'||!row.content.trim()||!Array.isArray(row.entryIds))continue;

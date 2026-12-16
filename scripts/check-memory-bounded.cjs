@@ -66,6 +66,50 @@ function load(name){if(cache[name])return cache[name];const mod={exports:{}};cac
  timeline.push({...timeline.at(-1),id:'cancel',timestamp:'2026-12-03T00:00:00Z'});const beforeCancel=(await storage.loadMemoryEntries('a')).length;
  wait=new Promise(r=>release=r);const cancelling=summary.runSummarizationPipeline('a','角色',{force:true});await new Promise(r=>setTimeout(r,10));runtime.pauseMemoryRun('a');assert(runtime.memoryRunSignal('a').aborted);release();assert(!(await cancelling).success);wait=undefined;assert.equal((await storage.loadMemoryEntries('a')).length,beforeCancel);assert(runtime.memoryRunState('a').paused);const callsPaused=calls;await summary.maybeRunSummarization('a','角色');assert.equal(calls,callsPaused);runtime.resumeMemoryRun('a');
  response={content:'{"segments":['};assert(!(await summary.runSummarizationPipeline('a','角色',{force:true})).success);assert.equal((await storage.loadMemoryEntries('a')).length,beforeCancel);
+ // A complete structured response can contain literal line breaks in strings.
+ // Preserve the prose and event associations, without a repair request.
+ const makeTimeline = count => Array.from({length:count},(_,i)=>({
+   id:'fixture'+i,sourceApp:'chat',timestamp:new Date(Date.parse(start)+(i+1)*1000).toISOString(),
+   content:'fixture '+i,rawVersion:'v1',sourceKeys:['fixture:'+i],
+ }));
+ timeline=makeTimeline(345);
+ const expected=['第一段：引号 "原样" 和反斜杠 \\ 原样。\n换行保留。','第二段。\r\n跨行\t保留。','第三段。','第四段。'];
+ const ids=(a,b)=>Array.from({length:b-a+1},(_,i)=>'e'+(a+i));
+ const reply=JSON.stringify({segments:[
+   {entryIds:ids(0,1),content:expected[0]},
+   {entryIds:ids(2,145),content:expected[1]},
+   {entryIds:ids(146,334),content:expected[2]},
+   {entryIds:ids(335,344),content:expected[3]},
+ ]});
+ const multiline=reply.replace(/\\[nrt]/g,x=>({n:'\n',r:'\r',t:'\t'})[x[1]]);
+ assert.throws(()=>JSON.parse(multiline));
+ response={content:'```json\n'+multiline+'\n```'};
+ const beforeRecovery=calls;
+ assert((await summary.runSummarizationPipeline('newlines','角色',{force:true})).success);
+ assert.equal(calls,beforeRecovery+1);
+ const recovered=await storage.loadMemoryEntries('newlines');
+ assert.equal(recovered.map(e=>e.content).join(''),expected.join('\n\n'));
+ assert.equal(new Set(recovered.flatMap(e=>e.metadata.summarizedEntryKeys)).size,345);
+ assert.equal(storage.getLastSummarizedTimestamp('newlines'),timeline.at(-1).timestamp);
+ const recoveredCount=recovered.length;
+ const newEntry={...timeline.at(-1),id:'unprocessed',timestamp:'2026-12-03T00:00:00Z',sourceKeys:['fixture:next']};
+ timeline=[...timeline,newEntry];
+ const watermark=storage.getLastSummarizedTimestamp('newlines');
+ const counter=storage.getEventCounter('newlines');
+ for (const bad of [
+   {content:multiline.slice(0,-2)},
+   {content:multiline,wasTruncated:true},
+   {content:'{"unexpected":"text"}'},
+ ]) {
+   response=bad;
+   const before=calls;
+   assert(!(await summary.runSummarizationPipeline('newlines','角色')).success);
+   assert.equal(calls,before+1);
+   assert.equal((await storage.loadMemoryEntries('newlines')).length,recoveredCount);
+   assert.equal(storage.getLastSummarizedTimestamp('newlines'),watermark);
+   assert.equal(storage.getEventCounter('newlines'),counter);
+ }
+ console.log('PASS structured memory summary: 345 IDs, literal whitespace repaired locally, truncation rejected, no extra API.');
  assert(parts.splitMemoryEntry({...entry,content:'长'.repeat(20000)}).length>=7);
  // Abort after the first new piece has been queued: old data and core references survive.
  const old={...entry,id:'rollback',characterId:'rollback',content:'old'};await storage.saveMemoryEntry(old);await storage.saveMemoryEntry({...old,id:'core-ref',type:'core',metadata:{sourceLongTermIds:['rollback']}});
