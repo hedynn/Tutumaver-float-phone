@@ -5,9 +5,11 @@ import { useEffect, useRef, useState, type RefObject, type PointerEvent } from "
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
 
 /** Touching the content still uses the browser's native scroll physics. */
-export function OfflineArchiveScrollRail({ sheet, controlsId }: {
+export function OfflineArchiveScrollRail({ sheet, controlsId, label = "归档滚动条", insetBlockStart }: {
     sheet: RefObject<HTMLElement | null>;
     controlsId: string;
+    label?: string;
+    insetBlockStart?: string;
 }) {
     const rail = useRef<HTMLDivElement>(null);
     const drag = useRef<{ pointer: number; offset: number } | null>(null);
@@ -82,8 +84,8 @@ export function OfflineArchiveScrollRail({ sheet, controlsId }: {
         drag.current = null;
         setDragging(false);
     }
-    return <div ref={rail} className="offline-archive-scroll-rail" data-visible={position.visible} data-dragging={dragging}
-        role="scrollbar" aria-label="归档滚动条" aria-orientation="vertical" aria-controls={controlsId}
+    return <div ref={rail} className="offline-archive-scroll-rail" style={insetBlockStart ? { insetBlockStart } : undefined} data-visible={position.visible} data-dragging={dragging}
+        role="scrollbar" aria-label={label} aria-orientation="vertical" aria-controls={controlsId}
         aria-hidden={!position.visible} aria-valuemin={0} aria-valuemax={100} aria-valuenow={position.percent}
         tabIndex={position.visible ? 0 : -1}
         onPointerDown={event => {

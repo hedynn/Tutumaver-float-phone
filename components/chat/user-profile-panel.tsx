@@ -6,7 +6,7 @@ import {SwipeActionRow, useSwipeActions} from "@/components/ui/swipe-actions";
 import {RoutineSettings, TimeField} from "./routine-settings";
 import { useChatUserAvatar } from "./use-chat-user-avatar";
 
-import { useState, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { useState, useEffect, useMemo, useRef, useId, type CSSProperties, type ReactNode } from "react";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import {
     loadFollowUpConfig,
@@ -23,6 +23,7 @@ import type { UserIdentity } from "@/components/settings/user-identity";
 import { getApiLogs, clearApiLogs, type DebugInfo } from "@/lib/chat-engine";
 import type { FollowUpConfig } from "@/lib/settings-storage";
 import { PageShell } from "@/components/ui/page-shell";
+import { OfflineArchiveScrollRail } from "./offline-archive-scroll-rail";
 import { CHAT_APP_CSS_EXAMPLE } from "@/lib/css-examples";
 import { Toggle } from "@/components/ui/form";
 import { StickerManager } from "./sticker-manager";
@@ -1072,6 +1073,8 @@ function ApiLogRawResponse({ response }: { response: string }) {
 }
 
 function ApiLogViewer({ onBack }: { onBack: () => void }) {
+    const scrollBody = useRef<HTMLDivElement>(null);
+    const scrollBodyId = useId();
     const [logs, setLogs] = useState<DebugInfo[]>([]);
     const [expandedId, setExpandedId] = useState<string | null>(null);
     // 来源过滤：hiddenSources 里记录被取消勾选的来源；空集 = 全部显示。
@@ -1134,7 +1137,15 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
         <PageShell
             title="后台记录"
             onBack={onBack}
-            className="absolute inset-0 z-[100]"
+            className="absolute inset-0 z-[100] [&>.page-body]:[scrollbar-width:none] [&>.page-body::-webkit-scrollbar]:hidden"
+            bodyRef={scrollBody}
+            bodyId={scrollBodyId}
+            bodyOverlay={<OfflineArchiveScrollRail
+                sheet={scrollBody}
+                controlsId={scrollBodyId}
+                label="后台记录滚动条"
+                insetBlockStart="calc(var(--page-header-safe-top, 48px) + var(--page-header-content-height, 42px) + 8px)"
+            />}
             rightAction={logs.length > 0 ? (
                 <button
                     type="button"

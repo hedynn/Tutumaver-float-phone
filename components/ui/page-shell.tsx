@@ -13,10 +13,12 @@ type PageShellProps = {
   footer?: ReactNode;
   className?: string;
   bodyRef?: Ref<HTMLDivElement>;
+  bodyId?: string;
+  bodyOverlay?: ReactNode;
   clearHeader?: boolean;
 };
 
-export function PageShell({ title = "", onBack, leftAction, rightAction, children, footer, className, bodyRef, clearHeader = false }: PageShellProps) {
+export function PageShell({ title = "", onBack, leftAction, rightAction, children, footer, className, bodyRef, bodyId, bodyOverlay, clearHeader = false }: PageShellProps) {
   const root=useRef<HTMLDivElement>(null);
   useAppBack(()=>onBack?.(),()=>!!onBack&&!!root.current?.getClientRects().length,20);
   return (
@@ -45,9 +47,10 @@ export function PageShell({ title = "", onBack, leftAction, rightAction, childre
           <span className="page-header-right">{rightAction ?? <span style={{ width: 40 }} />}</span>
         </div>
       </header>
-      <div ref={bodyRef} className="page-body" data-ui="body">
+      <div ref={bodyRef} id={bodyId} className="page-body" data-ui="body">
         {children}
       </div>
+      {bodyOverlay}
       {footer}
     </div>
   );
