@@ -19921,9 +19921,6 @@
 .cp-messages-module .cp-messages-ios-header .cp-cyber-status-bar { display:none !important; }
 .cp-messages-module .cp-messages-ios-header .cp-cyber-btn { width:38px !important; height:38px !important; border-radius:50% !important; }
 
-/* Wallet scroll correction is deliberately confined to CheckPhone's wrapper. */
-.cp-checkphone-assets-wallet .wallet-page-root > main { overflow-anchor:none !important; scroll-behavior:auto !important; }
-
 /* Notes: pure white paper, yellow typography and yellow SVG strokes throughout. */
 .cp-notes-native svg { color:#d6a21d !important; stroke:#d6a21d !important; }
 .cp-notes-native .cp-notes-row-tag,

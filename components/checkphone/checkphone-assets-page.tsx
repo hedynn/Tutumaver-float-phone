@@ -19,10 +19,7 @@ export function CheckPhoneAssetsPage({ character, onBack }: { character: Charact
     finally { setLoading(false); }
   }
   return (
-    <div
-      className="cp-checkphone-assets-wallet"
-      style={{ height: "100%", position: "relative" }}
-    >
+    <div style={{ height: "100%", position: "relative" }}>
       <WalletPanel ownerId={character.id} ownerName={character.name} readOnly onBack={onBack} onRefresh={refresh} refreshLoading={loading}/>
     </div>
   );

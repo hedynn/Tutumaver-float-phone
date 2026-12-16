@@ -37,13 +37,26 @@ button.currency:active, .billRow:active { background: var(--wallet-soft, #efede8
 }
 .currencyArrow { color: var(--wallet-secondary, #6b645b); }
 
-.ledger { margin-top: 28px; }
+/* Both wallet entries share the same scroller and ledger viewport. */
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
+  padding: var(--phone-compact-appbar-content-gap, 0px) 22px calc(env(safe-area-inset-bottom, 0px) + 34px);
+}
+.ledger {
+  display: flow-root;
+  /* Prevent a short/empty filter from clamping the position of its own controls. */
+  min-block-size: 100%;
+}
 .ledgerHeader, .ledgerActions, .billFilters {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.ledgerHeader { justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
+.ledgerHeader { justify-content: space-between; flex-wrap: wrap; margin: 28px 0 8px; }
 .ledgerHeader h2 { margin: 0; font-size: calc(18px * var(--app-text-scale, 1)); }
 .billFilters { gap: 3px; }
 .billFilters button, .billRefresh, .more {
