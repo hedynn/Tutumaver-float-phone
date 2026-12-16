@@ -3,7 +3,7 @@
 import { BrowserApp } from "@/components/browser/browser-app";
 import { useEffect, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
+import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, ChevronDown, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
@@ -17,7 +17,7 @@ type CheckPhoneBrowserPageProps = { character: Character; onBack: () => void };
 
 type BrowserTab = "history" | "bookmarks";
 
-type SafariTheme = "editorial" | "commerce" | "social" | "technology" | "travel" | "neutral";
+type SafariTheme = "editorial" | "commerce" | "social" | "technology" | "travel" | "guide" | "neutral";
 
 function readBrowserText(value: string) {
   const normalized = normalizeBilingualTextInput(value);
@@ -32,17 +32,102 @@ function inferSafariTheme(item: CheckPhoneBrowserPayload["history"][number] | Ch
   if (/(video|youtube|bilibili|tiktok|instagram|weibo|social|community|论坛|社交|视频|短视频|动态|帖子)/i.test(source)) return "social";
   if (/(travel|trip|hotel|flight|booking|旅游|旅行|酒店|机票|景点|攻略|民宿)/i.test(source)) return "travel";
   if (/(github|developer|docs\.|api\.|software|technology|tech|代码|开发|编程|技术|人工智能|ai模型)/i.test(source)) return "technology";
+  if (/(?:\bauto\.|\bvehicle\b|汽车|防冻液|胎压|车主|车型|用车|冬季保养)/i.test(source)) return "guide";
   if (/(news|journal|times|post|daily|report|新闻|资讯|报道|专栏|时政|财经|文章)/i.test(source)) return "editorial";
   return "neutral";
 }
 
 function getSafariSourceLabel(value: string): string {
-  const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+  const text = value.trim();
+  if (!text || text === "未记录网址") return "";
+  const candidate = /^https?:\/\//i.test(text) ? text : `https://${text}`;
   try {
-    return new URL(candidate).hostname.replace(/^www\./i, "");
+    const host = new URL(candidate).hostname.replace(/^www\./i, "");
+    return host.includes(".") ? host : text;
   } catch {
-    return value.split("/")[0].replace(/^www\./i, "");
+    return text;
   }
+}
+
+const siteSection: Record<SafariTheme, string> = {
+  editorial: "资讯", commerce: "购物指南", social: "社区", technology: "技术资料",
+  travel: "旅行指南", guide: "用车指南", neutral: "",
+};
+
+type PageBlock = { type: "paragraph" | "heading"; text: string } | { type: "list"; items: string[] };
+
+function browserPageBlocks(content: string): PageBlock[] {
+  const normalized = normalizeBilingualTextInput(content);
+  // Avoid separating a shared bilingual translation from its original.
+  if (splitBilingualText(normalized)) return [{ type: "paragraph", text: normalized }];
+  const blocks: PageBlock[] = [];
+  let lines: string[] = [];
+  const flush = () => {
+    if (lines.length) blocks.push({ type: "paragraph", text: lines.join("\n") });
+    lines = [];
+  };
+  for (const line of normalized.split(/\r?\n/)) {
+    const heading = line.match(/^\s*#{2,6}\s+(.+)$/);
+    const bullet = line.match(/^\s*[-•]\s+(.+)$/);
+    if (heading) {
+      flush();
+      blocks.push({ type: "heading", text: heading[1] });
+    } else if (bullet) {
+      flush();
+      const last = blocks[blocks.length - 1];
+      if (last?.type === "list") last.items.push(bullet[1]);
+      else blocks.push({ type: "list", items: [bullet[1]] });
+    } else if (line.trim()) lines.push(line);
+    else flush();
+  }
+  flush();
+  return blocks;
+}
+
+type SafariPageItem = CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number];
+
+function SafariWebpage({ item }: { item: SafariPageItem }) {
+  const title = readBrowserText(item.title);
+  const theme = inferSafariTheme(item);
+  const source = getSafariSourceLabel(item.urlLabel);
+  const notes = "createdAt" in item
+    ? [{ label: "浏览情境", value: item.context }, { label: "当时想法", value: item.innerThought }]
+    : [{ label: "收藏原因", value: item.reason }];
+  const visibleNotes = notes.filter(note => note.value?.trim());
+  const body = item.content?.trim();
+  const blocks = body && body !== item.title.trim() ? browserPageBlocks(body) : [];
+  return (
+    <div className="cp-safari-reading-page" data-theme={theme}>
+      <header className="cp-safari-site-banner">
+        <span className="cp-safari-site-mark" aria-hidden="true">{source ? Array.from(source)[0]?.toLocaleUpperCase() : <Globe size={16} />}</span>
+        <span className="cp-safari-site-name">{source || "未记录网址"}</span>
+        <span className="cp-safari-site-snapshot">网页快照</span>
+      </header>
+      <article className="cp-safari-site-article">
+        <header className="cp-safari-article-heading">
+          {siteSection[theme] && <span className="cp-safari-article-kicker">{siteSection[theme]}</span>}
+          <h1>{title.title}</h1>
+          {title.translation && <p className="cp-safari-article-subtitle">{title.translation}</p>}
+        </header>
+        <div className="cp-safari-reading-body">
+          {!blocks.length && <p className="cp-safari-no-content">这条记录没有保存网页正文。</p>}
+          {blocks.map((block, index) => {
+            if (block.type === "heading") return <h2 key={index}><CheckPhoneBilingualText text={block.text} tone="browser" /></h2>;
+            if (block.type === "list") return <ul key={index}>{block.items.map((text, i) => <li key={i}><CheckPhoneBilingualText text={text} tone="browser" /></li>)}</ul>;
+            return <p key={index}><CheckPhoneBilingualText text={block.text} tone="browser" /></p>;
+          })}
+        </div>
+      </article>
+      {visibleNotes.length > 0 && (
+        <aside className="cp-safari-reading-notes">
+          <details>
+            <summary><Clock size={15} aria-hidden="true" /><span>{"createdAt" in item ? "本次浏览记录" : "收藏记录"}</span><ChevronDown size={15} aria-hidden="true" /></summary>
+            <dl>{visibleNotes.map(note => <div key={note.label}><dt>{note.label}</dt><dd><CheckPhoneBilingualText text={note.value} tone="browser" /></dd></div>)}</dl>
+          </details>
+        </aside>
+      )}
+    </div>
+  );
 }
 
 export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPageProps) {
@@ -130,7 +215,6 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   const visibleHistory = history.filter((item) => !query || `${item.title} ${item.urlLabel}`.toLocaleLowerCase().includes(query));
   const visibleBookmarks = bookmarks.filter((item) => !query || `${item.title} ${item.urlLabel} ${item.categoryLabel}`.toLocaleLowerCase().includes(query));
   const visibleItems = activeTab === "history" ? visibleHistory : visibleBookmarks;
-  const selectedIsHistory = selectedItem ? "createdAt" in selectedItem : false;
   const formatVisitedAt = (value: string) => {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return "";
@@ -141,50 +225,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
     <div className={`cp-browser-module cp-safari-module${selectedItem ? " is-reading" : ""}`}>
       <div key={selectedItem ? `detail:${selectedItem.id}` : "list"} className="cp-safari-content">
         {selectedItem ? (
-          <>
-            <article className="cp-safari-reading-page" data-theme={inferSafariTheme(selectedItem)}>
-              <div className="cp-safari-site-banner" aria-hidden="true">
-                <span>{({ editorial: "EDITORIAL", commerce: "SHOPPING", social: "COMMUNITY", technology: "TECHNOLOGY", travel: "TRAVEL GUIDE", neutral: "WEB ARTICLE" } as const)[inferSafariTheme(selectedItem)]}</span>
-                <i />
-              </div>
-              <div className="cp-safari-article-heading">
-                <div className="cp-safari-article-kicker">
-                  <span>{({ editorial: "ARTICLE", commerce: "SHOPPING GUIDE", social: "VIDEO · COMMUNITY", technology: "TECH NOTES", travel: "TRAVEL JOURNAL", neutral: "WEB PAGE" } as const)[inferSafariTheme(selectedItem)]}</span>
-                  <span>{getSafariSourceLabel(selectedItem.urlLabel)}</span>
-                </div>
-                <h1>{articleTitle?.title}</h1>
-                {articleTitle?.translation && <p className="cp-safari-article-subtitle">{articleTitle.translation}</p>}
-              </div>
-              <div className="cp-safari-reading-body">
-                {(selectedItem.content || selectedItem.title).split(/\n\s*\n/).filter(Boolean).map((paragraph, index) => (
-                  <p key={index}><CheckPhoneBilingualText text={paragraph} tone="browser" /></p>
-                ))}
-              </div>
-              {selectedIsHistory ? (
-                <div className="cp-safari-reading-notes">
-                  {(selectedItem as CheckPhoneBrowserPayload["history"][number]).context ? (
-                    <section className="cp-safari-reading-note">
-                      <span className="cp-safari-reading-note-label">浏览情境</span>
-                      <p><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["history"][number]).context} tone="browser" /></p>
-                    </section>
-                  ) : null}
-                  {(selectedItem as CheckPhoneBrowserPayload["history"][number]).innerThought ? (
-                    <section className="cp-safari-reading-note cp-safari-reading-note-thought">
-                      <span className="cp-safari-reading-note-label">当时想法</span>
-                      <p><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["history"][number]).innerThought} tone="browser" /></p>
-                    </section>
-                  ) : null}
-                </div>
-              ) : (selectedItem as CheckPhoneBrowserPayload["bookmarks"][number]).reason ? (
-                <div className="cp-safari-reading-notes">
-                  <section className="cp-safari-reading-note cp-safari-reading-note-thought">
-                    <span className="cp-safari-reading-note-label">收藏原因</span>
-                    <p><CheckPhoneBilingualText text={(selectedItem as CheckPhoneBrowserPayload["bookmarks"][number]).reason} tone="browser" /></p>
-                  </section>
-                </div>
-              ) : null}
-            </article>
-          </>
+          <SafariWebpage item={selectedItem} />
         ) : <>
         <div className="cp-safari-heading">
           <div>

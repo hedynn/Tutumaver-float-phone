@@ -19284,115 +19284,119 @@
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-empty strong { color:#3a3a3c; font-size:16px; font-weight:600; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-empty-list { padding:22px 14px; border-radius:12px; background:#fff; color:#8e8e93; text-align:center; font-size:13px; }
 
-/* Website view: no sticky faux toolbar or white overlay; content begins naturally below the browser chrome. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading,
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content { background:#fff!important; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content { padding:0 0 28px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page { min-height:100%; padding:6px 22px 42px; background:#fff; color:#1c1c1e; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-heading { margin:0 0 22px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 { margin:0; color:#1c1c1e; font-size:22px; line-height:1.34; letter-spacing:-.025em; font-weight:700; overflow-wrap:anywhere; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body { margin:0; color:#262629; font-size:15px; line-height:1.72; letter-spacing:0; font-weight:400; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body p { margin:0 0 1.05em; text-align:justify; text-justify:inter-ideograph; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body p:last-child { margin-bottom:0; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-notes { display:grid; gap:10px; margin:30px 0 0; padding-top:15px; border-top:1px solid #e8e8ed; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note { margin:0; padding:0; border:0; background:transparent; color:#77777f; font-size:12px; line-height:1.7; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-thought { border:0; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-label { display:inline; margin:0 7px 0 0; color:#92929a; font-size:11px; line-height:inherit; font-weight:500; letter-spacing:0; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note p { display:inline; margin:0; color:#77777f; font-size:12px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
-/* Keep the Safari back control icon-only; its action is routed to history while an article is open. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual,
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual-original,
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page .cp-bilingual-translation { white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
-
-
-/* Adaptive simulated website themes. Classification is conservative; unknown pages stay neutral. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page {
-  --site-accent:#315b80; --site-tint:#edf3f8; --site-ink:#203246;
+/* Cached webpages in the character's Safari. The outer browser chrome is unchanged. */
+.cp-safari-module.is-reading,
+.cp-safari-module.is-reading .cp-safari-content { background: #fff !important; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content { padding: 0; }
+.cp-safari-reading-page {
+  --site-accent: #285a83;
+  --site-tint: #edf4fa;
+  min-height: 100%;
+  padding-bottom: 24px;
+  color: #181b21;
+  background: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] { --site-accent:#ad6944; --site-tint:#fff5ec; --site-ink:#493225; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] { --site-accent:#4c4c54; --site-tint:#f2f2f5; --site-ink:#29292f; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] { --site-accent:#6557a5; --site-tint:#f4f1fb; --site-ink:#302b49; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] { --site-accent:#347c78; --site-tint:#edf7f5; --site-ink:#234542; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] { --site-accent:#77777f; --site-tint:#f5f5f7; --site-ink:#29292d; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner {
-  position:relative; display:flex; align-items:center; gap:12px; min-height:76px; margin:0 -22px 23px; padding:0 22px; overflow:hidden;
-  background:var(--site-tint); color:var(--site-accent);
+.cp-safari-reading-page[data-theme="commerce"] { --site-accent: #95502e; --site-tint: #fbf0e8; }
+.cp-safari-reading-page[data-theme="social"] { --site-accent: #574b7b; --site-tint: #f3effa; }
+.cp-safari-reading-page[data-theme="technology"] { --site-accent: #4f468a; --site-tint: #efedf9; }
+.cp-safari-reading-page[data-theme="travel"] { --site-accent: #246861; --site-tint: #eaf5f2; }
+.cp-safari-reading-page[data-theme="neutral"] { --site-accent: #49505c; --site-tint: #f0f1f4; }
+.cp-safari-site-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 8px 20px;
+  border-bottom: 1px solid #e9ebee;
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner span { position:relative; z-index:1; font-size:10px; line-height:1; font-weight:700; letter-spacing:1.8px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner i {
-  position:absolute; right:-18px; top:-42px; width:150px; height:150px; border:1px solid color-mix(in srgb,var(--site-accent) 24%,transparent); border-radius:50%;
+.cp-safari-site-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--site-accent);
+  background: var(--site-tint);
+  font-size: 14px;
+  font-weight: 750;
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner i::after { content:""; position:absolute; inset:17px; border:1px solid color-mix(in srgb,var(--site-accent) 18%,transparent); border-radius:50%; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner { min-height:38px; margin-bottom:20px; background:transparent; border-bottom:1px solid #ededf0; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner i { display:none; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner span { color:#99999f; letter-spacing:1.3px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-article-heading h1,
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] .cp-safari-article-heading h1,
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-article-heading h1,
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-article-heading h1,
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] .cp-safari-article-heading h1 { color:var(--site-ink); }
-/* Extra context is editorial metadata, not a set of boxed widgets. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-notes { display:grid; gap:15px; margin:34px 0 0; padding:16px 0 0; border-top:1px solid #ececf0; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note { display:block; margin:0; padding:0; border:0!important; background:transparent!important; color:#626269; font-size:13px; line-height:1.65; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note-label { display:block; margin:0 0 4px; color:#a0a0a7; font-size:10px; line-height:1.3; font-weight:600; letter-spacing:.08em; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-note p { display:block; margin:0; color:#626269; font-size:13px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
-
-
-/* Refined article mastheads: stronger editorial hierarchy without inventing page content. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page { padding-top:0; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-site-banner { min-height:58px; margin-bottom:20px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-heading { margin:0 0 24px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-kicker {
-  display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 11px; color:var(--site-accent);
-  font-size:9px; line-height:1.35; font-weight:700; letter-spacing:.13em; text-transform:uppercase;
+.cp-safari-site-name {
+  min-width: 0;
+  overflow: hidden;
+  color: #242830;
+  font-size: calc(15px * var(--app-text-scale, 1));
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-article-kicker span:last-child {
-  min-width:0; overflow:hidden; color:#a0a0a7; font-size:9px; font-weight:500; letter-spacing:.025em; text-overflow:ellipsis; white-space:nowrap;
+.cp-safari-site-snapshot {
+  flex: none;
+  margin-inline-start: auto;
+  color: #626976;
+  font-size: calc(10px * var(--app-text-scale, 1));
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 { font-size:24px; line-height:1.38; letter-spacing:-.035em; }
-
-/* Editorial: quiet masthead and a strong typographic title. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-site-banner {
-  min-height:48px; background:#fff; border-bottom:1px solid #e7e7eb; color:#8e929a;
+.cp-safari-site-article { padding: 27px 20px 0; }
+.cp-safari-article-heading { margin: 0 0 20px; }
+.cp-safari-article-kicker {
+  display: block;
+  margin: 0 0 9px;
+  color: var(--site-accent);
+  font-size: calc(11px * var(--app-text-scale, 1));
+  font-weight: 650;
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-site-banner i { display:none; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] .cp-safari-article-kicker { color:#8e929a; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] h1 { color:#202126; font-size:25px; }
-
-/* Community/video: the pale masthead becomes a recognizable platform-like header. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner {
-  min-height:82px; margin-bottom:24px; background:#f0f0f3; color:#4e4e57;
+.cp-safari-reading-page h1 {
+  margin: 0;
+  color: #181b21;
+  font-size: calc(25px * var(--app-text-scale, 1));
+  line-height: 1.32;
+  letter-spacing: -.023em;
+  font-weight: 720;
+  overflow-wrap: anywhere;
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner i {
-  right:4px; top:-47px; width:178px; height:178px; border-width:1.5px;
+.cp-safari-reading-body {
+  color: #30343c;
+  font-size: calc(15px * var(--app-text-scale, 1));
+  line-height: 1.77;
+  overflow-wrap: anywhere;
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner i::after { inset:18px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="social"] .cp-safari-article-kicker { color:#55555e; }
-
-/* Commerce: warm paper tone with a restrained top rule rather than a generic card. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] .cp-safari-site-banner {
-  min-height:52px; background:#fbf4ed; border-bottom:1px solid #f0e5dc;
+.cp-safari-reading-body p,
+.cp-safari-reading-body ul { margin: 0 0 .95em; white-space: pre-wrap; }
+.cp-safari-reading-body ul { padding-inline-start: 1.3em; list-style: disc; }
+.cp-safari-reading-body li + li { margin-top: .36em; }
+.cp-safari-reading-body h2 {
+  margin: 1.25em 0 .45em;
+  color: #222630;
+  font-size: 1.15em;
+  line-height: 1.4;
+  font-weight: 700;
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] .cp-safari-site-banner i { right:12px; top:-72px; width:150px; height:150px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="commerce"] h1 { color:#493225; }
-
-/* Technology: compact documentation-style masthead and a precise accent edge. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-site-banner {
-  min-height:54px; background:#f4f1fb; border-left:3px solid #7668b3;
+.cp-safari-reading-page[data-theme="technology"] h2 { padding-bottom: .35em; border-bottom: 1px solid #eeeaf5; }
+.cp-safari-reading-page[data-theme="travel"] .cp-safari-site-banner,
+.cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner { background: var(--site-tint); }
+.cp-safari-reading-page[data-theme="commerce"] .cp-safari-site-article,
+.cp-safari-reading-page[data-theme="guide"] .cp-safari-site-article {
+  background: linear-gradient(var(--site-tint), #fff 165px);
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-site-banner i { right:18px; top:-83px; width:145px; height:145px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="technology"] .cp-safari-article-kicker { letter-spacing:.09em; }
-
-/* Travel: airy destination-style header with a softer green field. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] .cp-safari-site-banner {
-  min-height:88px; background:#edf6f3; color:#347c78;
+.cp-safari-no-content { color: #626976; }
+.cp-safari-reading-notes { margin: 30px 20px 0; border-top: 1px solid #e9ebee; }
+.cp-safari-reading-notes summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: #596373;
+  font-size: calc(13px * var(--app-text-scale, 1));
+  list-style: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] .cp-safari-site-banner i { right:-4px; top:-57px; width:176px; height:176px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="travel"] h1 { color:#234542; }
-
-/* Neutral remains deliberately plain when the classifier has little evidence. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-site-banner { min-height:42px; margin-bottom:18px; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="neutral"] .cp-safari-article-kicker { color:#92929a; }
+.cp-safari-reading-notes summary::-webkit-details-marker { display: none; }
+.cp-safari-reading-notes summary svg:last-child { margin-inline-start: auto; }
+.cp-safari-reading-notes details[open] summary svg:last-child { transform: rotate(180deg); }
+.cp-safari-reading-notes dl { display: grid; gap: 13px; margin: 0; }
+.cp-safari-reading-notes dt { color: #656d7b; font-size: calc(11px * var(--app-text-scale, 1)); }
+.cp-safari-reading-notes dd { margin: 3px 0 0; color: #343a45; font-size: calc(13px * var(--app-text-scale, 1)); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---------------- CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
 /* Phone: native iOS Phone visual language, retaining the existing three working tabs. */
@@ -19926,9 +19930,6 @@
 /* ================= CheckPhone focused corrections (v9) ================= */
 
 /* Safari typography: return to the earlier, quieter scale. */
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page h1 { font-size:22px !important; line-height:1.34 !important; letter-spacing:-.025em !important; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-page[data-theme="editorial"] h1 { font-size:22px !important; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-reading-body { font-size:14px !important; line-height:1.68 !important; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-title { font-size:14px !important; line-height:1.34 !important; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet { display:-webkit-box !important; max-width:100%; margin-top:4px; color:#626269; font-size:11px !important; line-height:1.4 !important; overflow:hidden; text-overflow:ellipsis; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet * { display:inline !important; white-space:normal !important; }
