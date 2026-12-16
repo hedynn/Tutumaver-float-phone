@@ -738,11 +738,20 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     setPlayingVoiceSegmentId(null);
   }, [activeSessionId, latestAssistantMessageId]);
 
-  useLayoutEffect(() => {
-    if (!floatingPhoneOpen) return;
+  const keepMiniPhonePosition = useRef(false);
+  function changeStickerPanel(open: boolean) {
+    if (open === showStickers) return;
     const node = miniPhoneScrollRef.current;
-    if (!node) return;
-    node.scrollTop = node.scrollHeight;
+    // Measure before the panel changes the message viewport height.
+    keepMiniPhonePosition.current = !!node && node.scrollHeight - node.scrollTop - node.clientHeight > 2;
+    setShowStickers(open);
+  }
+
+  useLayoutEffect(() => {
+    const keepPosition = keepMiniPhonePosition.current;
+    keepMiniPhonePosition.current = false;
+    const node = miniPhoneScrollRef.current;
+    if (floatingPhoneOpen && node && !keepPosition) node.scrollTop = node.scrollHeight;
   }, [floatingChatGenerating, floatingChatVersion, floatingPhoneOpen, floatingChatSession?.id, showStickers]);
 
   function activateStorySession(session: StorySession) {
@@ -2455,11 +2464,11 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
             </div>
             </div>
             <div data-keyboard-bar className="story-mini-phone-composer">
-              <button type="button" aria-label="表情包" aria-expanded={showStickers} disabled={floatingChatGenerating || Boolean(activeGroup && !floatingChatSession)} onClick={() => setShowStickers(v => !v)}><Smile size={20}/></button>
+              <button type="button" aria-label="表情包" aria-expanded={showStickers} disabled={floatingChatGenerating || Boolean(activeGroup && !floatingChatSession)} onClick={() => changeStickerPanel(!showStickers)}><Smile size={20}/></button>
               <textarea
                 rows={1}
                 value={floatingChatDraft}
-                onFocus={() => setShowStickers(false)}
+                onFocus={() => changeStickerPanel(false)}
                 onChange={(event) => setFloatingChatDraft(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {

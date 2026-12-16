@@ -55,7 +55,7 @@ import {
   validateMenstrualSettings,
   type MenstrualRecord,
 } from "@/lib/menstrual-storage";
-import { CalendarMonthPage } from "./calendar/month-page";
+import { CalendarMonthPage, type CalendarMonthPosition } from "./calendar/month-page";
 import { CalendarDetailPage } from "./calendar/detail-page";
 import { CalendarEventEditModal, type CalendarEventDraft } from "./calendar/event-edit-modal";
 import { removeWeverseScheduleItemEverywhere, syncCalendarProjectionBackToWeverse } from "@/lib/weverse-schedule-sync";
@@ -151,6 +151,7 @@ export function PhoneCalendarApp({
   const [selectedKey, setSelectedKey] = useState<string>(() => owners[0]?.key ?? "user:me");
   const [view, setView] = useState<"month" | "detail">("month");
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const [monthPosition, setMonthPosition] = useState<CalendarMonthPosition>();
   const [detailKey, setDetailKey] = useState(0);
   const [ownerPlans, setOwnerPlans] = useState<CalendarWeekPlan[]>([]);
   const [config, setConfig] = useState(() => loadCalendarConfig());
@@ -647,7 +648,8 @@ export function PhoneCalendarApp({
     else onClose();
   }, () => !!document.querySelector(".calendar-app-shell")?.getClientRects().length, 18);
 
-  const openDetail = (date: string) => {
+  const openDetail = (date: string, position: CalendarMonthPosition) => {
+    setMonthPosition(position);
     setSelectedDate(date);
     setDetailKey(k => k + 1);
     setView("detail");
@@ -665,6 +667,7 @@ export function PhoneCalendarApp({
             itemsByDate={itemsByDate}
             cycleMap={cycleMap}
             ownerStrip={ownerStrip}
+            initialPosition={monthPosition}
             onPickDay={openDetail}
             onSwipeOwner={direction => {
               const index = owners.findIndex(owner => owner.key === selectedKey);

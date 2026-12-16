@@ -10768,18 +10768,6 @@
 }
 
 /* Email Item */
-@keyframes cp-email-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .cp-email-list {
   display: flex;
   flex-direction: column;
@@ -10794,8 +10782,6 @@
   width: 100%;
   text-align: left;
   gap: 16px;
-  opacity: 0;
-  animation: cp-email-fade-in 0.4s ease forwards;
 }
 
 .cp-email-item:active {
@@ -12392,6 +12378,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   display: flex;
   flex-direction: column;
   padding: 0 0 92px;

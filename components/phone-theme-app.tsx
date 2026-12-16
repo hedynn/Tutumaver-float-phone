@@ -299,6 +299,9 @@ export function PhoneThemeApp({
   const [presetPendingDelete, setPresetPendingDelete] = useState<ThemePreset | null>(null);
   const [confirmThemeReset, setConfirmThemeReset] = useState(false);
   const scrollBody = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (section !== "menu" && scrollBody.current) scrollBody.current.scrollTop = 0;
+  }, [section]);
   const resetOrigin = useRef<{ body: HTMLDivElement; trigger: HTMLButtonElement; scrollTop: number } | null>(null);
   const restoreResetOrigin = useRef(false);
   function openThemeReset(trigger: HTMLButtonElement) {
@@ -494,6 +497,7 @@ export function PhoneThemeApp({
                 {MENU_ITEMS.filter(item => ["palette", "wallpaper", "icons", "css"].includes(item.section)).map((item) => (
                   <button
                     key={item.section}
+                    data-list-item={item.section}
                     className="app-card card-card"
                     type="button"
                     onClick={() => {
@@ -559,7 +563,7 @@ export function PhoneThemeApp({
 
             <div>
               <h3 className="appearance-menu-section-title">Lock Screen</h3>
-              <button type="button" className="app-card card-featured mt-2.5" onClick={()=>setSection("lock")}>
+              <button type="button" data-list-item="lock" className="app-card card-featured mt-2.5" onClick={()=>setSection("lock")}>
                 <span className="card-icon card-icon-glass"><LockKeyhole size={21} strokeWidth={1.75}/></span>
                 <div className="card-featured-body"><div className="card-featured-label">手机锁屏</div><div className="card-featured-desc">壁纸、时间样式与密码</div></div>
                 <span className="card-featured-chevron"><IconChevronRight/></span>
@@ -590,7 +594,7 @@ export function PhoneThemeApp({
                   </div>
                   <p className="mt-2 ts-11 text-[var(--c-text)]">决定小手机现在用哪套外观，不会改动已保存的日间或夜间配置。</p>
                 </section>
-                <button type="button" className="menu-item" onClick={()=>setSection("widgets")}>
+                <button type="button" data-list-item="widgets" className="menu-item" onClick={()=>setSection("widgets")}>
                   <span className="card-icon card-icon-glass"><GlassIcon name={MENU_ITEMS.find(item=>item.section==="widgets")!.glass} /></span>
                   <span className="menu-label appearance-menu-item-label">桌面组件</span>
                   <span className="menu-right"><IconChevronRight /></span>

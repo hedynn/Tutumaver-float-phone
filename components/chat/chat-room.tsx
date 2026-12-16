@@ -1537,12 +1537,6 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     useEffect(() => () => { mountedRef.current = false; }, []);
     useEffect(() => { visibleMessagesRef.current = messages; }, [messages]);
     useEffect(() => { hasMoreRef.current = hasMore; }, [hasMore]);
-    useChatBottomReserve(
-        wrapperRef,
-        scrollRef,
-        `${session.id}:${offlineMode}:${isMultiSelectMode}:${showEmojiPanel}:${showStickerPanel}:${showPlusMenu}:${theaterMode}:${!!quotingMessage}`,
-        nativeOnlineKeyboard,
-    );
 
     const selectStoredMessageWindow = useCallback((allMsgs: ChatMessage[]) => {
         if (allMsgs.length <= INITIAL_LOAD) {
@@ -2263,11 +2257,33 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         prevMsgCountRef.current = displayMessages.length;
     }, [displayMessages, isActive, restoreScrollAnchor, watchLoadMoreAnchorImages]);
 
+    // Online and offline content share a scroller, not a reading position.
+    const onlineReturnRef = useRef<{ sessionId: string; top: number | null } | null>(null);
     useLayoutEffect(() => {
-        if (!offlineMode) return;
         const el = scrollRef.current;
-        if (el) el.scrollTop = el.scrollHeight;
-    }, [offlineMode, offlineTurns.length, isOfflineGenerating, pendingOfflineUserText]);
+        if (!el) return;
+        if (offlineMode) {
+            // A room reopened in offline mode has no previous online position.
+            if (onlineReturnRef.current?.sessionId !== session.id) {
+                onlineReturnRef.current = { sessionId: session.id, top: null };
+            }
+            el.scrollTop = el.scrollHeight;
+            return;
+        }
+        const saved = onlineReturnRef.current;
+        onlineReturnRef.current = null;
+        if (saved?.sessionId === session.id && !pendingSearchJumpRef.current) {
+            el.scrollTop = saved.top ?? el.scrollHeight;
+        }
+    }, [session.id, offlineMode, offlineTurns.length, isOfflineGenerating, pendingOfflineUserText]);
+
+    // Measure the composer after restoring the right list, not against the other mode's offset.
+    useChatBottomReserve(
+        wrapperRef,
+        scrollRef,
+        `${session.id}:${offlineMode}:${isMultiSelectMode}:${showEmojiPanel}:${showStickerPanel}:${showPlusMenu}:${theaterMode}:${!!quotingMessage}`,
+        nativeOnlineKeyboard,
+    );
 
     // 流式预览增量更新时跟随滚动到底：仅在用户本来就停在底部附近时跟随，
     // 用户上翻历史/查看旧消息时绝不拽回底部（否则长回复生成中根本无法阅读）。
@@ -4551,6 +4567,13 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         if (offlineMode && isOfflineGenerating) {
             showChatToast("线下回复生成中");
             return;
+        }
+        if (!offlineMode) {
+            const el = scrollRef.current;
+            onlineReturnRef.current = {
+                sessionId: session.id,
+                top: el && !isNearBottomRef.current ? el.scrollTop : null,
+            };
         }
         cancelFollowUp(session.id);
         setShowPlusMenu(false);

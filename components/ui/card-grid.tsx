@@ -39,6 +39,7 @@ export function CardGrid({
           return (
             <button
               key={item.id}
+              data-list-item={item.id}
               className="app-card card-card"
               type="button"
               onClick={item.onClick}
@@ -69,6 +70,7 @@ export function FeaturedCard({ item }: { item: FeaturedCardItem }) {
   const Icon = item.icon;
   return (
     <button
+      data-list-item={item.id}
       className="app-card card-featured"
       type="button"
       onClick={item.onClick}

@@ -1,7 +1,7 @@
 "use client";
 import {PresetModuleControls} from "./preset-module-controls";
 
-import { useState, useEffect, useContext, type CSSProperties } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useContext, type CSSProperties } from "react";
 import {
     Asterisk,
     BookOpen,
@@ -72,6 +72,7 @@ import { migrateLegacyTheqooTranslator } from "@/lib/theqoo-translation-migratio
 import type { Character } from "@/lib/character-types";
 
 type Level = "global" | "app-list" | "character" | "app";
+const LEVEL_DEPTH: Record<Level, number> = { global: 0, "app-list": 1, character: 1, app: 2 };
 type AppBindingScope = "global" | "character";
 type SingleBindingField = "translationApiConfigId" | "apiConfigId" | "imageConfigId" | "voiceConfigId" | "presetId" | "userIdentityId";
 type MultiBindingField = "worldBookIds" | "topicWorldBookIds" | "regexIds";
@@ -132,6 +133,15 @@ export function BindingManager() {
     const [customApps, setCustomApps] = useState<InstalledCustomApp[]>([]);
 
     const [level, setLevel] = useState<Level>("global");
+    const navigationRoot = useRef<HTMLDivElement>(null);
+    const previousLevel = useRef(level);
+    useLayoutEffect(() => {
+        const openingChild = LEVEL_DEPTH[level] > LEVEL_DEPTH[previousLevel.current];
+        previousLevel.current = level;
+        if (!openingChild) return;
+        const scroller = navigationRoot.current?.closest<HTMLElement>(".page-body");
+        if (scroller) scroller.scrollTop = 0;
+    }, [level]);
     const [appBindingScope, setAppBindingScope] = useState<AppBindingScope>("global");
     const [selectedCharId, setSelectedCharId] = useState<string>("");
     const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
@@ -1068,7 +1078,7 @@ export function BindingManager() {
     };
 
     return (
-        <div className="flex flex-col gap-[24px]">
+        <div ref={navigationRoot} className="flex flex-col gap-[24px]">
             {/* Level 1: Global defaults + character action */}
             {level === "global" && (
                 <>
@@ -1093,6 +1103,7 @@ export function BindingManager() {
                             <button
                                 type="button"
                                 className="binding-aux-trigger"
+                                data-list-item="global-app-binding"
                                 onClick={() => {
                                     setAppBindingScope("global");
                                     setSelectedCharId("");
@@ -1150,6 +1161,7 @@ export function BindingManager() {
                             return (
                                 <button
                                     key={app.id}
+                                    data-list-item={app.id}
                                     type="button"
                                     onClick={() => {
                                         setAppBindingScope("global");
@@ -1196,6 +1208,7 @@ export function BindingManager() {
                                 return (
                                     <button
                                         key={app.id}
+                                        data-list-item={app.id}
                                         type="button"
                                         onClick={() => {
                                             setAppBindingScope("character");

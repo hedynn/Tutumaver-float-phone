@@ -223,7 +223,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
 
             {payload && (
               <div className="cp-email-list">
-                {emails.map((email, index) => {
+                {emails.map(email => {
                   const avatarStyle = { background: getAvatarColor(email.senderName), color: "#fff" };
 
                   return (
@@ -232,7 +232,6 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
                       type="button"
                       className={`cp-email-item ${email.unread ? "is-unread" : ""}`}
                       onClick={() => setSelectedEmailId(email.id)}
-                      style={{ animationDelay: `${index * 0.03}s` }}
                     >
                       <div className="cp-email-item-avatar" style={avatarStyle}>
                         <CheckPhoneAvatarImage label={email.senderName} fallback={email.senderName.charAt(0).toUpperCase()} />

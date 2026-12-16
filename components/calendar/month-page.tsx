@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Palette } from "lucide-react";
 import type { CalendarScheduleItem } from "@/lib/calendar-types";
 import type { MenstrualDayState } from "@/lib/menstrual-storage";
@@ -58,11 +58,14 @@ function buildMonths(todayIso: string): MonthBlock[] {
   return blocks;
 }
 
+export type CalendarMonthPosition = { ym: string; offset: number };
+
 export function CalendarMonthPage({
   todayIso,
   itemsByDate,
   cycleMap,
   ownerStrip,
+  initialPosition,
   onPickDay,
   onSwipeOwner,
   onClose,
@@ -73,7 +76,8 @@ export function CalendarMonthPage({
   itemsByDate: Map<string, CalendarScheduleItem[]>;
   cycleMap: Map<string, MenstrualDayState> | null;
   ownerStrip: ReactNode;
-  onPickDay: (iso: string) => void;
+  initialPosition?: CalendarMonthPosition;
+  onPickDay: (iso: string, position: CalendarMonthPosition) => void;
   onSwipeOwner: (direction: -1 | 1) => void;
   onClose: () => void;
   onOpenTheme: () => void;
@@ -84,7 +88,7 @@ export function CalendarMonthPage({
     const d = new Date(`${todayIso}T00:00:00`);
     return `${d.getFullYear()}-${d.getMonth()}`;
   }, [todayIso]);
-  const [titleYm, setTitleYm] = useState(todayYm);
+  const [titleYm, setTitleYm] = useState(initialPosition?.ym ?? todayYm);
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerH, setHeaderH] = useState(0);
@@ -95,7 +99,7 @@ export function CalendarMonthPage({
   const suppressClickUntil = useRef(0);
 
   // 顶部玻璃悬浮层高度 → 滚动区 padding-top
-  useEffect(() => {
+  useLayoutEffect(() => {
     const header = headerRef.current;
     if (!header) return;
     const measure = () => setHeaderH(header.offsetHeight);
@@ -105,23 +109,31 @@ export function CalendarMonthPage({
     return () => observer.disconnect();
   }, []);
 
-  const scrollToYm = (ym: string, smooth: boolean) => {
+  // 记下眼前月份及偏移，不跟随详情页内另选的日期。
+  const pickDay = (iso: string) => {
     const scroller = scrollRef.current;
-    if (!scroller) return;
-    const block = scroller.querySelector<HTMLElement>(`[data-ym="${ym}"]`);
-    if (!block) return;
-    scroller.scrollTo({ top: block.offsetTop - headerHRef.current, behavior: smooth ? "smooth" : "auto" });
-    setTitleYm(ym);
+    const block = scroller?.querySelector<HTMLElement>(`[data-ym="${titleYm}"]`);
+    const offset = scroller && block ? scroller.scrollTop + headerH - block.offsetTop : 0;
+    onPickDay(iso, { ym: titleYm, offset });
   };
 
-  // 首次定位到当前月（等 header 量高后）
-  const didInitRef = useRef(false);
-  useEffect(() => {
-    if (didInitRef.current || headerH === 0) return;
-    didInitRef.current = true;
-    requestAnimationFrame(() => scrollToYm(todayYm, false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const scrollToYm = useCallback((ym: string, smooth: boolean, offset = 0) => {
+    const scroller = scrollRef.current;
+    const block = scroller?.querySelector<HTMLElement>(`[data-ym="${ym}"]`);
+    if (!scroller || !block) return false;
+    scroller.scrollTo({ top: block.offsetTop - headerH + offset, behavior: smooth ? "smooth" : "auto" });
+    setTitleYm(ym);
+    return true;
   }, [headerH]);
+
+  // 量好顶栏后、绘制前只定位一次。首次进入看本月，详情返回看原处。
+  const didInitRef = useRef(false);
+  useLayoutEffect(() => {
+    if (didInitRef.current || !headerH) return;
+    didInitRef.current = true;
+    if (initialPosition && scrollToYm(initialPosition.ym, false, initialPosition.offset)) return;
+    scrollToYm(todayYm, false);
+  }, [headerH, initialPosition, scrollToYm, todayYm]);
 
   const handleScroll = () => {
     if (tickingRef.current) return;
@@ -199,7 +211,7 @@ export function CalendarMonthPage({
                       data-today={cell.iso === todayIso ? "true" : undefined}
                       style={{ gridColumnStart: cell.weekday + 1 }}
                       aria-label={`${block.month + 1}月${cell.day}日${items?.length ? `，${items.length}个日程` : ""}`}
-                      onClick={() => onPickDay(cell.iso)}
+                      onClick={() => pickDay(cell.iso)}
                     >
                       <span className="calendar-month-num">{cell.day}</span>
                       <span className={`calendar-month-lunar${cell.lunarFirst ? " is-first" : ""}`}>{cell.lunarLabel}</span>

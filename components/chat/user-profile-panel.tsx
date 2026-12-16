@@ -743,6 +743,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                         <button
                             type="button"
                             className="chat-profile-wallet-card"
+                            data-list-item="wallet"
                             onClick={() => { setShowWalletPanel(true); }}
                         >
                             <Wallet size={17} strokeWidth={1.65} aria-hidden="true" />
@@ -756,15 +757,15 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     </section>
 
                     <div className="chat-profile-shortcuts mx-4 mb-4">
-                        <button type="button" onClick={() => { setShowMomentsSettings(true); }}>
+                        <button type="button" data-list-item="moments-settings" onClick={() => { setShowMomentsSettings(true); }}>
                             <Radio size={20} strokeWidth={1.65} aria-hidden="true" />
                             <span className="ts-12 font-semibold">朋友圈互动</span>
                         </button>
-                        <button type="button" onClick={() => { setShowStickerManager(true); }}>
+                        <button type="button" data-list-item="stickers" onClick={() => { setShowStickerManager(true); }}>
                             <Sticker size={20} strokeWidth={1.65} aria-hidden="true" />
                             <span className="ts-12 font-semibold">表情包仓储</span>
                         </button>
-                        <button type="button" onClick={() => { setShowCSSEditor(true); }}>
+                        <button type="button" data-list-item="appearance-css" onClick={() => { setShowCSSEditor(true); }}>
                             <Palette size={20} strokeWidth={1.65} aria-hidden="true" />
                             <span className="ts-12 font-semibold">外观CSS</span>
                         </button>
