@@ -116,6 +116,7 @@ import { translateContentTexts } from "@/lib/content-translation";
 import { isForeignOriginal } from "@/lib/bilingual-edit";
 import { updateChatMessage, updateChatMessageTranslation } from "@/lib/chat-storage";
 import { isChatReplyPhoto, replyTextWithoutPhotoDirectives } from "@/lib/chat-reply-photo";
+import { restoreMissingReplyQuoteDirectives } from "@/lib/chat-reply-quote";
 import { replyStickerLabel, restoreMissingReplyStickerDirectives } from "@/lib/chat-reply-sticker";
 import { findTextImage, saveTextImage } from "@/lib/text-image-storage";
 import { getSavedMomentsScreenName } from "@/lib/moments-profile";
@@ -4939,7 +4940,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             for (const row of round) if (row.senderCharacterId && row.senderName && !names.has(row.senderCharacterId)) names.set(row.senderCharacterId, row.senderName);
             const nameToId = new Map(Array.from(names, ([id, name]) => [name, id]));
             const segments = parseGroupChatResponse(editable, nameToId);
-            setEditingResponseContent(restoreMissingReplyStickerDirectives(editable, round, { segments, names }));
+            setEditingResponseContent(restoreMissingReplyQuoteDirectives(restoreMissingReplyStickerDirectives(editable, round, { segments, names }), round, names));
             setActiveMessageId(null);
             return;
         }
@@ -4953,7 +4954,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         setEditingResponseRoundId(null);
         const editable = replyTextWithoutPhotoDirectives(msg.rawResponseText);
         const batch = loadChatMessages(session.id).filter(row => row.responseBatchId === msg.responseBatchId);
-        setEditingResponseContent(restoreMissingReplyStickerDirectives(editable, batch));
+        setEditingResponseContent(restoreMissingReplyQuoteDirectives(restoreMissingReplyStickerDirectives(editable, batch), batch));
         setActiveMessageId(null);
     };
 

@@ -52,7 +52,8 @@ const persisted={messages:[],sessions:[],contacts:[]};const db={initChatDb:async
 for(const name of ['dbPutMessage','dbPutMessages','dbPutSessions','dbPutContacts','dbReplaceSessions','dbReplaceContacts','dbDeleteMessage','dbDeleteMessagesByIds','dbDeleteMessagesBySession'])db[name]=()=>{};
 const photo=load('lib/chat-reply-photo.ts');
 const sticker=load('lib/chat-reply-sticker.ts');
-const storeMocks={'./chat-reply-sticker':sticker,'./time-letters-events':{currentLetters:()=>undefined},'./chat-reply-photo':photo,'./chat-face-to-face':face,'./chat-db':db,'./kv-db':kv,'./character-storage':{loadCharacters:()=>characters},'./chat-plugin-hooks':{runChatPluginTransformSync:(_n,p)=>p,emitChatPluginEvent(){}},'./settings-storage':{resolveUserIdentity:()=>({id:'u',name:'U'})},'./rich-message-parser':parser};
+const quotes=load('lib/chat-reply-quote.ts');
+const storeMocks={'./chat-reply-sticker':sticker,'./chat-reply-quote':quotes,'./time-letters-events':{currentLetters:()=>undefined},'./chat-reply-photo':photo,'./chat-face-to-face':face,'./chat-db':db,'./kv-db':kv,'./character-storage':{loadCharacters:()=>characters},'./chat-plugin-hooks':{runChatPluginTransformSync:(_n,p)=>p,emitChatPluginEvent(){}},'./settings-storage':{resolveUserIdentity:()=>({id:'u',name:'U'})},'./rich-message-parser':parser};
 const store=load('lib/chat-storage.ts',storeMocks);
 (async()=>{
  await store.hydrateChatStorage();
@@ -128,7 +129,7 @@ const store=load('lib/chat-storage.ts',storeMocks);
  const drafts=[]; const photoRoutes=[];
  const openEdit=extract('    const handleEditResponseStart =','    const handleEditResponseSave =','handleEditResponseStart',{
   isChatReplyPhoto:photo.isChatReplyPhoto,replyTextWithoutPhotoDirectives:photo.replyTextWithoutPhotoDirectives,
-  restoreMissingReplyStickerDirectives:sticker.restoreMissingReplyStickerDirectives,loadChatMessages:store.loadChatMessages,session:{id:'s'},handleEditMessageStart:m=>photoRoutes.push(m.id),setEditingMessageId:()=>{},setEditingContent:()=>{},
+  restoreMissingReplyStickerDirectives:sticker.restoreMissingReplyStickerDirectives,restoreMissingReplyQuoteDirectives:quotes.restoreMissingReplyQuoteDirectives,loadChatMessages:store.loadChatMessages,session:{id:'s'},handleEditMessageStart:m=>photoRoutes.push(m.id),setEditingMessageId:()=>{},setEditingContent:()=>{},
   setEditingResponseBatchId:()=>{},setEditingResponseRoundId:()=>{},setEditingResponseContent:t=>drafts.push(t),setActiveMessageId:()=>{}
  });
  openEdit({...photoBase,content:'原文一'});openEdit(generated);
@@ -163,6 +164,56 @@ const store=load('lib/chat-storage.ts',storeMocks);
  check('saving repaired old reply retains its sticker ID and custom asset',visibleSticker.id===savedSticker.id&&visibleSticker.mediaData.stickerUrl==='asset://sticker');
  const editedWithoutSticker='只留下正文';
  check('deliberately removing the marker can still remove the sticker',(await store.replaceResponseBatchWithParts('s','sticker-test',editedWithoutSticker,parser.parseAIResponse(editedWithoutSticker,[]).parts)).every(m=>m.mediaType!=='sticker'));
+ const quoteRaw='[状态栏]好感度=98[/状态栏]\n\n[引用:第一条]答一\n\n删这句\n\n[表情包:好]\n\n[引用:第二条]答二\n\n[引用:第三条]删这条引用';
+ const quoteBase={sessionId:'s',role:'assistant',responseBatchId:'quote-test',rawResponseText:quoteRaw};
+ const quoteSaved=parser.parseAIResponse(quoteRaw,[]).parts.map(part=>store.pushChatMessage({
+  ...quoteBase,...part,statusPanel:part.content==='答一'?'好感度=98':undefined,
+  mediaData:part.mediaType==='quote'?{...part.mediaData,quoteMessageId:'target-'+part.mediaData.quotePreview,quoteRole:'user',quoteSenderName:'U'}:part.mediaData,
+ }));
+ store.deleteChatMessage(quoteSaved.find(row=>row.content==='删这句').id);
+ store.deleteChatMessage(quoteSaved.find(row=>row.content==='删这条引用').id);
+ const quoteBatch=store.loadChatMessages('s').filter(row=>row.responseBatchId==='quote-test');
+ const quoteRebuilt=quoteBatch[0].rawResponseText;
+ check('delete then rebuild keeps quote and sticker markers in place, not the deleted quote',quoteRebuilt.includes('[引用:第一条]答一')&&quoteRebuilt.includes('[引用:第二条]答二')&&quoteRebuilt.includes('[表情包:好]')&&!quoteRebuilt.includes('第三条'));
+ const damaged=quoteRebuilt.replace('[引用:第一条]','').replace('[引用:第二条]','');
+ openEdit({...quoteBatch[0],rawResponseText:damaged});
+ const recoveredQuoteDraft=drafts.at(-1);
+ check('opening a previously stripped draft recovers surviving quotes in their own bubbles', recoveredQuoteDraft===quoteRebuilt);
+ check('already intact quotes are not duplicated',quotes.restoreMissingReplyQuoteDirectives(quoteRebuilt,quoteBatch)===quoteRebuilt);
+ const revisedQuoteDraft=recoveredQuoteDraft.replace('答一','答一（修改）');
+ const revisedQuoteParts=parser.parseAIResponse(revisedQuoteDraft,[]).parts;
+ const quoteResult=await store.replaceResponseBatchWithParts('s','quote-test',revisedQuoteDraft,revisedQuoteParts);
+ check('saving edited quote text keeps original target, role, and label',quoteResult.find(row=>row.content==='答一（修改）')?.mediaData?.quoteMessageId==='target-第一条'&&quoteResult.find(row=>row.content==='答二')?.mediaData?.quoteSenderName==='U');
+ const noQuote=await store.replaceResponseBatchWithParts('s','quote-test','答一',parser.parseAIResponse('答一',[]).parts);
+ check('explicit removal of a quote marker in the editor stays removed',noQuote[0].content==='答一'&&!noQuote[0].mediaType);
+ check('same text in multiple private bubbles is not guessed',quotes.restoreMissingReplyQuoteDirectives('答一\n\n答一',quoteBatch)==='答一\n\n答一');
+ const groupNames=new Map([['a','A'],['b','B']]);
+ const groupQuote={role:'assistant',mediaType:'quote',content:'相同正文',mediaData:{quotePreview:'仅 A 的引用'},senderCharacterId:'a',senderName:'A'};
+ const groupDraft='[A]: 相同正文\n[B]: 相同正文';
+ check('group recovery never moves a marker to another sender',quotes.restoreMissingReplyQuoteDirectives(groupDraft,[groupQuote,{role:'assistant',content:'相同正文',senderCharacterId:'b'}],groupNames)==='[A]: [引用:仅 A 的引用]相同正文\n[B]: 相同正文');
+ const removedGroup=quotes.removeDeletedGroupQuote('[A]: [引用:仅 A 的引用]相同正文\n后续\n[B]: 相同正文',groupQuote,groupNames);
+ check('deleting a group quote cannot attach its marker to the next bubble',!removedGroup.includes('[引用:')&&removedGroup.includes('[A]:\n后续')&&removedGroup.includes('[B]: 相同正文'));
+ const groupQuoteText='[A]: [引用:保留引用]答复\n\n[引用:移除引用]移除这条\n\n后续\n[B]: 听到了';
+ const groupQuoteBase={sessionId:'g',role:'assistant',responseRoundId:'quote-round',editableResponseText:groupQuoteText};
+ const removedGroupRow=store.pushChatMessage({...groupQuoteBase,senderCharacterId:'a',senderName:'A',content:'移除这条',mediaType:'quote',mediaData:{quotePreview:'移除引用'}});
+ store.pushChatMessage({...groupQuoteBase,senderCharacterId:'a',senderName:'A',content:'答复',mediaType:'quote',mediaData:{quotePreview:'保留引用',quoteMessageId:'group-original',quoteSenderCharacterId:'b'}});
+ store.pushChatMessage({...groupQuoteBase,senderCharacterId:'a',senderName:'A',content:'后续'});
+ store.pushChatMessage({...groupQuoteBase,senderCharacterId:'b',senderName:'B',content:'听到了'});
+ store.deleteChatMessage(removedGroupRow.id);
+ const liveGroupDraft=store.loadChatMessages('g').find(row=>row.responseRoundId==='quote-round').editableResponseText;
+ check('actual group round deletion removes only the targeted quote marker',liveGroupDraft.includes('[引用:保留引用]答复')&&!liveGroupDraft.includes('移除引用')&&liveGroupDraft.includes('后续')&&liveGroupDraft.includes('[B]: 听到了'));
+ const changedGroupDraft=liveGroupDraft.replace('答复','改后答复');
+ const newGroupParts=group.parseGroupChatResponse(changedGroupDraft,new Map([['A','a'],['B','b']])).flatMap(g=>
+  parser.parseAIResponse(g.responseText,[]).parts.map(part=>({...part,senderCharacterId:g.characterId,senderName:g.characterName})));
+ const savedGroupQuote=await store.replaceGroupResponseRound('g','quote-round',changedGroupDraft,newGroupParts);
+ check('group save keeps the original quote target and sender',savedGroupQuote.filter(row=>row.mediaType==='quote').length===1
+  &&savedGroupQuote.find(row=>row.content==='改后答复')?.mediaData?.quoteMessageId==='group-original'
+  &&savedGroupQuote.find(row=>row.content==='改后答复')?.mediaData?.quoteSenderCharacterId==='b');
+ for (const marker of ['[语音] 内容','[图片]']) {
+  const part={mediaType:'quote',content:'媒体引用的答复',mediaData:{quotePreview:marker}};
+  const parsed=parser.parseAIResponse(quotes.replyQuoteDirective(part),[]).parts[0];
+  check('media quote round trip '+marker,parsed?.mediaType==='quote'&&parsed.mediaData.quotePreview===marker);
+ }
  const userAction=store.pushChatMessage({sessionId:'s',role:'user',content:action,faceToFaceMode:true,faceToFaceKind:'action'});
  const edit=extract('    const handleEditMessageSave =','    const normalizeEditedAssistantParts =','handleEditMessageSave',{isChatReplyPhoto:photo.isChatReplyPhoto,editingMessageId:userAction.id,editingContent:'新的动作正文',messages:[userAction],loadChatMessages:store.loadChatMessages,session:{id:'s'},isSystemInstructionMessage:()=>false,applyEditTextRegex:x=>x,parseUserFaceAction:face.parseUserFaceAction,faceActionText:face.faceActionText,editChatMessage:store.editChatMessage,setMessages:()=>{},setEditingMessageId:()=>{},setEditingContent:()=>{},document:{querySelector:()=>null}});
  edit();check('editing action body keeps protocol',store.loadChatMessages('s').find(m=>m.id===userAction.id).content==='【现场动作】新的动作正文【/现场动作】');

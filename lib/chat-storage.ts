@@ -1,3 +1,4 @@
+import { removeDeletedGroupQuote, replyQuoteDirective, reuseEditedQuoteMetadata } from "./chat-reply-quote";
 import { makeEditedStickerReuse, replyStickerDirective } from "./chat-reply-sticker";
 import { isChatReplyPhoto, restoreReplyPhotos } from "./chat-reply-photo";
 import {loadChatNightMode} from "./chat-appearance";
@@ -1856,6 +1857,7 @@ function messageToEditableRawPart(message: ChatMessage): string {
     }
     if (isChatReplyPhoto(message)) return "";
     if (message.mediaType === "sticker") return replyStickerDirective(message) || message.content.trim();
+    if (message.mediaType === "quote") return replyQuoteDirective(message) || message.content.trim();
     return message.content.trim();
 }
 
@@ -1979,13 +1981,17 @@ function syncDeletedResponseBatchMetadata(deletedMessages: ChatMessage[]): void 
         if (editableCarrier?.editableResponseText === undefined) continue;
 
         let nextEditable = editableCarrier.editableResponseText;
+        const quoteNames = new Map([...remainingRound, ...deletedRound].flatMap(row =>
+            row.senderCharacterId && row.senderName ? [[row.senderCharacterId, row.senderName] as const] : []));
         for (const deleted of [...deletedRound].sort(compareChatMessages)) {
             if (
                 deleted.role !== "assistant"
                 || deleted.mediaType === "tool_notice"
                 || deleted.mediaType === "tool_result"
             ) continue;
-            nextEditable = removeFirstExactResponsePart(nextEditable, deleted.content);
+            nextEditable = deleted.mediaType === "quote"
+                ? removeDeletedGroupQuote(nextEditable, deleted, quoteNames)
+                : removeFirstExactResponsePart(nextEditable, deleted.content);
         }
         if (nextEditable === editableCarrier.editableResponseText) continue;
 
@@ -2720,17 +2726,17 @@ export async function replaceResponseBatchWithParts(
 ): Promise<ChatMessage[]> {
     parts = parts.filter(part => !isChatReplyPhoto(part));
     if (parts.length === 0) return [];
-    if (parts.some(part => part.mediaType === "quote")) {
-        const history = _messagesCache.filter(message => message.sessionId === sessionId);
-        parts = parts.map(part => withoutFaceActionQuote(part, history));
-    }
-
     const batchMessages = _loadAllMessages()
         .filter(m => m.sessionId === sessionId && m.responseBatchId === responseBatchId)
         .sort(compareChatMessages);
     if (batchMessages.length === 0) return [];
 
     const firstMessage = batchMessages[0];
+    if (parts.some(part => part.mediaType === "quote")) {
+        const history = _messagesCache.filter(message => message.sessionId === sessionId);
+        parts = reuseEditedQuoteMetadata(parts.map(part => ({ ...part, senderCharacterId: firstMessage.senderCharacterId })), batchMessages)
+            .map(part => withoutFaceActionQuote(part, history));
+    }
     const baseOrder = getStableMessageOrder(firstMessage) ?? getNextMessageOrder(sessionId);
 
     const baseTime = new Date(firstMessage.createdAt).getTime();
@@ -2836,17 +2842,16 @@ export async function replaceGroupResponseRound(
 ): Promise<ChatMessage[]> {
     messages = messages.filter(message => !isChatReplyPhoto(message));
     if (messages.length === 0) return [];
-    if (messages.some(message => message.mediaType === "quote")) {
-        const history = _messagesCache.filter(message => message.sessionId === sessionId);
-        messages = messages.map(message => withoutFaceActionQuote(message, history));
-    }
-
     const roundMessages = _loadAllMessages()
         .filter(m => m.sessionId === sessionId && m.responseRoundId === responseRoundId)
         .sort(compareChatMessages);
     if (roundMessages.length === 0) return [];
 
     const firstMessage = roundMessages[0];
+    if (messages.some(message => message.mediaType === "quote")) {
+        const history = _messagesCache.filter(message => message.sessionId === sessionId);
+        messages = reuseEditedQuoteMetadata(messages, roundMessages).map(part => withoutFaceActionQuote(part, history));
+    }
     const baseOrder = getStableMessageOrder(firstMessage) ?? getNextMessageOrder(sessionId);
 
     const baseTime = new Date(firstMessage.createdAt).getTime();
