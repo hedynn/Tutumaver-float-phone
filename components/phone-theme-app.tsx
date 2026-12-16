@@ -460,42 +460,14 @@ export function PhoneThemeApp({
     <PageShell title={title} onBack={handleBack} bodyRef={scrollBody}>
         {section === "menu" ? (
           <div className="page-menu appearance-main-menu">
-            <section aria-label="显示模式">
-              <h3 className="appearance-menu-section-title">显示模式</h3>
-              <div className="menu-group mt-2.5">
-                <div className="menu-item" style={{display:"block",padding:"12px 14px"}}>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[{key:"day",label:"日间"},{key:"night",label:"夜间"},{key:"system",label:"跟随系统"}].map(item=>{
-                      const selected=(rootDraft.cssOverrides["--phone-appearance"]||"day")===item.key;
-                      return <button key={item.key} type="button" aria-pressed={selected} className="flex flex-col items-center gap-2 ts-12" onClick={()=>{
-                        if(selected)return;
-                        const next={...rootDraft,cssOverrides:{...rootDraft.cssOverrides,"--phone-appearance":item.key}};
-                        void applyGlobal(next);
-                      }}>
-                        <span className="phone-screen-thumbnail relative w-full max-w-[58px] border" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)",background:item.key==="system"?"linear-gradient(90deg,#f3f3f7 50%,#202126 50%)":item.key==="night"?"#202126":"#f3f3f7"}}>
-                          {[0,1,2].map(i=><span key={i} className="absolute left-[12%] right-[12%] h-[16%] rounded-md" style={{top:`${19+i*23}%`,background:item.key==="system"?"linear-gradient(90deg,#fff 50%,#383940 50%)":item.key==="night"?"#383940":"#fff"}}/>)}
-                        </span>
-                        <span>{item.label}</span>
-                        <span aria-hidden="true" className="w-4 h-4 rounded-full border flex items-center justify-center" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)"}}>{selected&&<span className="w-2 h-2 rounded-full bg-[var(--c-icon-active)]"/>}</span>
-                      </button>;
-                    })}
-                  </div>
-                  <p className="mt-2 ts-11 text-[var(--c-text)]">决定小手机现在用哪套外观，不会改动下方的日间或夜间配置。</p>
-                </div>
-              </div>
-            </section>
-
             {/* Profile editor: selecting a tab never changes active display mode. */}
             <section aria-label="外观配置">
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <h3 className="appearance-menu-section-title">外观配置</h3>
-                <div role="group" aria-label="选择要编辑的配置" className="inline-flex gap-0.5 rounded-xl bg-[var(--c-card-border)] p-0.5">
-                  {([{key:false,label:"日间"},{key:true,label:"夜间"}]).map(item=>(
-                    <button key={item.label} type="button" aria-label={item.label + "配置"} aria-pressed={editingNight===item.key}
-                      className="rounded-[10px] px-3 py-1.5 ts-12 text-[var(--c-text-title)] aria-pressed:bg-[var(--c-card)]"
-                      onClick={()=>setEditingNight(item.key)}>{item.label}</button>
-                  ))}
-                </div>
+              <h3 className="appearance-menu-section-title">外观配置</h3>
+              <div role="group" aria-label="选择要编辑的配置" className="ui-segmented-control mt-2.5">
+                {([{key:false,label:"日间"},{key:true,label:"夜间"}]).map(item=>(
+                  <button key={item.label} type="button" aria-label={item.label + "配置"} aria-pressed={editingNight===item.key}
+                    onClick={()=>setEditingNight(item.key)}>{item.label}</button>
+                ))}
               </div>
               {editingNight && (
                 <div className="mt-3 mb-3 flex flex-col items-start gap-2 rounded-2xl bg-[var(--c-card)] px-3 py-3">
@@ -598,6 +570,26 @@ export function PhoneThemeApp({
             <div>
               <h3 className="appearance-menu-section-title">通用设置</h3>
               <div className="menu-group mt-2.5">
+                <section aria-label="显示模式" className="menu-item" style={{display:"block",padding:"12px 14px"}}>
+                  <h4 className="mb-3 ts-14 font-medium">显示与外观</h4>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[{key:"day",label:"日间"},{key:"night",label:"夜间"},{key:"system",label:"跟随系统"}].map(item=>{
+                      const selected=(rootDraft.cssOverrides["--phone-appearance"]||"day")===item.key;
+                      return <button key={item.key} type="button" aria-pressed={selected} className="flex flex-col items-center gap-2 ts-12" onClick={()=>{
+                        if(selected)return;
+                        const next={...rootDraft,cssOverrides:{...rootDraft.cssOverrides,"--phone-appearance":item.key}};
+                        void applyGlobal(next);
+                      }}>
+                        <span className="phone-screen-thumbnail relative w-full max-w-[58px] border" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)",background:item.key==="system"?"linear-gradient(90deg,#f3f3f7 50%,#202126 50%)":item.key==="night"?"#202126":"#f3f3f7"}}>
+                          {[0,1,2].map(i=><span key={i} className="absolute left-[12%] right-[12%] h-[16%] rounded-md" style={{top:`${19+i*23}%`,background:item.key==="system"?"linear-gradient(90deg,#fff 50%,#383940 50%)":item.key==="night"?"#383940":"#fff"}}/>)}
+                        </span>
+                        <span>{item.label}</span>
+                        <span aria-hidden="true" className="w-4 h-4 rounded-full border flex items-center justify-center" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)"}}>{selected&&<span className="w-2 h-2 rounded-full bg-[var(--c-icon-active)]"/>}</span>
+                      </button>;
+                    })}
+                  </div>
+                  <p className="mt-2 ts-11 text-[var(--c-text)]">决定小手机现在用哪套外观，不会改动已保存的日间或夜间配置。</p>
+                </section>
                 <button type="button" className="menu-item" onClick={()=>setSection("widgets")}>
                   <span className="card-icon card-icon-glass"><GlassIcon name={MENU_ITEMS.find(item=>item.section==="widgets")!.glass} /></span>
                   <span className="menu-label appearance-menu-item-label">桌面组件</span>

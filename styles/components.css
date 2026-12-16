@@ -1847,12 +1847,12 @@
 }
 
 /* Shared neutral selection colors. */
-:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode, .pv-panel) {
+:is(.ui-segmented-control, .call-archive-tabs, .chat-sound-mode, .pv-panel) {
   --tool-choice-idle: #f6f6f7;
   --tool-choice-active: #e9eaec;
 }
 
-:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode) {
+:is(.ui-segmented-control, .call-archive-tabs, .chat-sound-mode) {
   display: grid;
   grid-template-columns: repeat(var(--tool-choice-count, 2), minmax(0, 1fr));
   gap: 6px;
@@ -1861,7 +1861,7 @@
   background: var(--tool-choice-idle);
 }
 
-:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode) > button {
+:is(.ui-segmented-control, .call-archive-tabs, .chat-sound-mode) > button {
   min-height: 38px;
   border: none;
   border-radius: 13px;
@@ -1873,12 +1873,12 @@
   transition: background 160ms ease, color 160ms ease, transform 120ms ease;
 }
 
-:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode) > button:is([aria-selected="true"], [aria-pressed="true"], [data-active="true"]) {
+:is(.ui-segmented-control, .call-archive-tabs, .chat-sound-mode) > button:is([aria-selected="true"], [aria-pressed="true"], [data-active="true"]) {
   color: #111;
   background: var(--tool-choice-active);
 }
 
-:is(.quick-action-tabs, .call-archive-tabs, .chat-sound-mode) > button:active,
+:is(.ui-segmented-control, .call-archive-tabs, .chat-sound-mode) > button:active,
 .quick-action-option:active,
 .quick-action-chip:active {
   transform: scale(0.985);

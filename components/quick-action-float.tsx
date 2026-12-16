@@ -507,7 +507,7 @@ export function QuickActionFloat() {
                     </div>
 
                     <div className="quick-action-body">
-                        <div className="quick-action-tabs" role="tablist" aria-label="绑定范围">
+                        <div className="ui-segmented-control" role="tablist" aria-label="绑定范围">
                             <button
                                 type="button"
                                 data-active={scope === "global"}
