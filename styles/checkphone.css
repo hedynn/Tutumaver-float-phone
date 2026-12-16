@@ -19284,119 +19284,89 @@
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-empty strong { color:#3a3a3c; font-size:16px; font-weight:600; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-empty-list { padding:22px 14px; border-radius:12px; background:#fff; color:#8e8e93; text-align:center; font-size:13px; }
 
-/* Cached webpages in the character's Safari. The outer browser chrome is unchanged. */
+/* Character Safari webpages: light, continuous article layout, not a second app header. */
 .cp-safari-module.is-reading,
 .cp-safari-module.is-reading .cp-safari-content { background: #fff !important; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content { padding: 0; }
 .cp-safari-reading-page {
-  --site-accent: #285a83;
-  --site-tint: #edf4fa;
+  --site-accent: #666971;
   min-height: 100%;
-  padding-bottom: 24px;
-  color: #181b21;
+  padding-bottom: 28px;
+  color: #1c1c1e;
   background: #fff;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
 }
-.cp-safari-reading-page[data-theme="commerce"] { --site-accent: #95502e; --site-tint: #fbf0e8; }
-.cp-safari-reading-page[data-theme="social"] { --site-accent: #574b7b; --site-tint: #f3effa; }
-.cp-safari-reading-page[data-theme="technology"] { --site-accent: #4f468a; --site-tint: #efedf9; }
-.cp-safari-reading-page[data-theme="travel"] { --site-accent: #246861; --site-tint: #eaf5f2; }
-.cp-safari-reading-page[data-theme="neutral"] { --site-accent: #49505c; --site-tint: #f0f1f4; }
+.cp-safari-reading-page[data-theme="editorial"],
+.cp-safari-reading-page[data-theme="guide"] { --site-accent: #3a5870; }
+.cp-safari-reading-page[data-theme="commerce"] { --site-accent: #885235; }
+.cp-safari-reading-page[data-theme="social"],
+.cp-safari-reading-page[data-theme="technology"] { --site-accent: #62577a; }
+.cp-safari-reading-page[data-theme="travel"] { --site-accent: #36655b; }
+
 .cp-safari-site-banner {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 54px;
-  padding: 8px 20px;
-  border-bottom: 1px solid #e9ebee;
-}
-.cp-safari-site-mark {
-  display: grid;
-  place-items: center;
-  flex: 0 0 28px;
-  height: 28px;
-  border-radius: 7px;
-  color: var(--site-accent);
-  background: var(--site-tint);
-  font-size: 14px;
-  font-weight: 750;
+  min-height: 42px;
+  padding: 6px 22px;
+  border-bottom: 1px solid #ededf0;
 }
 .cp-safari-site-name {
   min-width: 0;
   overflow: hidden;
-  color: #242830;
-  font-size: calc(15px * var(--app-text-scale, 1));
-  font-weight: 700;
+  color: #666971;
+  font-size: calc(11px * var(--app-text-scale, 1));
+  font-weight: 650;
+  letter-spacing: .045em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cp-safari-site-snapshot {
-  flex: none;
-  margin-inline-start: auto;
-  color: #626976;
-  font-size: calc(10px * var(--app-text-scale, 1));
-}
-.cp-safari-site-article { padding: 27px 20px 0; }
-.cp-safari-article-heading { margin: 0 0 20px; }
+.cp-safari-site-article,
+.cp-safari-reading-notes { max-width: 650px; margin-inline: auto; }
+.cp-safari-site-article { padding: 18px 22px 0; }
+.cp-safari-article-heading { margin: 0 0 22px; }
 .cp-safari-article-kicker {
   display: block;
-  margin: 0 0 9px;
+  margin: 0 0 10px;
   color: var(--site-accent);
-  font-size: calc(11px * var(--app-text-scale, 1));
+  font-size: calc(10px * var(--app-text-scale, 1));
   font-weight: 650;
+  letter-spacing: .045em;
 }
 .cp-safari-reading-page h1 {
   margin: 0;
-  color: #181b21;
-  font-size: calc(25px * var(--app-text-scale, 1));
-  line-height: 1.32;
-  letter-spacing: -.023em;
-  font-weight: 720;
+  color: #1c1c1e;
+  font-size: calc(22px * var(--app-text-scale, 1));
+  line-height: 1.34;
+  letter-spacing: -.025em;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 .cp-safari-reading-body {
-  color: #30343c;
-  font-size: calc(15px * var(--app-text-scale, 1));
-  line-height: 1.77;
+  color: #262629;
+  font-size: calc(14px * var(--app-text-scale, 1));
+  line-height: 1.68;
   overflow-wrap: anywhere;
 }
 .cp-safari-reading-body p,
-.cp-safari-reading-body ul { margin: 0 0 .95em; white-space: pre-wrap; }
-.cp-safari-reading-body ul { padding-inline-start: 1.3em; list-style: disc; }
-.cp-safari-reading-body li + li { margin-top: .36em; }
+.cp-safari-reading-body ul { margin: 0 0 1.05em; white-space: pre-wrap; }
+.cp-safari-reading-body :is(p, ul):last-child { margin-bottom: 0; }
+.cp-safari-reading-body ul { padding-inline-start: 1.25em; list-style: disc; }
+.cp-safari-reading-body li + li { margin-top: .35em; }
 .cp-safari-reading-body h2 {
-  margin: 1.25em 0 .45em;
+  margin: 1.15em 0 .45em;
   color: #222630;
   font-size: 1.15em;
   line-height: 1.4;
   font-weight: 700;
 }
-.cp-safari-reading-page[data-theme="technology"] h2 { padding-bottom: .35em; border-bottom: 1px solid #eeeaf5; }
-.cp-safari-reading-page[data-theme="travel"] .cp-safari-site-banner,
-.cp-safari-reading-page[data-theme="social"] .cp-safari-site-banner { background: var(--site-tint); }
-.cp-safari-reading-page[data-theme="commerce"] .cp-safari-site-article,
-.cp-safari-reading-page[data-theme="guide"] .cp-safari-site-article {
-  background: linear-gradient(var(--site-tint), #fff 165px);
+.cp-safari-reading-page:is([data-theme="technology"],[data-theme="guide"]) .cp-safari-reading-body h2 {
+  border-inline-start: 2px solid var(--site-accent);
+  padding-inline-start: .55em;
 }
-.cp-safari-no-content { color: #626976; }
-.cp-safari-reading-notes { margin: 30px 20px 0; border-top: 1px solid #e9ebee; }
-.cp-safari-reading-notes summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  color: #596373;
-  font-size: calc(13px * var(--app-text-scale, 1));
-  list-style: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.cp-safari-reading-notes summary::-webkit-details-marker { display: none; }
-.cp-safari-reading-notes summary svg:last-child { margin-inline-start: auto; }
-.cp-safari-reading-notes details[open] summary svg:last-child { transform: rotate(180deg); }
-.cp-safari-reading-notes dl { display: grid; gap: 13px; margin: 0; }
-.cp-safari-reading-notes dt { color: #656d7b; font-size: calc(11px * var(--app-text-scale, 1)); }
-.cp-safari-reading-notes dd { margin: 3px 0 0; color: #343a45; font-size: calc(13px * var(--app-text-scale, 1)); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cp-safari-no-content { color: #656971; }
+.cp-safari-reading-notes { padding: 30px 22px 0; }
+.cp-safari-reading-notes dl { display: grid; gap: 14px; margin: 0; padding-top: 15px; border-top: 1px solid #ececf0; }
+.cp-safari-reading-notes dt { color: #777780; font-size: calc(10px * var(--app-text-scale, 1)); }
+.cp-safari-reading-notes dd { margin: 4px 0 0; color: #626269; font-size: calc(13px * var(--app-text-scale, 1)); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---------------- CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
 /* Phone: native iOS Phone visual language, retaining the existing three working tabs. */

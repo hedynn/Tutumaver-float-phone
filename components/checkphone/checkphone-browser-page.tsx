@@ -3,7 +3,7 @@
 import { BrowserApp } from "@/components/browser/browser-app";
 import { useEffect, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, ChevronDown, X } from "lucide-react";
+import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
@@ -99,9 +99,7 @@ function SafariWebpage({ item }: { item: SafariPageItem }) {
   return (
     <div className="cp-safari-reading-page" data-theme={theme}>
       <header className="cp-safari-site-banner">
-        <span className="cp-safari-site-mark" aria-hidden="true">{source ? Array.from(source)[0]?.toLocaleUpperCase() : <Globe size={16} />}</span>
-        <span className="cp-safari-site-name">{source || "未记录网址"}</span>
-        <span className="cp-safari-site-snapshot">网页快照</span>
+        <span className="cp-safari-site-name">{source || "网页快照"}</span>
       </header>
       <article className="cp-safari-site-article">
         <header className="cp-safari-article-heading">
@@ -119,11 +117,8 @@ function SafariWebpage({ item }: { item: SafariPageItem }) {
         </div>
       </article>
       {visibleNotes.length > 0 && (
-        <aside className="cp-safari-reading-notes">
-          <details>
-            <summary><Clock size={15} aria-hidden="true" /><span>{"createdAt" in item ? "本次浏览记录" : "收藏记录"}</span><ChevronDown size={15} aria-hidden="true" /></summary>
-            <dl>{visibleNotes.map(note => <div key={note.label}><dt>{note.label}</dt><dd><CheckPhoneBilingualText text={note.value} tone="browser" /></dd></div>)}</dl>
-          </details>
+        <aside className="cp-safari-reading-notes" aria-label={"createdAt" in item ? "浏览记录" : "收藏记录"}>
+          <dl>{visibleNotes.map(note => <div key={note.label}><dt>{note.label}</dt><dd><CheckPhoneBilingualText text={note.value} tone="browser" /></dd></div>)}</dl>
         </aside>
       )}
     </div>
