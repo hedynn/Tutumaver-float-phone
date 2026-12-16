@@ -49,6 +49,12 @@ function getSafariSourceLabel(value: string): string {
   }
 }
 
+// The original site banner used these section mastheads when an entry had no explicit site name.
+const defaultSiteMasthead: Record<SafariTheme, string> = {
+  editorial: "EDITORIAL", commerce: "SHOPPING", social: "COMMUNITY",
+  technology: "TECHNOLOGY", travel: "TRAVEL GUIDE", guide: "AUTO GUIDE", neutral: "WEB ARTICLE",
+};
+
 const siteSection: Record<SafariTheme, string> = {
   editorial: "资讯", commerce: "购物指南", social: "社区", technology: "技术资料",
   travel: "旅行指南", guide: "用车指南", neutral: "",
@@ -90,6 +96,7 @@ function SafariWebpage({ item }: { item: SafariPageItem }) {
   const title = readBrowserText(item.title);
   const theme = inferSafariTheme(item);
   const source = getSafariSourceLabel(item.urlLabel);
+  const masthead = item.siteTitle?.trim() ? readBrowserText(item.siteTitle).title : defaultSiteMasthead[theme];
   const notes = "createdAt" in item
     ? [{ label: "浏览情境", value: item.context }, { label: "当时想法", value: item.innerThought }]
     : [{ label: "收藏原因", value: item.reason }];
@@ -99,11 +106,16 @@ function SafariWebpage({ item }: { item: SafariPageItem }) {
   return (
     <div className="cp-safari-reading-page" data-theme={theme}>
       <header className="cp-safari-site-banner">
-        <span className="cp-safari-site-name">{source || "网页快照"}</span>
+        <span className="cp-safari-site-name">{masthead}</span>
       </header>
       <article className="cp-safari-site-article">
         <header className="cp-safari-article-heading">
-          {siteSection[theme] && <span className="cp-safari-article-kicker">{siteSection[theme]}</span>}
+          {(siteSection[theme] || source) && (
+            <div className="cp-safari-article-kicker">
+              {siteSection[theme] && <span>{siteSection[theme]}</span>}
+              {source && <span className="cp-safari-article-source">{source}</span>}
+            </div>
+          )}
           <h1>{title.title}</h1>
           {title.translation && <p className="cp-safari-article-subtitle">{title.translation}</p>}
         </header>

@@ -93,6 +93,7 @@ export type CheckPhoneMessagesPayload = {
 export type CheckPhoneBrowserHistoryItem = {
   id: string;
   title: string;
+  siteTitle?: string;
   urlLabel: string;
   createdAt: string;
   content: string;
@@ -103,6 +104,7 @@ export type CheckPhoneBrowserHistoryItem = {
 export type CheckPhoneBrowserBookmark = {
   id: string;
   title: string;
+  siteTitle?: string;
   urlLabel: string;
   categoryLabel: string;
   content: string;

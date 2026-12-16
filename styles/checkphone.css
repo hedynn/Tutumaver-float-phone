@@ -19324,12 +19324,23 @@
 .cp-safari-site-article { padding: 18px 22px 0; }
 .cp-safari-article-heading { margin: 0 0 22px; }
 .cp-safari-article-kicker {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   margin: 0 0 10px;
   color: var(--site-accent);
   font-size: calc(10px * var(--app-text-scale, 1));
   font-weight: 650;
   letter-spacing: .045em;
+}
+.cp-safari-article-source {
+  min-width: 0;
+  overflow: hidden;
+  margin-inline-start: auto;
+  color: #666971;
+  font-weight: 450;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cp-safari-reading-page h1 {
   margin: 0;

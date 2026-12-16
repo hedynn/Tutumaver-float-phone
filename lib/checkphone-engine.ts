@@ -4580,6 +4580,8 @@ export async function generateCheckPhoneMessages(
 }
 
 /** Ordinary reverse-phone browser only. The independent special-site browser is untouched. */
+const BROWSER_SITE_TITLE_LABELS = ["网站名称", "网站名", "站点名称", "网页页眉", "页眉标题", "网站页眉"] as const;
+
 function normalizeBrowserPayload(payload: unknown): CheckPhoneBrowserPayload | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
   const record = payload as Record<string, unknown>;
@@ -4609,6 +4611,7 @@ function normalizeBrowserPayload(payload: unknown): CheckPhoneBrowserPayload | n
       return {
         id: value(entry, "id", "记录ID") || `history${index + 1}`,
         title,
+        siteTitle: value(entry, "siteTitle", "siteName", "masthead", "headerTitle", ...BROWSER_SITE_TITLE_LABELS) || undefined,
         urlLabel: urlLabel || "未记录网址",
         createdAt,
         content: content || title,
@@ -4625,6 +4628,7 @@ function normalizeBrowserPayload(payload: unknown): CheckPhoneBrowserPayload | n
       return {
         id: value(entry, "id", "收藏ID") || `bookmark${index + 1}`,
         title,
+        siteTitle: value(entry, "siteTitle", "siteName", "masthead", "headerTitle", ...BROWSER_SITE_TITLE_LABELS) || undefined,
         urlLabel: value(entry, "urlLabel", "url", "link", "website", "网址", "链接", "网站") || "未记录网址",
         categoryLabel: value(entry, "categoryLabel", "category", "分类", "类别") || "收藏",
         content: value(entry, "content", "description", "summary", "内容", "简介"),
@@ -4650,7 +4654,7 @@ function parseBrowserLooseFields(block: string): Record<string, string> {
     if (!line) continue;
     const match = line.match(/^(?:[-*•]\s*)?(?:\[([^\]]+)\]|\*\*([^*]+)\*\*|([^：:]{1,16}))\s*[：:]?\s*(.*?)\s*$/);
     const name = (match?.[1] || match?.[2] || match?.[3] || "").trim();
-    if (match && /^(标题|网页标题|名称|网址|网站|链接|URL|时间|访问时间|内容|简介|摘要|情境|当时情境|内心|想法|分类|类别|收藏原因|原因)$/i.test(name)) {
+    if (match && (BROWSER_SITE_TITLE_LABELS.some(label => label === name) || /^(标题|网页标题|名称|网址|网站|链接|URL|时间|访问时间|内容|简介|摘要|情境|当时情境|内心|想法|分类|类别|收藏原因|原因)$/i.test(name))) {
       current = name; fields[current] = match[4] || "";
     } else if (current) fields[current] = `${fields[current]}\n${line}`.trim();
   }
@@ -4708,6 +4712,7 @@ function parseBrowserBlockPayload(text: string): PhoneBlockParseResult {
   };
   const history = collect(sections.history, "history").map((fields, index) => ({
     id: `history${index + 1}`, title: fields["标题"] || fields["网页标题"] || fields["名称"] || "",
+    siteTitle: BROWSER_SITE_TITLE_LABELS.map(label => fields[label]).find(value => value?.trim()),
     urlLabel: fields["网址"] || fields["URL"] || fields["网站"] || fields["链接"] || "",
     createdAt: fields["时间"] || fields["访问时间"] || "",
     content: fields["内容"] || fields["简介"] || fields["摘要"] || "",
@@ -4715,6 +4720,7 @@ function parseBrowserBlockPayload(text: string): PhoneBlockParseResult {
   }));
   const bookmarks = collect(sections.bookmarks, "bookmarks").map((fields, index) => ({
     id: `bookmark${index + 1}`, title: fields["标题"] || fields["网页标题"] || fields["名称"] || "",
+    siteTitle: BROWSER_SITE_TITLE_LABELS.map(label => fields[label]).find(value => value?.trim()),
     urlLabel: fields["网址"] || fields["URL"] || fields["网站"] || fields["链接"] || "",
     categoryLabel: fields["分类"] || fields["类别"] || "收藏",
     content: fields["内容"] || fields["简介"] || "",
