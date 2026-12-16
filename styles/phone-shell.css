@@ -1954,10 +1954,11 @@ html[data-zoom-fallback] .phone-shell-wrap {
 /* The settings preview stays live while desktop drag/flat modes suspend home glass. */
 .phone-shell .theme-glass-preview :is(.theme-glass-sample-card,.theme-glass-sample-icon>.icon-glyph-box,.theme-glass-sample-dock){backdrop-filter:blur(var(--widget-glass-blur,22px)) saturate(var(--widget-glass-saturation,160%))!important;-webkit-backdrop-filter:blur(var(--widget-glass-blur,22px)) saturate(var(--widget-glass-saturation,160%))!important}
 
-.glass-material-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;cursor:pointer}
+.glass-material-summary { list-style: none; }
 .glass-material-summary::-webkit-details-marker{display:none}.glass-material-summary::marker{content:""}
-.glass-material-chevron{flex:none;color:var(--c-icon);transition:transform .15s ease}
-details[open]>.glass-material-summary .glass-material-chevron{transform:rotate(180deg)}
+.glass-material-summary .menu-right { transition: transform .15s ease; }
+.appearance-glass-settings[open] > .glass-material-summary .menu-right { transform: rotate(180deg); }
+.appearance-glass-settings:not(:last-child) { border-bottom: 1px solid color-mix(in srgb, var(--c-card-border) 20%, transparent); }
 .glass-material-actions{display:flex;flex-wrap:wrap;gap:10px}
 .glass-material-actions .glass-material-action{display:inline-flex;flex:1 1 110px;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 14px;border:1px solid var(--c-card-border,#ddd);border-radius:12px;font-family:inherit;font-size:calc(12px * var(--app-text-scale,1));line-height:1.4;cursor:pointer}
 .glass-material-reset{background:var(--c-input,#f2f3f5);color:var(--c-text-title,#222)}

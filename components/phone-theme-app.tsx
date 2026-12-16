@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import { GlassIcon } from "@/components/ui/glass-icon";
-import { normalizeThemeProfile, resolveActiveIconSkins, resolveThemeAppearance, captureThemeAppearance, type ThemeProfile } from "@/lib/theme-types";
+import { DEFAULT_THEME_PROFILE, normalizeThemeProfile, resolveActiveIconSkins, resolveThemeAppearance, captureThemeAppearance, type ThemeProfile } from "@/lib/theme-types";
 import type { DesktopIconId, IconId } from "@/lib/desktop-config";
 import { ICONS } from "@/lib/desktop-config";
 import type { DesktopFolderMap, DesktopIconLayout } from "@/lib/desktop-layout-storage";
@@ -86,6 +86,7 @@ type WallpaperSliderField = "wallpaperOpacity" | "wallpaperBlur" | "wallpaperSca
 
 type PhoneThemeAppProps = {
   draft: ThemeProfile;
+  effectiveAppearance: "day" | "night";
   onDraftChange: (next: ThemeProfile) => void;
   onApply: (next: ThemeProfile) => Promise<void> | void;
   onClose: () => void;
@@ -240,6 +241,7 @@ function ThemeGlassPreview({draft,night}:{draft:ThemeProfile;night:boolean}){
 }
 export function PhoneThemeApp({
   draft: rootDraft,
+  effectiveAppearance,
   onDraftChange: onRootDraftChange,
   onApply: onRootApply,
   onClose,
@@ -251,7 +253,7 @@ export function PhoneThemeApp({
   iconSkins,
   wallpaperStyle,
 }: PhoneThemeAppProps) {
-  const [editingNight, setEditingNight] = useState(false);
+  const editingNight = effectiveAppearance === "night";
   const draft = useMemo(() => resolveThemeAppearance(rootDraft, editingNight), [rootDraft, editingNight]);
   const mergeEdit = useCallback((next: ThemeProfile): ThemeProfile => {
     if (!editingNight) return next;
@@ -297,22 +299,22 @@ export function PhoneThemeApp({
   const [presetName, setPresetName] = useState("");
   const [presetBusyId, setPresetBusyId] = useState<string | null>(null);
   const [presetPendingDelete, setPresetPendingDelete] = useState<ThemePreset | null>(null);
-  const [confirmThemeReset, setConfirmThemeReset] = useState(false);
+  const [confirmThemeReset, setConfirmThemeReset] = useState<"night" | "all" | null>(null);
   const scrollBody = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (section !== "menu" && scrollBody.current) scrollBody.current.scrollTop = 0;
   }, [section]);
   const resetOrigin = useRef<{ body: HTMLDivElement; trigger: HTMLButtonElement; scrollTop: number } | null>(null);
   const restoreResetOrigin = useRef(false);
-  function openThemeReset(trigger: HTMLButtonElement) {
+  function openThemeReset(trigger: HTMLButtonElement, target: "night" | "all") {
     const body = scrollBody.current;
     resetOrigin.current = body ? { body, trigger, scrollTop: body.scrollTop } : null;
-    setConfirmThemeReset(true);
+    setConfirmThemeReset(target);
   }
   function cancelThemeReset() {
     if (themeTransferBusy) return;
     restoreResetOrigin.current = true;
-    setConfirmThemeReset(false);
+    setConfirmThemeReset(null);
   }
   useLayoutEffect(() => {
     if (confirmThemeReset || !restoreResetOrigin.current) return;
@@ -431,23 +433,32 @@ export function PhoneThemeApp({
     }
   }, [onRootApply, onDesktopThemeChange, onRootDraftChange, onNotice]);
 
-  const handleResetTheme = useCallback(async () => {
+  async function handleResetTheme() {
+    if (!confirmThemeReset || themeTransferBusy) return;
     setThemeTransferBusy(true);
     try {
-      const result = await resetThemePackageState();
-      onDesktopThemeChange({ widgets: result.widgets, iconLayout: result.iconLayout, dock: result.dock, folders: result.folders, themeProfile: result.themeProfile });
-      await onRootApply(result.themeProfile);
-      onRootDraftChange(result.themeProfile);
-      resetOrigin.current = null;
-      setConfirmThemeReset(false);
-      onNotice("已恢复默认外观，壁纸库、自定义组件和自定义 App 已保留。");
+      if (confirmThemeReset === "night") {
+        // An explicit default profile does not inherit customized day values.
+        const next = { ...rootDraft, nightAppearance: captureThemeAppearance(DEFAULT_THEME_PROFILE) };
+        await onRootApply(next);
+        onRootDraftChange(next);
+        onNotice("已恢复夜间默认，日间设置不变。");
+      } else {
+        const result = await resetThemePackageState();
+        onDesktopThemeChange({ widgets: result.widgets, iconLayout: result.iconLayout, dock: result.dock, folders: result.folders, themeProfile: result.themeProfile });
+        await onRootApply(result.themeProfile);
+        onRootDraftChange(result.themeProfile);
+        onNotice("已恢复默认外观，壁纸库、自定义组件和自定义 App 已保留。");
+      }
+      restoreResetOrigin.current = true;
+      setConfirmThemeReset(null);
     } catch (error) {
       console.error(error);
       onNotice(error instanceof Error ? error.message : "恢复默认失败");
     } finally {
       setThemeTransferBusy(false);
     }
-  }, [onRootApply, onDesktopThemeChange, onRootDraftChange, onNotice]);
+  }
 
   function handleBack() {
     if (section === "menu") {
@@ -463,38 +474,11 @@ export function PhoneThemeApp({
     <PageShell title={title} onBack={handleBack} bodyRef={scrollBody}>
         {section === "menu" ? (
           <div className="page-menu appearance-main-menu">
-            {/* Profile editor: selecting a tab never changes active display mode. */}
-            <section aria-label="外观配置">
-              <h3 className="appearance-menu-section-title">外观配置</h3>
-              <div role="group" aria-label="选择要编辑的配置" className="ui-segmented-control mt-2.5">
-                {([{key:false,label:"日间"},{key:true,label:"夜间"}]).map(item=>(
-                  <button key={item.label} type="button" aria-label={item.label + "配置"} aria-pressed={editingNight===item.key}
-                    onClick={()=>setEditingNight(item.key)}>{item.label}</button>
-                ))}
-              </div>
-              {editingNight && (
-                <div className="mt-3 mb-3 flex flex-col items-start gap-2 rounded-2xl bg-[var(--c-card)] px-3 py-3">
-                  <div>
-                    <div className="ts-13 font-medium">{rootDraft.nightAppearance ? "独立夜间配置" : "跟随日间配置"}</div>
-                    <p className="mt-1 ts-11 text-[var(--c-text)]">{rootDraft.nightAppearance
-                      ? "修改下方的夜间外观不会影响日间。"
-                      : "当前沿用日间外观。编辑下方的外观项目会建立一套独立的夜间配置。"}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <button type="button" className="ui-bare-btn ts-12 font-medium text-[var(--c-icon-active)]" onClick={()=>{
-                      if(rootDraft.nightAppearance&&!window.confirm("用日间配置覆盖夜间外观？"))return;
-                      void applyGlobal({...rootDraft,nightAppearance:captureThemeAppearance(rootDraft)});
-                    }}>{rootDraft.nightAppearance ? "从日间重新复制" : "复制日间，独立设置"}</button>
-                    {rootDraft.nightAppearance && <button type="button" className="ui-bare-btn ts-12 text-[var(--c-text)]" onClick={()=>{
-                      if(!window.confirm("清除独立夜间配置并恢复继承？"))return;
-                      void applyGlobal({...rootDraft,nightAppearance:undefined});
-                    }}>恢复跟随日间</button>}
-                  </div>
-                </div>
-              )}
-
+            {/* Section 1: 外观定制 — 2x2 card grid */}
+            <div>
+              <h3 className="appearance-menu-section-title">Appearance</h3>
               <div className="card-grid mt-2.5">
-                {MENU_ITEMS.filter(item => ["palette", "wallpaper", "icons", "css"].includes(item.section)).map((item) => (
+                {MENU_ITEMS.filter(item => ["palette", "wallpaper", "icons", "widgets"].includes(item.section)).map((item) => (
                   <button
                     key={item.section}
                     data-list-item={item.section}
@@ -517,13 +501,52 @@ export function PhoneThemeApp({
                   </button>
                 ))}
               </div>
+            </div>
 
-              <div className="menu-group mt-3">
-                <details className="menu-item" style={{display:"block",padding:"12px 14px"}}>
-                  <summary className="glass-material-summary ts-14 font-medium"><span>玻璃材质</span><ChevronDown className="glass-material-chevron" size={17} aria-hidden="true"/></summary>
-                  <div className="mt-3 flex flex-col gap-3">
+            <div>
+              <h3 className="appearance-menu-section-title">Lock Screen</h3>
+              <button type="button" data-list-item="lock" className="app-card card-featured mt-2.5" onClick={()=>setSection("lock")}>
+                <span className="card-icon card-icon-glass"><LockKeyhole size={21} strokeWidth={1.75}/></span>
+                <div className="card-featured-body"><div className="card-featured-label">手机锁屏</div><div className="card-featured-desc">壁纸、时间样式与密码</div></div>
+                <span className="card-featured-chevron"><IconChevronRight/></span>
+              </button>
+            </div>
+
+            {/* Section 2: 系统设置 — Glass list group (has toggle) */}
+            <div>
+              <h3 className="appearance-menu-section-title">System Settings</h3>
+              <div className="menu-group mt-2.5">
+                <section aria-label="显示模式" className="menu-item" style={{display:"block",padding:"12px 14px"}}>
+                  <h4 className="mb-3 ts-14 font-medium">显示与外观</h4>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[{key:"day",label:"日间"},{key:"night",label:"夜间"},{key:"system",label:"跟随系统"}].map(item=>{
+                      const selected=(rootDraft.cssOverrides["--phone-appearance"]||"day")===item.key;
+                      return <button key={item.key} type="button" aria-pressed={selected} className="flex flex-col items-center gap-2 ts-12" onClick={()=>{
+                        if(selected)return;
+                        const next={...rootDraft,cssOverrides:{...rootDraft.cssOverrides,"--phone-appearance":item.key}};
+                        void applyGlobal(next);
+                      }}>
+                        <span className="phone-screen-thumbnail relative w-full max-w-[58px] border" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)",background:item.key==="system"?"linear-gradient(90deg,#f3f3f7 50%,#202126 50%)":item.key==="night"?"#202126":"#f3f3f7"}}>
+                          {[0,1,2].map(i=><span key={i} className="absolute left-[12%] right-[12%] h-[16%] rounded-md" style={{top:`${19+i*23}%`,background:item.key==="system"?"linear-gradient(90deg,#fff 50%,#383940 50%)":item.key==="night"?"#383940":"#fff"}}/>)}
+                        </span>
+                        <span>{item.label}</span>
+                        <span aria-hidden="true" className="w-4 h-4 rounded-full border flex items-center justify-center" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)"}}>{selected&&<span className="w-2 h-2 rounded-full bg-[var(--c-icon-active)]"/>}</span>
+                      </button>;
+                    })}
+                  </div>
+                  <p className="mt-2 ts-11 text-[var(--c-text)]">自定义会编辑当前预览的{editingNight ? "夜间" : "日间"}外观。</p>
+                  <button type="button" className="ui-bare-btn mt-2 ts-13 font-medium text-[var(--c-icon-active)]"
+                    onClick={() => scrollBody.current?.scrollTo({ top: 0 })}>自定义</button>
+                </section>
+                <button type="button" className="menu-item" onClick={event => openThemeReset(event.currentTarget, "night")}>
+                  <span className="menu-label appearance-menu-item-label">恢复夜间默认</span>
+                  <span className="menu-right"><IconChevronRight /></span>
+                </button>
+                <details className="appearance-glass-settings">
+                  <summary className="menu-item glass-material-summary"><span className="menu-label appearance-menu-item-label">玻璃材质</span><span className="menu-right"><ChevronDown size={17} aria-hidden="true"/></span></summary>
+                  <div className="flex flex-col gap-3 px-4 pt-3 pb-4">
                     <ThemeGlassPreview draft={draft} night={editingNight}/>
-                    <p className="ts-11 text-[var(--c-text)]">实时预览 · 当前编辑的日间／夜间主题</p>
+                    <p className="ts-11 text-[var(--c-text)]">实时预览 · {editingNight ? "夜间" : "日间"}</p>
                     {[
                       {key:"--widget-glass-tint",label:"底色不透明度",min:0,max:80,initial:20,unit:"%"},
                       {key:"--widget-glass-blur",label:"背景模糊",min:0,max:30,initial:22,unit:"px"},
@@ -547,58 +570,12 @@ export function PhoneThemeApp({
                         const cssOverrides={...draft.cssOverrides};
                         for(const key of ["--widget-glass-tint","--widget-glass-blur","--widget-glass-saturation","--widget-glass-highlight","--widget-glass-edge"])delete cssOverrides[key];
                         const next={...draft,cssOverrides};onDraftChange(next);void onApply(next);
-                      }}><RotateCcw size={15} aria-hidden="true"/>恢复默认</button>
+                      }}><RotateCcw size={15} aria-hidden="true"/>重置玻璃材质</button>
                       <button type="button" className="glass-material-action glass-material-save" onClick={()=>{void onApply(draft);onNotice("玻璃材质已保存");}}><Save size={15} aria-hidden="true"/>保存材质</button>
                     </div>
                     <p className="ts-11 text-[var(--c-text)]">适用于玻璃模式的小组件、图标外罩、文件夹和 Dock；透明样式及自定义皮肤保持原样。</p>
                   </div>
                 </details>
-                <button type="button" className="menu-item" onClick={() => setShowTextAdjust(true)}>
-                  <span className="card-icon card-icon-glass"><GlassIcon name="text" /></span>
-                  <span className="menu-label appearance-menu-item-label">文字</span>
-                  <span className="menu-right"><IconChevronRight /></span>
-                </button>
-              </div>
-            </section>
-
-            <div>
-              <h3 className="appearance-menu-section-title">Lock Screen</h3>
-              <button type="button" data-list-item="lock" className="app-card card-featured mt-2.5" onClick={()=>setSection("lock")}>
-                <span className="card-icon card-icon-glass"><LockKeyhole size={21} strokeWidth={1.75}/></span>
-                <div className="card-featured-body"><div className="card-featured-label">手机锁屏</div><div className="card-featured-desc">壁纸、时间样式与密码</div></div>
-                <span className="card-featured-chevron"><IconChevronRight/></span>
-              </button>
-            </div>
-
-            {/* Section 2: 系统设置 — Glass list group (has toggle) */}
-            <div>
-              <h3 className="appearance-menu-section-title">通用设置</h3>
-              <div className="menu-group mt-2.5">
-                <section aria-label="显示模式" className="menu-item" style={{display:"block",padding:"12px 14px"}}>
-                  <h4 className="mb-3 ts-14 font-medium">显示与外观</h4>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[{key:"day",label:"日间"},{key:"night",label:"夜间"},{key:"system",label:"跟随系统"}].map(item=>{
-                      const selected=(rootDraft.cssOverrides["--phone-appearance"]||"day")===item.key;
-                      return <button key={item.key} type="button" aria-pressed={selected} className="flex flex-col items-center gap-2 ts-12" onClick={()=>{
-                        if(selected)return;
-                        const next={...rootDraft,cssOverrides:{...rootDraft.cssOverrides,"--phone-appearance":item.key}};
-                        void applyGlobal(next);
-                      }}>
-                        <span className="phone-screen-thumbnail relative w-full max-w-[58px] border" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)",background:item.key==="system"?"linear-gradient(90deg,#f3f3f7 50%,#202126 50%)":item.key==="night"?"#202126":"#f3f3f7"}}>
-                          {[0,1,2].map(i=><span key={i} className="absolute left-[12%] right-[12%] h-[16%] rounded-md" style={{top:`${19+i*23}%`,background:item.key==="system"?"linear-gradient(90deg,#fff 50%,#383940 50%)":item.key==="night"?"#383940":"#fff"}}/>)}
-                        </span>
-                        <span>{item.label}</span>
-                        <span aria-hidden="true" className="w-4 h-4 rounded-full border flex items-center justify-center" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)"}}>{selected&&<span className="w-2 h-2 rounded-full bg-[var(--c-icon-active)]"/>}</span>
-                      </button>;
-                    })}
-                  </div>
-                  <p className="mt-2 ts-11 text-[var(--c-text)]">决定小手机现在用哪套外观，不会改动已保存的日间或夜间配置。</p>
-                </section>
-                <button type="button" data-list-item="widgets" className="menu-item" onClick={()=>setSection("widgets")}>
-                  <span className="card-icon card-icon-glass"><GlassIcon name={MENU_ITEMS.find(item=>item.section==="widgets")!.glass} /></span>
-                  <span className="menu-label appearance-menu-item-label">桌面组件</span>
-                  <span className="menu-right"><IconChevronRight /></span>
-                </button>
                 <div className="menu-item desktop-grid-setting">
                   <span className="card-icon card-icon-glass"><LayoutGrid size={20}/></span>
                   <span className="menu-label appearance-menu-item-label">桌面行列</span>
@@ -693,6 +670,11 @@ export function PhoneThemeApp({
                   <span className="card-icon card-icon-glass"><GlassIcon name="agent-computer" /></span>
                   <span className="menu-label appearance-menu-item-label">{"显示形态"}</span>
                 </button>
+                <button type="button" className="menu-item" onClick={() => setShowTextAdjust(true)}>
+                  <span className="card-icon card-icon-glass"><GlassIcon name="text" /></span>
+                  <span className="menu-label appearance-menu-item-label">文字</span>
+                  <span className="menu-right"><IconChevronRight /></span>
+                </button>
               </div>
             </div>
 
@@ -720,6 +702,31 @@ export function PhoneThemeApp({
               );
             })()}
 
+            {/* Section 4: 高级 — Featured card for CSS */}
+            {(() => {
+              const cssItem = MENU_ITEMS.find(i => i.section === "css")!;
+              return (
+                <div>
+                  <h3 className="appearance-menu-section-title">Advanced</h3>
+                  <button
+                    className="app-card card-featured mt-2.5"
+                    type="button"
+                    data-list-item="css"
+                    onClick={() => setSection("css")}
+                  >
+                    <span className="card-icon card-icon-glass">
+                      <GlassIcon name={cssItem.glass} />
+                    </span>
+                    <div className="card-featured-body">
+                      <div className="card-featured-label">{cssItem.label}</div>
+                      <div className="card-featured-desc">{cssItem.desc}</div>
+                    </div>
+                    <span className="card-featured-chevron"><IconChevronRight /></span>
+                  </button>
+                </div>
+              );
+            })()}
+
             {/* Section 5: 系统 — 2-column card grid */}
             <div>
               <h3 className="appearance-menu-section-title">System</h3>
@@ -733,7 +740,7 @@ export function PhoneThemeApp({
                       if (item.section === "transfer") {
                         setShowThemeTransfer(true);
                       } else {
-                        openThemeReset(event.currentTarget);
+                        openThemeReset(event.currentTarget, "all");
                       }
                     }}
                   >
@@ -927,13 +934,15 @@ export function PhoneThemeApp({
       )}
       {confirmThemeReset && (
         <ConfirmDialog
-          title="恢复默认外观？"
-          message="将恢复默认主题色、当前壁纸、图标、桌面组件和桌面位置；已导入的壁纸库和自定义组件会保留，但不会继续应用在桌面上。已安装的自定义 App 图标会自动排回桌面空位。"
+          title={confirmThemeReset === "night" ? "恢复夜间默认？" : "恢复默认外观？"}
+          message={confirmThemeReset === "night"
+            ? "只恢复夜间的主题色、壁纸、玻璃材质、文字、图标和 CSS。日间设置、当前显示模式、桌面布局和素材库不变。"
+            : "将恢复默认主题色、当前壁纸、图标、桌面组件和桌面位置；已导入的壁纸库和自定义组件会保留，但不会继续应用在桌面上。已安装的自定义 App 图标会自动排回桌面空位。"}
           icon={AlertCircle}
           variant="danger"
           confirmLabel={themeTransferBusy ? "恢复中" : "恢复默认"}
           cancelLabel="取消"
-          onConfirm={themeTransferBusy ? () => {} : handleResetTheme}
+          onConfirm={handleResetTheme}
           onCancel={cancelThemeReset}
         />
       )}

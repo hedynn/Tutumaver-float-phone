@@ -4446,6 +4446,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       return (
         <PhoneThemeApp
           draft={draftTheme}
+          effectiveAppearance={effectiveAppearance}
           onDraftChange={setDraftTheme}
           onApply={applyTheme}
           onClose={() => setActiveApp(null)}
