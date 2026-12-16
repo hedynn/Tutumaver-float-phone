@@ -228,7 +228,7 @@ function CreatePackDialog({
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">应用角色</label>
                                 <div className="flex flex-wrap gap-2">
-                                    <button type="button" className="ui-chip" data-selected={userIncluded || undefined} onClick={() => setUserIncluded(v => !v)}>{user.name}（User）</button>
+                                    <button type="button" className="ui-chip" data-selected={userIncluded || undefined} onClick={() => setUserIncluded(v => !v)}>{user.name}</button>
                                     {characters.map(c => (
                                         <button
                                             key={c.id}
@@ -285,6 +285,10 @@ const StickerCard = memo(function StickerCard({
 }: StickerCardProps) {
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [removing, setRemoving] = useState(false);
+    // Initialize once on mount. After that, let the browser handle caret placement.
+    const positionNameCaret = useCallback((input: HTMLInputElement | null) => {
+        input?.setSelectionRange(0, 0);
+    }, []);
 
     const handleConfirmRemove = async () => {
         if (removing) return;
@@ -315,11 +319,13 @@ const StickerCard = memo(function StickerCard({
             <div className="w-full px-1">
                 {isEditing ? (
                     <input
-                        className="ts-13 font-medium text-center text-[var(--c-text-title)] bg-transparent border-b-2 border-[var(--c-icon-active)] outline-none max-w-full p-0 w-full"
+                        ref={positionNameCaret}
+                        aria-label="表情名称"
+                        className="block ts-13 font-medium text-center text-[var(--c-text-title)] bg-transparent border-b border-[var(--c-icon-active)] outline-none max-w-full p-0 w-full select-text [-webkit-user-select:text] [-webkit-touch-callout:default]"
                         value={editingValue}
                         onChange={e => onEditingValueChange(e.target.value)}
                         onBlur={() => onCommitName(sticker.id)}
-                        onKeyDown={e => { if (e.key === "Enter") onCommitName(sticker.id); }}
+                        onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) onCommitName(sticker.id); }}
                         autoFocus
                         autoComplete="off"
                     />
@@ -549,7 +555,7 @@ function PackEditor({ pack, onBack }: { pack: StickerPack; onBack: () => void })
                 <div className="px-6 pt-4 pb-2 shrink-0">
                     <div className="text-[calc(12px*var(--app-text-scale,1))] font-bold text-[var(--c-text)] opacity-60 uppercase mb-3 px-1 tracking-[0.1em]">应用角色</div>
                     <div className="flex flex-wrap gap-2.5 px-1">
-                        <button type="button" className="ui-chip" data-selected={userIncluded || undefined} onClick={toggleUser}>{user.name}（User）</button>
+                        <button type="button" className="ui-chip" data-selected={userIncluded || undefined} onClick={toggleUser}>{user.name}</button>
                         {characters.map(c => {
                             const active = assignedCharIds.includes(c.id);
                             return (
