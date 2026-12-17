@@ -19322,8 +19322,6 @@
 .cp-safari-reading-page[data-theme="military"] .cp-safari-reading-body :is(h2,li) { border:0; border-top:1px solid #c2c9d0; list-style:none; padding:12px 0; }
 .cp-safari-reading-page[data-theme="military"] .cp-safari-reading-body :is(h2,li)::before { counter-increment:section; content:counter(section,decimal-leading-zero); font:14px Georgia; color:#192e50; margin-right:12px; }
 .cp-title-line { display:block; font-size:.89em; margin-top:5px; font-weight:600; }
-.cp-safari-reading-page[data-theme="guide"] .cp-reader-brand strong { font:900 21px Arial,sans-serif; letter-spacing:-.05em; }
-.cp-safari-reading-page[data-theme="guide"] .cp-reader-brand small { margin-inline-start:auto; color:#993127; }
 .cp-reader-brand {
   display:flex; align-items:center; gap:14px; min-height:50px; padding:9px 20px;
   border-bottom:1px solid #e6e6e8; overflow-wrap:anywhere;
@@ -21296,3 +21294,33 @@
   --cp-appbar-row-height: var(--phone-appbar-row-height, 42px);
   --cp-appbar-row-padding-y: 0px;
 }
+
+/* Vehicle handbook */
+.cp-motor {background:#192532;color:#d6e3ef;padding:16px 21px 0}
+.cp-motor div,.cp-well,.cp-answer,.cp-maintenance li {display:flex;align-items:center;gap:9px}
+.cp-motor strong {font:italic 900 22px Arial,sans-serif;letter-spacing:-1px;color:white}
+.cp-motor strong::before {content:"";display:inline-block;width:6px;height:16px;transform:skew(-18deg);background:#ff7959;margin-right:9px}
+.cp-motor small,.cp-well small {margin-left:auto;font-size:12px}
+.cp-motor svg {display:block;width:100%;max-width:450px;margin:6px auto 0}
+.cp-maintenance {margin:0 0 20px;padding:14px 0;border-block:1px solid #dfe4e8;color:#263643;font-size:13px}
+.cp-maintenance ul {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:12px 0 0;padding:0}
+.cp-maintenance li::before {content:"";width:10px;height:10px;border:1.5px solid #cf5235;border-radius:50%;flex:none}
+.cp-safari-reading-page[data-theme=guide] .cp-title-line {color:#566270;font-size:.79em;font-weight:500}
+/* Health column */
+.cp-well {padding:18px 21px;color:#116b60;background:#eaf7f2;font-size:20px}
+.cp-safari-reading-page[data-theme=health] .cp-safari-site-article {padding-top:0}
+.cp-safari-reading-page[data-theme=health] .cp-safari-article-heading {background:linear-gradient(#eaf7f2,#f4fbf8);margin:0 -22px 22px;padding:12px 22px 26px;border-radius:0 0 26px 0}
+.cp-topic {color:#42766e;margin-bottom:9px;font-size:13px}
+.cp-q {display:inline-block;vertical-align:3px;background:#157768;color:white;padding:4px 6px;margin-right:8px;border-radius:8px 8px 8px 1px;font:600 14px/1.2 sans-serif}
+.cp-answer {font-size:16px;font-weight:650;color:#116b60;margin-bottom:12px}
+.cp-safari-reading-page[data-theme=health] .cp-safari-reading-body {line-height:1.9;font-size:15px}
+/* Publication-specific typography */
+.cp-safari-reading-page:is([data-theme=law],[data-theme=editorial],[data-theme=food]) h1 {font-family:"Songti SC",serif}
+.cp-safari-reading-page[data-theme=editorial] .cp-safari-article-heading {border-bottom:3px double currentColor;padding-bottom:16px}
+.cp-safari-reading-page[data-theme=sports] .cp-safari-site-banner {background:var(--site-accent);color:white!important;font-style:italic}
+.cp-safari-reading-page[data-theme=technology] .cp-safari-reading-body h2::before {content:"# ";font-family:monospace}
+.cp-safari-reading-page[data-theme=education] .cp-safari-reading-body {background:repeating-linear-gradient(transparent 0 calc(2em - 1px),#80808022 calc(2em - 1px) 2em);line-height:2}
+.cp-safari-reading-page[data-theme=finance] .cp-safari-article-heading {border-left:4px solid var(--site-accent);padding-left:13px}
+.cp-safari-reading-page[data-theme=social] .cp-safari-article-heading {text-align:left}
+.cp-safari-reading-page[data-theme=travel] .cp-safari-site-banner {background:linear-gradient(165deg,#eef9fa,#fffaf0)}
+.cp-safari-reading-page[data-theme=commerce] .cp-safari-reading-body li::marker {color:var(--site-accent)}

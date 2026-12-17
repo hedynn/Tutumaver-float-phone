@@ -43,7 +43,7 @@ import { isKnownStickerLabel, findStickerByName } from "@/lib/sticker-data";
 import { subscribeChatMessageRefresh } from "@/lib/chat-message-refresh";
 import { findCustomStickerByName } from "@/lib/custom-sticker-storage";
 import { translateReasoningText } from "@/lib/reasoning-translate";
-import { MessageBubble, MediaDetailModal, prewarmStickerCache, BilingualTextBlock, isStandaloneHtmlPreviewContent, normalizeTextBubbleContent, regenerateChatVoice } from "./message-bubble";
+import { QuoteReference, MessageBubble, MediaDetailModal, prewarmStickerCache, BilingualTextBlock, isStandaloneHtmlPreviewContent, normalizeTextBubbleContent, regenerateChatVoice } from "./message-bubble";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { PhotoInputModal, TextPhotoModal, VoiceRecordModal, RedPacketModal, LocationInputModal, SystemInstructionModal } from "./rich-input-modals";
 import { EmojiPanel, StickerPanel } from "./emoji-panel";
@@ -6750,7 +6750,12 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             {!session.isGroup && msg.role === "assistant" && !isConsecutive && (
                                                 <span className="chat-kkt-sender-name">{quoteCharacterName}</span>
                                             )}
-                                            <div className="chat-kkt-bubble-line" data-role={msg.role} data-chat-media-type={renderMsg.mediaType || "text"} {...(batchMeta ? { "data-has-batch-meta": "" } : {})}>
+                                            {renderMsg.mediaType === "quote" && (
+                                                <QuoteReference msg={renderMsg} characterId={msg.senderCharacterId || session.contactId}
+                                                    quoteCharacterName={quoteCharacterName} quoteUserName={quoteUserName}
+                                                    charName={character?.name} userName={userIdentity?.name || "你"} isGroup={!!session.isGroup} />
+                                            )}
+                                            <div className="chat-kkt-bubble-line" data-role={msg.role} data-chat-media-type={renderMsg.mediaType === "quote" ? "text" : renderMsg.mediaType || "text"} {...(batchMeta ? { "data-has-batch-meta": "" } : {})}>
                                             {msg.role === "user" && batchMeta}
                                             <div
                                             {...(editingMessageId !== msg.id ? {
@@ -6776,7 +6781,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             {/* Message Actions Popup */}
                                             {activeMessageId === msg.id && renderBubbleContextMenu(msg)}
 
-                                            <MessageBubble
+                                            <MessageBubble separateQuote
                                                 msg={renderMsg}
                                                 photoGroup={photoGroup.length > 1 ? photoGroup : undefined}
                                                 displayContent={msg.displayProjected ? undefined : bubbleDisplayContent}
