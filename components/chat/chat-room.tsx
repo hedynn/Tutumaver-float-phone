@@ -1448,6 +1448,9 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         observer.observe(room, { attributes: true, attributeFilter: ["data-ii-kkt-style"] });
         return () => observer.disconnect();
     }, [session.id]);
+    const avatarImageClass = kakao
+        ? "chat-msg-avatar-image bg-[var(--c-input)] overflow-hidden"
+        : "w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden";
     const nativeOnlineKeyboard = !offlineMode && !session.isGroup;
     useOnlineChatKeyboardInset(wrapperRef, nativeOnlineKeyboard);
 
@@ -6758,7 +6761,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                             ? groupCharMap.get(msg.senderCharacterId) || character
                                                             : character;
                                                         if (targetChar) sendRichMessage("poke", { pokeTarget: targetChar.name });
-                                                    }} className="chat-msg-avatar-image bg-[var(--c-input)] overflow-hidden cursor-pointer">
+                                                    }} className={`${avatarImageClass} cursor-pointer`}>
                                                         {(() => {
                                                             const senderAvatar = senderChar ? resolveChatCharacterAvatar(senderChar) : null;
                                                             return senderAvatar ? (
@@ -6894,7 +6897,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             </span>
                                         )}
                                         {msg.role === "user" && !isEmptyBubble && (
-                                            <div className="chat-msg-avatar chat-self-avatar shrink-0 flex items-center justify-center">
+                                            <div className={kakao ? "chat-msg-avatar chat-self-avatar shrink-0 flex items-center justify-center" : "chat-msg-avatar w-[40px] h-[40px] rounded-[20px] bg-[var(--c-page-body-bg)] shrink-0 flex items-center justify-center overflow-hidden"}>
                                                 {effectiveUserAvatar ? (
                                                     <img src={effectiveUserAvatar} alt="Me" className="w-full h-full object-cover" />
                                                 ) : (
@@ -6927,7 +6930,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                     return (
                                         <div key={`stream-${part.characterId}-${i}-${j}`} className="chat-msg-wrapper" data-role="assistant">
                                             <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0">
-                                                <div className="chat-msg-avatar-image bg-[var(--c-input)] overflow-hidden">
+                                                <div className={avatarImageClass}>
                                                     {senderChar && resolveChatCharacterAvatar(senderChar) ? <img src={resolveChatCharacterAvatar(senderChar) || ""} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
                                                 </div>
                                             </div>
@@ -6949,7 +6952,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 return (
                                     <div key={`stream-seg-${j}`} className="chat-msg-wrapper" data-role="assistant">
                                         <div className="chat-msg-avatar flex flex-col items-center gap-1 shrink-0">
-                                            <div className="chat-msg-avatar-image bg-[var(--c-input)] overflow-hidden">
+                                            <div className={avatarImageClass}>
                                                 {chatAvatar ? <img src={chatAvatar} className="w-full h-full object-cover" alt="" /> : <ChatFallbackAvatar />}
                                             </div>
                                         </div>

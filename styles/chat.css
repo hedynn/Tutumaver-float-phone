@@ -7561,8 +7561,6 @@
 .chat-app .kkt-update-avatar,
 .chat-app .kkt-list-page .minimal-avatar-wrapper,
 .chat-app :is(.chat-contact-avatar, .chat-offline-avatar, .add-friend-avatar, .freq-avatar, .freq-detail-avatar, .chat-contact-card-avatar, [data-chat-avatar]),
-.chat-app .chat-msg-avatar:has(> img),
-.chat-app .chat-msg-avatar > div:has(> img),
 .voicecall-cards .chat-call-card-avatar,
 .chat-app .kkt-group-avatar {
   -webkit-mask-image: var(--kkt-avatar-mask);
@@ -7582,18 +7580,9 @@
 .chat-app .kkt-list-page .minimal-avatar-wrapper > img,
 .chat-app .kkt-list-page .minimal-avatar-wrapper .rounded-full { border-radius: 0 !important; }
 
-/* Message avatars follow the existing 42px contact/session-list outline.
-   Other locations keep their original widths/heights; room CSS can override these. */
-.chat-msg-wrapper .chat-msg-avatar {width:42px;height:42px;flex:none;}
-
-/* Float rooms share the clock, but not the Kakao profile mask. Override
-   the inherited tokens locally for self, received and streaming avatars. */
-.chat-room-wrapper:not([data-ii-kkt-style="flat"]):not([data-ii-kkt-style="glass"]) .chat-msg-wrapper .chat-msg-avatar {
-  --kkt-avatar-mask: none;
-  --kkt-avatar-radius: 50%;
-  width: 40px;
-  height: 40px;
-}
+/* Only the Kakao skin sizes the avatar column. In Float the image owns
+   its dimensions, so a theme can collapse it without leaving a spacer. */
+:where(.chat-room-wrapper:is([data-ii-kkt-style="flat"], [data-ii-kkt-style="glass"])) .chat-msg-wrapper .chat-msg-avatar {width:42px;height:42px;flex:none;}
 .chat-msg-avatar-image {width:100%;height:100%;}
 .chat-self-avatar, .chat-msg-avatar-image {border-radius:var(--kkt-avatar-radius,26%);overflow:hidden;}
 .chat-msg-avatar-image, .chat-self-avatar {mask-image:var(--kkt-avatar-mask);-webkit-mask-image:var(--kkt-avatar-mask);mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat;}
