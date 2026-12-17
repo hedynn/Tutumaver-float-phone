@@ -1864,7 +1864,10 @@ function QuoteBubble({ characterId, msg, quotedSenderName, displayContent, defau
     const d = msg.mediaData;
     // Old saved quotes may still include "original | translation".
     const quotedMessage=d?.quoteMessageId?loadChatMessages(msg.sessionId).find(m=>m.id===d.quoteMessageId):undefined;
-    const saved = d?.quotePreview?.trim() || "";
+    const raw = d?.quotePreview?.trim() || "";
+    const sender = quotedSenderName?.trim();
+    const saved = sender && (raw.startsWith(sender + ":") || raw.startsWith(sender + "："))
+        ? raw.slice(sender.length + 1).trim() : raw;
     const sourceSticker = quotedMessage?.mediaType === "sticker" && !quotedMessage.isRetracted ? quotedMessage : null;
     const originalPreview = quotedMessage && (quotedMessage.isRetracted || quotedMessage.mediaType || !saved)
         ? chatQuotePreview(quotedMessage)
@@ -1883,9 +1886,8 @@ function QuoteBubble({ characterId, msg, quotedSenderName, displayContent, defau
                         characterId={sourceSticker.senderCharacterId || characterId} />
                 </div>
             ) : originalPreview && (
-                <div className="chat-quote-preview bg-black/[0.06] border-l-[3px] border-l-black/15 px-2.5 py-1.5 ts-12 text-[var(--c-icon)] mb-1.5 rounded-r-[6px] truncate max-w-full">
-                    {quotedSenderName && <><strong>{quotedSenderName}:</strong>{" "}</>}
-                    {originalPreview}
+                <div className="chat-reply-excerpt bg-black/[0.06] border-l-[3px] border-l-black/15 px-2.5 py-1.5 ts-12 text-[var(--c-icon)] mb-1.5 rounded-r-[6px] truncate max-w-full">
+                    {sender ? `${sender}：${originalPreview}` : originalPreview}
                 </div>
             )}
             {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} inlineKktMeta={inlineKktMeta} />}

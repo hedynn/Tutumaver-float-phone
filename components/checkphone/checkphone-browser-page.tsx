@@ -379,7 +379,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
-                      <span className="cp-safari-row-title">{readBrowserText(item.title).title}</span>
+                      <span className="cp-safari-row-title truncate">{readBrowserText(item.title).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
                       {item.content?.trim() ? <span className="cp-safari-row-snippet">{readBrowserText(item.content).title}</span> : null}
                       <time className="cp-safari-row-time">{formatVisitedAt(item.createdAt)}</time>
@@ -395,7 +395,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
-                      <span className="cp-safari-row-title">{readBrowserText(item.title).title}</span>
+                      <span className="cp-safari-row-title truncate">{readBrowserText(item.title).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
                     </span>
                     <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>

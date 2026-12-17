@@ -19270,9 +19270,8 @@
   padding:14px 13px; border:0; background:#fff; color:#1c1c1e; text-align:left; cursor:pointer;
 }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-favicon { display:grid; place-items:center; width:32px; height:32px; margin-top:1px; border-radius:9px; background:#f0f0f5; color:#7b8798; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) 
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-copy { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; text-align:left; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-title { display:block; width:100%; color:#1c1c1e; font-size:15px; line-height:1.35; font-weight:600; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-copy { width:100%; overflow:hidden; display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; text-align:left; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-copy > .cp-safari-row-title { display:block !important; min-width:0; max-width:100%; width:100%; color:#1c1c1e; font-size:15px; line-height:1.35; font-weight:600; overflow:hidden !important; white-space:nowrap !important; text-overflow:ellipsis !important; text-align:left; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-url { display:block; max-width:100%; overflow:hidden; color:#8e8e93; font-size:11px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet { display:none!important; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-time { display:block; margin-top:5px; color:#8e8e93; font-family:inherit; font-size:10px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
