@@ -25,7 +25,8 @@ import { loadManualCallGroups, saveManualCallGroup, removeManualCallGroup } from
 import { ManualCallDialog } from "./manual-call-dialog";
 import { VoiceFavoriteDialog, type FavoriteVoiceDraft } from "./voice-favorite-dialog";
 import { existingVoiceBlob } from "@/lib/voice-favorites";
-import { originalCallSpeech, displayCallSpeech, displayCallAction } from "@/lib/call-transcript";
+import { chatQuotePreview } from "@/lib/chat-quote-preview";
+import { originalCallSpeech, displayCallAction } from "@/lib/call-transcript";
 
 import { createForwardedChatRecord, forwardedChatPrompt } from "@/lib/chat-forward";
 import type { ForwardedChatRecord } from "@/lib/chat-forward";
@@ -496,15 +497,6 @@ function formatKktChatClock(dateStr: string): string {
     return `${hour % 12 || 12}:${String(date.getMinutes()).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
 }
 
-function chatQuotePreview(message: ChatMessage): string {
-    if (message.mediaType === "image") return "[图片]";
-    if (message.mediaType === "audio") {
-        const raw = message.mediaData?.label || message.mediaData?.synthesizedFromText || message.content || "";
-        const speech = displayCallSpeech(originalCallSpeech(raw));
-        return speech && !/^\[?语音(?:消息)?\]?$/.test(speech) ? `[语音] ${speech}` : "[语音]";
-    }
-    return splitBilingualText(message.content)?.original || message.content;
-}
 
 function KktDateDivider({ dateTime }: { dateTime: string }) {
     return (
@@ -1734,6 +1726,10 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             const candidate = history[index];
             if (candidate.role === "system" || candidate.role === "tool" || !canQuoteChatMessage(candidate)) continue;
             const candidateVariants = variants(candidate.mediaType === "audio" ? chatQuotePreview(candidate) : candidate.content || candidate.mediaData?.label || "");
+            if (candidate.mediaType === "sticker" && candidate.mediaData?.label) {
+                const label = candidate.mediaData.label.trim();
+                if (label) candidateVariants.push(label, chatQuotePreview(candidate), `[表情包:${label}]`, `[表情包：${label}]`);
+            }
             if (candidateVariants.length === 0) continue;
             const exact = previewVariants.some(preview => candidateVariants.includes(preview));
             if (exact) {
@@ -1746,11 +1742,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             }
         }
         if (!fuzzy) return {};
-        const voicePreview = (fuzzy.mediaType === "audio" || fuzzy.mediaType === "image") ? {quotePreview: chatQuotePreview(fuzzy)} : {};
-        if (!session.isGroup) return (fuzzy.mediaType === "audio" || fuzzy.mediaType === "image") ? {quoteMessageId:fuzzy.id,quoteRole:fuzzy.role,...voicePreview} : {};
+        const mediaPreview = (fuzzy.mediaType === "audio" || fuzzy.mediaType === "image" || fuzzy.mediaType === "sticker") ? {quotePreview: chatQuotePreview(fuzzy)} : {};
+        if (!session.isGroup) return (fuzzy.mediaType === "audio" || fuzzy.mediaType === "image" || fuzzy.mediaType === "sticker") ? {quoteMessageId:fuzzy.id,quoteRole:fuzzy.role,...mediaPreview} : {};
         if (fuzzy.role === "user") {
             return {
-                ...voicePreview,
+                ...mediaPreview,
                 quoteMessageId: fuzzy.id,
                 quoteRole: "user",
                 quoteSenderName: groupMemberName(session, GROUP_SELF_KEY, null, userIdentity?.name || "我"),
@@ -1759,7 +1755,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         const senderId = fuzzy.senderCharacterId || "";
         const senderChar = senderId ? groupCharMap.get(senderId) : undefined;
         return {
-            ...voicePreview,
+            ...mediaPreview,
             quoteMessageId: fuzzy.id,
             quoteRole: fuzzy.role,
             ...(senderId ? { quoteSenderCharacterId: senderId } : {}),
