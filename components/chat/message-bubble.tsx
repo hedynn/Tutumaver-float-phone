@@ -64,6 +64,8 @@ interface MessageBubbleProps {
     userName?: string;
     quoteCharacterName?: string;
     separateQuote?: boolean;
+    /** Only the regular chat room opts into Float's original bubble layout. */
+    floatLayout?: boolean;
     quoteUserName?: string;
     isGroup?: boolean;
     onSystemMessage?: (text: string) => void;
@@ -119,7 +121,7 @@ function PluginKindBubble({ msg, kind }: { msg: ChatMessage; kind: string }) {
  * Renders a message bubble based on its mediaType.
  * Falls back to ReactMarkdown for plain text messages.
  */
-export const MessageBubble = memo(function MessageBubble({ separateQuote, msg, photoGroup, onUpdate, charName, userName, quoteCharacterName, quoteUserName, isGroup = false, onSystemMessage, groupSize, onShowDetail, characterId, onMusicPlay, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false, inlineKktMeta }: MessageBubbleProps) {
+export const MessageBubble = memo(function MessageBubble({ floatLayout, separateQuote, msg, photoGroup, onUpdate, charName, userName, quoteCharacterName, quoteUserName, isGroup = false, onSystemMessage, groupSize, onShowDetail, characterId, onMusicPlay, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false, inlineKktMeta }: MessageBubbleProps) {
     if (msg.mediaData?.liveVideoId || msg.mediaData?.socialMedia) return <LivePhotoBubble msg={msg} />;
     if (photoGroup && photoGroup.length > 1) return <ChatPhotoDeck messages={photoGroup} onUpdate={onUpdate} characterId={characterId} />;
     switch (msg.mediaType) {
@@ -164,7 +166,7 @@ export const MessageBubble = memo(function MessageBubble({ separateQuote, msg, p
         case "meeting_invite":
             return <MeetingInviteBubble msg={msg} charName={charName} onAction={onMeetingInviteAction} />;
         case "audio":
-            return <VoiceMessageBubble msg={msg} characterId={characterId} onUpdate={onUpdate} defaultTranslationExpanded={defaultTranslationExpanded} />;
+            return <VoiceMessageBubble floatLayout={floatLayout} msg={msg} characterId={characterId} onUpdate={onUpdate} defaultTranslationExpanded={defaultTranslationExpanded} />;
         default: {
             const plainText = displayContent ?? msg.content;
             if (!msg.mediaType && isSingleEmoji(plainText)) {
@@ -217,7 +219,7 @@ export const MessageBubble = memo(function MessageBubble({ separateQuote, msg, p
     if (prev.characterId !== next.characterId) return false;
     if (prev.displayContent !== next.displayContent) return false;
     if (prev.defaultTranslationExpanded !== next.defaultTranslationExpanded) return false;
-    if (prev.inlineKktMeta !== next.inlineKktMeta) return false;
+    if (prev.floatLayout !== next.floatLayout || prev.inlineKktMeta !== next.inlineKktMeta) return false;
     return true;
 });
 
@@ -2539,7 +2541,7 @@ export async function regenerateChatVoice(message: ChatMessage, characterId: str
     await synthesizeVoiceForMessage(message.id, characterId, speechText);
 }
 
-function VoiceMessageBubble({ msg, characterId, onUpdate, defaultTranslationExpanded = false }: { msg: ChatMessage; characterId?: string; onUpdate?: (m: ChatMessage) => void; defaultTranslationExpanded?: boolean }) {
+function VoiceMessageBubble({ msg, characterId, onUpdate, defaultTranslationExpanded = false, floatLayout }: { floatLayout?: boolean; msg: ChatMessage; characterId?: string; onUpdate?: (m: ChatMessage) => void; defaultTranslationExpanded?: boolean }) {
     const [playing, setPlaying] = useState(false);
     const [synthesizing, setSynthesizing] = useState(() => _voiceSynthInFlight.has(msg.id));
     useEffect(() => { const sync = () => setSynthesizing(_voiceSynthInFlight.has(msg.id)); sync(); window.addEventListener(VOICE_SYNTHESIS_CHANGED, sync); return () => window.removeEventListener(VOICE_SYNTHESIS_CHANGED, sync); }, [msg.id]);
@@ -2648,7 +2650,7 @@ function VoiceMessageBubble({ msg, characterId, onUpdate, defaultTranslationExpa
     return (
         <div className="voice-msg-bubble" onClick={handlePlay}
             data-voice-seconds={duration}
-            style={{ width: `${voiceBubbleWidth(duration)}px`, minWidth: synthFailed || playError ? 0 : "min-content", maxWidth: "100%", "--chat-voice-seconds": duration } as CSSProperties}
+            style={floatLayout ? { minWidth: `min(100%, ${Math.min(60 + duration * 8, 220)}px)` } : { width: `${voiceBubbleWidth(duration)}px`, minWidth: synthFailed || playError ? 0 : "min-content", maxWidth: "100%", "--chat-voice-seconds": duration } as CSSProperties}
         >
             <div className="voice-msg-icon-shell">
                 <div className="voice-msg-icon">

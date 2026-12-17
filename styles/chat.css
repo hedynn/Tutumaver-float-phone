@@ -3272,6 +3272,20 @@
   box-shadow: none;
   padding: 0;
 }
+/* Float bubbles remain direct children even at the end of a timed batch. */
+.chat-room-wrapper .chat-msg-content-wrap[data-side-clock] { position: relative; }
+.chat-msg-content-wrap > .chat-kkt-batch-meta { position: absolute; bottom: 0; }
+.chat-msg-content-wrap > .chat-kkt-batch-meta[data-role="assistant"] { left: calc(100% + 4px); }
+.chat-msg-content-wrap > .chat-kkt-batch-meta[data-role="user"] { right: calc(100% + 4px); }
+.chat-transcript-row > .voice-msg-text-bubble {
+  font-size: calc(13.5px * var(--app-text-scale, 1));
+  line-height: 1.5;
+  max-width: 70%;
+}
+.chat-room-wrapper .chat-msg-content-wrap > [data-ui^="bubble-"] {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
 .chat-kkt-bubble-line { display: contents; }
 /* A long source can widen the column, but never stretch the actual reply. */
 .chat-msg-content-wrap > .chat-source-reference + .chat-kkt-bubble-line {

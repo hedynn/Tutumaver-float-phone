@@ -6565,9 +6565,17 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                             <time dateTime={batchTimeMessage.createdAt}>{formatKktChatClock(batchTimeMessage.createdAt)}</time>
                         </div>
                     ) : null;
-                    // A translated text message keeps its clock beside the
-                    // original white bubble; the translation remains below.
-                    const inlineKktMeta = msg.role === "assistant" && (!renderMsg.mediaType || renderMsg.mediaType === "quote")
+                    const floatLayout = !kakao && renderMsg.mediaType !== "quote";
+                    const transcript = renderMsg.mediaType === "audio" && renderMsg.mediaData?.voiceTextExpanded === true && renderMsg.mediaData?.label ? (
+                        <div className="voice-msg-text-bubble">
+                            <BilingualTextBlock
+                                text={msg.displayProjected ? (renderMsg.mediaData?.label || "") : renderDisplayText(renderMsg.mediaData?.label || "", msg.role === "user" ? 1 : 2, false)}
+                                mode="markdown"
+                                defaultExpanded={session.collapseBilingualTranslation !== false ? false : true}
+                            />
+                        </div>
+                    ) : null;
+                    const inlineKktMeta = !floatLayout && msg.role === "assistant" && (!renderMsg.mediaType || renderMsg.mediaType === "quote")
                         && batchMeta && splitBilingualText(msg.displayProjected ? renderMsg.content : bubbleDisplayContent)
                         ? batchMeta : null;
                     const selectableStoredId = getSelectableStoredMessageId(msg);
@@ -6779,6 +6787,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                         )}
                                         {!isSilentThought && !isEmptyBubble && <div
                                             className={`chat-msg-content-wrap flex flex-col min-w-0 max-w-[70%] ${isStandaloneHtmlPreview ? "chat-msg-content-wrap-html" : ""}`}
+                                            {...(floatLayout && batchMeta ? { "data-side-clock": "" } : {})}
                                             {...(isStandaloneHtmlPreview ? { "data-html": "true" } : {})}
                                         >
                                             {session.isGroup && (kakao || msg.role !== "user") && (
@@ -6798,7 +6807,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                     quoteCharacterName={quoteCharacterName} quoteUserName={quoteUserName}
                                                     charName={character?.name} userName={userIdentity?.name || "你"} isGroup={!!session.isGroup} />
                                             )}
-                                            <ChatBubbleLine wrap={kakao || !!batchMeta || renderMsg.mediaType === "quote"} className="chat-kkt-bubble-line" data-role={msg.role} data-chat-media-type={renderMsg.mediaType === "quote" ? "text" : renderMsg.mediaType || "text"} {...(batchMeta ? { "data-has-batch-meta": "" } : {})}>
+                                            <ChatBubbleLine wrap={!floatLayout} className="chat-kkt-bubble-line" data-role={msg.role} data-chat-media-type={renderMsg.mediaType === "quote" ? "text" : renderMsg.mediaType || "text"} {...(batchMeta ? { "data-has-batch-meta": "" } : {})}>
                                             {msg.role === "user" && batchMeta}
                                             <div
                                             {...(editingMessageId !== msg.id ? {
@@ -6824,7 +6833,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             {/* Message Actions Popup */}
                                             {activeMessageId === msg.id && renderBubbleContextMenu(msg)}
 
-                                            <MessageBubble separateQuote
+                                            <MessageBubble separateQuote floatLayout={floatLayout}
                                                 msg={renderMsg}
                                                 photoGroup={photoGroup.length > 1 ? photoGroup : undefined}
                                                 displayContent={msg.displayProjected ? undefined : bubbleDisplayContent}
@@ -6854,15 +6863,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                         </div>
                                         {msg.role === "assistant" && !inlineKktMeta && batchMeta}
                                         </ChatBubbleLine>
-                                        {renderMsg.mediaType === "audio" && renderMsg.mediaData?.voiceTextExpanded === true && renderMsg.mediaData?.label && (
-                                    <div className="voice-msg-text-bubble">
-                                        <BilingualTextBlock
-                                            text={msg.displayProjected ? (renderMsg.mediaData?.label || "") : renderDisplayText(renderMsg.mediaData?.label || "", msg.role === "user" ? 1 : 2, false)}
-                                            mode="markdown"
-                                            defaultExpanded={session.collapseBilingualTranslation !== false ? false : true}
-                                        />
-                                    </div>
-                                        )}
+                                        {kakao && transcript}
                                         </div>}
                                         {msg.role !== "user" && !isSilentThought && !isEmptyBubble && hasFoldedPanel && (
                                             <ChatStateTrigger container={wrapperRef} renderCard={renderStateCard}>
@@ -6908,6 +6909,13 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                     </>
                                 )}
                             </div>
+                            {floatLayout && transcript && (
+                                <div className="chat-msg-wrapper chat-transcript-row" data-role={uiRole(msg)} style={{ marginTop: -12 }}>
+                                    {msg.role !== "user" && <div className="w-[40px] shrink-0" />}
+                                    {transcript}
+                                    {msg.role === "user" && <div className="w-[40px] shrink-0" />}
+                                </div>
+                            )}
                             {/* 仿真拉黑：拒收提示（仿微信灰字，靠角色一侧） */}
                             {msg.role === "assistant" && msg.status === "rejected" && (
                                 <div className="chat-msg-rejected-note">消息已发出，但被对方拒收了</div>
