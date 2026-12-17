@@ -18,6 +18,7 @@ const browserGeneration = createBrowserGenerationRun();
 type OrdinaryBrowserToolbar = {
  address?: string;
  reading: boolean;
+ theme?: string;
  notes?: { title: string; content: ReactNode };
 
  onBack: () => void;
@@ -39,6 +40,9 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
  const notes=toolbar?.notes;
  const [sheet,setSheet]=useState<number|null>(null);
  const drag=useRef<{id:number;y:number;opening:boolean}|null>(null);
+ const panel=useRef<HTMLDivElement>(null);
+ const handle=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{if(sheet===0)handle.current?.focus({preventScroll:true})},[sheet]);
  const readerButton=useRef<HTMLButtonElement>(null);
  const [tapOpen,setTapOpen]=useState(false);
  const ignoreClick=useRef(false);
@@ -46,18 +50,27 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
  useEffect(()=>{setSheet(null);drag.current=null},[page,owner,toolbar?.address,toolbar?.reading]);
  const startDrag=(e:ReactPointerEvent<HTMLElement>,opening:boolean)=>{
    if(!notes||!e.isPrimary||e.button!==0||(e.target as HTMLElement).closest('[aria-label="刷新浏览记录"]'))return;
+   e.stopPropagation();
    setTapOpen(false);
    ignoreClick.current=false;
    drag.current={id:e.pointerId,y:e.clientY,opening};
    (e.target as HTMLElement).setPointerCapture(e.pointerId);
  };
+ const sheetOffset=(offset:number)=>offset<0
+   ? 'translate3d(0,max(0px, calc(100% + '+offset+'px)),0)'
+   : 'translate3d(0,'+offset+'px,0)';
  const moveDrag=(e:ReactPointerEvent<HTMLElement>)=>{
    const d=drag.current;
    if(!d||d.id!==e.pointerId)return;
+   e.stopPropagation();
    const dy=e.clientY-d.y;
-   if(d.opening){
-     if(dy < -6 || sheet!==null)setSheet(Math.min(-1,dy));
-   }else setSheet(Math.max(0,dy));
+   if(d.opening && dy>=-6 && sheet===null)return;
+   const distance=d.opening?Math.min(-1,dy):Math.max(0,dy);
+   if(sheet===null||sheet===0)setSheet(distance || 1);
+   if(panel.current){
+     panel.current.style.transition='none';
+     panel.current.style.transform=sheetOffset(distance);
+   }
  };
  const endDrag=(e:ReactPointerEvent<HTMLElement>)=>{
    const d=drag.current;
@@ -137,7 +150,7 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
    if(toolbar?.reading)toolbar.onBack();
    setPage(1);
  };
- return <div ref={browserRoot} className="hb-browser" data-browser-page={page===0?"ordinary":"site"} data-browser-owner={owner} onPointerCancel={()=>{gesture.current=null}} onPointerDown={e=>{gesture.current=null;if(ordinaryToolbar)return;if((e.target as HTMLElement).closest('input,textarea,button,.hb-favorites'))return;gesture.current={x:e.clientX,y:e.clientY}}} onPointerUp={e=>{const g=gesture.current;gesture.current=null;if(!g||prefs||detail)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6)setPage(dx<0?1:0)}}>
+ return <div ref={browserRoot} className="hb-browser" data-browser-page={page===0?"ordinary":"site"} data-browser-owner={owner} data-reader={toolbar?.theme} onPointerCancel={()=>{gesture.current=null}} onPointerDown={e=>{gesture.current=null;if(ordinaryToolbar)return;if((e.target as HTMLElement).closest('input,textarea,button,.hb-favorites'))return;gesture.current={x:e.clientX,y:e.clientY}}} onPointerUp={e=>{const g=gesture.current;gesture.current=null;if(!g||prefs||detail)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6)setPage(dx<0?1:0)}}>
  {page===0?<div className="hb-ordinary">{ordinary||<><header><Globe size={22}/><strong>Browser</strong><button onClick={()=>setNormalTab(normalTab==='history'?'favorites':'history')}>{normalTab==='history'?'Favorites':'History'}</button></header><div className="hb-normal-search"><Search size={17}/><span>Search / Input URL</span></div><div className="hb-normal-tabs"><button onClick={()=>setNormalTab('history')}>History</button><button onClick={()=>setNormalTab('favorites')}>Favorites</button></div><div className="hb-normal-list">{normalTab==='history'?data.history.map((q,i)=><div key={i}><Globe size={17}/><span>{q}</span><button aria-label="删除搜索记录" onClick={()=>saveBrowserCollection(owner,{...data,history:data.history.filter((_,j)=>j!==i)})}><X size={14}/></button></div>):data.favorites.map(v=><button key={v.id} onClick={()=>{setPage(1);open(v,'favorites')}}>{v.title}</button>)}{!(normalTab==='history'?data.history:data.favorites).length&&<p>暂无记录</p>}</div></>}</div>:<>
  <header className="hb-header"><div className="hb-logo">P■■■<b>HUB</b></div><button onClick={()=>setPrefs({...data.prefs,include:[...data.prefs.include],exclude:[...data.prefs.exclude]})}><SlidersHorizontal size={18}/><span>Preferences</span></button></header>
  <div ref={scroller} className="hb-scroll">{detail?<>
@@ -169,10 +182,10 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
  </div></footer>
  {notes&&sheet!==null&&(
    <div className="hb-scrim" onClick={e=>{if(e.target===e.currentTarget)closeSheet()}} onKeyDown={e=>{if(e.key==="Escape")closeSheet()}}>
-     <div className="hb-reader-sheet" data-enter={tapOpen} role="dialog" aria-modal="true" aria-label={notes.title}
-       style={{transform:sheet<0?'translateY(max(0px, calc(100% + '+sheet+'px)))':'translateY('+sheet+'px)',transition:sheet===0?'transform .2s ease-out':'none'}}>
+     <div ref={panel} className="hb-reader-sheet" data-enter={tapOpen} role="dialog" aria-modal="true" aria-label={notes.title}
+       style={{transform:sheetOffset(sheet),transition:sheet===0?'transform .2s ease-out':'none'}}>
        <header onPointerDown={e=>startDrag(e,false)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
-         <button type="button" autoFocus aria-label="关闭浮层" onClick={e=>{if(!ignoreClick.current||!e.detail)closeSheet()}} onKeyDown={e=>{if(e.key==='Tab')e.preventDefault()}}><span/></button>
+         <button type="button" ref={handle} aria-label="关闭浮层" onClick={e=>{if(!ignoreClick.current||!e.detail)closeSheet()}} onKeyDown={e=>{if(e.key==='Tab')e.preventDefault()}}><span/></button>
          <strong>{notes.title}</strong>
        </header>
        <div className="hb-reader-body">{notes.content}</div>

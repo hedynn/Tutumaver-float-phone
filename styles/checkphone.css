@@ -18979,7 +18979,7 @@
 /* v5 refinements: blend the status-area into the page and keep one reliable scroller. */
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]),
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .hb-ordinary {
-  background: #f2f2f7 !important;
+  background: var(--reader-paper, #f2f2f7) !important;
   color: #1c1c1e;
 }
 
@@ -19272,7 +19272,7 @@
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-favicon { display:grid; place-items:center; width:32px; height:32px; margin-top:1px; border-radius:9px; background:#f0f0f5; color:#7b8798; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) 
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-copy { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; text-align:left; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-title { display:block; width:100%; color:#1c1c1e; font-size:15px; line-height:1.35; font-weight:600; overflow-wrap:anywhere; text-align:left; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-title { display:block; width:100%; color:#1c1c1e; font-size:15px; line-height:1.35; font-weight:600; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-url { display:block; max-width:100%; overflow:hidden; color:#8e8e93; font-size:11px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet { display:none!important; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-time { display:block; margin-top:5px; color:#8e8e93; font-family:inherit; font-size:10px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
@@ -19286,14 +19286,14 @@
 
 /* Character Safari webpages: light, continuous article layout, not a second app header. */
 .cp-safari-module.is-reading,
-.cp-safari-module.is-reading .cp-safari-content { background: #fff !important; }
+.cp-safari-module.is-reading .cp-safari-content { background: var(--reader-paper,#fff) !important; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-module.is-reading .cp-safari-content { padding: 0; }
 .cp-safari-reading-page {
   --site-accent: #666971;
   min-height: 100%;
   padding-bottom: 28px;
   color: #1c1c1e;
-  background: #fff;
+  background: var(--reader-paper,#fff);
 }
 .cp-safari-site-banner {
   position: relative;
@@ -19306,17 +19306,32 @@
   color: #161719;
   overflow: hidden;
 }
-.cp-safari-reading-page[data-theme="map"] .cp-safari-site-banner {
-  background: repeating-linear-gradient(35deg, transparent 0 27px, #147e7809 28px 29px), linear-gradient(110deg,#fff,#eaf7f4);
-}
-.cp-safari-reading-page[data-theme="military"] .cp-safari-site-banner { background: #f4f5ef; border-bottom: 2px solid var(--site-accent); }
+.cp-place-map { position:relative; height:clamp(150px,49vw,218px); overflow:hidden; }
+.cp-place-map svg { position:absolute; inset:0; width:100%; height:100%; }
+.cp-place-map strong { position:absolute; top:14px; left:20px; max-width:85%; overflow-wrap:anywhere; font-size:20px; text-shadow:0 1px 4px white; }
+.cp-place-map small { position:absolute; right:14px; bottom:25px; font-size:10px; color:#57595b; }
+.cp-safari-reading-page[data-theme="map"] .cp-safari-site-article { position:relative; margin-top:-18px; border-radius:19px 19px 0 0; background:var(--reader-paper); }
+.cp-place-details p { display:flex; gap:10px; padding:13px 0; border-top:1px solid #dedede; margin:0!important; }
+.cp-place-details svg { flex:none; margin-top:4px; color:#526562; }
+.cp-archive > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; }
+.cp-archive strong { font:700 22px "Songti SC",serif; overflow-wrap:anywhere; }
+.cp-archive strong::before { content:""; display:inline-block; width:10px; height:10px; background:#b43a36; margin-right:7px; }
+.cp-archive small { font:10px Georgia,serif; letter-spacing:.2em; }
+.cp-archive > div:last-child { background:#192e50; color:white; font-size:12px; padding:9px 20px; }
+.cp-safari-reading-page[data-theme="military"] :is(h1,h2) { font-family:"Songti SC",serif; }
+.cp-safari-reading-page[data-theme="military"] .cp-safari-reading-body { counter-reset:section; }
+.cp-safari-reading-page[data-theme="military"] .cp-safari-reading-body :is(h2,li) { border:0; border-top:1px solid #c2c9d0; list-style:none; padding:12px 0; }
+.cp-safari-reading-page[data-theme="military"] .cp-safari-reading-body :is(h2,li)::before { counter-increment:section; content:counter(section,decimal-leading-zero); font:14px Georgia; color:#192e50; margin-right:12px; }
+.cp-title-line { display:block; font-size:.89em; margin-top:5px; font-weight:600; }
+.cp-safari-reading-page[data-theme="guide"] .cp-reader-brand strong { font:900 21px Arial,sans-serif; letter-spacing:-.05em; }
+.cp-safari-reading-page[data-theme="guide"] .cp-reader-brand small { margin-inline-start:auto; color:#993127; }
 .cp-reader-brand {
   display:flex; align-items:center; gap:14px; min-height:50px; padding:9px 20px;
   border-bottom:1px solid #e6e6e8; overflow-wrap:anywhere;
 }
 .cp-reader-brand strong { font-size:21px; color:var(--site-accent); }
 .cp-reader-brand small { flex:none; color:#666; font-size:12px; }
-.cp-safari-reading-page[data-theme="film"] { background:#fcf9f3; color:#201e1b; }
+.cp-safari-reading-page[data-theme="film"] { background:var(--reader-paper,#fcf9f3); color:#201e1b; }
 .cp-safari-reading-page[data-theme="film"] .cp-reader-brand { border-color:#272320; }
 .cp-safari-reading-page[data-theme="film"] .cp-reader-brand strong { color:#181612; font:700 23px "Songti SC",serif; }
 .cp-safari-reading-page[data-theme="film"] .cp-reader-brand small { font:11px Georgia,serif; letter-spacing:.24em; }
@@ -19338,17 +19353,10 @@
   font-weight: 750;
   letter-spacing: -.035em;
 }
-.cp-safari-reading-page[data-layout="compact"]:not([data-theme="health"]) .cp-safari-article-heading::before {
-  content: "";
-  display: block;
-  width: 26px;
-  height: 3px;
-  margin-bottom: 13px;
-  background: var(--site-accent);
-}
+
 .cp-safari-reading-page[data-layout="paper"] .cp-safari-site-banner {
   min-height: 66px;
-  background: #fbf7f0;
+  background: var(--reader-paper,#fbf7f0);
   color: #33261e;
   border: 0;
 }

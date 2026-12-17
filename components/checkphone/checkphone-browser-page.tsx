@@ -102,9 +102,29 @@ function SiteIcon({ theme }: { theme: SafariTheme }) {
 
 function SiteBanner({ theme, name }: { theme: SafariTheme; name: string }) {
   const { icon: Icon, layout, section, color } = sites[theme];
-  if (theme === "film" || theme === "health") {
+  if (theme === "map") return (
+    <header className="cp-place-map">
+      <svg viewBox="0 0 390 198" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="390" height="198" fill="#eeece6"/>
+        <path fill="#d6e5c8" d="M31 80l55-20 12 34-56 19zM304 131l34-15 24 48-36 18zM205 0h62l-18 28-46-7z"/>
+        <path stroke="#acd6e9" strokeWidth="30" fill="none" d="M105 220C130 105 287 153 294 69Q298 24 350-18"/>
+        <g fill="none" stroke="#fff">
+          <path strokeWidth="5" d="M-8 72L209 0M0 145L252 57L390 96M42 198L21 120L0 80M38 0L111 205M109 0L177 198M172 0L249 210M241 0L202 109M311 0L390 48M302 198L353 0M215 185L393 118M0 182L230 100"/>
+          <path strokeWidth="9" d="M0 102L247 22L400 66M68 0L144 212M254 0L274 205M0 160L390 174"/>
+        </g>
+        <path fill="#fff" opacity=".55" d="M0 0h165l-19 50H0z"/>
+        <MapPin x="178" y="73" width="34" height="34" fill="#dc5342" color="white" strokeWidth="1.3"/>
+      </svg>
+      <strong>{name}</strong><small>示意图</small>
+    </header>
+  );
+  if (theme === "military") return <header className="cp-archive">
+    <div><strong>{name}</strong><small>ARCHIVE</small></div>
+    <div>资料首页　 /　 {section}</div>
+  </header>;
+  if (theme === "film" || theme === "health" || theme === "guide") {
     return <header className="cp-reader-brand"><strong>{name}</strong>
-      <small>{theme === "film" ? "CINEMA" : "健康问答"}</small>
+      <small>{theme === "film" ? "CINEMA" : theme === "guide" ? section : "健康问答"}</small>
     </header>;
   }
   return (
@@ -176,6 +196,8 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const masthead = name || (theme === "neutral" && site.host && !/\bexample\./.test(site.host)
     ? site.host.split(".")[0] : sites[theme].name);
   const film = theme === "film" && title.title.match(/^《([^》]+)》\s*(.+)$/);
+  const parts = theme === "map" || theme === "military" || theme === "guide" || theme === "health"
+    ? title.title.match(/^(.{2,24}[\u3400-\u9fff])\s+([\u3400-\u9fff].{3,})$/) : null;
   const body = item.content?.trim();
   const blocks = body && body !== item.title.trim() ? browserPageBlocks(body) : [];
   return (
@@ -186,7 +208,7 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
           {sites[theme].layout !== "compact" && sites[theme].section && (
             <div className="cp-safari-article-kicker">{sites[theme].section}</div>
           )}
-          <h1>{film ? <><span className="cp-film-title">{film[1]}</span>{film[2]}</> : title.title}</h1>
+          <h1>{film ? <><span className="cp-film-title">{film[1]}</span>{film[2]}</> : parts ? <>{parts[1]}<span className="cp-title-line">{parts[2]}</span></> : title.title}</h1>
           {title.translation && <p className="cp-safari-article-subtitle">{title.translation}</p>}
         </header>
         <div className="cp-safari-reading-body">
@@ -194,6 +216,10 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
           {blocks.map((block, index) => {
             if (block.type === "heading") return <h2 key={index}><CheckPhoneBilingualText text={block.text} tone="browser" /></h2>;
             if (block.type === "list") return <ul key={index}>{block.items.map((text, i) => <li key={i}><CheckPhoneBilingualText text={text} tone="browser" /></li>)}</ul>;
+            if (theme === "map" && !title.translation && !splitBilingualText(block.text)) {
+              const rows = block.text.split(/(?<=[。；])|\n/).filter(Boolean);
+              return <div className="cp-place-details" key={index}>{rows.map((row, i) => <p key={i}><MapPin size={16}/>{row}</p>)}</div>;
+            }
             return <p key={index}><CheckPhoneBilingualText text={block.text} tone="browser" /></p>;
           })}
         </div>
@@ -392,6 +418,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
       ordinaryToolbar={{
         address: selectedItem?.urlLabel,
         reading: !!selectedItem,
+        theme: selectedItem ? siteOf(selectedItem).theme : undefined,
         notes: selectedItem ? getReaderNotes(selectedItem) : undefined,
         onBack: selectedItem ? () => { setForwardItem(selectedItem); setSelectedItem(null); } : onBack,
         onForward: !selectedItem && forwardItem ? () => { setSelectedItem(forwardItem); setForwardItem(null); } : undefined,

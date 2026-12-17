@@ -69,7 +69,7 @@
 .hb-url .hb-reader { flex:none; margin-left:-12px; padding:0; width:42px; height:35px; font-weight:600; }
 .hb-scrim {
   position:absolute; inset:0; z-index:100; display:flex; align-items:flex-end;
-  background:rgba(0,0,0,.26); overscroll-behavior:contain;
+  overflow:clip; contain:layout paint; background:rgba(0,0,0,.26); overscroll-behavior:contain;
 }
 .hb-reader-sheet {
   display:flex; flex-direction:column; width:100%; max-height:78%; min-height:40%;
@@ -88,3 +88,11 @@
   .hb-reader-sheet[data-enter=true] { animation:hb-reader-open .23s ease-out; }
   @keyframes hb-reader-open { from { transform:translateY(100%); } }
 }
+
+.hb-browser[data-reader] { --reader-paper:#fff; overflow:clip; }
+.hb-browser[data-reader="film"] { --reader-paper:#fcf9f3; }
+.hb-browser:is([data-reader="food"],[data-reader="education"],[data-reader="editorial"],[data-reader="commerce"]) { --reader-paper:#fbf7f0; }
+.hb-browser[data-reader] .hb-bottom { background:var(--reader-paper); backdrop-filter:none; border-top:1px solid #80808020; }
+.hb-browser[data-reader] .hb-url { background:#80808012; color:#252527; }
+.hb-browser[data-reader] .hb-ordinary { overflow:clip; }
+.hb-browser[data-reader] .hb-reader-sheet { will-change:transform; }
