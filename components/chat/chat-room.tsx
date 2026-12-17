@@ -2285,6 +2285,41 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         nativeOnlineKeyboard,
     );
 
+    // Reopening a kept-alive room may leave the message count unchanged.
+    // Align once after the composer has reserved its space, including on remount.
+    const enteredRoomRef = useRef<string | null>(null);
+    const roomReady = isActive && stickerReady && displayMessages.length > 0;
+    useLayoutEffect(() => {
+        if (!roomReady) {
+            enteredRoomRef.current = null;
+            return;
+        }
+        if (enteredRoomRef.current === session.id) return;
+        enteredRoomRef.current = session.id;
+        const el = scrollRef.current;
+        const canAlign = () => !offlineMode && !pendingSearchJumpRef.current &&
+            searchBrowsingSessionRef.current !== session.id &&
+            !loadingMoreRef.current && !loadMoreScrollRestoreRef.current;
+        if (!el || !canAlign()) return;
+
+        el.scrollTop = el.scrollHeight;
+        isNearBottomRef.current = true;
+        const version = initialScrollVersionRef.current;
+        const frame = requestAnimationFrame(() => {
+            if (scrollRef.current === el && initialScrollVersionRef.current === version && canAlign()) {
+                el.scrollTop = el.scrollHeight;
+            }
+        });
+        const cancel = () => cancelAnimationFrame(frame);
+        el.addEventListener("touchstart", cancel, { passive: true, once: true });
+        el.addEventListener("wheel", cancel, { passive: true, once: true });
+        return () => {
+            cancel();
+            el.removeEventListener("touchstart", cancel);
+            el.removeEventListener("wheel", cancel);
+        };
+    }, [roomReady, session.id, offlineMode]);
+
     // 流式预览增量更新时跟随滚动到底：仅在用户本来就停在底部附近时跟随，
     // 用户上翻历史/查看旧消息时绝不拽回底部（否则长回复生成中根本无法阅读）。
     useEffect(() => {
