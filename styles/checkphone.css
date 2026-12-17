@@ -19309,13 +19309,20 @@
 .cp-safari-reading-page[data-theme="map"] .cp-safari-site-banner {
   background: repeating-linear-gradient(35deg, transparent 0 27px, #147e7809 28px 29px), linear-gradient(110deg,#fff,#eaf7f4);
 }
-.cp-safari-reading-page[data-theme="film"] .cp-safari-site-banner {
-  background: #201e22;
-  border-bottom: 3px solid var(--site-accent);
-}
-.cp-safari-reading-page[data-theme="film"] .cp-safari-site-banner :is(svg, .cp-safari-site-name) { color: #fff; }
 .cp-safari-reading-page[data-theme="military"] .cp-safari-site-banner { background: #f4f5ef; border-bottom: 2px solid var(--site-accent); }
-.cp-safari-reading-page[data-theme="health"] .cp-safari-site-banner { background: #f1fbfa; }
+.cp-reader-brand {
+  display:flex; align-items:center; gap:14px; min-height:50px; padding:9px 20px;
+  border-bottom:1px solid #e6e6e8; overflow-wrap:anywhere;
+}
+.cp-reader-brand strong { font-size:21px; color:var(--site-accent); }
+.cp-reader-brand small { flex:none; color:#666; font-size:12px; }
+.cp-safari-reading-page[data-theme="film"] { background:#fcf9f3; color:#201e1b; }
+.cp-safari-reading-page[data-theme="film"] .cp-reader-brand { border-color:#272320; }
+.cp-safari-reading-page[data-theme="film"] .cp-reader-brand strong { color:#181612; font:700 23px "Songti SC",serif; }
+.cp-safari-reading-page[data-theme="film"] .cp-reader-brand small { font:11px Georgia,serif; letter-spacing:.24em; }
+.cp-safari-reading-page[data-theme="film"] .cp-film-title { display:block; margin-bottom:10px; font:600 34px/1.12 Georgia,serif; }
+.cp-safari-reading-page[data-theme="film"] .cp-safari-reading-body { font-family:Georgia,"Songti SC",serif; }
+
 .cp-safari-site-banner svg, .cp-safari-site-banner small { flex: none; }
 .cp-safari-site-banner small {
   margin-inline-start: auto;
@@ -19331,7 +19338,7 @@
   font-weight: 750;
   letter-spacing: -.035em;
 }
-.cp-safari-reading-page[data-layout="compact"] .cp-safari-article-heading::before {
+.cp-safari-reading-page[data-layout="compact"]:not([data-theme="health"]) .cp-safari-article-heading::before {
   content: "";
   display: block;
   width: 26px;
@@ -19376,12 +19383,11 @@
   letter-spacing: .15em;
   text-transform: uppercase;
 }
-.cp-safari-reading-page[data-layout="center"] .cp-safari-article-heading { text-align: center; }
-.cp-safari-reading-page[data-layout="center"] .cp-safari-article-kicker { justify-content: center; }
+.cp-safari-reading-page[data-layout="center"]:not([data-theme="film"]) .cp-safari-article-heading { text-align: center; }
+.cp-safari-reading-page[data-layout="center"]:not([data-theme="film"]) .cp-safari-article-kicker { justify-content: center; }
 .cp-safari-reading-page[data-layout="paper"] h1,
 .cp-safari-reading-page[data-layout="center"] h1 { font-family: Georgia, "Songti SC", serif; }
-.cp-safari-site-article,
-.cp-safari-reading-notes { max-width: 650px; margin-inline: auto; }
+.cp-safari-site-article { max-width: 650px; margin-inline: auto; }
 .cp-safari-site-article { padding: 18px 22px 0; }
 .cp-safari-article-heading { margin: 0 0 22px; }
 .cp-safari-article-kicker {
@@ -19426,10 +19432,6 @@
   padding-inline-start: .55em;
 }
 .cp-safari-no-content { color: #656971; }
-.cp-safari-reading-notes { padding: 30px 22px 0; }
-.cp-safari-reading-notes dl { display: grid; gap: 14px; margin: 0; padding-top: 15px; border-top: 1px solid #ececf0; }
-.cp-safari-reading-notes dt { color: #777780; font-size: calc(10px * var(--app-text-scale, 1)); }
-.cp-safari-reading-notes dd { margin: 4px 0 0; color: #626269; font-size: calc(13px * var(--app-text-scale, 1)); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---------------- CHECKPHONE iOS-STYLE APP REFINEMENTS ---------------- */
 /* Phone: native iOS Phone visual language, retaining the existing three working tabs. */

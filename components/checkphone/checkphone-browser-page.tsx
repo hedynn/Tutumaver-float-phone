@@ -1,7 +1,7 @@
 "use client";
 
 import { BrowserApp } from "@/components/browser/browser-app";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useCallback, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { MapPin, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, Car, MessageCircle, ShoppingBag, Mountain, Code, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
@@ -102,6 +102,11 @@ function SiteIcon({ theme }: { theme: SafariTheme }) {
 
 function SiteBanner({ theme, name }: { theme: SafariTheme; name: string }) {
   const { icon: Icon, layout, section, color } = sites[theme];
+  if (theme === "film" || theme === "health") {
+    return <header className="cp-reader-brand"><strong>{name}</strong>
+      <small>{theme === "film" ? "CINEMA" : "健康问答"}</small>
+    </header>;
+  }
   return (
     <header className="cp-safari-site-banner" style={{ color }}>
       {layout === "paper" && (
@@ -150,15 +155,27 @@ function browserPageBlocks(content: string): PageBlock[] {
 
 type SafariPageItem = CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number];
 
+function getReaderNotes(item: SafariPageItem) {
+  const notes = "createdAt" in item
+    ? [{ label: "浏览情境", value: item.context }, { label: "当时想法", value: item.innerThought }]
+    : [{ label: "收藏原因", value: item.reason }];
+  const visibleNotes = notes.filter(note => note.value?.trim());
+  if (!visibleNotes.length) return undefined;
+  return {
+    title: "createdAt" in item ? "浏览心声" : "收藏原因",
+    content: <dl>{visibleNotes.map(note => <div key={note.label}>
+      {"createdAt" in item && <dt>{note.label}</dt>}
+      <dd><CheckPhoneBilingualText text={note.value} tone="browser" /></dd>
+    </div>)}</dl>,
+  };
+}
+
 function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity }) {
   const title = readBrowserText(item.title);
   const { theme, name } = site;
   const masthead = name || (theme === "neutral" && site.host && !/\bexample\./.test(site.host)
     ? site.host.split(".")[0] : sites[theme].name);
-  const notes = "createdAt" in item
-    ? [{ label: "浏览情境", value: item.context }, { label: "当时想法", value: item.innerThought }]
-    : [{ label: "收藏原因", value: item.reason }];
-  const visibleNotes = notes.filter(note => note.value?.trim());
+  const film = theme === "film" && title.title.match(/^《([^》]+)》\s*(.+)$/);
   const body = item.content?.trim();
   const blocks = body && body !== item.title.trim() ? browserPageBlocks(body) : [];
   return (
@@ -169,7 +186,7 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
           {sites[theme].layout !== "compact" && sites[theme].section && (
             <div className="cp-safari-article-kicker">{sites[theme].section}</div>
           )}
-          <h1>{title.title}</h1>
+          <h1>{film ? <><span className="cp-film-title">{film[1]}</span>{film[2]}</> : title.title}</h1>
           {title.translation && <p className="cp-safari-article-subtitle">{title.translation}</p>}
         </header>
         <div className="cp-safari-reading-body">
@@ -181,11 +198,6 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
           })}
         </div>
       </article>
-      {visibleNotes.length > 0 && (
-        <aside className="cp-safari-reading-notes" aria-label={"createdAt" in item ? "浏览记录" : "收藏记录"}>
-          <dl>{visibleNotes.map(note => <div key={note.label}><dt>{note.label}</dt><dd><CheckPhoneBilingualText text={note.value} tone="browser" /></dd></div>)}</dl>
-        </aside>
-      )}
     </div>
   );
 }
@@ -200,6 +212,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   const [debugParseMode, setDebugParseMode] = useState<"raw" | "sanitized" | "failed" | null>(null);
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const offsets = useRef({ history: 0, bookmarks: 0 });
   const [activeTab, setActiveTab] = useState<BrowserTab>("history");
   const [searchText, setSearchText] = useState("");
   const [selectedItem, setSelectedItem] = useState<CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number] | null>(null);
@@ -207,6 +220,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
 
   useEffect(() => {
     let cancelled = false;
+    offsets.current = { history: 0, bookmarks: 0 };
     setLoaded(false);
     setError(null);
     setSnapshot(null);
@@ -282,10 +296,14 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
     if (!Number.isFinite(date.getTime())) return "";
     return new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
   };
+  const restoreList = useCallback((node: HTMLDivElement | null) => {
+    if (node && !selectedItem) node.scrollTop = offsets.current[activeTab];
+  }, [activeTab, selectedItem]);
   const articleTitle = selectedItem ? readBrowserText(selectedItem.title) : null;
   const ordinary = (
     <div className={`cp-browser-module cp-safari-module${selectedItem ? " is-reading" : ""}`}>
-      <div key={selectedItem ? `detail:${selectedItem.id}` : "list"} className="cp-safari-content">
+      <div key={selectedItem ? `detail:${selectedItem.id}` : "list"} className="cp-safari-content" ref={restoreList}
+        onScroll={selectedItem ? undefined : event => { offsets.current[activeTab] = event.currentTarget.scrollTop; }}>
         {selectedItem ? (
           <SafariWebpage site={siteOf(selectedItem)} item={selectedItem} />
         ) : <>
@@ -373,6 +391,8 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
       ordinary={ordinary}
       ordinaryToolbar={{
         address: selectedItem?.urlLabel,
+        reading: !!selectedItem,
+        notes: selectedItem ? getReaderNotes(selectedItem) : undefined,
         onBack: selectedItem ? () => { setForwardItem(selectedItem); setSelectedItem(null); } : onBack,
         onForward: !selectedItem && forwardItem ? () => { setSelectedItem(forwardItem); setForwardItem(null); } : undefined,
         share: selectedItem && articleTitle ? { title: articleTitle.title, text: selectedItem.urlLabel } : undefined,
