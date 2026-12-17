@@ -39,21 +39,23 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
  const toolbar=page===0?ordinaryToolbar:undefined;
  const notes=toolbar?.notes;
  const [sheet,setSheet]=useState<number|null>(null);
- const drag=useRef<{id:number;y:number;opening:boolean}|null>(null);
+ const drag=useRef<{id:number;y:number;opening:boolean;moved:boolean}|null>(null);
  const panel=useRef<HTMLDivElement>(null);
+ const keyboardOpen=useRef(false);
  const handle=useRef<HTMLButtonElement>(null);
- useEffect(()=>{if(sheet===0)handle.current?.focus({preventScroll:true})},[sheet]);
+ useEffect(()=>{if(sheet===0&&keyboardOpen.current)handle.current?.focus({preventScroll:true})},[sheet]);
  const readerButton=useRef<HTMLButtonElement>(null);
  const [tapOpen,setTapOpen]=useState(false);
  const ignoreClick=useRef(false);
- const closeSheet=()=>{drag.current=null;setSheet(null);readerButton.current?.focus({preventScroll:true})};
+ const closeSheet=()=>{drag.current=null;setSheet(null);if(keyboardOpen.current)readerButton.current?.focus({preventScroll:true})};
  useEffect(()=>{setSheet(null);drag.current=null},[page,owner,toolbar?.address,toolbar?.reading]);
  const startDrag=(e:ReactPointerEvent<HTMLElement>,opening:boolean)=>{
    if(!notes||!e.isPrimary||e.button!==0||(e.target as HTMLElement).closest('[aria-label="刷新浏览记录"]'))return;
    e.stopPropagation();
+   if(opening)keyboardOpen.current=false;
    setTapOpen(false);
    ignoreClick.current=false;
-   drag.current={id:e.pointerId,y:e.clientY,opening};
+   drag.current={id:e.pointerId,y:e.clientY,opening,moved:false};
    (e.target as HTMLElement).setPointerCapture(e.pointerId);
  };
  const sheetOffset=(offset:number)=>offset<0
@@ -64,9 +66,11 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
    if(!d||d.id!==e.pointerId)return;
    e.stopPropagation();
    const dy=e.clientY-d.y;
-   if(d.opening && dy>=-6 && sheet===null)return;
-   const distance=d.opening?Math.min(-1,dy):Math.max(0,dy);
-   if(sheet===null||sheet===0)setSheet(distance || 1);
+   if(!d.moved && Math.abs(dy)<=6)return;
+   d.moved=true;
+   if(d.opening && dy>=0){setSheet(null);return}
+   const distance=d.opening?dy:Math.max(1,dy);
+   if(sheet===null||sheet===0)setSheet(distance);
    if(panel.current){
      panel.current.style.transition='none';
      panel.current.style.transform=sheetOffset(distance);
@@ -77,7 +81,7 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
    if(!d||d.id!==e.pointerId)return;
    drag.current=null;
    const dy=e.clientY-d.y;
-   ignoreClick.current=Math.abs(dy)>6;
+   ignoreClick.current=d.moved||Math.abs(dy)>6;
    if(d.opening ? dy < -28 : dy < 56)setSheet(0);
    else if(!d.opening)closeSheet();
    else setSheet(null);
@@ -169,8 +173,15 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
  {!isRole&&!!data.items.length&&<button className="hb-more" disabled={busy} onClick={()=>void generate(results?query.trim():'',true)}>Load more <ChevronDown size={13}/></button>}
  <div className="hb-section"><h2>Favorites</h2><small>{data.favorites.length} saved</small></div><div className="hb-favorites">{data.favorites.slice(0,favoriteLimit).map(v=><article key={v.id} role="button" tabIndex={0} onClick={()=>open(v,'favorites')} onKeyDown={e=>{if(e.target===e.currentTarget&&e.key==='Enter')open(v,'favorites')}}>{cover(v)}<div className="hb-title"><h3>{title(v)}</h3>{tr(v.id)}</div><p className="hb-author">{v.author}</p></article>)}</div>{!data.favorites.length&&<div className="hb-empty">Keep the ones you love.<br/>Tap ♡ to save a video here.</div>}{data.favorites.length>favoriteLimit&&<button className="hb-more" onClick={()=>setFavoriteLimit(n=>n+5)}>Show more favorites <ChevronRight size={13}/></button>}
  </>}<p className="hb-footnote">P■■■HUB · YOUR PRIVATE COLLECTION</p></div></>}
- <footer className="hb-bottom"><div className="hb-page-dots" aria-label="浏览器分页"><button aria-label="浏览器第一页" aria-current={page===0?'page':undefined} onClick={()=>{setPage(0);setDetail(null)}}/><button aria-label="浏览器第二页" aria-current={page===1?'page':undefined} onClick={openSecondPage}/></div><div className="hb-url" data-notes={!!notes} onPointerDown={e=>startDrag(e,true)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
- {notes?<button type="button" ref={readerButton} className="hb-reader" aria-label={notes.title} aria-haspopup="dialog" aria-expanded={sheet!==null} onClick={e=>{if(!ignoreClick.current||!e.detail){setTapOpen(true);setSheet(0)}}}>ᴀA</button>:<span>ᴀA</span>}<span><Lock size={10}/><span className="hb-address">{page===0?toolbar?.address||'browser.home':'p-hub.example'}</span></span>{toolbar?<button type="button" aria-label="刷新浏览记录" disabled={toolbar.refreshDisabled} onClick={toolbar.onRefresh}><RefreshCw size={15}/></button>:<RefreshCw size={15}/>}</div>
+ <footer className="hb-bottom"><div className="hb-page-dots" aria-label="浏览器分页"><button aria-label="浏览器第一页" aria-current={page===0?'page':undefined} onClick={()=>{setPage(0);setDetail(null)}}/><button aria-label="浏览器第二页" aria-current={page===1?'page':undefined} onClick={openSecondPage}/></div><div className="hb-url" data-notes={!!notes}
+   onClick={e=>{
+     if(!notes||(e.target as Element).closest('[aria-label="刷新浏览记录"]'))return;
+     if(ignoreClick.current&&e.detail)return;
+     keyboardOpen.current=e.detail===0;
+     setTapOpen(true);
+     setSheet(0);
+   }} onPointerDown={e=>startDrag(e,true)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
+ {notes?<button type="button" ref={readerButton} className="hb-reader" aria-label={notes.title} aria-haspopup="dialog" aria-expanded={sheet!==null}>ᴀA</button>:<span>ᴀA</span>}<span><Lock size={10}/><span className="hb-address">{page===0?toolbar?.address||'browser.home':'p-hub.example'}</span></span>{toolbar?<button type="button" aria-label="刷新浏览记录" disabled={toolbar.refreshDisabled} onClick={toolbar.onRefresh}><RefreshCw size={15}/></button>:<RefreshCw size={15}/>}</div>
  <div className="hb-tools">
    <button aria-label={toolbar?.reading?'返回浏览记录':toolbar?'返回查手机':detail?'返回视频列表':ordinaryToolbar?'返回浏览器首页':'返回桌面'} onClick={ordinaryToolbar?back:onClose}><ChevronLeft size={21}/></button>
    {toolbar?<><button type="button" aria-label="前进" disabled={!toolbar.onForward} onClick={toolbar.onForward}><ChevronRight size={21}/></button><button type="button" aria-label="分享网页" disabled={!toolbar.share} onClick={shareOrdinary}><Share size={20}/></button><button type="button" aria-label="收藏夹" onClick={toolbar.onBookmarks}><BookOpen size={20}/></button><button type="button" aria-label="切换到第二页" onClick={openSecondPage}><Copy size={19}/></button></>:<>
@@ -181,7 +192,7 @@ export function BrowserApp({owner='user',onClose,ordinary,ordinaryToolbar}:{owne
    </>}
  </div></footer>
  {notes&&sheet!==null&&(
-   <div className="hb-scrim" onClick={e=>{if(e.target===e.currentTarget)closeSheet()}} onKeyDown={e=>{if(e.key==="Escape")closeSheet()}}>
+   <div className="hb-scrim" onTouchMove={e=>{if(e.target===e.currentTarget)e.stopPropagation()}} onClick={e=>{if(e.target===e.currentTarget)closeSheet()}} onKeyDown={e=>{if(e.key==="Escape")closeSheet()}}>
      <div ref={panel} className="hb-reader-sheet" data-enter={tapOpen} role="dialog" aria-modal="true" aria-label={notes.title}
        style={{transform:sheetOffset(sheet),transition:sheet===0?'transform .2s ease-out':'none'}}>
        <header onPointerDown={e=>startDrag(e,false)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={cancelDrag}>

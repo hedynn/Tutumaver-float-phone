@@ -94,5 +94,10 @@
 .hb-browser:is([data-reader="food"],[data-reader="education"],[data-reader="editorial"],[data-reader="commerce"]) { --reader-paper:#fbf7f0; }
 .hb-browser[data-reader] .hb-bottom { background:var(--reader-paper); backdrop-filter:none; border-top:1px solid #80808020; }
 .hb-browser[data-reader] .hb-url { background:#80808012; color:#252527; }
-.hb-browser[data-reader] .hb-ordinary { overflow:clip; }
+.hb-browser[data-reader] .hb-ordinary { overflow:clip; contain:layout paint; overflow-anchor:none; }
+.hb-url[data-notes=true] { cursor:pointer; }
+.hb-url[data-notes=true] > span { pointer-events:none; }
+.hb-scrim { touch-action:pan-y; }
+.hb-scrim::before { content:""; position:absolute; inset:0; touch-action:none; }
+.hb-reader-sheet { position:relative; }
 .hb-browser[data-reader] .hb-reader-sheet { will-change:transform; }
