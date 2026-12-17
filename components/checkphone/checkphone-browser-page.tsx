@@ -37,8 +37,7 @@ function classifySiteLabel(label: string): SafariTheme | undefined {
 
 function inferSafariTheme(item: SafariPageItem, hostname: string): SafariTheme {
   const category = "categoryLabel" in item ? item.categoryLabel : "";
-  // Site identity beats article subject. Article body and URL path never choose a masthead.
-  return classifySiteLabel(item.siteTitle ?? "") ?? classifySiteLabel(hostname)
+  return classifySiteLabel(hostname) ?? classifySiteLabel(item.siteTitle ?? "")
     ?? classifySiteLabel(category) ?? classifySiteLabel(item.title) ?? "neutral";
 }
 
@@ -57,13 +56,47 @@ function getSafariSourceLabel(value: string): string {
 // The original site banner used these section mastheads when an entry had no explicit site name.
 const defaultSiteMasthead: Record<SafariTheme, string> = {
   editorial: "EDITORIAL", commerce: "SHOPPING", social: "COMMUNITY",
-  technology: "TECHNOLOGY", travel: "TRAVEL GUIDE", guide: "AUTO GUIDE", neutral: "WEB ARTICLE",
+  technology: "TECHNOLOGY", travel: "TRAVEL GUIDE", guide: "Auto Guide", neutral: "WEB ARTICLE",
 };
 
 const siteSection: Record<SafariTheme, string> = {
   editorial: "资讯", commerce: "购物指南", social: "社区", technology: "技术资料",
   travel: "旅行指南", guide: "用车指南", neutral: "",
 };
+
+const siteLayouts = {
+  guide: "compact", technology: "compact", neutral: "compact",
+  commerce: "paper", editorial: "paper", travel: "center", social: "center",
+} as const;
+
+const siteMarks = {
+  guide: "M1 23 13 5l5 8M8 23 18 8l5 7M12 23q7-9 21-7M18 23q6-5 14-4",
+  technology: "m11 6-9 8 9 8M23 6l9 8-9 8M20 3l-6 22",
+  neutral: "M2 21 12 7h8L10 21ZM15 21 25 7h7L23 21Z",
+  travel: "m1 18 10-11 5 5 7-9 10 13M8 21q8-6 19-5-14 3-9 5t-6 5",
+  social: "M3 3h21v14H11l-6 5v-5H3ZM28 9h4v13h-3v4l-6-4h-8",
+};
+
+function SiteBanner({ theme, name }: { theme: SafariTheme; name: string }) {
+  return (
+    <header className="cp-safari-site-banner">
+      {theme === "commerce" || theme === "editorial" ? (
+        <svg aria-hidden="true" width="150" height="68" viewBox="0 0 150 68" className="cp-site-lines">
+          {Array.from({ length: 14 }, (_, i) => (
+            <path key={i} transform={`translate(${i * 10 - 55} 0)`} d="M0 74C23 25 49 65 68 27S110 18 122 -10" />
+          ))}
+        </svg>
+      ) : (
+        <svg aria-hidden="true" width="32" height="26" viewBox="0 0 34 28" fill="none" stroke="currentColor"
+          strokeWidth={theme === "guide" ? 2.7 : 1.7} strokeLinejoin="round" strokeLinecap="round">
+          <path d={siteMarks[theme]} />
+        </svg>
+      )}
+      <span className="cp-safari-site-name" title={name}>{name}</span>
+      {siteLayouts[theme] === "compact" && siteSection[theme] && <small>{siteSection[theme]}</small>}
+    </header>
+  );
+}
 
 type PageBlock = { type: "paragraph" | "heading"; text: string } | { type: "list"; items: string[] };
 
@@ -111,17 +144,12 @@ function SafariWebpage({ item }: { item: SafariPageItem }) {
   const body = item.content?.trim();
   const blocks = body && body !== item.title.trim() ? browserPageBlocks(body) : [];
   return (
-    <div className="cp-safari-reading-page" data-theme={theme}>
-      <header className="cp-safari-site-banner">
-        <span className="cp-safari-site-name">{masthead}</span>
-      </header>
+    <div className="cp-safari-reading-page" data-theme={theme} data-layout={siteLayouts[theme]}>
+      <SiteBanner theme={theme} name={masthead} />
       <article className="cp-safari-site-article">
         <header className="cp-safari-article-heading">
-          {(siteSection[theme] || (source && source !== masthead)) && (
-            <div className="cp-safari-article-kicker">
-              {siteSection[theme] && <span>{siteSection[theme]}</span>}
-              {source && source !== masthead && <span className="cp-safari-article-source">{source}</span>}
-            </div>
+          {siteLayouts[theme] !== "compact" && siteSection[theme] && (
+            <div className="cp-safari-article-kicker">{siteSection[theme]}</div>
           )}
           <h1>{title.title}</h1>
           {title.translation && <p className="cp-safari-article-subtitle">{title.translation}</p>}

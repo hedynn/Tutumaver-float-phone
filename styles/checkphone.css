@@ -19303,44 +19303,93 @@
 .cp-safari-reading-page[data-theme="travel"] { --site-accent: #36655b; }
 
 .cp-safari-site-banner {
+  position: relative;
   display: flex;
   align-items: center;
-  min-height: 42px;
-  padding: 6px 22px;
-  border-bottom: 1px solid #ededf0;
+  gap: 10px;
+  min-height: 58px;
+  padding: 12px 22px;
+  border-bottom: 1px solid #e4e5e7;
+  color: #161719;
+  overflow: hidden;
+}
+.cp-safari-site-banner svg, .cp-safari-site-banner small { flex: none; }
+.cp-safari-site-banner small {
+  margin-inline-start: auto;
+  font-size: calc(12px * var(--app-text-scale, 1));
+  color: #63656a;
 }
 .cp-safari-site-name {
+  position: relative;
   min-width: 0;
-  overflow: hidden;
-  color: #666971;
-  font-size: calc(11px * var(--app-text-scale, 1));
-  font-weight: 650;
-  letter-spacing: .045em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  font-size: calc(20px * var(--app-text-scale, 1));
+  line-height: 1.22;
+  font-weight: 750;
+  letter-spacing: -.035em;
 }
+.cp-safari-reading-page[data-layout="compact"] .cp-safari-article-heading::before {
+  content: "";
+  display: block;
+  width: 26px;
+  height: 3px;
+  margin-bottom: 13px;
+  background: currentColor;
+}
+.cp-safari-reading-page[data-layout="paper"] .cp-safari-site-banner {
+  min-height: 66px;
+  background: #fbf7f0;
+  color: #33261e;
+  border: 0;
+}
+.cp-site-lines {
+  position: absolute;
+  right: 0;
+  top: 0;
+  fill: none;
+  stroke: #ac7c50;
+  stroke-width: .7;
+  opacity: .26;
+}
+.cp-safari-reading-page[data-layout="paper"] .cp-safari-site-name {
+  font: bold calc(24px * var(--app-text-scale, 1))/1.2 Georgia, "Songti SC", serif;
+}
+.cp-safari-reading-page[data-layout="paper"] .cp-safari-article-kicker::before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background: currentColor;
+}
+.cp-safari-reading-page[data-layout="center"] .cp-safari-site-banner {
+  flex-direction: column;
+  gap: 5px;
+  text-align: center;
+  color: var(--site-accent);
+  background: linear-gradient(currentColor,currentColor) center bottom / 48px 2px no-repeat;
+}
+.cp-safari-reading-page[data-layout="center"] .cp-safari-site-name {
+  color: #161719;
+  font-size: calc(16px * var(--app-text-scale, 1));
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+.cp-safari-reading-page[data-layout="center"] .cp-safari-article-heading { text-align: center; }
+.cp-safari-reading-page[data-layout="center"] .cp-safari-article-kicker { justify-content: center; }
+.cp-safari-reading-page[data-layout="paper"] h1,
+.cp-safari-reading-page[data-layout="center"] h1 { font-family: Georgia, "Songti SC", serif; }
 .cp-safari-site-article,
 .cp-safari-reading-notes { max-width: 650px; margin-inline: auto; }
 .cp-safari-site-article { padding: 18px 22px 0; }
 .cp-safari-article-heading { margin: 0 0 22px; }
 .cp-safari-article-kicker {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   margin: 0 0 10px;
   color: var(--site-accent);
   font-size: calc(10px * var(--app-text-scale, 1));
   font-weight: 650;
   letter-spacing: .045em;
-}
-.cp-safari-article-source {
-  min-width: 0;
-  overflow: hidden;
-  margin-inline-start: auto;
-  color: #666971;
-  font-weight: 450;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .cp-safari-reading-page h1 {
   margin: 0;
