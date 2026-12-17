@@ -670,7 +670,8 @@ function buildGeminiRequest(
             functionDeclarations: options.tools.map((tool) => ({
                 name: tool.name,
                 description: tool.description,
-                parameters: stringifyToolSchemaEnums(tool.parameters),
+                // Tool definitions are JSON Schema, not Gemini’s legacy Schema object.
+                parametersJsonSchema: tool.parameters,
             })),
         }];
     }

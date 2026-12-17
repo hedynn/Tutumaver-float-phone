@@ -71,9 +71,37 @@ for (const provider of ['OpenAI', 'Anthropic', 'Google']) {
 
         const toolCall = { id: 'call_1', name: 'test_tool', args: { q: 'fixture' }, thoughtSignature: 'stub' };
         const toolAnswer = { role: 'tool', content: 'test result', name: toolCall.name, toolCallId: toolCall.id };
-        const withTools = wire(build([system, human, { role: 'assistant', content: '', toolCalls: [toolCall] }, lock, toolAnswer], {
-            tools: [{ name: toolCall.name, description: 'fixture', parameters: { type: 'object' } }],
-        }));
+        const schema = {
+            type: 'object',
+            properties: {
+                mode: { type: 'integer', enum: [1, 2] },
+                config: {
+                    type: 'object',
+                    properties: { enabled: { type: 'boolean' } },
+                    required: ['enabled'],
+                    additionalProperties: false,
+                },
+            },
+            required: ['mode'],
+            additionalProperties: false,
+        };
+        const schemaJson = JSON.stringify(schema);
+        const request = build([system, human, { role: 'assistant', content: '', toolCalls: [toolCall] }, lock, toolAnswer], {
+            tools: [{ name: toolCall.name, description: 'fixture', parameters: schema }],
+        });
+        const withTools = wire(request);
+        if (provider === 'Google') {
+            const declaration = request.body.tools[0].functionDeclarations[0];
+            assert.equal(declaration.name, toolCall.name);
+            assert(!('parameters' in declaration));
+            assert.equal(JSON.stringify(declaration.parametersJsonSchema), schemaJson);
+            assert.match(request.url, stream ? /:streamGenerateContent\?/ : /:generateContent\?/);
+        } else {
+            const parameters = provider === 'Anthropic' ? request.body.tools[0].input_schema
+                : request.body.tools[0].function.parameters;
+            assert.equal(JSON.stringify(parameters), schemaJson);
+        }
+        assert.equal(JSON.stringify(schema), schemaJson, 'original tool schema is unchanged');
         assert(withTools.system.includes(lock.content));
         assert(!JSON.stringify(withTools.turns).includes(lock.content));
         const end = withTools.turns.slice(-2);
