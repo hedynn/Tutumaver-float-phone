@@ -1824,8 +1824,8 @@ function StickerBubble({ msg, characterId, compact = false }: { msg: ChatMessage
     if (compact) {
         const fallback = chatQuotePreview(msg);
         return imgUrl && failedSrc !== imgUrl
-            ? <img src={imgUrl} alt={fallback} width={40} height={40}
-                style={{ width: 40, height: 40, objectFit: "contain", verticalAlign: "middle" }}
+            ? <img src={imgUrl} alt={fallback} width={44} height={44}
+                style={{ display: "block", width: 44, height: 44, minWidth: 44, minHeight: 44, objectFit: "contain" }}
                 onError={() => setFailedSrc(imgUrl)} />
             : <span>{fallback}</span>;
     }
@@ -1870,12 +1870,22 @@ function QuoteBubble({ characterId, msg, quotedSenderName, displayContent, defau
         ? chatQuotePreview(quotedMessage)
         : splitBilingualText(saved)?.original || saved || "[原消息不可用]";
     return (
-        <div className="chat-quote-message max-w-full">
-            {originalPreview && (
+        <div className={sourceSticker ? "chat-sticker-reply max-w-full" : "chat-quote-message max-w-full"}>
+            {sourceSticker ? (
+                <div className="chat-sticker-reference" style={{
+                    display: "flex", flexDirection: "column", alignItems: msg.role === "user" ? "flex-end" : "flex-start",
+                    gap: 4, marginBottom: 7, paddingInline: 8, color: "var(--c-icon)", fontSize: 12,
+                    lineHeight: 1.4, overflowWrap: "anywhere", whiteSpace: "normal",
+                    [msg.role === "user" ? "borderRight" : "borderLeft"]: "2px solid currentColor",
+                }}>
+                    {quotedSenderName && <span>{quotedSenderName}:</span>}
+                    <StickerBubble compact key={sourceSticker.id} msg={sourceSticker}
+                        characterId={sourceSticker.senderCharacterId || characterId} />
+                </div>
+            ) : originalPreview && (
                 <div className="chat-quote-preview bg-black/[0.06] border-l-[3px] border-l-black/15 px-2.5 py-1.5 ts-12 text-[var(--c-icon)] mb-1.5 rounded-r-[6px] truncate max-w-full">
                     {quotedSenderName && <><strong>{quotedSenderName}:</strong>{" "}</>}
-                    {sourceSticker ? <StickerBubble compact key={sourceSticker.id} msg={sourceSticker}
-                        characterId={sourceSticker.senderCharacterId || characterId} /> : originalPreview}
+                    {originalPreview}
                 </div>
             )}
             {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} inlineKktMeta={inlineKktMeta} />}
