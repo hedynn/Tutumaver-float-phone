@@ -19303,12 +19303,13 @@
 .cp-place-details svg { flex:none; margin-top:4px; color:#526562; }
 .cp-archive > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 20px; }
 .cp-archive strong { font:700 22px "Songti SC",serif; overflow-wrap:anywhere; }
+.cp-archive strong::before { content:""; display:inline-block; width:10px; height:10px; background:#b43a36; margin-right:7px; }
 .cp-archive small { font:10px Georgia,serif; letter-spacing:.2em; }
-.cp-archive > div:last-child { background:#435543; color:white; font-size:12px; padding:9px 20px; }
+.cp-archive > div:last-child { background:#192e50; color:white; font-size:12px; padding:9px 20px; }
 .cp-safari-reading-page[data-theme="military"] :is(h1,h2) { font-family:"Songti SC",serif; }
 .cp-safari-reading-page[data-theme="military"] .cp-safari-reading-body { counter-reset:section; }
 .cp-safari-reading-page[data-theme="military"] .cp-safari-reading-body :is(h2,li) { border:0; border-top:1px solid #c2c9d0; list-style:none; padding:12px 0; }
-.cp-safari-reading-page[data-theme="military"] .cp-safari-reading-body :is(h2,li)::before { counter-increment:section; content:counter(section,decimal-leading-zero); font:14px Georgia; color:#435543; margin-right:12px; }
+.cp-safari-reading-page[data-theme="military"] .cp-safari-reading-body :is(h2,li)::before { counter-increment:section; content:counter(section,decimal-leading-zero); font:14px Georgia; color:#192e50; margin-right:12px; }
 .cp-title-line { display:block; font-size:.89em; margin-top:5px; font-weight:600; }
 .cp-reader-brand {
   display:flex; align-items:center; gap:14px; min-height:50px; padding:9px 20px;
@@ -21239,7 +21240,7 @@
 
 /* Vehicle handbook */
 .cp-motor {background:#171819;color:#f1f1f1;padding:16px 21px 0}
-.cp-motor div,.cp-well,.cp-answer,.cp-maintenance li {display:flex;align-items:center;gap:9px}
+.cp-motor div,.cp-well,.cp-maintenance li {display:flex;align-items:center;gap:9px}
 .cp-motor strong {font:italic 900 22px Arial,sans-serif;letter-spacing:-1px;color:white}
 .cp-motor small,.cp-well small {margin-left:auto;font-size:12px}
 .cp-motor svg {display:block;width:100%;max-width:450px;margin:6px auto 0}
@@ -21248,13 +21249,16 @@
 .cp-maintenance li::before {content:"";width:10px;height:10px;border:1.5px solid #303030;border-radius:50%;flex:none}
 .cp-safari-reading-page[data-theme=guide] .cp-title-line {color:#566270;font-size:.79em;font-weight:500}
 /* Health column */
-.cp-well {padding:18px 21px;color:#116b60;background:#eaf7f2;font-size:20px}
-.cp-safari-reading-page[data-theme=health] .cp-safari-site-article {padding-top:0}
-.cp-safari-reading-page[data-theme=health] .cp-safari-article-heading {background:linear-gradient(#eaf7f2,#f4fbf8);margin:0 -22px 22px;padding:12px 22px 26px;border-radius:0 0 26px 0}
-.cp-topic {color:#42766e;margin-bottom:9px;font-size:13px}
-.cp-q {display:inline-block;vertical-align:3px;background:#157768;color:white;padding:4px 6px;margin-right:8px;border-radius:8px 8px 8px 1px;font:600 14px/1.2 sans-serif}
-.cp-answer {font-size:16px;font-weight:650;color:#116b60;margin-bottom:12px}
-.cp-safari-reading-page[data-theme=health] .cp-safari-reading-body {line-height:1.9;font-size:15px}
+.cp-well {padding:14px 22px;color:#08776c;border-bottom:1px solid #c9ded9}
+.cp-well strong {display:flex;align-items:center;gap:7px;font-size:19px;overflow-wrap:anywhere}
+.cp-well small {color:#53716e;flex:none}
+.cp-topic {display:flex;align-items:center;gap:9px;margin-bottom:12px;font-size:13px;font-weight:600;color:#08776c}
+.cp-topic::before {content:"";width:18px;height:2px;background:currentColor}
+.cp-safari-reading-page[data-theme=health] .cp-safari-site-article {padding-top:26px}
+.cp-safari-reading-page[data-theme=health] h1 {font-size:calc(24px * var(--app-text-scale,1));line-height:1.4;text-wrap:balance;color:#152b2a}
+.cp-safari-reading-page[data-theme=health] .cp-safari-article-heading {margin-bottom:16px}
+.cp-safari-reading-page[data-theme=health] .cp-safari-reading-body {line-height:1.82;font-size:calc(15px * var(--app-text-scale,1));color:#354340}
+.cp-safari-reading-page[data-theme=health] .cp-safari-reading-body h2 {color:#08776c;border:0;padding:0}
 /* Publication-specific typography */
 .cp-safari-reading-page:is([data-theme=law],[data-theme=editorial],[data-theme=food]) h1 {font-family:"Songti SC",serif}
 .cp-safari-reading-page[data-theme=editorial] .cp-safari-article-heading {border-bottom:3px double currentColor;padding-bottom:16px}
@@ -21264,13 +21268,12 @@
 .cp-safari-reading-page[data-theme=social] .cp-safari-article-heading {text-align:left}
 .cp-safari-reading-page[data-theme=commerce] .cp-safari-reading-body li::marker {color:var(--site-accent)}
 
-.cp-publication,.cp-wordmark,.cp-motor strong,.cp-archive strong {display:flex;align-items:center;gap:9px;min-width:0;overflow-wrap:anywhere}
+.cp-publication,.cp-wordmark,.cp-motor strong {display:flex;align-items:center;gap:9px;min-width:0;overflow-wrap:anywhere}
 .cp-publication {position:relative;isolation:isolate;overflow:hidden;justify-content:space-between;color:var(--site-accent);min-height:60px;padding:15px 22px;border-bottom:1px solid #8883}
 .cp-publication small {flex:none;font-size:12px}
 .cp-wordmark {font-size:21px;line-height:1.25;letter-spacing:-.03em}
-.cp-wordmark svg,.cp-archive svg,.cp-reader-brand svg,.cp-well svg {flex:none}
+.cp-wordmark svg,.cp-reader-brand svg,.cp-well svg {flex:none}
 .cp-publication>svg {position:absolute;z-index:-1}
-.cp-archive strong {color:var(--site-accent)}
 .cp-motor strong svg {width:27px;margin:0;flex:none}
 .cp-motor>svg {height:auto}
 .cp-safari-reading-page[data-theme=travel] .cp-publication {min-height:122px;align-items:flex-start;background:#eef5ef;border:0}

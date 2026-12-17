@@ -125,7 +125,7 @@ function SiteBanner({ theme, name }: { theme: SafariTheme; name: string }) {
     </header>
   );
   if (theme === "military") return <header className="cp-archive">
-    <div><strong><Icon size={22} aria-hidden/>{name}</strong><small>ARCHIVE</small></div>
+    <div><strong>{name}</strong><small>ARCHIVE</small></div>
     <div>资料首页　 /　 {section}</div>
   </header>;
   if (theme === "guide") return <header className="cp-motor">
@@ -136,7 +136,10 @@ function SiteBanner({ theme, name }: { theme: SafariTheme; name: string }) {
       {[79,276].map(x=><g key={x}><circle cx={x} cy="69" r="17"/><circle cx={x} cy="69" r="10"/><path stroke="white" d={`M${x-5} 69h10m-5-5v10`}/></g>)}
     </svg>
   </header>;
-  if (theme === "health") return <header className="cp-well"><Icon size={23}/><strong>{name}</strong><small>{section}</small></header>;
+  if (theme === "health") return <header className="cp-well">
+    <strong><Icon size={21} aria-hidden/>{name}</strong>
+    <small>{section}</small>
+  </header>;
   if (theme === "film") return <header className="cp-reader-brand"><Icon size={22} aria-hidden/><strong>{name}</strong><small>CINEMA</small></header>;
   return (
     <header className="cp-publication">
@@ -223,7 +226,7 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const body = item.content?.trim();
   const blocks = body && body !== item.title.trim() ? browserPageBlocks(body) : [];
   const checks = theme === "guide" ? [...new Set(body?.match(/冷车胎压|防冻液(?:冰点)?|(?:雨刮)?玻璃水|蓄电池|刹车片|机油|轮胎|制动液|空调滤芯/g) || [])] : [];
-  const question = theme === "health" && /[吗么呢？?]$|如何|为什么|是否/.test(title.title);
+  const topic = theme === "health" && parts ? parts[1] : "";
   return (
     <div className="cp-safari-reading-page" data-theme={theme} style={{ "--site-accent": sites[theme].color } as CSSProperties} data-layout={sites[theme].layout}>
       <SiteBanner theme={theme} name={masthead} />
@@ -232,13 +235,12 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
           {sites[theme].layout !== "compact" && sites[theme].section && (
             <div className="cp-safari-article-kicker">{sites[theme].section}</div>
           )}
-          {question && <div className="cp-topic">{parts?.[1] || "健康问答"}</div>}
-          <h1>{question ? <><b className="cp-q">问</b>{parts?.[2] || title.title}</> : film ? <><span className="cp-film-title">{film[1]}</span>{film[2]}</> : parts ? <>{parts[1]}<span className="cp-title-line">{parts[2]}</span></> : title.title}</h1>
+          {topic && <div className="cp-topic">{topic}</div>}
+          <h1>{topic && parts ? parts[2] : film ? <><span className="cp-film-title">{film[1]}</span>{film[2]}</> : parts ? <>{parts[1]}<span className="cp-title-line">{parts[2]}</span></> : title.title}</h1>
           {title.translation && <p className="cp-safari-article-subtitle">{title.translation}</p>}
         </header>
         {checks.length >= 2 && <section className="cp-maintenance"><strong>检查清单</strong>
           <ul>{checks.map(item=><li key={item}>{item}</li>)}</ul></section>}
-        {theme === "health" && blocks.length > 0 && <div className="cp-answer"><HeartPulse size={18}/>{question ? "问题解答" : "健康知识"}</div>}
         <div className="cp-safari-reading-body">
           {!blocks.length && <p className="cp-safari-no-content">这条记录没有保存网页正文。</p>}
           {blocks.map((block, index) => {
