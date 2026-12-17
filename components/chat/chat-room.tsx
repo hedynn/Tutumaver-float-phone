@@ -43,7 +43,7 @@ import { isKnownStickerLabel, findStickerByName } from "@/lib/sticker-data";
 import { subscribeChatMessageRefresh } from "@/lib/chat-message-refresh";
 import { findCustomStickerByName } from "@/lib/custom-sticker-storage";
 import { translateReasoningText } from "@/lib/reasoning-translate";
-import { QuoteReference, MessageBubble, MediaDetailModal, prewarmStickerCache, BilingualTextBlock, isStandaloneHtmlPreviewContent, normalizeTextBubbleContent, regenerateChatVoice } from "./message-bubble";
+import { MessageBubble, MediaDetailModal, prewarmStickerCache, BilingualTextBlock, isStandaloneHtmlPreviewContent, normalizeTextBubbleContent, regenerateChatVoice } from "./message-bubble";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { PhotoInputModal, TextPhotoModal, VoiceRecordModal, RedPacketModal, LocationInputModal, SystemInstructionModal } from "./rich-input-modals";
 import { EmojiPanel, StickerPanel } from "./emoji-panel";
@@ -1730,6 +1730,10 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 const label = candidate.mediaData.label.trim();
                 if (label) candidateVariants.push(label, chatQuotePreview(candidate), `[表情包:${label}]`, `[表情包：${label}]`);
             }
+            if (candidate.mediaType && candidate.mediaType !== "quote") {
+                const summary = chatQuotePreview(candidate);
+                if (!/^\[[^\]]+\]$/.test(summary)) candidateVariants.push(...variants(summary));
+            }
             if (candidateVariants.length === 0) continue;
             const exact = previewVariants.some(preview => candidateVariants.includes(preview));
             if (exact) {
@@ -1742,8 +1746,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             }
         }
         if (!fuzzy) return {};
-        const mediaPreview = (fuzzy.mediaType === "audio" || fuzzy.mediaType === "image" || fuzzy.mediaType === "sticker") ? {quotePreview: chatQuotePreview(fuzzy)} : {};
-        if (!session.isGroup) return (fuzzy.mediaType === "audio" || fuzzy.mediaType === "image" || fuzzy.mediaType === "sticker") ? {quoteMessageId:fuzzy.id,quoteRole:fuzzy.role,...mediaPreview} : {};
+        const mediaPreview = (fuzzy.mediaType && fuzzy.mediaType !== "quote") ? {quotePreview: chatQuotePreview(fuzzy)} : {};
+        if (!session.isGroup) return (fuzzy.mediaType && fuzzy.mediaType !== "quote") ? {quoteMessageId:fuzzy.id,quoteRole:fuzzy.role,...mediaPreview} : {};
         if (fuzzy.role === "user") {
             return {
                 ...mediaPreview,
@@ -2222,31 +2226,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         if (needsInitialScrollRef.current && displayMessages.length > 0 && el) {
             needsInitialScrollRef.current = false;
             prevMsgCountRef.current = displayMessages.length;
-            const scrollVersion = ++initialScrollVersionRef.current;
-
-            // Wait for all images inside the scroll container to finish loading, then scroll once
-            const imgs = Array.from(el.querySelectorAll("img"));
-            const pending = imgs.filter(img => !img.complete);
-            console.log(`[SCROLL] imgs total=${imgs.length}, pending=${pending.length}`);
-
-            if (pending.length === 0) {
-                el.scrollTop = el.scrollHeight;
-                console.log(`[SCROLL] done (no pending), sH=${el.scrollHeight}`);
-            } else {
-                let loaded = 0;
-                const onDone = () => {
-                    loaded++;
-                    if (loaded >= pending.length) {
-                        if (initialScrollVersionRef.current !== scrollVersion || loadingMoreRef.current || (restoringLatestAfterSearch && !isNearBottomRef.current)) return;
-                        el.scrollTop = el.scrollHeight;
-                        console.log(`[SCROLL] done (all loaded), sH=${el.scrollHeight}`);
-                    }
-                };
-                for (const img of pending) {
-                    img.addEventListener("load", onDone, { once: true });
-                    img.addEventListener("error", onDone, { once: true });
-                }
-            }
+            initialScrollVersionRef.current += 1;
+            el.scrollTop = el.scrollHeight;
         } else if (displayMessages.length > prevMsgCountRef.current && el) {
             el.scrollTop = el.scrollHeight;
         }
@@ -2283,37 +2264,57 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
     // Reopening a kept-alive room may leave the message count unchanged.
     // Align once after the composer has reserved its space, including on remount.
-    const enteredRoomRef = useRef<string | null>(null);
     const roomReady = isActive && stickerReady && displayMessages.length > 0;
     useLayoutEffect(() => {
-        if (!roomReady) {
-            enteredRoomRef.current = null;
-            return;
-        }
-        if (enteredRoomRef.current === session.id) return;
-        enteredRoomRef.current = session.id;
         const el = scrollRef.current;
-        const canAlign = () => !offlineMode && !pendingSearchJumpRef.current &&
-            searchBrowsingSessionRef.current !== session.id &&
-            !loadingMoreRef.current && !loadMoreScrollRestoreRef.current;
-        if (!el || !canAlign()) return;
-
-        el.scrollTop = el.scrollHeight;
-        isNearBottomRef.current = true;
+        if (!roomReady || offlineMode || !el) return;
         const version = initialScrollVersionRef.current;
-        const frame = requestAnimationFrame(() => {
-            if (scrollRef.current === el && initialScrollVersionRef.current === version && canAlign()) {
-                el.scrollTop = el.scrollHeight;
-            }
-        });
-        const cancel = () => cancelAnimationFrame(frame);
-        el.addEventListener("touchstart", cancel, { passive: true, once: true });
-        el.addEventListener("wheel", cancel, { passive: true, once: true });
-        return () => {
-            cancel();
-            el.removeEventListener("touchstart", cancel);
-            el.removeEventListener("wheel", cancel);
+        const canAlign = () => scrollRef.current === el && initialScrollVersionRef.current === version &&
+            !pendingSearchJumpRef.current && searchBrowsingSessionRef.current !== session.id &&
+            !loadingMoreRef.current && !loadMoreScrollRestoreRef.current;
+        if (!canAlign()) return;
+
+        // Only follow layout changes during entry. A gesture hands control back immediately.
+        let stopped = false;
+        let frame = 0;
+        const align = () => {
+            if (stopped || !canAlign() || !el.clientHeight) return;
+            el.scrollTop = el.scrollHeight;
+            isNearBottomRef.current = true;
         };
+        const schedule = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(align);
+        };
+        const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
+        sizes?.observe(el);
+        for (const child of Array.from(el.children)) sizes?.observe(child);
+        const added = new MutationObserver(records => {
+            for (const record of records) record.addedNodes.forEach(node => {
+                if (node instanceof Element) sizes?.observe(node);
+            });
+            schedule();
+        });
+        added.observe(el, {childList:true});
+        const stop = () => {
+            stopped = true;
+            clearTimeout(timer);
+            cancelAnimationFrame(frame);
+            sizes?.disconnect();
+            added.disconnect();
+            el.removeEventListener("load", schedule, true);
+            el.removeEventListener("touchstart", stop);
+            el.removeEventListener("wheel", stop);
+            el.removeEventListener("pointerdown", stop, true);
+        };
+        const timer = window.setTimeout(stop, 3000);
+        el.addEventListener("load", schedule, true);
+        el.addEventListener("touchstart", stop, {passive:true});
+        el.addEventListener("wheel", stop, {passive:true});
+        el.addEventListener("pointerdown", stop, true);
+        align();
+        schedule();
+        return stop;
     }, [roomReady, session.id, offlineMode]);
 
     // 流式预览增量更新时跟随滚动到底：仅在用户本来就停在底部附近时跟随，
@@ -6750,12 +6751,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             {!session.isGroup && msg.role === "assistant" && !isConsecutive && (
                                                 <span className="chat-kkt-sender-name">{quoteCharacterName}</span>
                                             )}
-                                            {renderMsg.mediaType === "quote" && (
-                                                <QuoteReference msg={renderMsg} characterId={msg.senderCharacterId || session.contactId}
-                                                    quoteCharacterName={quoteCharacterName} quoteUserName={quoteUserName}
-                                                    charName={character?.name} userName={userIdentity?.name || "你"} isGroup={!!session.isGroup} />
-                                            )}
-                                            <div className="chat-kkt-bubble-line" data-role={msg.role} data-chat-media-type={renderMsg.mediaType === "quote" ? "text" : renderMsg.mediaType || "text"} {...(batchMeta ? { "data-has-batch-meta": "" } : {})}>
+                                            <div className="chat-kkt-bubble-line" data-role={msg.role} data-chat-media-type={renderMsg.mediaType || "text"} {...(batchMeta ? { "data-has-batch-meta": "" } : {})}>
                                             {msg.role === "user" && batchMeta}
                                             <div
                                             {...(editingMessageId !== msg.id ? {
@@ -6781,7 +6777,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             {/* Message Actions Popup */}
                                             {activeMessageId === msg.id && renderBubbleContextMenu(msg)}
 
-                                            <MessageBubble separateQuote
+                                            <MessageBubble
                                                 msg={renderMsg}
                                                 photoGroup={photoGroup.length > 1 ? photoGroup : undefined}
                                                 displayContent={msg.displayProjected ? undefined : bubbleDisplayContent}

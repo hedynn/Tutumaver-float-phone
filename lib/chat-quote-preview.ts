@@ -2,6 +2,8 @@ import type { ChatMessage } from "./chat-storage";
 import { splitBilingualText } from "./bilingual-text";
 import { displayCallSpeech, originalCallSpeech } from "./call-transcript";
 
+import { formatCurrencyAmount, walletCurrency } from "./wallet-storage";
+
 const labels: Record<string,string> = {
     video:"视频", red_packet:"红包", transfer:"转账", poke:"拍了拍", gift:"礼物",
     payment_request:"代付请求", voice_call:"语音通话", video_call:"视频通话",
@@ -26,10 +28,19 @@ export function chatQuotePreview(message: ChatMessage): string {
     };
     switch (kind) {
         case "image": return "[图片]";
+        case "red_packet":
+        case "transfer":
+        case "payment_request": {
+            const amount = typeof d?.amount === "number" && Number.isFinite(d.amount)
+                ? formatCurrencyAmount(d.amount, walletCurrency(d.currency)) : "";
+            return tagged(labels[kind], [amount, d?.label].filter(Boolean).join(" · "));
+        }
         case "audio": {
             const raw = d?.label || d?.synthesizedFromText || text;
             const speech = displayCallSpeech(originalCallSpeech(raw));
-            return speech && !/^\[?语音(?:消息)?\]?$/.test(speech) ? tagged("语音", speech) : "[语音]";
+            const duration = d?.voiceDuration && d.voiceDuration > 0 ? Math.ceil(d.voiceDuration) + "″" : "";
+            const caption = speech && !/^\[?语音(?:消息)?\]?$/.test(speech) ? speech : "";
+            return tagged("语音", [duration,caption].filter(Boolean).join(" "));
         }
         case "sticker": return tagged("表情包", d?.label || text.match(/^\[表情包[:：]\s*(.+?)\]$/)?.[1]);
         case "location": return tagged("位置", d?.label || text);
@@ -37,8 +48,8 @@ export function chatQuotePreview(message: ChatMessage): string {
         case "app_card": return tagged(d?.appName || "应用卡片", d?.appCardTitle || d?.appCardSummary);
         case "media_file": return d?.fileType === "image" ? "[图片]" :
             tagged(d?.fileType === "video" ? "视频" : d?.fileType === "audio" ? "音频" : "文件", d?.fileName);
-        case "music": case "music_share": return tagged("音乐", d?.musicTitle);
-        case "contact_card": return tagged("名片", d?.contactCardName);
+        case "music": case "music_share": return tagged("音乐", [d?.musicTitle, d?.musicArtist].filter(Boolean).join(" · ") || d?.label);
+        case "contact_card": return tagged("名片", d?.contactCardName || d?.label);
         case "chat_record": return tagged("聊天记录", d?.forwardRecord?.sourceName);
         case "xiaohongshu_note_share": return tagged("小红书", d?.xiaohongshuTitle);
         case "quote": case undefined: return splitBilingualText(text)?.original || text || "[消息]";

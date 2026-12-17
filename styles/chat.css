@@ -8597,3 +8597,11 @@
 .log-source-group .memory-source-chips { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .log-source-group .memory-source-chip { white-space:normal; overflow-wrap:anywhere; border-radius:14px; }
 .log-source-label { font-size:calc(11px * var(--app-text-scale,1)); font-weight:600; background:var(--c-icon-active); color:white; border-radius:4px; padding:1px 6px; overflow-wrap:anywhere; }
+
+/* Keep the native quote slot, but remove two-line text clipping for thumbnails. */
+.chat-room-wrapper .chat-msg-wrapper [data-ui] .chat-quote-message > .chat-quote-preview[data-quote-media="thumbnail"] {
+    display:flex !important; flex-wrap:wrap; align-items:center; gap:6px;
+    max-height:none !important; height:auto !important; overflow:visible !important;
+    -webkit-line-clamp:unset !important; -webkit-mask-image:none !important; mask-image:none !important;
+}
+.chat-room-wrapper .chat-msg-wrapper [data-ui] .chat-quote-preview[data-quote-media="thumbnail"]::after { display:none !important; }

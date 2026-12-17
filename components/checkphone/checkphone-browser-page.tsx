@@ -3,7 +3,7 @@
 import { BrowserApp } from "@/components/browser/browser-app";
 import { type CSSProperties, useEffect, useMemo, useRef, useCallback, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { MapPin, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, Car, MessageCircle, ShoppingBag, Mountain, Code, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
+import { MapPin, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
@@ -17,22 +17,28 @@ type CheckPhoneBrowserPageProps = { character: Character; onBack: () => void };
 
 type BrowserTab = "history" | "bookmarks";
 
+function SpeedMark({ size = 24 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M1 17 8 7h3L4 17zm5 0 7-10h4l-7 10zm6 0 7-10h5l-7 10z"/>
+  </svg>;
+}
+
 const sites = {
-  map: { name: "城市地图", section: "地点与路线", layout: "compact", icon: MapPin, color: "#147e78", match: /\b(?:maps?|amap|parking|directions|navigation|place)\b|地图|停车场|停车入口|路线规划|导航位置|停车指引/i },
-  film: { name: "银幕志", section: "影视评论", layout: "center", icon: Film, color: "#853549", match: /\b(?:movies?|cinema|films?|imdb|tv)\b|电影|影评|剧评|剧情解析|恐怖片|电视剧|影视/i },
-  military: { name: "国防资料库", section: "军事资料", layout: "compact", icon: Shield, color: "#50604b", match: /\b(?:mil|military|defense|army)\b|军事|国防|军训|部队|作战训练/i },
-  health: { name: "健康读本", section: "健康科普", layout: "compact", icon: HeartPulse, color: "#11827e", match: /\b(?:health|medical|hospital|clinic|medicine)\b|健康|经期|月经|宫寒|医院|症状|医学|疾病|诊疗/i },
-  food: { name: "食味", section: "美食餐饮", layout: "paper", icon: Utensils, color: "#ad521e", match: /\b(?:food|recipe|recipes|dining|restaurant)\b|餐厅|美食|火锅|菜谱|餐饮|餐馆|饮食/i },
+  map: { name: "城市地图", section: "地点与路线", layout: "compact", icon: MapPin, color: "#147e78", match: /\b(?:maps?|amap|parking|directions|navigation|place)\b|地图|导航|停车场|停车入口|路线规划|导航位置|停车指引/i },
+  film: { name: "银幕志", section: "影视评论", layout: "center", icon: Film, color: "#191919", match: /\b(?:movies?|cinema|films?|imdb|tv)\b|电影|影评|剧评|剧情解析|恐怖片|电视剧|影视/i },
+  military: { name: "国防资料库", section: "军事资料", layout: "compact", icon: Shield, color: "#50604b", match: /\b(?:mil|military|defense|army)\b|军事|军队|国防|军训|部队|作战训练/i },
+  health: { name: "健康读本", section: "健康科普", layout: "compact", icon: HeartPulse, color: "#11827e", match: /\b(?:health|medical|hospital|clinic|medicine)\b|医疗|健康|经期|月经|宫寒|医院|症状|医学|疾病|诊疗/i },
+  food: { name: "食味", section: "美食餐饮", layout: "paper", icon: Utensils, color: "#c95618", match: /\b(?:food|recipe|recipes|dining|restaurant)\b|餐厅|美食|火锅|菜谱|餐饮|餐馆|饮食/i },
   law: { name: "法典", section: "法律资料", layout: "compact", icon: Scale, color: "#364d70", match: /\b(?:law|legal|court)\b|法律|法规|法院|民法典|律师|诉讼/i },
-  finance: { name: "财经观察", section: "金融市场", layout: "compact", icon: TrendingUp, color: "#235b51", match: /\b(?:finance|stocks?|bank|funds?|invest)\b|财经|股票|基金|银行|理财|证券|汇率/i },
-  education: { name: "学堂", section: "学习资料", layout: "paper", icon: GraduationCap, color: "#745433", match: /\b(?:edu|education|school|course|study)\b|教育|学校|大学|课程|高考|考研|教材/i },
-  sports: { name: "赛场", section: "体育赛事", layout: "compact", icon: Trophy, color: "#257145", match: /\b(?:sports?|nba|football|soccer)\b|体育|联赛|篮球|足球|赛事|网球/i },
-  guide: { name: "Auto Guide", section: "用车指南", layout: "compact", icon: Car, color: "#202124", match: /\b(?:autos?|cars?|vehicle|automotive|audi)\b|汽车|防冻液|胎压|车主|车型|用车|冬季保养/i },
+  finance: { name: "财经观察", section: "金融市场", layout: "compact", icon: TrendingUp, color: "#235b51", match: /\b(?:finance|stocks?|bank|funds?|invest)\b|财经|金融|股票|基金|银行|理财|证券|汇率/i },
+  education: { name: "学堂", section: "学习资料", layout: "paper", icon: GraduationCap, color: "#745433", match: /\b(?:edu|education|school|course|study)\b|教育|学习资料|学校|大学|课程|高考|考研|教材/i },
+  sports: { name: "赛场", section: "体育赛事", layout: "compact", icon: Trophy, color: "#257145", match: /\b(?:sports?|nba|football|soccer)\b|体育|运动会|联赛|篮球|足球|赛事|网球/i },
+  guide: { name: "Auto Guide", section: "用车指南", layout: "compact", icon: SpeedMark, color: "#202124", match: /\b(?:autos?|cars?|vehicle|automotive|audi)\b|汽车|防冻液|胎压|车主|车型|用车|冬季保养/i },
   social: { name: "社区广场", section: "社区", layout: "center", icon: MessageCircle, color: "#62577a", match: /\b(?:youtube|bilibili|tiktok|instagram|weibo|reddit|forum|community|social|video)\b|论坛|社交|视频|帖子|社区/i },
-  commerce: { name: "好物集", section: "购物指南", layout: "paper", icon: ShoppingBag, color: "#885235", match: /\b(?:shop|store|mall|market|amazon|taobao|tmall|jd)\b|淘宝|天猫|京东|购物|旗舰店|商品|优惠/i },
-  travel: { name: "远行", section: "旅行指南", layout: "center", icon: Mountain, color: "#36655b", match: /\b(?:travel|trip|hotel|flight|booking)\b|旅游|旅行|酒店|机票|景点|民宿/i },
-  technology: { name: "Tech Notes", section: "技术资料", layout: "compact", icon: Code, color: "#465589", match: /\b(?:github|developer|docs|software|technology|tech)\b|代码|编程|开发文档|技术资料/i },
-  editorial: { name: "每日观察", section: "资讯", layout: "paper", icon: Newspaper, color: "#835534", match: /\b(?:news|journal|times|daily|report)\b|新闻|资讯|报道|专栏|时政/i },
+  commerce: { name: "好物集", section: "购物指南", layout: "paper", icon: ShoppingBag, color: "#885235", match: /\b(?:shopping|shop|store|mall|market|amazon|taobao|tmall|jd)\b|淘宝|天猫|京东|购物|旗舰店|商品|优惠/i },
+  travel: { name: "远行", section: "旅行指南", layout: "center", icon: Mountain, color: "#36655b", match: /\b(?:travel|trip|hotel|flight|booking)\b|旅游|旅行|出游|景区|酒店|机票|景点|民宿/i },
+  technology: { name: "Tech Notes", section: "技术资料", layout: "compact", icon: Box, color: "#465589", match: /\b(?:github|developer|docs|software|technology|tech)\b|科技|数码|软件|代码|编程|开发文档|技术资料/i },
+  editorial: { name: "每日观察", section: "资讯", layout: "paper", icon: Newspaper, color: "#835534", match: /\b(?:news|journal|times|daily|report)\b|报刊|新闻|资讯|报道|专栏|时政/i },
   neutral: { name: "网页", section: "", layout: "compact", icon: Globe, color: "#525769", match: null },
 } as const;
 
@@ -101,7 +107,7 @@ function SiteIcon({ theme }: { theme: SafariTheme }) {
 }
 
 function SiteBanner({ theme, name }: { theme: SafariTheme; name: string }) {
-  const { icon: Icon, layout, section, color } = sites[theme];
+  const { icon: Icon, section, color } = sites[theme];
   if (theme === "map") return (
     <header className="cp-place-map">
       <svg viewBox="0 0 390 198" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -113,37 +119,48 @@ function SiteBanner({ theme, name }: { theme: SafariTheme; name: string }) {
           <path strokeWidth="9" d="M0 102L247 22L400 66M68 0L144 212M254 0L274 205M0 160L390 174"/>
         </g>
         <path fill="#fff" opacity=".55" d="M0 0h165l-19 50H0z"/>
-        <MapPin x="178" y="73" width="34" height="34" fill="#dc5342" color="white" strokeWidth="1.3"/>
+        <MapPin x="178" y="73" width="34" height="34" fill={color} color="white" strokeWidth="1.3"/>
       </svg>
       <strong>{name}</strong><small>示意图</small>
     </header>
   );
   if (theme === "military") return <header className="cp-archive">
-    <div><strong>{name}</strong><small>ARCHIVE</small></div>
+    <div><strong><Icon size={22} aria-hidden/>{name}</strong><small>ARCHIVE</small></div>
     <div>资料首页　 /　 {section}</div>
   </header>;
   if (theme === "guide") return <header className="cp-motor">
-    <div><strong>{name}</strong><small>{section}</small></div>
+    <div><strong><Icon size={27} aria-hidden/>{name}</strong><small>{section}</small></div>
     <svg aria-hidden="true" viewBox="0 0 360 108" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round">
       <path opacity=".26" d="M12 86H348M79 10V99M276 10V99M28 25H331M22 82V30m-4 4 4-4 4 4m-8 44 4 4 4-4"/>
       <path d="M57 73 37 70 35 59 40 54 40 40 76 38Q103 25 133 20Q169 15 199 23L241 41Q295 45 315 54L323 71 318 75H298M101 76H254M40 54 60 55M103 67 250 64M290 51 310 59H298L290 51ZM91 40Q140 14 196 27L224 41ZM151 24 147 40 151 64M199 43 212 43M110 43H122M219 42 223 63M57 74a22 22 0 0 1 44 0M254 74a22 22 0 0 1 44 0"/>
-      {[79,276].map(x=><g key={x}><circle cx={x} cy="69" r="17"/><circle cx={x} cy="69" r="10"/><path stroke="#ff7959" d={`M${x-5} 69h10m-5-5v10`}/></g>)}
+      {[79,276].map(x=><g key={x}><circle cx={x} cy="69" r="17"/><circle cx={x} cy="69" r="10"/><path stroke="white" d={`M${x-5} 69h10m-5-5v10`}/></g>)}
     </svg>
   </header>;
   if (theme === "health") return <header className="cp-well"><Icon size={23}/><strong>{name}</strong><small>{section}</small></header>;
-  if (theme === "film") return <header className="cp-reader-brand"><strong>{name}</strong><small>CINEMA</small></header>;
+  if (theme === "film") return <header className="cp-reader-brand"><Icon size={22} aria-hidden/><strong>{name}</strong><small>CINEMA</small></header>;
   return (
-    <header className="cp-safari-site-banner" style={{ color }}>
-      {layout === "paper" && (
-        <svg aria-hidden="true" width="150" height="68" viewBox="0 0 150 68" className="cp-site-lines">
-          {Array.from({ length: 14 }, (_, i) => (
-            <path key={i} transform={`translate(${i * 10 - 55} 0)`} d="M0 74C23 25 49 65 68 27S110 18 122 -10" />
-          ))}
-        </svg>
-      )}
-      <Icon size={layout === "center" ? 30 : 25} strokeWidth={1.85} aria-hidden />
-      <span className="cp-safari-site-name" title={name}>{name}</span>
-      {layout === "compact" && section && <small>{section}</small>}
+    <header className="cp-publication">
+      <div className="cp-wordmark"><Icon size={24} aria-hidden/><strong>{name}</strong></div>
+      {theme === "travel" && <svg className="cp-ridges" viewBox="0 0 390 118" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 98 64 85 103 93 147 68 174 79 245 27 289 56 327 35 390 73V118H0Z" fill="#bad6c9"/>
+        <path d="M0 107 68 96 117 108 185 86 208 93 285 54 321 71 353 60 390 80V118H0Z" fill="#76a698"/>
+        <path d="M0 118 125 114 205 101 231 108 317 79 390 94V118Z" fill="#36655b"/>
+        {Array.from({length:13},(_,i)=><path key={i} transform={`translate(${i*6} ${i*6})`} d="M94 135C70 70 187 90 176 39S282 47 283 -15S390 28 401 -22" stroke="#28584e" opacity=".25" fill="none" strokeWidth=".75"/>)}
+      </svg>}
+      {theme === "food" && <svg className="cp-citrus" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="47" fill="#ffd394" stroke="#ed8129" strokeWidth="4"/>
+        {Array.from({length:9},(_,i)=><path key={i} transform={`rotate(${i*40} 50 50)`} d="M50 43 39 13Q50 9 61 13Z" fill="#ed8129"/>)}
+      </svg>}
+      {theme === "law" && <svg className="cp-columns" viewBox="0 0 110 62" fill="none" stroke="currentColor" aria-hidden="true">
+        <path d="M4 58H106M9 54H101M10 20H100L55 4 10 20ZM12 24H98"/>
+        {[16,34,52,70,88].map(x=><path key={x} d={`M${x} 26v25h6V26m-9 0h12`}/>)}
+      </svg>}
+      {theme === "sports" && <svg className="cp-track" viewBox="0 0 132 80" aria-hidden="true">
+        {[0,1,2,3,4].map(i=><path key={i} transform={`translate(${i*13} 0)`} d="M0 86Q52 70 65 -8" fill="none" stroke="currentColor"/>)}
+      </svg>}
+      {theme === "commerce" && <small>SELECT STORE</small>}
+      {theme === "editorial" && <small>DAILY OBSERVER</small>}
+      {sites[theme].layout === "compact" && section && <small>{section}</small>}
     </header>
   );
 }

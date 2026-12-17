@@ -63,7 +63,6 @@ interface MessageBubbleProps {
     charName?: string;
     userName?: string;
     quoteCharacterName?: string;
-    separateQuote?: boolean;
     quoteUserName?: string;
     isGroup?: boolean;
     onSystemMessage?: (text: string) => void;
@@ -119,7 +118,7 @@ function PluginKindBubble({ msg, kind }: { msg: ChatMessage; kind: string }) {
  * Renders a message bubble based on its mediaType.
  * Falls back to ReactMarkdown for plain text messages.
  */
-export const MessageBubble = memo(function MessageBubble({ separateQuote, msg, photoGroup, onUpdate, charName, userName, quoteCharacterName, quoteUserName, isGroup = false, onSystemMessage, groupSize, onShowDetail, characterId, onMusicPlay, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false, inlineKktMeta }: MessageBubbleProps) {
+export const MessageBubble = memo(function MessageBubble({ msg, photoGroup, onUpdate, charName, userName, quoteCharacterName, quoteUserName, isGroup = false, onSystemMessage, groupSize, onShowDetail, characterId, onMusicPlay, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false, inlineKktMeta }: MessageBubbleProps) {
     if (msg.mediaData?.liveVideoId || msg.mediaData?.socialMedia) return <LivePhotoBubble msg={msg} />;
     if (photoGroup && photoGroup.length > 1) return <ChatPhotoDeck messages={photoGroup} onUpdate={onUpdate} characterId={characterId} />;
     switch (msg.mediaType) {
@@ -148,11 +147,18 @@ export const MessageBubble = memo(function MessageBubble({ separateQuote, msg, p
             return <StickerBubble msg={msg} characterId={characterId} />;
         case "dice":
             return <DiceBubble msg={msg} />;
-        case "quote":
-            return <>
-                {!separateQuote && <QuoteReference {...{msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup}} />}
-                {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} inlineKktMeta={inlineKktMeta} />}
-            </>;
+        case "quote": {
+            const explicitQuotedName = msg.mediaData?.quoteSenderName?.trim();
+            const quotedSenderName = (isGroup ? explicitQuotedName : undefined)
+                || (msg.mediaData?.quoteRole === "user"
+                    ? (quoteUserName || userName)
+                    : msg.mediaData?.quoteRole === "assistant"
+                        ? (quoteCharacterName || charName)
+                        : isGroup
+                            ? undefined
+                            : (msg.role === "assistant" ? (quoteUserName || userName) : (quoteCharacterName || charName)));
+            return <QuoteBubble characterId={characterId} msg={msg} quotedSenderName={quotedSenderName} displayContent={displayContent} defaultTranslationExpanded={defaultTranslationExpanded} inlineKktMeta={inlineKktMeta} />;
+        }
         case "music_share":
             return <MusicShareCard msg={msg} />;
         case "media_file":
@@ -1854,16 +1860,23 @@ function StickerBubble({ msg, characterId, compact = false }: { msg: ChatMessage
 
 // ── Quote ─────────────────────────────
 
-export const QuoteReference = memo(function QuoteReference({ msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup }: Pick<MessageBubbleProps, "msg" | "characterId" | "quoteUserName" | "quoteCharacterName" | "userName" | "charName" | "isGroup">) {
-    const explicitQuotedName = msg.mediaData?.quoteSenderName?.trim();
-    const quotedSenderName = (isGroup ? explicitQuotedName : undefined)
-        || (msg.mediaData?.quoteRole === "user"
-            ? (quoteUserName || userName)
-            : msg.mediaData?.quoteRole === "assistant"
-                ? (quoteCharacterName || charName)
-                : isGroup
-                    ? undefined
-                    : (msg.role === "assistant" ? (quoteUserName || userName) : (quoteCharacterName || charName)));
+function QuotePhoto({src, fallback}: {src:string; fallback:string}) {
+    const [url,setUrl] = useState(isMediaStoreRef(src) ? "" : src);
+    useEffect(() => {
+        if (!isMediaStoreRef(src)) return;
+        let active = true;
+        let owned = "";
+        loadMediaObjectUrl(src).then(value => {
+            if (!value) return;
+            if (!active) URL.revokeObjectURL(value);
+            else { owned = value; setUrl(value); }
+        }).catch(() => setUrl(""));
+        return () => { active = false; if (owned) URL.revokeObjectURL(owned); };
+    }, [src]);
+    return url ? <img width={48} height={48} alt={fallback} src={url} style={{display:"block",objectFit:"cover",borderRadius:5,width:48,height:48}} onError={()=>setUrl("")}/> : <span>{fallback}</span>;
+}
+
+function QuoteBubble({ characterId, msg, quotedSenderName, displayContent, defaultTranslationExpanded = false, inlineKktMeta }: { characterId?: string; msg: ChatMessage; quotedSenderName?: string; displayContent?: string; defaultTranslationExpanded?: boolean; inlineKktMeta?: ReactNode }) {
     const d = msg.mediaData;
     // Old saved quotes may still include "original | translation".
     const quotedMessage=d?.quoteMessageId?loadChatMessages(msg.sessionId).find(m=>m.id===d.quoteMessageId):undefined;
@@ -1872,27 +1885,26 @@ export const QuoteReference = memo(function QuoteReference({ msg, characterId, q
     const saved = sender && (raw.startsWith(sender + ":") || raw.startsWith(sender + "："))
         ? raw.slice(sender.length + 1).trim() : raw;
     const sourceSticker = quotedMessage?.mediaType === "sticker" && !quotedMessage.isRetracted ? quotedMessage : null;
+    const photo = quotedMessage && !quotedMessage.isRetracted &&
+        (quotedMessage.mediaType === "image" || (quotedMessage.mediaType === "media_file" && quotedMessage.mediaData?.fileType === "image"))
+        ? quotedMessage.mediaUrl : undefined;
     const originalPreview = quotedMessage && (quotedMessage.isRetracted || quotedMessage.mediaType || !saved)
         ? chatQuotePreview(quotedMessage)
         : splitBilingualText(saved)?.original || saved || "[原消息不可用]";
-
-    const right = msg.role === "user";
     return (
-        <div className="chat-source-reference" style={{
-            display:"flex", flexDirection:"column", alignItems:right ? "flex-end" : "flex-start",
-            alignSelf:right ? "flex-end" : "flex-start", maxWidth:"100%", minWidth:0,
-            gap:5, marginBottom:7, color:"var(--c-icon, #888)", fontSize:12, lineHeight:1.45,
-        }}>
-            {sender && <span>{sender}：</span>}
-            <div style={{maxWidth:"100%", paddingInline:8, [right ? "borderRight" : "borderLeft"]:"2px solid #9996"}}>
+        <div className="chat-quote-message max-w-full">
+            <div className="chat-quote-preview bg-black/[0.06] border-l-[3px] border-l-black/15 px-2.5 py-1.5 ts-12 text-[var(--c-icon)] mb-1.5 rounded-r-[6px] truncate max-w-full"
+                data-quote-media={sourceSticker || photo ? "thumbnail" : undefined}>
+                {sender && <><strong>{sender}:</strong>{" "}</>}
                 {sourceSticker ? <StickerBubble compact key={sourceSticker.id} msg={sourceSticker}
                     characterId={sourceSticker.senderCharacterId || characterId} /> :
-                    <span style={{display:"-webkit-box", WebkitBoxOrient:"vertical", WebkitLineClamp:2, overflow:"hidden",
-                        overflowWrap:"anywhere", whiteSpace:"normal", border:"1px solid #9995", borderRadius:11, padding:"5px 9px"}}>{originalPreview}</span>}
+                    photo ? <QuotePhoto key={photo} src={photo} fallback={originalPreview}/> : originalPreview}
             </div>
+            {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} inlineKktMeta={inlineKktMeta} />}
         </div>
     );
-});
+}
+
 
 // ── Media Detail Modal (red packet / transfer) ─────────────────────────────
 
