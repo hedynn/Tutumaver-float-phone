@@ -103,13 +103,13 @@
 
 /* In online rooms the anchor itself reserves the composer. A separate
    spacer would add a second flex gap below the last message. */
-.chat-app .chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane {
+.chat-app .chat-room-wrapper[data-offline-mode="false"] > .page-body.chat-scroll-anchored {
   padding-bottom: 5px;
   scroll-padding-bottom: calc(var(--chat-bottom-reserve, 120px) + 21px);
 }
-.chat-app .chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane::after { content: none; }
+.chat-app .chat-room-wrapper[data-offline-mode="false"] > .page-body.chat-scroll-anchored::after { content: none; }
 .chat-end-anchor { overflow-anchor: auto; height: 1px; }
-.chat-app .chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane > .chat-end-anchor,
+.chat-app .chat-room-wrapper[data-offline-mode="false"] > .page-body.chat-scroll-anchored > .chat-end-anchor,
 .chat-app .chat-room-wrapper:not([data-offline-mode="false"]) > .page-body::after {
   content: "";
   flex: 0 0 var(--chat-bottom-reserve, 120px);
@@ -3273,6 +3273,22 @@
   padding: 0;
 }
 .chat-kkt-bubble-line { display: contents; }
+/* A long source can widen the column, but never stretch the actual reply. */
+.chat-msg-content-wrap > .chat-source-reference + .chat-kkt-bubble-line {
+  display: block;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  align-self: flex-start;
+}
+.chat-msg-content-wrap > .chat-source-reference + .chat-kkt-bubble-line[data-role="user"] {
+  align-self: flex-end;
+}
+.chat-source-reference + .chat-kkt-bubble-line > [data-ui^="bubble-"] {
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .chat-kkt-bubble-line[data-has-batch-meta] {
   display: block;
   align-self: flex-start;

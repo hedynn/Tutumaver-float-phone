@@ -21252,6 +21252,21 @@
 .cp-well {padding:14px 22px;color:#08776c;border-bottom:1px solid #c9ded9}
 .cp-well strong {display:flex;align-items:center;gap:7px;font-size:19px;overflow-wrap:anywhere}
 .cp-well small {color:#53716e;flex:none}
+/* Health Q&A keeps the full answer visible, including on short records. */
+.cp-safari-reading-page[data-health-qa] .cp-well {border-bottom:0}
+.cp-safari-reading-page[data-theme=health][data-health-qa] .cp-safari-site-article {padding-top:0}
+.cp-safari-reading-page[data-theme=health][data-health-qa] .cp-safari-article-heading {
+  margin:0 -22px 26px; padding:15px 22px 23px;
+  background:linear-gradient(110deg,#edf8f4,#f4faf8); border-block:1px solid #dfefea;
+}
+.cp-question-label,.cp-answer-label {display:flex;align-items:center;gap:10px;color:#126f64;font-size:14px;font-weight:650}
+.cp-question-label {margin-bottom:9px}
+.cp-question-label small {font-weight:400;font-size:12px;color:#52736e;border-left:1px solid #a8cbc4;padding-left:10px;overflow-wrap:anywhere}
+.cp-question-label span,.cp-question-label svg {flex:none}
+.cp-question-label svg {margin-left:auto}
+.cp-answer-label {margin-bottom:14px;font-size:16px;color:#183833}
+.cp-answer-label::before {content:"";width:4px;height:16px;background:#158478;border-radius:3px}
+.cp-answer-label::after {content:"";flex:1;height:1px;background:#deebe8}
 .cp-topic {display:flex;align-items:center;gap:9px;margin-bottom:12px;font-size:13px;font-weight:600;color:#08776c}
 .cp-topic::before {content:"";width:18px;height:2px;background:currentColor}
 .cp-safari-reading-page[data-theme=health] .cp-safari-site-article {padding-top:26px}

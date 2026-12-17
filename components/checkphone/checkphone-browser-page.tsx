@@ -223,24 +223,33 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const film = theme === "film" && title.title.match(/^《([^》]+)》\s*(.+)$/);
   const parts = theme === "map" || theme === "military" || theme === "guide" || theme === "health"
     ? title.title.match(/^(.{2,24}[\u3400-\u9fff])\s+([\u3400-\u9fff].{3,})$/) : null;
+  const isQuestion = theme === "health" && /[?？]|[吗呢么]$|能否|是否|可不可以|怎么办|如何|为什么|怎么|多久|多少|哪种|什么/.test(title.title);
   const body = item.content?.trim();
   const blocks = body && body !== item.title.trim() ? browserPageBlocks(body) : [];
   const checks = theme === "guide" ? [...new Set(body?.match(/冷车胎压|防冻液(?:冰点)?|(?:雨刮)?玻璃水|蓄电池|刹车片|机油|轮胎|制动液|空调滤芯/g) || [])] : [];
   const topic = theme === "health" && parts ? parts[1] : "";
   return (
-    <div className="cp-safari-reading-page" data-theme={theme} style={{ "--site-accent": sites[theme].color } as CSSProperties} data-layout={sites[theme].layout}>
+    <div className="cp-safari-reading-page" data-theme={theme} data-health-qa={isQuestion || undefined} style={{ "--site-accent": sites[theme].color } as CSSProperties} data-layout={sites[theme].layout}>
       <SiteBanner theme={theme} name={masthead} />
       <article className="cp-safari-site-article">
         <header className="cp-safari-article-heading">
           {sites[theme].layout !== "compact" && sites[theme].section && (
             <div className="cp-safari-article-kicker">{sites[theme].section}</div>
           )}
-          {topic && <div className="cp-topic">{topic}</div>}
-          <h1>{topic && parts ? parts[2] : film ? <><span className="cp-film-title">{film[1]}</span>{film[2]}</> : parts ? <>{parts[1]}<span className="cp-title-line">{parts[2]}</span></> : title.title}</h1>
+          {isQuestion ? <div className="cp-question-label">
+            <span>读者提问</span>{topic && <small>{topic}</small>}
+            <svg width="65" height="42" viewBox="0 0 65 42" fill="none" aria-hidden="true">
+              <path d="M27 20a11 11 0 0 1 11-11h13a11 11 0 0 1 11 11v4a11 11 0 0 1-9 11v6l-9-6h-6a11 11 0 0 1-11-11z" fill="#b6e4d8"/>
+              <path d="M2 13Q2 2 14 2h16q12 0 12 11v4q0 11-12 11H19l-9 7v-8Q2 25 2 17Z" fill="#fff" stroke="#298579" strokeWidth="1.5"/>
+              <path d="M13 12h18M13 18h11" stroke="#298579" strokeLinecap="round" strokeWidth="2"/>
+            </svg>
+          </div> : topic && <div className="cp-topic">{topic}</div>}
+          <h1>{isQuestion ? (parts?.[2] || title.title).replace(/([^？?。！!])$/, "$1？") : topic && parts ? parts[2] : film ? <><span className="cp-film-title">{film[1]}</span>{film[2]}</> : parts ? <>{parts[1]}<span className="cp-title-line">{parts[2]}</span></> : title.title}</h1>
           {title.translation && <p className="cp-safari-article-subtitle">{title.translation}</p>}
         </header>
         {checks.length >= 2 && <section className="cp-maintenance"><strong>检查清单</strong>
           <ul>{checks.map(item=><li key={item}>{item}</li>)}</ul></section>}
+        {isQuestion && blocks.length > 0 && <div className="cp-answer-label">健康解答</div>}
         <div className="cp-safari-reading-body">
           {!blocks.length && <p className="cp-safari-no-content">这条记录没有保存网页正文。</p>}
           {blocks.map((block, index) => {
