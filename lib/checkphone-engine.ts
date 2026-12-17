@@ -1227,6 +1227,9 @@ async function buildCheckPhoneAppMessages(
       settings.bilingualTranslationPrompt,
     ),
   });
+  if (batchAppIds.includes("browser") && !messages.some(m => typeof m.content === "string" && m.content.includes("同一域名沿用相同站名"))) {
+    messages.push({ role: "system", content: "仅普通浏览器的历史和收藏：按原格式尽量填写简短的[网站名称]，同域名保持一致，不填网址或文章标题。[内容]直接写网页原文，地点页分项写入口和停车信息，影评写情节和解读，资料用小标题或要点。避免摘要和角色旁白，不编造硬数据。" });
+  }
   if(batchAppIds.includes("youtube"))messages.push({role:"system",content:ytbCheckPhonePrompt(characterId)});
   if (options?.batchAppIds) {
     messages.push({

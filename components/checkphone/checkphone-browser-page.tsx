@@ -1,9 +1,9 @@
 "use client";
 
 import { BrowserApp } from "@/components/browser/browser-app";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
+import { MapPin, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, Car, MessageCircle, ShoppingBag, Mountain, Code, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
@@ -17,7 +17,27 @@ type CheckPhoneBrowserPageProps = { character: Character; onBack: () => void };
 
 type BrowserTab = "history" | "bookmarks";
 
-type SafariTheme = "editorial" | "commerce" | "social" | "technology" | "travel" | "guide" | "neutral";
+const sites = {
+  map: { name: "城市地图", section: "地点与路线", layout: "compact", icon: MapPin, color: "#147e78", match: /\b(?:maps?|amap|parking|directions|navigation|place)\b|地图|停车场|停车入口|路线规划|导航位置|停车指引/i },
+  film: { name: "银幕志", section: "影视评论", layout: "center", icon: Film, color: "#853549", match: /\b(?:movies?|cinema|films?|imdb|tv)\b|电影|影评|剧评|剧情解析|恐怖片|电视剧|影视/i },
+  military: { name: "国防资料库", section: "军事资料", layout: "compact", icon: Shield, color: "#50604b", match: /\b(?:mil|military|defense|army)\b|军事|国防|军训|部队|作战训练/i },
+  health: { name: "健康读本", section: "健康科普", layout: "compact", icon: HeartPulse, color: "#11827e", match: /\b(?:health|medical|hospital|clinic|medicine)\b|健康|经期|月经|宫寒|医院|症状|医学|疾病|诊疗/i },
+  food: { name: "食味", section: "美食餐饮", layout: "paper", icon: Utensils, color: "#ad521e", match: /\b(?:food|recipe|recipes|dining|restaurant)\b|餐厅|美食|火锅|菜谱|餐饮|餐馆|饮食/i },
+  law: { name: "法典", section: "法律资料", layout: "compact", icon: Scale, color: "#364d70", match: /\b(?:law|legal|court)\b|法律|法规|法院|民法典|律师|诉讼/i },
+  finance: { name: "财经观察", section: "金融市场", layout: "compact", icon: TrendingUp, color: "#235b51", match: /\b(?:finance|stocks?|bank|funds?|invest)\b|财经|股票|基金|银行|理财|证券|汇率/i },
+  education: { name: "学堂", section: "学习资料", layout: "paper", icon: GraduationCap, color: "#745433", match: /\b(?:edu|education|school|course|study)\b|教育|学校|大学|课程|高考|考研|教材/i },
+  sports: { name: "赛场", section: "体育赛事", layout: "compact", icon: Trophy, color: "#257145", match: /\b(?:sports?|nba|football|soccer)\b|体育|联赛|篮球|足球|赛事|网球/i },
+  guide: { name: "Auto Guide", section: "用车指南", layout: "compact", icon: Car, color: "#202124", match: /\b(?:autos?|cars?|vehicle|automotive|audi)\b|汽车|防冻液|胎压|车主|车型|用车|冬季保养/i },
+  social: { name: "社区广场", section: "社区", layout: "center", icon: MessageCircle, color: "#62577a", match: /\b(?:youtube|bilibili|tiktok|instagram|weibo|reddit|forum|community|social|video)\b|论坛|社交|视频|帖子|社区/i },
+  commerce: { name: "好物集", section: "购物指南", layout: "paper", icon: ShoppingBag, color: "#885235", match: /\b(?:shop|store|mall|market|amazon|taobao|tmall|jd)\b|淘宝|天猫|京东|购物|旗舰店|商品|优惠/i },
+  travel: { name: "远行", section: "旅行指南", layout: "center", icon: Mountain, color: "#36655b", match: /\b(?:travel|trip|hotel|flight|booking)\b|旅游|旅行|酒店|机票|景点|民宿/i },
+  technology: { name: "Tech Notes", section: "技术资料", layout: "compact", icon: Code, color: "#465589", match: /\b(?:github|developer|docs|software|technology|tech)\b|代码|编程|开发文档|技术资料/i },
+  editorial: { name: "每日观察", section: "资讯", layout: "paper", icon: Newspaper, color: "#835534", match: /\b(?:news|journal|times|daily|report)\b|新闻|资讯|报道|专栏|时政/i },
+  neutral: { name: "网页", section: "", layout: "compact", icon: Globe, color: "#525769", match: null },
+} as const;
+
+type SafariTheme = keyof typeof sites;
+const themes = Object.keys(sites) as SafariTheme[];
 
 function readBrowserText(value: string) {
   const normalized = normalizeBilingualTextInput(value);
@@ -25,75 +45,75 @@ function readBrowserText(value: string) {
   return { title: split?.original ?? normalized, translation: split?.translated };
 }
 
-function classifySiteLabel(label: string): SafariTheme | undefined {
-  if (/(?:\b(?:auto|autos|car|cars|vehicle|automotive)\b|汽车|防冻液|胎压|车主|车型|用车|冬季保养)/i.test(label)) return "guide";
-  if (/(?:\b(?:youtube|bilibili|tiktok|instagram|weibo|reddit|forum|community|social|video)\b|论坛|社交|视频|帖子|社区)/i.test(label)) return "social";
-  if (/(?:\b(?:shop|store|mall|market|amazon|taobao|tmall|jd)\b|淘宝|天猫|京东|购物|旗舰店|商品|优惠)/i.test(label)) return "commerce";
-  if (/(?:\b(?:travel|trip|hotel|flight|booking)\b|旅游|旅行|酒店|机票|景点|民宿)/i.test(label)) return "travel";
-  if (/(?:\b(?:github|developer|docs|software|technology|tech)\b|代码|编程|开发文档|技术资料)/i.test(label)) return "technology";
-  if (/(?:\b(?:news|journal|times|daily|report)\b|新闻|资讯|报道|专栏|时政|财经)/i.test(label)) return "editorial";
-  return undefined;
+function classifySiteLabel(label: string) {
+  return themes.find(key => sites[key].match?.test(label));
 }
 
-function inferSafariTheme(item: SafariPageItem, hostname: string): SafariTheme {
-  const category = "categoryLabel" in item ? item.categoryLabel : "";
-  return classifySiteLabel(hostname) ?? classifySiteLabel(item.siteTitle ?? "")
-    ?? classifySiteLabel(category) ?? classifySiteLabel(item.title) ?? "neutral";
-}
-
-function getSafariSourceLabel(value: string): string {
-  const text = value.trim();
-  if (!text || text === "未记录网址") return "";
-  const candidate = /^https?:\/\//i.test(text) ? text : `https://${text}`;
-  try {
-    const host = new URL(candidate).hostname.replace(/^www\./i, "");
-    return host.includes(".") ? host : text;
-  } catch {
-    return text;
+function identifySite(item: SafariPageItem) {
+  let host = "", path = "";
+  const raw = item.urlLabel?.trim();
+  if (raw && raw !== "未记录网址") {
+    try {
+      const url = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw);
+      host = url.hostname.replace(/^www\./, "");
+      path = url.pathname;
+    } catch { /* Old records may only contain a display label. */ }
   }
+  const candidate = readBrowserText(item.siteTitle || "").title.trim();
+  const name = /https?:|www\.|[a-z0-9-]+\.[a-z]{2,}\b|^未记录网址$/i.test(candidate)
+    || candidate === readBrowserText(item.title).title ? "" : candidate;
+  const signals = [host, name, "categoryLabel" in item ? item.categoryLabel : "", item.title, path, item.content?.slice(0, 300)];
+  for (const [rank, label] of signals.entries()) {
+    const theme = label ? classifySiteLabel(label) : undefined;
+    if (theme) return { host, name, theme, rank };
+  }
+  return { host, name, theme: "neutral" as const, rank: signals.length };
 }
 
-// The original site banner used these section mastheads when an entry had no explicit site name.
-const defaultSiteMasthead: Record<SafariTheme, string> = {
-  editorial: "EDITORIAL", commerce: "SHOPPING", social: "COMMUNITY",
-  technology: "TECHNOLOGY", travel: "TRAVEL GUIDE", guide: "Auto Guide", neutral: "WEB ARTICLE",
-};
+type Identity = ReturnType<typeof identifySite>;
 
-const siteSection: Record<SafariTheme, string> = {
-  editorial: "资讯", commerce: "购物指南", social: "社区", technology: "技术资料",
-  travel: "旅行指南", guide: "用车指南", neutral: "",
-};
+function indexSites(items: SafariPageItem[]) {
+  const hosts = new Map<string, Identity>();
+  const records = new Map<SafariPageItem, Identity>();
+  for (const item of items) {
+    const site = identifySite(item);
+    // Bare placeholder domains cannot identify a shared site.
+    const key = /^example\.(com|org|net)$/.test(site.host) ? "" : site.host;
+    const shared = key && hosts.get(key);
+    if (shared) {
+      if (!shared.name) shared.name = site.name;
+      if (site.rank < shared.rank) {
+        shared.theme = site.theme;
+        shared.rank = site.rank;
+      }
+      records.set(item, shared);
+    } else {
+      if (key) hosts.set(key, site);
+      records.set(item, site);
+    }
+  }
+  return records;
+}
 
-const siteLayouts = {
-  guide: "compact", technology: "compact", neutral: "compact",
-  commerce: "paper", editorial: "paper", travel: "center", social: "center",
-} as const;
-
-const siteMarks = {
-  guide: "M1 23 13 5l5 8M8 23 18 8l5 7M12 23q7-9 21-7M18 23q6-5 14-4",
-  technology: "m11 6-9 8 9 8M23 6l9 8-9 8M20 3l-6 22",
-  neutral: "M2 21 12 7h8L10 21ZM15 21 25 7h7L23 21Z",
-  travel: "m1 18 10-11 5 5 7-9 10 13M8 21q8-6 19-5-14 3-9 5t-6 5",
-  social: "M3 3h21v14H11l-6 5v-5H3ZM28 9h4v13h-3v4l-6-4h-8",
-};
+function SiteIcon({ theme }: { theme: SafariTheme }) {
+  const { icon: Icon, color } = sites[theme];
+  return <span className="cp-safari-favicon" style={{ color, backgroundColor: color + "10" }}><Icon size={18} aria-hidden /></span>;
+}
 
 function SiteBanner({ theme, name }: { theme: SafariTheme; name: string }) {
+  const { icon: Icon, layout, section, color } = sites[theme];
   return (
-    <header className="cp-safari-site-banner">
-      {theme === "commerce" || theme === "editorial" ? (
+    <header className="cp-safari-site-banner" style={{ color }}>
+      {layout === "paper" && (
         <svg aria-hidden="true" width="150" height="68" viewBox="0 0 150 68" className="cp-site-lines">
           {Array.from({ length: 14 }, (_, i) => (
             <path key={i} transform={`translate(${i * 10 - 55} 0)`} d="M0 74C23 25 49 65 68 27S110 18 122 -10" />
           ))}
         </svg>
-      ) : (
-        <svg aria-hidden="true" width="32" height="26" viewBox="0 0 34 28" fill="none" stroke="currentColor"
-          strokeWidth={theme === "guide" ? 2.7 : 1.7} strokeLinejoin="round" strokeLinecap="round">
-          <path d={siteMarks[theme]} />
-        </svg>
       )}
+      <Icon size={layout === "center" ? 30 : 25} strokeWidth={1.85} aria-hidden />
       <span className="cp-safari-site-name" title={name}>{name}</span>
-      {siteLayouts[theme] === "compact" && siteSection[theme] && <small>{siteSection[theme]}</small>}
+      {layout === "compact" && section && <small>{section}</small>}
     </header>
   );
 }
@@ -130,13 +150,11 @@ function browserPageBlocks(content: string): PageBlock[] {
 
 type SafariPageItem = CheckPhoneBrowserPayload["history"][number] | CheckPhoneBrowserPayload["bookmarks"][number];
 
-function SafariWebpage({ item }: { item: SafariPageItem }) {
+function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity }) {
   const title = readBrowserText(item.title);
-  const source = getSafariSourceLabel(item.urlLabel);
-  const theme = inferSafariTheme(item, source);
-  const masthead = item.siteTitle?.trim()
-    ? readBrowserText(item.siteTitle).title
-    : theme === "neutral" && source ? source : defaultSiteMasthead[theme];
+  const { theme, name } = site;
+  const masthead = name || (theme === "neutral" && site.host && !/\bexample\./.test(site.host)
+    ? site.host.split(".")[0] : sites[theme].name);
   const notes = "createdAt" in item
     ? [{ label: "浏览情境", value: item.context }, { label: "当时想法", value: item.innerThought }]
     : [{ label: "收藏原因", value: item.reason }];
@@ -144,12 +162,12 @@ function SafariWebpage({ item }: { item: SafariPageItem }) {
   const body = item.content?.trim();
   const blocks = body && body !== item.title.trim() ? browserPageBlocks(body) : [];
   return (
-    <div className="cp-safari-reading-page" data-theme={theme} data-layout={siteLayouts[theme]}>
+    <div className="cp-safari-reading-page" data-theme={theme} style={{ "--site-accent": sites[theme].color } as CSSProperties} data-layout={sites[theme].layout}>
       <SiteBanner theme={theme} name={masthead} />
       <article className="cp-safari-site-article">
         <header className="cp-safari-article-heading">
-          {siteLayouts[theme] !== "compact" && siteSection[theme] && (
-            <div className="cp-safari-article-kicker">{siteSection[theme]}</div>
+          {sites[theme].layout !== "compact" && sites[theme].section && (
+            <div className="cp-safari-article-kicker">{sites[theme].section}</div>
           )}
           <h1>{title.title}</h1>
           {title.translation && <p className="cp-safari-article-subtitle">{title.translation}</p>}
@@ -251,6 +269,8 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   }
 
   const payload = snapshot?.payload ?? null;
+  const siteIndex = useMemo(() => indexSites([...(payload?.history ?? []), ...(payload?.bookmarks ?? [])]), [payload]);
+  const siteOf = (item: SafariPageItem) => siteIndex.get(item) ?? identifySite(item);
   const history = payload?.history ?? [];
   const bookmarks = payload?.bookmarks ?? [];
   const query = searchText.trim().toLocaleLowerCase();
@@ -267,7 +287,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
     <div className={`cp-browser-module cp-safari-module${selectedItem ? " is-reading" : ""}`}>
       <div key={selectedItem ? `detail:${selectedItem.id}` : "list"} className="cp-safari-content">
         {selectedItem ? (
-          <SafariWebpage item={selectedItem} />
+          <SafariWebpage site={siteOf(selectedItem)} item={selectedItem} />
         ) : <>
         <div className="cp-safari-heading">
           <div>
@@ -313,7 +333,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
               return (
                 <article key={item.id} data-list-item={item.id} className="cp-safari-row">
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
-                    <span className="cp-safari-favicon"><Globe size={17} /></span>
+                    <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title">{readBrowserText(item.title).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
@@ -329,7 +349,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
               return (
                 <article key={item.id} data-list-item={item.id} className="cp-safari-row cp-safari-bookmark-row">
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
-                    <span className="cp-safari-favicon cp-safari-bookmark-favicon"><Bookmark size={16} /></span>
+                    <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title">{readBrowserText(item.title).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
