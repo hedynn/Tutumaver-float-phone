@@ -101,7 +101,16 @@
   scroll-padding-bottom: calc(var(--chat-bottom-reserve, 120px) + 18px);
 }
 
-.chat-app .chat-room-wrapper > .page-body::after {
+/* In online rooms the anchor itself reserves the composer. A separate
+   spacer would add a second flex gap below the last message. */
+.chat-app .chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane {
+  padding-bottom: 5px;
+  scroll-padding-bottom: calc(var(--chat-bottom-reserve, 120px) + 21px);
+}
+.chat-app .chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane::after { content: none; }
+.chat-end-anchor { overflow-anchor: auto; height: 1px; }
+.chat-app .chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane > .chat-end-anchor,
+.chat-app .chat-room-wrapper:not([data-offline-mode="false"]) > .page-body::after {
   content: "";
   flex: 0 0 var(--chat-bottom-reserve, 120px);
   width: 1px;

@@ -6928,7 +6928,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     </div>
                 )}
                 {/* Scroll anchor: browser keeps this in view when content above changes height */}
-                <div style={{ overflowAnchor: 'auto', height: 1 }} />
+                <div className="chat-end-anchor" aria-hidden="true" />
             </div>
 
             {forwardDraft && createPortal(<div className="chat-forward-mask" data-theme={wrapperRef.current?.closest(".chat-app")?.getAttribute("data-chat-theme")==="dark"?"dark":"light"} onClick={event=>{if(event.target===event.currentTarget&&!forwardSending)setForwardDraft(null);}}>
