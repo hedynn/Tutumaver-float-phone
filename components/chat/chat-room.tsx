@@ -465,6 +465,37 @@ function cancelOfflineGenerationRun(sessionId: string): boolean {
 
 // ── Rich media reprocessing on mount ──────────────────────────
 
+// Float compares adjacent visible messages, independently of model batches.
+function buildFloatDisplayGroups(items: ChatMessage[], isGroup: boolean) {
+    const dateStarts = new Set<string>();
+    const consecutive = new Set<string>();
+    let previous: ChatMessage | undefined;
+    for (const message of items) {
+        if (!previous || new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime() > 60_000) {
+            dateStarts.add(message.id);
+        } else if (uiRole(previous) === uiRole(message) && uiRole(message) !== "system"
+            && (!isGroup || previous.senderCharacterId === message.senderCharacterId)) {
+            consecutive.add(message.id);
+        }
+        previous = message;
+    }
+    return { dateStarts, consecutive };
+}
+
+function ChatTimeDivider({ dateTime, kakao }: { dateTime: string; kakao: boolean }) {
+    if (kakao) return <KktDateDivider dateTime={dateTime} />;
+    return (
+        <div className="flex justify-center w-full">
+            <span className="chat-sys-msg py-[2px] px-2 rounded select-none">{formatChatUiTime(dateTime)}</span>
+        </div>
+    );
+}
+
+// Keep the original direct child structure for ordinary Float bubbles.
+function ChatBubbleLine({ wrap, children, ...props }: React.HTMLAttributes<HTMLDivElement> & { wrap: boolean }) {
+    return wrap ? <div {...props}>{children}</div> : <>{children}</>;
+}
+
 function kktCalendarDay(dateStr: string): string {
     const date = new Date(dateStr);
     return Number.isNaN(date.getTime()) ? dateStr : `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
@@ -1429,6 +1460,20 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const [bgLoading, setBgLoading] = useState(!!effectiveBackgroundImage);
 
     const wrapperRef = useRef<HTMLDivElement>(null);
+    // The skin plugin attaches its marker after mount and can be toggled live.
+    const [kakao, setKakao] = useState(false);
+    useLayoutEffect(() => {
+        const room = wrapperRef.current;
+        if (!room) return;
+        const sync = () => {
+            const style = room.getAttribute("data-ii-kkt-style");
+            setKakao(style === "flat" || style === "glass");
+        };
+        sync();
+        const observer = new MutationObserver(sync);
+        observer.observe(room, { attributes: true, attributeFilter: ["data-ii-kkt-style"] });
+        return () => observer.disconnect();
+    }, [session.id]);
     const nativeOnlineKeyboard = !offlineMode && !session.isGroup;
     useOnlineChatKeyboardInset(wrapperRef, nativeOnlineKeyboard);
 
@@ -2028,7 +2073,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     // The small “1” is session display state. A side's unanswered groups stay
     // marked until a real message from the other side arrives (not on summon).
     useEffect(() => {
-        if (session.isGroup) return;
+        if (session.isGroup || !kakao) {
+            seenKktMessageIdsRef.current = null;
+            setUnreadKktBatches(previous => previous.size ? new Set<string>() : previous);
+            return;
+        }
         const seen = seenKktMessageIdsRef.current;
         if (!seen) {
             seenKktMessageIdsRef.current = new Set(messages.map(message => message.id));
@@ -2051,7 +2100,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             }
             return next;
         });
-    }, [messages, session.isGroup]);
+    }, [messages, session.isGroup, kakao]);
 
     useEffect(() => () => {
         seenKktMessageIdsRef.current = null;
@@ -5797,7 +5846,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
     // Reuse date and batch grouping in single and group chat. A photo deck has
     // one visible representative even though its pictures are stored separately.
-    const kktDisplayGroups = useMemo(() => {
+    const displayGroups = useMemo(() => {
         const visible: ChatMessage[] = [];
         let previousPhoto: ChatMessage | null = null;
         projectedMessages.forEach((message, index) => {
@@ -5815,8 +5864,9 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             visible.push(message);
             previousPhoto = isPhoto ? message : null;
         });
-        return buildKktDisplayGroups(visible, !!session.isGroup);
-    }, [getMessageDisplayContent, projectedMessages, session.isGroup, voiceCallGroups]);
+        return kakao ? buildKktDisplayGroups(visible, !!session.isGroup)
+            : buildFloatDisplayGroups(visible, !!session.isGroup);
+    }, [getMessageDisplayContent, projectedMessages, session.isGroup, voiceCallGroups, kakao]);
 
     const getSelectableStoredMessageId = useCallback((msg: RenderChatMessage): string | null => {
         const id = msg.displaySourceId || msg.id;
@@ -6307,7 +6357,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                             : [];
                         return (
                             <div key={`vc-${vcGroup.startId}`} className="flex flex-col gap-2">
-                                {kktDisplayGroups.dateStarts.has(msg.id) && <KktDateDivider dateTime={msg.createdAt} />}
+                                {displayGroups.dateStarts.has(msg.id) && <ChatTimeDivider kakao={kakao} dateTime={msg.createdAt} />}
                                 <div
                                     onPointerDown={(e) => { e.stopPropagation(); handleMessagePointerDown(e, `vc-${vcGroup.startId}`); }}
                                     onPointerUp={(e) => handleMessagePointerUp(e)}
@@ -6453,9 +6503,10 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     const renderMsg = msg;
                     const isSystemInstruction = isSystemInstructionMessage(renderMsg);
                     const bubbleDisplayContent = getMessageDisplayContent(renderMsg);
-                    const displayGroup = kktDisplayGroups.byId.get(msg.id);
-                    const showDay = kktDisplayGroups.dateStarts.has(msg.id);
-                    const isConsecutive = !!displayGroup && displayGroup.firstId !== msg.id;
+                    const displayGroup = "byId" in displayGroups ? displayGroups.byId.get(msg.id) : undefined;
+                    const showTime = displayGroups.dateStarts.has(msg.id);
+                    const isConsecutive = "consecutive" in displayGroups ? displayGroups.consecutive.has(msg.id)
+                        : !!displayGroup && displayGroup.firstId !== msg.id;
                     // Hide bubbles with no visible content (empty text, stripped music tags, etc.)
                     const visibleContent = getChatFlowVisibleContent(renderMsg, bubbleDisplayContent);
                     const isVisualMedia = isChatVisualMedia(renderMsg);
@@ -6531,7 +6582,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     const selectableStoredId = getSelectableStoredMessageId(msg);
                     const isMultiSelectable = isMultiSelectMode && !!selectableStoredId && !hiddenEmpty;
                     const isMultiSelected = !!selectableStoredId && selectedMessageIds.has(selectableStoredId);
-                    if(msg.faceToFaceKind==="action"&&!msg.isRetracted){return <div key={msg.id} data-chat-message-batch="">{showDay&&<KktDateDivider dateTime={msg.createdAt}/>}<div id={`message-${msg.id}`} className="chat-face-to-face-action" style={{color:session.faceToFaceActionColor||undefined,fontSize:`${Math.max(70,Math.min(150,session.faceToFaceActionSize??100))}%`}} onClick={()=>{if(isMultiSelectMode&&selectableStoredId)toggleMultiSelectedMessage(selectableStoredId);}} data-selected={isMultiSelected||undefined} onPointerDown={e=>handleMessagePointerDown(e,msg.id)} onPointerUp={handleMessagePointerUp} onPointerCancel={handleMessagePointerCancel} onPointerLeave={handleMessagePointerCancel} onContextMenu={e=>{e.preventDefault();openMessageContextMenu(msg.id,bubbleContextAnchor(e.currentTarget));}}>{faceActionText(msg.content)}</div></div>;}
+                    if(msg.faceToFaceKind==="action"&&!msg.isRetracted){return <div key={msg.id} data-chat-message-batch="">{showTime&&<ChatTimeDivider kakao={kakao} dateTime={msg.createdAt}/>}<div id={`message-${msg.id}`} className="chat-face-to-face-action" style={{color:session.faceToFaceActionColor||undefined,fontSize:`${Math.max(70,Math.min(150,session.faceToFaceActionSize??100))}%`}} onClick={()=>{if(isMultiSelectMode&&selectableStoredId)toggleMultiSelectedMessage(selectableStoredId);}} data-selected={isMultiSelected||undefined} onPointerDown={e=>handleMessagePointerDown(e,msg.id)} onPointerUp={handleMessagePointerUp} onPointerCancel={handleMessagePointerCancel} onPointerLeave={handleMessagePointerCancel} onContextMenu={e=>{e.preventDefault();openMessageContextMenu(msg.id,bubbleContextAnchor(e.currentTarget));}}>{faceActionText(msg.content)}</div></div>;}
                     const blacklistEvent = msg.mediaData?.blacklistEvent;
                     const isBlacklistEventExpanded = Boolean(blacklistEvent && expandedBlacklistEventIds.has(msg.id));
                     const multiSelectWrapperProps = isMultiSelectable ? {
@@ -6545,8 +6596,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     } : {};
 
                     return (
-                        <div key={msg.id} data-chat-message-batch="" className="flex flex-col gap-4" {...(hiddenEmpty ? { style: { display: "none" } } : {})} {...(isEmptyBubble && renderMsg.reasoningText && !showDay ? { "data-reasoning-only": "" } : {})}>
-                            {showDay && <KktDateDivider dateTime={msg.createdAt} />}
+                        <div key={msg.id} data-chat-message-batch="" className="flex flex-col gap-4" {...(hiddenEmpty ? { style: { display: "none" } } : {})} {...(isEmptyBubble && renderMsg.reasoningText && !showTime ? { "data-reasoning-only": "" } : {})}>
+                            {showTime && <ChatTimeDivider kakao={kakao} dateTime={msg.createdAt} />}
                             {/* 思维链触发条（Claude app 风格）：点击打开底部弹窗 */}
                             {renderMsg.reasoningText && msg.role !== "user" && uiRole(msg) !== "system" && (
                                 <div className="chat-msg-wrapper" data-role={uiRole(msg)} data-reasoning-row="" style={{ marginBottom: -8 }}>
@@ -6739,16 +6790,16 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             className={`chat-msg-content-wrap flex flex-col min-w-0 max-w-[70%] ${isStandaloneHtmlPreview ? "chat-msg-content-wrap-html" : ""}`}
                                             {...(isStandaloneHtmlPreview ? { "data-html": "true" } : {})}
                                         >
-                                            {session.isGroup && (
+                                            {session.isGroup && (kakao || msg.role !== "user") && (
                                                 <span className={`chat-group-sender-name${msg.role === "user" ? " chat-self-sender-name" : ""}`}>{msg.role === "user"
                                                     ? groupMemberName(session, "self", null, userIdentity?.name || "我")
                                                     : groupMemberName(session, msg.senderCharacterId || "", msg.senderCharacterId ? groupCharMap.get(msg.senderCharacterId) : null, msg.senderName || "未知成员")}
                                                     {msg.role !== "user" && renderGroupRoleBadge(msg.senderCharacterId)}</span>
                                             )}
-                                            {!session.isGroup && msg.role === "user" && !isConsecutive && (
+                                            {kakao && !session.isGroup && msg.role === "user" && !isConsecutive && (
                                                 <span className="chat-self-sender-name">{quoteUserName}</span>
                                             )}
-                                            {!session.isGroup && msg.role === "assistant" && !isConsecutive && (
+                                            {kakao && !session.isGroup && msg.role === "assistant" && !isConsecutive && (
                                                 <span className="chat-kkt-sender-name">{quoteCharacterName}</span>
                                             )}
                                             {renderMsg.mediaType === "quote" && (
@@ -6756,7 +6807,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                     quoteCharacterName={quoteCharacterName} quoteUserName={quoteUserName}
                                                     charName={character?.name} userName={userIdentity?.name || "你"} isGroup={!!session.isGroup} />
                                             )}
-                                            <div className="chat-kkt-bubble-line" data-role={msg.role} data-chat-media-type={renderMsg.mediaType === "quote" ? "text" : renderMsg.mediaType || "text"} {...(batchMeta ? { "data-has-batch-meta": "" } : {})}>
+                                            <ChatBubbleLine wrap={kakao || renderMsg.mediaType === "quote"} className="chat-kkt-bubble-line" data-role={msg.role} data-chat-media-type={renderMsg.mediaType === "quote" ? "text" : renderMsg.mediaType || "text"} {...(batchMeta ? { "data-has-batch-meta": "" } : {})}>
                                             {msg.role === "user" && batchMeta}
                                             <div
                                             {...(editingMessageId !== msg.id ? {
@@ -6811,7 +6862,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             />
                                         </div>
                                         {msg.role === "assistant" && !inlineKktMeta && batchMeta}
-                                        </div>
+                                        </ChatBubbleLine>
                                         {renderMsg.mediaType === "audio" && renderMsg.mediaData?.voiceTextExpanded === true && renderMsg.mediaData?.label && (
                                     <div className="voice-msg-text-bubble">
                                         <BilingualTextBlock
