@@ -1067,9 +1067,12 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.chat-bubble-role-user[data-active],
-.chat-bubble-role-assistant[data-active] {
+/* Opening the action menu must not activate a theme's selection treatment. */
+.chat-bubble-role-user[data-context-menu-open],
+.chat-bubble-role-assistant[data-context-menu-open] {
   overflow: visible;
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent;
 }
 .chat-bubble-role-user {
   background: var(--c-bubble-self);
@@ -1374,7 +1377,7 @@
 .chat-msg-wrapper[data-role="assistant"] { justify-content: flex-start; }
 .chat-msg-wrapper[data-role="system"],
 .chat-msg-wrapper[data-role="poke"] { justify-content: center; }
-.chat-msg-wrapper[data-active] { z-index: 45; }
+.chat-msg-wrapper[data-context-menu-open] { z-index: 45; }
 .chat-msg-wrapper[data-multi-select] {
   padding-left: 36px;
   cursor: pointer;

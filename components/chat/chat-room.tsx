@@ -6455,7 +6455,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                             onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(gMsg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                                             className={vcGroup.callType === "video" && (gMsg.mediaData?.callLineKind === "action" || /^【动作】/.test(gMsg.content)) ? "chat-folded-call-action relative cursor-pointer" : `chat-bubble-role-${gMsg.role} py-2 px-3 rounded-md break-words relative cursor-pointer`}
                                                             data-ui={vcGroup.callType === "video" && (gMsg.mediaData?.callLineKind === "action" || /^【动作】/.test(gMsg.content)) ? undefined : gMsg.role === "user" ? "bubble-user" : "bubble-bot"}
-                                                            {...(activeMessageId === gMsg.id ? { "data-active": "" } : {})}
+                                                            {...(activeMessageId === gMsg.id ? { "data-context-menu-open": "" } : {})}
                                                         >
                                                             {vcGroup.callType === "video" && (gMsg.mediaData?.callLineKind === "action" || /^【动作】/.test(gMsg.content))
                                                                 ? displayCallAction((gMsg.displayProjected ? gMsg.content : renderDisplayText(gMsg.content, gMsg.role === "user" ? 1 : 2, false)).replace(/^【动作】\s*/, ""))
@@ -6619,7 +6619,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 data-role={uiRole(msg)}
                                 {...(isEmptyBubble && renderMsg.reasoningText ? { "data-reasoning-empty": "" } : {})}
                                 {...(isConsecutive ? { "data-consecutive": "" } : {})}
-                                {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
+                                {...(activeMessageId === msg.id ? { "data-context-menu-open": "" } : {})}
                                 {...multiSelectWrapperProps}
                             >
                                 {isMultiSelectable && (
@@ -6828,7 +6828,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             style={isStandaloneHtmlPreview ? STANDALONE_CARD_BUBBLE_STYLE : undefined}
                                             data-ui={msg.role === "user" ? "bubble-user" : "bubble-bot"}
                                             data-msg-id={msg.id}
-                                            {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
+                                            {...(activeMessageId === msg.id ? { "data-context-menu-open": "" } : {})}
                                             >
                                             {/* Message Actions Popup */}
                                             {activeMessageId === msg.id && renderBubbleContextMenu(msg)}
