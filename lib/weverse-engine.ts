@@ -4,11 +4,10 @@ import { liveInteractionHints } from "./live-interaction-hints";
 import {contentPrompt} from './content-prompt-settings';
 import { LIVE_CHINESE_PROXY_RULE } from "./live-chinese-proxy";
 // Public audiences must receive only published dialogue/visible scenes; never host-private calendar or memories.
-import { loadSchedulePrompts } from "./schedule-prompt-settings";
 import { publicCalendarContext } from "./calendar-public-context";
 import { schedulePublicContentSuffix } from "./schedule-public-content";
 import { weverseLiveAvailability } from "./weverse-live-availability";
-import { publicLiveContext, worldlineContextForApp } from "./worldline-storage";
+import { publicLiveContext } from "./worldline-storage";
 import { photoStoryReplyContext } from "./photo-story-data";
 import { translateContentTexts } from "./content-translation";
 import { allowMediaIntent, recordMediaDecision } from "./media-preferences";
@@ -33,7 +32,7 @@ import { prepareShortTermContext } from "./short-term-assembler";
 import { loadOwnerCalendarPlans } from "./calendar-storage";
 import { buildCharacterTimeContext, buildGroupTimeContext, getSystemTimeZone, formatZonedChineseDateTime, getZonedWeekday } from "./character-time";
 import { loadPhotoLibrary } from "./photo-library-storage";
-import { loadWeverseState, type WeverseComment, type WeverseCommunity, type WeversePost, type WeverseSettings, type WeverseLive, type WeverseScheduleItem, type WeverseScheduleType } from "./weverse-storage";
+import { loadWeverseState, type WeverseComment, type WeverseCommunity, type WeversePost, type WeverseSettings, type WeverseLive } from "./weverse-storage";
 
 export type WeverseMediaIntent = "selfie" | "portrait" | "group" | "food" | "scenery" | "object" | "pet" | "official" | "other";
 
@@ -80,20 +79,6 @@ export type GeneratedWeverseFanComment = {
 export type GeneratedWeverseArtistReply = {
   original: string;
   translated: string;
-};
-
-export type GeneratedWeverseScheduleItem = {
-  contentDescription?: string; publicAt?: string;
-  type: WeverseScheduleType;
-  visibility: "public" | "internal";
-  title: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  location?: string;
-  memberCharacterIds: string[];
-  calendarSync: boolean;
-  busyLevel?: 1 | 2 | 3 | 4;
 };
 
 type ResolvedGeneration = {
@@ -594,103 +579,6 @@ export async function generateWeverseArtistReply(
   const translated = String(parsed?.translated ?? original).trim() || original;
   if (!original && !translated) return null;
   return { original: original || translated, translated: translated || original };
-}
-
-
-function scheduleType(value: unknown): WeverseScheduleType {
-  const text = String(value ?? "").trim().toLowerCase();
-  return ["media","anniversary","performance","recording","shoot","brand","release","other"].includes(text)
-    ? text as WeverseScheduleType : "other";
-}
-
-function communityCalendarContext(community: WeverseCommunity, now: Date): string {
-  const rows: string[] = [];
-  const threshold = now.getTime() - 7 * 86400000;
-  for (const characterId of community.memberCharacterIds) {
-    const character = loadCharacters().find((item) => item.id === characterId);
-    const items = loadOwnerCalendarPlans("character", characterId)
-      .flatMap((plan) => plan.items)
-      .filter((item) => new Date(`${item.date}T${item.endTime || "23:59"}:00`).getTime() >= threshold)
-      .sort((a,b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
-      .slice(0, 16);
-    if (!items.length) continue;
-    rows.push(`${character?.name || characterId}：${items.map((item) => `${item.date} ${item.startTime}-${item.endTime} ${item.title}${item.contentDescription ? `｜内容底稿：${item.contentDescription}` : ""}${item.location ? ` @${item.location}` : ""}`).join("；")}`);
-  }
-  return rows.length ? rows.join("\n") : "成员手机日历中暂无可参考的近期工作安排。";
-}
-
-export async function generateWeverseScheduleBatch(
-  community: WeverseCommunity,
-  existing: WeverseScheduleItem[],
-  options?: { now?: Date; startDate?: string; endDate?: string; count?: number },
-): Promise<GeneratedWeverseScheduleItem[]> {
-  const resolved = await resolveCommunityApi(community);
-  const now = options?.now ?? new Date();
-  const identity = community.userIdentityId ? resolveUserIdentity(undefined,"weverse") : null;
-  const characters: Array<{id: string; name: string; persona?: string; timeZone?: string}> = loadCharacters().filter(item => community.memberCharacterIds.includes(item.id));
-  if (community.userIdentityId) {
-    const id = `user:${community.userIdentityId}`;
-    const profile = community.memberProfiles[id];
-    characters.push({ id, name: profile?.displayName || (identity?.id === community.userIdentityId ? identity.name : community.name), persona: profile?.bio || "", timeZone: getSystemTimeZone() });
-  }
-  const memberRows = characters.map((item) => `${item.id} = ${item.name}：${(item.persona||"").slice(0,1200)}`).join("\n").slice(0,6000);
-  const existingRows = existing
-    .filter((item) => item.communityId === community.id)
-    .sort((a,b) => a.startsAt-b.startsAt)
-    .slice(-24)
-    .map((item) => `${new Date(item.startsAt).toISOString()} | ${item.type} | ${item.title}${item.contentDescription ? `｜内容底稿：${item.contentDescription}` : ""} | members=${item.memberCharacterIds.join(",")}`)
-    .join("\n") || "暂无 Weverse Schedule 条目。";
-  const messages: LLMMessage[] = [
-    {
-      role: "system",
-      content: [
-        `为 Weverse「${community.name}」生成日程。`,
-        loadSchedulePrompts().weverse,
-        "公开日程标题和时间提前可见；contentDescription用一两句写清具体内容，到publicAt解锁，留空按开始时间解锁。location可留空或填发布平台。",
-        `参考时间：${now.toISOString()}。成员 ID：\n${memberRows || "无"}`,
-        options?.startDate && options?.endDate ? `补充 ${options.startDate} 至 ${options.endDate} 的历史公开日程，参考当时的职业阶段。数量约 ${options.count || 6} 条。` : "补充未来4至6周的少量具体事项，节奏随工作推进自然疏密。",
-        "分类：performance舞台/活动，brand品牌/时尚活动，media节目播出/幕后/采访公开，release作品/预告/专辑发布，anniversary纪念节点。visibility统一public。",
-        "实际参加的工作calendarSync=true，安排合理准备与通勤，并参考已有占用时段；上线或播出节点calendarSync=false。busyLevel按手机可用程度填1随时回复、2短暂回复、3忙时等待、4无法看手机；发布节点填1。内部工作和私人生活由手机日历管理。",
-        worldlineContextForApp("weverse", {publicEvents:true}).slice(0,2400),
-        publicLiveContext("weverse"),
-        `现有 Weverse Schedule：\n${existingRows}`,
-        `成员手机日历参考：\n${communityCalendarContext(community, now)}`,
-        "memberCharacterIds 只能使用上面提供的真实 ID；团体共同活动可填多个。",
-        `只输出 JSON，不要 Markdown。格式：{"items":[{"visibility":"public","type":"performance","title":"...","contentDescription":"一两句具体看点","publicAt":"","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","location":"...或空","memberCharacterIds":["真实ID"],"calendarSync":true,"busyLevel":3}]}。只返回有依据的具体事项。`,
-      ].join("\n"),
-    },
-    { role: "user", content: "刷新生成这段时间的 Community Schedule。" },
-  ];
-  const raw = await sendLLMRequest(resolved.apiConfig, resolved.preset, messages, resolved.regexes, { characterName: `Weverse Schedule:${community.name}` }, { operation: "generateWeverseScheduleBatch", appId: "weverse", appTags: ["weverse","schedule"], skipOutputRegex: true });
-  const parsed = extractJsonObject(raw);
-  const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
-  const allowed = new Set(community.memberCharacterIds);
-  return rawItems.slice(0, options?.count || 12).map((rawItem) => {
-    const item = rawItem && typeof rawItem === "object" ? rawItem as Record<string, unknown> : {};
-    const date = String(item.date ?? "").trim();
-    const startTime = String(item.startTime ?? "").trim();
-    const endTime = String(item.endTime ?? "").trim();
-    const title = String(item.title ?? "").trim();
-    const members = Array.isArray(item.memberCharacterIds) ? item.memberCharacterIds.map(String).filter((id) => allowed.has(id)) : [];
-    const type = scheduleType(item.type);
-    const visibility: "internal" | "public" = "public";
-    const normalizedType: WeverseScheduleType = ["performance", "brand", "anniversary", "release", "media"].includes(type) ? type : "media";
-    const calendarSync = item.calendarSync === true;
-    return {
-      type: normalizedType,
-      contentDescription: typeof item.contentDescription === "string" ? item.contentDescription.slice(0,4000) : undefined,
-      publicAt: typeof item.publicAt === "string" ? item.publicAt : undefined,
-      visibility,
-      title,
-      date,
-      startTime,
-      endTime,
-      location: String(item.location ?? "").trim() || undefined,
-      memberCharacterIds: members.length ? Array.from(new Set(members)) : community.memberCharacterIds.slice(),
-      calendarSync,
-      busyLevel: calendarSync ? ([1,2,3,4].includes(Number(item.busyLevel)) ? Number(item.busyLevel) as 1|2|3|4 : 3) : 1,
-    };
-  }).filter((item) => /^\d{4}-\d{2}-\d{2}$/.test(item.date) && /^\d{2}:\d{2}$/.test(item.startTime) && /^\d{2}:\d{2}$/.test(item.endTime) && Boolean(item.title));
 }
 
 export type GeneratedWeverseLiveSegment = {

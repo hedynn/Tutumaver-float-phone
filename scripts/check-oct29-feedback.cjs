@@ -5,7 +5,7 @@ const logic=load('lib/generation-feedback.ts');
 assert.equal(logic.generationOutcome('已添加 10 条，另有 0 条待调整'),'success');assert.equal(logic.generationOutcome('已补充 0 条历史日程'),'empty');assert.equal(logic.generationOutcome('本次没有新的评论'),'empty');assert.equal(logic.generationOutcome('生成失败：401'),'error');assert.equal(logic.generationOutcome('新帖已生成；后续评论生成失败'),'warning');assert.equal(logic.chooseGenerationOutcome(['正在生成…','生成失败：网络中断'],'正在生成').kind,'error');assert.equal(logic.chooseGenerationOutcome(['正在补充评论…','已加载 3 条新评论'],'正在生成').kind,'success');assert.equal(logic.chooseGenerationOutcome([], '正在生成私信回复…').kind,'success');
 const ui=load('components/generation-feedback.tsx',{'@/lib/generation-feedback':logic});
 for(const kind of ['success','error','warning','empty']){
- const html=renderToStaticMarkup(React.createElement(ui.GenerationFeedback,{activeLabel:null,result:{text:'测试结果',kind},onDismiss(){}}));assert(html.includes(`data-state="${kind}"`));assert(html.includes('关闭生成结果'));
+ const html=renderToStaticMarkup(React.createElement(ui.GenerationFeedback,{activeLabel:null,result:{text:'测试结果',kind},onDismiss(){}}));assert(html.includes(`data-state="${kind}"`));assert(html.includes('测试结果')&&html.includes('operation-feedback-toast'));
 }
 const active=renderToStaticMarkup(React.createElement(ui.GenerationFeedback,{activeLabel:'正在生成 WVS 日程…',detail:'正在补充 2/5…',result:null,onDismiss(){}}));assert(active.includes('aria-busy="true"'));assert(active.includes('正在补充 2/5'));assert(!active.includes('关闭生成结果'));assert(!active.includes('%'));
 // Run the actual hook through a small deterministic hook lifecycle harness.

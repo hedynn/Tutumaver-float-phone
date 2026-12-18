@@ -71,7 +71,7 @@ const taskNames:Record<string,string>={
  generateCharacterInterviewAnswer:'嘉宾回答',generateWorldSkeleton:'生成世界',characterReact:'同行角色反应',companionDeclare:'同行角色宣言',generateAdventureSummary:'冒险总结',
  summonNetflix:'观影对话',translateNovelTo:'小说翻译',generateShoppingCatalog:'商品批量生成',generateShoppingSearchResults:'商品搜索',
  generateStoryCompletion:'剧情续写',generateTheqooPosts:'帖子与首批评论',generateTheqooMoreComments:'更多评论',generateTheqooCommentFollowups:'评论后续',
- generateWeverseArtistPost:'成员发帖',generateWeverseCommunities:'批量社区动态',generateWeverseOfficialPost:'官方发帖',generateWeverseOfficialNotice:'官方公告',generateWeverseFanBatch:'粉丝动态',generateWeverseArtistReply:'成员评论回复',generateWeverseScheduleBatch:'公开日程',
+ generateWeverseArtistPost:'成员发帖',generateWeverseCommunities:'批量社区动态',generateWeverseOfficialPost:'官方发帖',generateWeverseOfficialNotice:'官方公告',generateWeverseFanBatch:'粉丝动态',generateWeverseArtistReply:'成员评论回复',
  generateXiaohongshuNpcFeed:'路人推荐流',generateXiaohongshuCharacterActivity:'角色动态',generateXiaohongshuNpcDmReply:'路人私信',translateVideoTexts:'视频翻译',
  generateCheckPhoneManifest:'手机总览',generateCheckPhoneAppBatch:'批量 App 内容',requestPhonePlay:'查手机互动',
 

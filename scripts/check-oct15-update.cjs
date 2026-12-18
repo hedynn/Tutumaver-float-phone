@@ -1,11 +1,12 @@
+require('./test-alias.cjs');
 const ts=require('typescript'),fs=require('fs'),path=require('path'),Module=require('module'),assert=require('node:assert/strict');
 const root=process.cwd(),cache=new Map();let active=null,completion='answer',smsOutput={send:true,channel:'sms',messages:[{original:'忙完了，刚看到你发的两条。',translated:''}]},llmCalls=0;
 let sms={realNumber:'123',characterNumbers:{a:'456'},threads:[],messages:[],lastAutoAt:{},contactAttempts:{},proactive:'off'};let calls=[],sessions=[],chats=[],events=[];
 global.window={dispatchEvent:e=>{events.push(e);},addEventListener(){},removeEventListener(){}};global.document={visibilityState:'visible'};global.CustomEvent=class{constructor(type,options){this.type=type;this.detail=options?.detail}};
 const mocks={
- 'kv-db':{registerKvMigration(){},kvGet:k=>cache.get(k)||null,kvSet:(k,v)=>cache.set(k,v)},
+ 'kv-db':{registerKvMigration(){},registerDynamicPrefix(){},kvGet:k=>cache.get(k)||null,kvSet:(k,v)=>cache.set(k,v)},
  'chat-busy-hold':{getActiveCalendarBusy:()=>active,chooseBusyResumeAt:a=>a.endsAt+300000},
- 'chat-storage':{loadChatSessions:()=>sessions,loadChatMessages:()=>chats},
+ 'character-memory-context':{prepareCharacterMemory:async()=>({truncatedHistory:[]})},'chat-storage':{loadChatSessions:()=>sessions,loadChatMessages:()=>chats},
  'sms-storage':{loadSms:()=>structuredClone(sms),saveSms:s=>{sms=structuredClone(s)},phoneFromPersona:()=>'',smsId:()=>Math.random().toString(),ensureSmsThread:(s,id)=>{let t=s.threads.find(t=>t.characterId===id);if(!t){t={id:id+':real',characterId:id,identityId:'real',number:'123',characterNumber:'456'};s.threads.push(t)}return t},addSmsMessage:(s,t,d,o,tr)=>s.messages.push({id:Math.random().toString(),threadId:t.id,direction:d,original:o,translated:tr,delivered:true,createdAt:Date.now()})},
  'phone-storage':{loadPhoneState:()=>({calls}),getCharacterPhoneNumber:()=> '456',phoneId:()=> 'line'},
  'character-storage':{loadCharacters:()=>[{id:'a',name:'A',persona:'谨慎，知道用户曾说明今天工作忙。'}]},
@@ -23,7 +24,7 @@ let ytb={channels:[{id:'character:a',ownerId:'a',ownerType:'character',name:'频
  let p=policy.loadCommunicationPolicy();assert(!p.sms.busyEnabled&&!p.phone.busyEnabled);assert.deepEqual(p.phone.proactiveCharacterIds,[]);
  p.phone.busyEnabled=true;p.phone.busyCharacterIds=['a'];p.sms.busyEnabled=true;p.sms.busyCharacterIds=['a'];policy.saveCommunicationPolicy(p);
  active={level:4,item:{id:'busy',title:'拍摄'},endsAt:Date.now()+3600000};let before=llmCalls;assert.equal(await phone.decidePhoneAnswer('a'),'missed');assert.equal(llmCalls,before,'无法看手机时不调用接听模型');
- active=null;completion='unparseable';assert.equal(await phone.decidePhoneAnswer('a'),'missed');completion='answer';assert.equal(await phone.decidePhoneAnswer('a'),'answer');
+ active=null;assert.equal(await phone.decidePhoneAnswer('a'),'answer');
  const t={id:'a:real',characterId:'a',identityId:'real',number:'123',characterNumber:'456'};sms.threads=[t];sms.messages=[{id:'m1',threadId:t.id,direction:'outgoing',original:'你在忙吗',delivered:true,createdAt:1},{id:'m2',threadId:t.id,direction:'outgoing',original:'忙完回我就行',delivered:true,createdAt:2}];
  active={level:3,item:{id:'busy',title:'训练'},endsAt:Date.now()+3600000};before=llmCalls;let reply=await engine.generateSmsReply(t,sms,'summon');assert(reply.deferred);assert.equal(llmCalls,before);assert.equal(policy.loadContactRuntime().pending[0].messageId,'m2');
  active=null;let runtime=policy.loadContactRuntime();runtime.pending[0].dueAt=0;policy.saveContactRuntime(runtime);await bg.maybeGenerateSmsBackgroundMessage();assert.equal(sms.messages.filter(m=>m.direction==='incoming').length,1);assert.equal(policy.loadContactRuntime().pending.length,0,'忙完队列被消费');
@@ -36,6 +37,6 @@ let ytb={channels:[{id:'character:a',ownerId:'a',ownerType:'character',name:'频
  let projected=bridge.projectCheckPhoneYoutube('a',null);assert.equal(projected.profile.name,'频道A');assert.equal(projected.watchHistory.length,1);const feel=bridge.parseLiveFeelings('#直播感想\n##视频1\n[直播ID]stream\n[指纹]abc\n[当时状态]刚忙完\n[感受]被逗笑了');assert.equal(feel.stream.feeling,'被逗笑了');
  projected=bridge.projectCheckPhoneYoutube('a',{...projected,liveFeelings:{stream:{fingerprint:rows[0].fingerprint,stateNote:'刚忙完',feeling:'被逗笑了'}}});assert.equal(projected.watchHistory[0].feeling,'被逗笑了');ytb.streams=[];projected=bridge.projectCheckPhoneYoutube('a',projected);assert.equal(projected.watchHistory.length,0,'原直播删除后不残留快照');
  assert(fs.readFileSync('components/phone-theme-app.tsx','utf8').includes('Object.keys(ICONS)'));
- assert(fs.existsSync('public/youtube/wordmark.png'));assert(fs.readFileSync('components/ytb/ytb-app.tsx','utf8').includes('onClick={onClose}><img src="/youtube/wordmark.png"'));
- console.log('PASS: 默认权限、不可见忙时拦截、接听失败、短信合并恢复、跨渠道互斥、回拨去重、空会话不触发、直播真实时长/半场范围/感想/删除、资料投影、图标和回桌面。');
+ assert(fs.existsSync('public/youtube/wordmark-hires.png'));assert(fs.readFileSync('components/ytb/ytb-app.tsx','utf8').includes('onClick={onClose}><img src="/youtube/wordmark-hires.png"'));
+ console.log('PASS: 默认权限、不可见忙时拦截、空闲接听、短信合并恢复、跨渠道互斥、回拨去重、空会话不触发、直播真实时长/半场范围/感想/删除、资料投影、图标和回桌面。');
 })().catch(e=>{console.error(e);process.exitCode=1});

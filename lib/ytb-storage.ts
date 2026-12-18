@@ -59,7 +59,7 @@ export function loadYtbState(): YtbState {
     }
     next.channels = next.channels.map(c => c.ownerType === "npc" ? { ...c, avatar: YTB_STRANGER_AVATAR } : c);
     next.threads = next.threads.map(t => ({ ...t, messages: t.messages.map(m => next.channels.some(c => c.id === m.senderId && c.ownerType === "npc") ? { ...m, avatar: YTB_STRANGER_AVATAR } : m) }));
-    next.notes = next.notes.map(n => true ? { ...n, avatar: YTB_STRANGER_AVATAR } : n);
+    next.notes = next.notes.map(n => ({ ...n, avatar: YTB_STRANGER_AVATAR }));
     next.groups = next.groups.map(g => ({ ...g, messages: g.messages.map(m => !next.channels.some(c => c.id === m.senderId) ? { ...m, avatar: YTB_STRANGER_AVATAR } : m) }));
     next.streams = next.streams.map(s => ({ ...s, calls: s.calls.map(c => !c.channelId ? { ...c, avatar: YTB_STRANGER_AVATAR } : c) }));
     next.deals = next.deals.filter(d => d.status !== "declined");

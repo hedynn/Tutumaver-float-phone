@@ -1,6 +1,7 @@
+require('./test-alias.cjs');
 const ts=require('typescript'),fs=require('fs'),path=require('path'),Module=require('module'),assert=require('node:assert/strict');
 const root=process.cwd();let items=[{id:'night',date:'2026-10-14',startTime:'23:00',endTime:'02:00',busyLevel:4,title:'跨夜拍摄',location:''}];
-const mocks={'kv-db':{registerDynamicPrefix(){},kvGet(){return null},kvSet(){},kvRemove(){}},'character-storage':{loadCharacters:()=>[{id:'a',timeZone:'Asia/Seoul'}]},'calendar-storage':{loadOwnerCalendarPlans:()=>[{items}]}};
+const mocks={'kv-db':{registerDynamicPrefix(){},registerKvMigration(){},kvGet(){return null},kvSet(){},kvRemove(){}},'character-storage':{loadCharacters:()=>[{id:'a',timeZone:'Asia/Seoul'}]},'calendar-storage':{loadOwnerCalendarPlans:()=>[{items}]}};
 const orig=Module._load;Module._load=function(req,parent,...rest){const name=path.basename(req).replace(/\.ts$/,'');if(parent?.filename.startsWith(root+'/lib/')&&mocks[name])return mocks[name];return orig.call(this,req,parent,...rest)};
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,f);
 const {getActiveCalendarBusy}=require('../lib/chat-busy-hold.ts');

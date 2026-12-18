@@ -39,7 +39,7 @@ function load(name){if(cache[name])return cache[name];const exports=cache[name]=
  response=url=>{const u=new URL(url),offset=Number(u.searchParams.get('offset'));return {items:offset===0?[{id:'one',name:'First'}]:[{id:'two',name:'Second'}],more:offset===0};};const before=calls.length;assert.equal((await om.openMusicLibraryAll('tencent','albums')).length,2);assert.deepEqual(calls.slice(before).map(c=>new URL(c.url).searchParams.get('offset')),['0','100']);
  response={items:[{id:'repeated',name:'Repeated'}],more:true};await assert.rejects(()=>om.openMusicLibraryAll('tencent','albums'),/分页未推进/);
  response={url:'https://audio.example/clip',preview:true};assert.equal((await service.getNeteasePlayInfo(123)).trial,true);
- response={status:502,code:'UPSTREAM_SCHEMA_CHANGED'};await assert.rejects(()=>service.getSongCommentPage(123),/502/);
+ response={status:502,code:'UPSTREAM_SCHEMA_CHANGED'};await assert.rejects(()=>service.getSongCommentPage(123),/评论加载失败，请重试/);
  assert(calls.every(c=>new URL(c.url).hostname==='openmusic.example'&&c.options.headers.Authorization==='Bearer test-token'&&c.options.redirect==='error'&&!c.url.includes('test-token')));
  om.saveOpenMusicConfig({...om.loadOpenMusicConfig(),enabled:false});assert.equal(qq.loadQQMusicConfig().baseUrl,'https://qq.example');
  console.log('PASS: OpenMusic normalized dual-source contracts, authenticated requests, comments cursor and legacy settings isolation (mocked)');

@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const root=path.resolve(__dirname,'..'),kv=new Map(),assetsDeleted=[],chars=[{id:'a',name:'甲'},{id:'b',name:'乙'},{id:'c',name:'丙'}];
 const cache={},mocks={
- './kv-db':{kvGet:k=>kv.get(k),kvSet:(k,v)=>kv.set(k,v),registerKvMigration(){}},
+ './kv-db':{kvGet:k=>kv.get(k),kvSet:(k,v)=>kv.set(k,v),registerKvMigration(){},registerDynamicPrefix(){}},
  './settings-storage':{resolveUserIdentity:()=>({id:'u',name:'用户'})},
  './character-storage':{loadCharacters:()=>chars},
  './calendar-master':{reconcileCalendarMaster(){},calendarWeverseKey:i=>i.externalId||i.sharedGroupId||i.id},
