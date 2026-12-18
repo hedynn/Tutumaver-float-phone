@@ -5301,9 +5301,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             }
         }
 
-        // 编辑只改文字，不改这批消息生成时所处的状态栏模式——沿用原戳，
-        // 否则编辑一次就退回原生渲染，而且切回原生后再编辑又会反向串档。
+        // 已有面板保留原来的渲染方式；第一次补面板才采用当前会话的模板。
         const originalStatusRegionMode = batchMessages.find(m => m.statusRegionMode === "custom")?.statusRegionMode;
+        const statusRegionMode = statusPanel && (
+            originalStatusRegionMode || (!session.isGroup && customStatusActive && !batchMessages.some(m => m.statusPanel))
+        ) ? "custom" as const : undefined;
 
         void saveEditedReply(() => replaceResponseBatchWithParts(
             session.id,
@@ -5312,7 +5314,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             normalizedParts,
             {
                 statusPanel,
-                statusRegionMode: originalStatusRegionMode,
+                statusRegionMode,
                 innerMonologue,
                 stateValues: stateValues.length > 0 ? stateValues : undefined,
                 freshStateValues,

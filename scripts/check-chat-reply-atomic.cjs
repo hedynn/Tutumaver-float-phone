@@ -27,14 +27,14 @@ const api = mod.exports;
 const source = fs.readFileSync("components/chat/chat-room.tsx", "utf8");
 const editor = source.slice(source.indexOf("    const closeReplyEditor ="), source.indexOf("    const handleMessagePointerDown ="));
 const editorJs = esbuild.transformSync(editor, { loader: "ts" }).code;
-function createReplyEditor(session) {
+function createReplyEditor(session, {customStatusActive = false, bodyOnly = false} = {}) {
   const group = !!session.isGroup;
-  const draft = group ? "[A]: [状态栏]心情=平静[/状态栏]\n\n新的正文\n\n[表情包:抱]\n\n新的结尾\n[B]: [状态栏]心情=开心[/状态栏]\n\n乙的结尾"
+  const draft = bodyOnly ? "纯正文编辑" : group ? "[A]: [状态栏]心情=平静[/状态栏]\n\n新的正文\n\n[表情包:抱]\n\n新的结尾\n[B]: [状态栏]心情=开心[/状态栏]\n\n乙的结尾"
                       : "[状态栏]心情=安心[/状态栏]\n\n新的正文\n\n[表情包:抱]\n\n新的结尾";
   const state = { closed: 0, toasts: [], states: [], sync: 0, saving: { current: false } };
   let counter = 0;
   const scope = {
-    ...api, session, editingResponseContent: draft, editingResponseRoundId: group ? "round" : null,
+    ...api, session, customStatusActive, editingResponseContent: draft, editingResponseRoundId: group ? "round" : null,
     editingResponseBatchId: group ? null : "batch",
     savingEditedResponseRef: state.saving, setSavingEditedResponse: value => state.states.push(value), setActiveMessageId: () => {},
     setEditingResponseBatchId: () => {}, setEditingResponseRoundId: () => {},
@@ -73,6 +73,19 @@ function createReplyEditor(session) {
         ...(id === "user" ? {} : {responseBatchId:"batch", ...(group ? {responseRoundId:"round",senderCharacterId:"A"} : {lettersRequestId:originId})}),
         ...extra };
     }
+  }
+  const statusCases = [
+    { original: {}, enabled: true, expected: "custom" },
+    { original: {}, enabled: false, expected: undefined },
+    { original: {statusPanel: "心情=旧面板"}, enabled: true, expected: undefined },
+    { original: {statusPanel: "心情=旧面板", statusRegionMode: "custom"}, enabled: false, expected: "custom" },
+    { original: {statusPanel: "心情=旧面板", statusRegionMode: "custom"}, enabled: true, bodyOnly: true, expected: undefined },
+  ];
+  for (const [index, scenario] of statusCases.entries()) {
+    const privateSession = { ...sample[0], id: "status-" + index, contactId: "status-char-" + index };
+    await sessions.put(privateSession);
+    await messages.put({ id: privateSession.id + "-original", sessionId: privateSession.id, order: 1,
+      role: "assistant", content: "旧正文", createdAt: "2026-01-01T00:01:00Z", responseBatchId: "batch", ...scenario.original });
   }
   await api.hydrateChatStorage();
   const stable = async session => ({
@@ -137,5 +150,16 @@ function createReplyEditor(session) {
   }
   assert.equal(replacementEvents.length, 1, "private replacement notification happens only after a successful commit; group unchanged");
   assert.equal(replacementEvents[0].messages[0].content,"新的正文");
+  for (const [index, scenario] of statusCases.entries()) {
+    const privateSession = { ...sample[0], id: "status-" + index, contactId: "status-char-" + index };
+    const editor = createReplyEditor(privateSession, { customStatusActive: scenario.enabled, bodyOnly: scenario.bodyOnly });
+    editor.handleEditResponseSave();
+    await poll(() => !editor.state.saving.current);
+    assert.equal(editor.state.closed, 1);
+    const rows = (await stable(privateSession)).disk;
+    assert.equal(rows[0].statusPanel, scenario.bodyOnly ? "" : "心情=安心");
+    assert.equal(rows[0].statusRegionMode, scenario.expected);
+    assert(rows.slice(1).every(row => !row.statusRegionMode));
+  }
   console.log("PASS: real private/group editor and IndexedDB; write/preview errors roll back, draft kept, double tap ignored, successful edit preserves photos, stickers, historical modes, order and preview");
 })().then(()=>{dom.window.close();process.exit(0);}).catch(error=>{console.error(error);process.exit(1);});
