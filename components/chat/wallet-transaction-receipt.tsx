@@ -1,9 +1,10 @@
 "use client";
 
 import "@/styles/wallet-slips.css";
-import { balancedItems, resolveSlip, slipFields, type Slip } from "@/lib/wallet-slip";
+import { balancedItems, fuelDetailFields, getReceiptMasthead, resolveFuelReceiptHeading, resolveSlip, slipFields, type Slip } from "@/lib/wallet-slip";
 import { Fragment, type CSSProperties, useEffect, useId, useRef } from "react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
+import { splitBilingualText } from "@/lib/bilingual-text";
 import { formatCurrencyAmount } from "@/lib/wallet-storage";
 import type { WalletCurrency, WalletTransaction } from "@/lib/wallet-types";
 import styles from "./wallet-transaction-receipt.module.css";
@@ -88,11 +89,12 @@ function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,a
   </>;
   const category=t.category || "交易";
   const items=balancedItems(slip,t.amount,currency);
-  const captions:Record<string,string>={fuel:"加油凭条", service:"服务结算", general:"交易凭条", exchange:"兑换回单"};
+  const captions:Record<string,string>={service:"服务结算", general:"交易凭条", exchange:"兑换回单"};
   const sum=type==="exchange"?"兑换金额":type==="general"?"交易金额":type==="toll"?"通行费合计":type==="florist" && /尾款/.test(t.title+t.detail)?"尾款合计":"实付合计";
-  const title=<h2 id={headingId}>{type==="market" && <svg className="logo" viewBox="0 0 52 40" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 17H45L40 35H12ZM13 17L20 6M39 17L32 6M18 22L19 30M26 22V30M34 22L33 30M3 17H49"/></svg>}<CheckPhoneBilingualText text={t.title} tone="assets"/></h2>;
+  const { heading, subtitle } = getReceiptMasthead(t.title, slip, !!splitBilingualText(t.title));
+  const title=<h2 id={headingId}>{type==="market" && <svg className="logo" viewBox="0 0 52 40" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 17H45L40 35H12ZM13 17L20 6M39 17L32 6M18 22L19 30M26 22V30M34 22L33 30M3 17H49"/></svg>}<CheckPhoneBilingualText text={heading} tone="assets"/></h2>;
   const amountNode=<div className="amount">{amount}</div>;
-  const style={"--folds":paperFolds(number,Object.keys(paperTypes).indexOf(type)),clipPath:["parking","market","dining","florist","fuel","service","general"].includes(type)?cut:undefined} as CSSProperties;
+  const style={"--folds":paperFolds(number,Object.keys(paperTypes).indexOf(type)),clipPath:["parking","market","dining","florist","service","general"].includes(type)?cut:undefined} as CSSProperties;
   const adjustNote=["dividend","bond","fundReturn","maturity","trade"].includes(type);
   const memo=t.detail && <div className={adjustNote?"notes reference-note":bank?"notes":"memo"}>
     {adjustNote ? <span>记录说明</span> : <em>记录说明</em>}<CheckPhoneBilingualText text={t.detail} tone="assets"/>
@@ -100,6 +102,23 @@ function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,a
   const footer=<div className={bank?"ref":"slipfoot"}>
     {/^\d+$/.test(number) && <TransactionBarcode number={number}/>}交易单号 {number}
   </div>;
+  if (type==="fuel") {
+    const { heading, issuer } = resolveFuelReceiptHeading(slip,t.title);
+    const detailFields = fuelDetailFields.filter(value);
+    return <div className="ticket" style={style}>
+      {issuer && <div className="fuel-machine-source">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M2 21h14M6 7h6v5H6zM14 11h2a2 2 0 0 1 2 2v4a2 2 0 0 0 4 0V9l-3-3"/></svg>
+        <CheckPhoneBilingualText text={issuer} tone="assets"/>
+      </div>}
+      <h2 id={headingId}><CheckPhoneBilingualText text={heading} tone="assets"/></h2>
+      <div className="fuel-machine-label">加油交易凭条</div>
+      {detailFields.length>0 && <dl className="fuel-machine-details">
+        {detailFields.map(field=><div key={field}><dt>{labels[field]}</dt><dd>{value(field)}</dd></div>)}
+      </dl>}
+      <div className="fuel-machine-total"><span>实付合计</span><strong>{amount}</strong></div>
+      {rows(["method"])}{basic}{memo}{footer}
+    </div>;
+  }
   if (type==="parking") {
     const mixed=/茶饮|饮品|热饮|咖啡|餐饮|附带|及便民/.test(t.title+t.detail) || !!value("note");
     return <div className="ticket" style={style}>
@@ -158,6 +177,7 @@ function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,a
     {type==="florist" && <div className="scriptname">Fleur &amp; Stem</div>}
     {type==="dividend" ? <div className="intro"><div className="caption">{category} · 到账通知</div>{title}{amountNode}</div> : <>
       {title}
+      {subtitle && <div className="receipt-subtitle">{subtitle}</div>}
       {bank ? <><div className="caption">{category} · 入账回单</div><div className="sumrow">入账合计{amountNode}</div></>
         : type==="repayment" ? <div className="amountbox">本次还款合计<b>{amount}</b></div>
         : type==="toll" ? <div className="slipdate">{category}　/　通行明细</div> : <div className="kicker">{category}</div>}

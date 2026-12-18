@@ -1,0 +1,110 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const ts = require("typescript");
+
+function transpile(path, extra = "", extraImports = {}) {
+  const exports = {};
+  const compiled = ts.transpileModule(fs.readFileSync(path, "utf8") + extra, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  vm.runInNewContext(compiled, {
+    exports, URL, console, require: id => {
+      if (Object.hasOwn(extraImports, id)) return extraImports[id];
+      if (["react", "react/jsx-runtime", "lucide-react"].includes(id)) return require(id);
+      if (id === "@/components/checkphone/checkphone-bilingual-text") return { CheckPhoneBilingualText: ({ text }) => React.createElement("span", null, text) };
+      if (id.startsWith("@/")) return {}; // App shell, persistence, and requests are not invoked by the saved-reader view.
+      throw Error("Unexpected import " + id);
+    },
+  }, { filename: path });
+  return exports;
+}
+
+const bilingual = transpile("lib/bilingual-text.ts");
+const presentation = transpile("lib/checkphone-browser-presentation.ts");
+const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite, SafariWebpage };", {
+  "@/lib/bilingual-text": bilingual,
+  "@/lib/checkphone-browser-presentation": presentation,
+});
+const item = (title, urlLabel, siteTitle, content, categoryLabel) => ({
+  id: "demo", title, urlLabel, siteTitle, content, ...(categoryLabel ? { categoryLabel } : { createdAt: "2026-12-18T11:00:00Z" }),
+});
+const mainTitle = "江城老街火锅店 营业时间 周边停车场位置";
+const mapContent = [
+  "地点：江城老街南段88号（老街火锅总店）",
+  "营业时间：11:00 - 23:30",
+  "入口信息：主门位于老街步行街石牌坊东侧，步行约60米；",
+  "二楼雅间由大堂右侧木质楼梯直上。",
+  "停车信息：",
+  "车辆由老街后巷单行道驶入“老街文化院地下停车场”B1层，预留车位靠近东侧客梯口。",
+  "",
+  "### 交通与限行提示",
+  "- 周五晚17:30至20:00老街南口设为单行管制。",
+].join("\n");
+const pmsTitle = "女孩子生理期前总想吃冷饮甜食怎么办 饮食注意事项";
+const cases = [
+  [item(pmsTitle, "dxy.cn/article/pms-diet-care", "丁香医生", "常见问题：经前期偏爱甜食。", "美食餐饮"), "health"],
+  [item("胃酸反流期间的饮食建议", "clinic.example.com/article/diet", "", ""), "health"],
+  [item("低盐饮食的常见疑问", "www.dxy.cn/article/diet", "", ""), "health"],
+  [item("低盐饮食的常见疑问", "dxy.cn.fake.test/article/diet", "", ""), "food"],
+  [item(mainTitle, "amap.com/place/jiangcheng-oldstreet-hotpot", "高德地图", mapContent), "map"],
+  [item("剧院北门停车入口与步行路线", "example.test/path", "城市地图", "", "地点与路线"), "map"],
+  [item("地铁口到剧院停车入口", "example.test/path", "", ""), "map"],
+  [item("停车入口与步行路线", "example.test/path", "", ""), "map"],
+  [item("地铁2号线首末班车时刻", "example.test/path", "", ""), "transit"],
+  [item("老街火锅店菜单与蘸料", "example.test/path", "", ""), "food"],
+  [item("职业发展怎么走", "example.test/path", "", ""), "neutral"],
+  [item("汽车常见故障症状", "auto.example.test/path", "", ""), "guide"],
+];
+for (const [page, theme] of cases) assert.equal(reader.identifySite(page).theme, theme, page.title);
+
+const markup = page => renderToStaticMarkup(React.createElement(reader.SafariWebpage, { item: page, site: reader.identifySite(page) }));
+const mapMarkup = markup(cases[4][0]);
+assert.match(mapMarkup, /<h1>江城老街火锅店<\/h1>/);
+assert.match(mapMarkup, /<p class="cp-place-subtitle">营业时间 · 周边停车场位置<\/p>/);
+assert.match(mapMarkup, /地点详情/);
+assert.equal((mapMarkup.match(/class="cp-place-detail"/g) || []).length, 4);
+assert.equal((mapMarkup.match(/\blucide-map-pin\b/g) || []).length, 1);
+assert.match(mapMarkup, /<dd><span>主门位于老街步行街石牌坊东侧，步行约60米；\s*二楼雅间由大堂右侧木质楼梯直上。<\/span><\/dd>/);
+assert.match(mapMarkup, /停车信息<\/dt><dd><span>车辆由老街后巷/);
+assert.match(mapMarkup, /<h2><span>交通与限行提示<\/span><\/h2><ul>/);
+assert.match(mapMarkup, /单行管制/);
+
+const healthMarkup = markup(cases[0][0]);
+assert.match(healthMarkup, /class="health"/);
+assert.match(healthMarkup, /<h1>女孩子生理期前总想吃冷饮甜食怎么办 饮食注意事项<\/h1>/);
+assert.match(healthMarkup, /读者提问/);
+assert.doesNotMatch(healthMarkup, /美食餐饮|<div class="illustration"/);
+
+const excerpt = "这是普通的保留段落。\n包含一行未分类描述。";
+assert.match(markup(item("高德地图位置记录", "amap.com/place/index", "高德地图", excerpt)), /<p><span>这是普通的保留段落。\s*包含一行未分类描述。<\/span><\/p>/);
+assert.equal(presentation.getCheckPhoneMapHeadline("从老街到音乐厅的换乘路线").section, "路线指引");
+assert.equal(presentation.getCheckPhoneMapHeadline("江城 老城区历史与交通变迁").title, "江城 老城区历史与交通变迁");
+assert.equal(presentation.splitCheckPhoneMapParagraph("地点：老街；停车场：B1").length, 2);
+assert.equal(presentation.splitCheckPhoneMapParagraph("地点：").map(part => part.text).join(""), "地点：");
+console.log("PASS saved Check Phone map and medical reader, collision classification, place details and content retention");
+
+const foodMenu = markup(item("老街火锅店菜单", "food.example/menu", "食记",
+  "这家店供应清汤和红汤。\n\n### 菜单\n- 牛肉：下锅轻涮。\n- 虾滑：适合清汤。"));
+assert.match(foodMenu, /<ul class="food-menu">/);
+assert.match(foodMenu, /<strong><span>牛肉<\/span><\/strong><span><span>下锅轻涮。/);
+assert.match(foodMenu, /src="\/checkphone-reader-food-table.webp"/);
+
+const recipe = markup(item("葱油拌面菜谱", "food.example/recipe", "食记",
+  "先把葱油熬好。\n\n### 食材\n- 面条：一人份\n\n### 做法\n- 小火煎葱。\n- 趁热拌面。"));
+assert.match(recipe, /<ol class="food-steps"><li><span>小火煎葱。/);
+assert.match(recipe, /一人份/);
+
+const reviewWithDetails = markup(item("《测试影片》电影评论", "movie.example/review", "影评刊物",
+  "类型：动画\n片长：90分钟\n这是一段开场，不是影片资料。\n\n### 主题\n正文段落。"));
+assert.match(reviewWithDetails, /<dl class="movie-facts"/);
+assert.match(reviewWithDetails, /90分钟/);
+assert.match(reviewWithDetails, /这是一段开场，不是影片资料。/);
+assert.match(reviewWithDetails, /src="\/checkphone-reader-film-rolls.webp"/);
+const reviewWithoutDetails = markup(item("《另一部影片》影评", "movie.example/review", "影评刊物", "这篇只保存了评论正文。"));
+assert.doesNotMatch(reviewWithoutDetails, /class="movie-facts"/);
+assert.match(reviewWithoutDetails, /src="\/checkphone-reader-film-rolls.webp"/);
+assert.match(reviewWithoutDetails, /这篇只保存了评论正文。/);
+console.log("PASS saved food menu and recipe structures, film data and category cover reuse");

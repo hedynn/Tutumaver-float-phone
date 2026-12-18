@@ -2,9 +2,9 @@
 
 import "@/styles/reader-pages.css";
 import { BrowserApp } from "@/components/browser/browser-app";
-import { type CSSProperties, useEffect, useMemo, useRef, useCallback, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useCallback, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { CloudSun, House, TrainFront, Plane, Package, Landmark, Building2, BriefcaseBusiness, Ticket, BookOpen, Headphones, Gamepad2, Languages, Microscope, PawPrint, CalendarDays, Thermometer, Lightbulb, TriangleAlert, Wind, CloudRain, Fan, KeyRound, Waves, MapPin, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
+import { CloudSun, House, TrainFront, Plane, Package, Landmark, Building2, BriefcaseBusiness, Ticket, BookOpen, Headphones, Gamepad2, Languages, Microscope, PawPrint, CalendarDays, Thermometer, Lightbulb, TriangleAlert, Wind, CloudRain, Fan, KeyRound, Waves, MapPin, DoorOpen, SquareParking, Navigation2, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
@@ -13,6 +13,7 @@ import type { Character } from "@/lib/character-types";
 import type { CheckPhoneBrowserPayload, CheckPhoneSnapshot } from "@/lib/checkphone-config";
 import { generateCheckPhoneBrowser } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
+import { chooseCheckPhoneBrowserTheme, getCheckPhoneMapHeadline, splitCheckPhoneMapParagraph } from "@/lib/checkphone-browser-presentation";
 
 type CheckPhoneBrowserPageProps = { character: Character; onBack: () => void };
 
@@ -48,7 +49,7 @@ const sites = {
   map: { name: "城市地图", section: "地点与路线", layout: "compact", icon: MapPin, color: "#167c78", match: /\b(?:maps?|amap|parking|directions|navigation|place)\b|地图|导航|停车场|停车入口|路线规划|导航位置|停车指引/i },
   film: { name: "银幕志", section: "影视评论", layout: "center", icon: Film, color: "#171717", match: /\b(?:movies?|cinema|films?|imdb|tv)\b|电影|影评|剧评|剧情解析|恐怖片|电视剧|影视/i },
   military: { name: "国防资料库", section: "军事资料", layout: "compact", icon: Shield, color: "#1d2c4d", match: /\b(?:mil|military|defense|army)\b|军事|军队|国防|军训|部队|作战训练/i },
-  health: { name: "健康读本", section: "健康科普", layout: "compact", icon: HeartPulse, color: "#0c756b", match: /\b(?:health|medical|hospital|clinic|medicine)\b|医疗|健康|经期|月经|宫寒|医院|症状|医学|疾病|诊疗/i },
+  health: { name: "健康读本", section: "健康科普", layout: "compact", icon: HeartPulse, color: "#0c756b", match: /\b(?:health|medical|hospital|clinic|medicine)\b|医疗|健康|经期|月经|宫寒|医院|医学|疾病|诊疗/i },
   food: { name: "寻味江城", section: "美食餐饮", layout: "paper", icon: Utensils, color: "#bd4c19", match: /\b(?:food|recipe|recipes|dining|restaurant)\b|餐厅|美食|火锅|菜谱|餐饮|餐馆|饮食/i },
   law: { name: "法条笔记", section: "法律资料", layout: "compact", icon: Scale, color: "#203759", match: /\b(?:law|legal|court)\b|法律|法规|法院|民法典|律师|诉讼/i },
   finance: { name: "市值观察", section: "金融市场", layout: "compact", icon: TrendingUp, color: "#173853", match: /\b(?:finance|stocks?|bank|funds?|invest)\b|财经|金融|股票|基金|银行|理财|证券|汇率/i },
@@ -92,16 +93,12 @@ function identifySite(item: SafariPageItem) {
     || candidate === title || candidate.toLowerCase() === host.split(".")[0]
     || /^(?:网站名称|网页|未知|首页|weather|smart|www|index|home|example|portal|mobile|web|site)$/i.test(candidate) ? "" : candidate;
   const category = "categoryLabel" in item ? item.categoryLabel : "";
-  // Page-specific signals take precedence on multi-purpose portals.
-  const signals = [title, category, name, host, path, item.content?.slice(0, 300)];
-  if (/^smart\./i.test(host) && /家居|家电|温控|门锁|新风/.test(signals.join(" "))) {
-    return {host,name,theme:"home" as const};
+  if (/^smart\./i.test(host) && /家居|家电|温控|门锁|新风/.test([title, category, name, item.content?.slice(0, 300)].join(" "))) {
+    return { host, name, theme: "home" as const };
   }
-  for (const label of signals) {
-    const theme = label ? classifySiteLabel(label) : undefined;
-    if (theme) return { host, name, theme };
-  }
-  return { host, name, theme: "neutral" as const };
+  return { host, name, theme: chooseCheckPhoneBrowserTheme({
+    title, category, publisher: name, hostname: host, path, content: item.content,
+  }, classifySiteLabel) };
 }
 
 type Identity = ReturnType<typeof identifySite>;
@@ -128,13 +125,11 @@ function SiteIcon({ theme }: { theme: SafariTheme }) {
 }
 
 const svg=(h:number,s:string)=>'<svg class="scene" viewBox="0 0 393 '+h+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>',rep=(n:number,f:(i:number)=>string)=>Array.from({length:n},(_,i)=>f(i)).join('')
-const art=svg(207,`<defs><radialGradient id=r><stop stop-color="#784137"/><stop offset="1" stop-color="#171921"/></radialGradient><filter id=n><feTurbulence baseFrequency=".69" numOctaves="3"/></filter></defs><path fill="url(#r)" d="M0 0h393v207H0z"/><circle cx="268" cy="92" r="75" fill="#db5438"/><path fill="#141419" d="M0 167l110-5 120 3 163-13v55H0z"/><path fill="#0e1015" d="M208 170l-27-68 70 16 40 55z"/><path fill="#573931" stroke="#eaa374" d="M220 133l55-14 45 7-56 19z"/><path fill="#231919" stroke="#d9996a" d="M220 133l44 10v46l-44-12zM264 143l56-17v47l-56 16z"/><path fill="#b35036" d="M269 146l47-15v38l-47 15z"/><path fill="none" stroke="#f4bb83" stroke-width="5" d="M263 128c-65-12 53-13-4-23s42-15-4-21"/><g transform="rotate(-19 253 69)"><path fill="#15161a" d="M226 66q-3-21-21-28 25-4 36 5 2-19 18-28l5 28q14-9 33-2l-17 26z"/><path fill="#f1c58d" d="M227 58q24-11 50 1-3 39-24 39t-26-40"/><path d="M234 66l13 3-6 5zm35 0-13 3 6 5zM237 77q16 9 30-1-16 28-30 1" fill="#191618"/></g><path fill="#16171b" d="M0 0h44Q27 71 0 132M393 0h-59q20 85 59 114"/><rect width="393" height="207" filter="url(#n)" opacity=".2"/>`)
 const map=svg(194,`<rect width="393" height="194" fill="#edebe5"/><path fill="#d7e4c9" d="M31 77l59-21 11 33-59 22ZM206 0h60l-17 25-45-7ZM306 129l35-16 22 46-35 17Z"/><path stroke="#b4d5e8" stroke-width="30" fill="none" d="M347 -19C254 60 341 93 210 128Q139 145 111 200"/><g stroke="white" fill="none"><path stroke-width="5" d="M0 67L198 0M38 0l66 182M110 0l65 182M173 0l70 183M244 -5l-41 116M356 -4l-49 186M0 143L254 54 400 95M0 181L232 97M215 185L400 114M-2 76L21 118 37 179M311 -4L397 47"/><path stroke-width="9" d="M0 99L249 19 400 62M68 -5l71 194M255 0l19 184M-5 157l403 14"/><path stroke-width="2" fill="#347e78" d="M196 102Q171 80 196 73Q221 80 196 102Z"/><circle cx="196" cy="84" r="4.4"/></g>`)
 const car=svg(102,`<g fill="none" stroke="#505052" stroke-width="1.3"><path d="M98 6v87M290 6v87M48 21h296M33 81h327M42 26v51m-4-4 4 4 4-4M38 30l4-4 4 4"/><g stroke="#f4f4f4" stroke-linejoin="round"><path d="M76.5 68L57 65 55 54 60 49 60 36 95 34Q155 5 215 19L256 37Q303 40 328 50L336 66 331 70H312M120 71H269M76.5 69a21.5 21.5 0 0 1 43 0M268.5 69a21.5 21.5 0 0 1 43 0M110 36Q156 11 212 23L239 37Z M168 20L164 36 168 59M234 37l4 22 M121 62l144-3 M128 38h12 M215 38h13 M60 50l20 1 M303 46l20 8h-12Z"/>${[98,290].map(x=>'<g transform="translate('+x+' 64)"><circle r="16.5"/><circle r="9.5"/><path d="M-5 0H5M0-5V5"/></g>').join('')}</g></g>`)
 const mountain=svg(189,`<rect width="393" height="189" fill="#e1eee7"/><circle cx="291" cy="63" r="32" fill="#ed9263"/><path d="M0 94L69 42l67 71 63-52 98 66 96-61v128H0" fill="#8eb3a6"/><path d="M0 143L101 74l115 78 78-48 99 19v80H0" fill="#486e62"/><path d="M0 122Q133 211 265 146T393 108v90H0" fill="#184d46"/>${rep(18,i=>'<path fill="none" stroke="#fff" opacity=".32" d="M-10 '+(i*6-30)+'q69 74 104 18t110 6"/>')}`)
 const scarf=svg(225,`<rect width="393" height="225" fill="#edeae5"/><g transform="rotate(-19 196 110)">${rep(2,i=>'<g transform="translate('+(120+i*49)+' '+(25+i*6)+')"><rect width="110" height="159" rx="5" fill="'+(i?'#965a44':'#5d3d33')+'"/>'+rep(29,j=>'<path d="M'+j*3.8+' 150v31" stroke="#814535" stroke-width="2"/>')+rep(15,j=>'<path d="M0 '+(10*j+6)+'h109" stroke="#edb996" stroke-width="3" opacity=".45"/>')+'</g>')}<rect x="229" y="124" width="39" height="21" fill="#fff8ed"/></g>`)
-const scenes: Partial<Record<SafariTheme,string>> = { film:art, map, guide:car, travel:mountain, commerce:scarf,
-food:svg(146,'<rect width="393" height="146" fill="#f9e5c9"/><ellipse cx="202" cy="80" rx="124" ry="62" fill="#50342b"/><ellipse cx="202" cy="72" rx="120" ry="59" fill="#efe5d0"/><ellipse cx="202" cy="72" rx="111" ry="51" fill="#b33e16"/>'+rep(48,i=>'<ellipse transform="rotate('+i*17+' '+(110+i*37%185)+' '+(50+i*19%44)+')" cx="'+(110+i*37%185)+'" cy="'+(50+i*19%44)+'" rx="13" ry="5" fill="'+['#f8d38d','#7a260d','#64802e','#ec6826'][i%4]+'"/>')+'<path d="M252 78L393 4M262 84L396 23" stroke="#482c18" stroke-width="5"/>'),
+const scenes: Partial<Record<SafariTheme,string>> = { map, guide:car, travel:mountain, commerce:scarf,
 technology:svg(138,'<rect width="393" height="138" fill="#161632"/>'+rep(95,i=>'<path d="M'+(9+i*4)+' 69v'+(53*Math.sin(i*.41)*Math.sin(i*2))+'" stroke="#b0abff" stroke-width="2.7"/>')),
 education:svg(162,'<rect width="393" height="162" fill="#d4e6f2"/><path fill="#809aaa" d="M0 140l393-48v72H0z"/><circle cx="262" cy="70" r="10"/><path d="M262 80v33" stroke="#ba422c" stroke-width="19"/><path d="M131 0v162M262 0v162M0 54h393M0 108h393" stroke="white" fill="none"/>') };
 const layouts: Partial<Record<SafariTheme,string>> = {film:"movie", health:"health", map:"map", military:"mil", food:"food", editorial:"news", guide:"auto", technology:"tech", commerce:"shop", travel:"travel", law:"law", finance:"finance", education:"edu", sports:"sports" };
@@ -212,6 +207,7 @@ function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
   const body=item.content?.trim() || "";
   const blocks=body && body!==item.title.trim()?browserPageBlocks(body):[];
   const parts=title.title.split(/\s+[-–—|｜]\s+|[｜丨]/).filter(Boolean);
+  const neutral=theme==="neutral";
   const weather=theme==="weather";
   const smart=theme==="home";
   const source=weather?parts.find(v=>/气象台|气象局|气象中心|天气网/.test(v)):undefined;
@@ -244,7 +240,18 @@ function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
   const route=(theme==="transit"||theme==="aviation") && !title.translation && headline.match(/^(.{1,18}?)\s*(?:→|至|—)\s*(.{1,18})$/);
   return <div className="tutuma-reader" style={{"--c":color} as CSSProperties}>
     <article className="rf-page" data-kind={theme}>
-      {compact ? <header><span><Icon size={22}/>{brand}</span></header> : (
+      {neutral ? <>
+        <header className="rf-neutral-masthead">
+          <span className="rf-neutral-mark" aria-hidden="true">{site.name ? Array.from(site.name)[0] : <Globe size={15}/>}</span>
+          <span>{brand}</span>
+          {site.name && host && <small>{host}</small>}
+        </header>
+        <div className="rf-neutral-lead">
+          {label && <div className="rf-index">{label}</div>}
+          <h1>{headline}</h1>
+          {title.translation && <div className="rf-sub">{title.translation}</div>}
+        </div>
+      </> : compact ? <header><span><Icon size={22}/>{brand}</span></header> : (
         <div className="rf-cover">
           <div className="rf-brand"><Icon size={18} aria-hidden/>{brand}</div>
           {theme==="events" && <div className="rf-perf" aria-hidden="true"/>}
@@ -271,7 +278,7 @@ function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
             })}</ol>
           </>}
         </>}
-        {theme!=="weather" && theme!=="home" && (label||section) && <div className="rf-index">{label||section}</div>}
+        {!neutral && theme!=="weather" && theme!=="home" && (label||section) && <div className="rf-index">{label||section}</div>}
         {!blocks.length && <p>这条记录没有保存网页正文。</p>}
         {!structured && blocks.map((b,i)=>{
           if (b.type==="heading") return <h2 key={i}>{text(b.text)}</h2>;
@@ -284,12 +291,107 @@ function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
             return <div className="rf-pair" key={j}><strong>{pair[1]}</strong><div>{text(pair[2])}</div></div>;
           })}</div>;
         })}
-        {!compact && host && <div className="rf-source">{host}</div>}
+        {!neutral && !compact && host && <div className="rf-source">{host}</div>}
       </section>
     </article>
   </div>;
 }
 
+
+type EditorialGroup = { heading?: string; blocks: PageBlock[] };
+
+function groupEditorialBlocks(blocks: PageBlock[]) {
+  const groups: EditorialGroup[] = [{ blocks: [] }];
+  for (const block of blocks) {
+    if (block.type === "heading") groups.push({ heading: block.text, blocks: [] });
+    else groups[groups.length - 1].blocks.push(block);
+  }
+  return groups.filter(g => g.heading || g.blocks.length);
+}
+
+type EditorialFact = {label: string;value: string};
+const movieField = /^\s*(片名|原名|类型|导演|编剧|主演|上映(?:日期|时间)?|片长|制片地区|语言)[：:]\s*(\S.*)$/;
+const restaurantField = /^\s*(地址|营业时间|人均(?:消费)?|菜系|适合|预订方式)[：:]\s*(\S.*)$/;
+const recipeField = /^\s*(份量|用时|准备时间|烹饪时间|难度)[：:]\s*(\S.*)$/;
+function extractEditorialFacts(blocks: PageBlock[], pattern: RegExp) {
+  const facts: EditorialFact[] = [];
+  let consumed = 0;
+  const rest: PageBlock[] = [];
+  for (const block of blocks) {
+    if (block.type !== "paragraph" || splitBilingualText(block.text)) break;
+    const lines = block.text.split("\n");
+    let skipped = 0;
+    for (const line of lines) {
+      const field = line.match(pattern);
+      if (!field) break;
+      facts.push({label:field[1],value:field[2]});
+      skipped++;
+    }
+    if (!skipped) break;
+    consumed++;
+    if (skipped < lines.length) {
+      rest.push({type:"paragraph",text:lines.slice(skipped).join("\n")});
+      break;
+    }
+  }
+  return { facts, rest:[...rest,...blocks.slice(consumed)] };
+}
+
+function EditorialFacts({ facts, kind }: {facts: EditorialFact[];kind: "movie" | "food"}) {
+  if (!facts.length) return null;
+  return <dl className={kind+"-facts"} aria-label={kind==="movie" ? "影片资料" : "实用信息"}>
+    {facts.map(({label,value},i)=><div key={i}><dt>{label}</dt><dd><CheckPhoneBilingualText text={value} tone="browser"/></dd></div>)}
+  </dl>;
+}
+
+function EditorialBody({ theme, blocks }: { theme: "food" | "film"; blocks: PageBlock[] }) {
+  const groups = groupEditorialBlocks(blocks);
+  const text = (value: string) => <CheckPhoneBilingualText text={value} tone="browser"/>;
+  return <div className="editorial-body">
+    {groups.map((group,index)=>{
+      const listKind = theme === "food" && group.heading
+        ? /^(?:(?:制作|烹饪)?(?:步骤|做法)|怎么做|做法步骤)$/.test(group.heading.trim()) ? "steps"
+          : /食材|用料|材料清单|点菜|从这些菜|菜单|推荐菜/.test(group.heading) ? "menu" : ""
+        : "";
+      return <div key={index} className={group.heading ? "editorial-chapter" : "editorial-opening"}>
+        {group.heading && <h2>{text(group.heading)}</h2>}
+        {group.blocks.map((block,i)=>{
+          if (block.type === "list") {
+            if (listKind==="steps") return <ol className="food-steps" key={i}>{block.items.map((v,j)=><li key={j}>{text(v)}</li>)}</ol>;
+            return <ul className={listKind==="menu" ? "food-menu" : undefined} key={i}>
+              {block.items.map((v,j)=>{
+                const row = listKind==="menu" && !splitBilingualText(v) && v.match(/^([^：:]{1,16})[：:]\s*(.+)$/);
+                return <li key={j}>{row ? <><strong>{text(row[1])}</strong><span>{text(row[2])}</span></> : text(v)}</li>;
+              })}
+            </ul>;
+          }
+          return <p key={i}>{text(block.text)}</p>;
+        })}
+      </div>;
+    })}
+  </div>;
+}
+
+const editorialCover = {
+  food: { src: "/checkphone-reader-food-table.webp", alt: "暖光下摆着多道菜和茶的木桌", credit: "Nadin Sh", source: "https://www.pexels.com/photo/delicious-asian-meal-setup-with-diverse-dishes-28397638/" },
+  film: { src: "/checkphone-reader-film-rolls.webp", alt: "阳光照进窗台，几筒胶卷旁伸出一截胶片", credit: "Esther", source: "https://www.pexels.com/photo/camera-films-on-window-sill-2863560/" },
+} as const;
+
+function EditorialCover({ kind }: { kind: keyof typeof editorialCover }) {
+  const cover = editorialCover[kind];
+  return <figure className={`editorial-cover editorial-cover--${kind}`}>
+    <img src={cover.src} alt={cover.alt} width={960} height={508} decoding="async" />
+    <figcaption><a href={cover.source} target="_blank" rel="noreferrer">栏目配图 · {cover.credit}</a></figcaption>
+  </figure>;
+}
+
+function FoodMasthead({ name, section, heading, facts }: { name: string; section: string; heading: ReactNode; facts: EditorialFact[] }) {
+  return <header className="food-masthead">
+    <div className="food-brand">{name}</div>
+    <EditorialCover kind="food"/>
+    <div className="food-lead"><div className="meta">{section}</div>{heading}<EditorialFacts facts={facts} kind="food"/></div>
+  </header>;
+}
 
 function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity }) {
   const title = readBrowserText(item.title);
@@ -306,10 +408,22 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const checks = theme === "guide" ? [...new Set(body?.match(/冷车胎压|防冻液(?:冰点)?|(?:雨刮)?玻璃水|蓄电池|刹车片|机油|轮胎|制动液|空调滤芯/g) || [])] : [];
   const parts = title.title.match(/^(.{2,24}[一-鿿])\s+([一-鿿].{3,})$/);
   const health = theme === "health";
+  const mapHeading = theme === "map" ? getCheckPhoneMapHeadline(title.title) : undefined;
   const question = health && /[?？]|[吗呢么]$|能否|是否|怎么办|如何|为什么|怎么/.test(title.title);
-  const heading = <><h1>{health && parts ? parts[2] : parts && (theme==="guide" || theme==="military")
-    ? <>{parts[1]}{theme==="military" && <br/>}<span>{parts[2]}</span></> : title.title}</h1>
+  const heading = <><h1>{parts && (theme==="guide" || theme==="military")
+    ? <>{parts[1]}{theme==="military" && <br/>}<span>{parts[2]}</span></> : mapHeading?.title ?? title.title}</h1>
+    {mapHeading?.subtitle && <p className="cp-place-subtitle">{mapHeading.subtitle}</p>}
     {title.translation && <p>{title.translation}</p>}</>;
+  const isFilm = theme === "film";
+  const isFood = theme === "food";
+  const recipe = isFood && blocks.some(block=>block.type==="heading" && /^(?:食材|用料|材料(?:清单)?)$/.test(block.text.trim())) &&
+    blocks.some(block=>block.type==="heading" && /做法|步骤/.test(block.text));
+  const editorial = isFilm || isFood ? extractEditorialFacts(blocks,isFilm ? movieField : recipe ? recipeField : restaurantField) : {facts:[],rest:blocks};
+  const firstReviewParagraph=editorial.rest[0];
+  const reviewLead=isFilm && editorial.rest.length>1 && firstReviewParagraph?.type==="paragraph" &&
+    !firstReviewParagraph.text.includes("\n") && !splitBilingualText(firstReviewParagraph.text) &&
+    /^[^：:\n]{15,145}$/.test(firstReviewParagraph.text) ? firstReviewParagraph.text : "";
+  const editorialBody=reviewLead ? editorial.rest.slice(1) : editorial.rest;
   const picture = scene && <div className="illustration" aria-hidden="true" dangerouslySetInnerHTML={{__html:scene}}/>;
   const text = (value:string) => <CheckPhoneBilingualText text={value} tone="browser" />;
   const score = theme==="sports" && !splitBilingualText(body || "") && blocks[0]?.type==="paragraph"
@@ -319,21 +433,30 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const scores = score ? score[2].split(/[:：]/).map(Number) : [];
   const showTable = score && quarters.length===2 && quarters.every((row,i)=>row[1]===score[i===0?1:3].trim() && row.slice(2).reduce((sum,v)=>sum+Number(v),0)===scores[i]);
   return <div className="tutuma-reader" style={{"--c":color} as CSSProperties}>
-    <div className={layouts[theme] || "plain"}>
-      {figure ? <figure>{picture}<b>{masthead}</b>{theme==="map" && <small>示意图</small>}</figure> : <>
-        {theme!=="film" && <header><span>
+    <div className={layouts[theme] || "plain"} data-format={isFood ? recipe ? "recipe" : "dining" : undefined}>
+      {isFilm ? <header className="movie-editorial">
+        <div className="movie-mast"><span>{masthead}</span><small>{section}</small></div>
+        <EditorialCover kind="film"/>
+        <div className="movie-title">
+          <h1>{title.title}</h1>
+          {title.translation && <p>{title.translation}</p>}
+          {reviewLead && <p className="movie-lede">{text(reviewLead)}</p>}
+        </div>
+      </header> : figure ? <figure>{picture}<b>{masthead}</b>{theme==="map" && <small>示意图</small>}</figure> : <>
+        {theme==="food" ? <FoodMasthead name={masthead} section={recipe ? "食谱" : section} heading={heading} facts={editorial.facts} /> : <header><span>
           {!["military","editorial","commerce","finance"].includes(theme) && <Icon size={theme==="sports"?17:22}/>}
           {masthead}</span>
           {["technology","finance","education"].includes(theme) && <small>{section}</small>}
         </header>}
         {theme==="military" && <div className="path">资料首页　 /　 军事资料</div>}
         {theme!=="education" && picture}
+
       </>}
       {score && <div className="line">{score[1]}<b>{score[2]}</b>{score[3]}</div>}
-      {health && <div className="q">{question?"读者提问":"健康科普"}{parts && <small>{parts[1]}</small>}{heading}</div>}
+      {health && <div className="q">{question?"读者提问":"健康科普"}{heading}</div>}
       <section>
-        {!health && <>
-          {!(["military","guide"] as string[]).includes(theme) && <div className="meta">{theme==="film"?masthead+"　 /　 ":""}{section}</div>}
+        {!health && !isFilm && theme!=="food" && <>
+          {!(["military","guide"] as string[]).includes(theme) && <div className="meta">{mapHeading?.section ?? section}</div>}
           {heading}
         </>}
         {question && blocks.length>0 && <div className="answer">健康解答</div>}
@@ -341,7 +464,10 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
         {theme==="education" && picture}
         {showTable && <dl>{["节次","一","二","三","四",...quarters.flatMap(row=>row.slice(1))].map((v,i)=>i%5?<dd key={i}>{v}</dd>:<dt key={i}>{v}</dt>)}</dl>}
         {!blocks.length && <p>这条记录没有保存网页正文。</p>}
-        {blocks.map((block,i)=>{
+        {theme==="food" || isFilm ? <>
+          <EditorialBody theme={theme==="food"?"food":"film"} blocks={editorialBody} />
+          {isFilm && <EditorialFacts kind="movie" facts={editorial.facts}/>}
+        </> : blocks.map((block,i)=>{
           if (score && i===0) return null;
           if (block.type==="heading") return <h2 key={i}>{text(block.text)}</h2>;
           if (block.type==="list") return <ul key={i}>{block.items.map((v,j)=><li key={j}>{text(v)}</li>)}</ul>;
@@ -364,7 +490,20 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
           }
           if (theme==="law" && /^争议焦点/.test(block.text)) return <aside key={i}>{text(block.text)}</aside>;
           if (theme==="commerce" && /^[¥￥$₩€]/.test(block.text)) return <strong key={i}>{text(block.text)}</strong>;
-          if (theme==="map" && !splitBilingualText(block.text)) return <div className="cp-place-details" key={i}>{block.text.split(/(?<=[。；])|\n/).filter(Boolean).map((v,j)=><p key={j}><MapPin size={16}/>{v}</p>)}</div>;
+          if (theme==="map" && !splitBilingualText(block.text)) {
+            const icons = { address: MapPin, hours: Clock, entrance: DoorOpen, parking: SquareParking, route: Navigation2 };
+            const entries = splitCheckPhoneMapParagraph(block.text);
+            // Keep ordinary description as prose; only confirmed fields get marked rows.
+            if (!entries.some(entry => entry.type === "detail")) return <p key={i}>{text(block.text)}</p>;
+            return <div className="cp-place-details" key={i}>{entries.map((entry, j) => {
+              if (entry.type === "text") return <p key={j}>{text(entry.text)}</p>;
+              const RowIcon = icons[entry.kind];
+              return <dl key={j} className="cp-place-detail">
+                <dt><RowIcon size={16} aria-hidden />{entry.label}</dt>
+                <dd>{text(entry.text)}</dd>
+              </dl>;
+            })}</div>;
+          }
           return <p key={i}>{text(block.text)}</p>;
         })}
       </section>

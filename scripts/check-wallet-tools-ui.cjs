@@ -10,6 +10,7 @@ const bankCard=load('components/chat/wallet-bank-card.tsx',{'./wallet-bank-card.
 const role=load('components/chat/wallet-role-setup.tsx',{'@/lib/wallet-bank-labels':banks,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-fixed-rule-editor':editor});
 const receipt=load('components/chat/wallet-transaction-receipt.tsx', {
   '@/styles/wallet-slips.css':{}, '@/lib/wallet-slip':load('lib/wallet-slip.ts',{}),
+  '@/lib/bilingual-text':load('lib/bilingual-text.ts',{}),
   '@/lib/wallet-storage':storage,
   '@/components/checkphone/checkphone-bilingual-text':{CheckPhoneBilingualText:({text})=>React.createElement('span',null,text)},
   './wallet-transaction-receipt.module.css':css,

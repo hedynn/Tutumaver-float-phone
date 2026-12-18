@@ -4,7 +4,7 @@ export const slipFields: Record<string, Record<string,string>> = {
   "fundReturn": {"product":"基金名称","strategy":"基金类别","period":"收益期间","cycle":"分配周期","method":"分配方式"},
   "maturity": {"product":"理财产品","term":"产品期限","date":"到期日","method":"兑付方式"},
   "trade": {"product":"证券名称","code":"证券代码","quantity":"成交数量","price":"成交均价","fee":"交易费用"},
-  "fuel": {"grade":"油品","volume":"加注量","pump":"油枪号","method":"支付方式"},
+  "fuel": {"issuer":"加油品牌或经营单位","station":"加油站点","grade":"油品","volume":"加注量","pump":"油枪号","method":"支付方式"},
   "utility": {"provider":"收费单位","period":"缴费周期","service":"缴费项目","method":"扣费方式"},
   "service": {"project":"服务项目","orderNo":"服务单号","pickup":"取件时间","method":"支付方式"},
   "general": {"project":"交易项目","method":"付款方式"},
@@ -75,9 +75,41 @@ export type Slip = {
   [key:string]: unknown;
 };
 
+// Display-only: a known branch must not be printed again inside the heading.
+export function getReceiptMasthead(title: string, slip: Slip, bilingual = false): {heading: string;subtitle?: string} {
+  if (bilingual || !["market", "retail"].includes(slip.type)) return {heading:title};
+  const suffix = title.match(/^(.+?)\s*[（(]([^（）()]+)[）)]\s*$/);
+  if (!suffix) {
+    const retail = slip.type === "retail" && title.match(/^([^，。:：]{2,25}?(?:百货|商场|购物中心|生活服务站))\s*(.{2,24}(?:采购|购置|结算))$/);
+    return retail ? {heading:retail[1].trim(),subtitle:retail[2].trim()} : {heading:title};
+  }
+  const [, name, raw] = suffix;
+  const detail = raw.trim();
+  const branch = typeof slip.branch === "string" ? slip.branch.trim() : "";
+  return branch && detail === branch ? {heading:name.trim()} : {heading:title};
+}
+
 export const slipPrompt = "每笔流水在该条内附 receipt 对象，type 取以下英文键，按对应字段填写简短文本，未知省略：" +
   JSON.stringify(slipFields) +
-  "。parking 停车及附带消费，有依据时才填起止时间和时长，混合消费不擅自拆分，fuel 加油，utility 水电燃气及物业，service 洗护等服务。其余支出 general，其他入账 income。market 生鲜超市及小卖部、retail 百货及文体用品、dining 餐饮可附 items 数组，每项 name、qty(正整数)、unitPrice(本币单价)，合计须等于本笔金额。toll 高速只填已知方向，florist 花店仅记本次订金、尾款或全款，interest 存款派息、dividend 股票及证券分红、bond 国债或债券付息、fundReturn 基金收益或分红、maturity 理财到期兑付、trade 证券买卖交割（买入支出、卖出入账），不得将赎回本金计为收益，不推算未提供的持仓、成交价或手续费、repayment 信用卡还款。不要为凑票据新增流水或修改账户。";
+  "。parking 停车及附带消费，有依据时才填起止时间和时长，混合消费不擅自拆分，fuel 加油：issuer（品牌或经营单位）和 station（具体站点）分开写，不重复；油品、原单位加注量、油枪号和支付方式只填有明确依据的项，未知则省略，不从实付金额推算升数、油价，也不在小票中另造金额、时间、账户或单号。utility 水电燃气及物业，service 洗护等服务。其余支出 general，其他入账 income。market 生鲜超市及小卖部、retail 百货及文体用品、dining 餐饮可附 items 数组，每项 name、qty(正整数)、unitPrice(本币单价)，合计须等于本笔金额。toll 高速只填已知方向，florist 花店仅记本次订金、尾款或全款，interest 存款派息、dividend 股票及证券分红、bond 国债或债券付息、fundReturn 基金收益或分红、maturity 理财到期兑付、trade 证券买卖交割（买入支出、卖出入账），不得将赎回本金计为收益，不推算未提供的持仓、成交价或手续费、repayment 信用卡还款。不要为凑票据新增流水或修改账户。";
+
+export const fuelDetailFields = ["grade", "volume", "pump"] as const;
+
+// Legacy slips sometimes kept the station only in a structured title like “品牌（某某站）”.
+// Leave arbitrary parentheticals and bilingual/multiline transaction titles untouched.
+export function resolveFuelReceiptHeading(slip: Slip, transactionTitle: string) {
+  const savedIssuer = typeof slip.issuer === "string" ? slip.issuer.trim() : "";
+  const savedStation = typeof slip.station === "string" ? slip.station.trim() : "";
+  const legacy = /^([^()（）|\n]+?)[（(]([^()（）|\n]+?(?:加油站|服务站|油站|站点|站))[）)]\s*$/.exec(transactionTitle.trim());
+  const legacyBrand = legacy?.[1].trim() || "";
+  const legacyIssuer = /^(?:加油|汽油|柴油|燃油)(?:费|支出|消费|付款|支付|交易)?$/.test(legacyBrand) ? "" : legacyBrand;
+  const legacyStation = legacy?.[2].trim() || "";
+  const matchingLegacyStation = legacyStation && (!savedStation || savedStation === legacyStation);
+  const issuer = savedIssuer || (matchingLegacyStation ? legacyIssuer : "");
+  const station = savedStation || ((!savedIssuer || savedIssuer === legacyIssuer) ? legacyStation : "");
+  const heading = station || transactionTitle.trim() || "加油交易凭条";
+  return { heading, issuer: issuer !== heading ? issuer : "" };
+}
 
 export function parseSlip(value:unknown): Slip | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
