@@ -374,7 +374,7 @@ function EditorialBody({ theme, blocks }: { theme: "food" | "film"; blocks: Page
 
 const editorialCover = {
   food: { src: "/checkphone-reader-food-table.webp", alt: "暖光下摆着多道菜和茶的木桌", credit: "Nadin Sh", source: "https://www.pexels.com/photo/delicious-asian-meal-setup-with-diverse-dishes-28397638/" },
-  film: { src: "/checkphone-reader-film-rolls.webp", alt: "阳光照进窗台，几筒胶卷旁伸出一截胶片", credit: "Esther", source: "https://www.pexels.com/photo/camera-films-on-window-sill-2863560/" },
+  film: { src: "/checkphone-reader-film-seats.webp", alt: "电影院里一排排黑色座椅", credit: "Elijah Flores", source: "https://commons.wikimedia.org/wiki/File:Movie_theater_seats_(Unsplash).jpg" },
 } as const;
 
 function EditorialCover({ kind }: { kind: keyof typeof editorialCover }) {
@@ -419,6 +419,13 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const recipe = isFood && blocks.some(block=>block.type==="heading" && /^(?:食材|用料|材料(?:清单)?)$/.test(block.text.trim())) &&
     blocks.some(block=>block.type==="heading" && /做法|步骤/.test(block.text));
   const editorial = isFilm || isFood ? extractEditorialFacts(blocks,isFilm ? movieField : recipe ? recipeField : restaurantField) : {facts:[],rest:blocks};
+  const filmTitle = isFilm ? title.title.match(/^《([^》]+)》/)?.[1] : undefined;
+  const movieFacts = isFilm ? [
+    ...(filmTitle && !editorial.facts.some(({label})=>label==="片名") ? [{label:"片名",value:filmTitle}] : []),
+    ...editorial.facts.filter(({label})=>label==="片名"),
+    ...editorial.facts.filter(({label})=>label==="类型"),
+    ...editorial.facts.filter(({label})=>label!=="片名" && label!=="类型"),
+  ] : [];
   const firstReviewParagraph=editorial.rest[0];
   const reviewLead=isFilm && editorial.rest.length>1 && firstReviewParagraph?.type==="paragraph" &&
     !firstReviewParagraph.text.includes("\n") && !splitBilingualText(firstReviewParagraph.text) &&
@@ -434,15 +441,7 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const showTable = score && quarters.length===2 && quarters.every((row,i)=>row[1]===score[i===0?1:3].trim() && row.slice(2).reduce((sum,v)=>sum+Number(v),0)===scores[i]);
   return <div className="tutuma-reader" style={{"--c":color} as CSSProperties}>
     <div className={layouts[theme] || "plain"} data-format={isFood ? recipe ? "recipe" : "dining" : undefined}>
-      {isFilm ? <header className="movie-editorial">
-        <div className="movie-mast"><span>{masthead}</span><small>{section}</small></div>
-        <EditorialCover kind="film"/>
-        <div className="movie-title">
-          <h1>{title.title}</h1>
-          {title.translation && <p>{title.translation}</p>}
-          {reviewLead && <p className="movie-lede">{text(reviewLead)}</p>}
-        </div>
-      </header> : figure ? <figure>{picture}<b>{masthead}</b>{theme==="map" && <small>示意图</small>}</figure> : <>
+      {isFilm ? <EditorialCover kind="film"/> : figure ? <figure>{picture}<b>{masthead}</b>{theme==="map" && <small>示意图</small>}</figure> : <>
         {theme==="food" ? <FoodMasthead name={masthead} section={recipe ? "食谱" : section} heading={heading} facts={editorial.facts} /> : <header><span>
           {!["military","editorial","commerce","finance"].includes(theme) && <Icon size={theme==="sports"?17:22}/>}
           {masthead}</span>
@@ -454,7 +453,8 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
       </>}
       {score && <div className="line">{score[1]}<b>{score[2]}</b>{score[3]}</div>}
       {health && <div className="q">{question?"读者提问":"健康科普"}{heading}</div>}
-      <section>
+      <section aria-label={isFilm ? title.title : undefined}>
+        {isFilm && <><EditorialFacts kind="movie" facts={movieFacts}/>{reviewLead && <p className="movie-lede">{text(reviewLead)}</p>}</>}
         {!health && !isFilm && theme!=="food" && <>
           {!(["military","guide"] as string[]).includes(theme) && <div className="meta">{mapHeading?.section ?? section}</div>}
           {heading}
@@ -464,10 +464,7 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
         {theme==="education" && picture}
         {showTable && <dl>{["节次","一","二","三","四",...quarters.flatMap(row=>row.slice(1))].map((v,i)=>i%5?<dd key={i}>{v}</dd>:<dt key={i}>{v}</dt>)}</dl>}
         {!blocks.length && <p>这条记录没有保存网页正文。</p>}
-        {theme==="food" || isFilm ? <>
-          <EditorialBody theme={theme==="food"?"food":"film"} blocks={editorialBody} />
-          {isFilm && <EditorialFacts kind="movie" facts={editorial.facts}/>}
-        </> : blocks.map((block,i)=>{
+        {theme==="food" || isFilm ? <EditorialBody theme={theme==="food"?"food":"film"} blocks={editorialBody}/> : blocks.map((block,i)=>{
           if (score && i===0) return null;
           if (block.type==="heading") return <h2 key={i}>{text(block.text)}</h2>;
           if (block.type==="list") return <ul key={i}>{block.items.map((v,j)=><li key={j}>{text(v)}</li>)}</ul>;

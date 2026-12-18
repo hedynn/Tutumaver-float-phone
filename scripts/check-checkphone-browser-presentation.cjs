@@ -98,13 +98,22 @@ assert.match(recipe, /<ol class="food-steps"><li><span>小火煎葱。/);
 assert.match(recipe, /一人份/);
 
 const reviewWithDetails = markup(item("《测试影片》电影评论", "movie.example/review", "影评刊物",
-  "类型：动画\n片长：90分钟\n这是一段开场，不是影片资料。\n\n### 主题\n正文段落。"));
+  "片长：90分钟\n类型：动画\n片名：正式片名\n这是一段开场，不是影片资料。\n\n### 主题\n正文段落。"));
 assert.match(reviewWithDetails, /<dl class="movie-facts"/);
 assert.match(reviewWithDetails, /90分钟/);
+assert.match(reviewWithDetails, /正式片名/);
+assert.ok(reviewWithDetails.indexOf("<dt>片名</dt>") < reviewWithDetails.indexOf("<dt>类型</dt>"));
+assert.ok(reviewWithDetails.indexOf("<dt>类型</dt>") < reviewWithDetails.indexOf("<dt>片长</dt>"));
 assert.match(reviewWithDetails, /这是一段开场，不是影片资料。/);
-assert.match(reviewWithDetails, /src="\/checkphone-reader-film-rolls.webp"/);
+assert.match(reviewWithDetails, /src="\/checkphone-reader-film-seats.webp"/);
 const reviewWithoutDetails = markup(item("《另一部影片》影评", "movie.example/review", "影评刊物", "这篇只保存了评论正文。"));
-assert.doesNotMatch(reviewWithoutDetails, /class="movie-facts"/);
-assert.match(reviewWithoutDetails, /src="\/checkphone-reader-film-rolls.webp"/);
+assert.match(reviewWithoutDetails, /<dt>片名<\/dt><dd><span>另一部影片<\/span>/);
+assert.doesNotMatch(reviewWithoutDetails, /<dt>类型<\/dt>/);
+for (const page of [reviewWithDetails,reviewWithoutDetails]) {
+  assert.doesNotMatch(page, /<h1>|class="movie-mast"/);
+  assert.ok(page.indexOf("editorial-cover--film") < page.indexOf("movie-facts"));
+  assert.ok(page.indexOf("movie-facts") < page.indexOf("editorial-body"));
+}
+assert.match(reviewWithoutDetails, /src="\/checkphone-reader-film-seats.webp"/);
 assert.match(reviewWithoutDetails, /这篇只保存了评论正文。/);
 console.log("PASS saved food menu and recipe structures, film data and category cover reuse");
