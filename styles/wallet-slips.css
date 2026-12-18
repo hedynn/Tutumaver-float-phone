@@ -169,11 +169,6 @@
 @media(max-width:360px){.wallet-slips .paper{width:96%}}
 
 .wallet-slips .slip-kind { text-align:center; font-size:11px; letter-spacing:.22em; padding:0 0 8px; margin-bottom:12px; border-bottom:1px dashed }
-.wallet-slips .parking { width:min(90%,332px) }
-.wallet-slips .parking .ticket { color:#263d46; background:linear-gradient(100deg,#e4ebec,#fafcf9 50%,#edf1ee); padding:20px }
-.wallet-slips .parking .slip-kind { border-block:3px double; padding:5px 0; font-weight:700 }
-.wallet-slips .parking .ticket h2 { letter-spacing:.06em; font-size:16px }
-.wallet-slips .parking .sum { border-top:1px dashed }
 .wallet-slips .fuel .ticket { background:#fffaf0; color:#3c3026; border-top:4px solid #80371e }
 .wallet-slips .fuel .slip-kind { color:#80371e; font-weight:700 }
 .wallet-slips .fuel .sum { border-block:3px double; padding:6px 0 }
@@ -187,3 +182,41 @@
 .wallet-slips .income .sumrow { margin:14px 0; padding-block:10px; border-block:1px solid #35546442 }
 .wallet-slips .general .ticket { background:linear-gradient(95deg,#eeeae1,#fffef9 35%,#faf7eb) }
 .wallet-slips .general .sum { border-top:1px dashed }
+/* Only the label carries the 11px gap. The bilingual body also renders spans. */
+.wallet-slips .bank .reference-note > span:first-child { font-style:normal }
+.wallet-slips .bank .reference-note > span + span,
+.wallet-slips .bank .reference-note > span + span span { margin-right:0; font-size:inherit; color:inherit }
+.wallet-slips .parking { width:min(80%,288px) }
+.wallet-slips .parking .ticket { padding:28px 17px 20px; color:#252623; font:12px/1.7 'SFMono-Regular',Menlo,'PingFang SC',monospace; background:linear-gradient(94deg,#eeede6,#fffefa 12%,#faf9f2 93%,#f0efe9) }
+.wallet-slips .parking .ticket:before { opacity:.13 }
+.wallet-slips .parking .ticket:after { opacity:.11 }
+.wallet-slips .parking .ticket h2 { font:700 16px/1.45 'PingFang SC',sans-serif; letter-spacing:.04em; text-wrap:balance }
+.wallet-slips .parking-kind { text-align:center; letter-spacing:.16em; margin:4px 0 10px; font-size:11px }
+.wallet-slips .parking .line { margin-block:3px }
+.wallet-slips .parking .sum { border-block:1px dashed; padding:6px 0; font-size:16px }
+.wallet-slips .parking .slipfoot { border:0; padding:0; margin-top:8px }
+.wallet-slips .bank .investment { --ink:#214566; color:var(--ink); background:#fafbf9; padding:20px; text-shadow:none }
+.wallet-slips .investment .docname { letter-spacing:.17em; font-size:11px; font-weight:600; margin-bottom:14px }
+.wallet-slips .investment h2 { padding-bottom:9px; line-height:1.5 }
+.wallet-slips .investment .settlement { padding:12px 0; margin:4px 0 13px; border-block:1px solid #64717644 }
+.wallet-slips .investment .amount { margin-top:4px; overflow-wrap:anywhere }
+.wallet-slips .investment .ledger { padding-block:9px; margin:9px 0; border-block:1px solid #56686535 }
+.wallet-slips .investment .ledger+.settlement { border-top:0; padding-top:4px }
+.wallet-slips .investment .ref { opacity:.83 }
+.wallet-slips .investment.ticket:before { opacity:.08 }
+.wallet-slips .yield-slip .ticket { --ink:#284941; background:#f7faf5; border-radius:2px }
+.wallet-slips .yield-slip .docname { display:flex; align-items:center; gap:8px }
+.wallet-slips .yield-slip .docname:before { content:""; width:23px; height:14px; background:linear-gradient(90deg,#83a996 25%,transparent 25% 37%,#598576 37% 62%,transparent 62% 75%,#264d44 75%); clip-path:polygon(0 60%,37% 60%,37% 30%,75% 30%,75% 0,100% 0,100% 100%,0 100%) }
+.wallet-slips .yield-slip .settlement { border:none; background:repeating-radial-gradient(ellipse at 120% 130%,transparent 0 6px,#45866a18 7px 8px),#deede3; padding:15px; margin:3px -5px 14px }
+.wallet-slips .maturity .ticket { --ink:#63492c; background:#fffbf2; border-block:3px solid #a0854c }
+.wallet-slips .maturity .docname { font:600 13px 'Songti SC',serif; text-align:center; display:flex; align-items:center; gap:10px }
+.wallet-slips .maturity .docname:before,.wallet-slips .maturity .docname:after { content:""; flex:1; height:1px; background:#b2955e }
+.wallet-slips .maturity .ticket h2 { text-align:center; font:700 18px 'Songti SC',serif }
+.wallet-slips .maturity .settlement { text-align:right }
+.wallet-slips .trade .ticket { --ink:#262d3a; background:#fff; font-family:Menlo,'PingFang SC',monospace }
+.wallet-slips .trade .docname { background:#263345; color:white; margin:-20px -20px 16px; padding:11px 20px; font-size:13px; letter-spacing:.32em }
+.wallet-slips .trade .ledger { padding:0; border:1px solid #39496a33 }
+.wallet-slips .trade .ledger .line { margin:0; padding:5px 8px }
+.wallet-slips .trade .ledger .line:nth-child(odd) { background:#eaf0f5 }
+.wallet-slips .trade .settlement { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; border-bottom:2px solid }
+.wallet-slips .trade .amount { font-size:22px }

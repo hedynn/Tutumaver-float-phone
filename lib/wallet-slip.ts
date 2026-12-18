@@ -1,5 +1,9 @@
 export const slipFields: Record<string, Record<string,string>> = {
-  "parking": {"place":"停车地点","duration":"停车时长","method":"支付方式","note":"附加项目"},
+  "parking": {"place":"停车地点","entered":"入场时间","exited":"出场时间","duration":"停车时长","method":"支付方式","note":"附加项目"},
+  "bond": {"product":"债券名称","term":"债券期限","period":"计息期间","cycle":"付息频率"},
+  "fundReturn": {"product":"基金名称","strategy":"基金类别","period":"收益期间","cycle":"分配周期","method":"分配方式"},
+  "maturity": {"product":"理财产品","term":"产品期限","date":"到期日","method":"兑付方式"},
+  "trade": {"product":"证券名称","code":"证券代码","quantity":"成交数量","price":"成交均价","fee":"交易费用"},
   "fuel": {"grade":"油品","volume":"加注量","pump":"油枪号","method":"支付方式"},
   "utility": {"provider":"收费单位","period":"缴费周期","service":"缴费项目","method":"扣费方式"},
   "service": {"project":"服务项目","orderNo":"服务单号","pickup":"取件时间","method":"支付方式"},
@@ -73,7 +77,7 @@ export type Slip = {
 
 export const slipPrompt = "每笔流水在该条内附 receipt 对象，type 取以下英文键，按对应字段填写简短文本，未知省略：" +
   JSON.stringify(slipFields) +
-  "。parking 停车及附带消费，fuel 加油，utility 水电燃气及物业，service 洗护等服务。其余支出 general，其他入账 income。market 生鲜超市及小卖部、retail 百货及文体用品、dining 餐饮可附 items 数组，每项 name、qty(正整数)、unitPrice(本币单价)，合计须等于本笔金额。toll 高速只填已知方向，florist 花店仅记本次订金、尾款或全款，interest 存款派息、dividend 基金分红、repayment 信用卡还款。不要为凑票据新增流水或修改账户。";
+  "。parking 停车及附带消费，有依据时才填起止时间和时长，混合消费不擅自拆分，fuel 加油，utility 水电燃气及物业，service 洗护等服务。其余支出 general，其他入账 income。market 生鲜超市及小卖部、retail 百货及文体用品、dining 餐饮可附 items 数组，每项 name、qty(正整数)、unitPrice(本币单价)，合计须等于本笔金额。toll 高速只填已知方向，florist 花店仅记本次订金、尾款或全款，interest 存款派息、dividend 股票及证券分红、bond 国债或债券付息、fundReturn 基金收益或分红、maturity 理财到期兑付、trade 证券买卖交割（买入支出、卖出入账），不得将赎回本金计为收益，不推算未提供的持仓、成交价或手续费、repayment 信用卡还款。不要为凑票据新增流水或修改账户。";
 
 export function parseSlip(value:unknown): Slip | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
@@ -102,11 +106,25 @@ export function balancedItems(slip:Slip, amount:number, currency:string) {
 }
 
 export function resolveSlip(receipt:Slip|undefined, label:string, income:boolean): Slip {
-  const valid = receipt && Object.hasOwn(slipFields,receipt.type)
-    && income === ["interest","dividend","income"].includes(receipt.type);
+  const typeHint=receipt?.type;
+  const valid=typeHint && Object.hasOwn(slipFields,typeHint) &&
+    (typeHint==="trade" || income===["interest","dividend","income","bond","fundReturn","maturity"].includes(typeHint));
+  // Resolve specific investment events before the generic types used in older snapshots.
+  const security=/股票|证券|国债|债券|基金|股权|股市|ETF|A股|港股/i.test(label);
+  let event:string|undefined;
+  if (security && /买入|卖出|买进|卖出交割|买卖成交/.test(label)) event="trade";
+  else if (income) {
+    if (/国债|债券|地方债|企业债|公司债/.test(label) && !/基金/.test(label) && /付息|兑息|利息|派息|票息/.test(label)) event="bond";
+    else if (/理财/.test(label) && /到期|兑付|赎回/.test(label)) event="maturity";
+    else if (/基金|ETF/i.test(label) && /收益|分红|派息|红利/.test(label) && !/赎回本金/.test(label)) event="fundReturn";
+    else if (/股息|股利|现金分红|红利入账|股票分红|证券分红/.test(label)) event="dividend";
+  }
+  if (event && (!valid || ["income","general","dividend","interest"].includes(typeHint || ""))) {
+    return {...receipt,type:event,items:undefined};
+  }
   if (receipt && valid && receipt.type !== "general" && receipt.type !== "income") return receipt;
   const rules: [string,RegExp][] = income ? [
-    ["dividend",/基金分红|现金分红|红利入账/],["interest",/存款利息|存单派息|结息|利息入账/]
+    ["interest",/存款利息|存单派息|结息|利息入账/]
   ] : [
     ["repayment",/信用卡还款|偿还信用卡/],["parking",/停车|泊车|车位费/],
     ["fuel",/加油站|加油费|汽油|柴油|燃油费/],["toll",/高速通行|高速费|过路费|通行费|ETC/i],
