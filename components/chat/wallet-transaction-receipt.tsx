@@ -88,12 +88,12 @@ function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,a
   </>;
   const category=t.category || "交易";
   const items=balancedItems(slip,t.amount,currency);
-  const captions:Record<string,string>={fuel:"加油凭条", utility:"缴费回执", service:"服务结算", general:"交易凭条", exchange:"兑换回单"};
-  const sum=type==="exchange"?"兑换金额":type==="general"?"交易金额":type==="utility"?"缴费合计":type==="toll"?"通行费合计":type==="florist" && /尾款/.test(t.title+t.detail)?"尾款合计":"实付合计";
+  const captions:Record<string,string>={fuel:"加油凭条", service:"服务结算", general:"交易凭条", exchange:"兑换回单"};
+  const sum=type==="exchange"?"兑换金额":type==="general"?"交易金额":type==="toll"?"通行费合计":type==="florist" && /尾款/.test(t.title+t.detail)?"尾款合计":"实付合计";
   const title=<h2 id={headingId}>{type==="market" && <svg className="logo" viewBox="0 0 52 40" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 17H45L40 35H12ZM13 17L20 6M39 17L32 6M18 22L19 30M26 22V30M34 22L33 30M3 17H49"/></svg>}<CheckPhoneBilingualText text={t.title} tone="assets"/></h2>;
   const amountNode=<div className="amount">{amount}</div>;
   const style={"--folds":paperFolds(number,Object.keys(paperTypes).indexOf(type)),clipPath:["parking","market","dining","florist","fuel","service","general"].includes(type)?cut:undefined} as CSSProperties;
-  const adjustNote=type==="dividend" || type==="bond";
+  const adjustNote=["dividend","bond","fundReturn","maturity","trade"].includes(type);
   const memo=t.detail && <div className={adjustNote?"notes reference-note":bank?"notes":"memo"}>
     {adjustNote ? <span>记录说明</span> : <em>记录说明</em>}<CheckPhoneBilingualText text={t.detail} tone="assets"/>
   </div>;
@@ -112,6 +112,33 @@ function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,a
       {memo}{footer}
     </div>;
   }
+  if (type==="utility") {
+    const provider=value("provider");
+    const project=value("service");
+    return <div className="ticket" style={style}>
+      {title}
+      <div className="bill-caption">缴费收据</div>
+      <div className="bill-lines">
+        {provider && provider!==t.title && line("收费单位",provider)}
+        {project && project!==t.title && line("缴费项目",project)}
+        {rows(["period"])}
+        {basic}{rows(["method"])}
+      </div>
+      <div className="bill-total"><span>实缴金额</span><b>{amount}</b></div>
+      {memo}{footer}
+    </div>;
+  }
+  if (type==="fundReturn") {
+    const details=fields.filter(key=>value(key)!==t.title);
+    return <div className="ticket" style={style}>
+      <div className="yield-head">
+        <div className="caption">基金收益确认单</div>
+        {title}{amountNode}
+      </div>
+      {details.length>0 && <div className="yield-details">{rows(details)}</div>}
+      {basic}{memo}{footer}
+    </div>;
+  }
   const investment:Record<string,[string,string]>={
     fundReturn:["基金收益通知","到账金额"],
     maturity:["理财到期兑付","兑付合计"],trade:["证券交割单",t.amount<0?"买入扣款":"卖出入账"]
@@ -122,7 +149,7 @@ function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,a
     const settlement=<div className="settlement"><span>{total}</span>{amountNode}</div>;
     return <div className="ticket investment" style={style}>
       <div className="docname">{name}</div>{title}
-      {type==="trade" || type==="maturity" ? <>{basic}{ledger}{settlement}</> : <>{settlement}{ledger}{basic}</>}
+      {basic}{ledger}{settlement}
       {memo}{footer}
     </div>;
   }

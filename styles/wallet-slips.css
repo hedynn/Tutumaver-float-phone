@@ -175,10 +175,10 @@
 .wallet-slips .service .ticket { background:#faf8f1; color:#393833 }
 .wallet-slips .service .slip-kind { font-family:"Songti SC",serif; border-bottom:1px dotted }
 .wallet-slips .service .sum { border-top:1px dashed }
-.wallet-slips :is(.utility,.exchange,.income) { width:min(90%,338px) }
-.wallet-slips :is(.utility,.exchange,.income) .ticket { background:#f7fafb; color:#253c4b; font-family:-apple-system,sans-serif; border-top:4px solid #386073 }
-.wallet-slips :is(.utility,.exchange,.income) .ticket h2 { text-align:left; font-size:17px; letter-spacing:.02em }
-.wallet-slips :is(.utility,.exchange,.income) .ticket:before { opacity:.18 }
+.wallet-slips :is(.exchange,.income) { width:min(90%,338px) }
+.wallet-slips :is(.exchange,.income) .ticket { background:#f7fafb; color:#253c4b; font-family:-apple-system,sans-serif; border-top:4px solid #386073 }
+.wallet-slips :is(.exchange,.income) .ticket h2 { text-align:left; font-size:17px; letter-spacing:.02em }
+.wallet-slips :is(.exchange,.income) .ticket:before { opacity:.18 }
 .wallet-slips .income .sumrow { margin:14px 0; padding-block:10px; border-block:1px solid #35546442 }
 .wallet-slips .general .ticket { background:linear-gradient(95deg,#eeeae1,#fffef9 35%,#faf7eb) }
 .wallet-slips .general .sum { border-top:1px dashed }
@@ -204,10 +204,6 @@
 .wallet-slips .investment .ledger+.settlement { border-top:0; padding-top:4px }
 .wallet-slips .investment .ref { opacity:.83 }
 .wallet-slips .investment.ticket:before { opacity:.08 }
-.wallet-slips .yield-slip .ticket { --ink:#284941; background:#f7faf5; border-radius:2px }
-.wallet-slips .yield-slip .docname { display:flex; align-items:center; gap:8px }
-.wallet-slips .yield-slip .docname:before { content:""; width:23px; height:14px; background:linear-gradient(90deg,#83a996 25%,transparent 25% 37%,#598576 37% 62%,transparent 62% 75%,#264d44 75%); clip-path:polygon(0 60%,37% 60%,37% 30%,75% 30%,75% 0,100% 0,100% 100%,0 100%) }
-.wallet-slips .yield-slip .settlement { border:none; background:repeating-radial-gradient(ellipse at 120% 130%,transparent 0 6px,#45866a18 7px 8px),#deede3; padding:15px; margin:3px -5px 14px }
 .wallet-slips .maturity .ticket { --ink:#63492c; background:#fffbf2; border-block:3px solid #a0854c }
 .wallet-slips .maturity .docname { font:600 13px 'Songti SC',serif; text-align:center; display:flex; align-items:center; gap:10px }
 .wallet-slips .maturity .docname:before,.wallet-slips .maturity .docname:after { content:""; flex:1; height:1px; background:#b2955e }
@@ -220,3 +216,22 @@
 .wallet-slips .trade .ledger .line:nth-child(odd) { background:#eaf0f5 }
 .wallet-slips .trade .settlement { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; border-bottom:2px solid }
 .wallet-slips .trade .amount { font-size:22px }
+.wallet-slips .yield-slip .ticket { background:#fffcf7; color:#3d3342; padding:0 20px 17px }
+.wallet-slips .yield-slip .yield-head { background:linear-gradient(117deg,#322c40,#564257); color:#fff9ef; padding:18px 20px 17px; margin:0 -20px 14px; border-bottom:2px solid #bfaa8e }
+.wallet-slips .yield-slip .caption { color:#e6dbcf; letter-spacing:.2em; font-size:11px; margin-bottom:11px }
+.wallet-slips .yield-slip .yield-head h2 { font:600 17px/1.5 'Songti SC',serif; letter-spacing:.06em; color:inherit }
+.wallet-slips .yield-slip .amount { margin-top:5px; font:600 27px/1.25 Menlo,monospace; overflow-wrap:anywhere }
+.wallet-slips .yield-slip .yield-details { border-bottom:1px solid #65566a33; padding-bottom:9px; margin-bottom:9px }
+.wallet-slips .yield-slip .ticket:before { opacity:.1 }
+.wallet-slips .utility { width:min(85%,304px) }
+.wallet-slips .utility .ticket { padding:23px 19px 18px; background:linear-gradient(95deg,#f6f4ec,#fffef9 37%,#fbfaf4); color:#293a35; font:12px/1.6 -apple-system,'PingFang SC',sans-serif; text-shadow:none }
+.wallet-slips .utility .ticket:before { opacity:.12 }
+.wallet-slips .utility .ticket:after { opacity:.09 }
+.wallet-slips .utility .ticket h2 { font:700 18px/1.45 'Songti SC',serif; letter-spacing:.08em; text-align:center }
+.wallet-slips .utility .bill-caption { display:flex; align-items:center; gap:11px; font-size:11px; letter-spacing:.28em; margin:6px 0 15px; color:#52655c }
+.wallet-slips .utility .bill-caption:before,.wallet-slips .utility .bill-caption:after { content:""; flex:1; border-top:1px solid #53645977 }
+.wallet-slips .utility .bill-lines .line { margin:6px 0; column-gap:12px }
+.wallet-slips .utility .bill-lines span:first-child { color:#627169 }
+.wallet-slips .utility .bill-total { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px; border-block:1px solid #445b50; padding:10px 0; margin-top:13px; font-weight:600 }
+.wallet-slips .utility .bill-total b { font:700 21px/1.3 Menlo,monospace; letter-spacing:-.04em; overflow-wrap:anywhere }
+.wallet-slips .utility .slipfoot { margin-top:12px; padding:0; border:none }
