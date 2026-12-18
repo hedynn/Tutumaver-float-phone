@@ -4,7 +4,7 @@ import "@/styles/reader-pages.css";
 import { BrowserApp } from "@/components/browser/browser-app";
 import { type CSSProperties, useEffect, useMemo, useRef, useCallback, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { MapPin, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
+import { CloudSun, House, TrainFront, Plane, Package, Landmark, Building2, BriefcaseBusiness, Ticket, BookOpen, Headphones, Gamepad2, Languages, Microscope, PawPrint, CalendarDays, Thermometer, Wind, CloudRain, Fan, KeyRound, Waves, MapPin, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
@@ -24,7 +24,27 @@ function SpeedMark({ size = 24 }: { size?: number }) {
   </svg>;
 }
 
+const extensions = {
+  weather: { name:"气象台", section:"天气预报", layout:"compact", icon:CloudSun, color:"#245378", match:/\b(?:weather|nmc|cma|forecast|meteo|accuweather)\b|气象|天气|寒潮预警|降温预警|空气质量指数|台风路径|降雨雷达/i },
+  home: { name:"居家手册", section:"智能家居", layout:"compact", icon:House, color:"#74593b", match:/\b(?:smarthome|homekit|homeassistant|mijia)\b|智能家居|智能门锁|智能家电|地暖温控|新风系统|家电说明|设备配网|全屋智能/i },
+  transit: { name:"公共交通", section:"线路查询", layout:"compact", icon:TrainFront, color:"#006b62", match:/\b(?:transit|metro|subway|railway|rail|12306|bus|train)\b|高铁|铁路|列车|火车票|公交|地铁|城际班车|首末班车|轨道交通/i },
+  aviation: { name:"航旅服务", section:"航班动态", layout:"compact", icon:Plane, color:"#20458c", match:/\b(?:flights?|airport|airline|aviation)\b|航班|机场|航空公司|机票|值机|行李托运/i },
+  parcel: { name:"物流查询", section:"运送进度", layout:"compact", icon:Package, color:"#945023", match:/\b(?:kuaidi100|express|courier|logistics|tracking|fedex|dhl)\b|查件|快递|物流跟踪|包裹查询|运单|寄件/i },
+  civic: { name:"政务服务", section:"办事指南", layout:"compact", icon:Landmark, color:"#813536", match:/\b(?:gov|government|civic)\b|政务|公安局|办事指南|社保|公积金|居住证|出入境|户籍|办事大厅|税务局/i },
+  housing: { name:"城市居所", section:"房屋信息", layout:"compact", icon:Building2, color:"#386455", match:/\b(?:housing|realty|lianjia|rentals?|anjuke|property)\b|租房|二手房|房源|楼盘|户型图|整租|合租|房产|物业通知/i },
+  jobs: { name:"职位广场", section:"招聘信息", layout:"compact", icon:BriefcaseBusiness, color:"#175958", match:/\b(?:jobs?|career[s]?|zhipin|recruit|linkedin|indeed)\b|招聘|求职|简历|面试经验|岗位职责|实习岗位|校招|招考/i },
+  events: { name:"城市现场", section:"展演日历", layout:"compact", icon:Ticket, color:"#9f3826", match:/\b(?:tickets?|events?|damai|exhibition|museum)\b|演唱会|音乐节|音乐会|剧院|展览|展讯|博物馆|美术馆|演出|票务|舞剧|芭蕾舞团/i },
+  books: { name:"书页", section:"阅读与书目", layout:"compact", icon:BookOpen, color:"#725337", match:/\b(?:books?|library|novels?|qidian|weread)\b|图书馆|书评|书单|读书笔记|小说|出版社|书摘|文学|诗集|连载/i },
+  audio: { name:"声音档案", section:"音乐与播客", layout:"compact", icon:Headphones, color:"#644377", match:/\b(?:music|podcasts?|spotify|audio|soundcloud)\b|歌单|唱片|专辑|播客|乐评|歌词|有声书|作曲家|古典音乐/i },
+  games: { name:"游戏手册", section:"游戏与攻略", layout:"compact", icon:Gamepad2, color:"#5147a4", match:/\b(?:games?|gaming|steam|playstation|nintendo|ign)\b|游戏|电竞|主机攻略|通关|副本攻略|版本前瞻/i },
+  dictionary: { name:"词典", section:"词义与用法", layout:"compact", icon:Languages, color:"#315d84", match:/\b(?:dictionary|dict|translate|youdao|deepl|wiktionary)\b|词典|字典|词条|释义|翻译|例句|近义词|单词查询/i },
+  research: { name:"学术文库", section:"研究资料", layout:"compact", icon:Microscope, color:"#344564", match:/\b(?:scholar|arxiv|cnki|pubmed|doi|researchgate|journalpapers)\b|论文|文献|研究摘要|期刊|知网|学术研究|研究报告/i },
+  pets: { name:"伴侣动物", section:"宠物照护", layout:"compact", icon:PawPrint, color:"#884836", match:/\b(?:pets?|cats?|dogs?|veterinary)\b|宠物|猫咪|犬猫|猫粮|狗粮|兽医|幼犬|养猫|养狗/i },
+  calendar: { name:"日历", section:"节气与假日", layout:"compact", icon:CalendarDays, color:"#953930", match:/\b(?:calendar|almanac|holidays?)\b|日历|万年历|黄历|节气|放假安排|调休安排|农历/i },
+} as const;
+
 const sites = {
+  ...extensions,
   map: { name: "城市地图", section: "地点与路线", layout: "compact", icon: MapPin, color: "#167c78", match: /\b(?:maps?|amap|parking|directions|navigation|place)\b|地图|导航|停车场|停车入口|路线规划|导航位置|停车指引/i },
   film: { name: "银幕志", section: "影视评论", layout: "center", icon: Film, color: "#171717", match: /\b(?:movies?|cinema|films?|imdb|tv)\b|电影|影评|剧评|剧情解析|恐怖片|电视剧|影视/i },
   military: { name: "国防资料库", section: "军事资料", layout: "compact", icon: Shield, color: "#1d2c4d", match: /\b(?:mil|military|defense|army)\b|军事|军队|国防|军训|部队|作战训练/i },
@@ -67,37 +87,37 @@ function identifySite(item: SafariPageItem) {
     } catch { /* Old records may only contain a display label. */ }
   }
   const candidate = readBrowserText(item.siteTitle || "").title.trim();
+  const title = readBrowserText(item.title).title.trim();
   const name = /https?:|www\.|[a-z0-9-]+\.[a-z]{2,}\b|^未记录网址$/i.test(candidate)
-    || candidate === readBrowserText(item.title).title ? "" : candidate;
-  const signals = [host, name, "categoryLabel" in item ? item.categoryLabel : "", item.title, path, item.content?.slice(0, 300)];
-  for (const [rank, label] of signals.entries()) {
-    const theme = label ? classifySiteLabel(label) : undefined;
-    if (theme) return { host, name, theme, rank };
+    || candidate === title || candidate.toLowerCase() === host.split(".")[0]
+    || /^(?:网站名称|网页|未知|首页|weather|smart|www|index|home|example|portal|mobile|web|site)$/i.test(candidate) ? "" : candidate;
+  const category = "categoryLabel" in item ? item.categoryLabel : "";
+  // Page-specific signals take precedence on multi-purpose portals.
+  const signals = [title, category, name, host, path, item.content?.slice(0, 300)];
+  if (/^smart\./i.test(host) && /家居|家电|温控|门锁|新风/.test(signals.join(" "))) {
+    return {host,name,theme:"home" as const};
   }
-  return { host, name, theme: "neutral" as const, rank: signals.length };
+  for (const label of signals) {
+    const theme = label ? classifySiteLabel(label) : undefined;
+    if (theme) return { host, name, theme };
+  }
+  return { host, name, theme: "neutral" as const };
 }
 
 type Identity = ReturnType<typeof identifySite>;
 
 function indexSites(items: SafariPageItem[]) {
-  const hosts = new Map<string, Identity>();
+  const brands = new Map<string,string>();
   const records = new Map<SafariPageItem, Identity>();
   for (const item of items) {
     const site = identifySite(item);
-    // Bare placeholder domains cannot identify a shared site.
-    const key = /^example\.(com|org|net)$/.test(site.host) ? "" : site.host;
-    const shared = key && hosts.get(key);
-    if (shared) {
-      if (!shared.name) shared.name = site.name;
-      if (site.rank < shared.rank) {
-        shared.theme = site.theme;
-        shared.rank = site.rank;
-      }
-      records.set(item, shared);
-    } else {
-      if (key) hosts.set(key, site);
-      records.set(item, site);
+    records.set(item,site);
+    if (site.name && site.host && !/^example\.(com|org|net)$/.test(site.host)) {
+      brands.set(site.host+"|"+site.theme,site.name);
     }
+  }
+  for (const site of records.values()) {
+    if (!site.name) site.name=brands.get(site.host+"|"+site.theme) || "";
   }
   return records;
 }
@@ -166,11 +186,137 @@ function getReaderNotes(item: SafariPageItem) {
   };
 }
 
+function WeatherLandscape() {
+  return <svg className="rf-land" viewBox="0 0 390 206" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="rf-sky" x2="0" y2="1"><stop stopColor="#3b7299"/><stop offset=".58" stopColor="#91bbce"/><stop offset="1" stopColor="#f6e5c4"/></linearGradient>
+      <linearGradient id="rf-haze" x2="0" y2="1"><stop stopColor="#cddfe5" stopOpacity=".15"/><stop offset="1" stopColor="#e4eaeb" stopOpacity=".86"/></linearGradient>
+    </defs>
+    <rect width="390" height="206" fill="url(#rf-sky)"/>
+    <circle cx="308" cy="87" r="52" fill="#fff5d5" opacity=".12"/><circle cx="308" cy="87" r="34" fill="#ffefcc"/>
+    <path d="M145 103q20-8 34-3t35-7 50 1 49 4 50 4 42 4H145M202 71q33-8 49-4t33 4Z" fill="#fff" opacity=".55"/>
+    <path d="M0 144l37-21 33 4 36 14 26-8 16 6 30-11 16-2 36-19 38 18 20-4 27-11 18 8 32-16 25-9v113H0" fill="#7e9da9"/>
+    <path d="M0 159l45-11 38 5 32-9 33 10 32-8 20 3 26-15 30-5 26 8 18-3 37-11 53 5v78H0" fill="#547888"/>
+    <path d="M0 174l45-9 24-8 52 11 47-10 46-3 25-5 38 9 20-3 48-16 45-2v68H0" fill="#345767"/>
+    <path d="M0 126h390v80H0z" fill="url(#rf-haze)"/>
+    <path d="M0 154q34 4 68 19t92 15q73-1 122-16t108-20v54H0" fill="#315568"/>
+    <path d="M120 206q29-8 76-14t104-11q-22 7-46 9t-45 16" fill="#afcdd8"/>
+  </svg>;
+}
+
+function HomePlan() {
+  return <svg className="rf-plan" viewBox="0 0 340 168" aria-hidden="true">
+    <g stroke="#927959" strokeWidth="1.15" strokeLinejoin="round">
+      <path d="M14 108l141-77 169 67-136 68z" fill="#cec1aa" stroke="none" opacity=".45"/>
+      <path d="M24 98l130-64 161 59-130 63z" fill="#fffaf0"/>
+      <path d="M24 98V66L154 3v31z" fill="#e8dfce"/><path d="M154 3l161 59v31L154 34z" fill="#faf5ea"/>
+      <path d="M38 67l63-31v20L38 87zM201 27l67 24v18l-67-24z" fill="#c4d8d4"/>
+      <path d="M58 57v20m21-30v20m145-32v18m22-10v18M104 120l123-60M153 97L76 71" fill="none"/>
+      <path d="M97 126V109l59-28 5 3v17l-59 28z" fill="#e6d9c4"/>
+      <path d="M161 84l-6-3 44-21V43l5-2v20zM198 60V41l40 15v18z" fill="#f0e8d8"/>
+      <path d="M51 89l42-20 35 13-41 21z" fill="#f5e7d3"/><path d="M51 89v7l36 14v-7M87 110l41-21v-7" fill="#cfb99c"/>
+      <path d="M60 85l35 13m-17-5l16-8" fill="none"/>
+      <path d="M149 112l54-26 51 19-53 27z" fill="#ebdabb" stroke="none"/>
+      <path d="M170 92v-8l30-15 49 18v10l-29 13z" fill="#7e9b8d"/><path d="M170 84l29 11 12-6 10 4-12 7 11 4 29-17" fill="none"/>
+      <ellipse cx="190" cy="111" rx="16" ry="7" fill="#fffaf0"/>
+      <path d="M267 100V72m0 16q-19-9-13-17 11 2 13 17 7-19 15-13-1 11-15 13" fill="#719681"/>
+    </g>
+  </svg>;
+}
+
+function FeatureArt({theme}:{theme:SafariTheme}) {
+  if (theme==="weather") return <WeatherLandscape/>;
+  if (theme==="home") return <HomePlan/>;
+  if (theme==="audio") return <div className="rf-disc" aria-hidden="true"/>;
+  if (theme==="books") return <div className="rf-books" aria-hidden="true">{Array.from({length:16},(_,i)=><i key={i} style={{height:44+(i*37)%39}}/>)}</div>;
+  if (theme==="housing") return <svg className="rf-building" viewBox="0 0 360 108" fill="none" stroke="currentColor" aria-hidden="true">
+    {[8,68,144,229,290].map((x,i)=><g key={x} transform={`translate(${x} ${[55,21,39,9,46][i]})`}><path d="M0 108V10l17-9h39v107M17 1v107M0 10h56"/>{Array.from({length:7},(_,j)=><path key={j} d={`M22 ${16+j*13}h28v5H22z`}/>)}</g>)}
+  </svg>;
+  if (theme==="games") return <div className="rf-pixels" aria-hidden="true"/>;
+  if (theme==="aviation") return <svg className="rf-flight" viewBox="0 0 360 85" aria-hidden="true">
+    <path d="M-4 80Q146-46 364 65" fill="none" stroke="currentColor" strokeDasharray="4 6"/>
+    <circle cx="39" cy="50" r="4" fill="currentColor"/><circle cx="323" cy="46" r="4" fill="currentColor"/>
+    <g transform="translate(181 2) rotate(47 14 14)"><Plane size={28}/></g></svg>;
+  if (theme==="transit") return <svg className="rf-track" viewBox="0 0 360 64" aria-hidden="true">
+    <path d="M0 43H133Q146 43 154 33L174 15Q181 8 191 8H360" fill="none" stroke="#f4bc53" strokeWidth="5"/>
+    <path d="M0 16H63Q71 16 82 27L97 38Q103 43 120 43H360" fill="none" stroke="currentColor" strokeWidth="5"/>
+    {[32,125,196,260,320].map(x=><circle key={x} cx={x} cy={x===32?16:43} r={x===125?8:5} stroke="currentColor" strokeWidth="3" fill="white"/>)}
+  </svg>;
+  return null;
+}
+
+function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
+  const {theme,host}=site;
+  const {icon:Icon,name,section,color}=sites[theme];
+  const title=readBrowserText(item.title);
+  const body=item.content?.trim() || "";
+  const blocks=body && body!==item.title.trim()?browserPageBlocks(body):[];
+  const parts=title.title.split(/\s+[-–—|｜]\s+|[｜丨]/).filter(Boolean);
+  const weather=theme==="weather";
+  const smart=theme==="home";
+  const source=weather?parts.find(v=>/气象台|气象局|气象中心|天气网/.test(v)):undefined;
+  const place=smart?title.title.match(/^(.{2,18}(?:公馆|公寓|花园|小区|家园|府邸|住宅|社区))\s+/)?.[1]:undefined;
+  const brand=source || place || site.name || (theme==="neutral" ? host && !/example/.test(host) ? host : "网页摘录" : name);
+  const headline=weather && source && parts.length>1 ? parts.filter(v=>v!==source).join(" · ") :
+    place ? title.title.slice(place.length).trim() : title.title;
+  const label="categoryLabel" in item && !/^(?:收藏|资料|其他|未分类)$/.test(item.categoryLabel)?item.categoryLabel:"";
+  const text=(value:string)=><CheckPhoneBilingualText text={value} tone="browser"/>;
+  const topics=weather ? [
+    {pattern:/气温|温度/,name:"气温",icon:Thermometer},
+    {pattern:/风力|风向|风速/,name:"风力",icon:Wind},
+    {pattern:/降雨|降水|阵雨/,name:"降水",icon:CloudRain},
+    {pattern:/预警|寒潮/,name:"预警",icon:CloudSun}
+  ] : smart ? [
+    {pattern:/地暖|温控/,name:"地暖温控",icon:Thermometer},
+    {pattern:/新风|通风/,name:"新风系统",icon:Fan},
+    {pattern:/门锁|指纹/,name:"智能门锁",icon:KeyRound},
+    {pattern:/照明|灯光/,name:"照明",icon:House},
+    {pattern:/热水|用水/,name:"用水",icon:Waves}
+  ] : [];
+  const matches=topics.filter(x=>x.pattern.test(body));
+  const headings=blocks.filter(b=>b.type==="heading");
+  const singleSummary=blocks.length===1 && !headings.length && !body.includes("\n") && body.length<=120;
+  const detail=(line:string)=>line.match(/^([^：:\n]{1,10})[：:]\s*(.+)$/);
+  const route=(theme==="transit"||theme==="aviation") && !title.translation && headline.match(/^(.{1,18}?)\s*(?:→|至|—)\s*(.{1,18})$/);
+  return <div className="tutuma-reader" style={{"--c":color} as CSSProperties}>
+    <article className="rf-page" data-kind={theme}>
+      <div className="rf-cover">
+        {weather && <FeatureArt theme={theme}/>}
+        <div className="rf-brand"><Icon size={18} aria-hidden/>{brand}</div>
+        {theme==="events" && <div className="rf-perf" aria-hidden="true"/>}
+        <h1>{route ? <>{route[1]}<span> → </span>{route[2]}</> : headline}</h1>
+        {title.translation && <div className="rf-sub">{title.translation}</div>}
+        {!weather && <FeatureArt theme={theme}/>}
+      </div>
+      <section>
+        {singleSummary && matches.length>1 && <div className="rf-topics">{matches.map(t=><div key={t.name}><t.icon size={19} aria-hidden/>{t.name}</div>)}</div>}
+        {theme!=="weather" && theme!=="home" && (label||section) && <div className="rf-index">{label||section}</div>}
+        {!blocks.length && <p>这条记录没有保存网页正文。</p>}
+        {blocks.map((b,i)=>{
+          if (b.type==="heading") return <h2 key={i}>{text(b.text)}</h2>;
+          if (b.type==="list") return <ul key={i}>{b.items.map((v,j)=><li key={j}>{text(v)}</li>)}</ul>;
+          if (splitBilingualText(b.text)) return <p key={i}>{text(b.text)}</p>;
+          const lines=b.text.split("\n");
+          return <div key={i} className="rf-copy">{lines.map((v,j)=>{
+            const pair=detail(v);
+            if (!pair || /^https?$/i.test(pair[1]) || /^\d+$/.test(pair[1])) return <p key={j}>{text(v)}</p>;
+            return <div className="rf-pair" key={j}><strong>{pair[1]}</strong><div>{text(pair[2])}</div></div>;
+          })}</div>;
+        })}
+        {host && <div className="rf-source">{host}</div>}
+      </section>
+    </article>
+  </div>;
+}
+
+
 function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity }) {
   const title = readBrowserText(item.title);
   const { theme, name } = site;
-  const masthead = name || (theme === "neutral" && site.host && !/\bexample\./.test(site.host)
-    ? site.host.split(".")[0] : sites[theme].name);
+  if (Object.prototype.hasOwnProperty.call(extensions,theme) || theme==="neutral" || theme==="social") {
+    return <ReaderFeature key={item.id} item={item} site={site}/>;
+  }
+  const masthead = name || sites[theme].name;
   const { icon: Icon, section, color } = sites[theme];
   const scene = scenes[theme];
   const figure = theme === "map" || theme === "travel";
@@ -414,6 +560,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title truncate">{readBrowserText(item.title).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
+                      {item.content?.trim() && item.content.trim()!==item.title.trim() && <span className="cp-safari-row-snippet">{readBrowserText(item.content).title.replace(/^(?:#{2,6}|[-•])\s+/gm,"").replace(/\s+/g," ")}</span>}
                     </span>
                     <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
                   </button>

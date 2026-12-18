@@ -101,3 +101,64 @@
 .tutuma-reader .scene { display:block }
 .tutuma-reader .news header {text-align:center}
 .tutuma-reader ul {padding-left:1.25em;list-style:disc;line-height:1.85}
+
+/* Saved pages with short summaries or structured details */
+.tutuma-reader .rf-page { --tint:color-mix(in srgb,var(--c) 8%,white); counter-reset:chapter }
+.rf-page .rf-cover { position:relative;overflow:hidden;padding:24px 22px 28px;background:var(--tint);color:var(--c) }
+.rf-page .rf-brand { display:flex;align-items:center;gap:8px;font-size:14px;letter-spacing:.05em;font-weight:650 }
+.rf-page .rf-brand svg { flex:none }
+.tutuma-reader .rf-page h1 { margin:24px 0 0;line-height:1.36;text-wrap:pretty;color:inherit }
+.rf-page .rf-sub { margin-top:8px;font-size:.9em }
+.rf-page .rf-index,.rf-page .rf-source { font-size:12px;color:var(--c);letter-spacing:.05em }
+.rf-page .rf-source { border-top:1px solid #8883;padding-top:14px;margin-top:26px;color:#72757a;letter-spacing:0 }
+.rf-page .rf-index { margin-bottom:18px;font-weight:600 }
+.rf-page .rf-pair { display:grid;grid-template-columns:minmax(4em,29%) 1fr;gap:16px;line-height:1.6;padding:13px 0;border-bottom:1px solid #8883;font-size:.92em }
+.rf-page .rf-pair strong { color:var(--c);font-weight:550 }
+.rf-page .rf-topics { display:flex;flex-wrap:wrap;gap:16px 0;margin-bottom:22px;border-bottom:1px solid #8883;padding:4px 0 20px;color:var(--c) }
+.rf-page .rf-topics>div { display:grid;justify-items:center;gap:8px;flex:1 0 72px;font-size:13px }
+.rf-page .rf-topics>div+div { border-left:1px solid #8883 }
+.rf-page[data-kind=weather] .rf-cover { background:#356080;min-height:226px;color:white;padding-bottom:76px;text-shadow:0 1px 5px #1d486999 }
+.rf-page .rf-land { position:absolute;width:100%;height:100%;inset:0 }
+.rf-page[data-kind=weather] .rf-cover::after { content:"";position:absolute;inset:0;background:linear-gradient(110deg,#143e6080,transparent 80%) }
+.rf-page[data-kind=weather] .rf-cover>:not(svg) { position:relative;z-index:1;max-width:75% }
+.rf-page[data-kind=weather] h1 { font-size:28px }
+.rf-page[data-kind=weather] .rf-pair { align-items:center }
+.rf-page[data-kind=weather] .rf-pair>div { font-size:1.16em;font-variant-numeric:tabular-nums }
+.rf-page[data-kind=home] .rf-cover { background:linear-gradient(#faf7ef,#eee9dc);padding-bottom:14px }
+.rf-page .rf-plan { margin:14px auto 0;width:100%;max-width:360px }
+.rf-page[data-kind=home] h2::before { counter-increment:chapter;content:counter(chapter,decimal-leading-zero);margin-right:12px;color:var(--c);font:italic 18px Georgia }
+.rf-page .rf-track,.rf-page .rf-flight,.rf-page .rf-building { margin:24px -22px 0;width:calc(100% + 44px) }
+.rf-page:is([data-kind=transit],[data-kind=aviation],[data-kind=housing]) .rf-cover { padding-bottom:0 }
+.rf-page[data-kind=aviation] .rf-cover { background:linear-gradient(#1e4682,#527fa7);color:white }
+.rf-page[data-kind=parcel] .rf-pair { position:relative;margin-left:6px;padding-left:20px;border-left:2px solid #eadbcd;border-bottom:none }
+.rf-page[data-kind=parcel] .rf-pair::before { content:"";position:absolute;left:-6px;top:19px;width:10px;height:10px;border-radius:50%;background:var(--c) }
+.rf-page[data-kind=civic] .rf-cover { text-align:center;background:#fffdfa;border-top:5px solid;border-bottom:3px double }
+.rf-page[data-kind=civic] .rf-brand { justify-content:center }
+.rf-page[data-kind=jobs] .rf-cover { background:#154e4f;color:white }
+.rf-page[data-kind=jobs] .rf-pair:first-child { color:var(--c);font-size:1.08em;font-weight:600 }
+.rf-page[data-kind=events] .rf-cover { background:#ffe5c4;color:#802d1b }
+.rf-page .rf-perf { margin:20px -22px;border-bottom:2px dashed #a4472d70;position:relative }
+.rf-page .rf-perf::before,.rf-page .rf-perf::after { content:"";position:absolute;top:-9px;width:20px;height:20px;border-radius:50%;background:white;left:-10px }
+.rf-page .rf-perf::after { left:auto;right:-10px }
+.rf-page:is([data-kind=books],[data-kind=dictionary],[data-kind=research],[data-kind=civic]) h1 { font-family:"Songti SC",serif;letter-spacing:.03em }
+.rf-page[data-kind=books] .rf-cover { padding-bottom:0;background:#f7f0e3 }
+.rf-page .rf-books { display:flex;align-items:end;margin:28px auto 0;gap:3px;justify-content:center;border-bottom:5px solid #97795a }
+.rf-page .rf-books i { width:5%;background:#776047;border-block:5px double #fff7 }
+.rf-page .rf-books i:nth-child(3n) { background:#b06141 }
+.rf-page .rf-books i:nth-child(2n) { background:#576b60 }
+.rf-page[data-kind=audio] .rf-cover { background:#302339;color:#f9e9ff;padding-right:34%;min-height:190px }
+.rf-page .rf-disc { position:absolute;width:186px;height:186px;right:-94px;bottom:-19px;border-radius:50%;background:radial-gradient(circle,#131119 3%,#e39d83 3% 29%,transparent 30%),repeating-radial-gradient(#141019 0 3px,#38313e 4px 5px);box-shadow:-8px 0 25px #130a24 }
+.rf-page[data-kind=games] .rf-cover { background:#312960;color:#eeedff;padding-bottom:54px }
+.rf-page .rf-pixels { position:absolute;bottom:0;left:0;width:100%;height:32px;background:repeating-conic-gradient(#aba0ff 0 25%,transparent 0 50%) 0 0/32px 32px }
+.rf-page[data-kind=dictionary] h1 { font-size:30px }
+.rf-page[data-kind=dictionary] .rf-copy { padding-left:16px;border-left:3px solid var(--c) }
+.rf-page[data-kind=research] .rf-cover { background:white;border-bottom:1px solid }
+.rf-page[data-kind=research] .rf-brand { padding-bottom:12px;border-bottom:4px solid }
+.rf-page[data-kind=pets] .rf-cover { background:#ffeddb;border-radius:0 0 48% 0 }
+.rf-page[data-kind=calendar] .rf-cover { text-align:center;background:#fffaf4;padding-top:40px;border-top:10px solid }
+.rf-page[data-kind=calendar] .rf-brand { justify-content:center }
+.rf-page[data-kind=calendar] .rf-cover::before { content:"";position:absolute;inset:8px 14px auto;height:12px;background:radial-gradient(circle,#d9c7b7 4px,transparent 5px) center/26px 12px }
+.rf-page[data-kind=social] .rf-copy { border-radius:16px 16px 16px 0;background:#f5f3f8;padding:1px 15px;margin-bottom:12px }
+.rf-page[data-kind=neutral] .rf-cover { background:white;border-bottom:1px solid #8884 }
+.rf-page[data-kind=neutral] .rf-brand { font-weight:500 }
+.rf-page[data-kind=neutral] h1 { color:#20232a;font-size:22px }
