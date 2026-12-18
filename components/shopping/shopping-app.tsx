@@ -1840,10 +1840,10 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
                 style={{
                   position: "absolute",
                   right: "24px",
-                  bottom: "calc(86px + env(safe-area-inset-bottom, 0px))",
+                  bottom: "calc(var(--phone-tab-bar-height) + 16px)",
                   zIndex: 12,
-                  width: "54px",
-                  height: "54px",
+                  width: "40.5px",
+                  height: "40.5px",
                   borderRadius: "50%",
                   border: "none",
                   background: loading ? "var(--shop-muted)" : "var(--shop-accent)",
@@ -1851,11 +1851,11 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  boxShadow: "0 14px 30px color-mix(in srgb, var(--shop-accent) 34%, transparent)",
+                  boxShadow: "0 10.5px 22.5px color-mix(in srgb, var(--shop-accent) 34%, transparent)",
                   cursor: loading ? "default" : "pointer",
                 }}
               >
-                <RefreshCw size={22} strokeWidth={2.6} className={loadingTask === "refresh" ? "cp-spin" : ""} />
+                <RefreshCw size={16.5} strokeWidth={2.6} className={loadingTask === "refresh" ? "cp-spin" : ""} />
               </button>
             ) : null}
           </>
