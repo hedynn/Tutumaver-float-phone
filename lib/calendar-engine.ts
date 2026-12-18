@@ -1,3 +1,4 @@
+import { retainedBlockText } from "./memory-projection-retention";
 import { calendarItemForParticipant } from "./calendar-shared-perspective";
 import {withBatchReport,batchReportOf,formatBatchReport} from './generation-batch-result';
 import {calendarWorldlineContext} from "./calendar-worldline-context";
@@ -40,6 +41,7 @@ type CalendarAssemblerResolved = {
   llmMessages: LLMMessage[];
   ownerName: string;
   contextSummary: string;
+  activationSummary: string;
 };
 
 export type CalendarRangeGenerationRequest = {
@@ -144,7 +146,7 @@ async function resolveCalendarAssemblerInput(
   let wbActivationContext = "";
 
   if (ownerType === "character") {
-    const prepared = prepareShortTermContext(ownerId, "calendar", { history: [] });
+    const prepared = prepareShortTermContext(ownerId, "calendar", { history: [], retainBlockSources: true });
     recentBlocks = prepared.recentBlocks;
     unifiedRecentItems = prepared.unifiedRecentItems;
     wbActivationContext = prepared.wbActivationContext;
@@ -189,6 +191,12 @@ async function resolveCalendarAssemblerInput(
     llmMessages,
     ownerName: character.name,
     contextSummary: [
+      coreMemories ? `重要记忆：\n${coreMemories}` : "",
+      longTermMemories ? `近期记忆：\n${longTermMemories}` : "",
+      retainedBlockText(recentBlocks, ownerId, memoryRecallEntries, memConfig, "calendar", "\n"),
+    ].filter(Boolean).join("\n\n"),
+    // Keyword activation must still see the original unfiltered context.
+    activationSummary: [
       coreMemories ? `重要记忆：\n${coreMemories}` : "",
       longTermMemories ? `近期记忆：\n${longTermMemories}` : "",
       recentBlocks.map(block => block.content).filter(Boolean).join("\n"),
@@ -358,7 +366,7 @@ export async function generateCalendarScheduleRange(
         const book = books.find(entry => entry.id === bookId);
         if (!book) return [];
         const names = boundIds.map(id => owners.find(owner => owner.id === id)?.name || id);
-        const activation = boundIds.map(id => resolved[ids.indexOf(id)]?.contextSummary || "").join("\n");
+        const activation = boundIds.map(id => resolved[ids.indexOf(id)]?.activationSummary || "").join("\n");
         const entries = (book.entries || []).filter(entry => !entry.disable && isWorldBookEntryActivated(entry, activation));
         if (!entries.length) return [];
         const content = entries

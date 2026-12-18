@@ -1,3 +1,4 @@
+import { pruneSummarizedRaw } from "./memory-raw-retention";
 import {ytbHostFanContext,ytbOwnFanContext} from "./ytb-fan-context";
 import {ytbContributionRank} from "./ytb-runtime";
 import { publicLiveContext } from "./worldline-storage";
@@ -106,8 +107,9 @@ export async function generateYtbRound(channel: YtbChannel, stream: YtbStream | 
     const config=loadMemoryConfig();
     const [memory,core]=await Promise.all([retrieveMemoriesForPrompt(real.id,stream?.theme||channel.style||"直播",config,{beforeTimestamp:history?new Date(history.from).toISOString():undefined}),history?Promise.resolve([]):retrieveCoreMemoriesForPrompt(real.id,config)]);
     const recent=prepareShortTermContext(real.id,"ytb",{history:[],beforeTimestamp:history?new Date(history.from).toISOString():undefined});
+    const retained = pruneSummarizedRaw(recent.unifiedRecentItems, [], [{id:real.id,entries:memory}], config, "ytb");
     const account=state.channels.find(c=>c.ownerType==="character"&&c.ownerId===real.id);
-    return JSON.stringify({speakerId:member.id,channelName:member.name,privateRole:{name:real.name,persona:real.persona,personality:real.personality,nativeLanguage:real.nativeLanguage,communicationLanguage:real.communicationLanguage,languageUsage:real.languageUsage},privateMemory:formatLongTermMemories(memory),coreMemory:formatCoreMemories(core),recent:JSON.stringify(recent?.unifiedRecentItems||recent?.recentBlocks||[]).slice(0,8000),channelRole:member.style,publicInfo:member.disclosure!=="none"?member.publicInfo:undefined,identityBoundary:account?ytbIdentityContext(state,account):"没有个人账号；只按实际公开及已知身份认知。"});
+    return JSON.stringify({speakerId:member.id,channelName:member.name,privateRole:{name:real.name,persona:real.persona,personality:real.personality,nativeLanguage:real.nativeLanguage,communicationLanguage:real.communicationLanguage,languageUsage:real.languageUsage},privateMemory:formatLongTermMemories(memory),coreMemory:formatCoreMemories(core),recent:JSON.stringify(retained).slice(0,8000),channelRole:member.style,publicInfo:member.disclosure!=="none"?member.publicInfo:undefined,identityBoundary:account?ytbIdentityContext(state,account):"没有个人账号；只按实际公开及已知身份认知。"});
   }));
   const publicCast=stageMembers.map(m=>({speakerId:m.id,name:m.name,publicInfo:m.disclosure!=="none"?m.publicInfo:undefined,publicName:m.disclosure==="full"&&m.kind==="character"?loadCharacters().find(c=>c.id===m.personId)?.name:undefined}));
   const candidates = history?[]:state.channels.filter(c => !stageMembers.some(m=>m.kind==="character"&&m.personId===c.ownerId)&&ytbCanVisit(channel, c) && ytbAvailability(c).free && !state.streams.some(l => l.channelId === c.id && l.status === "live"));

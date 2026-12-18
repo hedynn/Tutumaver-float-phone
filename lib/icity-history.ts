@@ -1,3 +1,4 @@
+import { retainedTimeline } from "./memory-projection-retention";
 import {contentQuantity,quantityTarget} from "./content-quantity";
 import {loadCity,saveCity,cityEntries,personalBook,cityId,areCityFriends,type CityEntry} from './icity-store';
 import {loadCharacters} from './character-storage';
@@ -36,15 +37,33 @@ async function loadHistoricalSources(author:string,w:ReturnType<typeof cityHisto
 function references(author:string,w:ReturnType<typeof cityHistoryWindow>,sources:Awaited<ReturnType<typeof loadHistoricalSources>>){
  const {character:c,world}=sources,state=loadCity(),dayStart=new Date(w.from+'T00:00:00').getTime(),recentStart=Math.max(w.start,dayStart-14*86400000);
  const all=cityHistoricalTimeline(sources.timeline,author,w.end).filter(e=>Date.parse(e.timestamp)>=recentStart);
- const brief=(e:typeof all[number])=>({date:e.timestamp,source:e.sourceApp,shared:!!(e.shared||e.groupSessionId),text:e.content.slice(0,2400)});
- const memory=sources.memories.map(e=>cityHistoricalMemory(e,w.end)).filter((e):e is NonNullable<typeof e>=>!!e);
+ const shared=(e:typeof all[number])=>!!(e.shared||e.groupSessionId||e.sourceDetail==='group'||e.sourceDetail==='worldline_shared_event');
+ const brief=(e:typeof all[number])=>({date:e.timestamp,source:e.sourceApp,shared:shared(e),text:e.content.slice(0,2400)});
+ const memory=sources.memories.flatMap(entry=>{
+   const view=cityHistoricalMemory(entry,w.end);
+   return view?[{entry,view}]:[];
+ });
+ const longTerm=memory.filter(m=>m.view.type==='long_term').slice(-24);
+ // Only complete, uncut summaries in this author's dated view can replace originals.
+ const covered=longTerm.filter(({entry,view})=>{
+   const parts=entry.metadata?.summarySegments;
+   if(Array.isArray(parts)&&parts.length) return parts.every(p=>typeof p?.content==="string"&&p.content.trim()) &&
+     parts.map(p=>p.content).join("\n")===view.text;
+   return !!view.text.trim() && entry.content===view.text;
+ }).map(m=>m.entry);
+ const day=all.filter(e=>Date.parse(e.timestamp)>=dayStart).slice(0,100);
+ const prior=all.filter(e=>Date.parse(e.timestamp)<dayStart).slice(0,60);
+ const sharedRows=all.filter(shared).slice(0,50);
+ const selected=new Set([...day,...prior,...sharedRows]);
+ const kept=retainedTimeline([...selected],author,covered,loadMemoryConfig(),"icity");
+ const primary=new Set([...day,...prior]);
  const events=sources.events.filter(e=>{const t=Date.parse(e.event.occurredAt);return Number.isFinite(t)&&t>=recentStart&&t<w.end;}).map(e=>({occurredAt:e.event.occurredAt,title:e.event.title,detail:e.event.detail,perspective:e.perspective,access:e.access}));
  return {targetDate:w.from,cutoff:new Date(w.end).toISOString(),persona:{name:c.name,persona:c.persona,personality:c.personality},language:state.accounts.find(a=>a.id===author)?.language||'persona',
  dayCalendar:sources.calendar.filter(i=>i.date===w.from),calendarIsScheduleNotProof:true,
- dayContext:all.filter(e=>Date.parse(e.timestamp)>=dayStart).slice(0,100).map(brief),dayEvents:events.filter(e=>Date.parse(e.occurredAt)>=dayStart),
- sharedContext:all.filter(e=>e.shared||e.groupSessionId||e.sourceDetail==='group'||e.sourceDetail==='worldline_shared_event').slice(0,50).map(brief),
- recentContext:all.filter(e=>Date.parse(e.timestamp)<dayStart).slice(0,60).map(brief),recentEvents:events.filter(e=>Date.parse(e.occurredAt)<dayStart),
- longTermMemories:memory.filter(e=>e.type==='long_term').slice(-24),coreMemories:memory.filter(e=>e.type==='core').slice(-16),
+ dayContext:day.filter(e=>kept.has(e)).map(brief),dayEvents:events.filter(e=>Date.parse(e.occurredAt)>=dayStart),
+ sharedContext:sharedRows.filter(e=>kept.has(e)&&!primary.has(e)).map(brief),
+ recentContext:prior.filter(e=>kept.has(e)).map(brief),recentEvents:events.filter(e=>Date.parse(e.occurredAt)<dayStart),
+ longTermMemories:longTerm.map(m=>m.view),coreMemories:memory.filter(m=>m.view.type==='core').slice(-16).map(m=>m.view),
  worldBackground:world&&Date.parse(world.updatedAt)<w.end?world.background:'',worldProgress:world?world.progressHistory.filter(p=>Date.parse(p.recordedAt)<w.end).slice(-5):[],
  characterWorldBackground:getCharacterWorldGroup(author)?.description||'',worldBooksBackground:sources.books,
  existing:cityEntries(state).filter(e=>e.author===author&&Date.parse(e.createdAt)<w.end).slice(0,45).map(e=>({date:e.createdAt,text:e.text.slice(0,1000),visibility:e.visibility}))};

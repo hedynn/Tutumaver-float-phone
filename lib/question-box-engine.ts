@@ -1,3 +1,4 @@
+import { retainedBlockText } from "./memory-projection-retention";
 import {withBatchReport} from './generation-batch-result';
 import {contentPrompt} from './content-prompt-settings';
 import { fixedRelationshipInstruction } from "./character-relationship";
@@ -26,7 +27,7 @@ async function ask(prompt: string, characterId?: string, publicOnly = false) {
   if (!api?.apiKey?.trim()) throw new Error("请先配置小手机文字 API。");
   const preset = loadPresets(characterId).find(row => row.id === slot.presetId) || null;
   const world = loadWorldBooks().filter(row => slot.worldBookIds?.includes(row.id)).map(row => `${row.name}：${row.entries.filter(entry => !entry.disable).map(entry => entry.content).join("；")}`).join("\n").slice(0, 4000);
-  const shortTerm = characterId && !publicOnly ? prepareShortTermContext(characterId, "question_box", { tokenBudgetOverride: 1800 }) : null;
+  const shortTerm = characterId && !publicOnly ? prepareShortTermContext(characterId, "question_box", { tokenBudgetOverride: 1800, retainBlockSources: true }) : null;
   const memoryConfig = characterId && !publicOnly ? loadMemoryConfig() : null;
   const [longTerm, core] = characterId && memoryConfig ? await Promise.all([
     retrieveMemoriesForPrompt(characterId, shortTerm?.wbActivationContext || prompt, memoryConfig).catch(() => []),
@@ -34,7 +35,7 @@ async function ask(prompt: string, characterId?: string, publicOnly = false) {
   ]) : [[], []];
   const linkedSources = characterId ? roleSocialContext(characterId, loadBoxState().socialSourcesByCharacter[characterId], publicOnly ? "public" : "self") : "";
   const context = [
-    ...(shortTerm?.recentBlocks || []).filter(block => block.content).map(block => block.content),
+    shortTerm && characterId && memoryConfig ? retainedBlockText(shortTerm.recentBlocks, characterId, longTerm, memoryConfig, "question_box", "\n") : "",
     core.length ? formatCoreMemories(core) : "",
     longTerm.length ? formatLongTermMemories(longTerm) : "",
   ].filter(Boolean).join("\n").slice(-11000);

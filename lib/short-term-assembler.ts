@@ -137,6 +137,7 @@ export type NativeMomentMeta = {
 
 /** A single feature's recent data block for prompt injection. */
 export type RecentBlock = {
+    retentionEntries?: NativeTimelineEntry[];
     tag: string;     // XML tag name, e.g. "recent_chat"
     content: string; // formatted text (empty string = this block wraps the actual history)
 };
@@ -1111,6 +1112,8 @@ export function prepareShortTermContext(
         promptTimestampOptions?: PromptTimestampOptions;
         /** Optional per-call cap. SMS uses this to keep short-message history lean even when global memory budgets are very large. */
         tokenBudgetOverride?: number;
+        /** Only for grouped text consumers that apply recall coverage after retrieval. */
+        retainBlockSources?: boolean;
     },
 ): {
     recentBlocks: RecentBlock[];
@@ -1297,7 +1300,9 @@ export function prepareShortTermContext(
     for (const r of raw) {
         const surviving = r.entries.filter(e => survivingEntryIds.has(e.id));
         if (surviving.length === 0) continue;
-        recentBlocks.push({ tag: r.tag, content: surviving.map(e => e.content).join("\n\n") });
+        recentBlocks.push({ tag: r.tag, content: surviving.map(e => e.content).join("\n\n"),
+            ...(options?.retainBlockSources ? { retentionEntries: surviving } : {}),
+        });
     }
 
     if (appId === "chat") {
