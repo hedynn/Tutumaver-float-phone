@@ -4,7 +4,8 @@ type Room = {sessionId: string; isGroup: boolean; offline: boolean};
 export interface LettersEngine {
     openRoom(room: Room): void;
     changeMode(room: Room): void;
-    beforePersist(payload: {message: ChatMessage}): {message: ChatMessage};
+    beforePersist(payload: {message: ChatMessage}): {message: ChatMessage; lettersSuperseded?: true};
+    canGenerateReply(payload: {sessionId: string; requestId: string}): boolean;
     beforeRequest<T extends {purpose: string; sessionId?: string; messages: unknown[]; lettersRequestId?: string}>(payload: T): T;
     validateGeneratedReply(payload: {sessionId: string; requestId: string; text: string}):
         {allowed: true; text: string} | {allowed: false; stale: true};

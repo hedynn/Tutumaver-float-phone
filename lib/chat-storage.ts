@@ -26,7 +26,7 @@ import { loadCharacters } from "./character-storage";
 import { updateChatCharacterProfile } from "./chat-profile-storage";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { recordWalletPayment, walletCurrency, WALLET_CURRENCIES } from "./wallet-storage";
-import { currentLetters } from "./time-letters-events";
+import { currentLetters, TimeLettersReplyRejectedError } from "./time-letters-events";
 import { emitChatPluginEvent, runChatPluginTransformSync } from "./chat-plugin-hooks";
 import { parseAIResponse } from "./rich-message-parser";
 import { extractTextToolDirectiveText } from "./text-tool-protocol";
@@ -1557,7 +1557,9 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         const identity = session ? resolveUserIdentity(session.isGroup ? undefined : session.contactId, session.isGroup ? "group_chat" : "chat") : null;
         if (identity) newMsg.mediaData = {...newMsg.mediaData, userIdentityId: identity.id};
     }
-    newMsg = currentLetters()?.beforePersist({ message: newMsg }).message ?? newMsg;
+    const lettersResult = currentLetters()?.beforePersist({ message: newMsg });
+    if (lettersResult?.lettersSuperseded) throw new TimeLettersReplyRejectedError();
+    newMsg = lettersResult?.message ?? newMsg;
     // 聊天插件织入点：消息落库前同步改写（全部消息路径都会经过这里）
     const pluginResult = runChatPluginTransformSync("message.beforePersist", { message: newMsg });
     if (pluginResult.message && typeof pluginResult.message === "object" && pluginResult.message.id === newMsg.id) {

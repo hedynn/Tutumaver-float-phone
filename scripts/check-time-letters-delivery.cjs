@@ -18,10 +18,11 @@ const build=esbuild.buildSync({stdin:{contents:fixture,resolveDir:process.cwd()}
 const m={exports:{}};new Function("module","require",build.outputFiles[0].text)(m,require);const a=m.exports;
 const bad="仔细核对一下当前状态和指令要求！\n看系统提示：\n本次追问计划时间：18:00\n\n检查各字段字数：\n\n开始调用 append_chunk。\n\n下课了吗？";
 const good="[状态栏]心情=放心[/状态栏]\n\n来啦。\n\n第一段。\n\n第二段。\n\n第三段。\n\n第四段。";
-let calls=[],output=bad;
+let calls=[],output=bad,onFetch=()=>{};
 global.fetch=async (url,init)=>{
  const body=JSON.parse(init.body);
  calls.push([String(url),body]);
+ onFetch();
  if(output===null) return new Response(JSON.stringify({error:{message:"service unavailable"}}),{status:500});
  if(body.stream){
  const chunks=output.match(/[\s\S]{1,11}/g).map(content=>"data: "+JSON.stringify({choices:[{delta:{content}}]})+"\n\n").join("");
@@ -69,6 +70,71 @@ global.fetch=async (url,init)=>{
   assert.equal(event.status,"pending");
   assert(event.retryAfter>=started+60000);
   assert.ok(calls.every(([url])=>url.includes("provider.invalid")),JSON.stringify(calls.map(c=>c[0])));
-  console.log("PASS: actual host background saves mixed body for editing; streamed scheduled content also passes; clean >3 bubbles unchanged; mock HTTP 500 releases the correct pending request with cooldown; exactly one mock request each");
+  const setupProactive=(requestId)=>{
+    const requestedAt=Date.now(), anchorAt=requestedAt-7200000, scheduledAt=requestedAt-3600000;
+    storage[key]={sessions:{[id]:{proactiveBaseAt:anchorAt, nextProactiveAt:scheduledAt}},events:[],
+      pendingNativeReplies:{[id]:{type:"proactive",requestId,proactiveAnchorAt:anchorAt,requestedAt,scheduledAt,
+        baselineMessageIds:a.loadChatMessages(id).map(message=>message.id)}}};
+    return scheduledAt;
+  };
+  const ordinaryReply=(text,sessionId=id)=>a.pushChatMessage({sessionId,role:"assistant",content:text});
+  const noSystemWarning=()=>assert.equal(a.loadChatMessages(id).filter(message=>message.role==="system").length,1);
+  output="这是一条过期的主动联系。";
+  setupProactive("queued-stale"); ordinaryReply("先生成的普通回复");
+  assert.deepEqual(await a.requestBackgroundChatReply(id,"queued-stale"),{ok:false,skipped:"letters_reply_rejected"});
+  assert.equal(calls.length,4,"new ordinary reply while queued must stop before provider fetch");
+  assert.equal(storage[key].pendingNativeReplies[id],undefined);
+  assert.ok(storage[key].sessions[id].nextProactiveAt>Date.now(),"new reply runs the regular clock reset");
+  assert.equal(storage[key].sessions[id].proactiveRetryAfter,0,"supersession is not failure");
+  noSystemWarning();
+
+  setupProactive("generating-stale");
+  onFetch=()=>ordinaryReply("生成期间成功的新回复");
+  assert.deepEqual(await a.requestBackgroundChatReply(id,"generating-stale"),{ok:false,skipped:"letters_reply_rejected"});
+  assert.equal(calls.length,5,"in-flight call happened once and did not retry");
+  assert.equal(storage[key].pendingNativeReplies[id],undefined);
+  assert.ok(!a.loadChatMessages(id).some(message=>message.content===output),"old in-flight text cannot be saved");
+  noSystemWarning();
+
+  setupProactive("stale-after-output");
+  onFetch=()=>{};
+  await assert.rejects(a.generateChatCompletion(session,a.loadChatMessages(id),{lettersRequestId:"stale-after-output",appTags:["chat","text"]},{onTextPart:text=>{
+    ordinaryReply("输出验证通过后、写入前才出现的新回复");
+    a.pushChatMessage({sessionId:id,role:"assistant",content:text,lettersRequestId:"stale-after-output"});
+  }}),{name:"TimeLettersReplyRejectedError"});
+  assert.equal(calls.length,6);
+  assert.ok(!a.loadChatMessages(id).some(message=>message.content===output));
+  noSystemWarning();
+
+  const due=setupProactive("catchup");
+  ordinaryReply("别的角色的新回复","other-session");
+  a.pushChatMessage({sessionId:id,role:"user",content:"用户新消息本身不是正常角色回复"});
+  a.pushChatMessage({sessionId:id,role:"assistant",content:"",nativeToolCalls:[{id:"tool",name:"fixture",arguments:"{}"}]});
+  a.pushChatMessage({sessionId:id,role:"assistant",content:"中间工具提示不是正常回复",mediaType:"tool_notice"});
+  output="无人聊天时仍然补发。";
+  assert.deepEqual(await a.requestBackgroundChatReply(id,"catchup"),{ok:true});
+  assert.equal(calls.length,7);
+  const caughtUp=a.loadChatMessages(id).find(message=>message.content===output);
+  assert.ok(caughtUp);
+  assert.equal(caughtUp.lettersRequestId,"catchup");
+  assert.ok(Date.parse(caughtUp.createdAt)>=due,"old display plan still uses existing user timeline floor");
+
+  setupProactive("failed-ordinary");
+  output="普通回复失败后仍然补发。";
+  a.pushChatMessage({sessionId:id,role:"system",content:"模拟普通回复失败"});
+  assert.deepEqual(await a.requestBackgroundChatReply(id,"failed-ordinary"),{ok:true});
+  assert.equal(calls.length,8);
+  assert.ok(a.loadChatMessages(id).some(message=>message.content===output));
+
+  for(const task of ["commitment","commitment_followup"]){
+    set(task);
+    storage[key].pendingNativeReplies[id].type=task;
+    ordinaryReply("正常回复不抢履约任务");
+    output="保留-"+task;
+    assert.deepEqual(await a.requestBackgroundChatReply(id,task),{ok:true});
+    assert.ok(a.loadChatMessages(id).some(message=>message.content===output));
+  }
+  assert.equal(calls.length,10);
+  console.log("PASS: stale proactive work makes zero API calls before generation and leaves no stale bubbles after generation or just before storage; catchup, other-role isolation, failed normal replies, fulfillment, follow-up and editable mixed content remain intact");
   dom.window.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)})

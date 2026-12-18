@@ -2,6 +2,13 @@
 import { kvGet, kvSet } from "./kv-db";
 import type { LettersEngine } from "./time-letters";
 
+export class TimeLettersReplyRejectedError extends Error {
+    constructor() {
+        super("本轮时间来信已结束，未写入聊天");
+        this.name = "TimeLettersReplyRejectedError";
+    }
+}
+
 export const LETTERS_TOAST_EVENT = "time-letters-toast";
 let engine: LettersEngine | undefined;
 type Room = {sessionId: string; isGroup: boolean; offline: boolean};

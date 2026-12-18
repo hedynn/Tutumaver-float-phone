@@ -21,7 +21,7 @@ import { loadSms } from "./sms-storage";
 import { buildScreenEffectPromptHint } from "./chat-screen-effects";
 import { emitChatPluginEvent, runChatPluginTransform } from "./chat-plugin-hooks";
 import { lettersEnabled } from "./time-letters-storage";
-import { currentLetters } from "./time-letters-events";
+import { currentLetters, TimeLettersReplyRejectedError } from "./time-letters-events";
 import { buildChatPluginPromptFragments } from "./chat-plugin-storage";
 import type { LlmRequestPayload } from "./chat-plugin-types";
 import type { Character } from "./character-types";
@@ -128,13 +128,13 @@ export class ChatEngineError extends Error {
     }
 }
 
-export class TimeLettersReplyRejectedError extends ChatEngineError {}
+export { TimeLettersReplyRejectedError } from "./time-letters-events";
 
 function requireDeliverableLettersReply(sessionId: string, requestId: string | undefined, text: string, characterId: string): string {
     if (!requestId) return text;
     const verdict = currentLetters()?.validateGeneratedReply({ sessionId, requestId, text });
     if (verdict?.allowed === true) return applyPhoneControl(characterId, verdict.text);
-    throw new TimeLettersReplyRejectedError("本轮时间来信已结束，未写入聊天");
+    throw new TimeLettersReplyRejectedError();
 }
 
 const LLM_IMAGE_MAX_SIDE = 512;
@@ -668,6 +668,10 @@ async function prepareChatLlmRequest<T extends { role: string }>(
     const payload = await runChatPluginTransform("llm.request", {
         messages: prepared.messages, sessionId, purpose, pluginRequestId: lettersRequestId,
     });
+    if (sessionId && lettersRequestId && purpose === "chat" &&
+        !currentLetters()?.canGenerateReply({ sessionId, requestId: lettersRequestId })) {
+        throw new TimeLettersReplyRejectedError();
+    }
     let nextPreset = preset;
     if (preset && (payload.temperature !== undefined || payload.maxTokens !== undefined)) {
         nextPreset = { ...preset };
@@ -2543,6 +2547,7 @@ async function generateNativeChatCompletion(
                 );
             }
         } catch (err) {
+            if (err instanceof TimeLettersReplyRejectedError) throw err;
             const errMsg = `⚠️ 回复生成失败: ${err instanceof Error ? err.message : String(err)}`;
             if (parts.length > 0) {
                 throwIfAborted(options?.signal);
@@ -3011,6 +3016,7 @@ async function generateChatCompletionCore(
                 });
             }
         } catch (err) {
+            if (err instanceof TimeLettersReplyRejectedError) throw err;
             const errMsg = `⚠️ 回复生成失败: ${err instanceof Error ? err.message : String(err)}`;
             if (parts.length > 0) {
                 throwIfAborted(options?.signal);
