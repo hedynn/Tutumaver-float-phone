@@ -60,38 +60,44 @@ const patterns=[
 let seed=0
 for(const c of id)seed=(seed*31+Number(c))>>>0
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-return patterns[i].map(([angle,pos])=>{
+return patterns[i % patterns.length].map(([angle,pos])=>{
 const x=pos+Math.floor(rand()*7)-3,flip=rand()<.5,a=angle+Math.floor(rand()*5)-2+(flip?180:0),p=flip?100-x:x
 const shade=(.08+rand()*.09).toFixed(2)
 return 'linear-gradient('+a+'deg,transparent '+(p-6)+'%,rgba(65,50,30,.035) '+(p-1.6)+'%,rgba(55,44,32,'+shade+') '+p+'%,#ffffffa1 '+(p+.52)+'%,transparent '+(p+4)+'%)'
 }).join(',')
 }
-const paperTypes:Record<string,string> = {market:"market",toll:"study stub toll",florist:"real florist",retail:"retail",dining:"dining",interest:"bank deposit",dividend:"bank fund",repayment:"repay"};
+const paperTypes:Record<string,string> = {market:"market",toll:"study stub toll",florist:"real florist",retail:"retail",dining:"dining",interest:"bank deposit",dividend:"bank fund",repayment:"repay",
+  parking:"parking",fuel:"fuel",utility:"utility",service:"service",general:"general",income:"bank income",exchange:"exchange"};
 const points=Array.from({length:53},(_,j)=>[j*100/52,j%2?0:5]);
 const cut="polygon("+points.map(([x,y])=>x+"% "+y+"px").concat(points.reverse().map(([x,y])=>x+"% calc(100% - "+y+"px)")).join(",")+")";
 
 function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,amount,time}:{
   slip:Slip; transaction:WalletTransaction; currency:WalletCurrency; number:string; accountName:string; headingId:string; amount:string; time:string;
 }) {
-  const {type}=slip, labels=slipFields[type];
-  const bank=type==="interest" || type==="dividend";
+  const {type}=slip, labels=slipFields[type] || {};
+  const bank=type==="interest" || type==="dividend" || type==="income";
   const value=(k:string)=>String(slip[k] || "");
   const line=(label:string,v:string)=><div className="line" key={label}><span>{label}</span><span>{v}</span></div>;
   const rows=(keys:string[])=>keys.filter(value).map(k=>line(labels[k],value(k)));
   const cells=(keys:string[])=>keys.filter(value).map(k=><div key={k}><small>{labels[k]}</small><b>{value(k)}</b></div>);
   const fields=Object.keys(labels).filter(value);
-  const basic=<>{line("交易时间",time)}{line("关联账户",accountName)}</>;
+  const basic=<>{line("交易时间",time)}{line("关联账户",accountName)}
+    {t.originalCurrency && t.originalAmount!==undefined && line("原币金额",formatCurrencyAmount(t.originalAmount,t.originalCurrency))}
+    {t.exchangeRate!==undefined && line("参考汇率",t.exchangeRate.toFixed(4))}
+  </>;
   const category=t.category || "交易";
   const items=balancedItems(slip,t.amount,currency);
-  const sum=type==="toll"?"通行费合计":type==="florist" && /尾款/.test(t.title+t.detail)?"尾款合计":"实付合计";
+  const captions:Record<string,string>={parking:"停车结算", fuel:"加油凭条", utility:"缴费回执", service:"服务结算", general:"交易凭条", exchange:"兑换回单"};
+  const sum=type==="exchange"?"兑换金额":type==="general"?"交易金额":type==="utility"?"缴费合计":type==="toll"?"通行费合计":type==="florist" && /尾款/.test(t.title+t.detail)?"尾款合计":"实付合计";
   const title=<h2 id={headingId}>{type==="market" && <svg className="logo" viewBox="0 0 52 40" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M7 17H45L40 35H12ZM13 17L20 6M39 17L32 6M18 22L19 30M26 22V30M34 22L33 30M3 17H49"/></svg>}<CheckPhoneBilingualText text={t.title} tone="assets"/></h2>;
   const amountNode=<div className="amount">{amount}</div>;
-  const style={"--folds":paperFolds(number,Object.keys(paperTypes).indexOf(type)),clipPath:["market","dining","florist"].includes(type)?cut:undefined} as CSSProperties;
+  const style={"--folds":paperFolds(number,Object.keys(paperTypes).indexOf(type)),clipPath:["market","dining","florist","fuel","service","general"].includes(type)?cut:undefined} as CSSProperties;
   return <div className="ticket" style={style}>
+    {captions[type] && <div className="slip-kind">{captions[type]}</div>}
     {type==="florist" && <div className="scriptname">Fleur &amp; Stem</div>}
     {type==="dividend" ? <div className="intro"><div className="caption">{category} · 到账通知</div>{title}{amountNode}</div> : <>
       {title}
-      {type==="interest" ? <><div className="caption">{category} · 入账回单</div><div className="sumrow">入账合计{amountNode}</div></>
+      {bank ? <><div className="caption">{category} · 入账回单</div><div className="sumrow">入账合计{amountNode}</div></>
         : type==="repayment" ? <div className="amountbox">本次还款合计<b>{amount}</b></div>
         : type==="toll" ? <div className="slipdate">{category}　/　通行明细</div> : <div className="kicker">{category}</div>}
     </>}
@@ -106,7 +112,7 @@ function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,a
       </div>}
       {fields.some(k=>!["method","pickup","orderNo"].includes(k)) && <div className="sheet">{rows(["product","size","wrap","ribbon","card","note"])}</div>}
     </> : fields.length>0 && <div className={bank?"ledger":type==="retail"?"extra":"extra ordergrid"}>{rows(fields)}</div>}
-    {["market","florist","toll"].includes(type) && basic}
+    {!bank && !["repayment","retail","dining"].includes(type) && basic}
     {items && <><hr/><div className="items"><span>商品</span><span>数量</span><span>金额</span>
       {items.map((x,i)=><Fragment key={i}><span>{x.name}</span><span>{x.qty}</span><span>{formatCurrencyAmount(x.qty*x.unitPrice,currency)}</span></Fragment>)}
     </div>{line("合计 "+items.reduce((n,x)=>n+x.qty,0)+" 件","")}</>}
@@ -139,18 +145,18 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
     : null;
   const absolute = formatCurrencyAmount(Math.abs(transaction.amount), currency);
   const creditCharge = transaction.credit && transaction.kind==="payment";
-  const slip = exchange || transaction.originalCurrency ? undefined : resolveSlip(transaction.receipt,transaction.title+" "+transaction.category,transaction.amount>0 && !creditCharge);
+  const slip:Slip = exchange ? {type:"exchange"} : resolveSlip(transaction.receipt,transaction.title+" "+transaction.category,transaction.amount>0 && !creditCharge);
   const sign = transaction.amount === 0 ? "" : transaction.amount > 0 && !creditCharge ? "+" : "−";
   const amount = exchange && exchangeTotal ? `${absolute} → ${exchangeTotal}` : `${sign}${absolute}`;
 
   return (
     <div
-      className={styles.backdrop+(slip?" wallet-slips"+(["toll","florist"].includes(slip.type)?" duo":""):"")}
+      className={styles.backdrop+" wallet-slips"+(["toll","florist"].includes(slip.type)?" duo":"")}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
         ref={paperRef}
-        className={slip?"paper "+paperTypes[slip.type]:styles.paper}
+        className={"paper "+paperTypes[slip.type]}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
@@ -170,34 +176,7 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
           }
         }}
       >
-        {slip ? <PrintedSlip {...{slip, transaction, currency, number, accountName, headingId, amount}} time={Number.isNaN(date.getTime())?"—":date.toLocaleString("zh-CN",{hour12:false})}/> : <div className={styles.contents}>
-          <header className={styles.heading}>
-            <h2 id={headingId}><CheckPhoneBilingualText text={transaction.title} tone="assets" /></h2>
-            <span>{transaction.category || "交易"}</span>
-          </header>
-          <dl className={styles.rows}>
-            <div><dt>交易时间</dt><dd>{Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN", { hour12: false })}</dd></div>
-            <div><dt>关联账户</dt><dd>{accountName}</dd></div>
-            <div><dt>交易单号</dt><dd className={styles.number}>{number}</dd></div>
-            {transaction.originalCurrency && transaction.originalAmount !== undefined && (
-              <>
-                <div><dt>原币金额</dt><dd>{formatCurrencyAmount(transaction.originalAmount, transaction.originalCurrency)}</dd></div>
-                {transaction.exchangeRate !== undefined && <div><dt>参考汇率</dt><dd>{transaction.exchangeRate.toFixed(4)}</dd></div>}
-              </>
-            )}
-          </dl>
-          {transaction.detail && (
-            <div className={styles.note}>
-              <span>记录说明</span>
-              <p><CheckPhoneBilingualText text={transaction.detail} tone="assets" /></p>
-            </div>
-          )}
-          <div className={styles.total}>
-            <span>{exchange ? "兑换金额" : "合计"}</span>
-            <strong className={styles.amount}>{amount}</strong>
-          </div>
-          {/^[0-9]+$/.test(number) && <TransactionBarcode number={number} />}
-        </div>}
+        <PrintedSlip {...{slip, transaction, currency, number, accountName, headingId, amount}} time={Number.isNaN(date.getTime())?"—":date.toLocaleString("zh-CN",{hour12:false})}/>
       </section>
     </div>
   );

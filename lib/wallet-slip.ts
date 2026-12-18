@@ -1,4 +1,10 @@
 export const slipFields: Record<string, Record<string,string>> = {
+  "parking": {"place":"停车地点","duration":"停车时长","method":"支付方式","note":"附加项目"},
+  "fuel": {"grade":"油品","volume":"加注量","pump":"油枪号","method":"支付方式"},
+  "utility": {"provider":"收费单位","period":"缴费周期","service":"缴费项目","method":"扣费方式"},
+  "service": {"project":"服务项目","orderNo":"服务单号","pickup":"取件时间","method":"支付方式"},
+  "general": {"project":"交易项目","method":"付款方式"},
+  "income": {"from":"收入来源","method":"入账方式"},
   "market": {
     "branch": "门店",
     "till": "收银机",
@@ -65,9 +71,9 @@ export type Slip = {
   [key:string]: unknown;
 };
 
-export const slipPrompt = "仅匹配的流水在该条内增加可选 receipt 对象，type 取以下英文键，按对应字段填写简短文本，未知省略：" +
+export const slipPrompt = "每笔流水在该条内附 receipt 对象，type 取以下英文键，按对应字段填写简短文本，未知省略：" +
   JSON.stringify(slipFields) +
-  "。market 生鲜超市、retail 百货、dining 餐饮可附 items 数组，每项 name、qty(正整数)、unitPrice(本币单价)，合计须等于本笔金额。toll 高速只填已知方向，florist 花店仅记本次订金、尾款或全款，interest 存款派息、dividend 基金分红、repayment 信用卡还款。不要为凑票据新增流水或修改账户。";
+  "。parking 停车及附带消费，fuel 加油，utility 水电燃气及物业，service 洗护等服务。其余支出 general，其他入账 income。market 生鲜超市及小卖部、retail 百货及文体用品、dining 餐饮可附 items 数组，每项 name、qty(正整数)、unitPrice(本币单价)，合计须等于本笔金额。toll 高速只填已知方向，florist 花店仅记本次订金、尾款或全款，interest 存款派息、dividend 基金分红、repayment 信用卡还款。不要为凑票据新增流水或修改账户。";
 
 export function parseSlip(value:unknown): Slip | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
@@ -95,15 +101,22 @@ export function balancedItems(slip:Slip, amount:number, currency:string) {
   if (slip.items?.reduce((sum,x)=>sum+x.qty*cents(x.unitPrice),0)===cents(Math.abs(amount))) return slip.items;
 }
 
-export function resolveSlip(receipt:Slip|undefined, label:string, income:boolean): Slip|undefined {
-  if (receipt && income===["interest","dividend"].includes(receipt.type)) return receipt;
+export function resolveSlip(receipt:Slip|undefined, label:string, income:boolean): Slip {
+  const valid = receipt && Object.hasOwn(slipFields,receipt.type)
+    && income === ["interest","dividend","income"].includes(receipt.type);
+  if (receipt && valid && receipt.type !== "general" && receipt.type !== "income") return receipt;
   const rules: [string,RegExp][] = income ? [
     ["dividend",/基金分红|现金分红|红利入账/],["interest",/存款利息|存单派息|结息|利息入账/]
   ] : [
-    ["repayment",/信用卡还款|偿还信用卡/],["toll",/高速通行|高速费|过路费|通行费|\bETC\b/i],
-    ["florist",/花店|鲜花|花束|花艺/],["market",/生鲜|菜场|超市|便利店/],
-    ["dining",/餐饮|面馆|餐厅|咖啡|饭店|火锅|小吃/],["retail",/百货|商场|专柜|服饰/]
+    ["repayment",/信用卡还款|偿还信用卡/],["parking",/停车|泊车|车位费/],
+    ["fuel",/加油站|加油费|汽油|柴油|燃油费/],["toll",/高速通行|高速费|过路费|通行费|ETC/i],
+    ["utility",/水务|水费|电费|燃气|供暖|物业|生活缴费|话费|宽带费/],
+    ["service",/洗护|洗衣|干洗|维修|理发|保洁|洗车/],
+    ["florist",/花店|鲜花|花束|花艺/],["market",/生鲜|菜场|超市|便利店|小卖部|综合服务社|杂货/],
+    ["dining",/餐饮|面馆|餐厅|咖啡|饭店|火锅|小吃|茶饮|外卖/],
+    ["retail",/百货|商场|专柜|服饰|服装|文体|办公日用|用品|购物|采购/]
   ];
   const type=rules.find(([,pattern])=>pattern.test(label))?.[0];
   if (type) return {type};
+  return valid && receipt ? receipt : {type:income?"income":"general"};
 }

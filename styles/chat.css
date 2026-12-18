@@ -8644,6 +8644,7 @@
   margin-top: 5px !important;
 }
 .chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
-  > [data-chat-message-batch] > .chat-msg-wrapper[id^="message-"]:is([data-role="user"], [data-role="assistant"])[data-spaced-turn]:not([data-reasoning-empty]):first-child {
-  margin-top: calc(8px - var(--online-row-gap, 1rem)) !important;
+  > [data-chat-message-batch] > .chat-msg-wrapper[id^="message-"]:is([data-role="user"], [data-role="assistant"])[data-spaced-turn]:not([data-reasoning-empty]) {
+  /* Preserve the list gap and leave extra space after the preceding clock. */
+  margin-top: 8px !important;
 }

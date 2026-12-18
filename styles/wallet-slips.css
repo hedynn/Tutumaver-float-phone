@@ -153,7 +153,7 @@
 .wallet-slips .repay .extra { background:#4e53820a;padding:9px 10px }
 .wallet-slips .repay .ticket:before { opacity:.18 }
 
-.wallet-slips {display:flex!important;overflow:auto;overscroll-behavior:contain;padding:18px!important;background:#17171570!important;backdrop-filter:blur(2px)}
+.wallet-slips {display:flex!important;overflow:auto;overscroll-behavior:contain;padding:max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom))!important;background:#17171570!important;backdrop-filter:blur(2px)}
 .wallet-slips .paper {flex:none;outline:none;max-width:100%}
 .wallet-slips .ticket svg {display:block;margin-inline:auto}
 .wallet-slips .ticket .line span {min-width:0;overflow-wrap:anywhere}
@@ -167,3 +167,23 @@
 .wallet-slips .paper .ticket h2 {overflow-wrap:anywhere}
 .wallet-slips .paper .ticket .pickup {gap:8px}
 @media(max-width:360px){.wallet-slips .paper{width:96%}}
+
+.wallet-slips .slip-kind { text-align:center; font-size:11px; letter-spacing:.22em; padding:0 0 8px; margin-bottom:12px; border-bottom:1px dashed }
+.wallet-slips .parking { width:min(90%,332px) }
+.wallet-slips .parking .ticket { color:#263d46; background:linear-gradient(100deg,#e4ebec,#fafcf9 50%,#edf1ee); padding:20px }
+.wallet-slips .parking .slip-kind { border-block:3px double; padding:5px 0; font-weight:700 }
+.wallet-slips .parking .ticket h2 { letter-spacing:.06em; font-size:16px }
+.wallet-slips .parking .sum { border-top:1px dashed }
+.wallet-slips .fuel .ticket { background:#fffaf0; color:#3c3026; border-top:4px solid #80371e }
+.wallet-slips .fuel .slip-kind { color:#80371e; font-weight:700 }
+.wallet-slips .fuel .sum { border-block:3px double; padding:6px 0 }
+.wallet-slips .service .ticket { background:#faf8f1; color:#393833 }
+.wallet-slips .service .slip-kind { font-family:"Songti SC",serif; border-bottom:1px dotted }
+.wallet-slips .service .sum { border-top:1px dashed }
+.wallet-slips :is(.utility,.exchange,.income) { width:min(90%,338px) }
+.wallet-slips :is(.utility,.exchange,.income) .ticket { background:#f7fafb; color:#253c4b; font-family:-apple-system,sans-serif; border-top:4px solid #386073 }
+.wallet-slips :is(.utility,.exchange,.income) .ticket h2 { text-align:left; font-size:17px; letter-spacing:.02em }
+.wallet-slips :is(.utility,.exchange,.income) .ticket:before { opacity:.18 }
+.wallet-slips .income .sumrow { margin:14px 0; padding-block:10px; border-block:1px solid #35546442 }
+.wallet-slips .general .ticket { background:linear-gradient(95deg,#eeeae1,#fffef9 35%,#faf7eb) }
+.wallet-slips .general .sum { border-top:1px dashed }

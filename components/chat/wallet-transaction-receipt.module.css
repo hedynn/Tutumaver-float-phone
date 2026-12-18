@@ -2,95 +2,8 @@
   position: absolute;
   inset: 0;
   z-index: 55;
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center;
-  padding: max(20px, env(safe-area-inset-top, 0px)) 22px max(20px, env(safe-area-inset-bottom, 0px));
-  background: rgb(18 17 15 / 48%);
-}
-
-.paper {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  width: min(100%, 254px);
-  max-height: 100%;
   min-height: 0;
-  color: #252420;
-  outline: 0;
-  filter: drop-shadow(0 11px 18px rgb(0 0 0 / 24%));
-  animation: print-in 220ms cubic-bezier(.22, 1, .36, 1) both;
-}
-.contents {
-  width: 100%;
-  min-width: 0;
-  max-height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 28px 15px 20px;
-  background: repeating-linear-gradient(0deg, rgb(54 48 37 / 2%) 0 1px, transparent 1px 4px) #faf9f5;
-  /* Cut both edges into the same sheet so the paper texture has no join. */
-  mask:
-    linear-gradient(#000 0 0) center / 100% calc(100% - 10px) no-repeat,
-    conic-gradient(from 135deg at 50% 0, #000 0 90deg, transparent 90deg) center top / 12px 6px repeat-x,
-    conic-gradient(from -45deg at 50% 100%, #000 0 90deg, transparent 90deg) center bottom / 12px 6px repeat-x;
-  font-family: ui-monospace, "SF Mono", "Menlo", monospace;
-  font-size: calc(11px * var(--app-text-scale, 1));
-  line-height: 1.45;
-}
-.heading {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 6px 12px 13px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.heading h2 {
-  margin: 0;
-  font-size: calc(16px * var(--app-text-scale, 1));
-  font-weight: 750;
-  line-height: 1.35;
-}
-.heading span, .rows dt, .note > span { color: #5d5951; }
-.rows {
-  display: grid;
-  gap: 6px;
-  padding-block: 10px;
-  margin: 0;
-  border-top: 1px dashed #8d877a;
-}
-.rows > div,
-.total {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
-  align-items: baseline;
-}
-.rows dd {
-  text-align: right;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-.number { font-size: .94em; }
-.note { padding-bottom: 10px; }
-.note p {
-  margin: 3px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.total {
-  padding-block: 10px 13px;
-  border-top: 1px dashed #8d877a;
-  font-weight: 700;
-}
-.amount {
-  color: #252420;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-size: calc(21px * var(--app-text-scale, 1));
-  line-height: 1.15;
-  overflow-wrap: anywhere;
+  -webkit-backdrop-filter: blur(2px);
 }
 .barcode {
   display: block;
@@ -99,11 +12,4 @@
   margin: 2px auto 0;
   fill: currentColor;
   shape-rendering: crispEdges;
-}
-@keyframes print-in {
-  from { opacity: 0; transform: translateY(-12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .paper { animation: none; }
 }

@@ -5879,26 +5879,15 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     && new Date(current.createdAt).getTime() - new Date(previous.createdAt).getTime() <= 60_000) {
                     consecutive.add(current.id);
                 }
-                // Spacing is independent of avatar visibility and the batch clock.
-                if (!consecutive.has(current.id) || (current.role === "assistant"
-                    && current.responseBatchId && previous.responseBatchId !== current.responseBatchId)) {
+                // A clock terminates a display group even for legacy rows without a batch ID.
+                const previousGroup = timing.byId.get(previous.id);
+                if (!consecutive.has(current.id) || previousGroup?.lastId === previous.id) {
                     spaced.add(current.id);
                 }
             }
         }
         return { ...timing, consecutive, spaced };
     }, [getMessageDisplayContent, projectedMessages, session.isGroup, voiceCallGroups, kakao]);
-
-    useLayoutEffect(() => {
-        const pane = scrollRef.current;
-        if (!pane || offlineMode || kakao) return;
-        // Custom skins can reset the flex gap to zero.
-        const syncGap = () => pane.style.setProperty("--online-row-gap", (parseFloat(getComputedStyle(pane).rowGap) || 0) + "px");
-        syncGap();
-        const observer = new ResizeObserver(syncGap);
-        observer.observe(pane);
-        return () => observer.disconnect();
-    }, [kakao, offlineMode, session.id]);
 
     const getSelectableStoredMessageId = useCallback((msg: RenderChatMessage): string | null => {
         const id = msg.displaySourceId || msg.id;
