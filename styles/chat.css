@@ -8,7 +8,7 @@
   --kkt-list-background: #f7f7f7;
   --page-header-content-height: 54px;
   --chat-tabbar-content-height: var(--phone-tab-bar-content-height);
-  --chat-tabbar-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --chat-tabbar-safe-bottom: var(--phone-tab-bar-bottom-space);
   --chat-tabbar-height: calc(var(--chat-tabbar-content-height) + var(--chat-tabbar-safe-bottom));
 }
 

@@ -1,7 +1,8 @@
 :root {
   --phone-preview-ratio: 393 / 852;
   --phone-tab-bar-content-height: 59px;
-  --phone-tab-bar-height: calc(var(--phone-tab-bar-content-height) + env(safe-area-inset-bottom, 0px));
+  --phone-tab-bar-bottom-space: min(27px, env(safe-area-inset-bottom, 0px));
+  --phone-tab-bar-height: calc(var(--phone-tab-bar-content-height) + var(--phone-tab-bar-bottom-space));
   /* ═══════════════════════════════════════════
      Flat Color System — 40 hex, zero derivation
      All colors user-editable via theme panel

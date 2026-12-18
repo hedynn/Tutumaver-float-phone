@@ -14,7 +14,7 @@
   max-height: var(--phone-tab-bar-height) !important;
   flex-shrink: 0 !important;
   align-items: center !important;
-  padding-block: 0 env(safe-area-inset-bottom, 0px) !important;
+  padding-block: 0 var(--phone-tab-bar-bottom-space) !important;
 }
 .phone-shell :is([data-phone-nav="floating"], .game-bottom-tabs, .note-wall-tabbar) {
   box-sizing: border-box !important;
