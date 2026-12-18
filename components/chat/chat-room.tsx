@@ -1532,6 +1532,14 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     useLayoutEffect(() => {
         const layer = replyViewport.current;
         if (!replyEditorOpen || !layer) return;
+        // The portal lives outside the chat tree. Keep the chat's actual typeface and scale.
+        const room = wrapperRef.current;
+        if (room) {
+            const chatStyle = getComputedStyle(room);
+            layer.style.fontFamily = chatStyle.fontFamily;
+            const scale = chatStyle.getPropertyValue("--app-text-scale").trim();
+            if (scale) layer.style.setProperty("--app-text-scale", scale);
+        }
         const viewport = window.visualViewport;
         const fit = () => {
             const height = viewport?.height ?? window.innerHeight;
@@ -7559,23 +7567,31 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
             {replyEditorOpen && typeof document !== "undefined" && createPortal(
                 <div ref={replyViewport} data-reply-editor="" data-theme={wrapperRef.current?.closest(".chat-app")?.getAttribute("data-chat-theme") === "dark" ? "dark" : "light"}
-                    style={{ position: "fixed", inset: "0 auto auto 0", width: "100%", height: "100%", zIndex: 2147483646, display: "grid", placeItems: "center", gridTemplateColumns:"minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr)", padding: "10px 16px", boxSizing: "border-box", background: "rgba(0,0,0,.25)" }}
+                    style={{ position: "fixed", inset: "0 auto auto 0", width: "100%", height: "100%", zIndex: 2147483646, display: "grid", placeItems: "center", gridTemplateColumns:"minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr)", padding: "max(10px, env(safe-area-inset-top, 0px)) 16px 10px", boxSizing: "border-box", background: "rgba(30,30,40,.035)", backdropFilter:"blur(5px)", WebkitBackdropFilter:"blur(5px)" }}
                     onClick={e => { if (e.target === e.currentTarget && !savingEditedResponse) closeReplyEditor(); }}>
                     <style>{`
-                        [data-reply-editor] { --sheet-bg:#fff; --sheet-ink:#222; --sheet-field:#f5f5f7; }
-                        [data-reply-editor][data-theme=dark] { --sheet-bg:#222; --sheet-ink:#fafafa; --sheet-field:#343434; }
-                        [data-reply-editor] section { background:var(--sheet-bg); color:var(--sheet-ink); width:min(100%,420px); height:min(100%,460px); min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr); gap:12px; padding:16px; box-sizing:border-box; border-radius:20px; }
-                        [data-reply-editor] small { display:block; font-size:12px; margin-top:4px; }
-                        [data-reply-editor] textarea { min-height:0!important; max-height:none!important; height:100%!important; width:100%; resize:none; overflow-y:auto!important; overscroll-behavior:contain; font-size:16px!important; line-height:1.55; box-sizing:border-box; padding:12px; background:var(--sheet-field); color:inherit; border-radius:12px; }
-                        [data-reply-editor] button { padding:8px 18px; border-radius:20px; background:var(--sheet-field); color:inherit; font-size:14px; }
-                        [data-reply-editor] button[data-save] { background:var(--sheet-ink); color:var(--sheet-bg); }
+                        [data-reply-editor] { --reply-paper:rgba(255,255,255,.96); --reply-ink:#29292d; --reply-body:#48484f; --reply-muted:#999; --reply-fill:#f7f7f8; --reply-border:#e5e5e9; --reply-soft:#f5f5f6; }
+                        [data-reply-editor][data-theme=dark] { --reply-paper:#222; --reply-ink:#fafafa; --reply-body:#eee; --reply-muted:#aaa; --reply-fill:#343434; --reply-border:#474747; --reply-soft:#333; }
+                        [data-reply-editor] section { background:var(--reply-paper); color:var(--reply-ink); width:min(100%,420px); height:min(100%,74dvh,630px); min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr); gap:14px; padding:18px; box-sizing:border-box; border:1px solid var(--reply-border); border-radius:22px; box-shadow:0 12px 36px #21213614; }
+                        [data-reply-editor] .menu-label { font-size:calc(14px * var(--app-text-scale,1)); font-weight:600; color:inherit; line-height:1.5; }
+                        [data-reply-editor] .menu-desc { margin-top:6px; color:var(--reply-muted); line-height:1.6; }
+                        [data-reply-editor] textarea { min-height:0!important; max-height:none!important; height:100%!important; width:100%; resize:none; overflow-y:auto!important; overscroll-behavior:contain; font-family:inherit; font-weight:400; line-height:1.67; box-sizing:border-box; padding:14px; background:var(--reply-fill); color:var(--reply-body); border:1px solid var(--reply-border); border-radius:13px; outline:none; }
+                        [data-reply-editor] button { font-family:inherit; font-weight:600; min-width:70px; height:38px; padding:0 14px; border-radius:12px; background:var(--reply-soft); color:var(--reply-body); border:1px solid var(--reply-border); font-size:calc(11.7px * var(--app-text-scale,1)); }
+                        [data-reply-editor] button[data-close] { flex:none; min-width:28px; width:28px; height:28px; padding:0; border:0; border-radius:50%; color:var(--reply-muted); }
+                        [data-reply-editor] button[data-save] { background:var(--reply-ink); color:var(--reply-paper); border-color:transparent; }
                         [data-reply-editor] button:disabled { opacity:.45; }
                         [data-reply-editor][data-short] section { gap:5px; padding:8px 12px; }
-                        [data-reply-editor][data-short] small { display:none; }
+                        [data-reply-editor][data-short] .menu-desc { display:none; }
                     `}</style>
                     <section role="dialog" aria-modal="true" aria-label="编辑本次回复">
-                        <div><button type="button" aria-label="关闭" disabled={savingEditedResponse} onClick={closeReplyEditor} style={{float:"right",padding:"5px 10px"}}>✕</button><strong>编辑本次回复</strong><small style={{opacity:.65}}>保存只更新回复文字，照片保留</small></div>
-                        <textarea autoFocus aria-label="回复内容" value={editingResponseContent} readOnly={savingEditedResponse}
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <span className="menu-label">编辑本次回复</span>
+                                <span className="menu-desc">保存只更新回复文字，照片保留</span>
+                            </div>
+                            <button data-close="" type="button" aria-label="关闭" disabled={savingEditedResponse} onClick={closeReplyEditor}>✕</button>
+                        </div>
+                        <textarea autoFocus className="ts-14" aria-label="回复内容" value={editingResponseContent} readOnly={savingEditedResponse}
                             onChange={e => setEditingResponseContent(e.target.value)} />
                         <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
                             <button type="button" disabled={savingEditedResponse} onClick={closeReplyEditor}>取消</button>
