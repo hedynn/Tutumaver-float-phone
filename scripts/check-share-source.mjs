@@ -29,7 +29,7 @@ function visit(file) {
   if (visited.has(file)) return;
   visited.add(file);
   const relative = path.relative(root, file).replaceAll(path.sep, '/');
-  assert(!/^(components\/offstage\/|lib\/(offstage-|personality-prompt-engine|wish-preset))/.test(relative), `excluded client module reached: ${relative}`);
+  assert(!/^(components\/offstage\/|lib\/(cocreate-|vn-|offstage-|personality-prompt-engine|wish-preset))/.test(relative), `excluded client module reached: ${relative}`);
   const ast = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   const refs = [];
   function scan(node) {

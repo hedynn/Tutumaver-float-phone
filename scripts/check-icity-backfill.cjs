@@ -35,6 +35,7 @@ const storage={loadCity:()=>structuredClone(state),saveCity:n=>state=structuredC
 const baseMemory={...mem,createdAt:priorAt,updatedAt:priorAt};
 const min={cityWorld:8,cityPublic:3,cityFriends:2,cityPrivate:2,cityPrivateOnly:3};
 const history=load('lib/icity-history.ts',{
+ './memory-projection-retention':{retainedTimeline:events=>new Set(events)},
  './content-quantity':{contentQuantity:key=>({min:min[key],max:min[key]}),quantityTarget:range=>range.min},
  './icity-store':storage,'./character-storage':{loadCharacters:()=>chars},'./calendar-storage':{loadOwnerCalendarPlans:()=>[{items:[{date:day(yesterday),title:'当天安排'},{date:day(before),title:'此前安排'},{date:day(new Date(futureAt)),title:'未来安排'}]}]},
  './worldline-storage':{activeWorldline:()=>null,worldlineEventsForCharacter:()=>[]},'./character-world-storage':{getCharacterWorldGroup:()=>({description:'背景'})},
@@ -49,7 +50,7 @@ const history=load('lib/icity-history.ts',{
  assert.equal(requests.length,1);
  const contexts=requests.flatMap(q=>q.context.writers.flatMap(writer=>Object.values(writer.dailyContext)));
  for(const ctx of contexts){const limit=Date.parse(ctx.cutoff);assert(!JSON.stringify(ctx).includes('未来秘密'));assert(ctx.dayCalendar.every(i=>i.date===ctx.targetDate));for(const e of [...ctx.dayContext,...ctx.recentContext,...ctx.sharedContext])assert(Date.parse(e.date)<limit);}
- assert(contexts.some(q=>q.dayContext.some(e=>e.text==='当天聊天')));assert(contexts.some(q=>q.sharedContext.some(e=>e.text==='共享经历')));assert(contexts.some(q=>q.coreMemories.length&&q.longTermMemories.length));
+ assert(contexts.some(q=>q.dayContext.some(e=>e.text==='当天聊天')));assert(contexts.some(q=>[...q.dayContext,...q.sharedContext,...q.recentContext].filter(e=>e.text==='共享经历').length===1));assert(contexts.some(q=>q.coreMemories.length&&q.longTermMemories.length));
  reset(false);const nonfriend=await history.generateCityHistoryBatch('mixed',['b']);assert.equal(nonfriend.friends,0);assert(nonfriend.world>=2);
  reset();const privateCount=await history.generateCityHistory('private',['a']);assert(privateCount>=1&&privateCount<=3);assert(state.entries.every(e=>e.visibility==='private'));
  reset();const friendCount=await history.generateCityHistory('friends',['a']);assert.equal(state.entries.filter(e=>e.visibility==='friends').length,friendCount);

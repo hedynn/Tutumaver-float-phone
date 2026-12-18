@@ -38,15 +38,9 @@ export class MacroEngine {
     musicCloud: string = "";
     musicOnlineHint: string = "";
     currentSchedule: string = "";
-    vnScenes: string = "";
-    vnSprites: string = "";
-    vnBeats: string = "";
-    vnCurrentBeat: string = "";
     affinity: string = "";
     // Tool definitions
     tools: string = "";
-    cocreateWriteActions: string = "";
-    cocreateReadActions: string = "";
     groupTools: string = "";
     groupRoster: string = "";
     customAppRichMediaDirectives: string = "";
@@ -90,12 +84,6 @@ export class MacroEngine {
     interviewRound: string = "";
     interviewUserAnswer: string = "";
     interviewCharacterAnswerHistory: string = "";
-    cocreateProjectContext: string = "";
-    cocreateCurrentMode: string = "";
-    cocreateCurrentChapter: string = "";
-    cocreateChapterIndex: string = "";
-    cocreateArchivedChapterContext: string = "";
-    cocreateWriterNotebook: string = "";
 
     constructor(charName: string, userName: string) {
         this.charName = charName;
@@ -170,15 +158,9 @@ export class MacroEngine {
         if (body === "musicCloud") return this.musicCloud || "无";
         if (body === "musicOnlineHint") return this.musicOnlineHint;
         if (body === "currentSchedule" || body === "当前日程") return this.currentSchedule || "无";
-        if (body === "vnScenes") return this.vnScenes || "暂无";
-        if (body === "vnSprites") return this.vnSprites || "暂无";
-        if (body === "vnBeats") return this.vnBeats || "\x00TRIM\x00";
-        if (body === "vnCurrentBeat") return this.vnCurrentBeat || "\x00TRIM\x00";
 
         // Tool definitions
         if (body === "tools") return this.tools || "\x00TRIM\x00";
-        if (body === "cocreateWriteActions") return this.cocreateWriteActions || "\x00TRIM\x00";
-        if (body === "cocreateReadActions") return this.cocreateReadActions || "\x00TRIM\x00";
         if (body === "groupTools") return this.groupTools || "\x00TRIM\x00";
         if (body === "groupRoster") return this.groupRoster || "\x00TRIM\x00";
         if (body === "customAppRichMediaDirectives" || body === "customAppChatCapabilities") return this.customAppRichMediaDirectives || "\x00TRIM\x00";
@@ -224,12 +206,6 @@ export class MacroEngine {
         if (body === "interviewRound") return this.interviewRound || "1";
         if (body === "interviewUserAnswer") return this.interviewUserAnswer || "\x00TRIM\x00";
         if (body === "interviewCharacterAnswerHistory") return this.interviewCharacterAnswerHistory || "（暂无）";
-        if (body === "cocreateProjectContext") return this.cocreateProjectContext || "\x00TRIM\x00";
-        if (body === "cocreateCurrentMode") return this.cocreateCurrentMode || "\x00TRIM\x00";
-        if (body === "cocreateCurrentChapter") return this.cocreateCurrentChapter || "\x00TRIM\x00";
-        if (body === "cocreateChapterIndex") return this.cocreateChapterIndex || "暂无章节目录。";
-        if (body === "cocreateArchivedChapterContext") return this.cocreateArchivedChapterContext || "暂无已结束章节。";
-        if (body === "cocreateWriterNotebook") return this.cocreateWriterNotebook || "暂无笔记。";
 
         // realCharacterList — 用户创建的其他角色名单（不含当前角色），供朋友圈等场景做"真实角色"判定
         if (body === "realCharacterList") {
@@ -331,6 +307,13 @@ export class MacroEngine {
         if (body === "timestamp") {
             return new Date().toISOString();
         }
+
+        // Preserve the previous empty values in imported presets.
+        if (body === "vnScenes" || body === "vnSprites") return "暂无";
+        if (body === "cocreateChapterIndex") return "暂无章节目录。";
+        if (body === "cocreateArchivedChapterContext") return "暂无已结束章节。";
+        if (body === "cocreateWriterNotebook") return "暂无笔记。";
+        if (/^(?:vnBeats|vnCurrentBeat|cocreate(?:WriteActions|ReadActions|ProjectContext|CurrentMode|CurrentChapter))$/.test(body)) return TRIM_SENTINEL;
 
         // Unrecognized macro — leave as-is (return with braces so it doesn't loop)
         return `{{${body}}}`;

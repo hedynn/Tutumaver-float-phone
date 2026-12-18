@@ -2,7 +2,7 @@ import type {DebugPromptSnapshot} from './debug-store';
 
 /** Viewer grouping only; never changes the API binding or generation context. */
 export const DEBUG_REQUEST_APPS = [
- ['chat','聊天'],['moments','朋友圈'],['calendar','日历'],['story','剧情'],['vn','漫卷'],
+ ['chat','聊天'],['moments','朋友圈'],['calendar','日历'],['story','剧情'],
  ['checkphone','查手机'],['reading','阅读'],['dwelling','栖所'],['diary','日记'],['icity','iCity'],
  ['xiaohongshu','小红书'],['shopping','购物'],['interview','在场'],['adventure','冒险'],['map','地图'],
  ['browser','浏览器'],['question_box','提问箱'],['twitter','X'],['theqoo','theqoo'],['weverse','WVS'],['lysn','LYSN'],
@@ -10,8 +10,8 @@ export const DEBUG_REQUEST_APPS = [
  ['wallet','钱包'],['worldline','世界线'],['game','游戏'],
  ['memory','记忆'],['content_translation','翻译'],['custom_app','自定义 App'],['other','其他'],
 ] as const;
-export type CapturedPromptAppId = typeof DEBUG_REQUEST_APPS[number][0] | 'cocreate' | 'qa' | 'mascot';
-const ids = new Set<string>([...DEBUG_REQUEST_APPS.map(([id])=>id),'cocreate','qa','mascot']);
+export type CapturedPromptAppId = typeof DEBUG_REQUEST_APPS[number][0] | 'qa' | 'mascot';
+const ids = new Set<string>([...DEBUG_REQUEST_APPS.map(([id])=>id),'qa','mascot']);
 export function debugRequestApp(snapshot:Pick<DebugPromptSnapshot,'appId'|'appTags'>):CapturedPromptAppId {
  const id=snapshot.appId;
  if(id==='content_translation')return (snapshot.appTags||[]).map(tag=>debugRequestApp({appId:tag})).find(tag=>tag!=='other'&&tag!=='content_translation')||'content_translation';
@@ -30,8 +30,7 @@ export function debugRequestApp(snapshot:Pick<DebugPromptSnapshot,'appId'|'appTa
  if(/adventure|冒险/i.test(id))return 'adventure';
  if(/地图|map[:_]/i.test(id))return 'map';
  if(/ytb|YouTube/i.test(id))return 'ytb';
- if(/共创|cocreate/i.test(id))return 'cocreate';
- if(/漫卷|VN.*总结/i.test(id))return 'vn';
+ if(/^(vn|cocreate)$|共创|漫卷|VN.*总结/i.test(id))return 'other';
  return 'other';
 }
 export function debugRequestMatchesApp(snapshot:Pick<DebugPromptSnapshot,'appId'|'appTags'>,app:CapturedPromptAppId):boolean {
@@ -68,11 +67,10 @@ const taskNames:Record<string,string>={
  generateCheckPhoneInstagram:'Instagram',
  generateCheckPhoneDouyin:'抖音',
  generateCalendarScheduleRange:'批量日程',generateDiaryEntryForCharacter:'角色日记',translateDiaryEntry:'日记翻译',
- generateCoCreateReply:'共创回复',generateCoCreateChapterAutoArchive:'共创章节归档',generateCoCreateSessionMemory:'共创会话记忆',
  generateDwellingLayout:'房间布局',generateItemHtml:'物品详情',callGameLLM:'游戏互动',
  generateCharacterInterviewAnswer:'嘉宾回答',generateWorldSkeleton:'生成世界',characterReact:'同行角色反应',companionDeclare:'同行角色宣言',generateAdventureSummary:'冒险总结',
  summonNetflix:'观影对话',translateNovelTo:'小说翻译',generateShoppingCatalog:'商品批量生成',generateShoppingSearchResults:'商品搜索',
- generateStoryCompletion:'剧情续写',generateTheqooPosts:'帖子与首批评论',generateTheqooMoreComments:'更多评论',generateTheqooCommentFollowups:'评论后续',generateVnCompletion:'漫卷续写',summarizeVnChapter:'漫卷章节总结',
+ generateStoryCompletion:'剧情续写',generateTheqooPosts:'帖子与首批评论',generateTheqooMoreComments:'更多评论',generateTheqooCommentFollowups:'评论后续',
  generateWeverseArtistPost:'成员发帖',generateWeverseCommunities:'批量社区动态',generateWeverseOfficialPost:'官方发帖',generateWeverseOfficialNotice:'官方公告',generateWeverseFanBatch:'粉丝动态',generateWeverseArtistReply:'成员评论回复',generateWeverseScheduleBatch:'公开日程',
  generateXiaohongshuNpcFeed:'路人推荐流',generateXiaohongshuCharacterActivity:'角色动态',generateXiaohongshuNpcDmReply:'路人私信',translateVideoTexts:'视频翻译',
  generateCheckPhoneManifest:'手机总览',generateCheckPhoneAppBatch:'批量 App 内容',requestPhonePlay:'查手机互动',

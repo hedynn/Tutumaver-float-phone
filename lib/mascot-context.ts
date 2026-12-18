@@ -2,7 +2,7 @@
 // Global mascot page context — sync read/write + subscribe (same pattern as mascot-state.ts).
 
 export type MascotPageContext = {
-  page: string;       // "character" | "worldbook" | "regex" | "preset" | "chat" | "vn" | "desktop"
+  page: string;       // "character" | "worldbook" | "regex" | "preset" | "chat" | "desktop"
   mode: string;       // "idle" | "viewing" | "editing" | "chatting"
   label: string;      // e.g. "角色编辑 · 叶思恒"
   fields: Record<string, string>;  // current editable field values

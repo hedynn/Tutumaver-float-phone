@@ -94,14 +94,8 @@ export interface AssemblerInput {
     promptTimestampOptions?: PromptTimestampOptions; // chat-history timestamp display options
     timeAware?: boolean;                   // when true, inject timestamps into chat history
     enableVision?: boolean;                // when true, image/sticker messages can send actual image data to LLM
-    vnScenes?: string;                     // comma-separated VN scene names for {{vnScenes}} macro
-    vnSprites?: string;                    // comma-separated VN sprite keys for {{vnSprites}} macro
-    vnBeats?: string;                      // formatted beats outline for {{vnBeats}} macro
-    vnCurrentBeat?: string;                // current beat title+description for {{vnCurrentBeat}} macro
     affinity?: string;                     // character's affinity toward user (0-100) for {{affinity}} macro
     tools?: string;                          // formatted tool definitions for {{tools}} macro
-    cocreateWriteActions?: string;           // full co-create action set for {{cocreateWriteActions}} macro (write mode)
-    cocreateReadActions?: string;            // read-only co-create action set for {{cocreateReadActions}} macro (discuss mode)
     groupTools?: string;                     // formatted tool definitions for {{groupTools}} macro (group chat)
     customAppRichMediaDirectives?: string;   // formatted custom app rich-media directives
     chatBilingualInstruction?: string;       // session-specific bilingual output rule for {{chatBilingualInstruction}}
@@ -144,12 +138,6 @@ export interface AssemblerInput {
     interviewRound?: string;
     interviewUserAnswer?: string;
     interviewCharacterAnswerHistory?: string;
-    cocreateProjectContext?: string;
-    cocreateCurrentMode?: string;
-    cocreateCurrentChapter?: string;
-    cocreateChapterIndex?: string;
-    cocreateArchivedChapterContext?: string;
-    cocreateWriterNotebook?: string;
 }
 
 type PromptBlock = {
@@ -712,14 +700,8 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
         engine.musicCloud = input.musicCloud ?? "";
         engine.musicOnlineHint = input.musicOnlineHint ?? "";
         engine.currentSchedule = input.currentSchedule ?? "";
-        engine.vnScenes = input.vnScenes ?? "";
-        engine.vnSprites = input.vnSprites ?? "";
-        engine.vnBeats = input.vnBeats ?? "";
-        engine.vnCurrentBeat = input.vnCurrentBeat ?? "";
         engine.affinity = input.affinity ?? "";
         engine.tools = input.tools ?? "";
-        engine.cocreateWriteActions = input.cocreateWriteActions ?? "";
-        engine.cocreateReadActions = input.cocreateReadActions ?? "";
         engine.groupTools = input.groupTools ?? "";
         engine.customAppRichMediaDirectives = input.customAppRichMediaDirectives ?? "";
         engine.chatBilingualInstruction = input.chatBilingualInstruction ?? "";
@@ -760,12 +742,6 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
         engine.interviewRound = input.interviewRound ?? "";
         engine.interviewUserAnswer = input.interviewUserAnswer ?? "";
         engine.interviewCharacterAnswerHistory = input.interviewCharacterAnswerHistory ?? "";
-        engine.cocreateProjectContext = input.cocreateProjectContext ?? "";
-        engine.cocreateCurrentMode = input.cocreateCurrentMode ?? "";
-        engine.cocreateCurrentChapter = input.cocreateCurrentChapter ?? "";
-        engine.cocreateChapterIndex = input.cocreateChapterIndex ?? "";
-        engine.cocreateArchivedChapterContext = input.cocreateArchivedChapterContext ?? "";
-        engine.cocreateWriterNotebook = input.cocreateWriterNotebook ?? "";
 
         const userPersonaText = buildUserPersonaText(userIdentity, resolvedUserName);
         const processingOrder = buildProcessingOrder(preset!);
@@ -1601,8 +1577,6 @@ export interface GroupAssemblerInput {
     promptTimestampOptions?: PromptTimestampOptions;
     timeAware?: boolean;
     tools?: string;
-    cocreateWriteActions?: string;
-    cocreateReadActions?: string;
     groupTools?: string;
     groupRoster?: string;
     customAppRichMediaDirectives?: string;
@@ -1867,8 +1841,6 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
         engine.musicOnlineHint = input.musicOnlineHint ?? "";
         engine.currentSchedule = m.currentSchedule ?? "";
         engine.tools = input.tools ?? "";
-        engine.cocreateWriteActions = input.cocreateWriteActions ?? "";
-        engine.cocreateReadActions = input.cocreateReadActions ?? "";
         engine.groupTools = input.groupTools ?? "";
         engine.groupRoster = input.groupRoster ?? "";
         engine.chatBilingualInstruction = input.chatBilingualInstruction ?? "";
@@ -1999,8 +1971,6 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
             .map(m => `${m.character.name}: ${formatStateValuesForPrompt(m.currentStateValues)}`)
             .join("\n");
         groupEngine.tools = input.tools ?? "";
-        groupEngine.cocreateWriteActions = input.cocreateWriteActions ?? "";
-        groupEngine.cocreateReadActions = input.cocreateReadActions ?? "";
         groupEngine.groupTools = input.groupTools ?? "";
         groupEngine.groupRoster = input.groupRoster ?? "";
         groupEngine.customAppRichMediaDirectives = input.customAppRichMediaDirectives ?? "";

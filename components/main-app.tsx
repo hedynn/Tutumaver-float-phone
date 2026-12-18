@@ -3,7 +3,6 @@
 import { initializeShellLayout, isMobileShell } from "@/lib/mobile-shell";
 import { installRangeThumbDrag } from "@/lib/range-thumb-drag";
 import {isAndroidApp} from "@/lib/android-runtime";
-import { ensureBuiltinAppleFont } from "@/lib/builtin-apple-font";
 import { useEffect, useState } from "react";
 
 import { AccountGate } from "@/components/auth/account-gate";
@@ -268,7 +267,6 @@ export function MainApp() {
 
       let nextPreparedTheme: PreparedDesktopTheme | null = null;
       try {
-        ensureBuiltinAppleFont();
         nextPreparedTheme = await prepareDesktopThemeForFirstPaint();
       } catch (error) {
         console.warn("[MainApp] desktop theme preload failed:", error);

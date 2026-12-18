@@ -501,7 +501,7 @@ function decodeAudio(ctx: AudioContext, data: ArrayBuffer): Promise<AudioBuffer>
 /**
  * Playback via a shared <audio> element. Used as the fallback when AudioContext
  * is unavailable, and as the PRIMARY path for gesture-less auto-play scenarios
- * (e.g. VN/漫卷 auto voice): a media element that was unlocked once keeps playing
+ *: a media element that was unlocked once keeps playing
  * programmatically, whereas resuming a suspended AudioContext far from any user
  * gesture is often rejected on Android Chrome/Edge (the "only plays with WeChat
  * keep-alive on" bug — the keep-alive's looping silent <audio> was what kept the

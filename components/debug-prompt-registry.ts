@@ -4,7 +4,6 @@ export type ExtraPromptAppId =
     | "dwelling"
     | "diary"
     | "xiaohongshu"
-    | "cocreate"
     | "shopping"
     | "interview"
     | "adventure";

@@ -21,8 +21,15 @@ let _hydratePromise: Promise<void> | null = null;
 let _hydrateError: unknown = null;
 
 // ── Migration registry ──
-const _fixedKeys: string[] = [];
-const _dynamicPrefixes: string[] = [];
+// Keep legacy saves migratable without importing the retired apps.
+const _fixedKeys: string[] = [
+    "ai_phone_cocreate_session_v1",
+    "ai_phone_cocreate_library_v1",
+    "ai_phone_vn_scenes_v1",
+    "ai_phone_vn_sprites_v1",
+    "ai_phone_character_world_layout_v1",
+];
+const _dynamicPrefixes: string[] = ["ai_phone_cocreate_events_"];
 
 export function registerKvMigration(lsKey: string): void {
     _fixedKeys.push(lsKey);

@@ -636,7 +636,6 @@ export const PAGE_PROMPTS: Record<string, string> = {
   worldbook: WORLDBOOK_PROMPT,
   presets: PRESET_PROMPT,
   chat: "",
-  vn: "",
   desktop: "",
 };
 
@@ -731,7 +730,6 @@ export const PAGE_GREETINGS: Record<string, string> = {
   regex: "又来折腾正则了？说说你想要什么效果",
   presets_editing: "改预设呢，小心别改炸了~",
   chat: "在聊天呢~ 有什么需要帮忙的随时说",
-  vn: "剧情不错嘛~ 需要帮你想台词吗？",
   desktop: "随时待命~ 角色卡、预设、世界书、正则、CSS，你说了算",
 };
 

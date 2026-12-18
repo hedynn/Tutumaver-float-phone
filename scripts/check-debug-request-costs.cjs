@@ -23,6 +23,7 @@ async function history(){
  const translated=snap('translate','content_translation','translation');translated.appTags=['ytb','translation'];
  assert(catalog.debugRequestMatchesApp(translated,'ytb'));assert(catalog.debugRequestMatchesApp(translated,'content_translation'));
  for(const [id]of catalog.DEBUG_REQUEST_APPS)assert.equal(catalog.debugRequestApp(snap('id',id)),id);
+ for(const id of ['vn','cocreate'])assert.equal(catalog.debugRequestApp(snap('id',id)),'other');
  assert.equal(catalog.debugRequestApp(snap('g','group_chat')),'chat');
  console.log('PASS request history: previews uncounted, duplicate IDs ignored, retries counted, 80-record bound, cumulative app/task totals, every catalog app and translation source grouping');
 }
@@ -71,6 +72,7 @@ async function summaries(){
  runtime.updateMemoryRunState('char',{baseline:'2026-12-01T00:00:00Z'});
  const pending=new Promise(r=>{resolve=r;});
  const api=load('lib/memory-summarizer.ts',{
+ './token-counter':load('lib/token-counter.ts'),
  './memory-runtime':runtime,
  './memory-storage':{loadMemoryConfig:()=>({autoSummarizeEnabled:enabled,autoBuildCoreEnabled:true,summarizationEventInterval:2,maxLongTermEntries:50}),getEventCounter:()=>count,getLastSummarizedTimestamp:()=>null,acknowledgeMemoryEvents:(id,n)=>{count-=n;},loadMemoryEntries:async()=>saved,saveMemoryEntry:async e=>saved.push(e),deleteMemoryEntries:async()=>{},setLastSummarizedTimestamp(){},incrementCoreMemoryCounter(){core++;}},
  './memory-classification':{timelineEntryKey:e=>e.id,isAutomaticMemoryEvent:()=>true,rawCoverageForTimeline:()=>[]},

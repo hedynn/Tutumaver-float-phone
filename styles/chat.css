@@ -8015,8 +8015,6 @@
 .chat-swipe-row[data-open=false] .chat-swipe-actions{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.chat-swipe-content{transition:none!important}}
 
-.chat-system-instruction-card:has([data-offstage="1"]) {background:var(--c-input,#f0f0f2);border-color:var(--c-border,#ddd);color:var(--c-text,#555)}
-
 .floating-call-status {position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:10990;border:0;border-radius:22px;padding:10px 16px;background:#222;color:white;font:inherit;font-size:12px;white-space:nowrap}.call-mini-window {background-size:cover;background-position:center}.call-mini-window-overlay {backdrop-filter:blur(1px)}
 
 /* Weverse Live invitation card, scoped to existing chat layout */

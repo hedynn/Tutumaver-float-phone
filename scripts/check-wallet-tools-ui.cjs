@@ -9,6 +9,7 @@ const banks=load('lib/wallet-bank-labels.ts',{});
 const bankCard=load('components/chat/wallet-bank-card.tsx',{'./wallet-bank-card.module.css':css});
 const role=load('components/chat/wallet-role-setup.tsx',{'@/lib/wallet-bank-labels':banks,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-fixed-rule-editor':editor});
 const receipt=load('components/chat/wallet-transaction-receipt.tsx', {
+  '@/styles/wallet-slips.css':{}, '@/lib/wallet-slip':load('lib/wallet-slip.ts',{}),
   '@/lib/wallet-storage':storage,
   '@/components/checkphone/checkphone-bilingual-text':{CheckPhoneBilingualText:({text})=>React.createElement('span',null,text)},
   './wallet-transaction-receipt.module.css':css,
@@ -76,7 +77,7 @@ const app=createRoot(document.getElementById('root'));const button=text=>[...doc
  transactionRow.focus();
  click(transactionRow);
  const paper=document.querySelector('[role="dialog"].paper');
- assert.match(paper.textContent,/储备流水入账交易时间.*关联账户储备账户交易单号10\d+记录说明本月转入合计\+100 CNY/);
+ assert.match(paper.textContent,/储备流水入账 · 入账回单入账合计\+100 CNY交易时间.*关联账户储备账户记录说明本月转入交易单号\s*10\d+/);
  assert(paper.querySelector('svg.barcode rect'),'Receipt prints a transaction barcode');
  click(paper.querySelector('h2'));
  assert(paper.isConnected,'Clicking the receipt keeps it open');

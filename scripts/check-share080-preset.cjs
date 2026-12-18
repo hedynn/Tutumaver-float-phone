@@ -9,6 +9,7 @@ function load(path,stubs){
 }
 const contract='CALENDAR_TEST_CONTRACT';
 const {BUILTIN_PRESET_VERSION,createBuiltinPreset,repairBuiltinChatImmersion}=load('lib/builtin-preset.ts',{
+ './browser-page-prompt':load('lib/browser-page-prompt.ts',{}),
  './calendar-generation-prompt':{CALENDAR_SCHEDULE_CONTRACT:contract},
  './checkphone-config':{getCheckPhonePromptTags:()=>[]},
 });

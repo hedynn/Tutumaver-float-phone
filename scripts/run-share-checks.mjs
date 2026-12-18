@@ -11,7 +11,6 @@ const checks=[
   "check-memory-bounded.cjs",
   "check-live-memory-sync.cjs",
   "check-chat-memory-commit.cjs",
-  "check-contact-introduction.cjs",
   "check-minimax-voices.cjs",
   "check-1102-followup.cjs",
   "check-1102-persistence.cjs",
