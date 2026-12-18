@@ -236,8 +236,8 @@ function MeetingInviteBubble({
     const config = resolveMeetingInviteCardConfig(loadChatAppSettings());
     const inviter = msg.mediaData?.meetingInviteCharacterName || charName || "他";
     const title = msg.mediaData?.meetingInviteTitle || `${inviter}想邀请你见面，是否同意？`;
-    const description = msg.mediaData?.meetingInviteDescription || "同意后会自动建立新的剧情分线，并从这次见面开始。";
-    const acceptResponse = msg.mediaData?.meetingInviteAcceptResponse || "已同意，正在进入见面剧情";
+    const description = msg.mediaData?.meetingInviteDescription || "同意后切换到当前聊天的线下模式。";
+    const acceptResponse = msg.mediaData?.meetingInviteAcceptResponse || "已同意，已切换到聊天线下";
     const declineResponse = msg.mediaData?.meetingInviteDeclineResponse || "已选择不见面";
     const resolvedLabel = status === "accepted" ? acceptResponse : declineResponse;
     const storedRaw = msg.mediaData?.meetingInviteRaw?.trim();

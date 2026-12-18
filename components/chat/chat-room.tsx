@@ -150,7 +150,6 @@ import { emitChatPluginEvent, getChatPluginHookBus, runChatPluginTransform } fro
 import { currentLetters, noteLettersOfflineInteraction, openLettersRoom, updateLettersMode, LETTERS_TOAST_EVENT } from "@/lib/time-letters-events";
 import { CHAT_PLUGIN_TOAST_EVENT, getChatPluginRuntime } from "@/lib/chat-plugin-runtime";
 import { ChatPluginSlot } from "@/components/chat/chat-plugin-slot";
-import { createOrGetStorySession, hydrateStoryStorage, loadStorySessionsForOwner, saveStoryLaunchTarget, updateStorySession } from "@/lib/story-storage";
 
 // ── Call system message detection ──────────────────────────
 // Call messages are stored with user/assistant role for correct prompt alternation,
@@ -4491,66 +4490,23 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         return true;
     };
 
-    const handleMeetingInviteAction = async (invite: ChatMessage, action: "accept" | "decline") => {
-        if (invite.mediaData?.meetingInviteStatus && invite.mediaData.meetingInviteStatus !== "pending") return;
-        const resolvedAt = new Date().toISOString();
+    const handleMeetingInviteAction = (invite: ChatMessage, action: "accept" | "decline") => {
+        if (session.isGroup) return;
+        const stored = loadChatMessages(session.id).find(message => message.id === invite.id);
+        if (!stored || stored.mediaType !== "meeting_invite" || stored.isRetracted ||
+            (stored.mediaData?.meetingInviteStatus && stored.mediaData.meetingInviteStatus !== "pending")) return;
+
+        if (action === "accept" && !switchOfflineMode(true)) return;
+        const nextMediaData: ChatMessage["mediaData"] = {
+            ...stored.mediaData,
+            meetingInviteStatus: action === "accept" ? "accepted" : "declined",
+            meetingInviteResolvedAt: new Date().toISOString(),
+        };
+        updateMessageMediaData(stored.id, nextMediaData);
+        setMessages(current => current.map(item => item.id === stored.id ? { ...item, mediaData: nextMediaData } : item));
         if (action === "decline") {
-            const nextMediaData: ChatMessage["mediaData"] = {
-                ...invite.mediaData,
-                meetingInviteStatus: "declined",
-                meetingInviteResolvedAt: resolvedAt,
-            };
-            updateMessageMediaData(invite.id, nextMediaData);
-            setMessages((current) => current.map((item) => item.id === invite.id ? { ...item, mediaData: nextMediaData } : item));
-            // 按普通用户消息落库并立即触发回复，让角色真实收到拒绝而不是只改卡片外观。
+            // 拒绝仍发一条真实的普通聊天消息；接受只切换界面，不主动生成。
             handleSendText("不同意", { autoReply: true });
-            return;
-        }
-
-        try {
-            await hydrateStoryStorage();
-            const characterId = invite.mediaData?.meetingInviteCharacterId || session.contactId;
-            const characterName = invite.mediaData?.meetingInviteCharacterName || character?.name || "角色";
-            const mainSession = loadStorySessionsForOwner("single", characterId)
-                .find((item) => (item.branchId || "main") === "main")
-                || createOrGetStorySession(characterId, { ownerType: "single", ownerId: characterId, branchId: "main" });
-            const now = new Date();
-            const branchName = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-            const storySession = createOrGetStorySession(characterId, {
-                ownerType: "single",
-                ownerId: characterId,
-                participantIds: [characterId],
-                branchId: `invite_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                branchName,
-                inheritRecentMemory: true,
-                independentStory: false,
-                baseSession: mainSession,
-            });
-            const acceptedReaction = invite.mediaData?.meetingInviteAcceptResponse?.trim();
-            const meetingDescription = invite.mediaData?.meetingInviteDescription?.trim();
-            const launchPrompt = `${characterName}在线上邀请${userIdentity?.name || "用户"}线下见面，用户已经同意。${meetingDescription ? `邀请说明：${meetingDescription}。` : ""}${acceptedReaction ? `${characterName}对此的反应是：${acceptedReaction}。` : ""}请由${characterName}根据刚才的私聊语境自然开启这次见面剧情。`;
-            updateStorySession(storySession.id, {
-                autoStartPrompt: launchPrompt,
-                autoStartRequestedAt: resolvedAt,
-            });
-            const nextStorySession = {
-                ...storySession,
-                autoStartPrompt: launchPrompt,
-                autoStartRequestedAt: resolvedAt,
-            };
-            saveStoryLaunchTarget(nextStorySession);
-
-            const nextMediaData: ChatMessage["mediaData"] = {
-                ...invite.mediaData,
-                meetingInviteStatus: "accepted",
-                meetingInviteResolvedAt: resolvedAt,
-                meetingInviteStorySessionId: storySession.id,
-            };
-            updateMessageMediaData(invite.id, nextMediaData);
-            setMessages((current) => current.map((item) => item.id === invite.id ? { ...item, mediaData: nextMediaData } : item));
-            window.dispatchEvent(new CustomEvent("open-app", { detail: { appId: "story" } }));
-        } catch (error) {
-            showChatToast(error instanceof Error ? error.message : "创建见面剧情失败，请稍后再试");
         }
     };
 
@@ -4653,18 +4609,19 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         setEditingOfflineContent(role === "user" ? turn.userContent : formatOfflineTurnXml(turn));
     };
 
-    const toggleOfflineMode = () => {
-        if (offlineSceneBusy) return;
-        if (!offlineMode) ensureChatOfflineScene(session.id, session.contactId);
-        if (!offlineMode && isGenerating) {
+    const switchOfflineMode = (next: boolean): boolean => {
+        if (offlineSceneBusy) return false;
+        if (next === offlineMode) return true;
+        if (next && isGenerating) {
             showChatToast("请先等待对方回复");
-            return;
+            return false;
         }
-        if (offlineMode && isOfflineGenerating) {
+        if (!next && isOfflineGenerating) {
             showChatToast("线下回复生成中");
-            return;
+            return false;
         }
-        if (!offlineMode) {
+        if (next) {
+            ensureChatOfflineScene(session.id, session.contactId);
             const el = scrollRef.current;
             onlineReturnRef.current = {
                 sessionId: session.id,
@@ -4680,12 +4637,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         setActiveOfflineTarget(null);
         setOfflineTurns(loadChatOfflineTurns(session.id));
         setOfflineVisibleCount(OFFLINE_INITIAL_LOAD);
-        setOfflineMode(prev => {
-            const next = !prev;
-            kvSet(CHAT_OFFLINE_MODE_PREFIX + session.id, next ? "1" : "0");
-            return next;
-        });
+        kvSet(CHAT_OFFLINE_MODE_PREFIX + session.id, next ? "1" : "0");
+        setOfflineMode(next);
+        return true;
     };
+    const toggleOfflineMode = () => { switchOfflineMode(!offlineMode); };
 
     const toggleTheaterMode = () => {
         setShowPlusMenu(false);
