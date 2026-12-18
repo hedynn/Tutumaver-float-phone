@@ -114,19 +114,20 @@
 .rf-page .rf-index { margin-bottom:18px;font-weight:600 }
 .rf-page .rf-pair { display:grid;grid-template-columns:minmax(4em,29%) 1fr;gap:16px;line-height:1.6;padding:13px 0;border-bottom:1px solid #8883;font-size:.92em }
 .rf-page .rf-pair strong { color:var(--c);font-weight:550 }
-.rf-page .rf-topics { display:flex;flex-wrap:wrap;gap:16px 0;margin-bottom:22px;border-bottom:1px solid #8883;padding:4px 0 20px;color:var(--c) }
-.rf-page .rf-topics>div { display:grid;justify-items:center;gap:8px;flex:1 0 72px;font-size:13px }
-.rf-page .rf-topics>div+div { border-left:1px solid #8883 }
-.rf-page[data-kind=weather] .rf-cover { background:#356080;min-height:226px;color:white;padding-bottom:76px;text-shadow:0 1px 5px #1d486999 }
-.rf-page .rf-land { position:absolute;width:100%;height:100%;inset:0 }
-.rf-page[data-kind=weather] .rf-cover::after { content:"";position:absolute;inset:0;background:linear-gradient(110deg,#143e6080,transparent 80%) }
-.rf-page[data-kind=weather] .rf-cover>:not(svg) { position:relative;z-index:1;max-width:75% }
-.rf-page[data-kind=weather] h1 { font-size:28px }
-.rf-page[data-kind=weather] .rf-pair { align-items:center }
-.rf-page[data-kind=weather] .rf-pair>div { font-size:1.16em;font-variant-numeric:tabular-nums }
-.rf-page[data-kind=home] .rf-cover { background:linear-gradient(#faf7ef,#eee9dc);padding-bottom:14px }
-.rf-page .rf-plan { margin:14px auto 0;width:100%;max-width:360px }
-.rf-page[data-kind=home] h2::before { counter-increment:chapter;content:counter(chapter,decimal-leading-zero);margin-right:12px;color:var(--c);font:italic 18px Georgia }
+.rf-page:is([data-kind=weather],[data-kind=home]) h1 { margin:0 0 14px;font-size:23px }
+.rf-page:is([data-kind=weather],[data-kind=home]) h2 { color:var(--c);font-size:15px;margin:24px 0 0;padding:10px 0;border-bottom:1px solid #879aaa50 }
+.rf-page .rf-region,.rf-page .rf-unit { display:flex;align-items:center;gap:6px;color:#576371;font-size:14px }
+.rf-page .rf-directory { padding:0;margin:0;list-style:none }
+.rf-page .rf-directory li { display:flex;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid #879aaa38;font-size:15px }
+.rf-page .rf-directory svg { flex:none;color:var(--c) }
+.rf-page[data-kind=weather] header { background:#194f79;color:white }
+.rf-page[data-kind=weather] h2 { background:#edf5fb;padding-inline:14px;border:0 }
+.rf-page[data-kind=weather] .rf-directory li { padding-inline:14px }
+.rf-page[data-kind=weather] .rf-pair { align-items:center;font-variant-numeric:tabular-nums }
+.rf-page[data-kind=home] h2 { border-color:var(--c) }
+.rf-page[data-kind=home] .rf-directory li { padding:21px 0 }
+.rf-page[data-kind=home] .rf-directory small { color:var(--c);font-variant-numeric:tabular-nums }
+.rf-page[data-kind=home] .rf-directory svg { order:1;margin-left:auto }
 .rf-page .rf-track,.rf-page .rf-flight,.rf-page .rf-building { margin:24px -22px 0;width:calc(100% + 44px) }
 .rf-page:is([data-kind=transit],[data-kind=aviation],[data-kind=housing]) .rf-cover { padding-bottom:0 }
 .rf-page[data-kind=aviation] .rf-cover { background:linear-gradient(#1e4682,#527fa7);color:white }

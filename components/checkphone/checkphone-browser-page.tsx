@@ -4,7 +4,7 @@ import "@/styles/reader-pages.css";
 import { BrowserApp } from "@/components/browser/browser-app";
 import { type CSSProperties, useEffect, useMemo, useRef, useCallback, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { CloudSun, House, TrainFront, Plane, Package, Landmark, Building2, BriefcaseBusiness, Ticket, BookOpen, Headphones, Gamepad2, Languages, Microscope, PawPrint, CalendarDays, Thermometer, Wind, CloudRain, Fan, KeyRound, Waves, MapPin, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
+import { CloudSun, House, TrainFront, Plane, Package, Landmark, Building2, BriefcaseBusiness, Ticket, BookOpen, Headphones, Gamepad2, Languages, Microscope, PawPrint, CalendarDays, Thermometer, Lightbulb, TriangleAlert, Wind, CloudRain, Fan, KeyRound, Waves, MapPin, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
@@ -26,7 +26,7 @@ function SpeedMark({ size = 24 }: { size?: number }) {
 
 const extensions = {
   weather: { name:"气象台", section:"天气预报", layout:"compact", icon:CloudSun, color:"#245378", match:/\b(?:weather|nmc|cma|forecast|meteo|accuweather)\b|气象|天气|寒潮预警|降温预警|空气质量指数|台风路径|降雨雷达/i },
-  home: { name:"居家手册", section:"智能家居", layout:"compact", icon:House, color:"#74593b", match:/\b(?:smarthome|homekit|homeassistant|mijia)\b|智能家居|智能门锁|智能家电|地暖温控|新风系统|家电说明|设备配网|全屋智能/i },
+  home: { name:"居家手册", section:"智能家居", layout:"compact", icon:House, color:"#355954", match:/\b(?:smarthome|homekit|homeassistant|mijia)\b|智能家居|智能门锁|智能家电|地暖温控|新风系统|家电说明|设备配网|全屋智能/i },
   transit: { name:"公共交通", section:"线路查询", layout:"compact", icon:TrainFront, color:"#006b62", match:/\b(?:transit|metro|subway|railway|rail|12306|bus|train)\b|高铁|铁路|列车|火车票|公交|地铁|城际班车|首末班车|轨道交通/i },
   aviation: { name:"航旅服务", section:"航班动态", layout:"compact", icon:Plane, color:"#20458c", match:/\b(?:flights?|airport|airline|aviation)\b|航班|机场|航空公司|机票|值机|行李托运/i },
   parcel: { name:"物流查询", section:"运送进度", layout:"compact", icon:Package, color:"#945023", match:/\b(?:kuaidi100|express|courier|logistics|tracking|fedex|dhl)\b|查件|快递|物流跟踪|包裹查询|运单|寄件/i },
@@ -186,47 +186,7 @@ function getReaderNotes(item: SafariPageItem) {
   };
 }
 
-function WeatherLandscape() {
-  return <svg className="rf-land" viewBox="0 0 390 206" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="rf-sky" x2="0" y2="1"><stop stopColor="#3b7299"/><stop offset=".58" stopColor="#91bbce"/><stop offset="1" stopColor="#f6e5c4"/></linearGradient>
-      <linearGradient id="rf-haze" x2="0" y2="1"><stop stopColor="#cddfe5" stopOpacity=".15"/><stop offset="1" stopColor="#e4eaeb" stopOpacity=".86"/></linearGradient>
-    </defs>
-    <rect width="390" height="206" fill="url(#rf-sky)"/>
-    <circle cx="308" cy="87" r="52" fill="#fff5d5" opacity=".12"/><circle cx="308" cy="87" r="34" fill="#ffefcc"/>
-    <path d="M145 103q20-8 34-3t35-7 50 1 49 4 50 4 42 4H145M202 71q33-8 49-4t33 4Z" fill="#fff" opacity=".55"/>
-    <path d="M0 144l37-21 33 4 36 14 26-8 16 6 30-11 16-2 36-19 38 18 20-4 27-11 18 8 32-16 25-9v113H0" fill="#7e9da9"/>
-    <path d="M0 159l45-11 38 5 32-9 33 10 32-8 20 3 26-15 30-5 26 8 18-3 37-11 53 5v78H0" fill="#547888"/>
-    <path d="M0 174l45-9 24-8 52 11 47-10 46-3 25-5 38 9 20-3 48-16 45-2v68H0" fill="#345767"/>
-    <path d="M0 126h390v80H0z" fill="url(#rf-haze)"/>
-    <path d="M0 154q34 4 68 19t92 15q73-1 122-16t108-20v54H0" fill="#315568"/>
-    <path d="M120 206q29-8 76-14t104-11q-22 7-46 9t-45 16" fill="#afcdd8"/>
-  </svg>;
-}
-
-function HomePlan() {
-  return <svg className="rf-plan" viewBox="0 0 340 168" aria-hidden="true">
-    <g stroke="#927959" strokeWidth="1.15" strokeLinejoin="round">
-      <path d="M14 108l141-77 169 67-136 68z" fill="#cec1aa" stroke="none" opacity=".45"/>
-      <path d="M24 98l130-64 161 59-130 63z" fill="#fffaf0"/>
-      <path d="M24 98V66L154 3v31z" fill="#e8dfce"/><path d="M154 3l161 59v31L154 34z" fill="#faf5ea"/>
-      <path d="M38 67l63-31v20L38 87zM201 27l67 24v18l-67-24z" fill="#c4d8d4"/>
-      <path d="M58 57v20m21-30v20m145-32v18m22-10v18M104 120l123-60M153 97L76 71" fill="none"/>
-      <path d="M97 126V109l59-28 5 3v17l-59 28z" fill="#e6d9c4"/>
-      <path d="M161 84l-6-3 44-21V43l5-2v20zM198 60V41l40 15v18z" fill="#f0e8d8"/>
-      <path d="M51 89l42-20 35 13-41 21z" fill="#f5e7d3"/><path d="M51 89v7l36 14v-7M87 110l41-21v-7" fill="#cfb99c"/>
-      <path d="M60 85l35 13m-17-5l16-8" fill="none"/>
-      <path d="M149 112l54-26 51 19-53 27z" fill="#ebdabb" stroke="none"/>
-      <path d="M170 92v-8l30-15 49 18v10l-29 13z" fill="#7e9b8d"/><path d="M170 84l29 11 12-6 10 4-12 7 11 4 29-17" fill="none"/>
-      <ellipse cx="190" cy="111" rx="16" ry="7" fill="#fffaf0"/>
-      <path d="M267 100V72m0 16q-19-9-13-17 11 2 13 17 7-19 15-13-1 11-15 13" fill="#719681"/>
-    </g>
-  </svg>;
-}
-
 function FeatureArt({theme}:{theme:SafariTheme}) {
-  if (theme==="weather") return <WeatherLandscape/>;
-  if (theme==="home") return <HomePlan/>;
   if (theme==="audio") return <div className="rf-disc" aria-hidden="true"/>;
   if (theme==="books") return <div className="rf-books" aria-hidden="true">{Array.from({length:16},(_,i)=><i key={i} style={{height:44+(i*37)%39}}/>)}</div>;
   if (theme==="housing") return <svg className="rf-building" viewBox="0 0 360 108" fill="none" stroke="currentColor" aria-hidden="true">
@@ -261,38 +221,59 @@ function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
     place ? title.title.slice(place.length).trim() : title.title;
   const label="categoryLabel" in item && !/^(?:收藏|资料|其他|未分类)$/.test(item.categoryLabel)?item.categoryLabel:"";
   const text=(value:string)=><CheckPhoneBilingualText text={value} tone="browser"/>;
-  const topics=weather ? [
-    {pattern:/气温|温度/,name:"气温",icon:Thermometer},
-    {pattern:/风力|风向|风速/,name:"风力",icon:Wind},
-    {pattern:/降雨|降水|阵雨/,name:"降水",icon:CloudRain},
-    {pattern:/预警|寒潮/,name:"预警",icon:CloudSun}
-  ] : smart ? [
-    {pattern:/地暖|温控/,name:"地暖温控",icon:Thermometer},
-    {pattern:/新风|通风/,name:"新风系统",icon:Fan},
-    {pattern:/门锁|指纹/,name:"智能门锁",icon:KeyRound},
-    {pattern:/照明|灯光/,name:"照明",icon:House},
-    {pattern:/热水|用水/,name:"用水",icon:Waves}
-  ] : [];
-  const matches=topics.filter(x=>x.pattern.test(body));
-  const headings=blocks.filter(b=>b.type==="heading");
-  const singleSummary=blocks.length===1 && !headings.length && !body.includes("\n") && body.length<=120;
+  // Reflow list-like legacy descriptions only when all their information can be retained.
+  const compact=weather || smart;
+  const summary=compact && !splitBilingualText(body) && !body.includes("\n") && body.length<=120 ? body : "";
+  const forecast=weather ? summary.match(/^提供([^，。；、]{2,30})的([^。；，]+[、及和][^。；，]+)。?$/) : null;
+  const manual=smart ? summary.match(/^((?:\d+[栋幢号楼单元]+)*\d+室)?([^。；，]+[、及和][^。；，]+)的(?:操作指南|使用说明)。?$/) : null;
+  const entries=(forecast || manual)?.[2].split(/、|以及|及|和/).map(v=>v.trim()) ?? [];
+  const structured=entries.length>1 && entries.every(v=>v.length>0 && v.length<=20 &&
+    (weather ? /气温|温度|降水|降雨|风力|风速|风向|预警|湿度|能见度/.test(v) : /门锁|地暖|温控|新风|通风|照明|灯光|用水|热水/.test(v)));
+  const topicIcon=(value:string)=>{
+    if (/预警/.test(value)) return TriangleAlert;
+    if (/降水|降雨|湿度/.test(value)) return CloudRain;
+    if (/新风|通风/.test(value)) return Fan;
+    if (/风/.test(value)) return Wind;
+    if (/门锁/.test(value)) return KeyRound;
+    if (/照明|灯光/.test(value)) return Lightbulb;
+    if (/用水|热水/.test(value)) return Waves;
+    if (/能见度/.test(value)) return CloudSun;
+    return Thermometer;
+  };
   const detail=(line:string)=>line.match(/^([^：:\n]{1,10})[：:]\s*(.+)$/);
   const route=(theme==="transit"||theme==="aviation") && !title.translation && headline.match(/^(.{1,18}?)\s*(?:→|至|—)\s*(.{1,18})$/);
   return <div className="tutuma-reader" style={{"--c":color} as CSSProperties}>
     <article className="rf-page" data-kind={theme}>
-      <div className="rf-cover">
-        {weather && <FeatureArt theme={theme}/>}
-        <div className="rf-brand"><Icon size={18} aria-hidden/>{brand}</div>
-        {theme==="events" && <div className="rf-perf" aria-hidden="true"/>}
-        <h1>{route ? <>{route[1]}<span> → </span>{route[2]}</> : headline}</h1>
-        {title.translation && <div className="rf-sub">{title.translation}</div>}
-        {!weather && <FeatureArt theme={theme}/>}
-      </div>
+      {compact ? <header><span><Icon size={22}/>{brand}</span></header> : (
+        <div className="rf-cover">
+          <div className="rf-brand"><Icon size={18} aria-hidden/>{brand}</div>
+          {theme==="events" && <div className="rf-perf" aria-hidden="true"/>}
+          <h1>{route ? <>{route[1]}<span> → </span>{route[2]}</> : headline}</h1>
+          {title.translation && <div className="rf-sub">{title.translation}</div>}
+          <FeatureArt theme={theme}/>
+        </div>
+      )}
       <section>
-        {singleSummary && matches.length>1 && <div className="rf-topics">{matches.map(t=><div key={t.name}><t.icon size={19} aria-hidden/>{t.name}</div>)}</div>}
+        {compact && <>
+          <h1>{headline}</h1>
+          {title.translation && <p>{title.translation}</p>}
+          {structured && <>
+            {forecast && <div className="rf-region"><MapPin size={16}/>{forecast[1]}</div>}
+            {manual?.[1] && <div className="rf-unit">{manual[1]}</div>}
+            <h2>{weather ? "预报项目" : "操作指南"}</h2>
+            <ol className="rf-directory">{entries.map((v,i)=>{
+              const SymbolIcon=topicIcon(v);
+              return <li key={i}>
+                {smart && <small>{String(i+1).padStart(2,"0")}</small>}
+                <SymbolIcon size={smart?26:19} strokeWidth={1.5} aria-hidden/>
+                {v}
+              </li>;
+            })}</ol>
+          </>}
+        </>}
         {theme!=="weather" && theme!=="home" && (label||section) && <div className="rf-index">{label||section}</div>}
         {!blocks.length && <p>这条记录没有保存网页正文。</p>}
-        {blocks.map((b,i)=>{
+        {!structured && blocks.map((b,i)=>{
           if (b.type==="heading") return <h2 key={i}>{text(b.text)}</h2>;
           if (b.type==="list") return <ul key={i}>{b.items.map((v,j)=><li key={j}>{text(v)}</li>)}</ul>;
           if (splitBilingualText(b.text)) return <p key={i}>{text(b.text)}</p>;
@@ -303,7 +284,7 @@ function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
             return <div className="rf-pair" key={j}><strong>{pair[1]}</strong><div>{text(pair[2])}</div></div>;
           })}</div>;
         })}
-        {host && <div className="rf-source">{host}</div>}
+        {!compact && host && <div className="rf-source">{host}</div>}
       </section>
     </article>
   </div>;
