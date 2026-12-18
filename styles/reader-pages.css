@@ -1,0 +1,103 @@
+.tutuma-reader header, .tutuma-reader .line { display:flex;align-items:center;justify-content:space-between }
+.tutuma-reader header { padding:16px 22px;font-size:18px;color:var(--c);border-bottom:1px solid #0001;font-weight:750 }
+.tutuma-reader header span { display:flex;align-items:center;gap:8px }
+.tutuma-reader svg { display:block }
+.tutuma-reader small, .tutuma-reader .meta, .tutuma-reader footer { font:400 12px/1.5 -apple-system,sans-serif;letter-spacing:.04em }
+.tutuma-reader section { padding:22px }
+.tutuma-reader h1 { font-size:24px;line-height:1.43;letter-spacing:-.025em;margin:12px 0 19px }
+.tutuma-reader h2 { font-size:16px;margin:20px 0 8px }
+.tutuma-reader p { font-size:1em;line-height:1.85;margin:10px 0 15px }
+.tutuma-reader .meta, .tutuma-reader footer { color:var(--c) }
+.tutuma-reader footer { margin-top:26px;border-top:1px solid #8884;padding-top:13px }
+.tutuma-reader .scene { width:100%;height:auto }
+.tutuma-reader dl { margin:15px 0;display:grid;grid-template-columns:auto 1fr;font-size:14px }
+.tutuma-reader dt, .tutuma-reader dd { padding:12px 0;margin:0;border-bottom:1px solid #7773 }
+.tutuma-reader dt { color:var(--c);padding-right:22px }
+.tutuma-reader dd { text-align:right }
+.tutuma-reader .health header { border-color:#deeee9 }
+.tutuma-reader .health header small { color:#57706e }
+.tutuma-reader .q { background:linear-gradient(120deg,#ebf8f4,#f4f9f7);padding:27px 22px;border-bottom:1px solid #deeee9;color:#126d61;font-size:14px;font-weight:bold }
+.tutuma-reader .q small { margin-left:12px;padding-left:11px;border-left:1px solid #a9ccc4;color:#547470;font-size:13px }
+.tutuma-reader .q h1 { margin:21px 0 0;font-size:clamp(18px,5.72vw,22.5px);color:#172c29 }
+.tutuma-reader .answer { display:flex;align-items:center;gap:10px;color:#153732;font-weight:bold }
+.tutuma-reader .answer:before { content:"";width:4px;height:16px;background:#158377;border-radius:5px }
+.tutuma-reader .answer:after { content:"";flex:1;height:1px;background:#dae9e6 }
+.tutuma-reader .health section { padding-top:26px }
+.tutuma-reader .health p { font-size:.94em;color:#364442;margin-top:18px;line-height:1.8 }
+.tutuma-reader .movie header { color:#111;border-color:#111 }
+.tutuma-reader .movie h1 { font:700 25px/1.48 "Songti SC","Noto Serif CJK SC",serif;margin-top:9px }
+.tutuma-reader .movie .meta { color:#a43724 }
+.tutuma-reader .movie p { font-family:"Songti SC","Noto Serif CJK SC",serif }
+.tutuma-reader .news header { font:900 26px "Songti SC",serif;justify-content:center;letter-spacing:.22em;border-bottom:4px double #262328 }
+.tutuma-reader .news h1 { text-align:center }
+.tutuma-reader .news p { text-indent:2em }
+.tutuma-reader .shop header { justify-content:center;letter-spacing:.25em;font:500 21px Georgia }
+.tutuma-reader .edu { background:repeating-linear-gradient(white 0 31px,#7798b21a 31px 32px) }
+.tutuma-reader .edu header { background:white }
+.tutuma-reader .edu p { line-height:2 }
+.tutuma-reader .sports header { background:#132e29;color:#d8fe76 }
+.tutuma-reader .sports h1 { font-weight:900 }
+.tutuma-reader .law h1 { font-size:23px }
+.tutuma-reader .law section { padding:26px }
+.tutuma-reader .law h2 { color:#906331 }
+.tutuma-reader .food h1 { font-size:26px }
+.tutuma-reader .tech h1 { letter-spacing:-1px;font-size:26px }
+.tutuma-reader .tech .meta { font-family:monospace }
+.tutuma-reader .finance header { border-top:4px solid #193952 }
+.tutuma-reader .finance h1 { font-family:serif }
+.tutuma-reader .map figure, .tutuma-reader .travel figure { position:relative;margin:0 }
+.tutuma-reader .map figure b, .tutuma-reader .travel figure b { position:absolute;top:0;left:0;padding:17px 20px;font-size:20px;background:linear-gradient(105deg,#fff9 72%,transparent);padding-right:62px }
+.tutuma-reader .map figure small { position:absolute;bottom:24px;right:14px;color:#56595b;font-size:10px }
+.tutuma-reader .map section { position:relative;margin-top:-19px;border-radius:20px 20px 0 0;background:white }
+.tutuma-reader .map h1 { font-size:22px;margin:6px 0 18px }
+.tutuma-reader .map dl { border-top:1px solid #ddd }
+.tutuma-reader .map dt, .tutuma-reader .map h2 { display:flex;align-items:center;gap:9px }
+.tutuma-reader .map p { font-size:.91em;color:#45494c;margin-left:27px }
+.tutuma-reader .mil header { height:64px;padding:0 20px;color:#19191c;font-size:22px;border:0 }
+.tutuma-reader .mil header span:before { content:'';width:10px;height:10px;background:#ad4138 }
+.tutuma-reader .mil header small { font:10px Georgia,serif;letter-spacing:2px }
+.tutuma-reader .mil .path { background:#1d2c4d;color:white;font:12px/36px -apple-system,sans-serif;padding:0 20px }
+.tutuma-reader .mil h1, .tutuma-reader .auto h1 { margin:0 0 21px;font-size:21px;line-height:1.55 }
+.tutuma-reader .mil section, .tutuma-reader .auto section { padding-top:17px }
+.tutuma-reader .mil p, .tutuma-reader .auto p { font-size:.88em;line-height:1.65 }
+.tutuma-reader .auto header, .tutuma-reader .auto>.illustration { background:#18181a;color:white;border:0 }
+.tutuma-reader .auto header { font:italic 800 22px Arial,sans-serif;letter-spacing:-1px;height:53px;padding:6px 22px 0 }
+.tutuma-reader .auto header small { letter-spacing:0 }
+.tutuma-reader .auto h1 span { display:block;color:#59616f;font-size:17px;margin-top:2px }
+.tutuma-reader .checks { border-block:1px solid #dde2e5;padding:16px 0;display:grid;grid-template-columns:1fr 1fr;gap:15px;font-size:13px;margin-bottom:20px;color:#263340 }
+.tutuma-reader .checks strong { grid-column:1/-1 }
+.tutuma-reader .checks label { display:flex;align-items:center;gap:9px }
+.tutuma-reader .checks input { appearance:none;margin:0;border:1.4px solid #333;border-radius:50%;width:11px;height:11px }
+.tutuma-reader .checks input:checked { background:#18252f;box-shadow:inset 0 0 0 2px white }
+.tutuma-reader .food header { justify-content:center;background:#f9e5c9;border:0;padding:19px 0 0;letter-spacing:3px }
+.tutuma-reader .food header span { transform:rotate(-3deg);font:800 23px 'Songti SC',serif }
+.tutuma-reader .travel figure b { background:none;color:#214f43;letter-spacing:.18em;font:700 24px 'Songti SC',serif }
+.tutuma-reader .tech header { background:#161632;color:#c8c4ff;justify-content:flex-start;border:0;padding-bottom:0 }
+.tutuma-reader .tech header small, .tutuma-reader .edu header small { margin-left:12px }
+.tutuma-reader .law header { justify-content:center;padding:22px 0 16px;border-bottom:3px double #a58e66;font:700 21px 'Songti SC',serif;letter-spacing:4px }
+.tutuma-reader .law header svg { color:#aa7836 }
+.tutuma-reader .finance header { display:block;background:#faf5eb;font:800 23px 'Songti SC',serif }
+.tutuma-reader .finance header small { display:block;margin-top:5px;font-size:11px }
+.tutuma-reader .edu header { justify-content:flex-start;background:transparent;border:0;padding-bottom:0 }
+.tutuma-reader .edu header small { border-left:1px solid;padding-left:12px }
+.tutuma-reader .sports header { justify-content:center;font-size:14px;letter-spacing:2px;border:0;padding-bottom:0 }
+.tutuma-reader .sports>.line { justify-content:space-evenly }
+.tutuma-reader .sports dl { grid-template-columns:1.3fr repeat(4,1fr);text-align:center;font-variant-numeric:tabular-nums }
+.tutuma-reader .sports dd { text-align:center }
+.tutuma-reader .sports dt { padding-right:0 }
+
+.tutuma-reader { min-height:100%; overflow-wrap:anywhere; color:#1d1d20; font-size:calc(16px * var(--app-text-scale,1)); background:var(--reader-paper,#fff) }
+.tutuma-reader header { height:auto; min-height:fit-content; flex-wrap:wrap }
+.tutuma-reader header svg,.tutuma-reader .checks input { flex:none }
+.tutuma-reader h1,.tutuma-reader h2 { font-weight:700 }
+.tutuma-reader p { white-space:pre-line }
+.tutuma-reader .law aside { border-left:3px solid #b49b74; padding:14px; background:#f8f6f0; font-size:15px }
+.tutuma-reader .sports .line { background:#132e29; color:white; padding:24px 12px; gap:8px; text-align:center }
+.tutuma-reader .sports .line b { color:#d8fe76; font:700 30px Arial; flex:none }
+.tutuma-reader .news .meta { text-align:center }
+.tutuma-reader .shop strong { font:23px Georgia }
+.tutuma-reader .map section {background:var(--reader-paper,#fff)}
+.tutuma-reader .checks input:checked {background:#18252f}
+.tutuma-reader .scene { display:block }
+.tutuma-reader .news header {text-align:center}
+.tutuma-reader ul {padding-left:1.25em;list-style:disc;line-height:1.85}

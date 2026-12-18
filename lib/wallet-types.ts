@@ -22,6 +22,7 @@ export type WalletAccountType = "balance" | "card";
 export type WalletTransactionKind = "transfer_in" | "transfer_out" | "payment" | "refund" | "adjustment" | "currency_exchange";
 
 export type WalletTransaction = {
+  receipt?: import("./wallet-slip").Slip;
   id: string;
   cardId: string;
   accountType?: WalletAccountType;

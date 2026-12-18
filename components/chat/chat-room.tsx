@@ -5869,6 +5869,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         // skin uses batch boundaries to determine consecutive row styling.
         const timing = buildKktDisplayGroups(visible, !!session.isGroup);
         const consecutive = new Set<string>();
+        const spaced = new Set<string>();
         if (!kakao) {
             for (let i = 1; i < visible.length; i++) {
                 const previous = visible[i - 1];
@@ -5878,10 +5879,26 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     && new Date(current.createdAt).getTime() - new Date(previous.createdAt).getTime() <= 60_000) {
                     consecutive.add(current.id);
                 }
+                // Spacing is independent of avatar visibility and the batch clock.
+                if (!consecutive.has(current.id) || (current.role === "assistant"
+                    && current.responseBatchId && previous.responseBatchId !== current.responseBatchId)) {
+                    spaced.add(current.id);
+                }
             }
         }
-        return { ...timing, consecutive };
+        return { ...timing, consecutive, spaced };
     }, [getMessageDisplayContent, projectedMessages, session.isGroup, voiceCallGroups, kakao]);
+
+    useLayoutEffect(() => {
+        const pane = scrollRef.current;
+        if (!pane || offlineMode || kakao) return;
+        // Custom skins can reset the flex gap to zero.
+        const syncGap = () => pane.style.setProperty("--online-row-gap", (parseFloat(getComputedStyle(pane).rowGap) || 0) + "px");
+        syncGap();
+        const observer = new ResizeObserver(syncGap);
+        observer.observe(pane);
+        return () => observer.disconnect();
+    }, [kakao, offlineMode, session.id]);
 
     const getSelectableStoredMessageId = useCallback((msg: RenderChatMessage): string | null => {
         const id = msg.displaySourceId || msg.id;
@@ -6642,6 +6659,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 className="chat-msg-wrapper"
                                 data-role={uiRole(msg)}
                                 {...(isEmptyBubble && renderMsg.reasoningText ? { "data-reasoning-empty": "" } : {})}
+                                data-spaced-turn={displayGroups.spaced.has(msg.id) || undefined}
                                 {...(isConsecutive ? { "data-consecutive": "" } : {})}
                                 {...(activeMessageId === msg.id ? { "data-context-menu-open": "" } : {})}
                                 {...multiSelectWrapperProps}

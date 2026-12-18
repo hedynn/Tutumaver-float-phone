@@ -1,3 +1,4 @@
+import { readerPrompt } from "./browser-page-prompt";
 import { CALENDAR_SCHEDULE_CONTRACT } from "./calendar-generation-prompt";
 // lib/builtin-preset.ts
 // Factory function for the built-in default preset.
@@ -2007,6 +2008,7 @@ export function createBuiltinPreset(): PresetConfig {
                     "- 整体质感必须高级、克制、显贵，像一款精致的私人金融 app，而不是银行官网、理财广告或小说旁白。",
                     "- 内容要体现{{char}}真实的经济状态、消费习惯、生活节奏和近期变动。",
                     "- 允许有很轻的叙事感，但整体必须专业、冷静、真实。",
+                    "- 分类和交易标题应明确区分生鲜超市、高速通行、花店订金或尾款、百货、餐饮、存款派息、基金分红和信用卡还款。只记实际本次金额，未知细节省略。",
                     "- 金额和账户层次要合理，不要极端夸张，不要故意炫富。",
                     "",
                     "<phone_snapshot_summary>",
@@ -2094,6 +2096,7 @@ export function createBuiltinPreset(): PresetConfig {
                     "- 结合最近状态做替换、推进和新增",
                     "- 不要每次都完全重置成陌生的浏览习惯",
                     "",
+                    readerPrompt,
                     "- 历史和收藏尽量填写短而自然的[网站名称]，同一域名沿用相同站名。站名、域名、标题、正文要相符，避免把网址、搜索词或文章标题当站名。不确定可留空。",
                     "输出格式：",
                     "#历史记录",

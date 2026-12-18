@@ -1,3 +1,4 @@
+import { parseSlip, slipPrompt } from "./wallet-slip";
 import {withdrawYtbIncome} from "./ytb-runtime";
 import {sendLLMRequest} from "./chat-engine";
 import {loadCharacters} from "./character-storage";
@@ -8,7 +9,7 @@ import {loadApiConfigs,loadBindingConfig,loadPresets,resolveBinding,resolveUserI
 import {WALLET_CURRENCIES,getWalletCurrencyBalance,getWalletAccountBalance,loadWalletState,saveWalletState,getActiveUserWalletIdentityId,roundWalletMoney,exchangeWalletAmount,walletResetReceipts} from "./wallet-storage";
 import {settleFixedWalletDraft} from "./wallet-fixed-rules";
 import type {WalletCard,WalletCurrency,WalletState,WalletTransaction} from "./wallet-types";
-type Entry = { direction: "income" | "expense"; currency: WalletCurrency; amount: number; title: string; detail: string; category: string; createdAt: string; credit?: boolean; accountId?: string };
+type Entry = { receipt?: WalletTransaction["receipt"]; direction: "income" | "expense"; currency: WalletCurrency; amount: number; title: string; detail: string; category: string; createdAt: string; credit?: boolean; accountId?: string };
 function isSafeWalletAmount(amount: number): boolean {
   return amount >= 0 && Number.isSafeInteger(Math.round(amount * 100));
 }
@@ -42,7 +43,7 @@ function parseEntries(rows: unknown, start: number, end: number, defaultCardId: 
     if (!direction || !WALLET_CURRENCIES.includes(currency) || amount === null || amount <= 0 || !Number.isFinite(timestamp) || timestamp <= accountStart || timestamp > end) return [];
     const title = String(r.title || "").trim().slice(0, 100);
     if (!title) return [];
-    return [{ direction, currency, amount, title, detail: String(r.detail || title).trim().slice(0, 350), category: String(r.category || (direction === "income" ? "收入" : "生活消费")).slice(0, 50), createdAt: new Date(timestamp).toISOString(), credit, accountId }];
+    return [{ direction, currency, amount, title, receipt: parseSlip(r.receipt), detail: String(r.detail || title).trim().slice(0, 350), category: String(r.category || (direction === "income" ? "收入" : "生活消费")).slice(0, 50), createdAt: new Date(timestamp).toISOString(), credit, accountId }];
   }).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
 
@@ -90,7 +91,7 @@ function livingPrompt(t:WalletTarget,w:WalletState,start:number,now:number,fresh
   ? `生成 1 到 ${countLimit} 条符合人设的账户流水。按各账户用途考虑合理的收入或支出，只有确实无法安排合理收支时返回空数组。`
   : `生成 0 到 ${countLimit} 条流水，允许空数组。`;
  const fixed=(w.fixedRules||[]).filter(r=>r.enabled).map(r=>`${r.title}，${r.kind}，${r.amount} ${r.currency}，每月${r.day==='last'?'月底':r.day+'日'}`).join('；');
- return `为虚构手机账户生成自然生活流水。${entryCount}每项 direction(income或expense),currency(ISO),amount(正数),title(中文),detail(中文),category(中文),createdAt(ISO),account(debit或credit)。\n唯一当前人设：${p.text}\n经济情况：${w.wealthLevel||'按当前人设推断'}；收入来源：${w.incomeSources||'按当前人设推断，不凭空发工资'}。当前设定优先，不继承其他AU的职业、资产、车型、债务或消费。${fresh?'这是新账本初始化，没有旧账或其他APP历史可供继承。':''}\n${fixed?`固定收支由程序独立结算：${fixed}。这些来源及其同义描述绝不可再次生成；不要生成补发工资、固定信托、月供或固定项目的替代流水。只补充其他有明确生活依据的收支。`:'没有固定规则，可根据当前收入来源自然生成有依据的收入及支出，不要凭空发工资。'}\n时间范围：(${new Date(start).toISOString()},${new Date(now).toISOString()}]，只补此区间。默认币种${w.primaryCurrency}，常用${(w.commonCurrencies||[]).join('、')}。${fresh ? '按返回的初始储蓄金额计算可用余额，其他币种初始余额为零。' : `现有各币余额：${WALLET_CURRENCIES.map(c=>`${c} ${getWalletCurrencyBalance(w,c)}`).join('；')}。`}不得生成付不起的支出。收入需要可靠人设依据。\n本账本允许的近期聊天：${context.chats.join('；')||'无'}；日程：${context.schedules.join('；')||'无'}。真实转账、红包、订单和平台收益另有账务，不要复刻或补单。商家、城市和消费水平符合所在地和新经济条件。${w.creditEnabled?'已开通信用卡，可有合理credit支出。':'未开通信用卡，全部debit。'}`;
+ return `为虚构手机账户生成自然生活流水。${entryCount}每项 direction(income或expense),currency(ISO),amount(正数),title(中文),detail(中文),category(中文),createdAt(ISO),account(debit或credit)。\n${slipPrompt}\n\n唯一当前人设：${p.text}\n经济情况：${w.wealthLevel||'按当前人设推断'}；收入来源：${w.incomeSources||'按当前人设推断，不凭空发工资'}。当前设定优先，不继承其他AU的职业、资产、车型、债务或消费。${fresh?'这是新账本初始化，没有旧账或其他APP历史可供继承。':''}\n${fixed?`固定收支由程序独立结算：${fixed}。这些来源及其同义描述绝不可再次生成；不要生成补发工资、固定信托、月供或固定项目的替代流水。只补充其他有明确生活依据的收支。`:'没有固定规则，可根据当前收入来源自然生成有依据的收入及支出，不要凭空发工资。'}\n时间范围：(${new Date(start).toISOString()},${new Date(now).toISOString()}]，只补此区间。默认币种${w.primaryCurrency}，常用${(w.commonCurrencies||[]).join('、')}。${fresh ? '按返回的初始储蓄金额计算可用余额，其他币种初始余额为零。' : `现有各币余额：${WALLET_CURRENCIES.map(c=>`${c} ${getWalletCurrencyBalance(w,c)}`).join('；')}。`}不得生成付不起的支出。收入需要可靠人设依据。\n本账本允许的近期聊天：${context.chats.join('；')||'无'}；日程：${context.schedules.join('；')||'无'}。真实转账、红包、订单和平台收益另有账务，不要复刻或补单。商家、城市和消费水平符合所在地和新经济条件。${w.creditEnabled?'已开通信用卡，可有合理credit支出。':'未开通信用卡，全部debit。'}`;
 }
 const ROLE_ACCOUNT_DEFAULTS = [
   { id: "wallet_role_savings", title: "储蓄账户", accountKind: "savings", cardStyle: "silver", accentLabel: "储备", share: 0.2 },
@@ -249,7 +250,7 @@ function applyLiving(w:WalletState,entries:Entry[],now:number){
    else s.currencyBalances[currency] = totalAfter;
    if (cardId !== s.defaultCardId) s.cards = s.cards.map(item => item.id === cardId ? { ...item, balance: after } : item);
   }
-  const tx: WalletTransaction = { id: `living_${now}_${index}_${Math.random().toString(36).slice(2, 7)}`, cardId, accountType: "card", title: entry.title, detail: entry.detail, category: entry.category, amount: change, currency, credit: credit || undefined, kind: entry.direction === "income" ? "transfer_in" : "payment", createdAt: entry.createdAt, source: "generated", balanceAfter: after };
+  const tx: WalletTransaction = { id: `living_${now}_${index}_${Math.random().toString(36).slice(2, 7)}`, cardId, accountType: "card", title: entry.title, detail: entry.detail, receipt: entry.receipt, category: entry.category, amount: change, currency, credit: credit || undefined, kind: entry.direction === "income" ? "transfer_in" : "payment", createdAt: entry.createdAt, source: "generated", balanceAfter: after };
   s.transactions.unshift(tx);
   count++;
  }

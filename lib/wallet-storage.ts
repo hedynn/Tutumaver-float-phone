@@ -1,3 +1,4 @@
+import { parseSlip } from "./wallet-slip";
 import { DEFAULT_WALLET_BANKS, localWalletBankName } from "./wallet-bank-labels";
 import {normalizeWalletFixedRules, walletAllocatedBalance} from "./wallet-fixed-rules";
 import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration } from "./kv-db";
@@ -244,6 +245,7 @@ function normalizeTransaction(value: unknown): WalletTransaction | null {
     category: cleanText(record.category, 80) || "余额",
     createdAt: cleanText(record.createdAt, 80) || new Date().toISOString(),
     detail: cleanText(record.detail, 400),
+    receipt: parseSlip(record.receipt),
     balanceAfter: normalizeMoney(record.balanceAfter),
     relatedOrderId: cleanText(record.relatedOrderId, 120) || undefined,
     currency: walletCurrency(record.currency),

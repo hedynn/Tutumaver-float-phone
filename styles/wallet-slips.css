@@ -1,0 +1,169 @@
+.wallet-slips .paper { margin:auto;width:min(73%,289px);filter:drop-shadow(0 2px 2px #16140e35) drop-shadow(0 14px 13px #16140e35) }
+.wallet-slips .ticket { position:relative;isolation:isolate;background:linear-gradient(94deg,#eeeee9,#fafaf7 9%,#fffffd 47%,#f6f6f2 92%,#ebebe7);color:#32322f;font:13px/1.48 'Courier New','Songti SC','Noto Serif CJK SC',monospace;padding:30px 18px 27px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums }
+.wallet-slips .ticket:before, .wallet-slips .ticket:after { content:'';position:absolute;inset:0;pointer-events:none }
+.wallet-slips .ticket:before { background:linear-gradient(175deg,transparent 36%,#35332709 39%,#fff6 40%,transparent 44%),linear-gradient(87deg,transparent 68%,#45413907 71%,transparent 76%);z-index:-1 }
+.wallet-slips .ticket:after { background:url("data:image/svg+xml,%3Csvg width='145' height='145' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence baseFrequency='.77' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23p)' d='M0 0h145v145H0z'/%3E%3C/svg%3E");opacity:.22;mix-blend-mode:multiply }
+.wallet-slips .ticket .line { border:0;font:inherit;gap:6px;flex-wrap:wrap }
+.wallet-slips .ticket .line span:last-child { margin-left:auto }
+.wallet-slips .ticket strong { font:bold 1.36em/1.2 'Courier New',monospace }
+.wallet-slips .ticket h2 { text-align:center;font:700 1.28em/1.5 'Songti SC','Noto Serif CJK SC',serif;letter-spacing:.13em;margin:0 0 5px }
+.wallet-slips .ticket hr { border:0;height:1px;margin:10px 0;background:repeating-linear-gradient(to right,currentColor 0 5px,transparent 5px 8px);opacity:.87 }
+.wallet-slips .ticket small { font: .92em/1.5 'Courier New','Songti SC',monospace;letter-spacing:0 }
+.wallet-slips .ticket .id { display:block;letter-spacing:.045em }
+.wallet-slips .ticket center { margin:7px 0 }
+.wallet-slips .ticket .bar { display:block;margin:19px auto 3px;width:89%;height:33px }
+.wallet-slips .veil { align-items:flex-start;background:#17171570;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px) }
+.wallet-slips .paper { width:min(78%,286px);filter:drop-shadow(0 3px 3px #19191628) drop-shadow(2px 18px 18px #14120f40) }
+.wallet-slips .ticket { padding:29px 20px 25px;font:12px/1.6 'SFMono-Regular',Menlo,'Courier New','PingFang SC',monospace;color:#292925;text-shadow:0 0 .45px #29292560 }
+.wallet-slips .ticket h2 { font:800 18px/1.45 'PingFang SC',sans-serif;letter-spacing:2px;margin:0 }
+.wallet-slips .ticket .id { font:11px/1.6 Menlo,monospace;letter-spacing:0;text-align:center;overflow-wrap:anywhere }
+.wallet-slips .ticket .line { display:grid;grid-template-columns:1fr auto }
+.wallet-slips .ticket hr { margin:11px 0;opacity:.7 }
+.wallet-slips .ticket .sum { font-size:16px;font-weight:bold;margin:5px 0 4px }
+.wallet-slips .ticket .items { display:grid;grid-template-columns:1fr auto auto;column-gap:12px;line-height:1.9 }
+.wallet-slips .items span:not(:nth-child(3n+1)) { text-align:right }
+.wallet-slips .ticket .bar { height:27px;width:83%;margin:18px auto 3px }
+.wallet-slips .ticket .logo { width:52px;height:32px;margin:0 auto 6px }
+.wallet-slips .stub { width:min(87%,338px) }
+.wallet-slips .stub .ticket { background:linear-gradient(95deg,#ecefe9,#fcfdf6 28%,#f2f6ee);color:#243732;padding:24px }
+.wallet-slips .ticket:before { background:linear-gradient(174deg,transparent 27%,#4437220a 33%,#483e3029 34%,#fff9 34.5%,transparent 38%),linear-gradient(93deg,transparent 51%,#463e3015 56%,#fff9 56.6%,transparent 60%),linear-gradient(183deg,transparent 63%,#fff9 66%,#45382620 66.6%,transparent 71%),linear-gradient(144deg,transparent 83%,#352a1826 88%,#fff9 88.6%,transparent 93%) }
+.wallet-slips .bank .ticket:before { opacity:.16 }
+.wallet-slips .bank { width:min(88%,338px) }
+.wallet-slips .bank .ticket { background:#f8fafb;color:#273b4b;border-top:3px double }
+.wallet-slips .ticket .desc { margin:12px 0;line-height:1.8 }
+.wallet-slips .ticket .line { grid-template-columns:minmax(0,1fr) auto }
+.wallet-slips .ticket .line { grid-template-columns:auto minmax(0,1fr) }
+.wallet-slips .ticket .line span:last-child { text-align:right;min-width:0 }
+.wallet-slips .route { overflow-wrap:anywhere }
+.wallet-slips .stub .route i { min-width:20px }
+.wallet-slips .bank .ticket { padding:19px 19px 16px;border:none;color:#223943;background:#fbfbf7;font:12px/1.5 -apple-system,'PingFang SC',sans-serif;font-variant-numeric:tabular-nums;text-shadow:none }
+.wallet-slips .bank .ticket:before { opacity:.32 }
+.wallet-slips .bank .ticket:after { opacity:.13 }
+.wallet-slips .bank .ticket h2 { font-size:16px;letter-spacing:.04em;text-align:left;margin:0 }
+.wallet-slips .bank .amount { font:600 27px/1.2 'SFMono-Regular',Menlo,monospace;letter-spacing:-1px }
+.wallet-slips .bank .caption, .wallet-slips .bank .line span:first-child, .wallet-slips .bank .notes span { font-size:.92em;color:#566868 }
+.wallet-slips .bank .notes span { margin-right:11px }
+.wallet-slips .bank .notes { margin:10px 0 12px }
+.wallet-slips .bank .ticket .line { margin:4px 0 }
+.wallet-slips .bank .ticket .bar { width:68%;margin:10px auto 5px;height:21px }
+.wallet-slips .bank .ref { text-align:center;font:10px/1.3 Menlo,monospace;letter-spacing:.02em;overflow-wrap:anywhere }
+.wallet-slips .bank .ledger { padding:8px 0;border-block:1px solid #2a48483b }
+.wallet-slips .deposit .ticket { border-top:3px solid #365d70;background:linear-gradient(100deg,#edf4f6,#fcfdfc 50%,#f1f7f8) }
+.wallet-slips .deposit .ticket h2 { font:700 18px 'Songti SC',serif;text-align:center;letter-spacing:.12em }
+.wallet-slips .deposit .caption { text-align:center;letter-spacing:.13em;margin:5px 0 12px }
+.wallet-slips .deposit .sumrow { display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;border-block:3px double #37596a88;padding:10px 0;margin-bottom:9px }
+.wallet-slips .deposit .ledger { border-bottom:none;margin-top:8px;padding-bottom:0 }
+.wallet-slips .deposit .notes { padding-bottom:11px;border-bottom:1px solid #37596a44 }
+.wallet-slips .fund .ticket { background:#fffaf0;color:#393327;padding-top:0 }
+.wallet-slips .fund .intro { margin:0 -19px 13px;padding:18px 19px 16px;background:#203f38;color:#fffbec;position:relative;isolation:isolate }
+.wallet-slips .fund .intro:before { content:'';position:absolute;inset:0;background:repeating-radial-gradient(ellipse 120px 105px at 114% 128%,transparent 0 5px,#d7c69550 5.5px 6px);mask-image:linear-gradient(90deg,transparent 40%,black);z-index:-1 }
+.wallet-slips .fund .caption { color:#e1d4af;letter-spacing:.14em;margin-bottom:9px }
+.wallet-slips .fund .amount { display:block;margin-top:8px }
+.wallet-slips .fund .ledger { display:grid;grid-template-columns:1fr 1fr;padding:9px 0;gap:10px 12px;margin-top:11px;border-color:#bba98188 }
+.wallet-slips .fund .ledger .line { display:block;margin:0 }
+.wallet-slips .fund .ledger span { display:block;text-align:left!important }
+.wallet-slips .fund .ledger span:first-child { color:#806a40;margin-bottom:2px;font-size:.88em }
+.wallet-slips .paper:not(.bank) .ticket { font-variant-numeric:tabular-nums }
+.wallet-slips .paper .slipfoot { margin-top:13px;border-top:1px dashed #776d625e;padding-top:11px }
+.wallet-slips .slipfoot .bar { margin:0 auto 5px;height:26px;width:80% }
+.wallet-slips .slipfoot div { text-align:center;font:10px/1.5 Menlo,monospace;letter-spacing:0 }
+.wallet-slips .paper .memo { margin:10px 0 0;font-size:.93em;line-height:1.6 }
+.wallet-slips .memo em { font:inherit;opacity:.68;margin-right:8px }
+.wallet-slips .paper .extra { margin:10px 0 }
+.wallet-slips .paper .sum { border-top:1px solid;padding-top:7px;margin-top:10px }
+.wallet-slips .paper .ordergrid { display:grid;grid-template-columns:1fr 1fr;gap:5px 14px }
+.wallet-slips .paper .ordergrid .line { display:block;margin:0;min-width:0 }
+.wallet-slips .ordergrid span { display:block }
+.wallet-slips .paper .ordergrid span:last-child { text-align:left!important;font-weight:600 }
+.wallet-slips .ordergrid span:first-child { opacity:.72;font-size:.91em }
+.wallet-slips .paper .kicker { font:11px/1.5 -apple-system,sans-serif;letter-spacing:.14em;margin-top:4px;text-align:center }
+.wallet-slips .market .ticket { padding:24px 17px 19px;color:#232f25 }
+.wallet-slips .market .ticket h2 { display:flex;align-items:center;justify-content:center;gap:7px;font-weight:850 }
+.wallet-slips .market .ticket .logo { width:30px;height:26px;margin:0 }
+.wallet-slips .market .extra { border-top:1px dashed;padding-top:9px }
+.wallet-slips .market .extra .line:first-child { grid-column:1/-1;display:flex;justify-content:center;gap:7px }
+.wallet-slips .market .extra .line:first-child span { margin:0 }
+.wallet-slips .market .ticket .sum { border-top:3px double }
+.wallet-slips .market .items span:nth-child(-n+3) { background:#28342b;color:white;padding:1px 3px }
+.wallet-slips .market .items { column-gap:0;grid-template-columns:1fr 4em 4.3em }
+.wallet-slips .market .ticket center { font-size:10px;letter-spacing:.12em;margin:10px 0 0 }
+.wallet-slips.duo .ticket { padding:21px 18px 17px;color:#322e26;background:#fcf9ee }
+.wallet-slips.duo .ticket h2 { text-align:center }
+.wallet-slips.duo .ticket .line { gap:8px }
+.wallet-slips.duo .ticket .line span:last-child { min-width:0;overflow-wrap:anywhere }
+.wallet-slips.duo .toll .ticket { -webkit-mask-image:radial-gradient(circle at left calc(100% - 82px),transparent 7px,black 7.6px),radial-gradient(circle at right calc(100% - 82px),transparent 7px,black 7.6px);mask-composite:intersect }
+.wallet-slips.duo .toll .slipfoot { margin:13px -18px 0;padding:11px 15px 0;height:65px;box-sizing:border-box }
+.wallet-slips.duo .florist { width:min(82%,305px) }
+.wallet-slips.duo .florist.real .ticket { background:linear-gradient(97deg,#eee9dd,#fffdf6 35%,#f8f5ea);padding:26px 18px 20px }
+.wallet-slips .real .scriptname { text-align:center;font:italic 32px/1.15 'Snell Roundhand','Baskerville',Georgia,serif;letter-spacing:-1px }
+.wallet-slips.duo .real.florist h2 { font:500 13px/2 'Songti SC',serif;letter-spacing:.27em }
+.wallet-slips .real.florist .kicker { font-size:10px;margin:0 0 9px }
+.wallet-slips.duo .sheet { padding:7px 0;border-block:1px dashed #75625488;margin-bottom:10px }
+.wallet-slips.duo .sheet .line span:first-child { opacity:.7 }
+.wallet-slips.duo .pickup { display:flex;align-items:center;justify-content:space-between;gap:9px;margin:11px 0 7px }
+.wallet-slips.duo .pickup>div { min-width:0 }
+.wallet-slips.duo .pickup small { display:block;letter-spacing:.08em;font-size:10px }
+.wallet-slips.duo .pickup b { font:600 21px Georgia,serif }
+.wallet-slips.duo .pickup strong { font:600 14px/1.8 Menlo,monospace }
+.wallet-slips.duo .real .pickup { border-top:1px dashed #75625488;padding-top:8px }
+.wallet-slips.duo .real .serial { text-align:right }
+.wallet-slips.duo .real.florist .sum { border-top:1px dashed }
+.wallet-slips.duo .florist .bar { height:18px }
+.wallet-slips.duo .study .ticket { font:12px/1.55 Menlo,'PingFang SC',monospace;color:#35312c;text-shadow:0 0 .45px #3c383482 }
+.wallet-slips.duo .study .slipdate { text-align:center;font-size:11px;letter-spacing:1px;margin:4px 0 13px }
+.wallet-slips.duo .study.toll { width:min(90%,345px) }
+.wallet-slips.duo .study.toll .ticket { background:linear-gradient(100deg,#e5ebea,#f8faf6 45%,#e8efec);color:#243638;padding-top:18px }
+.wallet-slips .study.toll h2 { font:700 17px/1.5 'Songti SC',serif;letter-spacing:.15em }
+.wallet-slips .study .stations, .wallet-slips .study .lanes { display:flex;align-items:stretch;text-align:center }
+.wallet-slips .study .stations:empty, .wallet-slips .study .lanes:empty { display:none }
+.wallet-slips .study .stations { border-block:3px double #475651;padding:7px 0 }
+.wallet-slips .study .stations div, .wallet-slips .study .lanes div { flex:1;min-width:0 }
+.wallet-slips .study .stations div+div, .wallet-slips .study .lanes div+div { border-left:1px dotted #42545199 }
+.wallet-slips .study .stations b { display:block;font-size:18px;letter-spacing:.12em }
+.wallet-slips .study .lanes { margin-bottom:10px;padding:7px 0;border-bottom:1px dashed #42545199 }
+.wallet-slips .study .lanes b { font-size:12px;font-weight:500 }
+.wallet-slips .study.toll small { display:block;letter-spacing:.2em;font-size:10px;opacity:.8 }
+.wallet-slips .study.toll .sum { border-top:1px dashed;margin-top:7px;padding-top:4px }
+.wallet-slips .study.toll .memo { margin-top:4px }
+.wallet-slips .study.toll .slipfoot { border-color:#425451aa }
+.wallet-slips .paper .ticket:before { background:var(--folds) }
+.wallet-slips .retail { width:min(85%,316px) }
+.wallet-slips .retail .ticket { padding:25px 20px 19px;background:#faf9f6;color:#242222 }
+.wallet-slips .retail .ticket h2 { font:700 21px 'Songti SC',serif;letter-spacing:.18em }
+.wallet-slips .retail h2 span { display:block;font:11px/2 -apple-system,sans-serif;letter-spacing:.12em }
+.wallet-slips .retail .extra { border-block:1px solid;padding:9px 0 }
+.wallet-slips .retail .items { line-height:2.15 }
+.wallet-slips .retail .items span:nth-child(-n+3) { font-weight:700 }
+.wallet-slips .retail .ticket .sum { background:#292826;color:#fff;padding:7px 10px }
+.wallet-slips .retail .ticket hr { display:none }
+.wallet-slips .dining .ticket { padding:22px 17px;background:#fff9ea;color:#382520 }
+.wallet-slips .dining .ticket h2 { font:800 21px 'Songti SC',serif;color:#872e21;letter-spacing:3px }
+.wallet-slips .dining .extra { border-block:2px solid #872e21;padding:10px 0;grid-template-columns:repeat(3,1fr);gap:7px }
+.wallet-slips .dining .extra .line { text-align:center }
+.wallet-slips .dining .extra .line span:last-child { text-align:center!important;font-size:15px }
+.wallet-slips .dining .extra .line:nth-child(n+4) { grid-column:1/-1;display:flex;justify-content:space-between;align-items:center }
+.wallet-slips .dining .extra .line:nth-child(n+4) span:last-child { font-size:12px }
+.wallet-slips .dining hr { display:none }
+.wallet-slips .dining .sum { color:#872e21 }
+.wallet-slips .repay { width:min(86%,326px) }
+.wallet-slips .repay .ticket { padding:19px;background:#f9f9fd;color:#2e324b;font:12px/1.65 -apple-system,sans-serif;border-top:3px solid #484b79 }
+.wallet-slips .repay .ticket h2 { text-align:left;font-size:16px }
+.wallet-slips .repay .amountbox { padding:12px 0;border-bottom:1px solid #45416b3d;margin-bottom:12px }
+.wallet-slips .amountbox b { display:block;font:600 26px/1.35 Menlo,monospace;letter-spacing:-1px }
+.wallet-slips .repay .extra { background:#4e53820a;padding:9px 10px }
+.wallet-slips .repay .ticket:before { opacity:.18 }
+
+.wallet-slips {display:flex!important;overflow:auto;overscroll-behavior:contain;padding:18px!important;background:#17171570!important;backdrop-filter:blur(2px)}
+.wallet-slips .paper {flex:none;outline:none;max-width:100%}
+.wallet-slips .ticket svg {display:block;margin-inline:auto}
+.wallet-slips .ticket .line span {min-width:0;overflow-wrap:anywhere}
+.wallet-slips .ticket .line {grid-template-columns:auto minmax(0,1fr)}
+.wallet-slips .paper .slipfoot,.wallet-slips .ticket .ref {text-align:center;font-size:10px}
+.wallet-slips .ticket .items {grid-template-columns:minmax(0,1fr) auto minmax(0,auto)}
+.wallet-slips .paper .memo p {display:inline}
+.wallet-slips .ticket .sum .line {grid-template-columns:auto minmax(0,1fr)}
+.wallet-slips .paper .ticket .bar {height:27px}
+.wallet-slips .ticket .logo {margin:0 auto 6px}
+.wallet-slips .paper .ticket h2 {overflow-wrap:anywhere}
+.wallet-slips .paper .ticket .pickup {gap:8px}
+@media(max-width:360px){.wallet-slips .paper{width:96%}}

@@ -1,0 +1,109 @@
+export const slipFields: Record<string, Record<string,string>> = {
+  "market": {
+    "branch": "门店",
+    "till": "收银机",
+    "cashier": "收银员",
+    "orderNo": "流水号",
+    "method": "付款方式"
+  },
+  "toll": {
+    "entry": "入口",
+    "exit": "出口",
+    "lane": "出口车道",
+    "vehicle": "车辆类别",
+    "method": "扣费方式"
+  },
+  "florist": {
+    "orderNo": "取花号",
+    "method": "取花方式",
+    "pickup": "预约时间",
+    "product": "花材",
+    "size": "规格",
+    "wrap": "包装",
+    "ribbon": "丝带",
+    "card": "卡片",
+    "note": "制作备注"
+  },
+  "retail": {
+    "branch": "门店",
+    "floor": "楼层",
+    "counter": "专柜",
+    "orderNo": "销售单号",
+    "pack": "包装方式"
+  },
+  "dining": {
+    "orderNo": "取餐号",
+    "method": "用餐方式",
+    "table": "桌号",
+    "guests": "用餐人数",
+    "note": "口味备注"
+  },
+  "interest": {
+    "product": "存款产品",
+    "term": "存期",
+    "cycle": "付息方式",
+    "period": "入账月份",
+    "method": "入账方式"
+  },
+  "dividend": {
+    "product": "产品类别",
+    "strategy": "配置方向",
+    "cycle": "分配周期",
+    "method": "分红方式"
+  },
+  "repayment": {
+    "from": "还款来源",
+    "to": "还款对象",
+    "currency": "结算币种",
+    "method": "还款渠道",
+    "status": "处理状态"
+  }
+}
+export type Slip = {
+  type: string;
+  items?: {name:string; qty:number; unitPrice:number}[];
+  [key:string]: unknown;
+};
+
+export const slipPrompt = "仅匹配的流水在该条内增加可选 receipt 对象，type 取以下英文键，按对应字段填写简短文本，未知省略：" +
+  JSON.stringify(slipFields) +
+  "。market 生鲜超市、retail 百货、dining 餐饮可附 items 数组，每项 name、qty(正整数)、unitPrice(本币单价)，合计须等于本笔金额。toll 高速只填已知方向，florist 花店仅记本次订金、尾款或全款，interest 存款派息、dividend 基金分红、repayment 信用卡还款。不要为凑票据新增流水或修改账户。";
+
+export function parseSlip(value:unknown): Slip | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const raw = value as Record<string,unknown>;
+  const type = raw.type;
+  if (typeof type !== "string" || !Object.hasOwn(slipFields,type)) return;
+  const slip:Slip = {type};
+  for (const key of Object.keys(slipFields[type])) {
+    const v=raw[key];
+    if (typeof v==="string" || typeof v==="number") slip[key]=String(v).trim().slice(0,36);
+  }
+  const items=raw.items;
+  if (["market","retail","dining"].includes(type) && Array.isArray(items) && items.length && items.length<=40 &&
+      items.every(x=>x && typeof x.name==="string" && x.name.trim() && Number.isSafeInteger(x.qty) && x.qty>0 &&
+        Number.isFinite(x.unitPrice) && x.unitPrice>=0)) {
+    slip.items=items.map(({name,qty,unitPrice})=>({name:name.trim().slice(0,60),qty,unitPrice}));
+  }
+  return slip;
+}
+
+export function balancedItems(slip:Slip, amount:number, currency:string) {
+  const scale=currency==="JPY" || currency==="KRW" ? 1 : 100;
+  const cents=(value:number)=>Math.round(value*scale);
+  if (slip.items?.some(x=>Math.abs(x.unitPrice*scale-cents(x.unitPrice))>1e-6)) return;
+  if (slip.items?.reduce((sum,x)=>sum+x.qty*cents(x.unitPrice),0)===cents(Math.abs(amount))) return slip.items;
+}
+
+export function resolveSlip(receipt:Slip|undefined, label:string, income:boolean): Slip|undefined {
+  if (receipt && income===["interest","dividend"].includes(receipt.type)) return receipt;
+  const rules: [string,RegExp][] = income ? [
+    ["dividend",/基金分红|现金分红|红利入账/],["interest",/存款利息|存单派息|结息|利息入账/]
+  ] : [
+    ["repayment",/信用卡还款|偿还信用卡/],["toll",/高速通行|高速费|过路费|通行费|\bETC\b/i],
+    ["florist",/花店|鲜花|花束|花艺/],["market",/生鲜|菜场|超市|便利店/],
+    ["dining",/餐饮|面馆|餐厅|咖啡|饭店|火锅|小吃/],["retail",/百货|商场|专柜|服饰/]
+  ];
+  const type=rules.find(([,pattern])=>pattern.test(label))?.[0];
+  if (type) return {type};
+}
