@@ -1527,6 +1527,30 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const [editingContent, setEditingContent] = useState("");
     const [editingResponseBatchId, setEditingResponseBatchId] = useState<string | null>(null);
     const [editingResponseRoundId, setEditingResponseRoundId] = useState<string | null>(null);
+    const replyEditorOpen = !!(editingResponseBatchId || editingResponseRoundId);
+    const replyViewport = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const layer = replyViewport.current;
+        if (!replyEditorOpen || !layer) return;
+        const viewport = window.visualViewport;
+        const fit = () => {
+            const height = viewport?.height ?? window.innerHeight;
+            layer.style.height = height + "px";
+            layer.style.width = (viewport?.width ?? window.innerWidth) + "px";
+            layer.style.top = (viewport?.offsetTop ?? 0) + "px";
+            layer.style.left = (viewport?.offsetLeft ?? 0) + "px";
+            layer.toggleAttribute("data-short", height < 320);
+        };
+        fit();
+        viewport?.addEventListener("resize", fit);
+        viewport?.addEventListener("scroll", fit);
+        window.addEventListener("resize", fit);
+        return () => {
+            viewport?.removeEventListener("resize", fit);
+            viewport?.removeEventListener("scroll", fit);
+            window.removeEventListener("resize", fit);
+        };
+    }, [replyEditorOpen]);
     const [editingResponseContent, setEditingResponseContent] = useState("");
     const [savingEditedResponse, setSavingEditedResponse] = useState(false);
     const savingEditedResponseRef = useRef(false);
@@ -7526,47 +7550,32 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 </div>
             )}
 
-            {(editingResponseBatchId || editingResponseRoundId) && (
-                <div className="chat-html-overlay" onClick={closeReplyEditor}>
-                    <div
-                        className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between gap-3">
-                            <div className="flex flex-col gap-1">
-                                <span className="menu-label">编辑本次回复</span>
-                                <span className="menu-desc !mt-0">保存只更新回复文字，照片保留</span>
-                            </div>
-                            <button
-                                onClick={closeReplyEditor}
-                                disabled={savingEditedResponse}
-                                className="ui-bare-btn text-[var(--c-icon)] ts-18 leading-none"
-                                type="button"
-                            >✕</button>
+            {replyEditorOpen && typeof document !== "undefined" && createPortal(
+                <div ref={replyViewport} data-reply-editor="" data-theme={wrapperRef.current?.closest(".chat-app")?.getAttribute("data-chat-theme") === "dark" ? "dark" : "light"}
+                    style={{ position: "fixed", inset: "0 auto auto 0", width: "100%", height: "100%", zIndex: 2147483646, display: "grid", placeItems: "center", gridTemplateColumns:"minmax(0,1fr)", gridTemplateRows: "minmax(0,1fr)", padding: "10px 16px", boxSizing: "border-box", background: "rgba(0,0,0,.25)" }}
+                    onClick={e => { if (e.target === e.currentTarget && !savingEditedResponse) closeReplyEditor(); }}>
+                    <style>{`
+                        [data-reply-editor] { --sheet-bg:#fff; --sheet-ink:#222; --sheet-field:#f5f5f7; }
+                        [data-reply-editor][data-theme=dark] { --sheet-bg:#222; --sheet-ink:#fafafa; --sheet-field:#343434; }
+                        [data-reply-editor] section { background:var(--sheet-bg); color:var(--sheet-ink); width:min(100%,420px); height:min(100%,460px); min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr); gap:12px; padding:16px; box-sizing:border-box; border-radius:20px; }
+                        [data-reply-editor] small { display:block; font-size:12px; margin-top:4px; }
+                        [data-reply-editor] textarea { min-height:0!important; max-height:none!important; height:100%!important; width:100%; resize:none; overflow-y:auto!important; overscroll-behavior:contain; font-size:16px!important; line-height:1.55; box-sizing:border-box; padding:12px; background:var(--sheet-field); color:inherit; border-radius:12px; }
+                        [data-reply-editor] button { padding:8px 18px; border-radius:20px; background:var(--sheet-field); color:inherit; font-size:14px; }
+                        [data-reply-editor] button[data-save] { background:var(--sheet-ink); color:var(--sheet-bg); }
+                        [data-reply-editor] button:disabled { opacity:.45; }
+                        [data-reply-editor][data-short] section { gap:5px; padding:8px 12px; }
+                        [data-reply-editor][data-short] small { display:none; }
+                    `}</style>
+                    <section role="dialog" aria-modal="true" aria-label="编辑本次回复">
+                        <div><button type="button" aria-label="关闭" disabled={savingEditedResponse} onClick={closeReplyEditor} style={{float:"right",padding:"5px 10px"}}>✕</button><strong>编辑本次回复</strong><small style={{opacity:.65}}>保存只更新回复文字，照片保留</small></div>
+                        <textarea autoFocus aria-label="回复内容" value={editingResponseContent} readOnly={savingEditedResponse}
+                            onChange={e => setEditingResponseContent(e.target.value)} />
+                        <div style={{display:"flex",justifyContent:"flex-end",gap:8}}>
+                            <button type="button" disabled={savingEditedResponse} onClick={closeReplyEditor}>取消</button>
+                            <button data-save="" type="button" disabled={savingEditedResponse || !editingResponseContent.trim()} onClick={handleEditResponseSave}>{savingEditedResponse ? "保存中…" : "保存"}</button>
                         </div>
-                        <textarea
-                            autoFocus
-                            value={editingResponseContent}
-                            readOnly={savingEditedResponse}
-                            onChange={(e) => setEditingResponseContent(e.target.value)}
-                            className="w-full min-h-[220px] max-h-[52vh] resize-none rounded-2xl border border-[var(--c-border)] bg-[var(--c-input)] px-4 py-3 ts-14 text-[var(--c-text)] outline-none"
-                        />
-                        <div className="flex justify-end gap-2">
-                            <button
-                                onClick={closeReplyEditor}
-                                disabled={savingEditedResponse}
-                                className="ui-btn ui-btn-outline"
-                                type="button"
-                            >取消</button>
-                            <button
-                                onClick={handleEditResponseSave}
-                                disabled={savingEditedResponse || !editingResponseContent.trim()}
-                                className="ui-btn ui-btn-primary"
-                                type="button"
-                            >{savingEditedResponse ? "保存中…" : "保存"}</button>
-                        </div>
-                    </div>
-                </div>
+                    </section>
+                </div>, document.body
             )}
 
             
