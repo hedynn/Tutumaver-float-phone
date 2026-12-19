@@ -23,10 +23,14 @@ function section(source, start, end) {
   return source.slice(i, j);
 }
 
+let rejectNotes = false;
 const kv = new Map(), writes = [], requests = [], native = [];
 imports.dexie = { default: class {
   version() { return { stores() {} }; }
-  get snapshots() { return { get: async () => null, put: async row => writes.push(row), delete: async () => {} }; }
+  get snapshots() { return { get: async () => null, put: async row => {
+    if (rejectNotes && row.appId === "notes") throw new Error("simulated storage failure");
+    writes.push(row);
+  }, delete: async () => {} }; }
 } };
 imports["./kv-db"] = {
   registerDynamicPrefix() {}, kvGet: key => kv.get(key),
@@ -129,5 +133,30 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   await retry;
   assert.equal(get("a", "notes"), "retry");
   assert.equal(requests.length, 7);
+  rejectNotes = true;
+  const partial = mount("c", ["notes", "photos"]);
+  const pending = partial.submit();
+  await tick();
+  requests[7].finish("partial");
+  await pending;
+  assert.equal(partial.state.status.success, false);
+  assert.match(partial.state.status.message, /1\/2/);
+  assert.equal(get("c", "notes"), undefined);
+  assert.equal(storage.loadCheckPhoneUnreadAppIds("c").join(), "photos");
+  rejectNotes = false;
+  await storage.flushPhoneSnapshots();
+  assert.equal(get("c", "notes"), "partial");
+  assert.equal(storage.loadCheckPhoneUnreadAppIds("c").join(), "photos,notes");
+  assert.equal(requests.length, 8, "retry must not call the model again");
+  rejectNotes = true;
+  const stale = mount("c", ["notes"]).submit();
+  await tick();
+  requests[8].finish("failed");
+  await stale;
+  assert.equal(get("c", "notes"), "partial");
+  await storage.clearPhoneSnapshot("c", "notes");
+  rejectNotes = false;
+  await storage.flushPhoneSnapshots();
+  assert.equal(get("c", "notes"), undefined);
   console.log("PASS Check Phone: remount dedup, single completion + native writes, role isolation, reverse-order overlap, external update/clear, explicit retry");
 })().catch(error => { console.error(error); process.exitCode = 1; });

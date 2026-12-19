@@ -668,8 +668,10 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       <div className="data-section">
         <div className="menu-group">
           <button type="button" className="menu-item" disabled={Boolean(busy)} onClick={()=>void runAction("重试本地保存",async()=>{
-            const [{flushKvWrites},{flushPendingChatMessages}]=await Promise.all([import("@/lib/kv-db"),import("@/lib/chat-db")]);
-            await Promise.all([flushKvWrites(),flushPendingChatMessages()]);
+            const [{ flushKvWrites }, { flushPendingChatMessages }, { flushPhoneSnapshots }] = await Promise.all([
+              import("@/lib/kv-db"), import("@/lib/chat-db"), import("@/lib/checkphone-storage"),
+            ]);
+            await Promise.all([flushKvWrites(), flushPendingChatMessages(), flushPhoneSnapshots()]);
             return "待保存数据已重试写入。";
           })}>
             <DataSettingsIcon icon={Database} color={BINDING_ACCENTS.api}/>

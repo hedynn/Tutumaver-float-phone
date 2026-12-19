@@ -25,19 +25,12 @@ export const momentsDb = new MomentsDatabase();
 /** Load all posts & comments for the in-memory caches. No legacy migration. */
 export async function initMomentsDb(): Promise<{ posts: MomentPost[]; comments: MomentComment[] }> {
     if (typeof window === "undefined") return { posts: [], comments: [] };
-    try {
-        const [posts, comments] = await Promise.all([
-            // Newest-first, to match the runtime invariant: addMomentPost unshifts,
-            // and the feed / action-parser assume loadMomentPosts() is newest-first.
-            // Plain toArray() would return primary-key (id) order = oldest-first.
-            momentsDb.posts.orderBy("createdAt").reverse().toArray(),
-            momentsDb.comments.toArray(),
-        ]);
-        return { posts, comments };
-    } catch (err) {
-        console.warn("[MomentsDB] load failed:", err);
-        return { posts: [], comments: [] };
-    }
+    // A failed read must stay retryable, even when just the comments table fails.
+    const [posts, comments] = await Promise.all([
+        momentsDb.posts.orderBy("createdAt").reverse().toArray(),
+        momentsDb.comments.toArray(),
+    ]);
+    return { posts, comments };
 }
 
 // ── Per-record persistence (fire-and-forget) ──

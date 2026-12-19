@@ -4,7 +4,7 @@ import { useChatUserAvatar } from "./use-chat-user-avatar";
 
 import { startTransition, useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { getAllPosts, deleteMomentPost, getUnreadMomentsNotifications, saveMomentsLastSeen, addMomentComment } from "@/lib/moments-storage";
+import { hydrateMomentsStorage, getAllPosts, deleteMomentPost, getUnreadMomentsNotifications, saveMomentsLastSeen, addMomentComment } from "@/lib/moments-storage";
 import { loadChatContacts } from "@/lib/chat-storage";
 import { resolveUserIdentity, USER_IDENTITIES_UPDATED_EVENT } from "@/lib/settings-storage";
 import { saveChatImageToIndexedDB, getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
@@ -230,6 +230,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
 
     // Load posts + start background service + load cover
     useEffect(() => {
+        void hydrateMomentsStorage();
         refreshPosts();
 
         const handler = () => refreshPosts();

@@ -81,7 +81,6 @@ import { hydrateKvDb, kvGet, kvSet, kvRemove, kvKeysWithPrefix } from "@/lib/kv-
 import { deleteDatabase } from "@/lib/data-management/idb";
 import { hydrateStoryStorage } from "@/lib/story-storage";
 import { hydrateMomentsStorage } from "@/lib/moments-storage";
-import { hydrateSettingsDb } from "@/lib/settings-db";
 import { hydrateDwellingStorage } from "@/lib/dwelling-storage";
 import { hydrateCheckPhoneStorage } from "@/lib/checkphone-storage";
 import {
@@ -2247,7 +2246,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
         await Promise.all([
           hydrateKvDb(),
           hydrateChatStorage(),
-          hydrateSettingsDb(),
           hydrateStoryStorage(),
           hydrateMomentsStorage(),
           hydrateDwellingStorage(),

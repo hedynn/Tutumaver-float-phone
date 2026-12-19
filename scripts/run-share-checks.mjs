@@ -14,6 +14,7 @@ const checks=[
   "check-minimax-voices.cjs",
   "check-1102-followup.cjs",
   "check-1102-persistence.cjs",
+  "check-storage-recovery.cjs",
   "check-android-runtime.cjs",
   "check-android-tts.cjs",
   "check-app-back.cjs",

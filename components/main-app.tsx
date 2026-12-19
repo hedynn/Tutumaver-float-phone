@@ -15,6 +15,8 @@ import { preparePhoneLockForFirstPaint, type PreparedPhoneLock } from "@/lib/pho
 import { MusicProvider } from "@/lib/music-context";
 import { startContactRecommendationScheduler } from "@/lib/contact-recommendation";
 import { acknowledgeResourceStartup } from "@/lib/resource-updates";
+import { prepareChatMigration } from "@/lib/chat-db";
+import { hydrateSettingsDb } from "@/lib/settings-db";
 import { hydrateKvDb, isKvHydrated } from "@/lib/kv-db";
 import { getThemeAssetMap, readThemeProfile } from "@/lib/theme-storage";
 import { resolveActiveIconSkins, type ThemeProfile } from "@/lib/theme-types";
@@ -227,7 +229,7 @@ export function MainApp() {
   const [preparedPhoneLock, setPreparedPhoneLock] = useState<PreparedPhoneLock | null>(null);
   useEffect(() => { if (!hydrated) return; const frame = requestAnimationFrame(() => { void acknowledgeResourceStartup(); }); return () => cancelAnimationFrame(frame); }, [hydrated]);
   const [splashDismissed, setSplashDismissed] = useState(false);
-  const [kvHydrateFailed, setKvHydrateFailed] = useState(false);
+  const [storageLoadFailed, setStorageLoadFailed] = useState(false);
   const [initAttempt, setInitAttempt] = useState(0);
 
   useEffect(() => {
@@ -256,10 +258,18 @@ export function MainApp() {
       // 水合失败绝不放行：此时所有 KV 数据（设置/绑定/线下记录等）在内存里都是
       // 空的，进入后任何一次保存都会拿空数据整包覆盖 IndexedDB 里的真实历史。
       if (!isKvHydrated()) {
-        setKvHydrateFailed(true);
+        setStorageLoadFailed(true);
         return;
       }
-      setKvHydrateFailed(false);
+      try {
+        await Promise.all([hydrateSettingsDb(), prepareChatMigration()]);
+      } catch (error) {
+        console.warn("[MainApp] storage unavailable", error);
+        if (!cancelled) setStorageLoadFailed(true);
+        return;
+      }
+      if (cancelled) return;
+      setStorageLoadFailed(false);
       recommendationCleanup = startContactRecommendationScheduler();
 
       const nextPreparedLock = await preparePhoneLockForFirstPaint();
@@ -302,18 +312,18 @@ export function MainApp() {
     };
   }, [initAttempt]);
 
-  if (kvHydrateFailed) {
+  if (storageLoadFailed) {
     return (
       <main className="app-root" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100dvh", padding: "0 28px", background: "#0c0c12", color: "#e8e8ef" }}>
         <div style={{ maxWidth: 340, textAlign: "center" }}>
           <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 12 }}>本机数据暂时读取失败</div>
           <div style={{ fontSize: 13, lineHeight: 1.8, opacity: 0.75, marginBottom: 20 }}>
-            浏览器的本地数据库（IndexedDB）没能打开。数据本身还在，为了避免在读不到数据的状态下继续使用把历史记录覆盖掉，应用先暂停进入。
+            暂时无法完整读取本机数据。为避免覆盖已有存档，应用已暂停启动。
             <br />可以先重试；仍然不行的话，试试关掉本站的其他标签页、重启浏览器，或确认没有开无痕/隐私模式。
           </div>
           <button
             type="button"
-            onClick={() => { setKvHydrateFailed(false); setInitAttempt((n) => n + 1); }}
+            onClick={() => { setStorageLoadFailed(false); setInitAttempt((n) => n + 1); }}
             style={{ padding: "10px 32px", borderRadius: 20, border: "1px solid rgba(255,255,255,0.2)", background: "rgba(255,255,255,0.08)", color: "#fff", fontSize: 14, cursor: "pointer" }}
           >
             重试

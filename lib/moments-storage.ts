@@ -40,6 +40,7 @@ export function hydrateMomentsStorage(): Promise<void> {
         _postsCache = data.posts;
         _commentsCache = data.comments;
         _hydrated = true;
+        window.dispatchEvent(new CustomEvent("moments-updated"));
     }).catch(err => {
         console.warn("[MomentsStorage] hydration failed, will retry on next call:", err);
         _hydratePromise = null;
@@ -65,6 +66,7 @@ export function loadMomentPosts(): MomentPost[] {
 
 export function saveMomentPosts(posts: MomentPost[]): void {
     if (!isBrowser()) return;
+    if (!_hydrated) return;
     _postsCache = posts;
     dbReplacePosts(posts);
 }

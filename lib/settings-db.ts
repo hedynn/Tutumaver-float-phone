@@ -3,6 +3,7 @@
 // Same pattern as chat-db.ts: in-memory cache + async fire-and-forget writes.
 
 import Dexie from "dexie";
+import { migrateLegacyTables } from "./legacy-table-migration";
 import type { PresetConfig, WorldBookConfig, RegexConfig } from "./settings-types";
 
 // ── Database Schema ──────────────────────────────
@@ -39,92 +40,35 @@ let _regexes: RegexConfig[] | null = null;
 let _hydrated = false;
 let _presetsWriteQueue: Promise<void> = Promise.resolve();
 
-function safeParse<T>(raw: string | null): T[] {
-    try { return raw ? JSON.parse(raw) : []; } catch { return []; }
+let pendingLoad: Promise<void> | null = null;
+
+export function hydrateSettingsDb(): Promise<void> {
+    if (_hydrated || typeof window === "undefined") return Promise.resolve();
+    return pendingLoad ??= readSettings().finally(() => { pendingLoad = null; });
 }
 
-// ── Hydration (must be called once at startup) ──
-
-export async function hydrateSettingsDb(): Promise<void> {
-    if (_hydrated || typeof window === "undefined") return;
-
-    const alreadyMigrated = window.localStorage.getItem(LS_MIGRATED_FLAG);
-
-    if (!alreadyMigrated) {
-        // Guard against a lost migration flag while IndexedDB still holds data.
-        // The flag lives in volatile localStorage; the data lives in durable IDB and
-        // can outlive the flag (e.g. clearing the "cache" data module). Re-migrating
-        // from now-empty localStorage would shadow real data with empty caches and
-        // the next write would wipe IDB — so reuse IDB data when it already exists.
+async function readSettings(): Promise<void> {
+    await migrateLegacyTables(settingsDb, LS_MIGRATED_FLAG, [
+        { key: LS_PRESETS_KEY, table: settingsDb.presets },
+        { key: LS_WORLDBOOKS_KEY, table: settingsDb.worldBooks },
+        { key: LS_REGEXES_KEY, table: settingsDb.regexes },
+    ]);
+    // Publish all three caches together. Never interpret an I/O error as a new installation.
+    for (let attempt = 0; ; attempt++) {
         try {
-            const existingCount =
-                (await settingsDb.presets.count()) +
-                (await settingsDb.worldBooks.count()) +
-                (await settingsDb.regexes.count());
-            if (existingCount > 0) {
-                window.localStorage.setItem(LS_MIGRATED_FLAG, "1");
-                const [presets, worldBooks, regexes] = await Promise.all([
-                    settingsDb.presets.toArray(),
-                    settingsDb.worldBooks.toArray(),
-                    settingsDb.regexes.toArray(),
-                ]);
-                _presets = presets;
-                _worldBooks = worldBooks;
-                _regexes = regexes;
-                _hydrated = true;
-                console.log(`[SettingsDB] Migration flag missing but IndexedDB has data; reusing it: ${presets.length} presets, ${worldBooks.length} worldBooks, ${regexes.length} regexes`);
-                return;
-            }
-        } catch (err) {
-            console.warn("[SettingsDB] Pre-migration IndexedDB check failed:", err);
-        }
-
-        // Migrate from localStorage → IndexedDB
-        try {
-            const lsPresets: PresetConfig[] = safeParse(window.localStorage.getItem(LS_PRESETS_KEY));
-            const lsWorldBooks: WorldBookConfig[] = safeParse(window.localStorage.getItem(LS_WORLDBOOKS_KEY));
-            const lsRegexes: RegexConfig[] = safeParse(window.localStorage.getItem(LS_REGEXES_KEY));
-
-            if (lsPresets.length > 0) await settingsDb.presets.bulkPut(lsPresets);
-            if (lsWorldBooks.length > 0) await settingsDb.worldBooks.bulkPut(lsWorldBooks);
-            if (lsRegexes.length > 0) await settingsDb.regexes.bulkPut(lsRegexes);
-
-            window.localStorage.setItem(LS_MIGRATED_FLAG, "1");
-            window.localStorage.removeItem(LS_PRESETS_KEY);
-            window.localStorage.removeItem(LS_WORLDBOOKS_KEY);
-            window.localStorage.removeItem(LS_REGEXES_KEY);
-
-            console.log(`[SettingsDB] Migrated: ${lsPresets.length} presets, ${lsWorldBooks.length} worldBooks, ${lsRegexes.length} regexes`);
-
-            _presets = lsPresets;
-            _worldBooks = lsWorldBooks;
-            _regexes = lsRegexes;
-        } catch (err) {
-            console.error("[SettingsDB] Migration failed, falling back to localStorage:", err);
-            _presets = safeParse(window.localStorage.getItem(LS_PRESETS_KEY));
-            _worldBooks = safeParse(window.localStorage.getItem(LS_WORLDBOOKS_KEY));
-            _regexes = safeParse(window.localStorage.getItem(LS_REGEXES_KEY));
-        }
-    } else {
-        // Already migrated: load from IndexedDB
-        try {
-            const [presets, worldBooks, regexes] = await Promise.all([
-                settingsDb.presets.toArray(),
-                settingsDb.worldBooks.toArray(),
-                settingsDb.regexes.toArray(),
+            const [presets, books, regexes] = await Promise.all([
+                settingsDb.presets.toArray(), settingsDb.worldBooks.toArray(), settingsDb.regexes.toArray(),
             ]);
             _presets = presets;
-            _worldBooks = worldBooks;
+            _worldBooks = books;
             _regexes = regexes;
-            console.log(`[SettingsDB] Loaded: ${presets.length} presets, ${worldBooks.length} worldBooks, ${regexes.length} regexes`);
-        } catch (err) {
-            console.error("[SettingsDB] Failed to load from IndexedDB:", err);
-            _presets = [];
-            _worldBooks = [];
-            _regexes = [];
+            _hydrated = true;
+            return;
+        } catch (error) {
+            if (attempt >= 2) throw error;
+            await new Promise(resolve => setTimeout(resolve, 150 * (attempt + 1)));
         }
     }
-    _hydrated = true;
 }
 
 export function isSettingsHydrated(): boolean {
@@ -165,22 +109,14 @@ function enqueuePresetsPersist(presets: PresetConfig[], warnInQueue: boolean): P
 }
 
 export function writePresetsCache(presets: PresetConfig[]): void {
+    if (!_hydrated) return;
     _presets = presets;
-    if (!_hydrated && typeof window !== "undefined") {
-        console.warn("[SettingsDB] writePresetsCache before hydration; using additive write to avoid replacing existing presets.");
-        settingsDb.presets.bulkPut(presets).catch(err => console.warn("[SettingsDB] additive save presets failed:", err));
-        return;
-    }
     void enqueuePresetsPersist(presets, true);
 }
 
 export async function writePresetsCacheAsync(presets: PresetConfig[]): Promise<void> {
+    if (!_hydrated) throw new Error("设置读取尚未完成，已暂停保存");
     _presets = presets;
-    if (!_hydrated && typeof window !== "undefined") {
-        console.warn("[SettingsDB] writePresetsCacheAsync before hydration; using additive write to avoid replacing existing presets.");
-        await settingsDb.presets.bulkPut(presets);
-        return;
-    }
     try {
         await enqueuePresetsPersist(presets, false);
     } catch (err) {
@@ -190,12 +126,8 @@ export async function writePresetsCacheAsync(presets: PresetConfig[]): Promise<v
 }
 
 export function writeWorldBooksCache(books: WorldBookConfig[]): void {
+    if (!_hydrated) return;
     _worldBooks = books;
-    if (!_hydrated && typeof window !== "undefined") {
-        console.warn("[SettingsDB] writeWorldBooksCache before hydration; using additive write to avoid replacing existing worldBooks.");
-        settingsDb.worldBooks.bulkPut(books).catch(err => console.warn("[SettingsDB] additive save worldBooks failed:", err));
-        return;
-    }
     settingsDb.transaction("rw", settingsDb.worldBooks, async () => {
         await settingsDb.worldBooks.clear();
         await settingsDb.worldBooks.bulkPut(books);
@@ -203,12 +135,8 @@ export function writeWorldBooksCache(books: WorldBookConfig[]): void {
 }
 
 export function writeRegexesCache(regexes: RegexConfig[]): void {
+    if (!_hydrated) return;
     _regexes = regexes;
-    if (!_hydrated && typeof window !== "undefined") {
-        console.warn("[SettingsDB] writeRegexesCache before hydration; using additive write to avoid replacing existing regexes.");
-        settingsDb.regexes.bulkPut(regexes).catch(err => console.warn("[SettingsDB] additive save regexes failed:", err));
-        return;
-    }
     settingsDb.transaction("rw", settingsDb.regexes, async () => {
         await settingsDb.regexes.clear();
         await settingsDb.regexes.bulkPut(regexes);

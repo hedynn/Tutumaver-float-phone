@@ -1,6 +1,7 @@
 "use client";
 import {hasPlayChats} from "@/lib/checkphone-play";
 import {PhonePlayComposer} from "./checkphone-play-composer";
+import { hydrateMomentsStorage } from "@/lib/moments-storage";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
 import { projectCheckPhoneChat, projectCheckPhoneMoments } from "@/lib/checkphone-engine";
 import { CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT } from "@/lib/chat-storage";
@@ -713,7 +714,9 @@ export function CheckPhoneChatPage({
     [payload],
   );
   useEffect(() => {
-    if (selectedTab !== "moments" || !loaded || requestedMomentsLimit <= momentsLimit) return;
+    if (selectedTab !== "moments" || !loaded) return;
+    void hydrateMomentsStorage();
+    if (requestedMomentsLimit <= momentsLimit) return;
     let loadFrame = 0;
     const paintFrame = requestAnimationFrame(() => {
       loadFrame = requestAnimationFrame(() => setMomentsLimit(requestedMomentsLimit));

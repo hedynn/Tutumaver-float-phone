@@ -151,10 +151,7 @@ export async function deserializeValue(value: unknown, resolver?: MediaResolver)
     const mimeType = typeof value.mimeType === "string" ? value.mimeType : "application/octet-stream";
     const encoding = value.encoding === "dataurl" ? "dataurl" : "blob";
     const resolved = resolver ? await resolver(ref) : null;
-    if (!resolved) {
-      // Media object missing → return an empty placeholder so the rest of the record still restores.
-      return encoding === "dataurl" ? "" : new Blob([], { type: mimeType });
-    }
+    if (!resolved) throw new Error("媒体文件缺失或损坏，已跳过该记录并保留本机数据");
     if (encoding === "blob") {
       return resolved instanceof Blob
         ? resolved.slice(0, resolved.size, mimeType || resolved.type || "application/octet-stream")
@@ -216,12 +213,10 @@ export async function serializeStorageString(value: string, collector?: MediaCol
  * are returned byte-for-byte so ordinary settings JSON is never reformatted. */
 export async function deserializeStorageString(value: string, resolver?: MediaResolver): Promise<string> {
   if (!resolver || !/"__aiPhoneMediaRef"\s*:/.test(value)) return value;
-  try {
-    const restored = await deserializeValue(JSON.parse(value), resolver);
-    return typeof restored === "string" ? restored : JSON.stringify(restored);
-  } catch {
-    return value;
-  }
+  // Let importSource isolate bad records. Returning the raw marker here would
+  // overwrite a valid local value with a reference that cannot be resolved.
+  const restored = await deserializeValue(JSON.parse(value), resolver);
+  return typeof restored === "string" ? restored : JSON.stringify(restored);
 }
 
 // 纯算术估算 UTF-8 字节数：逐字符累加，零内存分配。

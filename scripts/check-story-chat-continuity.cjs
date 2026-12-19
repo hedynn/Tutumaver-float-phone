@@ -9,7 +9,7 @@ window.indexedDB = indexedDB;
 const {outputFiles} = esbuild.buildSync({
   stdin: {resolveDir: process.cwd(), contents: `
     export { hydrateKvDb, kvSet } from "./lib/kv-db";
-    export { saveBindingConfig, loadBindingConfig, saveApiConfigs, loadPresets, savePresets, saveUserIdentities } from "./lib/settings-storage";
+    export { ensureSettingsStorageHydrated, saveBindingConfig, loadBindingConfig, saveApiConfigs, loadPresets, savePresets, saveUserIdentities } from "./lib/settings-storage";
     export { saveCharacters } from "./lib/character-storage";
     export { saveChatSessions, pushChatMessage } from "./lib/chat-storage";
     export { saveChatOfflineTurns } from "./lib/chat-offline-storage";
@@ -58,6 +58,7 @@ async function generate(options = {}) {
 
 (async () => {
   await app.hydrateKvDb();
+  await app.ensureSettingsStorageHydrated();
   app.saveCharacters(["a","b"].map(id => ({id, name: id, persona: "角色卡写着沉稳。", createdAt: at(0), updatedAt: at(0)})));
   app.saveApiConfigs([{id: "api", provider: "custom", apiKey: "dummy", baseUrl: "https://provider.invalid/v1", defaultModel: "test", enableNativeTools: false}]);
   const binding = app.loadBindingConfig();

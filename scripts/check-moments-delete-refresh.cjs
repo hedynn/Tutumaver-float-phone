@@ -31,6 +31,7 @@ function load(file, mocks = {}) {
 }
 const mocks = {
     '@/lib/moments-storage': {
+        hydrateMomentsStorage: async () => {},
         getAllPosts: () => { postReads++; return posts; },
         getUnreadMomentsNotifications: () => { unreadReads++; return []; },
         loadMomentComments: id => comments.filter(comment => comment.postId === id),

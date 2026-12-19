@@ -307,6 +307,8 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_diary_entry_font_scale_v1",
           "ai_phone_shopping_state_v1",
           "ai_phone_wallet_state_v1",
+          "ai_phone_wallet_legacy_owner_v1",
+          "ai_phone_wallet_custom_currencies_v1",
           "ai_phone_photo_library_v1",
           "ai_phone_reading_interaction_config_v1",
           "ai_phone_reading_appearance_v1",
@@ -391,6 +393,8 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
         keys: [
           // 剧情公用方案仓库（文风/状态栏/小剧场/快捷输入方案），随创作模块备份
           "ai_phone_story_scheme_repo_v1",
+          "ai_phone_story_groups_v1",
+          "story-active-page-map-v1",
           "map_adventure_interaction_config_v1",
           "map_dm_prompts",
           "map_dm_token_config",
@@ -408,7 +412,10 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_black_market_scene_sessions_v1",
           "ai_phone_black_market_studio_drafts_v1",
         ],
-        prefixes: ["map_world_theme_", "map_adventure_summary_", "ai_phone_black_market_theater_events_"],
+        prefixes: [
+          "map_world_theme_", "map_adventure_summary_", "ai_phone_black_market_theater_events_",
+          "ai_phone_checkphone_app_selection_", "ai_phone_checkphone_unread_", "ai_phone_checkphone_events_",
+        ],
       },
     ],
   },

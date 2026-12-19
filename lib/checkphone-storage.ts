@@ -223,18 +223,49 @@ export async function loadPhoneSnapshot<AppPayload = unknown>(
   return null;
 }
 
-export async function savePhoneSnapshot<AppPayload = unknown>(snapshot: CheckPhoneSnapshot<AppPayload>): Promise<void> {
-  snapshotCache.set(snapshot.id, snapshot as CheckPhoneSnapshot);
+const failedSnapshots = new Map<string, { snapshot: CheckPhoneSnapshot; batch: boolean }>();
+
+export async function savePhoneSnapshot<AppPayload = unknown>(
+  snapshot: CheckPhoneSnapshot<AppPayload>,
+  batch = false,
+): Promise<boolean> {
+  const previous = snapshotCache.get(snapshot.id);
+  failedSnapshots.delete(snapshot.id);
+  snapshotCache.set(snapshot.id, snapshot);
   try {
-    await db.snapshots.put(snapshot as CheckPhoneSnapshot);
+    await db.snapshots.put(snapshot);
+    return snapshotCache.get(snapshot.id) === snapshot;
   } catch (error) {
+    if (snapshotCache.get(snapshot.id) === snapshot) {
+      failedSnapshots.set(snapshot.id, { snapshot, batch });
+      if (batch) {
+        if (previous) snapshotCache.set(snapshot.id, previous);
+        else snapshotCache.delete(snapshot.id);
+      } else if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("local-storage-failure"));
+      }
+    }
     console.warn("[CheckPhoneStorage] save snapshot error:", error);
+    return false;
   }
-  // Viewing/generating a snapshot no longer leaks a silent visit into memory.
+}
+
+// Retry the generated data only. A later refresh or clear cancels the old retry.
+export async function flushPhoneSnapshots(): Promise<void> {
+  for (const [key, pending] of [...failedSnapshots]) {
+    if (failedSnapshots.get(key) !== pending) continue;
+    const { snapshot, batch } = pending;
+    if (!await savePhoneSnapshot(snapshot, batch)) throw new Error("查手机内容保存失败，请稍后重试");
+    if (batch) {
+      const { characterId, appId } = snapshot;
+      saveCheckPhoneUnreadAppIds(characterId, [...loadCheckPhoneUnreadAppIds(characterId), appId]);
+    }
+  }
 }
 
 export async function clearPhoneSnapshot(characterId: string, appId: CheckPhoneAppId): Promise<void> {
   const key = snapshotKey(characterId, appId);
+  failedSnapshots.delete(key);
   snapshotCache.delete(key);
   try {
     await db.snapshots.delete(key);

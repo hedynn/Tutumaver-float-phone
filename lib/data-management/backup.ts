@@ -501,10 +501,38 @@ export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], o
   const zip = await JSZip.loadAsync(blob);
   const manifestFile = zip.file("manifest.json");
   if (!manifestFile) throw new Error("备份文件缺少 manifest.json");
-  await parseManifestFile(manifestFile);
-
-  const selected = moduleIds && moduleIds.length > 0 ? new Set(moduleIds) : null;
+  const manifest = await parseManifestFile(manifestFile);
+  const selected = new Set(moduleIds?.length ? moduleIds : manifest.modules.map(m => m.id));
   const total: ImportResult = { added: 0, skipped: 0, overwritten: 0, errors: [] };
+
+  // Check the full selection before the first write. Keep only filenames and
+  // counts between passes, including for v1 and split-source v2 archives.
+  const files: string[] = [];
+  const counts = new Map<DataModuleId, number>();
+  const readModule = async (name: string): Promise<ModulePayload> => {
+    const file = zip.file(name);
+    if (!file) throw new Error(`备份缺少 ${name}`);
+    const parsed: unknown = JSON.parse(await file.async("string"));
+    if (!isModulePayload(parsed)) throw new Error(`${name} 数据结构损坏`);
+    return parsed;
+  };
+  for (const name of Object.keys(zip.files)) {
+    if (!name.startsWith("modules/") || !name.endsWith(".json")) continue;
+    const folder = name.split("/")[1].replace(/\.json$/, "");
+    if (manifest.modules.some(m => m.id === folder && !selected.has(m.id))) continue;
+    const { moduleId, sources } = await readModule(name);
+    if (!selected.has(moduleId)) continue;
+    const records = sources.reduce((sum, source) => sum + countSourceRecords(source), 0);
+    counts.set(moduleId, (counts.get(moduleId) ?? 0) + records);
+    files.push(name);
+  }
+  for (const id of selected) {
+    const entry = manifest.modules.find(m => m.id === id);
+    const actual = counts.get(id);
+    if (!entry || (actual ?? 0) !== entry.records) {
+      throw new Error(`「${entry?.label || id}」备份不完整，清单 ${entry?.records ?? "缺失"} 条，实际 ${actual ?? 0} 条，未导入任何数据`);
+    }
+  }
 
   // Pull each media binary straight from the zip, one at a time (low peak memory).
   // v1 backups have no media/ entries — markers there are inline base64, resolver is never hit.
@@ -520,33 +548,19 @@ export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], o
     return media;
   };
 
-  // Process modules one at a time — never hold every module's parsed JSON at once
-  // (the all-at-once parse of base64-laden modules is what OOM-crashed mobile WebKit).
-  const fileNames = Object.keys(zip.files).filter((name) => name.startsWith("modules/") && name.endsWith(".json"));
-  for (const fileName of fileNames) {
-    const file = zip.file(fileName);
-    if (!file) continue;
-    let modulePayload: ModulePayload;
-    try {
-      const parsed = JSON.parse(await file.async("string")) as unknown;
-      if (!isModulePayload(parsed)) throw new Error("数据结构损坏");
-      modulePayload = parsed;
-    } catch {
-      total.errors.push(`${fileName}: 解析失败`);
-      continue;
-    }
-    if (selected && !selected.has(modulePayload.moduleId)) continue;
+  for (const name of files) {
+    const modulePayload = await readModule(name);
     for (const sourcePayload of modulePayload.sources) {
       const result = await importSource(sourcePayload, Boolean(options.overwrite), resolver);
       total.added += result.added;
       total.skipped += result.skipped;
       total.overwritten += result.overwritten;
-      total.errors.push(...result.errors);
+      total.errors.push(...result.errors.map(error => `[${modulePayload.moduleId}] ${error}`));
     }
   }
 
   if (invalidMedia.size > 0) {
-    total.errors.push(`${invalidMedia.size} 个媒体对象缺失或损坏，部分图片/文件可能丢失`);
+    total.errors.push(`${invalidMedia.size} 个媒体对象缺失或损坏，相关记录未导入`);
   }
 
   return total;

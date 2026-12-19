@@ -55,7 +55,7 @@ export function generateCheckPhoneSelection(activeCharacter: Character, selected
               // No await between this check and savePhoneSnapshot updating the cache.
               const previous = readPhoneSnapshotCache(characterId, id);
               if (previous !== item.source) throw new Error("生成期间内容已变更，跳过旧结果");
-              await savePhoneSnapshot({
+              const saved = await savePhoneSnapshot({
                 id: `${characterId}:${id}`,
                 characterId,
                 appId: id,
@@ -63,7 +63,8 @@ export function generateCheckPhoneSelection(activeCharacter: Character, selected
                 updatedAt: now,
                 summary: item.summary,
                 payload: item.payload,
-              });
+              }, true);
+              if (!saved) throw new Error("未保存，请在数据管理中重试本地保存");
             }
             updated.push(id);
           } catch (error) {

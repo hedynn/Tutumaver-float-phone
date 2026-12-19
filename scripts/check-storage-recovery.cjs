@@ -1,0 +1,152 @@
+// Exercise production storage against disposable IndexedDB databases and ZIPs.
+require("fake-indexeddb/auto");
+const assert = require("node:assert/strict");
+const { JSDOM } = require("jsdom");
+const Dexie = require("dexie");
+const Zip = require("jszip");
+const { window } = new JSDOM("", { url: "https://storage.invalid/" });
+Object.assign(global, { window, document: window.document, localStorage: window.localStorage, CustomEvent: window.CustomEvent });
+window.indexedDB = indexedDB;
+const bundle = require("esbuild").buildSync({
+  stdin: { resolveDir: process.cwd(), contents: [
+    "kv-db", "settings-db", "chat-db", "moments-db", "moments-storage",
+    "data-management/backup", "data-management/idb", "data-management/modules",
+  ].map(file => `export * from "./lib/${file}";`).join("\n") },
+  bundle: true, platform: "node", packages: "external", write: false, jsx: "automatic",
+});
+const mod = { exports: {} };
+new Function("module", "require", bundle.outputFiles[0].text)(mod, require);
+const api = mod.exports;
+const fail = async () => { throw new Error("simulated storage failure"); };
+
+async function checkMigration() {
+  const db = api.chatDb;
+  const seed = () => {
+    for (const [name, row] of Object.entries({
+      messages: { id: "m", sessionId: "s", content: "old" },
+      sessions: { id: "s", contactId: "c" }, contacts: { id: "c" },
+    })) localStorage.setItem(`ai_phone_chat_${name}_v1`, JSON.stringify([row]));
+  };
+  seed();
+  const original = db.sessions.bulkPut;
+  db.sessions.bulkPut = fail;
+  await assert.rejects(api.initChatDb(), /simulated/);
+  assert.equal(await db.messages.count(), 0);
+  assert.equal(localStorage.getItem("ai_phone_idb_migrated_v1"), null);
+  assert.ok(localStorage.getItem("ai_phone_chat_messages_v1"));
+  db.sessions.bulkPut = original;
+  for (let i = 0; i < 2; i++) {
+    const data = await api.initChatDb();
+    assert.deepEqual([data.messages.length, data.sessions.length, data.contacts.length], [1, 1, 1]);
+  }
+  // Simulate old releases that marked migration complete after only one table.
+  seed();
+  await db.messages.update("m", { content: "new" });
+  await db.sessions.clear();
+  await db.sessions.put({ id: "later", contactId: "later" });
+  await db.contacts.clear();
+  const repaired = await api.initChatDb();
+  assert.equal(repaired.messages[0].content, "new");
+  assert.deepEqual(repaired.sessions.map(s => s.id).sort(), ["later", "s"]);
+  assert.equal(repaired.contacts[0].id, "c");
+}
+
+async function checkReads() {
+  const db = new Dexie("AiPhoneSettingsDB");
+  db.version(1).stores({ presets: "id", worldBooks: "id", regexes: "id" });
+  for (const table of db.tables) await table.put({ id: "original" });
+  const proto = Object.getPrototypeOf(Object.getPrototypeOf(db.regexes));
+  const read = proto.toArray;
+  proto.toArray = function (...args) {
+    return this.name === "regexes" ? fail() : read.apply(this, args);
+  };
+  await assert.rejects(api.hydrateSettingsDb(), /simulated/);
+  assert.equal(api.isSettingsHydrated(), false);
+  await assert.rejects(api.writePresetsCacheAsync([]));
+  proto.toArray = read;
+  await api.hydrateSettingsDb();
+  for (const rows of [api.readPresetsCache(), api.readWorldBooksCache(), api.readRegexesCache()]) {
+    assert.equal(rows[0].id, "original");
+  }
+  db.close();
+  const moments = api.momentsDb;
+  await moments.posts.put({ id: "p", createdAt: "2026-12-01" });
+  await moments.comments.put({ id: "co", postId: "p" });
+  const get = moments.comments.toArray;
+  moments.comments.toArray = fail;
+  await api.hydrateMomentsStorage();
+  moments.comments.toArray = get;
+  await api.hydrateMomentsStorage();
+  assert.equal(api.loadMomentPosts()[0].id, "p");
+  assert.equal(api.loadMomentComments("p")[0].id, "co");
+}
+
+async function checkRetry() {
+  const db = new Dexie("AiPhoneKvDB");
+  await db.open();
+  const entries = db.table("entries");
+  const proto = Object.getPrototypeOf(Object.getPrototypeOf(entries));
+  const put = proto.put;
+  proto.put = fail;
+  for (const key of ["remove", "replace"]) {
+    api.registerKvMigration(key);
+    await assert.rejects(api.kvSetAsync(key, "stale"));
+  }
+  proto.put = put;
+  api.kvRemove("remove");
+  await api.kvSetAsync("replace", "new");
+  await api.flushKvWrites();
+  assert.equal(await entries.get("remove"), undefined);
+  assert.equal(localStorage.getItem("remove"), null);
+  assert.equal((await entries.get("replace")).value, "new");
+  db.close();
+}
+
+async function checkBackups() {
+  const records = ["ai_phone_checkphone_app_selection_c", "ai_phone_story_groups_v1",
+    "ai_phone_wallet_custom_currencies_v1", "ai_phone_wallet_legacy_owner_v1"];
+  for (const key of records) await api.kvSetAsync(key, "original");
+  for (const id of ["creative", "apps"]) {
+    const source = api.getDataModule(id).sources.find(s => s.type === "kv");
+    const exported = await api.exportSource(source);
+    assert.equal(exported.records.filter(r => records.includes(r.key)).length, 2);
+  }
+  await api.clearModules(["cache"]);
+  for (const key of records) assert.equal(api.kvGet(key), "original");
+
+  const key = "ai_phone_characters_v1";
+  const original = JSON.stringify([{ id: "c", avatar: "original" }]);
+  const makeZip = async (version, value, count = 1) => {
+    const zip = new Zip();
+    zip.file("manifest.json", JSON.stringify({
+      format: "ai-phone-backup", version, createdAt: new Date().toISOString(), totalBytes: 200,
+      totalRecords: count, modules: [{ id: "characters", label: "角色", records: count, bytes: 200 }],
+    }));
+    if (value !== null) zip.file(version === 1 ? "modules/characters.json" : "modules/characters/000.json",
+      JSON.stringify({ moduleId: "characters", sources: [{ type: "kv", records: [{ key, value }] }] }));
+    return zip.generateAsync({ type: "uint8array" });
+  };
+  const restore = bytes => api.importBackupBlob(bytes, ["characters"], { overwrite: true });
+  await api.kvSetAsync(key, original);
+  await assert.rejects(restore(await makeZip(2, null)), /备份不完整/);
+  await assert.rejects(restore(await makeZip(2, "invalid", 2)), /备份不完整/);
+  const broken = JSON.stringify([{ id: "c", avatar: { __aiPhoneMediaRef: true, ref: "missing", encoding: "dataurl" } }]);
+  const result = await restore(await makeZip(2, broken));
+  assert.ok(result.errors.length);
+  assert.equal(result.overwritten, 0);
+  assert.equal(api.kvGet(key), original);
+  for (const version of [1, 2]) {
+    const value = JSON.stringify([{ id: "c", version }]);
+    assert.equal((await restore(await makeZip(version, value))).overwritten, 1);
+    assert.equal(api.kvGet(key), value);
+  }
+}
+
+(async () => {
+  await api.hydrateKvDb();
+  await checkMigration();
+  await checkReads();
+  await checkRetry();
+  await checkBackups();
+  console.log("PASS atomic chat migration, settings and Moments recovery, retry ordering, cache ownership and ZIP import");
+})().catch(error => { console.error(error); process.exitCode = 1; });
