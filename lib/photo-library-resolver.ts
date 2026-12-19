@@ -9,7 +9,7 @@ import {
   appendPhotoUsage,
   loadPhotoLibrary,
 } from "./photo-library-storage";
-import type { PhotoRecord, PhotoSourceStrategy, PhotoUsageChannel } from "./photo-library-types";
+import type { PhotoLibraryState, PhotoRecord, PhotoSourceStrategy, PhotoUsageChannel } from "./photo-library-types";
 import { appearanceToText, photoTraitsTextForCharacter } from "./photo-library-vision";
 import { canAutoUsePhoto, hasPhotoMatchDescription } from "./photo-library-usage";
 
@@ -67,7 +67,33 @@ function similarity(a: string, b: string): number {
   return Math.min(1, overlap / denom);
 }
 
-function photoSearchText(photo: PhotoRecord, characterId: string): string {
+// Only valid for this selection. Never reuse album names or traits across identities.
+function indexPhotoSearch(state: PhotoLibraryState, characterId: string) {
+  const albums = new Map<string, string[]>();
+  for (const album of state.albums) {
+    if (album.characterId !== characterId) continue;
+    for (const id of new Set(album.photoIds)) {
+      const names = albums.get(id);
+      if (names) names.push(album.name);
+      else albums.set(id, [album.name]);
+    }
+  }
+  const byId = new Map<string, PhotoRecord>();
+  const recentSeries = new Map<string, Set<string>>();
+  const cutoff = Date.now() - 14 * 86400000;
+  for (const photo of state.photos) {
+    byId.set(photo.id, photo);
+    if (!photo.seriesId || !photo.usageHistory.some(use => use.usedAt > cutoff)) continue;
+    const ids = recentSeries.get(photo.seriesId);
+    if (ids) ids.add(photo.id);
+    else recentSeries.set(photo.seriesId, new Set([photo.id]));
+  }
+  return { byId, albums, recentSeries, current: state.currentTraitsByCharacter[characterId]?.text?.trim() || "" };
+}
+
+type PhotoSearch = ReturnType<typeof indexPhotoSearch>;
+
+function photoSearchText(photo: PhotoRecord, characterId: string, index: PhotoSearch): string {
   if (photo.origin === "generated" && photo.generationPrompt) {
     return [photo.displayName, photo.seriesId, photo.generationPrompt].filter(Boolean).join(" ");
   }
@@ -78,11 +104,11 @@ function photoSearchText(photo: PhotoRecord, characterId: string): string {
   ].filter(Boolean).join(" ")).join(" ");
   return [
     photo.displayName,
-    ...loadPhotoLibrary().albums.filter(album => album.characterId === characterId && album.photoIds.includes(photo.id)).map(album => album.name),
+    ...(index.albums.get(photo.id) ?? []),
     photo.visionSummary,
     photo.subject,
     photo.seriesId,
-    photoStorySearchText(photo, loadPhotoLibrary().photos),
+    photoStorySearchText(photo, index.byId),
     mappedAppearance,
     appearanceToText(photo.appearance),
     peopleText,
@@ -98,13 +124,13 @@ function isPastIntent(description: string): boolean {
   return /(?:以前|之前|那时候|当时|旧照|旧照片|回忆|从前|过去|翻到|以前的|past|old photo)/i.test(description);
 }
 
-function scorePhoto(photo: PhotoRecord, request: PhotoResolverRequest): { score: number; reasons: string[] } {
-  const state = loadPhotoLibrary();
-  const search = photoSearchText(photo, request.characterId);
+function scorePhoto(photo: PhotoRecord, request: PhotoResolverRequest, index: PhotoSearch): { score: number; reasons: string[] } {
+  const search = photoSearchText(photo, request.characterId, index);
   const semantic = similarity(request.description, search);
   let score = semantic * 10;
   const reasons = [`内容匹配 ${semantic.toFixed(2)}`];
-  if (photo.seriesId && semantic > 0.12 && state.photos.some((item) => item.id !== photo.id && item.seriesId === photo.seriesId && item.usageHistory.some((use) => use.usedAt > Date.now() - 14 * 86400000))) {
+  const recent = photo.seriesId ? index.recentSeries.get(photo.seriesId) : undefined;
+  if (semantic > 0.12 && recent && (recent.size > 1 || !recent.has(photo.id))) {
     score += 2;
     reasons.push(`延续系列：${photo.seriesId}`);
   }
@@ -121,7 +147,7 @@ function scorePhoto(photo: PhotoRecord, request: PhotoResolverRequest): { score:
 
   // 精确复用与公开/私人隔离由 canAutoUsePhoto 控制；同组的其他渠道允许选同一张。
 
-  const current = state.currentTraitsByCharacter[request.characterId]?.text?.trim() || "";
+  const current = index.current;
   if (current) {
     const photoTraits = photoTraitsTextForCharacter(photo, request.characterId);
     const hasUnmappedMultiPeople = (photo.people ?? []).length > 1
@@ -155,8 +181,8 @@ export function getPhotoResolverDebugEnabled(): boolean {
   return loadPhotoLibrary().preferences.resolverDebug === true;
 }
 
-export async function resolvePhotoForUse(request: PhotoResolverRequest): Promise<PhotoResolverMatch | null> {
-  const photos = loadPhotoLibrary().photos
+export async function resolvePhotoForUse(request: PhotoResolverRequest, state = loadPhotoLibrary()): Promise<PhotoResolverMatch | null> {
+  const photos = state.photos
     .filter((photo) => photo.aiUsable)
     .filter((photo) => photoAccessibleToCharacter(photo,request.characterId))
     .filter((photo) => !request.generatedOnly || photo.origin === "generated")
@@ -164,8 +190,9 @@ export async function resolvePhotoForUse(request: PhotoResolverRequest): Promise
     .filter((photo) => canAutoUsePhoto(photo, request.characterId, request.channel, request.accountId));
   if (photos.length === 0) return null;
 
+  const index = indexPhotoSearch(state, request.characterId);
   const scored = photos
-    .map((photo) => ({ photo, ...scorePhoto(photo, request) }))
+    .map((photo) => ({ photo, ...scorePhoto(photo, request, index) }))
     .filter((item) => item.score > -50)
     .sort((a, b) => b.score - a.score);
   const best = scored[0];

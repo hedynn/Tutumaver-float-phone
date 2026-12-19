@@ -1593,7 +1593,7 @@ export async function previewMomentsReplyPrompt(characterId: string, postId: str
     const resolved = await resolveAssemblerInput(characterId, "reply");
     if (!resolved) return null;
 
-    const { input, apiConfig, preset, character } = resolved;
+    const { apiConfig, preset, character } = resolved;
 
     const posts = loadMomentPosts();
     const post = posts.find(p => p.id === postId);

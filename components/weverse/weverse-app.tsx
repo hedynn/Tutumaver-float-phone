@@ -473,7 +473,6 @@ export function WeverseApp({ visible=true, onClose, onNotice: externalNotice }: 
   const [selectedScheduleDate, setSelectedScheduleDate] = useState(() => formatIsoDate(new Date()));
   const [scheduleEditor, setScheduleEditor] = useState<ScheduleEditorDraft | null>(null);
   const [generatingScheduleCommunityId, setGeneratingScheduleCommunityId] = useState<string | null>(null);
-  const [showInternalSchedule, setShowInternalSchedule] = useState(true);
   const { onNotice, feedback: generationFeedback } = useGenerationFeedback(generatingScheduleCommunityId ? "正在生成 Weverse 日程…" : generatingHistoryCommunityId ? (/^正在/.test(historyProgress) ? historyProgress : "正在补充 Weverse 历史记录…") : startingLive ? "正在生成 Live 开场…" : generatingLiveId ? "正在生成 Live 后续…" : generatingCommentsPostId ? "正在生成 Weverse 评论…" : photoGenerating ? "正在生成 Weverse 图片…" : translationBusy ? "正在翻译…" : generatingCommunityId ? "正在生成 Weverse 社区内容…" : null, externalNotice);
   const [flashCommentId, setFlashCommentId] = useState<string | null>(null);
   const [, setIdentityTick] = useState(0);
@@ -544,8 +543,6 @@ export function WeverseApp({ visible=true, onClose, onNotice: externalNotice }: 
   const retiredLiveIds = useMemo(() => new Set(state.lives.filter(live => live.official).map(live => live.id)), [state.lives]);
   const visibleNotifications = notifications.filter(item => item.targetType !== "live" || !item.targetId || !retiredLiveIds.has(item.targetId));
   const liveMap = useMemo(() => new Map(state.lives.filter(item => !item.official).map((item) => [item.id, item])), [state.lives]);
-  const photoLibrary = loadPhotoLibrary();
-  const photoMap = new Map(photoLibrary.photos.map((item) => [item.id, item]));
 
   const filteredCommunities = useMemo(() => {
     const query = searchText.trim().toLowerCase();
@@ -1282,7 +1279,6 @@ ${error instanceof Error ? error.message : "请重试"}`);
         targetId: community.id,
         appId: "weverse",
       }).catch(() => null);
-      const albumPrefs = loadPhotoLibrary().preferences;
       // Keep the text post when its requested image is unavailable.
       if (media) {
         if (media.imageUrl) { imageUrl = media.imageUrl; photoDescription = generated.photoDescription; }
@@ -2823,7 +2819,7 @@ ${error instanceof Error ? error.message : "请重试"}`);
         if (!community) return null;
         const artistProfile = photoPicker.characterId ? community.memberProfiles[photoPicker.characterId] : undefined;
         const selected = new Set(photoPicker.mode === "manageArtist" ? (artistProfile?.wvsMediaPhotoIds || []) : photoPicker.mode === "manageOfficial" || photoPicker.mode === "composeOfficial" ? (community.officialMediaPhotoIds || []) : []);
-        const usablePhotos = photoLibrary.photos.filter(photo => hasPhotoMatchDescription(photo) || selected.has(photo.id));
+        const usablePhotos = loadPhotoLibrary().photos.filter(photo => hasPhotoMatchDescription(photo) || selected.has(photo.id));
         const displayPhotos = photoPicker.mode === "composeOfficial" ? usablePhotos.filter((photo) => selected.has(photo.id)) : usablePhotos;
         return <div className={styles.fullModal}><div className={styles.modalHeader}><button type="button" className={styles.modalBackBtn} onClick={() => setPhotoPicker(null)}><ChevronLeft size={22} /></button><b>{photoPicker.mode === "manageArtist" ? `${resolveMember(community, photoPicker.characterId || "").displayName} · Weverse 媒体` : photoPicker.mode === "manageOfficial" ? `${community.name} 官方媒体` : photoPicker.mode === "composeFan" ? "选择照片" : "选择官方素材"}</b><button type="button" className={styles.saveTextBtn} onClick={() => setPhotoPicker(null)}>完成</button></div><div className={styles.modalScroll}><div className={styles.officialMediaIntro}><b>{photoPicker.mode === "manageArtist" ? resolveMember(community, photoPicker.characterId || "").displayName : photoPicker.mode === "composeFan" ? "我的 Photos" : community.official.displayName}</b><p>{photoPicker.mode === "manageArtist" ? "这里是该成员的 Weverse 公开素材池。图片本体仍保存在 Photos；只有加入这里的照片才会被 Weverse Artist Post 调用，Chat / Bubble 等私人途径不会因为加入本池而自动使用。" : photoPicker.mode === "manageOfficial" ? "官号仍然只属于 Weverse。下方可以从 Photos 勾选，也可以直接从手机上传；手机上传会先进入 Photos、自动识图，再引用到当前 Official Media Pool。" : photoPicker.mode === "composeFan" ? "从 Photos 里选择一张已经完成识图的照片作为这条 Fan Post 的图片。" : "只显示已经加入该官号媒体池的素材。"}</p></div>{photoPicker.mode === "manageOfficial" || photoPicker.mode === "manageArtist" ? <><div className={styles.officialMediaActions}><button type="button" onClick={() => document.getElementById("wvs-official-photo-grid")?.scrollIntoView({ behavior: "smooth" })}><Sparkles size={16} /> 从 Photos 选择</button><button type="button" onClick={() => officialMediaUploadInputRef.current?.click()}><ImagePlus size={16} /> 从手机上传</button></div><input ref={officialMediaUploadInputRef} className={styles.hiddenInput} type="file" accept="image/*" multiple onChange={async (event) => { const files = Array.from(event.currentTarget.files || []) as File[]; if (files.length) { if (photoPicker.mode === "manageArtist") await importArtistMediaFiles(community, photoPicker.characterId || "", files); else await importOfficialMediaFiles(community, files); } event.currentTarget.value = ""; }} /></> : null}{displayPhotos.length ? <div id="wvs-official-photo-grid" className={styles.officialMediaGrid}>{displayPhotos.map((photo) => <button type="button" key={photo.id} className={(photoPicker.mode === "manageOfficial" || photoPicker.mode === "manageArtist") && selected.has(photo.id) ? styles.officialMediaSelected : ""} onClick={() => photoPicker.mode === "manageArtist" ? toggleArtistMedia(community, photoPicker.characterId || "", photo.id) : photoPicker.mode === "manageOfficial" ? toggleOfficialMedia(community, photo.id) : selectOfficialComposerPhoto(photo)}><ResolvedAssetImage src={`asset://${photo.assetId}`} alt="" /><span>{photo.subject || photo.visionTags?.slice(0,2).join(" · ") || "媒体素材"}</span>{photoPicker.mode === "manageOfficial" || photoPicker.mode === "manageArtist" ? <i>{selected.has(photo.id) ? "✓" : "+"}</i> : null}</button>)}</div> : <div className={styles.emptyMini}>{photoPicker.mode === "manageArtist" ? "Photos 里还没有完成识图的素材。先去 Photos 导入图片。" : photoPicker.mode === "manageOfficial" ? "Photos 里还没有完成识图的素材。先去 Photos 导入图片。" : photoPicker.mode === "composeFan" ? "Photos 里还没有完成识图的照片。先去 Photos 导入图片。" : "这个官号媒体池还是空的。先在 Community 管理里添加官方媒体。"}</div>}</div></div>;
       })() : null}

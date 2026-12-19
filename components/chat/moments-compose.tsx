@@ -128,19 +128,6 @@ export function MomentsCompose({ onClose, onPublished, initialPhoto }: Props) {
         setShowLocation(false);
     };
 
-    const handleRemoveLocation = () => {
-        setLocation("");
-        setLocationDraft("");
-    };
-
-    const handleRemoveMention = (charId: string) => {
-        setMentionIds(prev => {
-            const next = new Set(prev);
-            next.delete(charId);
-            return next;
-        });
-    };
-
     const handlePublish = () => {
         if ((!text.trim() && !photos.length && !media) || uploading || photoImporting || photoImportError) return;
 

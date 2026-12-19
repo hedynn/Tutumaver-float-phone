@@ -69,8 +69,6 @@ export function QuickActionFloat() {
     const [selectedCharId, setSelectedCharId] = useState("");
     const [config, setConfig] = useState<BindingConfig>(EMPTY_BINDING_CONFIG);
     const [apiConfigs, setApiConfigs] = useState<ApiConfig[]>([]);
-    const [modelSearch,setModelSearch]=useState("");
-    const [modelsForApi,setModelsForApi]=useState<Record<string,string[]>>({});
     const [modelBusy,setModelBusy]=useState(false);
     const [modelError,setModelError]=useState("");
     const [worldBooks, setWorldBooks] = useState<WorldBookConfig[]>([]);
@@ -247,7 +245,6 @@ export function QuickActionFloat() {
             const names=(google?data.models?.map((x:{name:string})=>x.name?.replace(/^models\//, "")):data.data?.map((x:{id:string})=>x.id))||[];
             if(!Array.isArray(names))throw Error("模型列表格式不支持");
             saveModelList(selectedApi.id,names);
-            setModelsForApi(old=>({...old,[selectedApi.id]:[...new Set<string>(names.filter((m:unknown):m is string=>typeof m==="string"&&!!m))].sort()}));
         }catch(error){setModelError(error instanceof Error?error.message:"拉取模型失败");}
         finally{setModelBusy(false);}
     },[selectedApi]);

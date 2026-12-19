@@ -14,8 +14,42 @@ const legacy={...photo,id:'legacy',generatedByUser:undefined,generatedByCharacte
 store.updatePhotoRecord('legacy',{generatedByUser:true,generatedByCharacterId:undefined,linkedCharacterIds:[]});assert.equal(store.generatedPhotoOwner(store.loadPhotoLibrary().photos.find(p=>p.id==='legacy')),ownership.USER_PHOTO_OWNER);
 assert(!usage.canAutoUsePhoto({...photo,linkedCharacterIds:['a']},'a','moments'),'legacy linked recipient does not bypass explicit user sharing');
 console.log('PASS User photo album: independent ownership, persisted album, explicit sharing/revoke, role isolation, manual legacy correction, recipient links cannot bypass access. No API calls.');
+// One lookup per selection, including album and stack notes. Keep access checks live.
+async function checkPhotoSelection() {
+  cache.set("chat-asset-storage", { getChatImageFromIndexedDB: async id => "data:" + id });
+  for (const name of ["chat-engine", "character-storage", "settings-storage"]) cache.set(name, {});
+  cache.set("photo-library-vision", { appearanceToText: () => "", photoTraitsTextForCharacter: () => "" });
+  const { resolvePhotoForUse } = load("photo-library-resolver");
+  const rows = Array.from({length: 30}, (_, i) => ({
+    id: "sample" + i, assetId: "asset" + i, visionStatus: "done", linkedCharacterIds: ["owner"],
+    subject: i === 2 ? "樱花" : "草原", stackId: i === 2 ? "sample1" : undefined,
+    stackStoryNote: i === 1 ? "旅行日记" : undefined,
+  }));
+  store.appendPhotoRecords(rows);
+  store.createPhotoAlbum("owner", "旅行相册", ["sample2"]);
+  const read = kv.kvGet;
+  let reads = 0;
+  kv.kvGet = key => { if (key === store.PHOTO_LIBRARY_STORAGE_KEY) reads++; return read(key); };
+  const request = { channel: "dm_user", characterId: "owner", description: "樱花" };
+  try {
+    const match = await resolvePhotoForUse(request);
+    assert.equal(match.photo.id, "sample2");
+    assert.equal(reads, 1);
+    assert.equal(await resolvePhotoForUse({...request, characterId: "other"}), null);
+    store.updatePhotoRecord("sample2", { seriesId: "trip" });
+    assert.equal(store.loadPhotoLibrary().photos.find(p => p.id === "sample1").seriesId, "trip");
+    store.removePhotoRecord("sample1");
+    const remaining = store.loadPhotoLibrary().photos.find(p => p.id === "sample2");
+    assert.equal(remaining.stackId, undefined);
+    assert.match(remaining.storyNote, /旅行日记/);
+    console.log("PASS single-read photo selection, access isolation and stack edits");
+  } finally {
+    kv.kvGet = read;
+  }
+}
 // Exercise the production generation component with a recipient present.
 (async()=>{
+ await checkPhotoSelection();
  const {JSDOM}=require(process.env.JSDOM_PATH||'jsdom');const dom=new JSDOM('<div id="root"></div>',{url:'https://photo-test.invalid'});
  global.window=dom.window;global.document=dom.window.document;global.CustomEvent=dom.window.CustomEvent;global.Event=dom.window.Event;global.MutationObserver=dom.window.MutationObserver;Object.defineProperty(global,'navigator',{value:dom.window.navigator,configurable:true});global.IS_REACT_ACT_ENVIRONMENT=true;
  const React=require('react'),{createRoot}=require('react-dom/client');let applied;

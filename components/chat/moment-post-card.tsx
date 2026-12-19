@@ -22,7 +22,6 @@ import {
 import { loadCharacters } from "@/lib/character-storage";
 import { loadChatContacts } from "@/lib/chat-storage";
 import { resolveChatCharacterAvatar, resolveChatCharacterDisplayName } from "@/lib/chat-profile-storage";
-import { resolveUserIdentity } from "@/lib/settings-storage";
 import { buildTwoLevelMomentThreads } from "@/lib/moments-comment-threading";
 import { getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
 import { splitBilingualText } from "@/lib/bilingual-text";
@@ -122,7 +121,6 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
     const chars = loadCharacters();
     const chatContacts = loadChatContacts();
     // 朋友圈中的用户头像与主页、消息列表共用同一份用户资料头像。
-    const userIdentity = resolveUserIdentity();
     const userAvatar = useChatUserAvatar();
 
     const getCharName = (charId: string): string => {

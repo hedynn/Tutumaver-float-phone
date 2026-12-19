@@ -53,20 +53,6 @@ function pickLaterTime(a?: string | null, b?: string | null): string {
     return parseTime(a) >= parseTime(b) ? a : b;
 }
 
-/** Fallback: find last non-empty, non-system message preview when session preview is empty */
-function getLastNonEmptyPreview(sessionId: string): string {
-    try {
-        const lastVisible = getLastVisibleSessionMessage(sessionId);
-        if (lastVisible) {
-            const preview = getChatMessagePreview(lastVisible) || lastVisible.content;
-            if (preview.trim()) return preview;
-        }
-        const offlinePreview = getChatOfflineTurnPreview(getLastChatOfflineTurn(sessionId));
-        if (offlinePreview.trim()) return offlinePreview;
-    } catch { /* ignore */ }
-    return "暂无消息...";
-}
-
 type ChatMessageListProps = {
     onCloseApp: () => void;
     activeSession: ChatSession | null;
@@ -198,7 +184,8 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                 <div className="kkt-session-list">
                     {(() => {
                             const contactIds = new Set(loadChatContacts().map(c => c.characterId));
-                            const allChars = loadCharacters();
+                            const characters = new Map(loadCharacters().map(char => [char.id, char]));
+                            const hidden = new Set(hiddenChats());
                             const keyword = listFilter.trim().toLowerCase();
                             const showMascot = mascotSettings.chatEnabled
                                 && listTab !== "group"
@@ -212,7 +199,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                 if (listTab === "group" && !s.isGroup) return false;
                                 if (!keyword) return true;
                                 if (s.isGroup) return (s.groupName || "群聊").toLowerCase().includes(keyword);
-                                const matchedCharacter = allChars.find(c => c.id === s.contactId);
+                                const matchedCharacter = characters.get(s.contactId);
                                 const name = s.alias || (matchedCharacter ? resolveChatCharacterDisplayName(matchedCharacter) : "");
                                 return name.toLowerCase().includes(keyword);
                             })
@@ -221,12 +208,15 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                 const offline = getLastChatOfflineTurn(session.id);
                                 if (!online && !offline) return [];
                                 const time = pickLaterTime(online?.createdAt, offline?.createdAt) || session.updatedAt;
-                                return [{ session, time: parseTime(time) }];
+                                return [{ session, online, offline, displayTime: time, time: parseTime(time) }];
                             })
                             .sort((a, b) => Number(!!b.session.isPinned) - Number(!!a.session.isPinned) || b.time - a.time)
-                            .map(({ session: s }) => (
+                            .map(({ session: s, online, offline, displayTime }) => (
                                 <div key={s.id} data-reverse-session-id={s.id}>
-                                    <SessionItem session={s} onSelect={() => onSelectSession(s)} isPinned={!!s.isPinned} swipeOpen={swipeId===s.id} onSwipeChange={open=>setSwipeId(open?s.id:null)} />
+                                    <SessionItem session={s} characters={characters} hidden={hidden.has(s.id)}
+                                        lastVisibleMessage={online} lastOfflineTurn={offline} displayTime={displayTime}
+                                        onSelect={() => onSelectSession(s)} swipeOpen={swipeId === s.id}
+                                        onSwipeChange={open => setSwipeId(open ? s.id : null)} />
                                 </div>
                             ));
                             if (!showMascot && regularItems.length === 0) {
@@ -420,22 +410,29 @@ function ContactPicker({ onClose, onSelect }: { onClose: () => void; onSelect: (
     );
 }
 
-function SessionItem({ session, onSelect, isPinned,swipeOpen,onSwipeChange }: { session: ChatSession, onSelect: () => void, isPinned?: boolean,swipeOpen:boolean,onSwipeChange:(open:boolean)=>void }) {
-    const [,refresh]=useState(0);useEffect(()=>subscribeReverse(()=>refresh(n=>n+1)),[]);
-    const hidden=hiddenChats().includes(session.id);
-
-    const chars = loadCharacters();
-    const character = chars.find(c => c.id === session.contactId);
+function SessionItem({ session, characters, hidden, lastVisibleMessage, lastOfflineTurn, displayTime,
+    onSelect, swipeOpen, onSwipeChange }: {
+    session: ChatSession;
+    characters: ReadonlyMap<string, Character>;
+    hidden: boolean;
+    lastVisibleMessage: ReturnType<typeof getLastVisibleSessionMessage>;
+    lastOfflineTurn: ReturnType<typeof getLastChatOfflineTurn>;
+    displayTime: string;
+    onSelect: () => void;
+    swipeOpen: boolean;
+    onSwipeChange: (open: boolean) => void;
+}) {
+    if (!reverseCanSeeChat(session.id, hidden)) return null;
+    const isPinned = session.isPinned;
+    const character = characters.get(session.contactId);
     const chatDisplayName = character ? resolveChatCharacterDisplayName(character) : `User_${session.contactId.slice(-4)}`;
     const chatAvatar = character ? resolveChatCharacterAvatar(character) : null;
-    const lastVisibleMessage = getLastVisibleSessionMessage(session.id);
-    const lastOfflineTurn = getLastChatOfflineTurn(session.id);
     // 线下记录比线上消息新时（含只在线下聊过的会话），列表展示线下摘要
     const offlineIsNewer = Boolean(lastOfflineTurn)
         && parseTime(lastOfflineTurn?.createdAt) > parseTime(lastVisibleMessage?.createdAt);
     const onlinePreview = lastVisibleMessage ? (getChatMessagePreview(lastVisibleMessage) || lastVisibleMessage.content) : "";
-    const preview = offlineIsNewer ? getChatOfflineTurnPreview(lastOfflineTurn) : onlinePreview;
-    const displayTime = pickLaterTime(lastVisibleMessage?.createdAt, lastOfflineTurn?.createdAt) || session.updatedAt;
+    const offlinePreview = offlineIsNewer || !onlinePreview ? getChatOfflineTurnPreview(lastOfflineTurn) : "";
+    const preview = offlineIsNewer ? offlinePreview || onlinePreview : onlinePreview || offlinePreview;
 
     // Group chat: build grid of participant avatars (2×2)
     const isGroup = session.isGroup;
@@ -444,13 +441,12 @@ function SessionItem({ session, onSelect, isPinned,swipeOpen,onSwipeChange }: { 
         ? [
             ...(userIdentity ? [{ id: "self", name: userIdentity.name || "我", avatar: userIdentity.avatarUrl || "" }] : []),
             ...((session.participantIds || [])
-                .map(id => chars.find(c => c.id === id))
+                .map(id => characters.get(id))
                 .filter(Boolean) as Character[])
                 .map(c => ({ id: c.id, name: c.name, avatar: c.avatar || "" })),
         ].slice(0, 4)
         : [];
 
-    if(!reverseCanSeeChat(session.id))return null;
     return (
         <ChatSwipeRow open={swipeOpen} onOpenChange={onSwipeChange} hidden={hidden} onToggle={()=>toggleHiddenChat(session.id)} pinned={!!isPinned} onPin={()=>{saveChatSessions(loadChatSessions().map(s=>s.id===session.id?{...s,isPinned:!s.isPinned}:s));window.dispatchEvent(new Event("chat-messages-updated"));}} onRemove={()=>removeChatListEntry(session.id)}>
         <div
@@ -498,7 +494,7 @@ function SessionItem({ session, onSelect, isPinned,swipeOpen,onSwipeChange }: { 
                 </div>
                 <div className="flex justify-between items-center gap-2">
                     <span className="ts-13 text-[var(--c-text)] opacity-80 truncate font-normal">
-                        {preview || getLastNonEmptyPreview(session.id)}
+                        {preview || "暂无消息..."}
                     </span>
                     {session.unreadCount > 0 && (
                         <span

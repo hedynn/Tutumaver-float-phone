@@ -25,11 +25,11 @@ export function arrangePhotoStack(photos: PhotoRecord[], selectedIds: string[], 
     }
   }
   selected.add(coverId);
-  for (const photo of photos) if (photoStackCover(photo, photos).id === coverId) selected.add(photo.id);
+  for (const photo of photos) if (photoStackCover(photo, byId).id === coverId) selected.add(photo.id);
   if (selected.size < 2) return [];
   const now = Date.now();
   return photos.filter(photo => selected.has(photo.id)).map(photo => ({
-    ...(photoStackCover(photo, photos).id !== coverId ? photoLeavingStack(photo, photos) : photo),
+    ...(photoStackCover(photo, byId).id !== coverId ? photoLeavingStack(photo, byId) : photo),
     seriesId: byId.get(coverId)?.seriesId?.trim() || undefined,
     stackId: photo.id === coverId ? undefined : coverId,
     updatedAt: now,

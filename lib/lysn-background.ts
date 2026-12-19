@@ -65,12 +65,12 @@ export async function maybeGenerateLysnBackgroundMessage(): Promise<void> {
     if (!result.length) return;
     const rows = await prepareLysnMessages(id, result);
     if (!rows.length) return;
-    if (!loadLysn().subscribedIds.includes(id) || loadLysn().subscribedAt[id]!==scheduleState.subscribedAt[id] || !lysnCalendarContext(id).canSend) return;
-    const newlyObserved = loadLysn().messages.filter(m => m.characterId === id && m.sender === "fan" && m.kind === "text" && !m.seenAt && result.some(row=>row.quote?.original===m.original));
+    const current = loadLysn();
+    if (!current.subscribedIds.includes(id) || current.subscribedAt[id] !== scheduleState.subscribedAt[id] || !lysnCalendarContext(id).canSend) return;
+    const newlyObserved = current.messages.filter(m => m.characterId === id && m.sender === "fan" && m.kind === "text" && !m.seenAt && result.some(row=>row.quote?.original===m.original));
     appendLysn(id, rows);
     newlyObserved.forEach(message => noteLysnFanMessage(id, message.original));
     if (result[0]?.profileUpdate) await applyLysnProfileAction(id, JSON.stringify(result[0].profileUpdate));
-    const latest = loadLysn();
     notifyLysn(id);
   } catch {
     const latest = loadLysn();

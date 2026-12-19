@@ -23,7 +23,9 @@ export function markReverseRemoved(id:string){const v=reverseVisit(id);if(v){sav
 export function setReverseControl(patch:Partial<Pick<ReverseVisit,'paused'|'typingSessionId'|'phase'|'error'>>){if(current)saveReverse({...current,...patch});}
 export function hiddenChats():string[]{try{return JSON.parse(kvGet(HIDDEN)||'[]');}catch{return [];}}
 export function toggleHiddenChat(id:string){const old=hiddenChats();kvSet(HIDDEN,JSON.stringify(old.includes(id)?old.filter(x=>x!==id):[...old,id]));emit();}
-export function reverseCanSeeChat(id:string){return !isReverseActive()||!hiddenChats().includes(id)||!!current?.seenHidden.includes(id);}
+export function reverseCanSeeChat(id: string, hidden?: boolean) {
+  return !isReverseActive() || !(hidden ?? hiddenChats().includes(id)) || !!current?.seenHidden.includes(id);
+}
 export function reverseMemory(owner:string){return rows().filter(v=>v.owner===owner&&v.endedAt&&!v.removed).map(v=>({id:'reverse:'+v.id,appId:'chat' as const,timestamp:v.endedAt!,content:`${v.origin==='requested'?'你提出查看手机，user同意后':'受user邀请，'}你查看了user的手机。${v.steps.map(liveReverseStep).filter(Boolean).join('\n')}。${v.stopped?'user提前结束查看':'你主动结束查看'}。`}));}
 let pageIntent:Record<string,unknown>|null=null;
 export function reversePageIntent(){return pageIntent;}

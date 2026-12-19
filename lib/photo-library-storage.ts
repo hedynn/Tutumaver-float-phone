@@ -321,10 +321,13 @@ export function setPhotoAlbumMembership(albumId: string, photoIds: string[], inc
 export function updatePhotoRecord(photoId: string, patch: Partial<PhotoRecord>): PhotoRecord | null {
   const current = loadPhotoLibrary();
   let updated: PhotoRecord | null = null;
+  const byId = Object.prototype.hasOwnProperty.call(patch, "seriesId")
+    ? new Map(current.photos.map(photo => [photo.id, photo])) : null;
+  const target = byId?.get(photoId);
+  const coverId = byId && target ? photoStackCover(target, byId).id : null;
   const photos = current.photos.map((photo) => {
     if (photo.id !== photoId) {
-      const target = current.photos.find(item => item.id === photoId);
-      if (target && Object.prototype.hasOwnProperty.call(patch, "seriesId") && photoStackCover(photo, current.photos).id === photoStackCover(target, current.photos).id) {
+      if (byId && coverId !== null && photoStackCover(photo, byId).id === coverId) {
         return { ...photo, seriesId: patch.seriesId?.trim() || undefined, updatedAt: Date.now() };
       }
       return photo;
@@ -352,6 +355,7 @@ export function removePhotoRecords(photoIds: string[]): PhotoRecord[] {
   const ids = new Set(photoIds);
   const removed = current.photos.filter(photo => ids.has(photo.id));
   if (!removed.length) return [];
+  const byId = new Map(current.photos.map(photo => [photo.id, photo]));
   const traits = { ...current.currentTraitsByCharacter };
   for (const [characterId, value] of Object.entries(traits)) {
     if ((value.sourcePhotoId && ids.has(value.sourcePhotoId)) || (value.generatedReferencePhotoId && ids.has(value.generatedReferencePhotoId))) {
@@ -363,8 +367,8 @@ export function removePhotoRecords(photoIds: string[]): PhotoRecord[] {
     }
   }
   savePhotoLibrary({ ...current,
-    photos: current.photos.filter(photo => !ids.has(photo.id)).map(photo => ids.has(photoStackCover(photo, current.photos).id)
-      ? { ...photoLeavingStack(photo, current.photos), updatedAt: Date.now() } : photo),
+    photos: current.photos.filter(photo => !ids.has(photo.id)).map(photo => ids.has(photoStackCover(photo, byId).id)
+      ? { ...photoLeavingStack(photo, byId), updatedAt: Date.now() } : photo),
     albums: current.albums.map(album => ({ ...album, photoIds: album.photoIds.filter(id => !ids.has(id)) })),
     currentTraitsByCharacter: traits,
   });

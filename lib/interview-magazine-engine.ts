@@ -284,7 +284,6 @@ export function loadInterviewContextForGuests(characterIds: string[], userIdenti
   const apiIds = ids.length ? ids : fallbackCharacter ? [fallbackCharacter.id] : [];
   if (!apiIds.length) throw new ChatEngineError("请先创建至少一位角色，为节目绑定 API。");
   const bindings = loadBindingConfig();
-  const presets = loadPresets();
   const apiConfigs = loadApiConfigs();
   const allWorldBooks = loadWorldBooks();
   const allRegexes = loadRegexes();

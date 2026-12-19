@@ -289,7 +289,6 @@ export function InterviewMagazineApp({ onClose, isActive = true, onGenerationSta
     [characters, selectedCharacterIds],
   );
 
-  const activeCharacter = activeCharacters[0] ?? null;
   const maxCharacterTurns = getMaxCharacterTurns(Math.max(1, selectedCharacterIds.length));
 
   const bgImageUrl = "/interview/presence-bedroom.png";

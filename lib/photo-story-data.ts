@@ -9,8 +9,11 @@ export type PhotoStorySnapshot = {
   photoNote?: string;
 };
 
-export function photoStackCover(photo: PhotoRecord, photos: PhotoRecord[]): PhotoRecord {
-  const byId = new Map(photos.map(item => [item.id, item]));
+type PhotoLookup = PhotoRecord[] | ReadonlyMap<string, PhotoRecord>;
+
+export function photoStackCover(photo: PhotoRecord, photos: PhotoLookup): PhotoRecord {
+  if (!photo.stackId) return photo;
+  const byId = Array.isArray(photos) ? new Map(photos.map(item => [item.id, item])) : photos;
   const visited = new Set<string>([photo.id]);
   let cover = photo;
   while (cover.stackId) {
@@ -22,20 +25,20 @@ export function photoStackCover(photo: PhotoRecord, photos: PhotoRecord[]): Phot
   return cover;
 }
 
-export function photoStoryNotes(photo: PhotoRecord, photos: PhotoRecord[]): { stackNote?: string; photoNote?: string } {
+export function photoStoryNotes(photo: PhotoRecord, photos: PhotoLookup): { stackNote?: string; photoNote?: string } {
   return {
     stackNote: photoStackCover(photo, photos).stackStoryNote?.trim() || undefined,
     photoNote: photo.storyNote?.trim() || undefined,
   };
 }
 
-export function photoStorySearchText(photo: PhotoRecord, photos: PhotoRecord[]): string {
+export function photoStorySearchText(photo: PhotoRecord, photos: PhotoLookup): string {
   const { stackNote, photoNote } = photoStoryNotes(photo, photos);
   return [stackNote, photoNote].filter(Boolean).join("\n");
 }
 
 /** Preserve this photo's old set background when it leaves that set. */
-export function photoLeavingStack(photo: PhotoRecord, photos: PhotoRecord[]): PhotoRecord {
+export function photoLeavingStack(photo: PhotoRecord, photos: PhotoLookup): PhotoRecord {
   const { stackNote, photoNote } = photoStoryNotes(photo, photos);
   const inherited = stackNote ? `【原套图背景】\n${stackNote}` : "";
   return { ...photo, stackId: undefined, stackStoryNote: undefined,

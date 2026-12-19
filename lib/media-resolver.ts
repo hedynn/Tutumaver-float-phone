@@ -1,4 +1,4 @@
-import { mediaScope, effectivePhotoDelivery } from "./media-preferences";
+import { mediaScope } from "./media-preferences";
 import { photoStorySearchText } from "./photo-story-data";
 import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "./chat-asset-storage";
 import { generateImageFromConfiguredApi } from "./image-generation-service";
@@ -91,14 +91,14 @@ function similarity(a: string, b: string): number {
   return hit / Math.max(2, Math.min(aa.size, bb.size));
 }
 
-function photoText(photo: PhotoRecord): string {
+function photoText(photo: PhotoRecord, byId: ReadonlyMap<string, PhotoRecord>): string {
   if (photo.origin === "generated" && photo.generationPrompt) {
     return [photo.displayName, photo.seriesId, photo.generationPrompt].filter(Boolean).join(" ");
   }
   return [
     photo.subject,
     photo.seriesId,
-    photoStorySearchText(photo, loadPhotoLibrary().photos),
+    photoStorySearchText(photo, byId),
     photo.visionSummary,
     photo.appearance?.hair,
     photo.appearance?.accessories,
@@ -109,17 +109,18 @@ function photoText(photo: PhotoRecord): string {
   ].filter(Boolean).join(" ");
 }
 
-async function resolveCharacterPoolPhoto(request: MediaResolverRequest & { actor: CharacterMediaActor }): Promise<{ photo: PhotoRecord; dataUrl: string; score: number } | null> {
+async function resolveCharacterPoolPhoto(request: MediaResolverRequest & { actor: CharacterMediaActor }, all: PhotoRecord[]): Promise<{ photo: PhotoRecord; dataUrl: string; score: number } | null> {
   const ids = request.actor.photoIds;
   if (!ids) return null;
   const allowed = new Set(ids);
-  if (request.accountId) loadPhotoLibrary().photos.filter((photo) => photo.sourceAccountId === request.accountId).forEach((photo) => allowed.add(photo.id));
+  if (request.accountId) all.filter((photo) => photo.sourceAccountId === request.accountId).forEach((photo) => allowed.add(photo.id));
   if (!allowed.size) return null;
-  const candidates = loadPhotoLibrary().photos
+  const byId = new Map(all.map(photo => [photo.id, photo]));
+  const candidates = all
     .filter((photo) => allowed.has(photo.id))
     .filter((photo) => photo.aiUsable && hasPhotoMatchDescription(photo))
     .filter((photo) => canAutoUsePhoto(photo, request.actor.characterId, request.channel, request.accountId))
-    .map((photo) => ({ photo, score: similarity(request.description, photoText(photo)) }))
+    .map((photo) => ({ photo, score: similarity(request.description, photoText(photo, byId)) }))
     .sort((a, b) => b.score - a.score);
   const best = candidates[0];
   if (!best || best.score < 0.13) return null;
@@ -128,11 +129,10 @@ async function resolveCharacterPoolPhoto(request: MediaResolverRequest & { actor
   return { photo: best.photo, dataUrl, score: best.score };
 }
 
-async function resolveOfficialPoolPhoto(request: MediaResolverRequest & { actor: OfficialMediaActor }): Promise<{ photo: PhotoRecord; dataUrl: string; score: number } | null> {
+async function resolveOfficialPoolPhoto(request: MediaResolverRequest & { actor: OfficialMediaActor }, all: PhotoRecord[]): Promise<{ photo: PhotoRecord; dataUrl: string; score: number } | null> {
   const allowed = new Set(request.actor.photoIds);
-  loadPhotoLibrary().photos.filter((photo) => photo.sourceAccountId === request.actor.officialId).forEach((photo) => allowed.add(photo.id));
+  all.filter((photo) => photo.sourceAccountId === request.actor.officialId).forEach((photo) => allowed.add(photo.id));
   const excluded = new Set(request.actor.excludedPhotoIds || []);
-  const all = loadPhotoLibrary().photos;
   const preferred = request.actor.preferredPhotoId
     ? all.find((photo) => photo.id === request.actor.preferredPhotoId && allowed.has(photo.id) && !excluded.has(photo.id) && photo.aiUsable && hasPhotoMatchDescription(photo) && canAutoUsePhoto(photo, request.actor.officialId, "wvs_official"))
     : undefined;
@@ -140,11 +140,12 @@ async function resolveOfficialPoolPhoto(request: MediaResolverRequest & { actor:
     const dataUrl = await getChatImageFromIndexedDB(preferred.assetId).catch(() => null);
     if (dataUrl) return { photo: preferred, dataUrl, score: 1 };
   }
+  const byId = new Map(all.map(photo => [photo.id, photo]));
   const candidates = all
     .filter((photo) => allowed.has(photo.id))
     .filter((photo) => !excluded.has(photo.id) && canAutoUsePhoto(photo, request.actor.officialId, "wvs_official"))
     .filter((photo) => photo.aiUsable && hasPhotoMatchDescription(photo))
-    .map((photo) => ({ photo, score: similarity(request.description, photoText(photo)) }))
+    .map((photo) => ({ photo, score: similarity(request.description, photoText(photo, byId)) }))
     .sort((a, b) => b.score - a.score);
   const best = candidates[0];
   if (!best || best.score < 0.13) return null;
@@ -216,29 +217,22 @@ async function generateMedia(request: MediaResolverRequest, intentKind: MediaInt
 export async function resolveMediaForUse(request: MediaResolverRequest): Promise<MediaResolverResult | null> {
   const description = request.description.trim();
   if (!description) return null;
-  // Automatically generate ONLY when the specific app chooses it. Text placeholders
-  // remain valid even with the image-generation provider disabled.
-  const socialAuto = (!request.mode || request.mode === "auto") && effectivePhotoDelivery(request.appId) === "auto";
-  const generateOrPlain = async () => { const result = await generateMedia(request, request.intentKind || "other").catch(() => null); return result?.imageUrl ? result : null; };
   if (request.mode === "text") return { source: "text_placeholder", placeholderDescription: description };
-  const preferences = loadPhotoLibrary().preferences;
+  const intentKind = request.intentKind || "other";
+  if (request.mode === "generate" && request.userInitiated) return generateMedia(request, intentKind);
+  const library = loadPhotoLibrary();
+  const { preferences } = library;
   const imported = request.actor.type === "official"
     ? preferences.enabledOfficialIds.includes(request.actor.officialId)
     : request.channel === "twitter_alt" && request.accountId && request.actor.photoIds
       ? preferences.enabledAlternateIds.includes(request.accountId)
       : preferences.enabledCharacterIds.includes(request.actor.characterId);
   const strategy = imported ? mediaScope(request.appId,request.actor.type === "character"?request.actor.characterId:request.actor.officialId).source || preferences.importedStrategy : "generated_only";
-  const intentKind = request.intentKind || "other";
-  const debugEnabled = getPhotoResolverDebugEnabled();
-
-  if (request.mode === "generate" && request.userInitiated) {
-    return generateMedia(request, intentKind);
-  }
-  const generatedOnly = !imported && request.actor.type === "character" && !request.actor.photoIds;
+  const debugEnabled = preferences.resolverDebug === true;
   if (strategy !== "generated_only" && imported) {
     if (request.actor.type === "character") {
       if (request.actor.photoIds) {
-        const poolMatch = await resolveCharacterPoolPhoto(request as MediaResolverRequest & { actor: CharacterMediaActor }).catch(() => null);
+        const poolMatch = await resolveCharacterPoolPhoto(request as MediaResolverRequest & { actor: CharacterMediaActor }, library.photos).catch(() => null);
         if (poolMatch) {
           if (!request.deferUsage) recordPhotoUse({ ...poolMatch, reasons: [] }, { characterId: request.actor.characterId, description, channel: request.channel, targetId: request.targetId, accountId: request.accountId });
           return {
@@ -255,8 +249,7 @@ export async function resolveMediaForUse(request: MediaResolverRequest): Promise
           channel: request.channel,
           targetId: request.targetId,
           accountId: request.accountId,
-          generatedOnly,
-        }).catch(() => null);
+        }, library).catch(() => null);
         if (match) {
           if (!request.deferUsage) recordPhotoUse(match, {
             characterId: request.actor.characterId,
@@ -279,7 +272,7 @@ export async function resolveMediaForUse(request: MediaResolverRequest): Promise
         }
       }
     } else {
-      const match = await resolveOfficialPoolPhoto(request as MediaResolverRequest & { actor: OfficialMediaActor }).catch(() => null);
+      const match = await resolveOfficialPoolPhoto(request as MediaResolverRequest & { actor: OfficialMediaActor }, library.photos).catch(() => null);
       if (match) {
         // 官号照片仍是 Photos 中同一个记录，发布历史回写到原照片。
         if (!request.deferUsage) appendPhotoUsage(match.photo.id, { channel: "wvs_official", characterId: request.actor.officialId, targetId: request.targetId, usedAt: Date.now() });
