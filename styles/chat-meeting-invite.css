@@ -16,10 +16,13 @@
 .meeting-invite-envelope {
   position: relative; display: block; width: 100%; aspect-ratio: 1.72;
   padding: 0; border: 0; border-radius: 4px; background: none; isolation: isolate;
-  -webkit-tap-highlight-color: transparent;
+  outline: none; -webkit-tap-highlight-color: transparent;
 }
-.meeting-invite-card .meeting-invite-envelope:focus-visible {
-  outline: 1px solid var(--invite-muted); outline-offset: 3px;
+/* Safari can restore visible focus after a tap closes the letter. Only show a ring for desktop keyboard navigation. */
+@media (hover: hover) and (pointer: fine) {
+  .meeting-invite-card .meeting-invite-envelope:focus-visible {
+    outline: 1px solid #9a6c5f; outline-offset: 3px;
+  }
 }
 .meeting-invite-envelope-back, .meeting-invite-flap, .meeting-invite-pocket {
   position: absolute; inset: 0; pointer-events: none;
@@ -99,11 +102,6 @@
   box-shadow: 1px 2px 3px #36291a17, 3px 13px 25px -15px #36291a60;
 }
 .meeting-invite-paper:focus { outline: none; }
-.meeting-invite-letter-tools { display: flex; justify-content: flex-end; }
-.meeting-invite-card .meeting-invite-letter-close {
-  display: grid; place-items: center; border: 0; background: none;
-  width: 44px; height: 44px; padding: 0; color: #27231f;
-}
 .meeting-invite-letter-text {
   font-size: 17px; line-height: 1.9; margin: 0;
   white-space: pre-wrap; overflow-wrap: anywhere;

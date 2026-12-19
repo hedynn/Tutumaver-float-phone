@@ -65,13 +65,7 @@ export function MeetingInviteEnvelope({ inviter, description, pending, result, o
                     event.stopPropagation();
                     if (event.target === event.currentTarget) event.currentTarget.close();
                 }}
-                onClose={() => envelopeRef.current?.focus({ preventScroll: true })}
             >
-                <div className="meeting-invite-letter-tools">
-                    <button type="button" className="meeting-invite-letter-close" aria-label="收起信纸" onClick={() => letterRef.current?.close()}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M18 6 6 18" /></svg>
-                    </button>
-                </div>
                 <article ref={paperRef} className="meeting-invite-paper" tabIndex={-1}>
                     {description && <p className="meeting-invite-letter-text">{description}</p>}
                     <p className="meeting-invite-signature">{inviter}</p>
