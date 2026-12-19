@@ -1,0 +1,140 @@
+.meeting-invite-card {
+  --invite-stock: #f2f1ee;
+  --invite-flap: #fbfaf8;
+  --invite-fold: #e9e8e4;
+  --invite-ink: #282622;
+  --invite-muted: #57534c;
+  --invite-letter: #fffefd;
+  --invite-rule: #d8d4ce;
+  --invite-edge: #bcb9b3;
+  width: min(250px, 72vw);
+  max-width: 100%;
+  color: var(--invite-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+}
+.meeting-invite-card button { cursor: pointer; font: inherit; color: inherit; }
+.meeting-invite-envelope {
+  position: relative; display: block; width: 100%; aspect-ratio: 1.72;
+  padding: 0; border: 0; border-radius: 4px; background: none; isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+.meeting-invite-card .meeting-invite-envelope:focus-visible {
+  outline: 1px solid var(--invite-muted); outline-offset: 3px;
+}
+.meeting-invite-envelope-back, .meeting-invite-flap, .meeting-invite-pocket {
+  position: absolute; inset: 0; pointer-events: none;
+}
+.meeting-invite-envelope-back {
+  z-index: 0; border-radius: 4px; border: 1px solid var(--invite-edge);
+  background: linear-gradient(135deg, var(--invite-flap), var(--invite-stock) 58%, var(--invite-fold));
+  box-shadow: 0 1px 2px #2e231b16, 0 14px 24px -17px #32201056;
+}
+.meeting-invite-flap {
+  z-index: 4; height: 60%; inset: 1px 1px auto;
+  transform-origin: 50% 0%; filter: drop-shadow(0 1px .75px #685a454d);
+}
+.meeting-invite-flap::before {
+  content: ""; position: absolute; inset: 0;
+  clip-path: polygon(0 0, 100% 0, 52% 98%, 50% 100%, 48% 98%);
+  background: linear-gradient(160deg, var(--invite-flap), var(--invite-stock));
+}
+.meeting-invite-wax {
+  position: absolute; left: 50%; bottom: -16px; width: 37px; height: 36px;
+  transform: translateX(-50%) rotate(-7deg); border-radius: 47% 51% 46% 49% / 52% 43% 54% 46%;
+  background: radial-gradient(circle at 39% 32%, #b35149, #842c2a 64%, #652120);
+  box-shadow: inset 0 1px 2px #efb09965, inset 0 -2px 3px #4618159c, 0 2px 3px #3920194d;
+}
+.meeting-invite-wax::after {
+  content: ""; position: absolute; inset: 6px; border-radius: 50%;
+  background: url("/chat-meeting-invite/seal-mark.svg") center / 76% no-repeat;
+  box-shadow: 0 0 0 1px #64262150, inset 0 1px 1px #571e1c80, 0 1px 0 #db73635e;
+}
+.meeting-invite-pocket {
+  z-index: 3; inset: 1px; border-radius: 0 0 3px 3px;
+  clip-path: polygon(0 0, 50% 55%, 100% 0, 100% 100%, 0 100%);
+  background: url("/chat-meeting-invite/corner-botanical.svg") right 12px bottom 10px / 29% auto no-repeat,
+    linear-gradient(135deg, var(--invite-flap), var(--invite-stock) 58%, var(--invite-fold));
+  background-blend-mode: multiply, normal;
+}
+.meeting-invite-letter-peek {
+  box-sizing: border-box;
+  z-index: 2; position: absolute; left: 10%; right: 10%; top: 12%; height: 77%;
+  border: 1px solid var(--invite-rule); background: var(--invite-letter); box-shadow: 0 2px 7px #54422d30;
+  text-align: left; padding: 10% 7%; display: grid; gap: 4px; align-content: start;
+  pointer-events: none; opacity: 0; transform: translateY(8%) rotate(-1deg);
+}
+.meeting-invite-letter-peek i { height: 1px; background: var(--invite-rule); margin-top: 6px; }
+.meeting-invite-letter-peek i:first-child { width: 24%; }
+.meeting-invite-letter-peek i:last-child { width: 69%; }
+.meeting-invite-envelope[data-opening] { cursor: wait; }
+.meeting-invite-envelope[data-opening] .meeting-invite-flap { animation: invite-flip-flap 335ms ease-in-out both; }
+.meeting-invite-envelope[data-opening] .meeting-invite-wax { animation: invite-release-seal 335ms linear both; }
+.meeting-invite-envelope[data-opening] .meeting-invite-letter-peek { animation: invite-draw-letter 410ms 180ms cubic-bezier(.2,.74,.23,1) both; }
+@keyframes invite-release-seal { 0%, 38% {opacity: 1} 49%, 100% {opacity: 0} }
+@keyframes invite-flip-flap {
+  0% { transform: perspective(650px) rotateX(0); z-index: 4; }
+  49% { z-index: 4; }
+  50% { z-index: 1; }
+  100% { transform: perspective(650px) rotateX(173deg); z-index: 1; }
+}
+@keyframes invite-draw-letter {
+  0% { opacity: 1; transform: translateY(8%) rotate(-1deg); }
+  100% { opacity: 1; transform: translateY(-63%) rotate(-3deg); }
+}
+.meeting-invite-letter {
+  box-sizing: border-box;
+  position: fixed; inset: 0; width: min(335px, calc(100vw - 48px)); max-width: none;
+  max-height: calc(100vh - 36px); max-height: calc(100dvh - 36px); overflow: auto;
+  overscroll-behavior: contain; margin: auto; padding: 0; border: 0; scrollbar-width: none;
+  color: var(--invite-ink); background: transparent; text-align: left;
+}
+.meeting-invite-letter[open] { animation: invite-present-letter 185ms ease-out both; }
+.meeting-invite-letter::backdrop { background: #3029223b; }
+.meeting-invite-paper {
+  position: relative; padding: 29px clamp(24px, 7vw, 32px) 8px;
+  border-radius: 1px 1px 5px 1px;
+  background: url("/chat-meeting-invite/paper-curl.svg") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at 101% 102%, #9a74481a, transparent 34%),
+    linear-gradient(148deg, #fffdf8, #faf5eb);
+  box-shadow: 1px 2px 3px #36291a17, 3px 13px 25px -15px #36291a60;
+}
+.meeting-invite-paper:focus { outline: none; }
+.meeting-invite-letter-tools { display: flex; justify-content: flex-end; }
+.meeting-invite-card .meeting-invite-letter-close {
+  display: grid; place-items: center; border: 0; background: none;
+  width: 44px; height: 44px; padding: 0; color: #27231f;
+}
+.meeting-invite-letter-text {
+  font-size: 17px; line-height: 1.9; margin: 0;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  /* The rule repeats once per line, even when the letter wraps on a smaller phone. */
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), #8c776331 calc(100% - 1px));
+  background-size: 100% 1.9em; background-repeat: repeat-y;
+}
+.meeting-invite-signature {
+  font-size: 15px; line-height: 1.55; letter-spacing: .055em; text-align: right;
+  margin: 15px 0 6px; color: #544741; overflow-wrap: anywhere;
+}
+.meeting-invite-actions {
+  display: flex; justify-content: flex-end; align-items: center; gap: 12px;
+  padding-top: 1px;
+}
+.meeting-invite-card .meeting-invite-actions button {
+  border: 0; background: none; color: var(--invite-muted); min-height: 44px;
+  padding: 0 2px; font-size: 13px; letter-spacing: .02em;
+  -webkit-tap-highlight-color: transparent;
+}
+.meeting-invite-card .meeting-invite-actions button[data-primary] { color: #774b43; font-weight: 400; }
+.meeting-invite-actions button:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
+.meeting-invite-actions button:active { opacity: .65; }
+.meeting-invite-result {
+  color: var(--invite-muted); font-size: 14px; line-height: 1.45;
+  margin: 7px 0 11px; text-align: right; overflow-wrap: anywhere;
+}
+@keyframes invite-present-letter { from { transform: translateY(8px) scale(.99); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .meeting-invite-envelope[data-opening] .meeting-invite-flap,
+  .meeting-invite-envelope[data-opening] .meeting-invite-wax,
+  .meeting-invite-envelope[data-opening] .meeting-invite-letter-peek,
+  .meeting-invite-letter[open] { animation: none; }
+}

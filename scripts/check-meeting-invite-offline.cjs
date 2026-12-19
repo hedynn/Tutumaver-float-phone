@@ -59,3 +59,49 @@ const toggle=setup({offlineMode:true});toggle.toggleOfflineMode();
 assert.deepEqual(toggle.calls.modes,[["offline:chat-mom","0"],false]);
 assert(!/createOrGetStorySession|saveStoryLaunchTarget|open-app/.test(action));
 console.log("PASS: accepts into same chat offline without generation or story branch; keeps turns, ignores stale taps, and preserves decline/manual toggle");
+
+const {renderToStaticMarkup} = require("react-dom/server");
+const {MeetingInviteEnvelope} = (() => {
+  const module = {exports:{}};
+  const source = fs.readFileSync("components/chat/meeting-invite-envelope.tsx", "utf8");
+  new Function("require", "module", "exports", transformSync(source, {
+    loader:"tsx", jsx:"automatic", format:"cjs",
+  }).code)(require,module,module.exports);
+  return module.exports;
+})();
+const bubbleSource = fs.readFileSync("components/chat/message-bubble.tsx", "utf8");
+const nativeStart = bubbleSource.indexOf("function MeetingInviteBubble(");
+const nativeEnd = bubbleSource.indexOf("// ── Text Bubble", nativeStart);
+assert.ok(nativeStart >= 0 && nativeEnd > nativeStart);
+const bubbleCode = transformSync(bubbleSource.slice(nativeStart,nativeEnd), {
+  loader:"tsx", jsx:"automatic", format:"cjs",
+}).code;
+function renderInvite(message, config = {mode:"native"}, onAction) {
+  const CustomStatusFrame = ({html, raw}) => require("react").createElement("iframe", {title:"custom invite", "data-html":html, "data-raw":raw});
+  const nativeBubble = new Function(
+    "require", "loadChatAppSettings", "resolveMeetingInviteCardConfig", "CustomStatusFrame", "MeetingInviteEnvelope",
+    bubbleCode + "\nreturn MeetingInviteBubble;"
+  )(require, () => ({}), () => config, CustomStatusFrame, MeetingInviteEnvelope);
+  return renderToStaticMarkup(require("react").createElement(nativeBubble, {msg:message, charName:"当前会话角色", onAction}));
+}
+const nativeMarkup = renderInvite(invite,undefined,() => {});
+assert.match(nativeMarkup, /<button[^>]+aria-label="打开温蕴秋的邀约"/);
+assert.match(nativeMarkup, /<dialog[^>]+aria-label="温蕴秋的邀约"/);
+assert.match(nativeMarkup, /class="meeting-invite-letter-text">在门口见</);
+assert.match(nativeMarkup, /class="meeting-invite-signature">温蕴秋</);
+assert.match(nativeMarkup, /婉拒/);
+assert.match(nativeMarkup, /同意见面/);
+assert.doesNotMatch(nativeMarkup, /周末见|OFFLINE INVITATION|线下模式/);
+const legacyInvite = {...invite, mediaData: {}};
+const legacyMarkup = renderInvite(legacyInvite);
+assert.match(legacyMarkup, /打开当前会话角色的邀约/);
+assert.doesNotMatch(legacyMarkup, /同意见面/);
+const resolvedMarkup = renderInvite({...invite,mediaData:{...invite.mediaData,meetingInviteStatus:"declined",meetingInviteDeclineResponse:"下次见"}},undefined,() => {});
+assert.match(resolvedMarkup, /下次见/);
+assert.doesNotMatch(resolvedMarkup, /婉拒|同意见面/);
+const customMarkup = renderInvite(invite,{mode:"custom",renderHtml:"<p>自定义卡片</p>"},() => {});
+assert.match(customMarkup, /meeting-invite-custom-card/);
+assert.match(customMarkup, /标题=周末见/);
+assert.match(customMarkup, /说明=在门口见/);
+assert.doesNotMatch(customMarkup, /meeting-invite-envelope|meeting-invite-letter/);
+console.log("PASS: native invite exposes its actual body and signature, keeps resolved outcomes, and preserves custom markup");

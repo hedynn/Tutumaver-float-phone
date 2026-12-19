@@ -372,23 +372,36 @@ function EditorialBody({ theme, blocks }: { theme: "food" | "film"; blocks: Page
   </div>;
 }
 
-const editorialCover = {
-  food: { src: "/checkphone-reader-food-table.webp", alt: "暖光下摆着多道菜和茶的木桌", credit: "Nadin Sh", source: "https://www.pexels.com/photo/delicious-asian-meal-setup-with-diverse-dishes-28397638/" },
-  film: { src: "/checkphone-reader-film-seats.webp", alt: "电影院里一排排黑色座椅", credit: "Elijah Flores", source: "https://commons.wikimedia.org/wiki/File:Movie_theater_seats_(Unsplash).jpg" },
-} as const;
+type EditorialCoverAsset = { src: string; alt: string; credit: string; source: string };
 
-function EditorialCover({ kind }: { kind: keyof typeof editorialCover }) {
-  const cover = editorialCover[kind];
+const foodEditorialCovers = [
+  { src: "/checkphone-reader-food-bread.webp", alt: "木板上的面包和番茄小食", credit: "Beyza Yalçın", source: "https://www.pexels.com/photo/rustic-bread-and-vegetables-on-a-wooden-table-30876251/" },
+  { src: "/checkphone-reader-food-breakfast.webp", alt: "深色木桌上的煎蛋吐司和咖啡", credit: "Daniela Constantini", source: "https://www.pexels.com/photo/served-delicious-breakfast-on-wooden-table-5591699/" },
+] as const satisfies readonly EditorialCoverAsset[];
+
+const filmEditorialCover: EditorialCoverAsset = {
+  src: "/checkphone-reader-film-projector.webp", alt: "老式电影放映机和左侧铜色胶盘", credit: "Declan Sun", source: "https://unsplash.com/photos/a-vintage-film-projector-with-a-large-film-reel-sN_joP-Y4kI",
+};
+
+function getFoodEditorialCover(item: SafariPageItem): EditorialCoverAsset {
+  // Use each saved record as the seed so rerendering or reopening never changes its cover.
+  const key = item.id || `${item.urlLabel}\n${item.title}`;
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+  return foodEditorialCovers[(hash >>> 16) % foodEditorialCovers.length]!;
+}
+
+function EditorialCover({ kind, cover }: { kind: "food" | "film"; cover: EditorialCoverAsset }) {
   return <figure className={`editorial-cover editorial-cover--${kind}`}>
     <img src={cover.src} alt={cover.alt} width={960} height={508} decoding="async" />
     <figcaption><a href={cover.source} target="_blank" rel="noreferrer">栏目配图 · {cover.credit}</a></figcaption>
   </figure>;
 }
 
-function FoodMasthead({ name, section, heading, facts }: { name: string; section: string; heading: ReactNode; facts: EditorialFact[] }) {
+function FoodMasthead({ name, section, heading, facts, cover }: { name: string; section: string; heading: ReactNode; facts: EditorialFact[]; cover: EditorialCoverAsset }) {
   return <header className="food-masthead">
     <div className="food-brand">{name}</div>
-    <EditorialCover kind="food"/>
+    <EditorialCover kind="food" cover={cover}/>
     <div className="food-lead"><div className="meta">{section}</div>{heading}<EditorialFacts facts={facts} kind="food"/></div>
   </header>;
 }
@@ -441,8 +454,8 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const showTable = score && quarters.length===2 && quarters.every((row,i)=>row[1]===score[i===0?1:3].trim() && row.slice(2).reduce((sum,v)=>sum+Number(v),0)===scores[i]);
   return <div className="tutuma-reader" style={{"--c":color} as CSSProperties}>
     <div className={layouts[theme] || "plain"} data-format={isFood ? recipe ? "recipe" : "dining" : undefined}>
-      {isFilm ? <EditorialCover kind="film"/> : figure ? <figure>{picture}<b>{masthead}</b>{theme==="map" && <small>示意图</small>}</figure> : <>
-        {theme==="food" ? <FoodMasthead name={masthead} section={recipe ? "食谱" : section} heading={heading} facts={editorial.facts} /> : <header><span>
+      {isFilm ? <EditorialCover kind="film" cover={filmEditorialCover}/> : figure ? <figure>{picture}<b>{masthead}</b>{theme==="map" && <small>示意图</small>}</figure> : <>
+        {theme==="food" ? <FoodMasthead name={masthead} section={recipe ? "食谱" : section} heading={heading} facts={editorial.facts} cover={getFoodEditorialCover(item)} /> : <header><span>
           {!["military","editorial","commerce","finance"].includes(theme) && <Icon size={theme==="sports"?17:22}/>}
           {masthead}</span>
           {["technology","finance","education"].includes(theme) && <small>{section}</small>}

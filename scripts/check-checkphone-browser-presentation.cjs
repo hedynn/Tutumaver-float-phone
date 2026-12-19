@@ -90,12 +90,36 @@ const foodMenu = markup(item("老街火锅店菜单", "food.example/menu", "食�
   "这家店供应清汤和红汤。\n\n### 菜单\n- 牛肉：下锅轻涮。\n- 虾滑：适合清汤。"));
 assert.match(foodMenu, /<ul class="food-menu">/);
 assert.match(foodMenu, /<strong><span>牛肉<\/span><\/strong><span><span>下锅轻涮。/);
-assert.match(foodMenu, /src="\/checkphone-reader-food-table.webp"/);
+const foodCover = html => html.match(/<img src="(\/checkphone-reader-food-(?:bread|breakfast)\.webp)"/)?.[1];
+assert.ok(foodCover(foodMenu));
+const expectedFoodCredits = new Map([
+  ["/checkphone-reader-food-bread.webp", ["Beyza Yalçın", "30876251"]],
+  ["/checkphone-reader-food-breakfast.webp", ["Daniela Constantini", "5591699"]],
+]);
+const coverCount = new Map();
+for (let i = 0; i < 128; i++) {
+  const page = { ...item("老街火锅店菜单", "food.example/menu", "食记", "这家店供应清汤和红汤。", i % 2 ? "美食餐饮" : undefined), id: `food-${i}` };
+  const html = markup(page);
+  const src = foodCover(html);
+  assert.equal(src, foodCover(markup({ ...page }))); // Reopening a persisted history item or bookmark.
+  assert.equal((html.match(/class="editorial-cover editorial-cover--food"/g) || []).length, 1);
+  assert.ok(expectedFoodCredits.has(src), "Food pages only use the two chosen local photos");
+  const [author, assetId] = expectedFoodCredits.get(src);
+  assert.ok(html.includes(author) && html.includes(`${assetId}/`));
+  coverCount.set(src, (coverCount.get(src) || 0) + 1);
+}
+assert.equal(coverCount.size, 2);
+for (const [src, count] of coverCount) {
+  assert.ok(count >= 32 && count <= 96, `cover distribution: ${src} = ${count}`);
+  assert.ok(fs.statSync(`public${src}`).size > 0);
+}
+assert.equal(foodCover(healthMarkup), undefined);
 
 const recipe = markup(item("葱油拌面菜谱", "food.example/recipe", "食记",
   "先把葱油熬好。\n\n### 食材\n- 面条：一人份\n\n### 做法\n- 小火煎葱。\n- 趁热拌面。"));
 assert.match(recipe, /<ol class="food-steps"><li><span>小火煎葱。/);
 assert.match(recipe, /一人份/);
+assert.ok(foodCover(recipe));
 
 const reviewWithDetails = markup(item("《测试影片》电影评论", "movie.example/review", "影评刊物",
   "片长：90分钟\n类型：动画\n片名：正式片名\n这是一段开场，不是影片资料。\n\n### 主题\n正文段落。"));
@@ -105,7 +129,7 @@ assert.match(reviewWithDetails, /正式片名/);
 assert.ok(reviewWithDetails.indexOf("<dt>片名</dt>") < reviewWithDetails.indexOf("<dt>类型</dt>"));
 assert.ok(reviewWithDetails.indexOf("<dt>类型</dt>") < reviewWithDetails.indexOf("<dt>片长</dt>"));
 assert.match(reviewWithDetails, /这是一段开场，不是影片资料。/);
-assert.match(reviewWithDetails, /src="\/checkphone-reader-film-seats.webp"/);
+assert.match(reviewWithDetails, /src="\/checkphone-reader-film-projector.webp"/);
 const reviewWithoutDetails = markup(item("《另一部影片》影评", "movie.example/review", "影评刊物", "这篇只保存了评论正文。"));
 assert.match(reviewWithoutDetails, /<dt>片名<\/dt><dd><span>另一部影片<\/span>/);
 assert.doesNotMatch(reviewWithoutDetails, /<dt>类型<\/dt>/);
@@ -114,6 +138,9 @@ for (const page of [reviewWithDetails,reviewWithoutDetails]) {
   assert.ok(page.indexOf("editorial-cover--film") < page.indexOf("movie-facts"));
   assert.ok(page.indexOf("movie-facts") < page.indexOf("editorial-body"));
 }
-assert.match(reviewWithoutDetails, /src="\/checkphone-reader-film-seats.webp"/);
+assert.match(reviewWithoutDetails, /src="\/checkphone-reader-film-projector.webp"/);
 assert.match(reviewWithoutDetails, /这篇只保存了评论正文。/);
+assert.match(reviewWithoutDetails, /sN_joP-Y4kI/);
+assert.match(reviewWithoutDetails, /Declan Sun/);
+assert.ok(fs.statSync("public/checkphone-reader-film-projector.webp").size > 0);
 console.log("PASS saved food menu and recipe structures, film data and category cover reuse");
