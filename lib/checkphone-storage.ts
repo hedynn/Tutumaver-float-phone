@@ -6,7 +6,6 @@ import {phonePlayMemory,visitMemory} from "./checkphone-play";
 import Dexie from "dexie";
 import { CHECKPHONE_APP_SPECS, type CheckPhoneAppId, type CheckPhoneManifest, type CheckPhoneSnapshot } from "./checkphone-config";
 import { kvGet, kvRemove, kvSet, registerDynamicPrefix } from "./kv-db";
-import { formatPromptTimestamp } from "./prompt-time";
 
 type CheckPhoneManifestRow = CheckPhoneManifest;
 type CheckPhoneSnapshotRow = CheckPhoneSnapshot;
@@ -114,27 +113,6 @@ function saveProjectionEventsByKey(key: string, entries: CheckPhoneProjectionEnt
     .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
     .slice(-MAX_CHECKPHONE_EVENTS_PER_CHARACTER);
   kvSet(key, JSON.stringify(compacted));
-}
-
-function recordCheckPhoneSnapshotEvent(snapshot: CheckPhoneSnapshot): void {
-  const characterId = cleanEventText(snapshot.characterId, 160);
-  if (!characterId) return;
-  const spec = CHECKPHONE_APP_SPECS[snapshot.appId];
-  if (!spec) return;
-
-  const timestamp = snapshot.updatedAt || snapshot.generatedAt || new Date().toISOString();
-  const formattedTime = formatPromptTimestamp(timestamp);
-  const label = cleanEventText(spec.shortLabel || spec.label, 40) || snapshot.appId;
-  const entry: CheckPhoneProjectionEntry = {
-    id: `checkphone_${snapshot.appId}_${Date.parse(timestamp) || Date.now()}`,
-    appId: snapshot.appId,
-    timestamp,
-    content: `${formattedTime ? `[查手机 ${formattedTime}]` : "[查手机]"} {{user}}偷窥了{{char}}的手机的${label}APP。`,
-  };
-
-  const key = projectionStorageKey(characterId);
-  const current = loadProjectionEventsByKey(key);
-  saveProjectionEventsByKey(key, [entry, ...current.filter(item => item.id !== entry.id)]);
 }
 
 export async function hydrateCheckPhoneStorage(): Promise<void> {

@@ -1229,44 +1229,6 @@ function formatStateValuesForPrompt(stateValues: StateValue[] | null | undefined
 
 // ── World Book Logic ──────────────────────────────
 
-/**
- * Resolve the assembly depth for a world book entry based on its `position` field.
- *
- * Numeric world book position mapping:
- *   0 (before)    → before character definition
- *   1 (after)     → after character definition
- *   2 (ANTop)     → top of Author's Note    → mapped to after char (no AN in our system)
- *   3 (ANBottom)  → bottom of Author's Note  → mapped to lore section
- *   4 (atDepth)   → insert at entry.depth within chat history
- *   5 (EMTop)     → top of example messages  → mapped to after char (no EM in our system)
- *   6 (EMBottom)  → bottom of example messages → mapped to lore section
- *   7 (outlet)    → named outlet (not auto-injected) → treat as lore section
- *
- * Only position 4 (atDepth) uses entry.depth for chat-history insertion.
- * All other positions map to fixed structural depths.
- */
-function resolveWorldBookDepth(entry: WorldBookEntry): number {
-    const pos = entry.position;
-    // String-based positions (legacy internal format)
-    if (pos === "before_char") return 999;
-    if (pos === "after_char") return 997;
-    if (pos === "before_an") return 997;
-    if (pos === "after_an") return 995;
-    if (pos === "before_em") return 997;
-    if (pos === "after_em") return 995;
-    // Numeric positions
-    if (pos === 0) return 999; // before char
-    if (pos === 1) return 997; // after char
-    if (pos === 2) return 997; // AN top → after char area
-    if (pos === 3) return 995; // AN bottom → lore section
-    if (pos === 4) return entry.depth ?? 4; // @D: use entry.depth for chat insertion
-    if (pos === 5) return 997; // EM top → after char area
-    if (pos === 6) return 995; // EM bottom → lore section
-    if (pos === 7) return 995; // outlet → lore section (no outlet support)
-    // Fallback: lore section
-    return 995;
-}
-
 export function isWorldBookEntryActivated(entry: WorldBookEntry, contextText: string): boolean {
     if (entry.constant) return true;
 

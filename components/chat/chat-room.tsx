@@ -1,4 +1,5 @@
 "use client";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import { trackAnchorImages } from "./track-anchor-images";
 import { useOnlineChatKeyboardInset } from "./use-online-chat-keyboard-inset";
 import {OfflineReplyVersionDialog} from "./offline-reply-version-dialog";
@@ -601,24 +602,6 @@ type OfflineTextInputHandle = {
 
 function isTransientMessage(msg: Pick<ChatMessage, "id"> | string): boolean {
     return (typeof msg === "string" ? msg : msg.id).startsWith(TRANSIENT_MESSAGE_PREFIX);
-}
-
-function copyTextToClipboard(text: string): void {
-    const fallbackCopy = () => {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.style.cssText = "position:fixed;left:-9999px;top:-9999px;opacity:0";
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        try { document.execCommand("copy"); } catch {}
-        document.body.removeChild(ta);
-    };
-    if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(text).catch(fallbackCopy);
-    } else {
-        fallbackCopy();
-    }
 }
 
 function MemoryWriteRequestCard({
@@ -5314,6 +5297,13 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         }
     };
 
+    const handleMessagePointerMove = (event: React.PointerEvent) => {
+        const start = startPosRef.current;
+        if (start && (Math.abs(event.clientX - start.x) > 10 || Math.abs(event.clientY - start.y) > 10)) {
+            handleMessagePointerCancel();
+        }
+    };
+
     const handleMessagePointerCancel = () => {
         startPosRef.current = null;
         longPressTriggeredRef.current = false;
@@ -6201,13 +6191,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                         onPointerUp={(e) => handleMessagePointerUp(e)}
                                         onPointerCancel={handleMessagePointerCancel}
                                         onPointerLeave={handleMessagePointerCancel}
-                                        onPointerMove={(e) => {
-                                            if (startPosRef.current) {
-                                                const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                                const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                                if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                            }
-                                        }}
+                                        onPointerMove={handleMessagePointerMove}
                                         onContextMenu={(e) => { e.preventDefault(); openOfflineContextMenu({ turnId: turn.id, role: "user" }, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                         {...(activeOfflineTarget?.turnId === turn.id && activeOfflineTarget.role === "user" ? { "data-active": "" } : {})}
                                     >
@@ -6263,13 +6247,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                         onPointerUp={(e) => handleMessagePointerUp(e)}
                                         onPointerCancel={handleMessagePointerCancel}
                                         onPointerLeave={handleMessagePointerCancel}
-                                        onPointerMove={(e) => {
-                                            if (startPosRef.current) {
-                                                const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                                const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                                if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                            }
-                                        }}
+                                        onPointerMove={handleMessagePointerMove}
                                         onContextMenu={(e) => { e.preventDefault(); openOfflineContextMenu({ turnId: turn.id, role: "assistant" }, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                         {...(activeOfflineTarget?.turnId === turn.id && activeOfflineTarget.role === "assistant" ? { "data-active": "" } : {})}
                                     >
@@ -6356,13 +6334,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                     onPointerUp={(e) => handleMessagePointerUp(e)}
                                     onPointerCancel={handleMessagePointerCancel}
                                     onPointerLeave={handleMessagePointerCancel}
-                                    onPointerMove={(e) => {
-                                        if (startPosRef.current) {
-                                            const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                            const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                            if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                        }
-                                    }}
+                                    onPointerMove={handleMessagePointerMove}
                                     onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(`vc-${vcGroup.startId}`, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                     onClick={() => {
                                         if (activeMessageId === `vc-${vcGroup.startId}`) return;
@@ -6421,13 +6393,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                         onPointerUp={(e) => handleMessagePointerUp(e)}
                                                         onPointerCancel={handleMessagePointerCancel}
                                                         onPointerLeave={handleMessagePointerCancel}
-                                                        onPointerMove={(e) => {
-                                                            if (startPosRef.current) {
-                                                                const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                                                const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                                                if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                                            }
-                                                        }}
+                                                        onPointerMove={handleMessagePointerMove}
                                                         onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(gMsg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                                         className="chat-sys-msg relative cursor-pointer"
                                                         {...(activeMessageId === gMsg.id ? { "data-active": "" } : {})}
@@ -6447,13 +6413,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                             onPointerUp={(e) => handleMessagePointerUp(e)}
                                                             onPointerCancel={handleMessagePointerCancel}
                                                             onPointerLeave={handleMessagePointerCancel}
-                                                            onPointerMove={(e) => {
-                                                                if (startPosRef.current) {
-                                                                    const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                                                    const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                                                    if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                                                }
-                                                            }}
+                                                            onPointerMove={handleMessagePointerMove}
                                                             onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(gMsg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                                             className={vcGroup.callType === "video" && (gMsg.mediaData?.callLineKind === "action" || /^【动作】/.test(gMsg.content)) ? "chat-folded-call-action relative cursor-pointer" : `chat-bubble-role-${gMsg.role} py-2 px-3 rounded-md break-words relative cursor-pointer`}
                                                             data-ui={vcGroup.callType === "video" && (gMsg.mediaData?.callLineKind === "action" || /^【动作】/.test(gMsg.content)) ? undefined : gMsg.role === "user" ? "bubble-user" : "bubble-bot"}
@@ -6647,13 +6607,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                         }}
                                         onPointerCancel={handleMessagePointerCancel}
                                         onPointerLeave={handleMessagePointerCancel}
-                                        onPointerMove={(e) => {
-                                            if (startPosRef.current) {
-                                                const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                                const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                                if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                            }
-                                        }}
+                                        onPointerMove={handleMessagePointerMove}
                                         onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                         className={isSystemInstruction
                                             ? "chat-system-instruction-card relative cursor-pointer"
@@ -6710,13 +6664,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                         onPointerUp={(e) => handleMessagePointerUp(e)}
                                         onPointerCancel={handleMessagePointerCancel}
                                         onPointerLeave={handleMessagePointerCancel}
-                                        onPointerMove={(e) => {
-                                            if (startPosRef.current) {
-                                                const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                                const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                                if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                            }
-                                        }}
+                                        onPointerMove={handleMessagePointerMove}
                                         onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                         className="chat-sys-msg mx-auto relative cursor-pointer"
                                         {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
@@ -6736,13 +6684,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                             onPointerUp={(e) => handleMessagePointerUp(e)}
                                                             onPointerCancel={handleMessagePointerCancel}
                                                             onPointerLeave={handleMessagePointerCancel}
-                                                            onPointerMove={(e) => {
-                                                                if (startPosRef.current) {
-                                                                    const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                                                    const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                                                    if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                                                }
-                                                            }}
+                                                            onPointerMove={handleMessagePointerMove}
                                                             onContextMenu={(e) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); }}
                                                             onClick={(e) => {
                                                                 if (activeMessageId === msg.id) return;
@@ -6818,13 +6760,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                                 onPointerUp: (e: React.PointerEvent) => handleMessagePointerUp(e),
                                                 onPointerCancel: handleMessagePointerCancel,
                                                 onPointerLeave: handleMessagePointerCancel,
-                                                onPointerMove: (e: React.PointerEvent) => {
-                                                    if (startPosRef.current) {
-                                                        const dx = Math.abs(e.clientX - startPosRef.current.x);
-                                                        const dy = Math.abs(e.clientY - startPosRef.current.y);
-                                                        if (dx > 10 || dy > 10) handleMessagePointerCancel();
-                                                    }
-                                                },
+                                                onPointerMove: handleMessagePointerMove,
                                                 onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); openMessageContextMenu(msg.id, bubbleContextAnchor(e.currentTarget as HTMLElement)); },
                                             } : {})}
                                             className={`chat-bubble-role-${msg.role} ${isMediaBubble ? "chat-bubble-media" : ""} ${isStandaloneHtmlPreview ? "chat-bubble-html-preview" : ""} ${renderMsg.mediaType === "music_share" ? "chat-bubble-music-share" : ""} ${renderMsg.mediaType === "gift" || renderMsg.mediaType === "image" || isStandaloneHtmlPreview ? "rounded-none" : "rounded-md"} break-words relative cursor-pointer select-none`}

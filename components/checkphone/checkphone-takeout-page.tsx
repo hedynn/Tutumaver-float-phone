@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, StickyNote, Search, RotateCcw, Eraser } from "lucide-react";
@@ -24,26 +25,6 @@ const TAKEOUT_TABS = ["美食", "饮品", "商超", "药品", "其他"] as const
 const TAKEOUT_FILTERS = ["全部", ...TAKEOUT_TABS] as const;
 
 type TakeoutFilter = (typeof TAKEOUT_FILTERS)[number];
-
-function formatTakeoutTime(iso: string): string {
-  const value = new Date(iso);
-  if (Number.isNaN(value.getTime())) return iso;
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterdayStart = new Date(todayStart);
-  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
-  const hhmm = value.toLocaleTimeString("zh-CN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  if (value >= todayStart) return `今天 ${hhmm}`;
-  if (value >= yesterdayStart) return `昨天 ${hhmm}`;
-  return value.toLocaleDateString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-  }).replace(/\//g, ".") + ` ${hhmm}`;
-}
 
 function formatAmount(amount: number): string {
   return `¥ ${Number.isInteger(amount) ? amount : amount.toFixed(2).replace(/\.00$/, "")}`;
@@ -353,7 +334,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
                   <div className="cp-takeout-order-price">{formatAmount(order.amount)}</div>
                 </div>
                 <div className="cp-takeout-order-footer">
-                  <div className="cp-takeout-order-time">下单: {formatTakeoutTime(order.createdAt)}</div>
+                  <div className="cp-takeout-order-time">下单: {formatCheckPhoneRelativeTime(order.createdAt)}</div>
                   <div className="cp-takeout-order-actions">
                     <div className="cp-takeout-btn">更多</div>
                     <div className="cp-takeout-btn cp-takeout-btn-primary">再来一单</div>

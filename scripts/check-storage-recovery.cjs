@@ -111,6 +111,30 @@ async function checkBackups() {
     const exported = await api.exportSource(source);
     assert.equal(exported.records.filter(r => records.includes(r.key)).length, 2);
   }
+  // One disk cursor per job, preserving module boundaries and the cache overlay.
+  const modules = api.getBackupModules(["creative", "apps"]);
+  const sources = modules.flatMap(m => m.sources).filter(s => s.type === "kv");
+  const expected = await Promise.all(sources.map(source => api.exportSource(source)));
+  const open = IDBObjectStore.prototype.openCursor;
+  let scans = 0;
+  IDBObjectStore.prototype.openCursor = function (...args) {
+    if (this.transaction.db.name === "AiPhoneKvDB") scans++;
+    return open.apply(this, args);
+  };
+  try {
+    const read = api.createKvReader(modules);
+    const actual = await Promise.all(sources.map(source => api.exportSource(source, undefined, false, undefined, read)));
+    assert.deepEqual(actual, expected);
+    assert.equal(scans, 1);
+    await api.kvSetAsync(records[0], "new");
+    const next = api.createKvReader(modules);
+    const fresh = (await Promise.all(sources.map(next))).flat();
+    assert.equal(fresh.find(r => r.key === records[0]).value, "new");
+    assert.equal(scans, 2);
+    await api.kvSetAsync(records[0], "original");
+  } finally {
+    IDBObjectStore.prototype.openCursor = open;
+  }
   await api.clearModules(["cache"]);
   for (const key of records) assert.equal(api.kvGet(key), "original");
 
@@ -143,7 +167,11 @@ async function checkBackups() {
 }
 
 (async () => {
+  const legacy = ["ai_phone_black_market_state_v1", "ai_phone_black_market_user_id_v1",
+    "ai_phone_black_market_scene_sessions_v1", "ai_phone_black_market_theater_events_example"];
+  for (const key of legacy) localStorage.setItem(key, "legacy");
   await api.hydrateKvDb();
+  for (const key of legacy) assert.equal(api.kvGet(key), "legacy");
   await checkMigration();
   await checkReads();
   await checkRetry();

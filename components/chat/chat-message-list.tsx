@@ -53,21 +53,6 @@ function pickLaterTime(a?: string | null, b?: string | null): string {
     return parseTime(a) >= parseTime(b) ? a : b;
 }
 
-/**
- * 会话在列表里是否有内容：线上可见消息、线下模式记录都算。
- * 只在线下聊过的会话（或线上记录被清空的会话）不该从列表里消失。
- */
-function hasSessionListContent(sessionId: string): boolean {
-    return Boolean(getLastVisibleSessionMessage(sessionId)) || Boolean(getLastChatOfflineTurn(sessionId));
-}
-
-/** 列表排序用的活跃时间：线上最后一条与线下最后一条里更晚的那个 */
-function getSessionListTime(session: ChatSession): string {
-    const onlineTime = getLastVisibleSessionMessage(session.id)?.createdAt;
-    const offlineTime = getLastChatOfflineTurn(session.id)?.createdAt;
-    return pickLaterTime(onlineTime, offlineTime) || session.updatedAt;
-}
-
 /** Fallback: find last non-empty, non-system message preview when session preview is empty */
 function getLastNonEmptyPreview(sessionId: string): string {
     try {
@@ -218,10 +203,11 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                             const showMascot = mascotSettings.chatEnabled
                                 && listTab !== "group"
                                 && (!keyword || (mascotSettings.nickname || "AI助手").toLowerCase().includes(keyword));
-                            const regularItems = [...sessions]
+                            const removed = new Set(removedChatEntries());
+                            const regularItems = sessions
                             .filter(s => {
                                 if (!(s.isGroup || contactIds.has(s.contactId))) return false;
-                                if (!hasSessionListContent(s.id)||removedChatEntries().includes(s.id)) return false;
+                                if (removed.has(s.id)) return false;
                                 if (listTab === "private" && s.isGroup) return false;
                                 if (listTab === "group" && !s.isGroup) return false;
                                 if (!keyword) return true;
@@ -230,14 +216,15 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                                 const name = s.alias || (matchedCharacter ? resolveChatCharacterDisplayName(matchedCharacter) : "");
                                 return name.toLowerCase().includes(keyword);
                             })
-                            .sort((a, b) => {
-                                if (a.isPinned && !b.isPinned) return -1;
-                                if (!a.isPinned && b.isPinned) return 1;
-                                const aTime = getSessionListTime(a);
-                                const bTime = getSessionListTime(b);
-                                return parseTime(bTime) - parseTime(aTime);
+                            .flatMap(session => {
+                                const online = getLastVisibleSessionMessage(session.id);
+                                const offline = getLastChatOfflineTurn(session.id);
+                                if (!online && !offline) return [];
+                                const time = pickLaterTime(online?.createdAt, offline?.createdAt) || session.updatedAt;
+                                return [{ session, time: parseTime(time) }];
                             })
-                            .map(s => (
+                            .sort((a, b) => Number(!!b.session.isPinned) - Number(!!a.session.isPinned) || b.time - a.time)
+                            .map(({ session: s }) => (
                                 <div key={s.id} data-reverse-session-id={s.id}>
                                     <SessionItem session={s} onSelect={() => onSelectSession(s)} isPinned={!!s.isPinned} swipeOpen={swipeId===s.id} onSwipeChange={open=>setSwipeId(open?s.id:null)} />
                                 </div>

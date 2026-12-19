@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { downloadFile, type DownloadFileOptions } from "../download-utils";
 import { sha256BlobHex } from "../sha256-stream";
 import { CLOUD_CREDENTIAL_KV_KEYS, DATA_MODULES } from "./modules";
-import { clearSource, exportSource, importSource, inspectSource } from "./idb";
+import { clearSource, createKvReader, exportSource, importSource, inspectSource, type KvReader } from "./idb";
 import { createMediaCollector, estimateValueBytes, utf8Bytes, type MediaCollector, type MediaResolver } from "./serializers";
 import type {
   BackupEnvelope,
@@ -100,6 +100,7 @@ export function formatBytes(bytes: number): string {
 }
 
 export async function inspectData(): Promise<DataSnapshot> {
+  const readKv = createKvReader(DATA_MODULES);
   const moduleStats: ModuleStats[] = [];
   let totalBytes = 0;
   let totalRecords = 0;
@@ -109,7 +110,7 @@ export async function inspectData(): Promise<DataSnapshot> {
     let bytes = 0;
     const details: ModuleStats["details"] = [];
     for (const source of dataModule.sources) {
-      const stats = await inspectSource(source);
+      const stats = await inspectSource(source, readKv);
       records += stats.records;
       bytes += stats.bytes;
       details.push(...(stats.details ?? []));
@@ -232,6 +233,7 @@ export async function buildSingleSourcePayload(
   sourceIndex: number,
   options: BackupOptions = {},
   collector?: MediaCollector,
+  readKv?: KvReader,
 ): Promise<{ payload: ModulePayload; records: number; warnings: string[] }> {
   const source = dataModule.sources[sourceIndex];
   if (!source) throw new Error(`找不到 ${dataModule.label} 的第 ${sourceIndex + 1} 个数据源`);
@@ -240,7 +242,7 @@ export async function buildSingleSourcePayload(
   const imageCutoffMs = options.dynamicImageDays
     ? Date.now() - options.dynamicImageDays * 24 * 60 * 60 * 1000
     : undefined;
-  let sourcePayload = await exportSource(source, moduleCollector, stripping, imageCutoffMs);
+  let sourcePayload = await exportSource(source, moduleCollector, stripping, imageCutoffMs, readKv);
   if (stripping) sourcePayload = stripMediaFromSource(sourcePayload);
   const records = countSourceRecords(sourcePayload);
   const payload: ModulePayload = { moduleId: dataModule.id, sources: [sourcePayload] };
@@ -270,12 +272,13 @@ export async function buildSingleModulePayload(
   dataModule: ReturnType<typeof getSelectedModules>[number],
   options: BackupOptions = {},
   collector?: MediaCollector,
+  readKv?: KvReader,
 ): Promise<{ payload: ModulePayload; records: number; warnings: string[] }> {
   const sources: SourceBackup[] = [];
   const warnings: string[] = [];
   let records = 0;
   for (let sourceIndex = 0; sourceIndex < dataModule.sources.length; sourceIndex += 1) {
-    const built = await buildSingleSourcePayload(dataModule, sourceIndex, options, collector);
+    const built = await buildSingleSourcePayload(dataModule, sourceIndex, options, collector, readKv);
     sources.push(built.payload.sources[0]);
     records += built.records;
     warnings.push(...built.warnings);
@@ -288,11 +291,12 @@ async function buildEnvelope(moduleIds?: DataModuleId[], options: BackupOptions 
   // 这里刻意不再调 inspectData()：它会把所有库完整读第二遍，只为拿几个统计数字。
   // 记录数从 payload 自己数，字节数用零分配的 estimateValueBytes 量。
   const selectedModules = getSelectedModules(moduleIds);
+  const readKv = createKvReader(selectedModules);
   const modulePayloads: ModulePayload[] = [];
   const manifestModules: BackupManifest["modules"] = [];
 
   for (const dataModule of selectedModules) {
-    const built = await buildSingleModulePayload(dataModule, options, collector);
+    const built = await buildSingleModulePayload(dataModule, options, collector, readKv);
     modulePayloads.push(built.payload);
     manifestModules.push({
       id: dataModule.id,
@@ -333,6 +337,7 @@ async function buildEnvelope(moduleIds?: DataModuleId[], options: BackupOptions 
 export async function createBackupBlob(moduleIds?: DataModuleId[], options: BackupOptions = {}): Promise<{ blob: Blob; manifest: BackupManifest; warnings: string[] }> {
   const zip = new JSZip();
   const selectedModules = getSelectedModules(moduleIds);
+  const readKv = createKvReader(selectedModules);
   const warnings: string[] = [];
   const manifestModules: BackupManifest["modules"] = [];
   const writtenMedia = new Set<string>();
@@ -346,7 +351,7 @@ export async function createBackupBlob(moduleIds?: DataModuleId[], options: Back
       // One collector per source. writtenMedia still dedupes identical objects
       // across the complete archive.
       const collector = createMediaCollector();
-      const built = await buildSingleSourcePayload(dataModule, sourceIndex, options, collector);
+      const built = await buildSingleSourcePayload(dataModule, sourceIndex, options, collector, readKv);
       warnings.push(...built.warnings);
       moduleRecords += built.records;
 

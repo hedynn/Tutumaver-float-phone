@@ -17,11 +17,6 @@ export const MIN_AUTO_SEND_DEBOUNCE_MS = 0;
 export const MAX_AUTO_SEND_DEBOUNCE_MS = 30_000;
 export const DEFAULT_DEBOUNCE_MS = 1000;
 
-const DEFAULT_CONFIG: KeyboardAutoSendConfig = {
-    sessionEnabled: {},
-    sessionDebounceMs: {},
-};
-
 export function normalizeDebounceMs(value: unknown, fallback = DEFAULT_DEBOUNCE_MS): number {
     const raw = Number(value);
     if (!Number.isFinite(raw)) return fallback;

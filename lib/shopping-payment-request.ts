@@ -18,8 +18,8 @@ export type ShoppingPaymentRequestItem = {
 
 type PaymentRequestOrderItem = Pick<ShoppingOrder["items"][number], "title" | "subtitle" | "detail" | "priceLabel" | "quantityLabel">;
 
-const DEFAULT_DELIVERY_MIN_MINUTES = 60;
-const DEFAULT_DELIVERY_MAX_MINUTES = 180;
+export const DEFAULT_DELIVERY_MIN_MINUTES = 60;
+export const DEFAULT_DELIVERY_MAX_MINUTES = 180;
 
 function cleanPaymentSegment(value: unknown): string {
   return String(value ?? "")
@@ -43,7 +43,7 @@ function parseShoppingQuantity(label?: string): number {
   return Number.isFinite(quantity) && quantity > 0 ? Math.round(quantity) : 1;
 }
 
-function formatShoppingDateTime(date: Date): string {
+export function formatShoppingDateTime(date: Date): string {
   return date.toLocaleString("zh-CN", {
     month: "2-digit",
     day: "2-digit",
@@ -52,12 +52,12 @@ function formatShoppingDateTime(date: Date): string {
   });
 }
 
-function normalizeDeliveryMinutes(value: number, fallback: number): number {
+export function normalizeDeliveryMinutes(value: number, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
   return Math.min(10080, Math.max(1, Math.round(value)));
 }
 
-function normalizeDeliverySettings(settings: Pick<ShoppingState["settings"], "deliveryMinMinutes" | "deliveryMaxMinutes">) {
+export function normalizeDeliverySettings(settings: Pick<ShoppingState["settings"], "deliveryMinMinutes" | "deliveryMaxMinutes">) {
   const min = normalizeDeliveryMinutes(settings.deliveryMinMinutes, DEFAULT_DELIVERY_MIN_MINUTES);
   const max = normalizeDeliveryMinutes(settings.deliveryMaxMinutes, DEFAULT_DELIVERY_MAX_MINUTES);
   return {
@@ -66,7 +66,7 @@ function normalizeDeliverySettings(settings: Pick<ShoppingState["settings"], "de
   };
 }
 
-function getStableShoppingHash(value: string): number {
+export function getStableShoppingHash(value: string): number {
   let hash = 0;
   for (let index = 0; index < value.length; index += 1) {
     hash = (hash * 31 + value.charCodeAt(index)) >>> 0;

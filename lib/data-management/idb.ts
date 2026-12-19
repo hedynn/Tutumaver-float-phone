@@ -360,11 +360,34 @@ async function exportIndexedDbSource(
   }
 }
 
-async function readKvRecords(source: KvSource): Promise<{ key: string; value: string }[]> {
+type KvRecord = KvSourceBackup["records"][number];
+export type KvReader = (source: KvSource) => Promise<KvRecord[]>;
+
+// Each inspection/export owns its reader. Route the single cursor to all selected
+// sources, including overlapping rules, and release each bucket after consumption.
+export function createKvReader(modules: readonly { sources: readonly DataSource[] }[]): KvReader {
+  const sources = modules.flatMap(module => module.sources).filter((s): s is KvSource => s.type === "kv");
+  let pending: Promise<Map<KvSource, KvRecord[]>> | undefined;
+  return async source => {
+    const buckets = await (pending ??= readKvBuckets(sources));
+    const records = buckets.get(source);
+    if (!records) throw new Error("备份数据源未注册或已读取，请重试。");
+    buckets.delete(source);
+    return records;
+  };
+}
+
+async function readKvBuckets(sources: KvSource[]): Promise<Map<KvSource, KvRecord[]>> {
   // 读不到真实存储时必须失败，绝不静默退回内存缓存：KV 水合失败时缓存可能是
   // 空的/不完整的，退回缓存会生成一份「导出成功」但缺数据的备份——用户换设备
   // 导入后才发现历史没了。宁可备份报错，也不产出表面正常的残缺 ZIP。
-  const byKey = new Map<string, { key: string; value: string }>();
+  const buckets = new Map(sources.map(source => [source, [] as KvRecord[]]));
+  const cached = new Map(kvEntries().map(record => [record.key, record]));
+  function route(record: KvRecord) {
+    for (const [source, records] of buckets) {
+      if (matchesKey(record.key, source)) records.push(record);
+    }
+  }
   const db = await openDb("AiPhoneKvDB");
   if (!db) {
     throw new Error("本机数据库（AiPhoneKvDB）打不开，为避免生成不完整的备份已中止。请重启浏览器后重试。");
@@ -379,7 +402,8 @@ async function readKvRecords(source: KvSource): Promise<{ key: string; value: st
           const cursor = request.result;
           if (!cursor) return resolve();
           const record = cursor.value as { key: string; value: string };
-          if (matchesKey(record.key, source)) byKey.set(record.key, record);
+          // Prefer pending in-memory writes and avoid holding another copy of large values.
+          if (!cached.has(record.key)) route(record);
           cursor.continue();
         };
         request.onerror = () => reject(request.error);
@@ -394,14 +418,17 @@ async function readKvRecords(source: KvSource): Promise<{ key: string; value: st
   }
 
   // 内存缓存仍然要并进来：kvSet 是先写缓存再异步落盘，缓存可能比 IndexedDB 新
-  for (const record of kvEntries()) {
-    if (matchesKey(record.key, source)) byKey.set(record.key, record);
-  }
-  return Array.from(byKey.values()).sort((a, b) => a.key.localeCompare(b.key));
+  for (const record of cached.values()) route(record);
+  for (const records of buckets.values()) records.sort((a, b) => a.key.localeCompare(b.key));
+  return buckets;
 }
 
-async function exportKvSource(source: KvSource, collector?: MediaCollector): Promise<KvSourceBackup> {
-  const records = await readKvRecords(source);
+async function readKvRecords(source: KvSource): Promise<KvRecord[]> {
+  return (await readKvBuckets([source])).get(source)!;
+}
+
+async function exportKvSource(source: KvSource, collector?: MediaCollector, read: KvReader = readKvRecords): Promise<KvSourceBackup> {
+  const records = await read(source);
   if (!collector) return { type: "kv", records };
   for (let index = 0; index < records.length; index += 1) {
     records[index] = { ...records[index], value: await serializeStorageString(records[index].value, collector) };
@@ -426,13 +453,14 @@ export async function exportSource(
   collector?: MediaCollector,
   excludeMedia = false,
   imageCutoffMs?: number,
+  readKv?: KvReader,
 ): Promise<SourceBackup> {
   if (source.type === "indexeddb") return exportIndexedDbSource(source, collector, excludeMedia, imageCutoffMs);
-  if (source.type === "kv") return exportKvSource(source, collector);
+  if (source.type === "kv") return exportKvSource(source, collector, readKv);
   return exportLocalStorageSource(source, collector);
 }
 
-export async function inspectSource(source: DataSource): Promise<SourceStats> {
+export async function inspectSource(source: DataSource, readKv?: KvReader): Promise<SourceStats> {
   if (source.type === "indexeddb") {
     const db = await openDb(source.dbName);
     if (!db) return { records: 0, bytes: 0, details: [] };
@@ -482,7 +510,7 @@ export async function inspectSource(source: DataSource): Promise<SourceStats> {
     }
   }
 
-  const payload = await exportSource(source) as KvSourceBackup | LocalStorageSourceBackup;
+  const payload = await exportSource(source, undefined, false, undefined, readKv) as KvSourceBackup | LocalStorageSourceBackup;
   let bytes = 0;
   for (const record of payload.records) {
     bytes += new Blob([record.key, record.value]).size;

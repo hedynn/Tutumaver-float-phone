@@ -324,18 +324,29 @@ export function getCharacterWorldGroup(characterId: string): CharacterWorldGroup
     return loadCharacterWorldGroups().find(group => group.memberIds.includes(characterId)) ?? null;
 }
 
-export function areCharactersInSameWorld(firstCharacterId: string, secondCharacterId: string): boolean {
+export function areCharactersInSameWorld(firstCharacterId: string, secondCharacterId: string, worlds?: WorldIndex): boolean {
     if (!firstCharacterId || !secondCharacterId) return false;
     if (firstCharacterId === secondCharacterId) return true;
-    const firstGroupId = getCharacterWorldGroupId(firstCharacterId);
-    const secondGroupId = getCharacterWorldGroupId(secondCharacterId);
+    const firstGroupId = worlds ? worlds.get(firstCharacterId)?.id : getCharacterWorldGroupId(firstCharacterId);
+    const secondGroupId = worlds ? worlds.get(secondCharacterId)?.id : getCharacterWorldGroupId(secondCharacterId);
     return Boolean(firstGroupId && secondGroupId && firstGroupId === secondGroupId);
 }
 
-export function canCharacterSeeMomentPost(post: MomentPost, viewerCharacterId: string): boolean {
+/** Per projection only. Match the first membership, just like getCharacterWorldGroup. */
+export function indexCharacterWorlds(): ReadonlyMap<string, CharacterWorldGroup> {
+    const index = new Map<string, CharacterWorldGroup>();
+    for (const group of loadCharacterWorldGroups()) {
+        for (const id of group.memberIds) if (!index.has(id)) index.set(id, group);
+    }
+    return index;
+}
+
+type WorldIndex = ReadonlyMap<string, CharacterWorldGroup>;
+
+export function canCharacterSeeMomentPost(post: MomentPost, viewerCharacterId: string, worlds?: WorldIndex): boolean {
     if (post.authorType === "user") return post.visibility.includes(viewerCharacterId);
     if (post.authorId === viewerCharacterId) return true;
-    return post.visibility.includes(viewerCharacterId) && areCharactersInSameWorld(post.authorId, viewerCharacterId);
+    return post.visibility.includes(viewerCharacterId) && areCharactersInSameWorld(post.authorId, viewerCharacterId, worlds);
 }
 
 export function isMomentRealCharacterAllowedForViewer(viewerCharacterId: string, targetCharacterId: string): boolean {
@@ -352,36 +363,36 @@ export function isMomentRealCharacterAllowedForPost(post: MomentPost, targetChar
     return post.visibility.includes(targetCharacterId);
 }
 
-export function isMomentCommentVisibleToCharacter(post: MomentPost, comment: MomentComment, viewerCharacterId: string): boolean {
-    if (!canCharacterSeeMomentPost(post, viewerCharacterId)) return false;
+export function isMomentCommentVisibleToCharacter(post: MomentPost, comment: MomentComment, viewerCharacterId: string, worlds?: WorldIndex): boolean {
+    if (!canCharacterSeeMomentPost(post, viewerCharacterId, worlds)) return false;
 
     if (comment.replyToAuthorType === "character" && comment.replyToAuthorId) {
-        return areCharactersInSameWorld(viewerCharacterId, comment.replyToAuthorId);
+        return areCharactersInSameWorld(viewerCharacterId, comment.replyToAuthorId, worlds);
     }
 
     if (comment.authorType === "user") return true;
 
-    if (comment.authorType === "character" && !areCharactersInSameWorld(viewerCharacterId, comment.authorId)) {
+    if (comment.authorType === "character" && !areCharactersInSameWorld(viewerCharacterId, comment.authorId, worlds)) {
         return false;
     }
 
-    if (comment.authorType === "npc" && post.authorType === "character" && !areCharactersInSameWorld(viewerCharacterId, post.authorId)) {
+    if (comment.authorType === "npc" && post.authorType === "character" && !areCharactersInSameWorld(viewerCharacterId, post.authorId, worlds)) {
         return false;
     }
 
     return true;
 }
 
-export function getVisibleMomentCommentsForCharacter(post: MomentPost, viewerCharacterId: string, comments: MomentComment[]): MomentComment[] {
-    return comments.filter(comment => isMomentCommentVisibleToCharacter(post, comment, viewerCharacterId));
+export function getVisibleMomentCommentsForCharacter(post: MomentPost, viewerCharacterId: string, comments: MomentComment[], worlds?: WorldIndex): MomentComment[] {
+    return comments.filter(comment => isMomentCommentVisibleToCharacter(post, comment, viewerCharacterId, worlds));
 }
 
-export function getVisibleMomentLikesForCharacter(post: MomentPost, viewerCharacterId: string, likes: MomentLike[]): MomentLike[] {
-    if (!canCharacterSeeMomentPost(post, viewerCharacterId)) return [];
+export function getVisibleMomentLikesForCharacter(post: MomentPost, viewerCharacterId: string, likes: MomentLike[], worlds?: WorldIndex): MomentLike[] {
+    if (!canCharacterSeeMomentPost(post, viewerCharacterId, worlds)) return [];
     return likes.filter(like => {
         if (like.authorType === "user") return true;
-        if (like.authorType === "character") return areCharactersInSameWorld(viewerCharacterId, like.authorId);
-        if (post.authorType === "character") return areCharactersInSameWorld(viewerCharacterId, post.authorId);
+        if (like.authorType === "character") return areCharactersInSameWorld(viewerCharacterId, like.authorId, worlds);
+        if (post.authorType === "character") return areCharactersInSameWorld(viewerCharacterId, post.authorId, worlds);
         return true;
     });
 }

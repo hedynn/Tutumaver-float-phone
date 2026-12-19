@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, PlaySquare, User, RotateCcw, Eraser } from "lucide-react";
@@ -24,26 +25,6 @@ type BilibiliTabId = "history" | "favorites";
 type BilibiliEntry =
   | (CheckPhoneBilibiliPayload["watchHistory"][number] & { section: "history" })
   | (CheckPhoneBilibiliPayload["favorites"][number] & { section: "favorites" });
-
-function formatBilibiliTime(iso: string): string {
-  const value = new Date(iso);
-  if (Number.isNaN(value.getTime())) return iso;
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterdayStart = new Date(todayStart);
-  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
-  const hhmm = value.toLocaleTimeString("zh-CN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  if (value >= todayStart) return `今天 ${hhmm}`;
-  if (value >= yesterdayStart) return `昨天 ${hhmm}`;
-  return value.toLocaleDateString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-  }).replace(/\//g, ".") + ` ${hhmm}`;
-}
 
 function formatBilibiliListTime(iso: string): string {
   const value = new Date(iso);
@@ -359,7 +340,7 @@ export function CheckPhoneBilibiliPage({ character, onBack }: CheckPhoneBilibili
 
               <div style={{ display: "flex", alignItems: "center", gap: "12px", color: "#999", fontSize: "calc(12px*var(--app-text-scale,1))", marginBottom: "20px" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: "4px" }}><PlaySquare size={14} /> {formatBilibiliPlayCount(activeEntry.playCount)}</span>
-                <span>{formatBilibiliTime(activeEntry.createdAt)}</span>
+                <span>{formatCheckPhoneRelativeTime(activeEntry.createdAt)}</span>
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "16px", padding: "16px 0", borderTop: "1px solid #f0f0f0" }}>

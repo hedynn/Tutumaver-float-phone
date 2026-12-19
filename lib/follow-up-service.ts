@@ -11,6 +11,7 @@ import {ensureIdleDue,deferIdleCheck} from "./idle-reconnect-storage";
  */
 
 import {
+    getChatDirectory,
     loadChatSessions,
     saveChatSessions,
     loadChatAppSettings,
@@ -440,7 +441,7 @@ function pollSchedules() {
 }
 
 function pollBusyHoldReplies(now: number): void {
-    for (const session of loadChatSessions()) {
+    for (const session of getChatDirectory().sessions) {
         if (session.isGroup || activeCallSessions.has(session.id)) continue;
         const pending = loadBusyHoldPending(session.id);
         if (!pending) continue;

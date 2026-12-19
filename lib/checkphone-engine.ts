@@ -68,11 +68,11 @@ import { assemblePromptPayload } from "./llm-prompt-assembler";
 import { formatCoreMemories, formatLongTermMemories } from "./memory-injector";
 import { loadMemoryConfig } from "./memory-storage";
 import { retrieveCoreMemoriesForPrompt, retrieveMemoriesForPrompt } from "./memory-service";
-import { getAllPosts, loadAllMomentComments } from "./moments-storage";
+import { getAllPosts, loadMomentComments } from "./moments-storage";
 import {
   canCharacterSeeMomentPost,
   characterPairKey,
-  getCharacterWorldGroup,
+  indexCharacterWorlds,
   getVisibleMomentCommentsForCharacter,
   getVisibleMomentLikesForCharacter,
 } from "./character-world-storage";
@@ -876,14 +876,20 @@ function isCheckPhoneChatNotice(message: ChatMessage): boolean {
   }
 }
 
-function normalizeVisibleChatMessages(messages: ChatMessage[]): ChatMessage[] {
-  return messages.filter((msg) => {
+function visibleChatMessages(sessionId: string, previewOnly: boolean): ChatMessage[] {
+  const messages = loadChatMessages(sessionId);
+  const visible = (msg: ChatMessage) => {
     if (msg.mediaType === "tool_call" || msg.mediaType === "tool_result" || msg.mediaType === "memory_write_request" || msg.mediaType === "tool_notice") return false;
     if (msg.origin === "reading_discuss" || msg.mediaType === "reading_discuss") return false;
     if (msg.role === "system" && !isCheckPhoneChatNotice(msg)) return false;
     const preview = getChatMessagePreview(msg).trim();
     return !!preview;
-  });
+  };
+  if (!previewOnly) return messages.filter(visible);
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (visible(messages[i])) return [messages[i]];
+  }
+  return [];
 }
 
 function getCheckPhoneRealChatText(message: ChatMessage): string {
@@ -900,9 +906,10 @@ function extractDirectConversation(
   session: ChatSession | undefined,
   characterId: string,
   userName: string,
+  openThread?: string | null,
 ): CheckPhoneChatPayload["conversations"] {
   if (!session || !loadChatContacts().some(c => c.characterId === characterId)) return [];
-  const visibleMessages = normalizeVisibleChatMessages(loadChatMessages(session.id));
+  const visibleMessages = visibleChatMessages(session.id, openThread !== undefined && openThread !== `real_conv_${session.id}`);
   if (visibleMessages.length === 0) return [];
   const latest = visibleMessages[visibleMessages.length - 1];
   return [
@@ -930,12 +937,13 @@ function extractRealGroups(
   sessions: ChatSession[],
   characterId: string,
   userName: string,
+  openThread?: string | null,
 ): CheckPhoneChatPayload["groups"] {
   const chars = loadCharacters();
   return sessions
     .filter((session) => session.isGroup && session.participantIds?.includes(characterId))
     .map((session) => {
-      const visibleMessages = normalizeVisibleChatMessages(loadChatMessages(session.id));
+      const visibleMessages = visibleChatMessages(session.id, openThread !== undefined && openThread !== `real_group_${session.id}`);
       if (visibleMessages.length === 0) return null;
       const latest = visibleMessages[visibleMessages.length - 1];
       const memberCount = Math.max((session.participantIds?.length ?? 0) + (session.isSpectator ? 0 : 1), 2);
@@ -973,29 +981,27 @@ function extractRealGroups(
 const CHECKPHONE_MOMENTS_LIMIT = 8;
 
 function extractRealMoments(characterId: string, userName: string, limit?: number): CheckPhoneChatPayload["momentsFeed"] {
-  const world = getCharacterWorldGroup(characterId);
+  const worlds = indexCharacterWorlds();
+  const world = worlds.get(characterId);
   const relatedCharacterIds = new Set<string>();
   for (const relation of world?.relations ?? []) {
     if (relation.fromCharacterId === characterId) relatedCharacterIds.add(relation.toCharacterId);
     if (relation.toCharacterId === characterId) relatedCharacterIds.add(relation.fromCharacterId);
   }
-  const posts = getAllPosts()
-    .filter((post) => (
-      post.authorType === "user" ||
+  const posts: ReturnType<typeof getAllPosts> = [];
+  // Sort a copy: the store owns the original array.
+  for (const post of getAllPosts().slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+    if (limit !== undefined && posts.length >= limit) break;
+    const related = post.authorType === "user" ||
       post.authorId === characterId ||
       relatedCharacterIds.has(post.authorId) ||
-      world?.chatFriendPairs?.[characterPairKey(characterId, post.authorId)]?.enabled
-    ) && canCharacterSeeMomentPost(post, characterId))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, limit);
-  if (posts.length === 0) return [];
-  const commentsByPost = new Map(posts.map(post => [post.id, [] as ReturnType<typeof loadAllMomentComments>]));
-  for (const comment of loadAllMomentComments()) commentsByPost.get(comment.postId)?.push(comment);
+      world?.chatFriendPairs?.[characterPairKey(characterId, post.authorId)]?.enabled;
+    if (related && canCharacterSeeMomentPost(post, characterId, worlds)) posts.push(post);
+  }
 
   return posts.map((post) => {
-    const comments = getVisibleMomentCommentsForCharacter(post, characterId, commentsByPost.get(post.id) ?? [])
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const likes = getVisibleMomentLikesForCharacter(post, characterId, post.likes);
+    const comments = getVisibleMomentCommentsForCharacter(post, characterId, loadMomentComments(post.id), worlds);
+    const likes = getVisibleMomentLikesForCharacter(post, characterId, post.likes, worlds);
     const authorLabel = resolveCheckPhoneDisplayName(post.authorType, post.authorId, undefined, userName, characterId);
     return {
       id: `real_moment_${post.id}`,
@@ -1031,12 +1037,12 @@ function extractRealMoments(characterId: string, userName: string, limit?: numbe
   });
 }
 
-function buildRealCheckPhoneChatPayload(characterId: string, includeMoments = true): CheckPhoneChatPayload {
+function buildRealCheckPhoneChatPayload(characterId: string, includeMoments = true, openThread?: string | null): CheckPhoneChatPayload {
   const sessions = loadChatSessions();
   const userName = resolveUserIdentity(characterId, "checkphone")?.name ?? "用户";
   const directSession = sessions.find((session) => !session.isGroup && session.contactId === characterId);
-  const conversations = extractDirectConversation(directSession, characterId, userName);
-  const groups = extractRealGroups(sessions, characterId, userName);
+  const conversations = extractDirectConversation(directSession, characterId, userName, openThread);
+  const groups = extractRealGroups(sessions, characterId, userName, openThread);
   const momentsFeed = includeMoments ? extractRealMoments(characterId, userName) : [];
   return {
     headerTitle: "聊天",
@@ -8390,8 +8396,9 @@ export async function generateCheckPhoneAppBatch(
   }
 }
 
-export function projectCheckPhoneChat(characterId: string, cached: CheckPhoneChatPayload, includeMoments = true): CheckPhoneChatPayload {
-  const realPayload = buildRealCheckPhoneChatPayload(characterId, includeMoments);
+// Omitted for full exports/generation. The list passes null or the currently open thread.
+export function projectCheckPhoneChat(characterId: string, cached: CheckPhoneChatPayload, includeMoments = true, openThread?: string | null): CheckPhoneChatPayload {
+  const realPayload = buildRealCheckPhoneChatPayload(characterId, includeMoments, openThread);
   const supplemental = includeMoments ? cached : { ...cached, momentsFeed: [] };
   return projectReconciliations(characterId, projectPlayChats(characterId, mergeChatPayload(realPayload, supplemental, characterId)));
 }

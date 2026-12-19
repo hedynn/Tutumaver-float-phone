@@ -111,7 +111,7 @@ import { SessionCustomCSS } from "@/components/ui/session-custom-css";
 import { STORY_CSS_EXAMPLE } from "@/lib/css-examples";
 import { applyEditOutputRegex } from "@/lib/llm-prompt-assembler";
 import { MacroEngine } from "@/lib/macro-engine";
-import { kvGet, kvSet, registerKvMigration } from "@/lib/kv-db";
+import { kvGet, registerKvMigration } from "@/lib/kv-db";
 import { downloadFile } from "@/lib/download-utils";
 import {
   playAudioBlobViaMediaElement,

@@ -1020,20 +1020,6 @@ function buildCoReadingBoundaryEntries(
     return entries;
 }
 
-/** Keep newest entries that fit within a token budget. */
-function truncateTimelineByTokenBudget(
-    entries: NativeTimelineEntry[],
-    budget: number,
-): NativeTimelineEntry[] {
-    if (budget <= 0) return entries;
-    let total = 0;
-    for (let i = entries.length - 1; i >= 0; i--) {
-        total += estimateTokens(entries[i].content) + 4;
-        if (total > budget) return entries.slice(i + 1);
-    }
-    return entries;
-}
-
 /**
  * Drop timeline entries whose source app the user has switched off in
  * 记忆来源 settings. Applies to every consumer of the timeline — the

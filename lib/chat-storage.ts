@@ -832,16 +832,60 @@ export function compareChatMessages(a: ChatMessage, b: ChatMessage): number {
     return a.id.localeCompare(b.id);
 }
 
-function getSortedSessionMessages(sessionId: string): ChatMessage[] {
-    return _loadAllMessages()
-        .filter(m => m.sessionId === sessionId)
-        .sort(compareChatMessages);
+// The flat array retains storage order. Bulk writes replace it; in-place writes
+// below update the index or discard it before the next read.
+let indexedMessages: ChatMessage[] | undefined;
+type MessageBucket = { rows: ChatMessage[]; sorted?: ChatMessage[] };
+const messagesBySession = new Map<string, MessageBucket>();
+
+function indexMessage(message: ChatMessage) {
+    const bucket = messagesBySession.get(message.sessionId);
+    if (!bucket) {
+        messagesBySession.set(message.sessionId, { rows: [message] });
+        return;
+    }
+    bucket.rows.push(message);
+    bucket.sorted = undefined;
+}
+
+function appendCachedMessage(message: ChatMessage) {
+    _messagesCache.push(message);
+    if (indexedMessages === _messagesCache) indexMessage(message);
+}
+
+function replaceCachedMessage(index: number, message: ChatMessage) {
+    const previous = _messagesCache[index];
+    _messagesCache[index] = message;
+    if (indexedMessages !== _messagesCache) return;
+    const bucket = messagesBySession.get(previous.sessionId);
+    const offset = bucket?.rows.indexOf(previous) ?? -1;
+    if (bucket && offset >= 0 && previous.sessionId === message.sessionId) {
+        bucket.rows[offset] = message;
+        bucket.sorted = undefined;
+    } else {
+        indexedMessages = undefined;
+    }
+}
+
+function sessionMessageBucket(sessionId: string): MessageBucket | undefined {
+    if (indexedMessages !== _messagesCache) {
+        messagesBySession.clear();
+        for (const message of _messagesCache) indexMessage(message);
+        indexedMessages = _messagesCache;
+    }
+    return messagesBySession.get(sessionId);
+}
+
+function getSortedSessionMessages(sessionId: string): readonly ChatMessage[] {
+    const bucket = sessionMessageBucket(sessionId);
+    if (!bucket) return [];
+    // Always start from storage order, including old saves with mixed/missing order fields.
+    return bucket.sorted ??= bucket.rows.slice().sort(compareChatMessages);
 }
 
 function getNextMessageOrder(sessionId: string): number {
     let maxOrder = -1;
-    for (const msg of _messagesCache) {
-        if (msg.sessionId !== sessionId) continue;
+    for (const msg of sessionMessageBucket(sessionId)?.rows ?? []) {
         const order = getStableMessageOrder(msg);
         if (order !== null && order > maxOrder) maxOrder = order;
     }
@@ -1086,6 +1130,7 @@ function unmarkContactRemoved(characterId: string): void {
 }
 
 function restoreContactsForPrivateSessions(contacts: ChatContact[], sessions: ChatSession[]): NormalizedList<ChatContact> {
+    if (contacts.length >= sessions.length) return { items: contacts, changed: false };
     const characterIds = new Set(loadCharacters().map(character => character.id));
     const removedByUser = loadRemovedContactIds();
     const privateSessionsWithMessages = sessions.filter(session =>
@@ -1507,7 +1552,8 @@ export function latestUserMessageAt(sessionId: string): number | undefined {
 export function loadChatMessages(sessionId: string, limit?: number): ChatMessage[] {
     const all = getSortedSessionMessages(sessionId);
     if (limit && limit < all.length) return all.slice(-limit);
-    return all;
+    // Callers may sort, reverse or splice the result.
+    return all.slice();
 }
 
 function createMessageId(): string {
@@ -1669,7 +1715,7 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         }
         if (memoryPrevious && memoryUser) break;
     }
-    _messagesCache.push(newMsg);
+    appendCachedMessage(newMsg);
     dbPutMessage(newMsg,()=>commitChatMemory(newMsg,_sessionsCache.find(s=>s.id===newMsg.sessionId),memoryPrevious,memoryUser?.id));
     // Automatic call archiving saves a separate text-only snapshot, not a chat or memory event.
     if (newMsg.mediaData?.callEvent === "end" || /(?:挂断了|拒绝了|取消了)(?:群)?(?:语音|视频)通话|(?:语音|视频)通话已结束/.test(newMsg.content)) {
@@ -1738,12 +1784,10 @@ export function upsertImportedChatMessage(msg: ChatMessage): { message: ChatMess
         order: typeof msg.order === "number" ? msg.order : getNextMessageOrder(msg.sessionId),
     };
 
-    _messagesCache.push(newMsg);
+    appendCachedMessage(newMsg);
     dbPutMessage(newMsg);
 
-    // 只有真正可能成为「最后一条可见消息」时才做全量预览刷新：
-    // loadChatSessions() 会遍历全部会话并对整张消息缓存排序，逐条导入
-    // （云同步拉取等循环调用）时会退化成 O(条数 × 会话数 × 消息数 log 消息数)。
+    // 仅可见消息需要刷新会话预览。
     if (isSessionPreviewCandidate(newMsg)) {
         const preview = getChatMessagePreview(newMsg);
         const sessions = loadChatSessions();
@@ -1762,12 +1806,7 @@ export function upsertImportedChatMessage(msg: ChatMessage): { message: ChatMess
     return { message: newMsg, inserted: true };
 }
 
-// 批量导入（聊天记录迁移专用）。旧的逐条 upsert 路径每条消息都会触发
-// loadChatSessions() 的全量预览重算（每个会话都对整张消息缓存做一次
-// filter+sort），并且目标会话 updatedAt 变化会让 sessions 表排队一次
-// clear+bulkPut 事务——几千条记录就能把主线程冻结数分钟、堆积上千个清表
-// 事务，中途任何一次失败/杀进程/配额满都可能把会话表写坏（「导入后数据
-// 被清空、小手机回到初始状态」事故的直接来源）。
+// 批量导入时，逐条刷新会话预览和排队写入整张会话表容易造成卡顿。
 // 这里改为：一次性去重、一次分块等待落库（失败上抛）、最后只刷新一次
 // 受影响会话的预览，不再触碰其余会话。
 export async function bulkUpsertImportedMessages(
@@ -2138,7 +2177,7 @@ export function deleteChatMessagesByIds(sessionId: string, messageIds: string[])
 export function editChatMessage(messageId: string, newContent: string) {
     const msgIdx = _messagesCache.findIndex(m => m.id === messageId);
     if (msgIdx !== -1) {
-        _messagesCache[msgIdx] = { ..._messagesCache[msgIdx], content: newContent };
+        replaceCachedMessage(msgIdx, { ..._messagesCache[msgIdx], content: newContent });
         dbPutMessage(_messagesCache[msgIdx]);
 
         const sessionId = _messagesCache[msgIdx].sessionId;
@@ -2156,7 +2195,7 @@ export function editChatMessage(messageId: string, newContent: string) {
 export function retractChatMessage(messageId: string) {
     const msgIdx = _messagesCache.findIndex(m => m.id === messageId);
     if (msgIdx !== -1) {
-        _messagesCache[msgIdx] = { ..._messagesCache[msgIdx], isRetracted: true };
+        replaceCachedMessage(msgIdx, { ..._messagesCache[msgIdx], isRetracted: true });
         dbPutMessage(_messagesCache[msgIdx]);
 
         const sessionId = _messagesCache[msgIdx].sessionId;
@@ -2359,7 +2398,7 @@ export function clearFollowUpSchedule(sessionId: string): void {
 export function updateMessageMediaStatus(messageId: string, newStatus: "pending" | "opened" | "received" | "declined") {
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx !== -1) {
-        _messagesCache[idx] = { ..._messagesCache[idx], mediaData: { ..._messagesCache[idx].mediaData, status: newStatus } };
+        replaceCachedMessage(idx, { ..._messagesCache[idx], mediaData: { ..._messagesCache[idx].mediaData, status: newStatus } });
         dbPutMessage(_messagesCache[idx]);
     }
 }
@@ -2379,7 +2418,7 @@ export function syncSharedMusicPosition(trackId: string, position: number, durat
 export function updateMessageMediaData(messageId: string, data: ChatMessage["mediaData"]) {
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx !== -1) {
-        _messagesCache[idx] = { ..._messagesCache[idx], mediaData: data };
+        replaceCachedMessage(idx, { ..._messagesCache[idx], mediaData: data });
         dbPutMessage(_messagesCache[idx]);
     }
 }
@@ -2387,7 +2426,7 @@ export function updateMessageMediaData(messageId: string, data: ChatMessage["med
 export function updateMessageMediaUrl(messageId: string, mediaUrl: string) {
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx !== -1) {
-        _messagesCache[idx] = { ..._messagesCache[idx], mediaUrl };
+        replaceCachedMessage(idx, { ..._messagesCache[idx], mediaUrl });
         dbPutMessage(_messagesCache[idx]);
     }
 }
@@ -2417,7 +2456,7 @@ export async function persistMessageVoiceAudio(
     const current = _messagesCache[idx];
     const merged = current === original ? next : withAudio(current);
     if (current !== original) dbPutMessage(merged);
-    _messagesCache[idx] = merged;
+    replaceCachedMessage(idx, merged);
 }
 
 export function updateChatMessage(
@@ -2427,7 +2466,7 @@ export function updateChatMessage(
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx === -1) return null;
 
-    _messagesCache[idx] = { ..._messagesCache[idx], ...patch };
+    replaceCachedMessage(idx, { ..._messagesCache[idx], ...patch });
     const updated = _messagesCache[idx];
     dbPutMessage(updated);
 
@@ -2540,6 +2579,7 @@ export function replaceMessageWithParts(
     const baseOrder = getStableMessageOrder(original) ?? getNextMessageOrder(original.sessionId);
 
     // Remove original
+    indexedMessages = undefined;
     _messagesCache.splice(idx, 1);
     dbDeleteMessage(originalId);
 

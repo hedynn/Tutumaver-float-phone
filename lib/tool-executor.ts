@@ -3058,7 +3058,6 @@ const MCP_OAUTH_DISCOVERY_TIMEOUT_MS = 8000;
 
 // In-memory caches
 const _mcpSessions = new Map<string, string>(); // serverId → sessionId
-const _mcpSseEndpoints = new Map<string, string>(); // serverId → resolved message endpoint URL
 
 /**
  * Detect if an MCP server uses SSE transport (by URL pattern).
@@ -3066,43 +3065,6 @@ const _mcpSseEndpoints = new Map<string, string>(); // serverId → resolved mes
  */
 function isSseUrl(url: string): boolean {
     return url.endsWith("/sse") || url.includes("/sse?");
-}
-
-/**
- * Discover the SSE message endpoint by connecting to the SSE URL.
- * Returns the full message endpoint URL.
- */
-async function discoverSseEndpoint(serverUrl: string, serverId: string, signal?: AbortSignal): Promise<string> {
-    const cached = _mcpSseEndpoints.get(serverId);
-    if (cached) return cached;
-
-    const res = await proxyFetch(serverUrl, { method: "SSE_DISCOVER", signal });
-    const data = JSON.parse(res.text);
-    const endpointPath = data.endpointPath;
-
-    if (!endpointPath) {
-        const debug = data.debug || "";
-        throw new Error(`SSE 服务器未返回 endpoint 路径。收到: ${debug.slice(0, 200)}`);
-    }
-
-    // Resolve relative path against server URL, preserving original query params (like key=xxx)
-    let fullUrl: string;
-    if (endpointPath.startsWith("http")) {
-        fullUrl = endpointPath;
-    } else {
-        const base = new URL(serverUrl);
-        const endpointUrl = new URL(endpointPath, base.origin);
-        // Merge original query params (e.g., key=xxx) into the endpoint URL
-        for (const [k, v] of base.searchParams.entries()) {
-            if (!endpointUrl.searchParams.has(k)) {
-                endpointUrl.searchParams.set(k, v);
-            }
-        }
-        fullUrl = endpointUrl.toString();
-    }
-
-    _mcpSseEndpoints.set(serverId, fullUrl);
-    return fullUrl;
 }
 
 // ── MCP JSON-RPC helper ───────────────────────
@@ -3578,12 +3540,6 @@ function consumeStoredOAuthCallback(expectedState: string): McpOAuthCallbackStat
     return callback;
 }
 
-export function hasPendingMcpOAuthCallback(): boolean {
-    const pending = readStorageJson<McpOAuthPendingState>(MCP_OAUTH_PENDING_STORAGE_KEY);
-    const callback = readStorageJson<McpOAuthCallbackState>(MCP_OAUTH_CALLBACK_STORAGE_KEY);
-    return Boolean(pending?.state && callback?.state && pending.state === callback.state);
-}
-
 export async function completePendingMcpOAuthCallback(): Promise<{ completed: boolean; success?: boolean; error?: string; serverName?: string }> {
     const pending = readStorageJson<McpOAuthPendingState>(MCP_OAUTH_PENDING_STORAGE_KEY);
     const callback = readStorageJson<McpOAuthCallbackState>(MCP_OAUTH_CALLBACK_STORAGE_KEY);
@@ -3695,7 +3651,6 @@ async function executeMcpTool(server: McpServerConfig, toolName: string, args: R
         if (res.error?.code === 401 || res.error?.code === 404) {
             server.sessionId = undefined;
             _mcpSessions.delete(server.id);
-            _mcpSseEndpoints.delete(server.id);
             const reinit = await mcpInitialize(server, signal);
             if (!reinit.success) {
                 return { name: toolName, success: false, error: reinit.error || "MCP 重新初始化失败" };

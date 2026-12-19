@@ -1,6 +1,4 @@
 // ── 工坊内容开发工场（P2b）──────────────────────────
-// 让工坊 agent 把写好的内容直接装进本机：自定义 APP、小游戏（游戏大厅·本机测试）、
-// 黑市剧场（工作室·本机测试）。全部只写浏览器本地存储，可在对应 UI 里删除，不碰远端。
 
 import { getQaPageChars } from "./qa-prefs";
 import { createCustomAppPackageFile } from "./custom-app-package";
@@ -16,12 +14,6 @@ import {
 import type { GameHallDraft, GameRoleSlot, GameTemplate, GameTemplateDraft } from "./game-types";
 import { kvGet, kvSet } from "./kv-db";
 import { GAME_CREATOR_GUIDE_MD, GAME_EMPTY_PICKER_HTML } from "./game-creator-guide";
-import {
-    upsertLocalTestTheater,
-    isLocalTestTheaterId,
-    loadBlackMarketState,
-} from "./black-market-storage";
-import type { BlackMarketTheaterTemplate } from "./black-market-types";
 import {
     loadInstalledCustomApps,
     saveInstalledCustomAppsAsync,
@@ -95,31 +87,6 @@ function normalizeStringArray(value: unknown, maxItems: number, maxLen: number):
 
 // ── 创作指南（按需取文档，模型写内容前先读）──
 
-const THEATER_GUIDE_MD = `# 黑市剧场（夜间档案）制作说明
-
-一个剧场 = 一段有开场、有回合限制、有输出规则的互动小剧。运行时由场景引擎驱动：
-你写的 aiInstruction 会作为系统提示词交给用户选定角色的 LLM，逐回合生成剧情。
-
-## 字段
-- title（必填）：档案名
-- aiInstruction（必填，核心）：给 AI 的完整演出指令。写清世界观、角色行为规则、
-  每回合输出什么。支持宏：{{char}}=角色名、{{user}}=用户名。
-- openingHtml（必填）：开场画面 HTML（纯静态展示，无 JS 交互协议），
-  用户点开档案先看到它，再进入正戏。
-- outputContract（可选）：输出契约，会附在指令后，用于约束每回合输出格式
-  （例如固定段落结构、必须包含的标记）。
-- durationTurns（可选，默认 8，1-30）：回合数上限，到达后剧场收档。
-- renderRules（可选数组）：正则渲染规则 {pattern, flags, className, template}，
-  把 AI 输出里匹配的文本包装成带样式的片段（template 里 $1 引用捕获组）。
-- renderCss（可选）：配合 renderRules 的自定义 CSS。
-- memorySummaryPrompt（可选）：收档时把剧情总结写入角色记忆用的提示词。
-- subtitle / synopsis / storyText / tags / rarity(common|rare|legend|encrypted) / glyph：陈列信息。
-
-## 建议
-- aiInstruction 用分节结构：【背景】【你扮演】【每回合规则】【禁止】。
-- 想要花字/特效：renderRules 匹配 AI 按 outputContract 输出的标记，renderCss 上样式。
-- 写完用「上架本机剧场」装进 黑市剧场 → 工作室 → 本机测试，可反复试演（写记忆、可删除）。`;
-
 // ── 发布前结构体检 ────────────────────────────────────
 // 拦下"装上才发现全按钮失灵"的两类事故：①分段接缝把文档提前收尾（</html> 后
 // 还挂着几万字，浏览器当纯文本）；②内联脚本语法错误（一个多余的大括号让整块
@@ -171,7 +138,7 @@ const contentGuideTool: QaContentTool = {
     name: "创作指南",
     nativeName: "read_creation_guide",
     description:
-        "读取三类本机内容的官方制作说明（自定义APP / 小游戏 / 黑市剧场）。动手写内容前必读：包含运行时协议、可用 API、字段含义与限制。",
+        "读取两类本机内容的官方制作说明（自定义APP / 小游戏）。动手写内容前必读：包含运行时协议、可用 API、字段含义与限制。",
     schemaLines: [
         "  参数：",
         "    · type (必填) — app / game",
@@ -188,11 +155,10 @@ const contentGuideTool: QaContentTool = {
     },
     async run(args) {
         const type = text(args.type, 20);
-        if(type === "theater")return "小剧场功能已移除。";
+        if (type === "theater") return "小剧场功能已移除。";
         const guide =
             type === "app" ? CUSTOM_APP_CREATOR_GUIDE_MD
             : type === "game" ? GAME_CREATOR_GUIDE_MD
-            : type === "theater" ? THEATER_GUIDE_MD
             : null;
         if (!guide) return "type 需为 app / game 之一。";
         const pageSize = getQaPageChars();
@@ -616,138 +582,6 @@ const installGameTool: QaContentTool = {
     },
 };
 
-// ── 上架本机剧场（黑市剧场 · 工作室 · 本机测试）──
-
-const installTheaterTool: QaContentTool = {
-    name: "上架本机剧场",
-    nativeName: "install_local_theater",
-    parameters: {
-        type: "object",
-        properties: {
-            title: { type: "string", description: "档案名" },
-            aiInstruction: { type: "string", description: "给 AI 的完整演出指令，支持 {{char}}/{{user}} 宏" },
-            openingHtml: { type: "string", description: "开场画面 HTML" },
-            outputContract: { type: "string" },
-            renderRules: { type: "array", items: { type: "object", properties: { pattern: { type: "string" }, flags: { type: "string" }, className: { type: "string" }, template: { type: "string" } } } },
-            renderCss: { type: "string" }, memorySummaryPrompt: { type: "string" },
-            subtitle: { type: "string" }, synopsis: { type: "string" }, storyText: { type: "string" },
-            tags: { type: "array", items: { type: "string" } },
-            rarity: { type: "string", enum: ["common", "rare", "legend", "encrypted"] },
-            glyph: { type: "string" }, durationTurns: { type: "number", description: "回合数上限 1-30，默认 8" },
-            fromDraft: { type: "boolean", description: "true=从同标题草稿读取内容上架（分段写完超长开场后用，不必重新传大字段）" },
-        },
-        required: ["title"],
-    },
-    description:
-        "把写好的黑市剧场（夜间档案）上架到 黑市剧场 → 工作室 → 本机测试（不发布市场、不扣钱）。同标题重复上架会更新同一条目。写之前先读「创作指南」type=theater。",
-    schemaLines: [
-        "  参数：",
-        "    · title (必填) — 档案名",
-        "    · aiInstruction (必填) — 给 AI 的完整演出指令（支持 {{char}}/{{user}} 宏）",
-        "    · openingHtml (必填) — 开场画面 HTML",
-        "    · outputContract / renderRules / renderCss / memorySummaryPrompt (可选) — 输出与渲染控制",
-        "    · subtitle / synopsis / storyText / tags / rarity / glyph / durationTurns (可选) — 陈列与回合数",
-        "    · fromDraft (可选) — true=从同标题草稿读取内容上架（大字段先分段存草稿再用它）",
-        '  调用：[执行动作:上架本机剧场({"title":"雨夜档案","aiInstruction":"…","openingHtml":"<div>…</div>"})] 或 [执行动作:上架本机剧场({"title":"雨夜档案","fromDraft":true})]',
-    ],
-    async run(args, context) {
-        const title = text(args.title, 80);
-        if (!title) return "缺少 title（档案名）。";
-        // fromDraft：从同标题草稿取内容（超长字段分段存草稿后上架）
-        let theaterDraft: Record<string, unknown> | null = null;
-        if (args.fromDraft === true) {
-            const found = loadBmDrafts().find((item) => norm(item.title) === norm(title));
-            if (!found) return `剧场草稿箱里没有「${title}」。先用「写入」type=theater 写入草稿（大字段可分段追加），再发布。`;
-            theaterDraft = found.draft as unknown as Record<string, unknown>;
-        }
-        const pick = (key: string, arg: unknown): string =>
-            typeof arg === "string" && arg.trim() ? arg.trim() : theaterDraft ? String(theaterDraft[key] ?? "").trim() : "";
-        const aiInstruction = pick("aiInstruction", args.aiInstruction);
-        const openingHtml = pick("openingHtml", args.openingHtml);
-        if (!aiInstruction) return "缺少 aiInstruction（演出指令）。";
-        if (!openingHtml) return "缺少 openingHtml（开场画面）。";
-
-        const slug = stableSlug(title);
-        const now = new Date().toISOString();
-        const rarity = args.rarity === "rare" || args.rarity === "legend" || args.rarity === "encrypted" ? args.rarity : "common";
-        const durationTurns = Math.min(30, Math.max(1, Number(args.durationTurns) || 8));
-        const template: BlackMarketTheaterTemplate = {
-            id: `qa_theater_${slug}`,
-            title,
-            codeName: `QA-${slug.toUpperCase()}`,
-            subtitle: text(args.subtitle, 160) || pick("subtitle", ""),
-            synopsis: text(args.synopsis, 600) || pick("synopsis", ""),
-            storyText: text(args.storyText, 2000) || pick("storyText", ""),
-            tags: normalizeStringArray(args.tags, 8, 24).length
-                ? normalizeStringArray(args.tags, 8, 24)
-                : theaterDraft
-                    ? String(theaterDraft.tagsText ?? "").split(/[\s,，]+/).filter(Boolean).slice(0, 8)
-                    : [],
-            rarity,
-            glyph: text(args.glyph, 8) || "◆",
-            price: 0,
-            authorId: "qa_workshop",
-            authorName: "工坊",
-            source: "local",
-            version: 1,
-            durationTurns,
-            allowExternalControl: false,
-            openingHtml,
-            aiInstruction,
-            outputContract: text(args.outputContract, 12000) || pick("outputContract", "").slice(0, 12000),
-            renderRules: Array.isArray(args.renderRules)
-                ? (args.renderRules as BlackMarketTheaterTemplate["renderRules"])
-                : theaterDraft
-                    ? ((): BlackMarketTheaterTemplate["renderRules"] => {
-                        try { const r = JSON.parse(String(theaterDraft.renderRulesText ?? "[]")); return Array.isArray(r) ? r : []; } catch { return []; }
-                    })()
-                    : [],
-            renderCss: text(args.renderCss, 20000) || pick("renderCss", "").slice(0, 20000),
-            memorySummaryPrompt: text(args.memorySummaryPrompt, 12000) || pick("memorySummaryPrompt", "").slice(0, 12000),
-            purchaseCount: 0,
-            rating: 0,
-            createdAt: now,
-            updatedAt: now,
-        };
-        const result = upsertLocalTestTheater(`qa_${slug}`, template);
-        if (!result.ok) return `上架失败：${result.error ?? "夜间档案无效"}。`;
-        context?.onContentCreated?.({ type: "theater", refId: result.ownedTheater?.localId ?? `localtest_theater_qa_${slug}`, title });
-        return `✓ 已上架本机剧场「${title}」。请告诉用户：点输入框旁的预览按钮即可直接试演；剧场也在 黑市剧场 → 工作室 → 本机测试；重复上架同名剧场会自动更新。`;
-    },
-};
-
-// ── 草稿箱访问（游戏走 game-storage；黑市草稿存储在组件内，这里按同一 kv 键与记录形状读写）──
-
-const BM_DRAFTS_KEY = "ai_phone_black_market_studio_drafts_v1";
-
-type BmStudioDraftRecord = {
-    id: string;
-    title: string;
-    draft: Record<string, unknown>;
-    sourceTemplateId?: string;
-    sourceTemplateTitle?: string;
-    hasUnpublishedChanges?: boolean;
-    /** 资源集市来源标记：别人的作品，不能上架（与 black-market-app 同字段） */
-    importedFrom?: string;
-    createdAt: string;
-    updatedAt: string;
-};
-
-function loadBmDrafts(): BmStudioDraftRecord[] {
-    try {
-        const parsed = JSON.parse(kvGet(BM_DRAFTS_KEY) || "[]") as unknown;
-        if (!Array.isArray(parsed)) return [];
-        return parsed.filter((item): item is BmStudioDraftRecord =>
-            Boolean(item && typeof item === "object" && text((item as Record<string, unknown>).id, 160)));
-    } catch {
-        return [];
-    }
-}
-
-function saveBmDrafts(drafts: BmStudioDraftRecord[]): void {
-    kvSet(BM_DRAFTS_KEY, JSON.stringify(drafts.slice(0, 80)));
-}
-
 function norm(value: unknown): string {
     return String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 }
@@ -807,23 +641,23 @@ const readContentTool: QaContentTool = {
         type: "object",
         properties: {
             type: { type: "string", enum: ["app", "game"], description: "内容类型" },
-            name: { type: "string", description: "APP 名 / 游戏标题 / 剧场档案名（先用「清单」查有什么）" },
+            name: { type: "string", description: "APP 名 / 游戏标题（先用「清单」查有什么）" },
             page: { type: "number", description: "内容较长时分页返回，默认第 1 页" },
         },
         required: ["type", "name"],
     },
     description:
-        "读取一条本机内容的完整源码与字段：自定义 APP（含 HTML）、游戏（草稿箱优先，其次本机测试）、剧场（草稿箱优先，其次本机测试）。修改前先读，改完用对应的保存/安装工具写回。",
+        "读取一条本机内容的完整源码与字段：自定义 APP（含 HTML）、游戏（草稿箱优先，其次本机测试）。修改前先读，改完用对应的保存/安装工具写回。",
     schemaLines: [
         "  参数：",
         "    · type (必填) — app / game",
-        "    · name (必填) — APP 名 / 游戏标题 / 剧场档案名",
+        "    · name (必填) — APP 名 / 游戏标题",
         "    · page (可选) — 内容较长时分页，默认第 1 页",
         '  调用：[执行动作:读取本机内容({"type":"game","name":"五子棋"})]',
     ],
     async run(args) {
         const type = text(args.type, 20);
-        if(type === "theater")return "小剧场功能已移除。";
+        if (type === "theater") return "小剧场功能已移除。";
         const name = text(args.name, 80);
         if (!name) return "缺少 name。先用「清单」看看本机有什么。";
 
@@ -875,45 +709,6 @@ const readContentTool: QaContentTool = {
                 section("pickerHtml", t.pickerHtml),
             ].join("\n");
             return paginate(doc, args.page, `本机测试游戏「${t.title}」`);
-        }
-
-        if (type === "theater") {
-            const draft = loadBmDrafts().find((item) => norm(item.title) === norm(name));
-            if (draft) {
-                const d = draft.draft;
-                const doc = [
-                    `来源：草稿箱（标题「${draft.title}」）`,
-                    `发布关联：${draft.sourceTemplateId ? `已发布（档案 ${draft.sourceTemplateId}${draft.hasUnpublishedChanges ? "，有未发布改动" : ""}）` : "未发布"}`,
-                    `subtitle：${text(d.subtitle, 300) || "（无）"}`,
-                    `synopsis：${text(d.synopsis, 1000) || "（无）"}`,
-                    `storyText：${text(d.storyText, 3000) || "（无）"}`,
-                    `tags：${text(d.tagsText, 200) || "（无）"}`,
-                    section("aiInstruction", String(d.aiInstruction ?? "")),
-                    section("openingHtml", String(d.openingHtml ?? "")),
-                    section("outputContract", String(d.outputContract ?? "")),
-                    section("renderRules(JSON)", String(d.renderRulesText ?? "")),
-                    section("renderCss", String(d.renderCss ?? "")),
-                    section("memorySummaryPrompt", String(d.memorySummaryPrompt ?? "")),
-                ].join("\n");
-                return paginate(doc, args.page, `剧场草稿「${draft.title}」`);
-            }
-            const owned = loadBlackMarketState().ownedTheaters
-                .find((t) => isLocalTestTheaterId(t.localId) && norm(t.templateSnapshot.title) === norm(name));
-            if (!owned) return `草稿箱和本机测试里都没有找到「${name}」。先用「清单」确认名称。`;
-            const t = owned.templateSnapshot;
-            const doc = [
-                `来源：本机测试（localId ${owned.localId}）`,
-                `subtitle：${t.subtitle || "（无）"}`,
-                `synopsis：${t.synopsis || "（无）"}`,
-                `durationTurns：${t.durationTurns}`,
-                section("aiInstruction", t.aiInstruction),
-                section("openingHtml", t.openingHtml),
-                section("outputContract", t.outputContract),
-                section("renderRules(JSON)", JSON.stringify(t.renderRules)),
-                section("renderCss", t.renderCss),
-                section("memorySummaryPrompt", t.memorySummaryPrompt),
-            ].join("\n");
-            return paginate(doc, args.page, `本机测试剧场「${t.title}」`);
         }
 
         return "type 需为 app / game 之一。";
@@ -997,90 +792,6 @@ const saveGameDraftTool: QaContentTool = {
     },
 };
 
-// ── 保存剧场草稿（改草稿箱；只传要改的字段，未传的沿用原值）──
-
-const saveTheaterDraftTool: QaContentTool = {
-    name: "保存剧场草稿",
-    nativeName: "save_theater_draft",
-    parameters: {
-        type: "object",
-        properties: {
-            title: { type: "string", description: "档案名（匹配现有草稿则更新，否则新建）" },
-            aiInstruction: { type: "string", description: "给 AI 的完整演出指令（新建时必填）" },
-            openingHtml: { type: "string", description: "开场画面 HTML（新建时必填；整体覆盖）" },
-            openingHtmlAppend: { type: "string", description: "追加到草稿现有 openingHtml 末尾（超长开场分多轮写）" },
-            outputContract: { type: "string" },
-            renderRules: { type: "array", items: { type: "object", properties: { pattern: { type: "string" }, flags: { type: "string" }, className: { type: "string" }, template: { type: "string" } } } },
-            renderCss: { type: "string" }, memorySummaryPrompt: { type: "string" },
-            subtitle: { type: "string" }, synopsis: { type: "string" }, storyText: { type: "string" },
-            tags: { type: "array", items: { type: "string" } },
-        },
-        required: ["title"],
-    },
-    description:
-        "把剧场写进 黑市剧场 → 工作室 → 草稿箱：同名草稿会被更新（只覆盖传入的字段，保留发布关联，卡片会提示有未发布改动），没有则新建。改用户已有的草稿前先用「读取本机内容」看当前内容。",
-    schemaLines: [
-        "  参数：",
-        "    · title (必填) — 档案名（匹配现有草稿则更新，否则新建）",
-        "    · aiInstruction / openingHtml (新建时必填) — 演出指令 / 开场画面",
-        "    · openingHtmlAppend (可选) — 追加到现有 openingHtml 末尾（超长开场分多轮写）",
-        "    · outputContract / renderRules / renderCss / memorySummaryPrompt / subtitle / synopsis / storyText / tags (可选) — 只传要改的字段",
-        '  调用：[执行动作:保存剧场草稿({"title":"雨夜档案","synopsis":"新简介"})]',
-    ],
-    async run(args) {
-        const title = text(args.title, 80);
-        if (!title) return "缺少 title（档案名）。";
-        const drafts = loadBmDrafts();
-        const existing = drafts.find((item) => norm(item.title) === norm(title));
-        const base = existing?.draft ?? {
-            title, codeName: "QA", subtitle: "", synopsis: "", storyText: "", tagsText: "",
-            price: "0", authorName: "工坊", openingHtml: "", allowExternalControl: false,
-            aiInstruction: "", outputContract: "", renderRulesText: "[]", renderCss: "", memorySummaryPrompt: "",
-        };
-        const aiInstruction = typeof args.aiInstruction === "string" && args.aiInstruction.trim() ? args.aiInstruction : String(base.aiInstruction ?? "");
-        const openingAppend = typeof args.openingHtmlAppend === "string" ? args.openingHtmlAppend : "";
-        let openingHtml = typeof args.openingHtml === "string" && args.openingHtml.trim() ? args.openingHtml : String(base.openingHtml ?? "");
-        if (openingAppend) openingHtml = (openingHtml || "") + openingAppend;
-        if (openingHtml.length > 2_000_000) return "openingHtml 超过 2MB 上限。";
-        if (!aiInstruction.trim() || !openingHtml.trim()) {
-            return `草稿箱里没有「${title}」，新建草稿必须同时提供 aiInstruction 和 openingHtml。`;
-        }
-        const next = {
-            ...base,
-            title,
-            aiInstruction,
-            openingHtml,
-            outputContract: typeof args.outputContract === "string" ? args.outputContract : base.outputContract,
-            renderRulesText: Array.isArray(args.renderRules) ? JSON.stringify(args.renderRules) : String(base.renderRulesText ?? "[]"),
-            renderCss: typeof args.renderCss === "string" ? args.renderCss : base.renderCss,
-            memorySummaryPrompt: typeof args.memorySummaryPrompt === "string" ? args.memorySummaryPrompt : base.memorySummaryPrompt,
-            subtitle: typeof args.subtitle === "string" ? text(args.subtitle, 160) : base.subtitle,
-            synopsis: typeof args.synopsis === "string" ? text(args.synopsis, 600) : base.synopsis,
-            storyText: typeof args.storyText === "string" ? text(args.storyText, 2000) : base.storyText,
-            tagsText: Array.isArray(args.tags) ? normalizeStringArray(args.tags, 8, 24).join(",") : base.tagsText,
-        };
-        const now = new Date().toISOString();
-        const record: BmStudioDraftRecord = {
-            id: existing?.id ?? `qa_draft_${stableSlug(title)}`,
-            title,
-            draft: next,
-            sourceTemplateId: existing?.sourceTemplateId,
-            sourceTemplateTitle: existing?.sourceTemplateTitle,
-            // 关联已发布档案的草稿被改动：与 UI 存草稿一致，标记有未发布改动
-            hasUnpublishedChanges: existing?.sourceTemplateId ? true : undefined,
-            // 集市来源标记必须原样保留，否则让小坊改一次就把出处洗掉了
-            importedFrom: existing?.importedFrom,
-            createdAt: existing?.createdAt ?? now,
-            updatedAt: now,
-        };
-        saveBmDrafts([record, ...drafts.filter((item) => item.id !== record.id)]);
-        const linked = existing?.sourceTemplateId
-            ? "该草稿关联了已发布档案，卡片会显示「有未发布改动」，用户在编辑器点「更新发布」即可同步到共享市场。"
-            : "用户可在编辑器里点「本机测试」试演或「发布共享」上架。";
-        return `✓ 已${existing ? "更新" : "新建"}剧场草稿「${title}」（黑市剧场 → 工作室 → 草稿箱）。${linked}`;
-    },
-};
-
 // ── 本机内容清单 ──
 
 /** 关键词匹配：对一组字段做包含匹配，返回命中的字段标签；keyword 为空时返回 null（不过滤，列出全部）。 */
@@ -1105,7 +816,7 @@ const listContentTool: QaContentTool = {
         },
     },
     description:
-        "列出当前本机的自定义 APP、游戏/剧场草稿箱、本机测试游戏与剧场，用于确认安装结果或决定读取/修改哪个。传 keyword 可按关键词检索：只列出名称/简介/标签/源码等字段包含该词的条目，并标注命中字段。",
+        "列出当前本机的自定义 APP、游戏草稿箱、本机测试游戏，用于确认安装结果或决定读取/修改哪个。传 keyword 可按关键词检索：只列出名称/简介/标签/源码等字段包含该词的条目，并标注命中字段。",
     schemaLines: [
         "  参数：",
         "    · keyword (可选) — 按关键词过滤，只列出命中的条目；不填列出全部",
@@ -1169,21 +880,21 @@ const exportContentTool: QaContentTool = {
         type: "object",
         properties: {
             type: { type: "string", enum: ["app", "game"], description: "内容类型" },
-            name: { type: "string", description: "APP 名 / 游戏草稿标题 / 剧场草稿标题" },
+            name: { type: "string", description: "APP 名 / 游戏草稿标题" },
         },
         required: ["type", "name"],
     },
     description:
-        "把一条本机内容导出为文件下载（blob 下载，不刷新页面），用户可发给别人导入：APP 导出市场同款 zip 安装包（对方从应用市场上传导入）；游戏/剧场导出草稿 JSON（对方从草稿箱「从文件导入」）。游戏/剧场只支持草稿——本机测试内容先用对应的存草稿工具转成草稿再导出。",
+        "把一条本机内容导出为文件下载（blob 下载，不刷新页面），用户可发给别人导入：APP 导出市场同款 zip 安装包（对方从应用市场上传导入）；游戏导出草稿 JSON（对方从草稿箱「从文件导入」）。游戏只支持草稿——本机测试内容先用对应的存草稿工具转成草稿再导出。",
     schemaLines: [
         "  参数：",
         "    · type (必填) — app / game",
-        "    · name (必填) — APP 名 / 游戏草稿标题 / 剧场草稿标题",
+        "    · name (必填) — APP 名 / 游戏草稿标题",
         '  调用：[执行动作:导出文件({"type":"app","name":"番茄钟"})]',
     ],
     async run(args) {
         const type = text(args.type, 20);
-        if(type === "theater")return "小剧场功能已移除。";
+        if (type === "theater") return "小剧场功能已移除。";
         const name = text(args.name, 80);
         if (!name) return "缺少 name。先用「清单」看看本机有什么。";
         try {
@@ -1203,14 +914,6 @@ const exportContentTool: QaContentTool = {
                 const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
                 await downloadFile(blob, `${draft.title.trim() || "游戏草稿"}.json`);
                 return `已导出游戏草稿「${draft.title}」。对方在 游戏大厅 → 创作工坊 → 创建页 →「上传 HTML / 草稿」选择该文件即可导入。`;
-            }
-            if (type === "theater") {
-                const draft = loadBmDrafts().find((item) => norm(item.title) === norm(name));
-                if (!draft) return `剧场草稿箱里没有「${name}」。如果它在本机测试里，先用「编辑」改一处（会自动转成草稿）再导出。`;
-                const payload = { type: "ai-phone-theater-draft", version: 1, title: draft.title, draft: draft.draft };
-                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-                await downloadFile(blob, `${draft.title.trim() || "剧场草稿"}.json`);
-                return `已导出剧场草稿「${draft.title}」。对方在 黑市 → 工作室 → 创建发布 →「导入草稿文件」选择该文件即可导入。`;
             }
             return "type 需为 app / game 之一。";
         } catch (error) {
@@ -1238,30 +941,10 @@ const GAME_FIELD_MAP: Record<string, keyof GameTemplateDraft> = {
     tags: "tagsText",
 };
 
-/** theater 对外字段名 → 草稿内部字段 */
-const THEATER_FIELD_MAP: Record<string, string> = {
-    openingHtml: "openingHtml",
-    aiInstruction: "aiInstruction",
-    outputContract: "outputContract",
-    renderRules: "renderRulesText",
-    renderCss: "renderCss",
-    memorySummaryPrompt: "memorySummaryPrompt",
-    subtitle: "subtitle",
-    synopsis: "synopsis",
-    storyText: "storyText",
-    tags: "tagsText",
-};
-
 const EMPTY_GAME_DRAFT: Omit<GameTemplateDraft, "title"> = {
     codeName: "QA", subtitle: "", synopsis: "", playNote: "", coverImage: "",
     tagsText: "互动", authorName: "工坊", roleSlotsText: "[]", pickerHtml: "", gameHtml: "",
     allowExternalControl: false,
-};
-
-const EMPTY_THEATER_DRAFT: Record<string, unknown> = {
-    codeName: "QA", subtitle: "", synopsis: "", storyText: "", tagsText: "",
-    price: "0", authorName: "工坊", openingHtml: "", allowExternalControl: false,
-    aiInstruction: "", outputContract: "", renderRulesText: "[]", renderCss: "", memorySummaryPrompt: "",
 };
 
 function applyReplace(baseText: string, find: string, replace: string, all: boolean): { next: string; count: number } | { error: string } {
@@ -1297,34 +980,6 @@ function findOrMaterializeGameDraft(name: string): { record: GameHallDraft; mate
     };
 }
 
-/** 找剧场草稿；只有本机测试时自动物化成草稿 */
-function findOrMaterializeTheaterDraft(name: string): { record: BmStudioDraftRecord; materialized: boolean } | { error: string } {
-    const existing = loadBmDrafts().find((item) => norm(item.title) === norm(name));
-    if (existing) return { record: existing, materialized: false };
-    const owned = loadBlackMarketState().ownedTheaters
-        .find((t) => isLocalTestTheaterId(t.localId) && norm(t.templateSnapshot.title) === norm(name));
-    if (!owned) return { error: `草稿箱和本机测试里都没有「${name}」。先用「清单」确认名称。` };
-    const t = owned.templateSnapshot;
-    const now = new Date().toISOString();
-    return {
-        materialized: true,
-        record: {
-            id: `qa_draft_${stableSlug(t.title)}`,
-            title: t.title,
-            draft: {
-                title: t.title, codeName: t.codeName || "QA", subtitle: t.subtitle, synopsis: t.synopsis,
-                storyText: t.storyText, tagsText: t.tags.join(","), price: "0", authorName: t.authorName || "工坊",
-                openingHtml: t.openingHtml, allowExternalControl: t.allowExternalControl,
-                aiInstruction: t.aiInstruction, outputContract: t.outputContract,
-                renderRulesText: JSON.stringify(t.renderRules), renderCss: t.renderCss,
-                memorySummaryPrompt: t.memorySummaryPrompt,
-            },
-            createdAt: now,
-            updatedAt: now,
-        },
-    };
-}
-
 function saveGameDraftRecord(record: GameHallDraft, draft: GameTemplateDraft): void {
     const now = new Date().toISOString();
     const next: GameHallDraft = {
@@ -1336,25 +991,14 @@ function saveGameDraftRecord(record: GameHallDraft, draft: GameTemplateDraft): v
     saveGameDrafts([next, ...loadGameDrafts().filter((item) => item.id !== record.id)]);
 }
 
-function saveBmDraftRecord(record: BmStudioDraftRecord, draft: Record<string, unknown>): void {
-    const now = new Date().toISOString();
-    const next: BmStudioDraftRecord = {
-        ...record,
-        draft,
-        hasUnpublishedChanges: record.sourceTemplateId ? true : record.hasUnpublishedChanges,
-        updatedAt: now,
-    };
-    saveBmDrafts([next, ...loadBmDrafts().filter((item) => item.id !== record.id)]);
-}
-
-/** 统一「写入」的 game/theater 半边：按字段写草稿，允许逐字段建稿、append 分段追加 */
+/** 统一「写入」的 game 部分：按字段写草稿，允许逐字段建稿、append 分段追加 */
 export async function workbenchWriteLocal(args: Record<string, unknown>): Promise<string> {
     const type = text(args.type, 20);
-        if(type === "theater")return "小剧场功能已移除。";
+    if (type === "theater") return "小剧场功能已移除。";
     const name = text(args.name, 80);
     const content = typeof args.content === "string" ? args.content : "";
     const append = args.append === true;
-    if (!name) return "写入 game/theater 需要 name（草稿标题）。";
+    if (!name) return "写入 game 需要 name（草稿标题）。";
     if (!content) return "缺少 content。";
 
     if (type === "game") {
@@ -1376,32 +1020,13 @@ export async function workbenchWriteLocal(args: Record<string, unknown>): Promis
         return `✓ 已写入游戏草稿「${name}」的 ${key}（当前 ${next.length.toLocaleString()} 字符${append ? "，本次为追加" : ""}）。继续写其他字段或分段追加；全部写完后用「发布」type=game 装进本机测试。`;
     }
 
-    if (type === "theater") {
-        const key = text(args.field, 40) || "openingHtml";
-        const mapped = THEATER_FIELD_MAP[key];
-        if (!mapped) return `theater 没有字段「${key}」。可用：${Object.keys(THEATER_FIELD_MAP).join("、")}。`;
-        if (key === "renderRules") {
-            try { if (!Array.isArray(JSON.parse(content))) throw new Error(); } catch { return "renderRules 需为 JSON 数组文本。"; }
-        }
-        const drafts = loadBmDrafts();
-        const existing = drafts.find((item) => norm(item.title) === norm(name));
-        const base: Record<string, unknown> = existing?.draft ?? { title: name, ...EMPTY_THEATER_DRAFT };
-        const prev = String(base[mapped] ?? "");
-        const next = append ? prev + content : content;
-        if (next.length > WB_FIELD_CHAR_LIMIT) return `${key} 超过 ${WB_FIELD_CHAR_LIMIT.toLocaleString()} 字符上限。`;
-        const now = new Date().toISOString();
-        const record: BmStudioDraftRecord = existing ?? { id: `qa_draft_${stableSlug(name)}`, title: name, draft: base, createdAt: now, updatedAt: now };
-        saveBmDraftRecord(record, { ...base, title: name, [mapped]: next });
-        return `✓ 已写入剧场草稿「${name}」的 ${key}（当前 ${next.length.toLocaleString()} 字符${append ? "，本次为追加" : ""}）。继续写其他字段或分段追加；全部写完后用「发布」type=theater 上架本机测试。`;
-    }
-
-    return "type 需为 game / theater（app 走包内 path 写入，repo 走仓库路径写入）。";
+    return "type 需为 game（app 走包内 path 写入，repo 走仓库路径写入）。";
 }
 
 /** 统一「编辑」的本机半边：find/replace 改草稿字段 / 应用暂存文件 / 已装 APP */
 export async function workbenchEditLocal(args: Record<string, unknown>, context?: WbContext): Promise<string> {
     const type = text(args.type, 20);
-        if(type === "theater")return "小剧场功能已移除。";
+    if (type === "theater") return "小剧场功能已移除。";
     const name = text(args.name, 80);
     const find = typeof args.find === "string" ? args.find : "";
     const replace = typeof args.replace === "string" ? args.replace : "";
@@ -1453,28 +1078,13 @@ export async function workbenchEditLocal(args: Record<string, unknown>, context?
         return `✓ 已替换游戏草稿「${name}」${key} 的 ${result.count} 处${note}。改完用「发布」type=game 重新安装生效。`;
     }
 
-    if (type === "theater") {
-        if (!name) return "缺少 name（剧场档案名）。";
-        const key = text(args.field, 40) || "openingHtml";
-        const mapped = THEATER_FIELD_MAP[key];
-        if (!mapped) return `theater 没有字段「${key}」。可用：${Object.keys(THEATER_FIELD_MAP).join("、")}。`;
-        const found = findOrMaterializeTheaterDraft(name);
-        if ("error" in found) return found.error;
-        const base = found.record.draft;
-        const result = applyReplace(String(base[mapped] ?? ""), find, replace, all);
-        if ("error" in result) return `剧场「${name}」的 ${key}：${result.error}`;
-        saveBmDraftRecord(found.record, { ...base, [mapped]: result.next });
-        const note = found.materialized ? "（该剧场原本只在本机测试，已自动转为草稿）" : "";
-        return `✓ 已替换剧场草稿「${name}」${key} 的 ${result.count} 处${note}。改完用「发布」type=theater 重新上架生效。`;
-    }
-
     return "type 需为 app / game（repo 编辑由仓库路由处理）。";
 }
 
 /** 统一「发布」的本机半边：暂存组包 / 单文件安装 / 草稿安装上架 */
 export async function workbenchPublishLocal(args: Record<string, unknown>, context?: WbContext): Promise<string> {
     const type = text(args.type, 20);
-        if(type === "theater")return "小剧场功能已移除。";
+    if (type === "theater") return "小剧场功能已移除。";
     const name = text(args.name, 80);
     const findTool = (native: string) => QA_CONTENT_TOOLS.find((tool) => tool.nativeName === native)!;
 
@@ -1501,10 +1111,6 @@ export async function workbenchPublishLocal(args: Record<string, unknown>, conte
     if (type === "game") {
         if (!name) return "缺少 name（草稿标题）。";
         return findTool("install_local_game").run({ title: name, fromDraft: true }, context);
-    }
-    if (type === "theater") {
-        if (!name) return "缺少 name（草稿标题）。";
-        return findTool("install_local_theater").run({ title: name, fromDraft: true }, context);
     }
     return "type 需为 app / game（repo 由仓库路由处理）。";
 }

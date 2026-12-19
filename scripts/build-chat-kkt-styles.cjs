@@ -22,12 +22,31 @@ console.log(`Built both styles from one shared source: ${out}`);
 
 if (process.argv.includes('--sync-builtins')) {
   const cssFile = path.join(root, '../../lib/builtin-chat-css.ts');
-  const schemes = JSON.parse(fs.readFileSync(cssFile, 'utf8').split(' = ')[1].trim().replace(/;$/, ''));
-  for (const scheme of schemes) {
-    const filename = scheme.id === 'builtin-kakao-single' ? 'ii-chat-kkt-glass-v0.30.4.css' : 'ii-chat-kkt-flat-v1.4.4.css';
-    scheme.css = fs.readFileSync(path.join(out, filename), 'utf8');
-  }
-  fs.writeFileSync(cssFile, '// Optional conversation skins; generated from design/chat-kkt.\nexport const BUILTIN_CHAT_CSS_SCHEMES = ' + JSON.stringify(schemes, null, 2) + ';\n');
+  // Keep the two exported strings byte-for-byte identical to the standalone files.
+  // Store the shared layout once in the client bundle.
+  const skins = [
+    ['builtin-kakao-single', 'kakao经典悬浮ui', 'ii-chat-kkt-glass-v0.30.4.css'],
+    ['builtin-kakao-group', 'kakao经典平面ui', 'ii-chat-kkt-flat-v1.4.4.css'],
+  ];
+  let shared;
+  const rows = skins.map(([id, name, filename]) => {
+    const css = fs.readFileSync(path.join(out, filename), 'utf8');
+    const start = css.indexOf('@layer');
+    const end = css.indexOf('\n', css.indexOf('/* ===== 共通气泡/布局/语音/卡片 END ===== */'));
+    if (start < 0 || end <= start) throw new Error('Missing common CSS markers');
+    const middle = css.slice(start, end);
+    if (shared !== undefined && shared !== middle) throw new Error('Inconsistent common CSS');
+    shared = middle;
+    const meta = { id, name, target: 'chat_session', createdAt: '2026-11-20T00:00:00.000Z', builtIn: true };
+    return `  { ...${JSON.stringify(meta)}, css: [${JSON.stringify(css.slice(0, start))}, sharedLayout, ${JSON.stringify(css.slice(end))}].join("") }`;
+  });
+  fs.writeFileSync(cssFile, [
+    '// Optional conversation skins; generated from design/chat-kkt.',
+    `const sharedLayout = ${JSON.stringify(shared)};`,
+    'export const BUILTIN_CHAT_CSS_SCHEMES = [',
+    rows.join(',\n'),
+    '];', '',
+  ].join('\n'));
   const source = fs.readFileSync(path.join(root, 'common.js'), 'utf8');
   const ts = require('typescript');
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;

@@ -14,7 +14,7 @@ import { parseQaFileMarker } from "@/lib/qa-computer-tools";
 import { mdiHammerWrench } from "@mdi/js";
 import { CustomAppRunner } from "@/components/app-market/custom-app-runner";
 import { CustomAppForegroundBoundary } from "@/components/app-market/custom-app-failure";
-import { GameHubApp } from "@/components/game/game-hub-app";
+import { GameHubApp } from "./deferred-apps";
 import { getInstalledCustomApp } from "@/lib/custom-app-storage";
 import type { QaCreatedContent } from "@/lib/qa-agent-tools";
 import {

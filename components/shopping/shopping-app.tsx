@@ -49,6 +49,13 @@ import {
   formatShoppingPaymentAmountForHistory,
   formatShoppingPaymentRequestItems,
   type ShoppingPaymentStatus,
+  formatShoppingDateTime,
+  getStableShoppingHash,
+  normalizeDeliveryMinutes,
+  normalizeDeliverySettings,
+  DEFAULT_DELIVERY_MIN_MINUTES,
+  DEFAULT_DELIVERY_MAX_MINUTES,
+  buildShoppingShippingTimeline as buildShippingTimeline,
 } from "@/lib/shopping-payment-request";
 import { createDefaultShoppingState, loadShoppingState, saveShoppingState, SHOPPING_STATE_UPDATED_EVENT } from "@/lib/shopping-storage";
 import type { ShoppingAddress, ShoppingCartItem, ShoppingCategory, ShoppingOrder, ShoppingProduct, ShoppingRegion, ShoppingShippingEvent, ShoppingState } from "@/lib/shopping-types";
@@ -118,8 +125,6 @@ type ResolvedShoppingShipping = {
   timeline: ShoppingShippingEvent[];
 };
 
-const DEFAULT_DELIVERY_MIN_MINUTES = 60;
-const DEFAULT_DELIVERY_MAX_MINUTES = 180;
 
 const SHOPPING_TABS: Array<{ id: ShoppingTabId; label: string; icon: LucideIcon }> = [
   { id: "home", label: "商城", icon: Home },
@@ -145,28 +150,6 @@ function formatShoppingAmount(amount: number, currency: WalletCurrency = "CNY"):
   if (currency !== "CNY") return formatCurrencyAmount(amount, currency);
   const safeAmount = Number.isFinite(amount) ? Math.max(0, amount) : 0;
   return `¥${Number.isInteger(safeAmount) ? safeAmount : safeAmount.toFixed(2).replace(/\.00$/, "")}`;
-}
-
-function formatShoppingDateTime(date: Date): string {
-  return date.toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function getStableShoppingHash(value: string): number {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
-  }
-  return hash;
-}
-
-function normalizeDeliveryMinutes(value: number, fallback: number): number {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.min(10080, Math.max(1, Math.round(value)));
 }
 
 function normalizeShoppingSearchValue(value: string): string {
@@ -223,48 +206,6 @@ function orderMatchesSearch(order: ShoppingOrder, normalizedQuery: string, nowMs
       item.previewIcon,
     ]),
   ], normalizedQuery);
-}
-
-function normalizeDeliverySettings(settings: Pick<ShoppingState["settings"], "deliveryMinMinutes" | "deliveryMaxMinutes">) {
-  const min = normalizeDeliveryMinutes(settings.deliveryMinMinutes, DEFAULT_DELIVERY_MIN_MINUTES);
-  const max = normalizeDeliveryMinutes(settings.deliveryMaxMinutes, DEFAULT_DELIVERY_MAX_MINUTES);
-  return {
-    deliveryMinMinutes: Math.min(min, max),
-    deliveryMaxMinutes: Math.max(min, max),
-  };
-}
-
-function pickShoppingDurationMinutes(orderId: string, minMinutes: number, maxMinutes: number): number {
-  const range = Math.max(0, maxMinutes - minMinutes);
-  if (range === 0) return minMinutes;
-  return minMinutes + (getStableShoppingHash(`${orderId}:delivery`) % (range + 1));
-}
-
-function addShoppingMinutes(date: Date, minutes: number): Date {
-  return new Date(date.getTime() + minutes * 60 * 1000);
-}
-
-function buildShippingTimeline(orderId: string, orderedAt: Date, settings: ShoppingState["settings"]): ShoppingShippingEvent[] {
-  const deliverySettings = normalizeDeliverySettings(settings);
-  const totalMinutes = pickShoppingDurationMinutes(
-    orderId,
-    deliverySettings.deliveryMinMinutes,
-    deliverySettings.deliveryMaxMinutes,
-  );
-  const shippedOffset = Math.max(1, Math.floor(totalMinutes * 0.18));
-  const deliveringOffset = Math.max(shippedOffset, Math.floor(totalMinutes * 0.55));
-  const timeline = [
-    { status: "ordered" as const, label: "已下单", date: orderedAt },
-    { status: "shipped" as const, label: "已发货", date: addShoppingMinutes(orderedAt, Math.min(shippedOffset, totalMinutes)) },
-    { status: "delivering" as const, label: "配送中", date: addShoppingMinutes(orderedAt, Math.min(deliveringOffset, totalMinutes)) },
-    { status: "delivered" as const, label: "已到货", date: addShoppingMinutes(orderedAt, totalMinutes) },
-  ];
-  return timeline.map(event => ({
-    status: event.status,
-    label: event.label,
-    timeLabel: formatShoppingDateTime(event.date),
-    timestamp: event.date.toISOString(),
-  }));
 }
 
 function resolveOrderShipping(order: ShoppingOrder, nowMs: number): ResolvedShoppingShipping {

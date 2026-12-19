@@ -28,8 +28,11 @@ const _fixedKeys: string[] = [
     "ai_phone_vn_scenes_v1",
     "ai_phone_vn_sprites_v1",
     "ai_phone_character_world_layout_v1",
+    "ai_phone_black_market_state_v1",
+    "ai_phone_black_market_user_id_v1",
+    "ai_phone_black_market_scene_sessions_v1",
 ];
-const _dynamicPrefixes: string[] = ["ai_phone_cocreate_events_"];
+const _dynamicPrefixes: string[] = ["ai_phone_cocreate_events_", "ai_phone_black_market_theater_events_"];
 
 export function registerKvMigration(lsKey: string): void {
     _fixedKeys.push(lsKey);

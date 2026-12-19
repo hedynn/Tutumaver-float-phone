@@ -1,5 +1,6 @@
 "use client";
 
+import { copyTextToClipboard } from "@/lib/clipboard";
 import { placeChatContextMenu } from "../chat/chat-context-menu-position";
 
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from "react";
@@ -444,7 +445,7 @@ export function ReadingViewer({ book, onBack }: Props) {
                 <div className="ctx-menu reading-annotation-menu" onClick={(e) => e.stopPropagation()}>
                     <button
                         onClick={() => {
-                            copyToClipboard(annotation.content);
+                            copyTextToClipboard(annotation.content);
                             setActiveAnnotationId(null);
                         }}
                         className="ctx-menu-btn"
@@ -987,24 +988,6 @@ export function ReadingViewer({ book, onBack }: Props) {
     const openNavigationDialog = () => {
         setShowNavigationDialog(true);
     };
-
-    const copyToClipboard = useCallback((text: string) => {
-        const fallbackCopy = () => {
-            const ta = document.createElement("textarea");
-            ta.value = text;
-            ta.style.cssText = "position:fixed;left:-9999px;top:-9999px;opacity:0";
-            document.body.appendChild(ta);
-            ta.focus();
-            ta.select();
-            try { document.execCommand("copy"); } catch {}
-            document.body.removeChild(ta);
-        };
-        if (navigator.clipboard?.writeText) {
-            navigator.clipboard.writeText(text).catch(fallbackCopy);
-        } else {
-            fallbackCopy();
-        }
-    }, []);
 
     const closeReadingMessageMenu = useCallback(() => {
         setReadingMessageMenu(null);
@@ -2141,7 +2124,7 @@ export function ReadingViewer({ book, onBack }: Props) {
                             onCurrentPage={setPdfCurrentPage}
                             jumpToPage={pdfJumpPage}
                             onJumpComplete={handlePdfJumpComplete}
-                            onCopyAnnotation={copyToClipboard}
+                            onCopyAnnotation={copyTextToClipboard}
                             onDeleteAnnotation={handleDeleteReadingAnnotation}
                             zoom={readingConfig.pdfZoom ?? 1}
                             preloadRadius={readingConfig.pdfPreloadRadius ?? 3}
@@ -2485,7 +2468,7 @@ export function ReadingViewer({ book, onBack }: Props) {
                     <button
                         type="button"
                         onClick={() => {
-                            copyToClipboard(activeReadingMenuMessage.content);
+                            copyTextToClipboard(activeReadingMenuMessage.content);
                             closeReadingMessageMenu();
                         }}
                         className="ctx-menu-btn"

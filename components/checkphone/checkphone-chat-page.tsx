@@ -691,8 +691,8 @@ export function CheckPhoneChatPage({
       groups: [],
       momentsFeed: [],
       contacts: [],
-    }, false);
-  }, [character.id, dataRevision, loaded, snapshot?.payload]);
+    }, false, selectedConversationId ?? selectedGroupId);
+  }, [character.id, dataRevision, loaded, snapshot?.payload, selectedConversationId, selectedGroupId]);
   const { findAvatar, phoneOwnerAvatar, userAvatar, checkPhoneUserDisplayName } = useCheckPhoneAvatars(character);
   const avatarByName = (name: string) => findAvatar(name);
   const avatarForIdentity = (id: string | undefined, label: string) => findAvatar(label, id);

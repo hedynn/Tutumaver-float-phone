@@ -1,4 +1,5 @@
 "use client";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import {bubbleContextAnchor,placeChatContextMenu,type ContextMenuAnchor} from "./chat-context-menu-position";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -77,24 +78,6 @@ function isHiddenMascotPlaceholder(msg: MascotMsg): boolean {
 
 function getMascotMessageText(msg: MascotMsg): string {
     return msg.displayText || msg.text || "";
-}
-
-function copyTextToClipboard(text: string): void {
-    const fallbackCopy = () => {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.style.cssText = "position:fixed;left:-9999px;top:-9999px;opacity:0";
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        try { document.execCommand("copy"); } catch {}
-        document.body.removeChild(ta);
-    };
-    if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(text).catch(fallbackCopy);
-    } else {
-        fallbackCopy();
-    }
 }
 
 function MascotAvatar({ src, alt }: { src: string; alt: string }) {

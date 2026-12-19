@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -36,26 +37,6 @@ const STEAM_TABS: Array<{ id: SteamTabId; label: string }> = [
   { id: "library", label: "游戏库" },
 ];
 
-
-function formatSteamRelativeTime(iso: string): string {
-  const value = new Date(iso);
-  if (Number.isNaN(value.getTime())) return iso;
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterdayStart = new Date(todayStart);
-  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
-  const hhmm = value.toLocaleTimeString("zh-CN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  if (value >= todayStart) return `今天 ${hhmm}`;
-  if (value >= yesterdayStart) return `昨天 ${hhmm}`;
-  return value.toLocaleDateString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-  }).replace(/\//g, ".") + ` ${hhmm}`;
-}
 
 function formatSteamDaysAgo(iso: string): string {
   const value = new Date(iso);
@@ -415,7 +396,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
                     <span>
                       {activeEntry.section === "wishlist"
                         ? formatPrice(activeEntry.price)
-                        : formatSteamRelativeTime(activeEntry.lastPlayedAt)}
+                        : formatCheckPhoneRelativeTime(activeEntry.lastPlayedAt)}
                     </span>
                   </div>
                 </div>

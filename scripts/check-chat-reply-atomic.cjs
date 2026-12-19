@@ -12,7 +12,9 @@ const fixture = `
 export { chatDb } from "./lib/chat-db";
 export { hydrateKvDb } from "./lib/kv-db";
 export { hydrateChatStorage, loadChatMessages, loadChatSessions, replaceGroupResponseRound,
-         replaceResponseBatchWithParts, compareChatMessages } from "./lib/chat-storage";
+         replaceResponseBatchWithParts, compareChatMessages, upsertImportedChatMessage,
+         editChatMessage, retractChatMessage, deleteChatMessage, reassignChatSessionMessages,
+         updateMessageMediaData, replaceMessageWithParts, getLastVisibleSessionMessage } from "./lib/chat-storage";
 export { isChatReplyPhoto, replyTextWithoutPhotoDirectives } from "./lib/chat-reply-photo";
 export { parseAIResponse } from "./lib/rich-message-parser";
 export { parseGroupChatResponse } from "./lib/group-chat-engine";`;
@@ -161,5 +163,26 @@ function createReplyEditor(session, {customStatusActive = false, bodyOnly = fals
     assert.equal(rows[0].statusRegionMode, scenario.expected);
     assert(rows.slice(1).every(row => !row.statusRegionMode));
   }
+  // Consumers may mutate returned arrays. Every write path must refresh the shared index.
+  const sessionId = "index-check";
+  const read = () => api.loadChatMessages(sessionId);
+  for (const order of [2, 0, 1]) api.upsertImportedChatMessage({
+    id: "test-" + order, sessionId, order, content: "item" + order, role: "user",
+  });
+  read().reverse().pop();
+  assert.deepEqual(read().map(m => m.order), [0, 1, 2]);
+  api.editChatMessage("test-2", "edited");
+  assert.equal(api.getLastVisibleSessionMessage(sessionId).content, "edited");
+  api.updateMessageMediaData("test-2", { label: "updated" });
+  assert.equal(read().at(-1).mediaData.label, "updated");
+  api.retractChatMessage("test-2");
+  assert.equal(read().at(-1).isRetracted, true);
+  api.deleteChatMessage("test-2");
+  assert.equal(read().length, 2);
+  api.replaceMessageWithParts("test-1", [{content:"a"}, {content:"b"}]);
+  assert.deepEqual(read().map(m => m.content), ["item0", "a", "b"]);
+  api.reassignChatSessionMessages(sessionId, "target");
+  assert.equal(read().length, 0);
+  assert.equal(api.loadChatMessages("target", 2).length, 2);
   console.log("PASS: real private/group editor and IndexedDB; write/preview errors roll back, draft kept, double tap ignored, successful edit preserves photos, stickers, historical modes, order and preview");
 })().then(()=>{dom.window.close();process.exit(0);}).catch(error=>{console.error(error);process.exit(1);});

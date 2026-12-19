@@ -1,5 +1,5 @@
 import { buildSingleSourcePayload, getBackupModules } from "../data-management/backup";
-import { importSource } from "../data-management/idb";
+import { createKvReader, importSource } from "../data-management/idb";
 import { createMediaCollector, utf8Bytes, type MediaResolver } from "../data-management/serializers";
 import type { DataModuleId, ModulePayload } from "../data-management/types";
 import { kvGet, kvSet, registerKvMigration } from "../kv-db";
@@ -424,6 +424,7 @@ async function runCloudBackupInternal(
   const existingMedia = await listExistingMedia(config, healthy);
 
   const totalSources = Math.max(1, modules.reduce((sum, module) => sum + module.sources.length, 0));
+  const readKv = createKvReader(modules);
   let completedSources = 0;
   for (let i = 0; i < modules.length; i += 1) {
     const dataModule = modules[i];
@@ -441,7 +442,7 @@ async function runCloudBackupInternal(
       onProgress({ percent: spanStart, detail: `读取 ${label} · ${sourceLabel}…` });
 
       const collector = createMediaCollector();
-      const built = await buildSingleSourcePayload(dataModule, sourceIndex, { excludeMedia: options.excludeMedia }, collector);
+      const built = await buildSingleSourcePayload(dataModule, sourceIndex, { excludeMedia: options.excludeMedia }, collector, readKv);
       if (built.warnings.length > 0) throw new Error(built.warnings.join("；"));
       let json: string | null = JSON.stringify(built.payload);
       built.payload = null as unknown as typeof built.payload;
