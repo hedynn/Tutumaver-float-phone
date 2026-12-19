@@ -10,7 +10,6 @@ import { AndroidLocalBackupScheduler } from "@/components/settings/android-local
 import { CloudBackupScheduler } from "@/components/cloud-backup-scheduler";
 import { MediaMaintenanceScheduler } from "@/components/media-maintenance-scheduler";
 import { DesktopShell } from "./desktop-shell";
-import { OfflinePushRevampAnnouncement } from "./offline-push-revamp-announcement";
 import { preparePhoneLockForFirstPaint, type PreparedPhoneLock } from "@/lib/phone-lock-startup";
 import { MusicProvider } from "@/lib/music-context";
 import { startContactRecommendationScheduler } from "@/lib/contact-recommendation";
@@ -214,7 +213,6 @@ export function MainApp() {
               initialThemeProfile={preparedDesktopTheme?.profile}
               initialThemeAssets={preparedDesktopTheme?.assets}
             />
-            <OfflinePushRevampAnnouncement />
             <CloudBackupScheduler />
             <AndroidLocalBackupScheduler />
             <MediaMaintenanceScheduler />

@@ -133,35 +133,6 @@
   flex: 1;
 }
 
-.offline-push-revamp-notice {
-  width: min(82%, 330px);
-  max-width: 330px;
-}
-
-.offline-push-revamp-icon {
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--c-accent, #6688b5);
-  background: color-mix(in srgb, var(--c-accent, #6688b5) 14%, transparent);
-}
-
-.offline-push-revamp-notice .modal-body {
-  display: grid;
-  gap: 10px;
-  text-align: left;
-}
-
-.offline-push-revamp-actions {
-  display: flex;
-}
-
-.offline-push-revamp-actions .ui-btn {
-  min-height: 44px;
-}
-
 .cloud-deployment-scope-dialog {
   width: min(84%, 340px);
   max-width: 340px;

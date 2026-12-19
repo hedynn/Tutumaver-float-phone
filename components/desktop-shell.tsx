@@ -64,11 +64,16 @@ import "@/lib/qa-error-log";
 import { DiaryApp } from "@/components/diary/diary-app";
 import { XiaohongshuApp } from "@/components/xiaohongshu/xiaohongshu-app";
 import { StoryAppHost } from "@/components/story/story-app-host";
+import ReadingApp from "@/components/reading/reading-app";
+import MapApp from "@/components/map/map-app";
 import { DwellingApp } from "@/components/dwelling/dwelling-app";
 import { MascotFloat } from "@/components/mascot/mascot-float";
 import { MascotPreviewHost } from "@/components/mascot/mascot-preview-host";
 import { useMusicControlsOptional } from "@/lib/music-context";
 import { PhoneResourcesApp, type ResourceSubPage } from "@/components/phone-resources-app";
+import { CheckPhoneApp } from "@/components/checkphone/checkphone-app";
+import { ShoppingApp } from "@/components/shopping/shopping-app";
+import { GameHubApp } from "@/components/game/game-hub-app";
 import { AppMarketApp } from "@/components/app-market/app-market-app";
 import { CustomAppRunner } from "@/components/app-market/custom-app-runner";
 import { CustomAppForegroundBoundary } from "@/components/app-market/custom-app-failure";
@@ -186,11 +191,6 @@ import { sendBrowserNotification } from "@/lib/browser-notification";
 import type { ChatSharePayload } from "@/lib/chat-share";
 import { completePendingMcpOAuthCallback } from "@/lib/tool-executor";
 import { LayoutGrid, LoaderCircle, RefreshCw } from "lucide-react";
-
-// Register legacy appearance settings before hydration even when Reading is unopened.
-import "@/lib/reading-appearance";
-
-import { ReadingApp, MapApp, ShoppingApp, CheckPhoneApp, GameHubApp } from "./deferred-apps";
 
 const EMOJI_FONTS = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla"';
 
