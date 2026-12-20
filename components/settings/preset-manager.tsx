@@ -1,7 +1,9 @@
 "use client";
 
+import { DetailActions } from "./detail-actions";
+
 import { useState, useEffect, useRef, useContext, useCallback, useMemo } from "react";
-import { Plus, Upload, Download, Trash2, RotateCcw, ChevronLeft, ChevronDown, GripVertical, MessageSquare, AlertCircle, Maximize2, Copy, Replace, CheckSquare, Check, Filter, MoreHorizontal } from "lucide-react";
+import { Plus, Upload, Download, Trash2, RotateCcw, ChevronLeft, ChevronDown, GripVertical, MessageSquare, AlertCircle, Maximize2, Replace, CheckSquare, Check, Filter, MoreHorizontal } from "lucide-react";
 import {
     loadPresets,
     savePresets,
@@ -648,11 +650,17 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
     }, [persist, presets]);
 
     useEffect(() => {
-        if (viewMode !== "list") {
-            setSubpageRightAction("presets", null);
-            return;
-        }
-        setSubpageRightAction("presets",
+        setSubpageRightAction("presets", viewMode === "detail" ? (
+            activePreset && (
+                <DetailActions label="预设"
+                    onCopy={() => duplicatePreset(activePreset)}
+                    onExport={() => setConfirmExportId(activePreset.id)}
+                    {...(activePreset.builtIn
+                        ? { onReset: () => setConfirmResetId(activePreset.id) }
+                        : { onDelete: () => setConfirmDeleteId(activePreset.id) })}
+                />
+            )
+        ) : (
             <div className="flex items-center gap-2">
                 <button
                     type="button"
@@ -671,9 +679,9 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                     <span>新建预设</span>
                 </button>
             </div>
-        );
+        ));
         return () => setSubpageRightAction("presets", null);
-    }, [addPreset, setSubpageRightAction, viewMode]);
+    }, [activePreset, addPreset, duplicatePreset, setSubpageRightAction, viewMode]);
 
     const updatePreset = (id: string, updates: Partial<PresetConfig>) => {
         persist(presets.map(p => p.id === id ? { ...p, ...updates, updatedAt: Date.now() } : p));
@@ -1135,47 +1143,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                         const enabledGenerationParameters = resolveEnabledGenerationParameters(preset);
                         return (
                             <div key={preset.id} className="flex flex-col gap-4 pb-[24px]">
-                                <div className="flex justify-center gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => duplicatePreset(preset)}
-                                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[20px] border border-black/10 bg-white px-4 text-xs font-bold text-gray-800 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-95"
-                                    >
-                                        <Copy size={15} strokeWidth={1.8} />
-                                        <span>复制预设</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setConfirmExportId(preset.id)}
-                                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95"
-                                    >
-                                        <Download size={15} strokeWidth={1.8} />
-                                        <span>导出预设</span>
-                                    </button>
-                                    {preset.builtIn ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => setConfirmResetId(preset.id)}
-                                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[20px] border border-black/10 bg-white px-4 text-xs font-bold text-gray-800 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-95"
-                                            title="重置为默认"
-                                        >
-                                            <RotateCcw size={15} strokeWidth={1.8} />
-                                            <span>重置默认</span>
-                                        </button>
-                                    ) : (
-                                        <>
-                                            <button
-                                                type="button"
-                                                onClick={() => setConfirmDeleteId(preset.id)}
-                                                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[20px] border border-black/10 bg-white px-4 text-xs font-bold text-[var(--c-danger)] shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-95"
-                                            >
-                                                <Trash2 size={15} strokeWidth={1.8} />
-                                                <span>删除预设</span>
-                                            </button>
-                                        </>
-                                    )}
-                                </div>
-                                <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-black">Preset Info</h2>
+                                <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">Preset Info</h2>
                                 <div className="ui-entry-card" style={{ cursor: "default" }}>
                                         <div className="flex flex-col gap-2">
                                             <div className="flex justify-between items-center">

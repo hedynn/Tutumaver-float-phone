@@ -8,17 +8,22 @@
 }
 .settings-main-menu :is(.card-desc,.card-featured-desc,.settings-account-sub){color:#797e85}
 [data-phone-appearance="night"] .settings-main-menu :is(.card-desc,.card-featured-desc,.settings-account-sub){color:var(--settings-muted)}
-/* Keep the group title centered between equally sized header columns. */
-.settings-unified .page-header-content:has(.regex-group-actions) {
+/* Keep the detail title centered between equally sized header columns. */
+.settings-unified .page-header-content:has(.settings-detail-actions) {
   grid-template-columns: 88px minmax(0, 1fr) 88px;
 }
-.settings-unified .page-header-content:has(.regex-group-actions) .page-title {
+.settings-unified .page-header-content:has(.settings-detail-actions > button:nth-child(3)) {
+  grid-template-columns: 120px minmax(0, 1fr) 120px;
+  padding-inline: 8px;
+}
+.settings-detail-actions:has(> button:nth-child(3)) button { width: 40px; }
+.settings-unified .page-header-content:has(.settings-detail-actions) .page-title {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.regex-group-actions { display: flex; }
-.regex-group-actions button {
+.settings-detail-actions { display: flex; }
+.settings-detail-actions button {
   display: grid;
   place-items: center;
   width: 44px;
@@ -29,8 +34,8 @@
   box-shadow: none;
   color: var(--settings-ink);
 }
-.regex-group-actions .regex-group-delete { color: var(--c-danger); }
-.regex-group-actions button:active { opacity: .5; }
+.settings-detail-actions .settings-detail-delete { color: var(--c-danger); }
+.settings-detail-actions button:active { opacity: .5; }
 .settings-unified .page-body{background:var(--settings-background)}
 .settings-unified :is(.page-header,.page-header-safe-area,.page-header-content){background:var(--settings-background);box-shadow:none;backdrop-filter:none}
 .settings-unified :is(.card-card,.card-featured,.card-hero,.g-card,.app-card,.ui-config-card,.ui-entry-card,.ui-collapsible,.settings-account-card,.binding-choice-card,.binding-aux-select,.binding-detail-card,.settings-option-group,.ui-group-card,.menu-group){background:var(--settings-card)!important;color:var(--settings-ink);border:0;border-radius:16px;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}

@@ -1,5 +1,7 @@
 "use client";
 
+import { DetailActions } from "./detail-actions";
+
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { useState, useEffect, useRef, useContext, useCallback, useMemo } from "react";
 import { Plus, Trash2, Download, Database, Play, Upload, ChevronLeft, AlertCircle, Maximize2, X, Replace, Copy, Check } from "lucide-react";
@@ -291,15 +293,10 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
     useEffect(() => {
         setSubpageRightAction("regex", viewMode === "detail" ? (
             activeGroup && (
-                <span className="regex-group-actions">
-                    <button type="button" aria-label="导出正则组" onClick={() => exportRegexGroup(activeGroup)}>
-                        <Download size={20} strokeWidth={1.8} />
-                    </button>
-                    <button type="button" aria-label="删除正则组" className="regex-group-delete"
-                        onClick={() => setConfirmDeleteTarget({ type: 'group', id: activeGroup.id })}>
-                        <Trash2 size={20} strokeWidth={1.8} />
-                    </button>
-                </span>
+                <DetailActions label="正则组"
+                    onExport={() => exportRegexGroup(activeGroup)}
+                    onDelete={() => setConfirmDeleteTarget({ type: 'group', id: activeGroup.id })}
+                />
             )
         ) : (
             <div className="flex items-center gap-2">

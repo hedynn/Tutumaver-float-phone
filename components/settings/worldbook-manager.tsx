@@ -1,5 +1,7 @@
 "use client";
 
+import { DetailActions } from "./detail-actions";
+
 import { useState, useEffect, useRef, useContext, useCallback } from "react";
 import { Plus, BookOpen, Trash2, Upload, Download, ChevronLeft, AlertCircle, Maximize2, Replace } from "lucide-react";
 import {
@@ -18,6 +20,12 @@ import { SwipeActionRow, useSwipeActions } from "@/components/ui/swipe-actions";
 import { notifyMascotPageContext } from "@/lib/mascot-events";
 import {worldBookFromDocumentText,readWorldBookDocumentText} from "@/lib/worldbook-document-import";
 import {useTouchSort} from "@/lib/use-touch-sort";
+
+async function exportWorldBook(book: WorldBookConfig) {
+    const { downloadFile } = await import("@/lib/download-utils");
+    const blob = new Blob([JSON.stringify(book, null, 2)], { type: "application/json" });
+    await downloadFile(blob, `${book.name || "worldbook"}.json`);
+}
 
 export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {}) {
     const [books, setBooks] = useState<WorldBookConfig[]>([]);
@@ -246,12 +254,17 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
         setViewMode("detail");
     }, [books, persist]);
 
+    const activeBook = books.find(b => b.id === activeBookId);
+
     useEffect(() => {
-        if (viewMode !== "list") {
-            setSubpageRightAction("worldbook", null);
-            return;
-        }
-        setSubpageRightAction("worldbook",
+        setSubpageRightAction("worldbook", viewMode === "detail" ? (
+            activeBook && (
+                <DetailActions label="世界书"
+                    onExport={() => exportWorldBook(activeBook)}
+                    onDelete={() => setConfirmDeleteTarget({ type: 'book', id: activeBook.id })}
+                />
+            )
+        ) : (
             <div className="flex items-center gap-2">
                 <button
                     type="button"
@@ -270,9 +283,9 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                     <span>新建世界书</span>
                 </button>
             </div>
-        );
+        ));
         return () => setSubpageRightAction("worldbook", null);
-    }, [addBook, setSubpageRightAction, viewMode]);
+    }, [activeBook, addBook, setSubpageRightAction, viewMode]);
 
     const updateBook = (id: string, updates: Partial<WorldBookConfig>) => {
         persist(books.map(b => b.id === id ? { ...b, ...updates, updatedAt: Date.now() } : b));
@@ -300,14 +313,7 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
         }catch(error){setImportError(error instanceof Error&&error.message!==UNSUPPORTED_IMPORT_FORMAT?error.message:"不支持该世界书格式。");}
     };
 
-    const handleExport = async (book: WorldBookConfig) => {
-        const { downloadFile } = await import("@/lib/download-utils");
-        const blob = new Blob([JSON.stringify(book, null, 2)], { type: "application/json" });
-        await downloadFile(blob, `${book.name || "worldbook"}.json`);
-    };
-
     // --- Entry Level Operations ---
-    const activeBook = books.find(b => b.id === activeBookId);
 
     const visibleEntries = activeBook?.entries || [];
     // Saved array order drives both the UI and actual prompt assembly.
@@ -532,26 +538,7 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                     {/* Detail View — matches preset-manager layout */}
                     {activeBook && (
                         <div className="flex flex-col gap-4 pb-6">
-                            <div className="flex justify-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => handleExport(activeBook)}
-                                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95"
-                                >
-                                    <Download size={15} strokeWidth={1.8} />
-                                    <span>导出世界书</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteTarget({ type: 'book', id: activeBook.id })}
-                                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[20px] border border-black/10 bg-white px-4 text-xs font-bold text-[var(--c-danger)] shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-95"
-                                >
-                                    <Trash2 size={15} strokeWidth={1.8} />
-                                    <span>删除世界书</span>
-                                </button>
-                            </div>
-
-                            <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-black">Worldbook Info</h2>
+                            <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">Worldbook Info</h2>
                             <div className="ui-entry-card" style={{ cursor: "default" }}>
                                 <div className="flex flex-col gap-2">
                                     <label className="menu-label ts-13 font-semibold ml-1">世界书名称</label>
@@ -578,7 +565,7 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
 
                             {/* Entries Section */}
                             <div className="flex flex-col gap-4 mt-2">
-                            <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-black">Worldbook Entries ({activeBook.entries?.length || 0})</h2>
+                            <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-[var(--settings-ink)]">Worldbook Entries ({activeBook.entries?.length || 0})</h2>
 
                             {/* Entry Cards */}
                             <div ref={worldbookSort.containerRef} className="flex flex-col gap-2">
