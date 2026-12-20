@@ -55,7 +55,7 @@ import { ChatStateTrigger } from "./chat-state-dialog";
 import { generateChatCompletion, generateOfflineChatCompletion, flattenCompletionResult, TimeLettersReplyRejectedError } from "@/lib/chat-engine";
 import { offlineSpeakerMap } from "@/lib/offline-speakers";
 import { RotateCcw, Volume2, History } from "lucide-react";
-import { OfflineDialogueText } from "./offline-dialogue-text";
+import { compactOfflineParagraphs, OfflineDialogueText } from "./offline-dialogue-text";
 import {OfflineImageAttachment,OfflineImageComposeDialog,OfflinePendingImage} from "./offline-image-attachment";
 import {OfflineMusicFloat} from "./offline-music-float";
 import {loadOfflineImageDraft,saveOfflineImageDraft} from "@/lib/chat-offline-storage";
@@ -4695,7 +4695,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         const parsed = parseOfflineResponse(visible, streamPreviewTagConfig.summaryTag);
                         const previewContent = stripXmlTagBlocks(parsed.content, [streamPreviewTagConfig.summaryTag, "summary"])
                             .replace(/<[^>]*$/, "").trim();
-                        setOfflineStreamPreview({ content: previewContent, summary: parsed.summary });
+                        setOfflineStreamPreview({ content: compactOfflineParagraphs(previewContent), summary: parsed.summary });
                     });
                 };
                 const result = session.isGroup

@@ -26,6 +26,15 @@ console.log('PASS offline version dialog: six compact options, initial/retry num
  let resolveOld;const played=[];
  const speech=load('components/chat/offline-dialogue-text.tsx',{'@/lib/offline-dialogue':dialogue,'@/lib/tts-service':{resolveVoiceConfig:()=>({voice:'test'}),resolveUserVoiceConfig:()=>({voice:'test'}),synthesizeSpeech:text=>text==='OLD'?new Promise(r=>resolveOld=r):Promise.resolve({text}),playAudioBlobViaMediaElement:(blob,onStart)=>{played.push(blob.text);onStart();return{abort(){},promise:Promise.resolve()};}},'./message-bubble':{BilingualTextBlock:({text})=>React.createElement('span',null,text),isStandaloneHtmlPreviewContent:()=>false}});
  const app=createRoot(document.getElementById('speech-root'));
+ const prose='甲\n乙\n\n丙\r\n \r\n　\r\n　丁\n\n\n\n戊';
+ const expected='甲\n乙\n\n丙\n\n　丁\n\n戊';
+ assert.equal(speech.compactOfflineParagraphs(prose),expected);
+ const show=(text,role)=>React.act(()=>app.render(React.createElement(speech.OfflineDialogueText,{text,role,characterId:'a',speakers:{a:'a'}})));
+ show(prose,'user');
+ assert.equal(document.querySelector('.offline-narration').textContent,prose);
+ show(prose+'\n\n<speech speaker="a">台词</speech>\n\n'+prose,'assistant');
+ assert.deepEqual([...document.querySelectorAll('.offline-narration')].map(n=>n.textContent),[expected,expected]);
+ assert.equal(document.querySelector('.offline-speech-original').textContent,'台词');
  const render=text=>React.act(()=>app.render(React.createElement(speech.OfflineDialogueText,{text:`<speech speaker="a">${text}|翻译</speech>`,role:'assistant',characterId:'a',speakers:{a:'a'}})));
  render('OLD');React.act(()=>document.querySelector('[aria-label="播放原文对白"]').click());assert.equal(typeof resolveOld,'function');
  render('NEW');await React.act(async()=>{resolveOld({text:'OLD'});await Promise.resolve();});assert.deepEqual(played,[],'Unselected reply cannot play after pending synthesis resolves');

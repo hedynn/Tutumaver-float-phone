@@ -48,6 +48,11 @@ function Speech({ original, translated, role, characterId, defaultExpanded = fal
         {error ? <span role="alert" className="chat-offline-scenes-error">{error}</span> : null}
     </span>;
 }
+// Display only. Keep single line breaks and the next paragraph's indentation.
+export function compactOfflineParagraphs(text: string): string {
+    return text.replace(/\r?\n(?:[^\S\r\n]*\r?\n){2,}/g, "\n\n");
+}
+
 export function OfflineDialogueText({ text, role, characterId, speakers, defaultExpanded = false }: { text: string; role: "user" | "assistant"; characterId: string; speakers?: Record<string,string>; defaultExpanded?: boolean }) {
     const parts = useMemo(() => parseOfflineDialogue(text), [text]);
     if (!parts.some(part => part.kind === "dialogue") && isStandaloneHtmlPreviewContent(text)) return <BilingualTextBlock text={text} mode="markdown" defaultExpanded={defaultExpanded} htmlFrameVariant="offline" />;
@@ -58,8 +63,7 @@ export function OfflineDialogueText({ text, role, characterId, speakers, default
         }
         // Blocks supply their own paragraph spacing. Source newlines at the
         // speech boundary must not become additional empty rendered lines.
-        // Preserve intentional line breaks inside each narration block.
         const narration = part.text.replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, "");
-        return narration.trim() ? <span key={index} className="offline-narration">{narration}</span> : null;
+        return narration.trim() ? <span key={index} className="offline-narration">{role === "assistant" ? compactOfflineParagraphs(narration) : narration}</span> : null;
     })}</div>;
 }
