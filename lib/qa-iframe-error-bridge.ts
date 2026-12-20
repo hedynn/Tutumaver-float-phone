@@ -1,5 +1,5 @@
 // ── iframe 运行时报错回传 ────────────────────────────
-// 注入进游戏/剧场等 srcDoc iframe 的脚本：捕获 iframe 内的 JS 报错、
+// 注入进游戏等 srcDoc iframe 的脚本：捕获 iframe 内的 JS 报错、
 // 未处理 promise 拒绝、console.error，postMessage 给宿主。宿主侧由
 // qa-error-log 统一收集，供工坊「最近报错」诊断工具读取。
 

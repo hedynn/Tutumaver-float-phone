@@ -187,19 +187,6 @@ function parseEntry(evt: NativeTimelineEntry, userName: string): ParsedEntry | n
         };
     }
 
-    // Story/VN/map/game/diary/note wall/Xiaohongshu/check phone/interview/co-create/black-market theater projection.
-    if (evt.sourceApp === "story" && evt.sourceDetail === "black_market_theater") {
-        const stripped = content.replace(/^\[小剧场(?: [^\]]+)?\]\s*/, "");
-        return {
-            type: "projection",
-            id: evt.id,
-            timestamp: evt.timestamp,
-            source: "story",
-            label: "小剧场",
-            message: stripped || content,
-        };
-    }
-
     if (evt.sourceApp === "story" || evt.sourceApp === "vn" || evt.sourceApp === "map" || evt.sourceApp === "game" || evt.sourceApp === "xiaohongshu" || evt.sourceApp === "checkphone" || evt.sourceApp === "interview_magazine" || evt.sourceApp === "cocreate" || (evt.sourceApp === "diary" && (evt.sourceDetail === "diary_entry" || evt.sourceDetail === "notewall"))) {
         const source = evt.sourceApp as "story" | "vn" | "map" | "game" | "diary" | "xiaohongshu" | "interview_magazine" | "cocreate" | "checkphone";
         const label = source === "story" ? "剧情" : source === "vn" ? "漫卷" : source === "map" ? "冒险" : source === "game" ? "小游戏" : source === "xiaohongshu" ? "小红书" : source === "checkphone" ? "查手机" : source === "interview_magazine" ? "访谈" : source === "cocreate" ? "共创" : evt.sourceDetail === "diary_entry" ? "日记" : "便签墙";

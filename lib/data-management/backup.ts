@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { downloadFile, type DownloadFileOptions } from "../download-utils";
 import { sha256BlobHex } from "../sha256-stream";
-import { CLOUD_CREDENTIAL_KV_KEYS, DATA_MODULES } from "./modules";
+import { CLOUD_CREDENTIAL_KV_KEYS, DATA_MODULES, getAppExport } from "./modules";
 import { clearSource, createKvReader, exportSource, importSource, inspectSource, type KvReader } from "./idb";
 import { createMediaCollector, estimateValueBytes, utf8Bytes, type MediaCollector, type MediaResolver } from "./serializers";
 import type {
@@ -334,9 +334,9 @@ async function buildEnvelope(moduleIds?: DataModuleId[], options: BackupOptions 
  *    否则所有模块的 JSON 会一直堆在堆里直到 generateAsync；
  *  - 媒体每模块写完即从 collector 里松手（zip 自己持有引用），不攒到最后。
  */
-export async function createBackupBlob(moduleIds?: DataModuleId[], options: BackupOptions = {}): Promise<{ blob: Blob; manifest: BackupManifest; warnings: string[] }> {
+export async function createBackupBlob(moduleIds?: DataModuleId[], options: BackupOptions & { appId?: string } = {}): Promise<{ blob: Blob; manifest: BackupManifest; warnings: string[] }> {
   const zip = new JSZip();
-  const selectedModules = getSelectedModules(moduleIds);
+  const selectedModules = options.appId === undefined ? getSelectedModules(moduleIds) : [getAppExport(options.appId)];
   const readKv = createKvReader(selectedModules);
   const warnings: string[] = [];
   const manifestModules: BackupManifest["modules"] = [];
@@ -383,8 +383,10 @@ export async function createBackupBlob(moduleIds?: DataModuleId[], options: Back
     totalBytes += moduleBytes;
   }
 
+  if (options.appId && !totalRecords) throw new Error(warnings.join("；") || "这个应用还没有可导出的本地数据。");
+
   // 云服务连接信息：不在任何模块的常规数据源里（云端备份要排除它），本地文件单独补一份
-  if (options.includeCloudCredentials && selectedModules.some((m) => m.id === CLOUD_CREDENTIAL_MODULE)) {
+  if (options.appId === undefined && options.includeCloudCredentials && selectedModules.some((m) => m.id === CLOUD_CREDENTIAL_MODULE)) {
     const sourcePayload = await exportSource(CLOUD_CREDENTIAL_SOURCE);
     const records = countSourceRecords(sourcePayload);
     if (records > 0) {
@@ -499,7 +501,8 @@ export async function downloadBackupBlob(blob: Blob, manifest: BackupManifest, o
   // lets the user select it for import (a custom .aiphone extension is greyed
   // out on iOS, which has no UTI for it). The backup is validated by the
   // manifest's format/version on import, not by the file extension.
-  await downloadFile(zipBlob, `ai-phone-backup-${date}.zip`, options);
+  const scope = manifest.modules.length === 1 ? manifest.modules[0].label.replace(/[^\p{L}\p{N} -]/gu, "").slice(0, 32) : "";
+  await downloadFile(zipBlob, `ai-phone-backup-${scope ? scope + "-" : ""}${date}.zip`, options);
 }
 
 export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], options: ImportOptions = {}): Promise<ImportResult> {

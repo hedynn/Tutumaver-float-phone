@@ -43,8 +43,8 @@ import type { CustomAppPermission, InstalledCustomApp } from "./custom-app-types
 
 /** 本轮对话创建的内容条目（供工坊内预览打开） */
 export type QaCreatedContent = {
-    type: "app" | "game" | "theater";
-    /** app→安装应用 id；game/theater→本机测试 localId */
+    type: "app" | "game";
+    /** app→安装应用 id；game→本机测试 localId */
     refId: string;
     title: string;
 };
@@ -155,7 +155,6 @@ const contentGuideTool: QaContentTool = {
     },
     async run(args) {
         const type = text(args.type, 20);
-        if (type === "theater") return "小剧场功能已移除。";
         const guide =
             type === "app" ? CUSTOM_APP_CREATOR_GUIDE_MD
             : type === "game" ? GAME_CREATOR_GUIDE_MD
@@ -657,7 +656,6 @@ const readContentTool: QaContentTool = {
     ],
     async run(args) {
         const type = text(args.type, 20);
-        if (type === "theater") return "小剧场功能已移除。";
         const name = text(args.name, 80);
         if (!name) return "缺少 name。先用「清单」看看本机有什么。";
 
@@ -894,7 +892,6 @@ const exportContentTool: QaContentTool = {
     ],
     async run(args) {
         const type = text(args.type, 20);
-        if (type === "theater") return "小剧场功能已移除。";
         const name = text(args.name, 80);
         if (!name) return "缺少 name。先用「清单」看看本机有什么。";
         try {
@@ -994,7 +991,6 @@ function saveGameDraftRecord(record: GameHallDraft, draft: GameTemplateDraft): v
 /** 统一「写入」的 game 部分：按字段写草稿，允许逐字段建稿、append 分段追加 */
 export async function workbenchWriteLocal(args: Record<string, unknown>): Promise<string> {
     const type = text(args.type, 20);
-    if (type === "theater") return "小剧场功能已移除。";
     const name = text(args.name, 80);
     const content = typeof args.content === "string" ? args.content : "";
     const append = args.append === true;
@@ -1026,7 +1022,6 @@ export async function workbenchWriteLocal(args: Record<string, unknown>): Promis
 /** 统一「编辑」的本机半边：find/replace 改草稿字段 / 应用暂存文件 / 已装 APP */
 export async function workbenchEditLocal(args: Record<string, unknown>, context?: WbContext): Promise<string> {
     const type = text(args.type, 20);
-    if (type === "theater") return "小剧场功能已移除。";
     const name = text(args.name, 80);
     const find = typeof args.find === "string" ? args.find : "";
     const replace = typeof args.replace === "string" ? args.replace : "";
@@ -1084,7 +1079,6 @@ export async function workbenchEditLocal(args: Record<string, unknown>, context?
 /** 统一「发布」的本机半边：暂存组包 / 单文件安装 / 草稿安装上架 */
 export async function workbenchPublishLocal(args: Record<string, unknown>, context?: WbContext): Promise<string> {
     const type = text(args.type, 20);
-    if (type === "theater") return "小剧场功能已移除。";
     const name = text(args.name, 80);
     const findTool = (native: string) => QA_CONTENT_TOOLS.find((tool) => tool.nativeName === native)!;
 

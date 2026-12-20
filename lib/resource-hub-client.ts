@@ -326,7 +326,6 @@ export function checkImportFileForDestination(destination: ImportDestination, pa
         case "regex":
         case "worldbook":
         case "game":
-        case "theater":
         case "status_bar":
             return isJson ? null : "该目的地需要 JSON 文件";
         case "character":
@@ -612,7 +611,6 @@ export async function importResourceHubFile(
             if (!gameResult.ok) throw new Error(gameResult.error || "游戏包无效");
             return `游戏「${title}」已进我的柜子，直接可玩（集市来的作品不能编辑，也不能发布到大厅）`;
         }
-        case "theater": { throw new Error("小剧场功能已移除"); }
         case "theme": {
             const buffer = await fetchResourceHubBinary(source, path);
             const filename = path.split("/").pop() || "theme.zip";

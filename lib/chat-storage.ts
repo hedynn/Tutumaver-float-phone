@@ -270,14 +270,6 @@ export type ChatMessage = {
         paymentRequestedAt?: string;
         paymentResolvedAt?: string;
         paymentWalletTransactionId?: string;
-        blackMarketTheaterLocalId?: string;
-        blackMarketTheaterTemplateId?: string;
-        blackMarketTheaterTitle?: string;
-        blackMarketTheaterCodeName?: string;
-        blackMarketTheaterRarity?: string;
-        blackMarketTheaterSynopsis?: string;
-        blackMarketTheaterGlyph?: string;
-        blackMarketTheaterStartedAt?: string;
         claimer?: string;         // 领取/接受动作的执行人名
         owner?: string;           // 领取/接受动作的目标人名（谁发的红包/转账）
         adminAction?: "transfer_owner" | "set_admin" | "unset_admin" | "kick" | "invite" | "mute" | "unmute"; // 群管理操作类型

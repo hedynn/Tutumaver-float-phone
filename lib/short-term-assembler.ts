@@ -93,7 +93,7 @@ export type NativeTimelineEntry = {
     dialogueRows?: RawDialogueRow[];
     id: string;
     sourceApp: "netflix" | "chat" | "sms" | "moments" | "story" | "vn" | "map" | "game" | "diary" | "xiaohongshu" | "weverse" | "ytb" | "twitter" | "interview_magazine" | "cocreate" | "checkphone" | "custom_app" | "worldline" | "phone";
-    sourceDetail?: "netflix" | "direct" | "sms" | "group" | "system" | "story" | "chat_offline" | "game" | "diary_entry" | "notewall" | "xiaohongshu" | "weverse" | "ytb" | "twitter" | "black_market_theater" | "interview_issue" | "interview_shared_issue" | "cocreate_project" | "checkphone" | "custom_app_event" | "worldline_event" | "worldline_shared_event" | "phone_call"; // chat sub-type: 1:1 vs group chat vs system note
+    sourceDetail?: "netflix" | "direct" | "sms" | "group" | "system" | "story" | "chat_offline" | "game" | "diary_entry" | "notewall" | "xiaohongshu" | "weverse" | "ytb" | "twitter" | "interview_issue" | "interview_shared_issue" | "cocreate_project" | "checkphone" | "custom_app_event" | "worldline_event" | "worldline_shared_event" | "phone_call"; // chat sub-type: 1:1 vs group chat vs system note
     authorType?: "user" | "character" | "npc"; // who authored this entry
     postAuthorType?: "user" | "character"; // for moments: who owns the parent post
     sessionId?: string;
@@ -936,7 +936,7 @@ export function loadNativeTimeline(
 }
 
 // Fixed order — lower = further from LLM output (appears higher in prompt)
-const FEATURE_ORDER: Record<string, number> = { map: 0, game: 0.5, moments: 1, xiaohongshu: 1.5, weverse: 1.6, netflix: 1.605, ytb: 1.61, twitter: 1.65, checkphone: 1.7, story: 2, vn: 2, theater: 2.2, interview: 2.35, cocreate: 2.4, diary_entry: 2.45, notewall: 2.5, custom_app: 2.6, worldline: 2.7, phone: 2.8, group_chat: 3, sms: 3.7, chat: 4 };
+const FEATURE_ORDER: Record<string, number> = { map: 0, game: 0.5, moments: 1, xiaohongshu: 1.5, weverse: 1.6, netflix: 1.605, ytb: 1.61, twitter: 1.65, checkphone: 1.7, story: 2, vn: 2, interview: 2.35, cocreate: 2.4, diary_entry: 2.45, notewall: 2.5, custom_app: 2.6, worldline: 2.7, phone: 2.8, group_chat: 3, sms: 3.7, chat: 4 };
 // Map appId → XML tag name for the "current feature" wrapper
 const FEATURE_TAG: Record<string, string> = {
     chat: "recent_chat",
@@ -1152,17 +1152,11 @@ export function prepareShortTermContext(
     if (appId !== "story") {
         const storyEntries = timeline.filter(e =>
             e.sourceApp === "story"
-            && e.sourceDetail !== "black_market_theater"
             && !isChatOfflineEntry(e)
         );
         if (storyEntries.length > 0) {
             raw.push({ tag: "recent_events", order: FEATURE_ORDER.story, entries: storyEntries });
         }
-    }
-
-    const theaterEntries = timeline.filter(e => e.sourceApp === "story" && e.sourceDetail === "black_market_theater");
-    if (theaterEntries.length > 0) {
-        raw.push({ tag: "recent_theater", order: FEATURE_ORDER.theater, entries: theaterEntries });
     }
 
     if (appId !== "vn") {
@@ -1403,16 +1397,10 @@ export function prepareGroupShortTermContext(
 
     const storyEntries = timeline.filter(e =>
         e.sourceApp === "story"
-        && e.sourceDetail !== "black_market_theater"
         && !isChatOfflineEntry(e)
     );
     if (storyEntries.length > 0) {
         raw.push({ tag: "recent_events", order: FEATURE_ORDER.story, entries: storyEntries });
-    }
-
-    const theaterEntries = timeline.filter(e => e.sourceApp === "story" && e.sourceDetail === "black_market_theater");
-    if (theaterEntries.length > 0) {
-        raw.push({ tag: "recent_theater", order: FEATURE_ORDER.theater, entries: theaterEntries });
     }
 
     const vnEntries = timeline.filter(e => e.sourceApp === "vn");
@@ -1533,7 +1521,6 @@ export function prepareGroupShortTermContext(
                                                     entry.sourceApp === "custom_app" ? "recent_custom_app" :
                                                     entry.sourceApp === "worldline" ? "recent_worldline" :
                                                     entry.sourceApp === "phone" ? "recent_phone" :
-                                                        entry.sourceApp === "story" && entry.sourceDetail === "black_market_theater" ? "recent_theater" :
                                                             entry.sourceApp === "diary" && entry.sourceDetail === "diary_entry" ? "recent_diary" :
                                                                 entry.sourceApp === "diary" && entry.sourceDetail === "notewall" ? "recent_notewall" :
                                                                     entry.sourceApp === "chat" ? "recent_chat" : "recent_events"

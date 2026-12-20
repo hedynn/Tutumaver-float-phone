@@ -3019,6 +3019,10 @@
   padding: 3px 18px 15px;
 }
 
+.data-management-menu .data-export-scope .ui-select { width: auto; max-width: 62%; }
+.data-management-menu .data-export-scope ~ .data-chip-panel { padding-bottom: 7px; }
+.data-management-menu .data-export-scope ~ .data-menu-actions { padding-top: 6px; }
+
 .data-management-menu .data-module-chip-grid {
   display: flex;
   flex-wrap: wrap;

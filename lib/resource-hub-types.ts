@@ -97,7 +97,6 @@ export type ImportDestination =
     | "global_css"
     | "custom_app"
     | "game"
-    | "theater"
     | "plugin"
     | "theme"
     | "preset_entry"
@@ -113,7 +112,6 @@ export const IMPORT_DESTINATIONS: Array<{ key: ImportDestination; label: string;
     { key: "global_css", label: "全局CSS", hint: "应用到外观页全局样式" },
     { key: "custom_app", label: "应用", hint: "应用市场 zip 安装包或单 HTML" },
     { key: "game", label: "游戏", hint: "游戏草稿箱导出的 JSON，导入后进我的柜子直接可玩" },
-    { key: "theater", label: "黑市剧场", hint: "剧场草稿箱导出的 JSON，导入后进本地暗柜直接开演" },
     { key: "plugin", label: "插件", hint: "聊天插件 JS 源码文件" },
     { key: "theme", label: "主题包", hint: "外观页导出的主题包 zip" },
     { key: "preset_entry", label: "预设条目", hint: "单条预设条目，插入或覆盖到已有预设" },

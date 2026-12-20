@@ -35,7 +35,7 @@ export function installQaErrorLog(): void {
         else message = typeof reason === "string" ? reason : JSON.stringify(reason ?? "未知");
         push({ ts: Date.now(), kind: "unhandledrejection", message: message.slice(0, 400) });
     });
-    // 收集来自游戏/剧场 iframe 的运行时报错（见 qa-iframe-error-bridge）
+    // 收集来自游戏 iframe 的运行时报错（见 qa-iframe-error-bridge）
     window.addEventListener("message", (event) => {
         const data = event.data;
         if (!data || typeof data !== "object" || data.source !== "ai-phone-iframe-error") return;

@@ -40,7 +40,6 @@ ai-virtual-phone-share/
 | 全局自定义CSS | CSS/TXT | 应用到外观页全局样式 + 存方案库 |
 | 应用 | zip / 单 HTML | 应用市场同款安装（桌面自动出图标） |
 | 游戏 | 草稿 JSON（`ai-phone-game-draft`） | 游戏草稿箱 |
-| 黑市剧场 | 草稿 JSON（`ai-phone-theater-draft`） | 黑市工作室草稿箱 |
 | 插件 | JS 源码 | 聊天插件（同 id 覆盖升级） |
 
 ## 资源仓库侧（ai-virtual-phone-share 内自带）

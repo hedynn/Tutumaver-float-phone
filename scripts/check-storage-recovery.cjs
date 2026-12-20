@@ -102,6 +102,39 @@ async function checkRetry() {
   db.close();
 }
 
+async function checkAppOwnership() {
+  const owners = new Map();
+  for (const module of api.PRIMARY_DATA_MODULES) {
+    for (const source of module.sources) {
+      const keys = source.dbName ? [source.dbName] : [...source.keys ?? [], ...source.prefixes ?? []];
+      for (const key of keys) {
+        const token = source.type + ":" + key;
+        assert(!owners.has(token), "duplicate backup source " + token);
+        owners.set(token, module.id);
+      }
+    }
+  }
+  assert.equal(new Set(api.APP_DATA.map(item => item.id)).size, api.APP_DATA.length);
+  for (const item of api.APP_DATA) {
+    const app = api.getAppExport(item.id);
+    assert.equal(app.label, item.label);
+    for (const source of app.sources) {
+      assert(!source.includeAll);
+      for (const key of source.dbName ? [source.dbName] : [...source.keys ?? [], ...source.prefixes ?? []]) {
+        assert.equal(owners.get(source.type + ":" + key), app.id);
+      }
+    }
+  }
+  assert.throws(() => api.getAppExport("unknown"));
+  assert.equal(owners.get("kv:music-search-cache:"), "library");
+  assert.equal(owners.get("localStorage:ai_phone_qa_page_chars"), "settings");
+  assert.equal(owners.get("kv:story-last-active-target-v1"), "creative");
+  const music = api.getAppExport("music").sources.find(source => source.type === "kv");
+  assert(!music.keys.includes("ai_phone_netease_cookie_v1"));
+  const story = api.getAppExport("story").sources.find(source => source.type === "kv");
+  assert(!story.keys.includes("checkphone-settings"));
+}
+
 async function checkBackups() {
   const records = ["ai_phone_checkphone_app_selection_c", "ai_phone_story_groups_v1",
     "ai_phone_wallet_custom_currencies_v1", "ai_phone_wallet_legacy_owner_v1"];
@@ -175,6 +208,7 @@ async function checkBackups() {
   await checkMigration();
   await checkReads();
   await checkRetry();
+  await checkAppOwnership();
   await checkBackups();
   console.log("PASS atomic chat migration, settings and Moments recovery, retry ordering, cache ownership and ZIP import");
 })().catch(error => { console.error(error); process.exitCode = 1; });

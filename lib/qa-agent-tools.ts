@@ -223,7 +223,7 @@ const errorLogTool: QaTool = {
         const lines: string[] = [];
         const errors = getQaErrorEntries();
         if (errors.length === 0) {
-            lines.push("本次会话没有捕获到运行时报错。（收集范围：宿主页面与本机测试游戏/剧场 iframe；自定义 APP 内部报错不在此列，「没有报错」不代表你写的代码没问题——排查代码问题请用「读取」看源码。）");
+            lines.push("本次会话没有捕获到运行时报错。（收集范围：宿主页面与本机测试游戏 iframe；自定义 APP 内部报错不在此列，「没有报错」不代表你写的代码没问题——排查代码问题请用「读取」看源码。）");
         } else {
             lines.push(`捕获到 ${errors.length} 条报错（最近 10 条）：`);
             for (const entry of errors.slice(-10)) {
@@ -285,7 +285,7 @@ const faqTool: QaTool = {
         },
     },
     description:
-        "检索产品答疑文档（FAQ）——只用于回答用户的产品使用问题：功能怎么用、设置在哪、故障怎么排查。回答没把握的产品问题前先查这里；查不到再读源码求证。注意：开发 APP/小游戏/剧场所需的运行时协议、宿主 API、manifest/权限/工具声明等资料全部在「创作指南」里，创作任务不要来这里查资料。",
+        "检索产品答疑文档（FAQ）——只用于回答用户的产品使用问题：功能怎么用、设置在哪、故障怎么排查。回答没把握的产品问题前先查这里；查不到再读源码求证。注意：开发 APP/小游戏所需的运行时协议、宿主 API、manifest/权限/工具声明等资料全部在「创作指南」里，创作任务不要来这里查资料。",
     schemaLines: [
         "  参数：",
         "    · find (可选) — 关键词，任一命中即返回对应问答条目",
@@ -1062,7 +1062,7 @@ const listTool: QaTool = {
         },
     },
     description:
-        "看看有什么。scope=local（默认）：本机自定义 APP、游戏/剧场草稿箱、本机测试内容、两个暂存区的状态；scope=repo：已连接 GitHub 仓库的文件树（可 filter 过滤路径）。",
+        "看看有什么。scope=local（默认）：本机自定义 APP、游戏草稿箱、本机测试内容、两个暂存区的状态；scope=repo：已连接 GitHub 仓库的文件树（可 filter 过滤路径）。",
     schemaLines: [
         "  参数：",
         "    · scope (可选) — local（默认，本机内容与暂存区）/ repo（仓库文件树）",
@@ -1082,8 +1082,8 @@ const readTool: QaTool = {
     parameters: {
         type: "object",
         properties: {
-            type: { type: "string", enum: ["app", "game", "theater", "repo"], description: "内容类型" },
-            name: { type: "string", description: "app/game/theater：APP 名 / 游戏标题 / 剧场档案名" },
+            type: { type: "string", enum: ["app", "game", "repo"], description: "内容类型" },
+            name: { type: "string", description: "app/game：APP 名 / 游戏标题" },
             path: { type: "string", description: "repo：仓库文件路径；app：读应用暂存区的包文件（分段写入时核实进度用）" },
             page: { type: "number", description: "本机内容/暂存文件较长时分页，默认第 1 页（最后一页可看结尾）" },
             start: { type: "number", description: "repo：起始行" },
@@ -1092,11 +1092,11 @@ const readTool: QaTool = {
         required: ["type"],
     },
     description:
-        "读取一条内容的完整源码与字段：本机 APP/游戏/剧场用 type+name（可分页）；仓库文件用 type=repo + path（可 start/end 行号范围，暂存区有未提交修改时读到的是暂存版本）；应用暂存区的包文件用 type=app + path。修改前/续写前先读，基于真实内容再动手。",
+        "读取一条内容的完整源码与字段：本机 APP/游戏用 type+name（可分页）；仓库文件用 type=repo + path（可 start/end 行号范围，暂存区有未提交修改时读到的是暂存版本）；应用暂存区的包文件用 type=app + path。修改前/续写前先读，基于真实内容再动手。",
     schemaLines: [
         "  参数：",
-        "    · type (必填) — app / game / theater / repo",
-        "    · name — 本机内容的名称（type=app/game/theater 已装内容用）",
+        "    · type (必填) — app / game / repo",
+        "    · name — 本机内容的名称（type=app/game 已装内容用）",
         "    · path — 仓库文件路径（type=repo）/ 应用暂存区包文件路径（type=app，分段写入时核实进度）",
         "    · page (可选) — 本机内容/暂存文件分页；start/end (可选) — 仓库文件行号范围",
         '  调用：[执行动作:读取({"type":"game","name":"五子棋"})] 或 [执行动作:读取({"type":"app","path":"index.html","page":2})]',
@@ -1134,10 +1134,10 @@ const writeTool: QaTool = {
     parameters: {
         type: "object",
         properties: {
-            type: { type: "string", enum: ["app", "game", "theater", "repo"], description: "写入目标" },
-            name: { type: "string", description: "game/theater：草稿标题（没有会新建）" },
+            type: { type: "string", enum: ["app", "game", "repo"], description: "写入目标" },
+            name: { type: "string", description: "game：草稿标题（没有会新建）" },
             path: { type: "string", description: "app：包内路径（如 index.html / manifest.json）；repo：仓库文件路径" },
-            field: { type: "string", description: "game/theater：字段名。game 默认 gameHtml（还有 pickerHtml/roleSlots/subtitle/synopsis/playNote/tags）；theater 默认 openingHtml（还有 aiInstruction/outputContract/renderRules/renderCss/memorySummaryPrompt/subtitle/synopsis/storyText/tags）" },
+            field: { type: "string", description: "game：字段名。game 默认 gameHtml（还有 pickerHtml/roleSlots/subtitle/synopsis/playNote/tags）" },
             content: { type: "string", description: "内容（roleSlots/renderRules 传 JSON 数组文本）" },
             append: { type: "boolean", description: "true=追加到已有内容末尾——大文件分多轮写，每段自然收尾，绝不会被输出上限截断" },
             base64: { type: "boolean", description: "仅 app：content 是 base64 二进制（如图标）" },
@@ -1145,11 +1145,11 @@ const writeTool: QaTool = {
         required: ["type", "content"],
     },
     description:
-        "写内容（新建或整体覆盖，append=true 则分段追加）：app 按包内 path 写应用暂存区（单文件应用只需 index.html；完整包加 manifest.json）；game/theater 按 name+field 写草稿（可逐字段分多轮写）；repo 按 path 写提交暂存区。大文件必须分段 append，写完用「发布」。",
+        "写内容（新建或整体覆盖，append=true 则分段追加）：app 按包内 path 写应用暂存区（单文件应用只需 index.html；完整包加 manifest.json）；game 按 name+field 写草稿（可逐字段分多轮写）；repo 按 path 写提交暂存区。大文件必须分段 append，写完用「发布」。",
     schemaLines: [
         "  参数：",
-        "    · type (必填) — app（暂存区，配 path）/ game / theater（草稿，配 name+field）/ repo（提交暂存区，配 path）",
-        "    · name / path — 见 type 说明；field (可选) — game 默认 gameHtml，theater 默认 openingHtml",
+        "    · type (必填) — app（暂存区，配 path）/ game（草稿，配 name+field）/ repo（提交暂存区，配 path）",
+        "    · name / path — 见 type 说明；field (可选) — game 默认 gameHtml",
         "    · content (必填) — 内容；append (可选) — true=追加（大文件分轮写）",
         '  调用：[执行动作:写入({"type":"game","name":"五子棋","content":"<!doctype html>…","append":true})]',
     ],
@@ -1166,10 +1166,10 @@ const editTool: QaTool = {
     parameters: {
         type: "object",
         properties: {
-            type: { type: "string", enum: ["app", "game", "theater", "repo"], description: "编辑目标" },
-            name: { type: "string", description: "app：已装应用名；game/theater：标题（只在本机测试时会自动转成草稿再改）" },
+            type: { type: "string", enum: ["app", "game", "repo"], description: "编辑目标" },
+            name: { type: "string", description: "app：已装应用名；game：标题（只在本机测试时会自动转成草稿再改）" },
             path: { type: "string", description: "app：暂存文件路径；repo：仓库文件路径" },
-            field: { type: "string", description: "game/theater：字段名，game 默认 gameHtml，theater 默认 openingHtml" },
+            field: { type: "string", description: "game：字段名，game 默认 gameHtml" },
             find: { type: "string", description: "要被替换的原文片段（须唯一，含足够上下文；空格换行须与原文完全一致）" },
             replace: { type: "string", description: "替换后的新片段" },
             all: { type: "boolean", description: "true=替换全部匹配处（默认要求唯一匹配）" },
@@ -1177,10 +1177,10 @@ const editTool: QaTool = {
         required: ["type", "find", "replace"],
     },
     description:
-        "改已有内容的首选方式（find/replace 片段替换）：只输出改动片段，省 token 且不会被输出上限截断，绝不要整体重写大文件。可改：已装 APP（name）、应用暂存文件（path）、游戏/剧场草稿字段（name+field）、仓库文件（type=repo + path，改动进提交暂存区，「发布」时才提交）。改前先「读取」核对原文。",
+        "改已有内容的首选方式（find/replace 片段替换）：只输出改动片段，省 token 且不会被输出上限截断，绝不要整体重写大文件。可改：已装 APP（name）、应用暂存文件（path）、游戏草稿字段（name+field）、仓库文件（type=repo + path，改动进提交暂存区，「发布」时才提交）。改前先「读取」核对原文。",
     schemaLines: [
         "  参数：",
-        "    · type (必填) — app / game / theater / repo",
+        "    · type (必填) — app / game / repo",
         "    · name / path / field — 定位目标，见参数说明",
         "    · find (必填) / replace (必填) / all (可选) — 原文片段须唯一，all=true 替换全部",
         '  调用：[执行动作:编辑({"type":"game","name":"五子棋","find":"const SIZE = 15","replace":"const SIZE = 19"})]',
@@ -1221,8 +1221,8 @@ const publishTool: QaTool = {
     parameters: {
         type: "object",
         properties: {
-            type: { type: "string", enum: ["app", "game", "theater", "repo"], description: "发布目标" },
-            name: { type: "string", description: "app 单文件时的应用名；game/theater：草稿标题" },
+            type: { type: "string", enum: ["app", "game", "repo"], description: "发布目标" },
+            name: { type: "string", description: "app 单文件时的应用名；game：草稿标题" },
             message: { type: "string", description: "repo：提交说明（必填）" },
             branch: { type: "string", description: "repo：目标分支，默认仓库默认分支，不存在会自动创建" },
             deletes: { type: "array", items: { type: "string" }, description: "repo：要删除的文件路径" },
@@ -1233,11 +1233,11 @@ const publishTool: QaTool = {
         required: ["type"],
     },
     description:
-        "把写好的内容落地：app=用应用暂存区组包安装到桌面（有 manifest.json 走完整包，只有 index.html 时配 name 走单文件）；game/theater=把草稿装进本机测试（游戏大厅/黑市剧场）；repo=把提交暂存区的全部修改提交到仓库（需 message，确认模式会先给用户确认）。app/game 发布前会做结构体检（文档收尾位置、script 配平、内联脚本语法试编译），不过会返回具体问题——按提示「编辑」修复后重新发布即可。",
+        "把写好的内容落地：app=用应用暂存区组包安装到桌面（有 manifest.json 走完整包，只有 index.html 时配 name 走单文件）；game=把草稿装进本机测试（游戏大厅）；repo=把提交暂存区的全部修改提交到仓库（需 message，确认模式会先给用户确认）。app/game 发布前会做结构体检（文档收尾位置、script 配平、内联脚本语法试编译），不过会返回具体问题——按提示「编辑」修复后重新发布即可。",
     schemaLines: [
         "  参数：",
-        "    · type (必填) — app / game / theater / repo",
-        "    · name — app 单文件应用名 / game、theater 草稿标题",
+        "    · type (必填) — app / game / repo",
+        "    · name — app 单文件应用名 / game 草稿标题",
         "    · message (repo 必填) / branch / deletes — 提交说明、目标分支、要删除的路径",
         "    · clear (可选) — true=只清空对应暂存区",
         '  调用：[执行动作:发布({"type":"game","name":"五子棋"})] 或 [执行动作:发布({"type":"repo","message":"修复计分"})]',
@@ -1272,7 +1272,7 @@ const diagnoseTool: QaTool = {
         required: ["scope"],
     },
     description:
-        "检查运行环境本身是否健康：api=逐个真实测试已配置的 LLM API 连通性；storage=存储配额与占用；device=浏览器/视口/PWA/通知权限；errors=本次会话收集到的运行时报错（宿主页面 + 本机测试游戏/剧场 iframe）与 LLM 请求快照。它只看环境，不分析任何内容代码——某个 APP/游戏自身功能不对，用「读取」看它的源码。",
+        "检查运行环境本身是否健康：api=逐个真实测试已配置的 LLM API 连通性；storage=存储配额与占用；device=浏览器/视口/PWA/通知权限；errors=本次会话收集到的运行时报错（宿主页面 + 本机测试游戏 iframe）与 LLM 请求快照。它只看环境，不分析任何内容代码——某个 APP/游戏自身功能不对，用「读取」看它的源码。",
     schemaLines: [
         "  参数：",
         "    · scope (必填) — api / storage / errors / device",
@@ -1429,7 +1429,7 @@ export function buildQaToolsPrompt(): string {
     const lines: string[] = [];
     lines.push("===== 你的工具 =====");
     lines.push("排查用户问题先分诊，再选工具，不要凭空猜测、也不要把工具挨个跑一遍：");
-    lines.push("· 某个 APP/游戏/剧场自身行为不对（界面不显示、按钮没反应、数据不对）→ 这是它的代码问题，「读取」它的源码定位逻辑，与环境无关；");
+    lines.push("· 某个 APP/游戏自身行为不对（界面不显示、按钮没反应、数据不对）→ 这是它的代码问题，「读取」它的源码定位逻辑，与环境无关；");
     lines.push("· 环境问题（API 连不上、存储满、整个页面崩溃报错、设备兼容）→「环境体检」对应 scope；");
     lines.push("· 产品用法问题（功能怎么用、设置在哪）→「答疑文档」。");
     lines.push("可用工具：");
@@ -1444,7 +1444,7 @@ export function buildQaToolsPrompt(): string {
     lines.push("· 一条回复里可以调用多个工具；调用后等待系统返回工具结果再继续分析");
     lines.push("· 产品问题没把握时先用「答疑文档」按关键词检索；文档查不到且已连接仓库时再查源码；仍无结论就如实说明");
     lines.push("· 回答代码问题时，先用「清单」scope=repo 或「搜索仓库代码」定位，再用「读取」type=repo 看具体实现，基于真实代码作答");
-    lines.push("· 用户想要新 APP/小游戏/剧场时：先用「创作指南」读对应类型的制作说明（可分页），用「写入」写内容（可能超出输出预算的大文件才分段 append），写完「发布」装进本机，最后告诉用户去哪里打开；同名会更新。创作所需的协议/API/声明资料一律以「创作指南」为准，不要查「答疑文档」——那是给用户答疑用的");
+    lines.push("· 用户想要新 APP/小游戏时：先用「创作指南」读对应类型的制作说明（可分页），用「写入」写内容（可能超出输出预算的大文件才分段 append），写完「发布」装进本机，最后告诉用户去哪里打开；同名会更新。创作所需的协议/API/声明资料一律以「创作指南」为准，不要查「答疑文档」——那是给用户答疑用的");
     lines.push("· 改已有内容（本机或仓库）一律先「读取」核对原文，再用「编辑」find/replace 只改动片段，绝不整体重写大文件；改完本机内容重新「发布」生效");
     lines.push("· 收到工具结果后，用人话向用户解释结论和建议，不要原样罗列");
     lines.push("· 不需要工具时直接回复文字");

@@ -7,7 +7,7 @@ import remarkGfm from "remark-gfm";
 // （** 后跟标点时要求前面是空格/标点，中文里前面通常是汉字），中文消息大量中招。
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkBreaks from "remark-breaks";
-import { AppWindow, ArrowUp, BrushCleaning, Check, ChevronLeft, ChevronRight, Copy, Drama, FileCode2, FileText, Gamepad2, Github, Image as ImageIcon, Loader2, Menu, MoreVertical, Paperclip, Pencil, Pin, PinOff, Play, Plus, Square, Trash2, Wrench, X } from "lucide-react";
+import { AppWindow, ArrowUp, BrushCleaning, Check, ChevronLeft, ChevronRight, Copy, FileCode2, FileText, Gamepad2, Github, Image as ImageIcon, Loader2, Menu, MoreVertical, Paperclip, Pencil, Pin, PinOff, Play, Plus, Square, Trash2, Wrench, X } from "lucide-react";
 import { getQaApiLogs, clearQaApiLogs, type DebugInfo } from "@/lib/api-log-store";
 import { QaFileCard } from "@/components/qa-file-card";
 import { parseQaFileMarker } from "@/lib/qa-computer-tools";
@@ -889,7 +889,7 @@ export function PhoneQaApp({ onClose, onNotice }: PhoneQaAppProps) {
     [snapshot.sessions, snapshot.activeSessionId],
   );
   const messages = useMemo(() => activeSession?.messages ?? [], [activeSession]);
-  const createdContent = useMemo(() => activeSession?.createdContent ?? [], [activeSession]);
+  const createdContent = useMemo(() => activeSession?.createdContent?.filter(item => item.type === "app" || item.type === "game") ?? [], [activeSession]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<QaCreatedContent | null>(null);
   const previewApp = useMemo(
@@ -1110,7 +1110,7 @@ export function PhoneQaApp({ onClose, onNotice }: PhoneQaAppProps) {
             <div className="qa-welcome-sub">
               我是小坊，工坊的驻场工程师。使用问题、报错排查、部署配置，都可以问我。
               <br />
-              我还能动手：写小游戏 / APP / 剧场直接装进本机试玩；连接仓库后我会查源码答疑，填了有写权限的 PAT 还能帮你改代码。
+              我还能动手：写小游戏 / APP 直接装进本机试玩；连接仓库后我会查源码答疑，填了有写权限的 PAT 还能帮你改代码。
               <br />
               想创作角色、世界书或美化桌面，找桌面上的小卷更合适。
             </div>
@@ -1545,10 +1545,10 @@ export function PhoneQaApp({ onClose, onNotice }: PhoneQaAppProps) {
                   className="qa-preview-item"
                   onClick={() => setPreviewItem(item)}
                 >
-                  {item.type === "app" ? <AppWindow size={17} /> : item.type === "game" ? <Gamepad2 size={17} /> : <Drama size={17} />}
+                  {item.type === "app" ? <AppWindow size={17} /> : <Gamepad2 size={17} />}
                   <span className="qa-preview-item-title">{item.title}</span>
                   <span className="qa-preview-item-type">
-                    {item.type === "app" ? "应用" : item.type === "game" ? "游戏" : "剧场"}
+                    {item.type === "app" ? "应用" : "游戏"}
                   </span>
                   <ChevronRight size={15} />
                 </button>
@@ -1581,10 +1581,8 @@ export function PhoneQaApp({ onClose, onNotice }: PhoneQaAppProps) {
                 </button>
               </div>
             )
-          ) : previewItem.type === "game" ? (
-            <GameHubApp onClose={() => setPreviewItem(null)} autoOpenLocalId={previewItem.refId} />
           ) : (
-            <p>该功能已移除</p>
+            <GameHubApp onClose={() => setPreviewItem(null)} autoOpenLocalId={previewItem.refId} />
           )}
         </div>
       )}

@@ -196,25 +196,6 @@ const DEST_ICONS: Record<ImportDestination, PixelGrid> = {
         "................",
         "................",
     ],
-    // 剧场（幕布 + 星）
-    theater: [
-        "................",
-        ".kkkkkkkkkkkkkk.",
-        ".krrrrrrrrrrrrk.",
-        ".krrrknnnnkrrrk.",
-        ".krrknnnnnnkrrk.",
-        ".krrknnnnnnkrrk.",
-        ".krrknnyynnkrrk.",
-        ".krrknnyynnkrrk.",
-        ".krrknnnnnnkrrk.",
-        ".krrknnnnnnkrrk.",
-        ".kkkkkkkkkkkkkk.",
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-    ],
     // 拼图块
     plugin: [
         "................",

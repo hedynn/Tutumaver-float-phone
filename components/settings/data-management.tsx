@@ -26,7 +26,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
-import { DATA_MODULES, getLightModuleIds } from "@/lib/data-management/modules";
+import { APP_DATA, DATA_MODULES, PRIMARY_DATA_MODULES, getLightModuleIds } from "@/lib/data-management/modules";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
 import { Select, Toggle } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/modal";
@@ -82,7 +82,7 @@ type PendingCloudRestore = {
 type DynamicImageRange = "all" | "7d" | "3d";
 
 type ConfirmRequest =
-  | { type: "export"; moduleIds: DataModuleId[]; labels: string; dynamicImageDays?: 3 | 7 }
+  | { type: "export"; appId?: string; moduleIds: DataModuleId[]; labels: string; dynamicImageDays?: 3 | 7 }
   | { type: "import"; moduleIds: DataModuleId[]; labels: string; overwrite: boolean }
   | { type: "clear"; moduleIds: DataModuleId[]; labels: string }
   | { type: "media-maintenance" }
@@ -92,7 +92,7 @@ type DataManagementProps = {
   onNotice?: (message: string) => void;
 };
 
-const ALL_MODULE_IDS = DATA_MODULES.map((module) => module.id);
+const ALL_MODULE_IDS = PRIMARY_DATA_MODULES.map((module) => module.id);
 
 const MODULE_ICONS: Record<DataModuleId, LucideIcon> = {
   voice_favorites: Archive,
@@ -292,6 +292,8 @@ function buildRestartMessage(summary: string): string {
 
 export function DataManagement({ onNotice }: DataManagementProps) {
   const [snapshot, setSnapshot] = useState<DataSnapshot | null>(null);
+  const [exportAppId, setExportAppId] = useState("");
+  const exportApp = APP_DATA.find(app => app.id === exportAppId);
   const [selectedExportModules, setSelectedExportModules] = useState<DataModuleId[]>(ALL_MODULE_IDS);
   const [dynamicImageRange, setDynamicImageRange] = useState<DynamicImageRange>("all");
   const [selectedImportModules, setSelectedImportModules] = useState<DataModuleId[]>([]);
@@ -417,7 +419,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
   };
 
   const moduleChipItems = useMemo<ModuleChipItem[]>(
-    () => DATA_MODULES.map((module) => ({ id: module.id, label: module.label })),
+    () => PRIMARY_DATA_MODULES.map((module) => ({ id: module.id, label: module.label })),
     [],
   );
   const pendingImportItems = useMemo<ModuleChipItem[]>(
@@ -457,23 +459,27 @@ export function DataManagement({ onNotice }: DataManagementProps) {
   };
 
   const handleExport = (moduleIds: DataModuleId[]) => {
-    if (moduleIds.length === 0) {
+    if (!exportApp && moduleIds.length === 0) {
       onNotice?.("请选择要导出的模块。");
       return;
     }
-    const labels = moduleIds.map(moduleLabel).join("、");
+    const full = !exportApp && moduleIds.length === ALL_MODULE_IDS.length;
+    const labels = exportApp?.label ?? (full ? "全部模块（含旧版兼容存档）" : moduleIds.map(moduleLabel).join("、"));
     const dynamicImageDays = cloudConfig.excludeMedia
       ? undefined
       : dynamicImageRange === "3d" ? 3 : dynamicImageRange === "7d" ? 7 : undefined;
-    setConfirmRequest({ type: "export", moduleIds, labels, dynamicImageDays });
+    setConfirmRequest({
+      type: "export", appId: exportApp?.id, labels, dynamicImageDays,
+      moduleIds: exportApp ? [exportApp.module] : full ? [...moduleIds, "cache"] : moduleIds,
+    });
   };
 
-  const executeExport = (moduleIds: DataModuleId[], dynamicImageDays?: 3 | 7) => runAction("导出中", async () => {
+  const executeExport = (moduleIds: DataModuleId[], dynamicImageDays?: 3 | 7, appId?: string) => runAction("导出中", async () => {
     // 本地文件带上云服务连接信息：恢复后云备份直接是通的，不用再走一遍部署
     const { blob, manifest, warnings } = await createBackupBlob(moduleIds, {
       excludeMedia: cloudConfig.excludeMedia,
       dynamicImageDays,
-      includeCloudCredentials: true,
+      includeCloudCredentials: !appId, appId,
     });
     const note = manifest.mediaExcluded
       ? "（不含图片/多媒体）"
@@ -526,7 +532,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       onNotice?.("请选择要导入的模块。");
       return;
     }
-    const labels = selectedImportModules.map(moduleLabel).join("、");
+    const labels = pendingImport.manifest.modules.filter(item => selectedImportModules.includes(item.id)).map(item => item.label).join("、");
     setConfirmRequest({ type: "import", moduleIds: selectedImportModules, labels, overwrite });
   };
 
@@ -616,7 +622,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
     const request = confirmRequest;
     setConfirmRequest(null);
     if (request.type === "export") {
-      void executeExport(request.moduleIds, request.dynamicImageDays);
+      void executeExport(request.moduleIds, request.dynamicImageDays, request.appId);
       return;
     }
     if (request.type === "import") {
@@ -823,40 +829,55 @@ export function DataManagement({ onNotice }: DataManagementProps) {
               <Toggle checked={cloudConfig.excludeMedia} onChange={(checked) => updateCloud({ excludeMedia: checked })} />
             </span>
           </div>
-          <div className="menu-item data-readonly-item">
-            <div className="menu-label-group">
-              <span className="menu-label">导出模块</span>
-              <span className="menu-desc">已选择 {selectedExportModules.length} / {DATA_MODULES.length} 个模块</span>
+          <label className="menu-item data-readonly-item data-export-scope">
+            <span className="menu-label">导出范围</span>
+            <Select aria-label="导出范围" value={exportAppId} onChange={event => setExportAppId(event.target.value)} disabled={Boolean(busy)}>
+              <option value="">按模块导出</option>
+              <optgroup label="单独导出应用">
+                {APP_DATA.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </optgroup>
+            </Select>
+          </label>
+          {exportApp ? (
+            <div className="data-chip-panel">
+              <p className="menu-desc">只导出「{exportApp.label}」的本地记录，不含独立角色卡、共享媒体库或全局设置。换设备请使用完整备份。</p>
             </div>
-            <div className="menu-right data-inline-actions">
-              <button type="button" className="ui-btn ui-btn-outline py-1 px-3 ts-12" onClick={() => setSelectedExportModules(ALL_MODULE_IDS)}>
-                全选
-              </button>
-              <button type="button" className="ui-btn ui-btn-outline py-1 px-3 ts-12" onClick={() => setSelectedExportModules(getLightModuleIds())}>
-                轻量
-              </button>
+          ) : <>
+            <div className="menu-item data-readonly-item">
+              <div className="menu-label-group">
+                <span className="menu-label">导出模块</span>
+                <span className="menu-desc">已选择 {selectedExportModules.length} / {PRIMARY_DATA_MODULES.length} 个模块</span>
+              </div>
+              <div className="menu-right data-inline-actions">
+                <button type="button" className="ui-btn ui-btn-outline py-1 px-3 ts-12" onClick={() => setSelectedExportModules(ALL_MODULE_IDS)}>
+                  全选
+                </button>
+                <button type="button" className="ui-btn ui-btn-outline py-1 px-3 ts-12" onClick={() => setSelectedExportModules(getLightModuleIds())}>
+                  轻量
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="data-chip-panel">
-            <ModuleChipSelector
-              items={moduleChipItems}
-              selectedIds={selectedExportModules}
-              onChange={setSelectedExportModules}
-              ariaLabel="选择导出模块"
-            />
-            <details className="mt-3 text-left ts-12">
-              <summary>查看各模块包含的内容</summary>
-              {DATA_MODULES.map(module => (
-                <p key={module.id} className="mt-2"><strong>{module.label}</strong> · {module.description}</p>
-              ))}
-            </details>
-            {selectedExportModules.length < ALL_MODULE_IDS.length && (
-              <p className="menu-desc mt-2">
-                本次未选中{DATA_MODULES.filter(module => !selectedExportModules.includes(module.id)).map(module => module.label).join("、")}。
-                {selectedExportModules.includes("chat") && !selectedExportModules.includes("media") && "部分聊天附件可能无法恢复。"}
-              </p>
-            )}
-          </div>
+            <div className="data-chip-panel">
+              <ModuleChipSelector
+                items={moduleChipItems}
+                selectedIds={selectedExportModules}
+                onChange={setSelectedExportModules}
+                ariaLabel="选择导出模块"
+              />
+              <details className="mt-3 text-left ts-12">
+                <summary>查看各模块包含的内容</summary>
+                {PRIMARY_DATA_MODULES.map(module => (
+                  <p key={module.id} className="mt-2"><strong>{module.label}</strong> · {module.description}</p>
+                ))}
+              </details>
+              {selectedExportModules.length < ALL_MODULE_IDS.length && (
+                <p className="menu-desc mt-2">
+                  本次未选中{PRIMARY_DATA_MODULES.filter(module => !selectedExportModules.includes(module.id)).map(module => module.label).join("、")}。
+                  {selectedExportModules.includes("chat") && !selectedExportModules.includes("media") && "部分聊天附件可能无法恢复。"}
+                </p>
+              )}
+            </div>
+          </>}
           <div className="data-menu-actions">
             <button type="button" className={`ui-btn ui-btn-primary ${busy === "导出中" ? "is-busy" : ""}`} onClick={() => handleExport(selectedExportModules)} disabled={Boolean(busy)}>
               {busy === "导出中" ? <><Loader2 size={16} className="animate-spin" /> 导出中…</> : <><Download size={16} /> 导出备份</>}
@@ -1171,7 +1192,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
             <DataSettingsIcon icon={Trash2} color="#E5484D" />
             <div className="menu-label-group">
               <span className="menu-label">清理模块</span>
-              <span className="menu-desc">已选择 {selectedClearModules.length} / {DATA_MODULES.length} 个模块，清理前会先尝试备份</span>
+              <span className="menu-desc">已选择 {selectedClearModules.length} / {PRIMARY_DATA_MODULES.length} 个模块，清理前会先尝试备份</span>
             </div>
             <div className="menu-right data-inline-actions">
               <button type="button" className="ui-btn ui-btn-outline py-1 px-3 ts-12" onClick={() => setSelectedClearModules([])}>
@@ -1210,7 +1231,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
           }
           message={
             confirmRequest.type === "export"
-              ? `将导出以下模块：${confirmRequest.labels}。${cloudConfig.excludeMedia ? "本次不包含图片/多媒体。" : confirmRequest.dynamicImageDays ? `聊天与朋友圈动态图片仅包含最近${confirmRequest.dynamicImageDays}天，头像与主题资源完整保留。` : "本次包含全部图片/多媒体。"}是否继续？`
+              ? `将导出「${confirmRequest.labels}」。${cloudConfig.excludeMedia ? "本次不包含图片/多媒体。" : confirmRequest.dynamicImageDays ? `聊天与朋友圈动态图片仅包含最近${confirmRequest.dynamicImageDays}天，头像与主题资源完整保留。` : "包含所选范围内的图片和多媒体。"}是否继续？`
               : confirmRequest.type === "import"
                 ? confirmRequest.overwrite
                   ? `覆盖导入会用备份中的数据覆盖已选模块：${confirmRequest.labels}。建议先导出当前数据。是否继续？`

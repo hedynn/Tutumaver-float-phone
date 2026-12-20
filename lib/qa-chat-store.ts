@@ -80,7 +80,7 @@ export type QaSession = {
     isPinned?: boolean;
     /** 模型侧完整上下文（含工具调用与结果），跨轮保留；触顶时压缩为摘要 */
     context?: QaContextEntry[];
-    /** 本会话中 agent 创建/更新过的本机内容（APP/游戏/剧场），供工坊内预览直接打开 */
+    /** 本会话中 agent 创建/更新过的本机内容（APP/游戏），供工坊内预览直接打开 */
     createdContent?: QaCreatedContent[];
 };
 

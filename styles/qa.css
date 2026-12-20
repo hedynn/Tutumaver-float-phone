@@ -102,7 +102,7 @@
   z-index: 10;
   background: transparent;
 }
-/* 渐进式模糊（黑市剧场剧情页同款）：顶部全模糊，向下用 mask 渐变过渡到无模糊，
+/* 渐进式模糊：顶部全模糊，向下用 mask 渐变过渡到无模糊，
    无底色、无硬边界，内容滑到顶栏下方被柔和糊化后自然消隐 */
 .qa-header::before {
   content: "";
