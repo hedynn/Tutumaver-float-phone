@@ -1660,8 +1660,11 @@
   width: 100%;
   height: 100%;
   opacity: 0;
+  -webkit-tap-highlight-color: transparent;
 }
-.story-card-history:focus-within { outline: 1px solid currentColor; }
+@media (hover: hover) and (pointer: fine) {
+  .story-card-history:has(select:focus-visible) { outline: 1px solid currentColor; }
+}
 .story-card-actions button:disabled, .story-card-history:has(select:disabled) { opacity: .36; }
 
 /* Inline history controls stay quiet against the story paper. */

@@ -692,6 +692,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   );
 
   const autoBottomLockRef = useRef(true);
+  const pendingVersionReading = useRef<{ sessionId: string; saved: NonNullable<ReturnType<typeof captureStoryReading>> } | null>(null);
+  const versionPickerReading = useRef<{ sessionId: string; messageId: string; saved: ReturnType<typeof captureStoryReading> } | null>(null);
   const pendingReading = useRef<{
     sessionId: string;
     retryId?: string | null;
@@ -931,6 +933,36 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     ));
     return () => timers.forEach(clearTimeout);
   }, [messages.length, activeSessionId, scrollStoryToBottom, isGenerating, latestAssistantMessageId, storyStreamPreviews]);
+
+  useLayoutEffect(() => {
+    const pending = pendingVersionReading.current;
+    pendingVersionReading.current = null;
+    const node = scrollRef.current;
+    if (!node || !pending || pending.sessionId !== activeSessionId) return;
+    const restore = () => {
+      autoBottomLockRef.current = false;
+      const clamped = restoreStoryReading(node, pending.saved, "");
+      stageScrollMemoRef.current = node.scrollTop;
+      return clamped;
+    };
+    const clamped = restore();
+    const inner = node.querySelector(".story-stage-inner");
+    if (!clamped || !inner || typeof ResizeObserver === "undefined") return;
+    // A custom frame may still be measuring its new height. Retry only while
+    // the original position is out of range, and stop if the reader takes over.
+    const observer = new ResizeObserver(() => { if (!restore()) stop(); });
+    const stop = () => {
+      observer.disconnect();
+      for (const type of ["pointerdown", "touchstart", "wheel", "keydown"]) {
+        node.removeEventListener(type, stop, true);
+      }
+    };
+    for (const type of ["pointerdown", "touchstart", "wheel", "keydown"]) {
+      node.addEventListener(type, stop, { capture: true, passive: true });
+    }
+    observer.observe(inner);
+    return stop;
+  }, [activeSessionId, messages, storyVersionPreviews, settingsOpen]);
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -1890,18 +1922,35 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     else { fallbackCopy(); }
     setActiveMessageId(null);
   }
-  async function handleStoryVersionChange(message: StoryMessage, retry: number, historical: boolean) {
+  function captureVersionPickerReading(messageId: string) {
+    const node = scrollRef.current;
+    versionPickerReading.current = node
+      ? { sessionId: activeSessionId, messageId, saved: captureStoryReading(node, true) }
+      : null;
+  }
+
+  async function handleStoryVersionChange(message: StoryMessage, retry: number, historical: boolean, fromPicker = false) {
     if (activeStoryGenerationRuns.has(activeSessionId) || storyVersionWriteRef.current || editingMessageId) return;
+    const sessionId = activeSessionId;
+    const picker = fromPicker ? versionPickerReading.current : null;
+    versionPickerReading.current = null;
+    const node = scrollRef.current;
+    const saved = picker?.sessionId === sessionId && picker.messageId === message.id && picker.saved
+      ? picker.saved : node && captureStoryReading(node, true);
+    if (saved) autoBottomLockRef.current = false;
     if (historical) {
+      if (saved) pendingVersionReading.current = { sessionId, saved };
       setStoryVersionPreviews(previous => ({ ...previous, [message.id]: retry }));
       return;
     }
-    const sessionId = activeSessionId;
     storyVersionWriteRef.current = true;
     setStoryVersionBusy(true);
     try {
       await selectStoryReplyVersion(sessionId, message.id, retry, captureStoryHistoryRevision(loadStoryMessages(sessionId)));
-      if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
+      if (activeSessionIdRef.current === sessionId) {
+        if (saved) pendingVersionReading.current = { sessionId, saved };
+        setMessages(loadStoryMessages(sessionId));
+      }
       setStorageVersion(v => v + 1);
     } catch (error) {
       showVoiceNotice(error instanceof Error ? error.message : "切换版本失败，原文未修改。");
@@ -2194,7 +2243,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
           onScroll={(event) => {
             const node = event.currentTarget;
             stageScrollMemoRef.current = node.scrollTop; // 持续记录，供设置页返回时恢复
-            if (performance.now() < foldToggleSuppressUntilRef.current) return;
+            if (storyVersionWriteRef.current || pendingVersionReading.current || performance.now() < foldToggleSuppressUntilRef.current) return;
             const distanceFromBottom = node.scrollHeight - node.scrollTop - node.clientHeight;
             autoBottomLockRef.current = !streamIsVisible() && !generatingSessionsRef.current.get(activeSessionIdRef.current) && distanceFromBottom <= 12;
           }}
@@ -2387,10 +2436,19 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                           {versions && versions.choices.length > 1 && (
                             <label className="story-card-history">
                               <History size={15} aria-hidden="true" />
-                              <select aria-label="选择剧情回复版本" value={versionPosition} disabled={versionDisabled}
+                              <select aria-label="选择剧情回复版本" value={versionPosition}
+                                disabled={isGenerating || Boolean(editingMessageId)} aria-disabled={versionDisabled || undefined}
+                                onPointerDown={event => {
+                                  if (versionDisabled) event.preventDefault();
+                                  else captureVersionPickerReading(message.id);
+                                }}
+                                onKeyDown={event => {
+                                  if (versionDisabled && event.key !== "Tab") event.preventDefault();
+                                  else if (event.key !== "Tab" && event.key !== "Escape") captureVersionPickerReading(message.id);
+                                }}
                                 onChange={event => {
                                   const choice = versions.choices[Number(event.target.value)];
-                                  if (choice) void handleStoryVersionChange(message, choice.retry, historical);
+                                  if (choice) void handleStoryVersionChange(message, choice.retry, historical, true);
                                 }}>
                                 {versions.choices.map((choice, index) => (
                                   <option key={choice.retry} value={index}>版本 {index + 1}{choice.retry === versions.selected ? "（当前正文）" : ""}</option>

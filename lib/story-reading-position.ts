@@ -7,9 +7,9 @@ function characterTop(node: Text, offset: number) {
   return range.getBoundingClientRect().top;
 }
 
-export function captureStoryReading(stage: HTMLElement) {
+export function captureStoryReading(stage: HTMLElement, allowWithoutPreview = false) {
   const preview = stage.querySelector(".story-stream-preview");
-  if (!preview) return null;
+  if (!preview && !allowWithoutPreview) return null;
   const top = stage.getBoundingClientRect().top;
   const rows = Array.from(stage.querySelectorAll<HTMLElement>("[data-story-message-id]"));
   const anchor = rows.find(row => row.getBoundingClientRect().bottom > top) ?? rows.at(-1);
@@ -21,6 +21,7 @@ export function captureStoryReading(stage: HTMLElement) {
     sample: "",
     y: 0,
   };
+  if (!preview) return fallback;
   const text = preview.firstChild;
   const rect = preview.getBoundingClientRect();
   if (!(text instanceof Text) || rect.bottom <= top || rect.top >= top + stage.clientHeight) return fallback;
@@ -66,4 +67,5 @@ export function restoreStoryReading(stage: HTMLElement, saved: NonNullable<Retur
   stage.style.scrollBehavior = "auto";
   stage.scrollTop = target;
   stage.style.scrollBehavior = behavior;
+  return target > stage.scrollHeight - stage.clientHeight + 1;
 }

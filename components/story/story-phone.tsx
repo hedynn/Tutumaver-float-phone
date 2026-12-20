@@ -11,7 +11,6 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 export function PhoneLauncher({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const suppress = useRef(false);
   useLayoutEffect(() => {
     const button = ref.current!;
     const parent = button.parentElement!;
@@ -40,14 +39,33 @@ export function PhoneLauncher({ onOpen, children }: { onOpen: () => void; childr
     place();
     let press: {id:number; x:number; y:number; left:number; top:number} | undefined;
     let timer: number;
+    let consumed = false;
+    let suppressReleaseUntil = 0;
+    const isConsumed = () => Boolean(press && consumed) || performance.now() < suppressReleaseUntil;
+    function resetRelease(e: PointerEvent) {
+      if (e.isPrimary && e.button === 0) suppressReleaseUntil = 0;
+    }
+    function suppressReleaseClick(e: MouseEvent) {
+      // Some touch browsers retarget a held/dragged button's release click to
+      // the Story control below it. Catch it before that control handles it.
+      if (e.detail === 0 || !isConsumed()) return;
+      suppressReleaseUntil = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    function suppressTouchRelease(e: TouchEvent) {
+      // Cancel the compatibility tap at its source; a custom frame below the
+      // launcher may not bubble a retargeted click into the Story shell.
+      if (isConsumed()) e.preventDefault();
+    }
     button.onpointerdown = e => {
       if (!e.isPrimary || e.button !== 0) return;
-      suppress.current = false;
+      consumed = false;
       const box = button.getBoundingClientRect(), base = parent.getBoundingClientRect();
       press = {id:e.pointerId,x:e.clientX,y:e.clientY,left:box.left-base.left,top:box.top-base.top};
-      button.setPointerCapture(e.pointerId);
+      button.setPointerCapture?.(e.pointerId);
       timer = window.setTimeout(() => {
-        suppress.current = true;
+        consumed = true;
         button.dataset.dragging = "true";
       }, 300);
     };
@@ -55,30 +73,42 @@ export function PhoneLauncher({ onOpen, children }: { onOpen: () => void; childr
       if (!press || e.pointerId !== press.id) return;
       const dx=e.clientX-press.x, dy=e.clientY-press.y;
       if (!button.dataset.dragging) {
-        if (Math.hypot(dx,dy)>9) { clearTimeout(timer); suppress.current=true; }
+        if (Math.hypot(dx,dy)>9) { clearTimeout(timer); consumed = true; }
         return;
       }
       const {top,width,height}=bounds();
       position={x:clamp((press.left+dx-8)/width), y:clamp((press.top+dy-top)/height)};
       place();
     };
-    button.onlostpointercapture = button.onpointerup = button.onpointercancel = e => {
+    function finishPress(e: PointerEvent) {
       if (press?.id !== e.pointerId) return;
       clearTimeout(timer);
       press = undefined;
+      if (consumed || e.type === "pointercancel") suppressReleaseUntil = performance.now() + 600;
       if (button.dataset.dragging && position) {
         try { localStorage.setItem(positionKey, JSON.stringify(position)); } catch {}
       }
       delete button.dataset.dragging;
-    };
+    }
+    button.onlostpointercapture = finishPress;
+    button.addEventListener("touchend", suppressTouchRelease, { passive: false });
+    parent.addEventListener("pointerdown", resetRelease, true);
+    parent.addEventListener("pointerup", finishPress, true);
+    parent.addEventListener("pointercancel", finishPress, true);
+    parent.addEventListener("click", suppressReleaseClick, true);
     return () => {
       clearTimeout(timer);
       observer.disconnect();
-      button.onpointerdown = button.onpointermove = button.onpointerup = button.onpointercancel = button.onlostpointercapture = null;
+      button.onpointerdown = button.onpointermove = button.onlostpointercapture = null;
+      button.removeEventListener("touchend", suppressTouchRelease);
+      parent.removeEventListener("pointerdown", resetRelease, true);
+      parent.removeEventListener("pointerup", finishPress, true);
+      parent.removeEventListener("pointercancel", finishPress, true);
+      parent.removeEventListener("click", suppressReleaseClick, true);
     };
   }, []);
   return <button ref={ref} type="button" className="story-floating-phone-ball" aria-label="打开悬浮小手机" title="轻点打开，长按拖动"
-    onContextMenu={e=>e.preventDefault()} onClick={e=>{ if (!suppress.current || e.detail === 0) onOpen(); }}>{children}</button>;
+    onContextMenu={e=>e.preventDefault()} onClick={onOpen}>{children}</button>;
 }
 
 export function PhoneOverlay({ children, onClose }: { children: ReactNode; onClose: () => void }) {
