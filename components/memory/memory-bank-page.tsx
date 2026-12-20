@@ -852,7 +852,7 @@ export function MemoryBankPage({
     // ── Detail View ──
     if (view === "detail" && selectedChar) {
         return (
-            <div className="flex flex-col absolute inset-0 overflow-hidden" style={{ padding: "0 16px" }}>
+            <div className="flex flex-col absolute inset-0 overflow-hidden">
                 {/* Content */}
                 <div className="memory-detail-scroll flex-1 overflow-y-auto flex flex-col gap-2 min-h-0">
                     {(activeTab === "short" || activeTab === "shared") && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "12px 0" }}>

@@ -1222,6 +1222,7 @@
 .memory-detail-scroll {
   --memory-detail-tabbar-height: var(--chat-tabbar-height, calc(68px + env(safe-area-inset-bottom, 0px)));
   --memory-detail-bottom-reserve: calc(var(--memory-detail-tabbar-height) + 56px);
+  padding-inline: 16px;
   padding-bottom: 18px;
   scroll-padding-bottom: calc(var(--memory-detail-bottom-reserve) + 18px);
 }
