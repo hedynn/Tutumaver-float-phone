@@ -9,6 +9,10 @@ export async function preparePhoneLockForFirstPaint(): Promise<PreparedPhoneLock
     const config = loadPhoneLock();
     if (!config.enabled) return { config, wallpaper: '' };
 
+    // PhoneLockClock remeasures on loadingdone, so a slow font need not block entry.
+    if (typeof document !== 'undefined') {
+        void document.fonts?.load('500 120px PhoneClockVariable', '0123456789:').catch(() => []);
+    }
     let wallpaper = '';
     try {
         const preference = readThemeProfile().cssOverrides['--phone-appearance'];
@@ -32,9 +36,5 @@ export async function preparePhoneLockForFirstPaint(): Promise<PreparedPhoneLock
         wallpaper = '';
     }
 
-    // The clock has its own bundled font; uploaded app fonts do not affect it.
-    if (typeof document !== 'undefined' && document.fonts) {
-        await document.fonts.load('300 120px PhoneLockClock', '0123456789:').catch(() => []);
-    }
     return { config, wallpaper };
 }

@@ -21,21 +21,17 @@ import { getThemeAssetMap, readThemeProfile } from "@/lib/theme-storage";
 import { resolveActiveIconSkins, type ThemeProfile } from "@/lib/theme-types";
 import { shouldRequestPwaFullscreen } from "@/lib/pwa-display-mode";
 
-const TEXT = {
-  loading: "\u52A0\u8F7D\u4E2D...",
-};
-
 function SplashScreen() {
   return (
     <main className="app-root splash-root">
       <section
         className="phone-shell-wrap splash-shell-wrap"
-        aria-label={TEXT.loading}
+        aria-label="正在启动"
       >
         <div className="phone-case">
           <div className="phone-frame">
             <div className="phone-shell splash-phone-screen">
-              <div role="status" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#666" }}>{TEXT.loading}</div>
+              <span className="startup-spinner" role="status" aria-label="正在读取本机数据" />
             </div>
           </div>
         </div>
@@ -142,16 +138,12 @@ export function MainApp() {
       setStorageLoadFailed(false);
       recommendationCleanup = startContactRecommendationScheduler();
 
-      const nextPreparedLock = await preparePhoneLockForFirstPaint();
-      if (cancelled) return;
-
-      let nextPreparedTheme: PreparedDesktopTheme | null = null;
-      try {
-        nextPreparedTheme = await prepareDesktopThemeForFirstPaint();
-      } catch (error) {
+      const themeTask = prepareDesktopThemeForFirstPaint().catch(error => {
         console.warn("[MainApp] desktop theme preload failed:", error);
-      }
-
+        return null;
+      });
+      const nextPreparedLock = await preparePhoneLockForFirstPaint();
+      const nextPreparedTheme = await themeTask;
       if (cancelled) return;
       setPreparedDesktopTheme(nextPreparedTheme);
       setPreparedPhoneLock(nextPreparedLock);
