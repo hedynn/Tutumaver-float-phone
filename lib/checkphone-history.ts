@@ -43,7 +43,8 @@ function identity(key: string, row: Row) {
   const keys = fields[key] ?? "authorName title body caption imageDescription videoDescription communityName groupName channelName upName merchantLabel priceLabel";
   const parts = keys.split(" ").map(k => {
     const v = row[k];
-    if (k === "items" && Array.isArray(v)) return v.map(({id, ...rest}) => rest);
+    if (k === "items" && Array.isArray(v)) return v.map(item =>
+      item?.title ? [item.title, item.quantityLabel, item.priceLabel, item.subtitle] : item?.name || item);
     return typeof v === "string" ? v.normalize("NFKC").trim() : v;
   });
   return JSON.stringify(parts.some(Boolean) ? parts : row);
@@ -89,6 +90,21 @@ function mergeRows(key: string, old: Row[], incoming: Row[], links: Links, reser
   for (const source of incoming) {
     const row = { ...source };
     if (key !== "comments") remap(row,links);
+    // Only an explicit continuation of one unambiguous memo can append to it.
+    if (key === "notes" && !row.bookId && isGeneratedRow(row.id) && typeof row.title === "string" && row.title.startsWith("续记·")) {
+      const title = row.title.slice(3).trim();
+      const matches = old.filter(r => !r.bookId && isGeneratedRow(r.id) && r.title === title);
+      if (title) row.title = title;
+      if (title && matches.length === 1 && typeof row.body === "string") {
+        const base = fresh.get(matches[0].id) ?? matches[0];
+        const body = String(base.body ?? "");
+        const addition = (row.body.startsWith(body) ? row.body.slice(body.length) : row.body).trim();
+        if (addition && !body.endsWith(addition)) {
+          fresh.set(base.id, { ...base, body: body + "\n\n" + addition, updatedLabel: row.updatedLabel || base.updatedLabel });
+        }
+        continue;
+      }
+    }
     const k = identity(key,row);
     const prior = nested ? occurrences.get(k)?.shift() : index.get(k);
     let id = prior?.id ?? row.id;
@@ -117,6 +133,8 @@ function mergeRows(key: string, old: Row[], incoming: Row[], links: Links, reser
         if (Array.isArray(row[field]) && Array.isArray(prior?.[field])) row[field] = [...new Set([...row[field], ...prior[field]])];
       }
     }
+    // Order item IDs restart on refresh. Keep product details and payment links.
+    if (prior && key === "orders" && prior.items) row.items = prior.items;
     const next = prior ? {...prior,...row} : row;
     if (!nested) index.set(k,next);
     fresh.set(key === "nativeRefs" ? k : id,next);
@@ -215,4 +233,46 @@ export function deletePhoneItem<T>(app: CheckPhoneAppId, data:T, target:HistoryT
   }
   repairLinks(out);
   return out as T;
+}
+
+// Search locally. A match only supplies context, never schedules a follow-up.
+export function relevantPhoneHistory(context: string, sources: { label: string; payload: unknown }[]) {
+  if (!context.trim() || !sources.length) return "";
+  const recent = context.slice(-8000).normalize("NFKC").toLowerCase();
+  const terms = new Set(recent.match(/[a-z0-9]{3,}/g));
+  const pairs = new Set(Array.from(recent.matchAll(/(?=(\p{Script=Han}{2}))/gu), m => m[1]));
+  const score = (value: string) => {
+    const text = value.normalize("NFKC").toLowerCase();
+    const hits = new Set<string>();
+    for (const m of text.matchAll(/(?=(\p{Script=Han}{2}))|[a-z0-9]{3,}/gu)) {
+      if (m[1] ? pairs.has(m[1]) : terms.has(m[0])) hits.add(m[1] || m[0]);
+    }
+    return hits.size;
+  };
+  const limit = Math.floor(4500 / sources.length);
+  const sections: string[] = [];
+  for (const { label, payload } of sources) {
+    if (!payload || typeof payload !== "object") continue;
+    const best: { rank: number; line: string }[] = [];
+    for (const [key, list] of Object.entries(payload)) {
+      if (!Object.hasOwn(historyLabels,key)) continue;
+      for (const row of rows(list)) {
+        if (!isGeneratedRow(row.id)) continue;
+        const name = [row.name, row.sender, row.shopName, row.merchantLabel, row.subject, row.title, row.author, row.authorLabel, row.authorName].filter(Boolean).join(" ");
+        const items = Array.isArray(row.items) ? row.items.map(i => i?.name || i?.title).join("、") : "";
+        const tail = [...rows(row.messages), ...rows(row.comments)].filter(r => isGeneratedRow(r.id)).slice(-2)
+          .map(r => [r.authorName || r.authorLabel, r.text || r.body].filter(Boolean).join(" ")).join(" / ");
+        const detail = [items, row.body, row.caption, row.summary, row.description, tail || row.preview].filter(Boolean).join(" ").slice(-320);
+        const rank = score(name) * 2 + score(detail);
+        if (rank < 2 || (best.length === 3 && rank <= best[2].rank)) continue;
+        const state = [row.timeLabel, row.createdAt, row.totalLabel, row.amount, row.statusLabel, row.status, row.progressLabel].filter(Boolean);
+        const line = [historyLabels[key], name, ...state, detail].filter(Boolean).join(" · ").replace(/\s+/g," ").slice(0, Math.min(limit, 360));
+        best.push({ rank, line });
+        best.sort((a,b) => b.rank - a.rank);
+        if (best.length > 3) best.pop();
+      }
+    }
+    if (best.length) sections.push(label + "\n" + best.map(item => item.line).join("\n").slice(0,limit));
+  }
+  return sections.join("\n");
 }

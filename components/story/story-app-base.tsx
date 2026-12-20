@@ -57,6 +57,7 @@ import { Avatar } from "@/components/ui/primitives";
 import { StoryHtmlRenderer, type StoryVoiceSegment } from "@/components/ui/story-html-renderer";
 import { StorySettingsPage, STORY_DEFAULT_STATUS_RENDER, STORY_DEFAULT_THEATER_RENDER } from "@/components/story/story-settings-page";
 import { loadCharacters } from "@/lib/character-storage";
+import { captureStoryReading, restoreStoryReading } from "@/lib/story-reading-position";
 import { createStoryStreamPreviews } from "@/lib/story-stream-preview";
 import { loadBindingConfig, loadPresets, resolveBinding, resolveUserIdentity } from "@/lib/settings-storage";
 import {
@@ -687,10 +688,26 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     [messages],
   );
 
+  const autoBottomLockRef = useRef(true);
+  const pendingReading = useRef<{
+    sessionId: string;
+    retryId?: string | null;
+    saved: NonNullable<ReturnType<typeof captureStoryReading>>;
+  } | null>(null);
   const markGenerating = useCallback((sessionId: string, on: boolean, retryTargetId?: string) => {
-    storyStreamPreviews.set(sessionId, "");
     const previous = generatingSessionsRef.current;
     if (on === previous.has(sessionId)) return;
+    const saved = !on && activeSessionIdRef.current === sessionId && scrollRef.current
+      && storyStreamPreviews.get(sessionId) && captureStoryReading(scrollRef.current);
+    if (saved) {
+      // Keep the preview mounted until React commits its replacement.
+      autoBottomLockRef.current = false;
+      const retryId = previous.get(sessionId);
+      pendingReading.current = { sessionId, retryId, saved };
+      if (saved.keepFirst && !retryId) setVisibleMessageCount(n => n + 1);
+    } else {
+      storyStreamPreviews.set(sessionId, "");
+    }
     const next = new Map(previous);
     if (on) next.set(sessionId, retryTargetId ?? null); else next.delete(sessionId);
     generatingSessionsRef.current = next;
@@ -847,7 +864,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     return () => window.removeEventListener(STORY_SCHEME_REPO_EVENT, onRepoUpdate);
   }, []);
 
-  const autoBottomLockRef = useRef(true);
   const foldToggleSuppressUntilRef = useRef(0);
   // 段落编辑期间：贴底锁必须关掉，否则编辑框自适应高度每次变化都会被
   // ResizeObserver 拽到底部（表现为"一打字就滚到底"）
@@ -860,8 +876,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   // 中文输入法下 iOS 会光标错位；逐键改 style.height 又会触发 iOS 自动滚动。
   // 高度自适应改由纯 CSS 镜像（.story-grow-wrap::after）完成，打字零 JS 干预。
   const editingDraftRef = useRef("");
+  const streamIsVisible = useCallback(() => Boolean(storyStreamPreviews.get(activeSessionIdRef.current)), [storyStreamPreviews]);
   const scrollStoryToBottom = useCallback(() => {
-    if (editingMessageIdRef.current || generatingSessionsRef.current.get(activeSessionIdRef.current)) return;
+    if (!autoBottomLockRef.current || streamIsVisible() || editingMessageIdRef.current || generatingSessionsRef.current.get(activeSessionIdRef.current)) return;
     const node = scrollRef.current;
     if (!node) return;
     // 已经贴底（或 iOS 橡皮筋回弹超出底部）时不再强写 scrollTop：
@@ -872,23 +889,34 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     node.style.scrollBehavior = "auto";
     node.scrollTop = node.scrollHeight;
     requestAnimationFrame(() => {
-      if (!generatingSessionsRef.current.get(activeSessionIdRef.current)) node.scrollTop = node.scrollHeight;
+      if (autoBottomLockRef.current && !streamIsVisible() && !generatingSessionsRef.current.get(activeSessionIdRef.current)) node.scrollTop = node.scrollHeight;
       requestAnimationFrame(() => {
         node.style.scrollBehavior = prevBehavior;
       });
     });
-  }, []);
+  }, [streamIsVisible]);
 
   // Keep the reader at the latest story entry on entry/session switch/message append.
   const prevMsgCountRef = useRef(0);
   const prevScrollSessionRef = useRef("");
   useLayoutEffect(() => {
+    const pending = pendingReading.current;
+    if (pending && !generatingSessionIds.has(pending.sessionId)) {
+      pendingReading.current = null;
+      storyStreamPreviews.set(pending.sessionId, "");
+    }
     const node = scrollRef.current;
     if (!node) return;
     const sessionChanged = prevScrollSessionRef.current !== activeSessionId;
     const shouldStickToBottom = sessionChanged || messages.length > prevMsgCountRef.current || prevMsgCountRef.current === 0;
     prevScrollSessionRef.current = activeSessionId;
     prevMsgCountRef.current = messages.length;
+    if (pending && pending.sessionId === activeSessionId && !isGenerating && !sessionChanged) {
+      autoBottomLockRef.current = false;
+      restoreStoryReading(node, pending.saved, pending.retryId || latestAssistantMessageId);
+      stageScrollMemoRef.current = node.scrollTop;
+      return;
+    }
     if (!shouldStickToBottom) return;
 
     autoBottomLockRef.current = true;
@@ -899,7 +927,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       }, delay)
     ));
     return () => timers.forEach(clearTimeout);
-  }, [messages.length, activeSessionId, scrollStoryToBottom]);
+  }, [messages.length, activeSessionId, scrollStoryToBottom, isGenerating, latestAssistantMessageId, storyStreamPreviews]);
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -1002,7 +1030,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         node.style.removeProperty("scroll-behavior");
       }
     };
-  }, [autoReading, uiPrefs.autoReadingSpeed]);
+  }, [autoReading, uiPrefs.autoReadingSpeed, isGenerating]);
 
   useEffect(() => {
     if (!uiPrefs.autoReadingEnabled && autoReading) setAutoReading(false);
@@ -2166,7 +2194,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
             stageScrollMemoRef.current = node.scrollTop; // 持续记录，供设置页返回时恢复
             if (performance.now() < foldToggleSuppressUntilRef.current) return;
             const distanceFromBottom = node.scrollHeight - node.scrollTop - node.clientHeight;
-            autoBottomLockRef.current = !generatingSessionsRef.current.get(activeSessionIdRef.current) && distanceFromBottom <= 12;
+            autoBottomLockRef.current = !streamIsVisible() && !generatingSessionsRef.current.get(activeSessionIdRef.current) && distanceFromBottom <= 12;
           }}
         >
           <div className="story-stage-inner">

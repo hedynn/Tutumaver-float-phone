@@ -182,7 +182,32 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   const edited = await storage.deleteGeneratedItem(latest,{section:"conversations",id:alpha.id,child:"messages",childId:"msg_2"});
   assert.equal(edited.payload.conversations[0].preview,"在吗");
   assert.equal(edited.payload.conversations[1].name,"乙");
-  const { mergePhoneHistory, deletePhoneItem } = imports["./checkphone-history"];
+  const { mergePhoneHistory, deletePhoneItem, relevantPhoneHistory } = imports["./checkphone-history"];
+  const oldMemo = {id:"n", title:"演出准备", body:"带上芭蕾舞鞋", pinned:true};
+  const sources = [{label:"备忘录",payload:{notes:[
+    ...Array.from({length:25},(_,i)=>({id:String(i),title:"买菜",body:"买苹果"})),
+    {id:"real_1",title:"芭蕾舞鞋",body:"真实内容"},oldMemo,
+  ]}}];
+  const selected = relevantPhoneHistory("记得收拾芭蕾舞鞋",sources);
+  assert.match(selected,/演出准备/);
+  assert.doesNotMatch(selected,/真实内容|苹果/);
+  assert.equal(relevantPhoneHistory("去海边晒太阳",sources),"");
+  const more = {notes:[{id:"n",title:"续记·演出准备",body:"再带发夹"}]};
+  const continued = mergePhoneHistory({notes:[oldMemo]},more);
+  assert.equal(continued.notes[0].body,"带上芭蕾舞鞋\n\n再带发夹");
+  assert.equal(continued.notes[0].pinned,true);
+  assert.deepEqual(mergePhoneHistory(continued,more),continued);
+  assert.equal(mergePhoneHistory({notes:[oldMemo,{...oldMemo,id:"n2"}]},more).notes.length,3);
+  const order = {id:"1",shopName:"甲",createdAt:"12:00",amount:10,items:[{name:"面",icon:"A"}],status:"制作"};
+  const delivery = mergePhoneHistory({orders:[order]},{orders:[{...order,id:"2",items:[{name:"面",icon:"B"}],status:"送达"}]});
+  assert.equal(delivery.orders.length,1);
+  assert.equal(delivery.orders[0].status,"送达");
+  assert.equal(delivery.orders[0].items[0].icon,"A");
+  assert.equal(mergePhoneHistory(delivery,{orders:[{...order,createdAt:"18:00"}]}).orders.length,2);
+  const book = {id:"a",title:"长夜",author:"甲",progressLabel:"20%"};
+  const updated = mergePhoneHistory({currentBooks:[book]},{currentBooks:[{...book,id:"b",progressLabel:"30%"}]});
+  assert.equal(updated.currentBooks.length,1);
+  assert.equal(updated.currentBooks[0].progressLabel,"30%");
   for (const id of ["real_conv_a","real_group_a","real_moment_a","sms:1","native:1","shared:phone:alpha:beta","native-live:1","native-work:1"]) {
     const data = {threads:[{id,messages:[bubble("真实记录")]}]};
     assert.equal(deletePhoneItem("messages",data,{section:"threads",id}),data);
