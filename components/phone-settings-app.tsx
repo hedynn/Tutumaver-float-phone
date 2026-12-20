@@ -169,7 +169,7 @@ function KeepAliveDiagnostics({ onClose }: { onClose: () => void }) {
                 <div className="modal-body modal-body-tight" data-ui="modal-body">
                     <dl className="menu-group" style={{ margin: 0 }}>
                         {rows.map(([name, value]) => (
-                            <div className="menu-item" key={name} style={{ justifyContent: "space-between", fontSize: 13 }}>
+                            <div className="menu-item" key={name} style={{ justifyContent: "space-between", fontSize: "calc(13px * var(--app-text-scale, 1))" }}>
                                 <dt>{name}</dt>
                                 <dd style={{ margin: 0, textAlign: "right", color: "var(--c-text-secondary)" }}>{value}</dd>
                             </div>

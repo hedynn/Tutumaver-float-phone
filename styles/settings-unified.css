@@ -6,6 +6,31 @@
  --c-text:var(--settings-ink); --c-text-title:var(--settings-ink);
  --c-border:var(--settings-border); --c-page-body-bg:var(--settings-background); --c-header-bg:var(--settings-background); --c-panel:var(--settings-card); --c-input:var(--settings-field); --surface-card:var(--settings-card); --surface-inset:var(--settings-field); background:var(--settings-background);color:var(--settings-ink);
 }
+.settings-main-menu :is(.card-desc,.card-featured-desc,.settings-account-sub){color:#797e85}
+[data-phone-appearance="night"] .settings-main-menu :is(.card-desc,.card-featured-desc,.settings-account-sub){color:var(--settings-muted)}
+/* Keep the group title centered between equally sized header columns. */
+.settings-unified .page-header-content:has(.regex-group-actions) {
+  grid-template-columns: 88px minmax(0, 1fr) 88px;
+}
+.settings-unified .page-header-content:has(.regex-group-actions) .page-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.regex-group-actions { display: flex; }
+.regex-group-actions button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--settings-ink);
+}
+.regex-group-actions .regex-group-delete { color: var(--c-danger); }
+.regex-group-actions button:active { opacity: .5; }
 .settings-unified .page-body{background:var(--settings-background)}
 .settings-unified :is(.page-header,.page-header-safe-area,.page-header-content){background:var(--settings-background);box-shadow:none;backdrop-filter:none}
 .settings-unified :is(.card-card,.card-featured,.card-hero,.g-card,.app-card,.ui-config-card,.ui-entry-card,.ui-collapsible,.settings-account-card,.binding-choice-card,.binding-aux-select,.binding-detail-card,.settings-option-group,.ui-group-card,.menu-group){background:var(--settings-card)!important;color:var(--settings-ink);border:0;border-radius:16px;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -13,11 +38,11 @@
 .settings-unified .settings-menu-section-title{margin:0 0 10px 4px;font-size:calc(12px * var(--app-text-scale,1));letter-spacing:.02em}
 .settings-unified :is(.ui-input,.ui-select,select,textarea){background:var(--settings-field);color:var(--settings-ink);border:1px solid var(--settings-border);border-radius:var(--ui-picker-radius);box-shadow:none}
 .settings-unified .settings-option-group{overflow:hidden}
-.settings-unified .ai-media-row{padding:15px 16px;min-height:52px;border-bottom:1px solid var(--settings-border);background:transparent;color:var(--settings-ink);font-size:calc(14px * var(--app-text-scale,1))}
+.settings-unified .ai-media-row{padding:15px 16px;min-height:52px;border-bottom:1px solid var(--settings-border);background:transparent;color:var(--settings-ink);font-size:calc(14.4px * var(--app-text-scale,1));font-weight:700}
 .settings-unified .ai-media-row:last-child{border-bottom:0}
 .settings-unified .ai-media-row select{max-width:53%;padding:7px 9px}
-.settings-unified .ai-media-note{font-size:calc(12px * var(--app-text-scale,1));line-height:1.65;margin:9px 4px 0;opacity:1}
-.settings-unified .settings-row-description{display:block;font-size:calc(11px * var(--app-text-scale,1));color:var(--settings-muted);margin-top:5px;line-height:1.5}
+.settings-unified .ai-media-note{line-height:1.65;margin:9px 4px 0;opacity:1}
+.settings-unified .settings-row-description{display:block;color:var(--settings-muted);margin-top:5px;line-height:1.5}
 .settings-unified :is(.binding-choice-card-large,.binding-choice-card-small){min-height:86px}
 .settings-unified .binding-global-primary-row{grid-template-columns:repeat(2,minmax(0,1fr))}
 .settings-unified :is(.modal-overlay,.binding-picker-overlay){position:absolute;inset:0;display:flex;align-items:center!important;justify-content:center;padding:20px;background:rgba(0,0,0,.30);box-sizing:border-box}
@@ -39,7 +64,6 @@
 
 .settings-unified .ai-behavior-page{font-family:inherit}
 .settings-unified .ai-behavior-page :is(button,input,textarea,select){font-family:inherit}
-.settings-unified .ai-media-row{font-size:calc(14.4px * var(--app-text-scale,1));font-weight:700}
 .settings-unified .settings-row-description,.settings-unified .ai-media-note{font-size:calc(10.8px * var(--app-text-scale,1));font-weight:500}
 .voice-favorites-page { display:flex;flex-direction:column;gap:14px;font:inherit; }
 .voice-favorite-card { background:var(--settings-card,#fff);color:var(--settings-ink,var(--c-text,#222));border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0; }

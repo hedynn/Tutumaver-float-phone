@@ -1247,7 +1247,7 @@ export function ToolboxSettings() {
 
                 if (editRestPackage.builtIn) {
                     return (
-                        <ContentDialog title={title} confirmLabel="完成" onConfirm={onConfirm} onCancel={onCancel}>
+                        <ContentDialog title={title} confirmLabel="完成" cancelLabel="" onConfirm={onConfirm} onCancel={onCancel}>
                             <div className="flex flex-col gap-3">
                                 <span className="menu-desc">{editRestPackage.description}</span>
                                 <span className="menu-desc">当前包含 {childCount} 个内置 REST 子工具。</span>
@@ -1257,7 +1257,7 @@ export function ToolboxSettings() {
                 }
 
                 return (
-                    <ContentDialog title={title} confirmLabel={isNewRestPackage ? "创建" : "完成"} onConfirm={onConfirm} onCancel={onCancel}>
+                    <ContentDialog title={title} confirmLabel={isNewRestPackage ? "创建" : "完成"} cancelLabel={isNewRestPackage ? "取消" : ""} onConfirm={onConfirm} onCancel={onCancel}>
                         <div className="flex flex-col gap-3">
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">套件名称</label>
@@ -1300,7 +1300,7 @@ export function ToolboxSettings() {
                     // API Key field; keyless tools like 查看网页 (Jina Reader) don't.
                     const apiKeyField = Object.keys(editRest.fixedParams || {})[0];
                     return (
-                        <ContentDialog title={title} confirmLabel="完成" onConfirm={onConfirm} onCancel={onCancel}>
+                        <ContentDialog title={title} confirmLabel="完成" cancelLabel="" onConfirm={onConfirm} onCancel={onCancel}>
                             <div className="flex flex-col gap-3">
                                 <span className="menu-desc">{editRest.description}</span>
                                 {apiKeyField && (
@@ -1324,7 +1324,7 @@ export function ToolboxSettings() {
                 }
 
                 return (
-                    <ContentDialog title={title} confirmLabel={isNewRest ? "创建" : "完成"} onConfirm={onConfirm} onCancel={onCancel}>
+                    <ContentDialog title={title} confirmLabel={isNewRest ? "创建" : "完成"} cancelLabel={isNewRest ? "取消" : ""} onConfirm={onConfirm} onCancel={onCancel}>
                         <div className="flex flex-col gap-3">
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">工具名称</label>
@@ -1403,7 +1403,7 @@ export function ToolboxSettings() {
                 const childCount = compositeTools.filter(t => t.packageId === editCompositePackage.id).length;
 
                 return (
-                    <ContentDialog title={title} confirmLabel={isNewCompositePackage ? "创建" : "完成"} onConfirm={onConfirm} onCancel={onCancel}>
+                    <ContentDialog title={title} confirmLabel={isNewCompositePackage ? "创建" : "完成"} cancelLabel={isNewCompositePackage ? "取消" : ""} onConfirm={onConfirm} onCancel={onCancel}>
                         <div className="flex flex-col gap-3">
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">套件名称</label>
@@ -1445,7 +1445,7 @@ export function ToolboxSettings() {
                 const belongsToBuiltInPackage = Boolean(editComposite.builtIn || parentCompositePackage?.builtIn);
 
                 return (
-                    <ContentDialog title={title} confirmLabel={isNewComposite ? "创建" : "完成"} onConfirm={onConfirm} onCancel={onCancel}>
+                    <ContentDialog title={title} confirmLabel={isNewComposite ? "创建" : "完成"} cancelLabel={isNewComposite ? "取消" : ""} onConfirm={onConfirm} onCancel={onCancel}>
                         <div className="flex flex-col gap-3">
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">工具名称</label>
@@ -1503,7 +1503,7 @@ export function ToolboxSettings() {
             {editCustomAppTool && (
                 <ContentDialog
                     title={editCustomAppTool.name}
-                    confirmLabel="完成"
+                    confirmLabel="完成" cancelLabel=""
                     onConfirm={() => setEditCustomAppToolKey(null)}
                     onCancel={() => setEditCustomAppToolKey(null)}
                 >
@@ -1559,7 +1559,7 @@ export function ToolboxSettings() {
                 const onCancel = () => { if (isNewMcp) cancelDraftMcp(); else setEditMcpId(null); };
 
                 return (
-                    <ContentDialog title={isNewMcp ? "添加 MCP 服务器" : "MCP 服务器"} confirmLabel={isNewMcp ? "创建" : "完成"} onConfirm={onConfirm} onCancel={onCancel}>
+                    <ContentDialog title={isNewMcp ? "添加 MCP 服务器" : "MCP 服务器"} confirmLabel={isNewMcp ? "创建" : "完成"} cancelLabel={isNewMcp ? "取消" : ""} onConfirm={onConfirm} onCancel={onCancel}>
                         <div className="flex flex-col gap-3">
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">名称</label>
@@ -1683,7 +1683,7 @@ export function ToolboxSettings() {
                     );
                 }
                 return (
-                    <ContentDialog title={capability.name} confirmLabel="完成" onConfirm={() => setEditInternalId(null)} onCancel={() => setEditInternalId(null)}>
+                    <ContentDialog title={capability.name} confirmLabel="完成" cancelLabel="" onConfirm={() => setEditInternalId(null)} onCancel={() => setEditInternalId(null)}>
                         <div className="flex flex-col gap-3">
                             <span className="menu-desc">{capability.description}</span>
                             <div className="flex flex-col gap-1">

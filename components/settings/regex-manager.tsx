@@ -175,6 +175,13 @@ function setRuleTags(tags: string[]): Partial<RegexRule> {
     };
 }
 
+async function exportRegexGroup(group: RegexConfig) {
+    const { downloadFile } = await import("@/lib/download-utils");
+    const exportData = { name: group.name, description: group.description, rules: group.rules };
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+    await downloadFile(blob, `${group.name || "regex_group"}.json`);
+}
+
 export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
     const [groups, setGroups] = useState<RegexConfig[]>([]);
     const [activeGroupId, setActiveGroupId] = useState<string>("");
@@ -228,10 +235,11 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
         ...flattenTagGroups(buildCustomAppTagGroups(customApps, { regexes: groups })),
     ], [customApps, groups]);
 
+    const activeGroup = groups.find(g => g.id === activeGroupId);
+
     // Push mascot context only when this tab is active
     useEffect(() => {
         if (!isLoaded || !isActive) return;
-        const activeGroup = groups.find(g => g.id === activeGroupId);
         const rulesSummary = activeGroup
             ? (activeGroup.rules || []).map(r => `${r.disabled ? "❌" : "✅"} ${r.scriptName}`).join(", ")
             : "";
@@ -249,7 +257,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
         return () => {
             notifyMascotPageContext({ page: "desktop", mode: "idle", label: "桌面", fields: {} });
         };
-    }, [isLoaded, isActive, activeGroupId, groups]);
+    }, [isLoaded, isActive, activeGroup]);
 
     const persist = useCallback((newGroups: RegexConfig[]) => {
         setGroups(newGroups);
@@ -260,13 +268,12 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
     useEffect(() => {
         if (viewMode === "detail" && activeGroupId) {
             setOverrideBack(() => () => setViewMode("list"));
-            const target = groups.find(g => g.id === activeGroupId);
-            setSubpageTitle(target?.name || "正则组详情");
+            setSubpageTitle(activeGroup?.name || "正则组详情");
         } else {
             setOverrideBack(null);
             setSubpageTitle(null);
         }
-    }, [viewMode, activeGroupId, groups, setOverrideBack, setSubpageTitle]);
+    }, [viewMode, activeGroupId, activeGroup?.name, setOverrideBack, setSubpageTitle]);
 
     useEffect(() => {
         const scrollParent = rxContainerRef.current?.closest(".page-body");
@@ -282,11 +289,19 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
     }, [groups, persist]);
 
     useEffect(() => {
-        if (viewMode !== "list") {
-            setSubpageRightAction("regex", null);
-            return;
-        }
-        setSubpageRightAction("regex",
+        setSubpageRightAction("regex", viewMode === "detail" ? (
+            activeGroup && (
+                <span className="regex-group-actions">
+                    <button type="button" aria-label="导出正则组" onClick={() => exportRegexGroup(activeGroup)}>
+                        <Download size={20} strokeWidth={1.8} />
+                    </button>
+                    <button type="button" aria-label="删除正则组" className="regex-group-delete"
+                        onClick={() => setConfirmDeleteTarget({ type: 'group', id: activeGroup.id })}>
+                        <Trash2 size={20} strokeWidth={1.8} />
+                    </button>
+                </span>
+            )
+        ) : (
             <div className="flex items-center gap-2">
                 <button
                     type="button"
@@ -305,9 +320,9 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                     <span>新建正则</span>
                 </button>
             </div>
-        );
+        ));
         return () => setSubpageRightAction("regex", null);
-    }, [addGroup, setSubpageRightAction, viewMode]);
+    }, [activeGroup, addGroup, setSubpageRightAction, viewMode]);
 
     const updateGroup = (id: string, updates: Partial<RegexConfig>) => {
         persist(groups.map(g => g.id === id ? { ...g, ...updates, updatedAt: Date.now() } : g));
@@ -353,16 +368,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
         if (fileInputRef.current) fileInputRef.current.value = "";
     };
 
-    const handleExport = async (group: RegexConfig) => {
-        const { downloadFile } = await import("@/lib/download-utils");
-        const exportData = { name: group.name, description: group.description, rules: group.rules };
-        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
-        await downloadFile(blob, `${group.name || "regex_group"}.json`);
-    };
-
     // --- Rule Level Operations ---
-    const activeGroup = groups.find(g => g.id === activeGroupId);
-
     const visibleRules = activeGroup?.rules || [];
 
     // ── 规则左滑操作（微信式：左滑露出「新增/删除」） ──
@@ -574,26 +580,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                 <>
                     {activeGroup && (
                         <div className="flex flex-col gap-4 pb-6">
-                            <div className="flex justify-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => handleExport(activeGroup)}
-                                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95"
-                                >
-                                    <Download size={15} strokeWidth={1.8} />
-                                    <span>导出正则</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteTarget({ type: 'group', id: activeGroup.id })}
-                                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[20px] border border-black/10 bg-white px-4 text-xs font-bold text-[var(--c-danger)] shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-95"
-                                >
-                                    <Trash2 size={15} strokeWidth={1.8} />
-                                    <span>删除正则</span>
-                                </button>
-                            </div>
-
-                            <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-black">Regex Info</h2>
+                            <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">Regex Info</h2>
                             <div className="ui-entry-card" style={{ cursor: "default" }}>
                                 <div className="flex flex-col gap-2">
                                     <label className="menu-label ts-13 font-semibold ml-1">正则组名称</label>
@@ -619,7 +606,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                             </div>
 
                             <div className="flex flex-col gap-4 mt-2">
-                            <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-black">Regex Rules ({activeGroup.rules?.length || 0})</h2>
+                            <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-[var(--settings-ink)]">Regex Rules ({activeGroup.rules?.length || 0})</h2>
 
                             <button
                                 className="ui-btn ui-btn-outline w-full ts-13"
