@@ -998,7 +998,7 @@ export function ImageGenerationSettings() {
                 )}
                 <div
                     className="menu-group max-h-[292px] overscroll-contain"
-                    style={{ overflowY: "auto", touchAction: "pan-y", scrollbarWidth: "none" }}
+                    style={{ overflowY: "auto", touchAction: "pan-y" }}
                     role="region"
                     aria-label="参考图用户身份与角色列表"
                     tabIndex={0}

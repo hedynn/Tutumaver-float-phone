@@ -2258,7 +2258,7 @@ export function ChatSettingsPanel({
                             </p>
                             <textarea
                                 className="ui-textarea font-mono ts-13 leading-relaxed flex-1"
-                                style={{ minHeight: 280, resize: "none", scrollbarWidth: "none" }}
+                                style={{ minHeight: 280, resize: "none" }}
                                 placeholder={`:root {\n  --c-bubble-self: #95ec69;\n}\n\n.chat-bubble-role-user {\n  border-radius: 6px;\n}\n\n.chat-html-inline-frame {\n  max-height: min(36vh, 340px);\n}`}
                                 value={customCSS}
                                 onChange={e => setCustomCSS(e.target.value)}

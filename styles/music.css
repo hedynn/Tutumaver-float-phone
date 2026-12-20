@@ -187,10 +187,6 @@
     -webkit-overflow-scrolling: touch;
 }
 
-.music-list::-webkit-scrollbar {
-    display: none;
-}
-
 .music-song {
     display: flex;
     align-items: center;
@@ -729,10 +725,6 @@
     -webkit-overflow-scrolling: touch;
     mask-image: linear-gradient(transparent, black 15%, black 85%, transparent);
     -webkit-mask-image: linear-gradient(transparent, black 15%, black 85%, transparent);
-}
-
-.music-player-lyrics::-webkit-scrollbar {
-    display: none;
 }
 
 .music-player-lyric-line {
@@ -1368,10 +1360,6 @@
 }
 
 .music-discovery > .music-section { flex-shrink: 0; }
-
-.music-discovery::-webkit-scrollbar {
-    display: none;
-}
 
 .music-section {
     display: flex;
@@ -2878,12 +2866,9 @@
     flex-direction: column;
     gap: 16px;
     text-align: center;
-    scrollbar-width: none;
     mask-image: linear-gradient(transparent, black 10%, black 90%, transparent);
     -webkit-mask-image: linear-gradient(transparent, black 10%, black 90%, transparent);
 }
-
-.mp-lyrics::-webkit-scrollbar { display: none; }
 .mp-lyrics-empty { align-items: center; justify-content: center; color: var(--c-music-accent); }
 
 .mp-lyric-line {
@@ -3070,7 +3055,7 @@
 .mp-share-track strong { font-size:calc(14px * var(--app-text-scale,1)); }.mp-share-track small { font-size:calc(11px * var(--app-text-scale,1)); color: var(--c-music-accent); }
 .mp-share-track-icon { color: var(--c-music-accent); font-size: 20px; padding-right: 5px; }
 .mp-share-search { width: 100%; flex: none; border: 1px solid var(--c-music-surface-solid); border-radius: 14px; background: var(--c-music-surface); padding: 10px 13px; margin-bottom: 10px; color: var(--c-music-text); font: inherit; }
-.mp-share-list { min-height: 0; overflow-y: auto; scrollbar-width: none; }.mp-share-list::-webkit-scrollbar { display: none; }
+.mp-share-list { min-height: 0; overflow-y: auto; }
 .mp-share-person { display: flex; align-items: center; gap: 9px; padding: 10px 1px; border-bottom: 1px solid var(--c-music-surface-solid); }
 .mp-share-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--c-music-surface); display: grid; place-items: center; flex: none; overflow: hidden; font-weight: 600; }
 .mp-share-avatar img { width: 100%; height: 100%; object-fit: cover; }.mp-share-person-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size:calc(13px * var(--app-text-scale,1)); }
@@ -3193,10 +3178,6 @@
     overflow-y: auto;
     padding: 0 16px 16px;
     -webkit-overflow-scrolling: touch;
-}
-
-.mcmt-list::-webkit-scrollbar {
-    display: none;
 }
 
 .mcmt-item {
@@ -3477,10 +3458,6 @@
     overflow-y: auto;
     padding: 12px 16px 40px;
     -webkit-overflow-scrolling: touch;
-}
-
-.mart-body::-webkit-scrollbar {
-    display: none;
 }
 
 .mart-desc {

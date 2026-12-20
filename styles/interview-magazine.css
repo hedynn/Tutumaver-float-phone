@@ -105,10 +105,6 @@
 .interview-scroll {
   flex: 1;
   overflow-y: auto;
-  scrollbar-width: none;
-}
-.interview-scroll::-webkit-scrollbar {
-  display: none;
 }
 
 /* Buttons */

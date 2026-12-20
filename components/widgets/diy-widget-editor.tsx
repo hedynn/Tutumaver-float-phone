@@ -174,7 +174,7 @@ export function DIYWidgetEditor({ template, onSave, onClose }: DIYWidgetEditorPr
       </div>
 
       {/* Editor Body */}
-      <div className="flex flex-col flex-1 pb-6 h-[55vh] overflow-y-auto" style={{ scrollbarWidth: 'none' }}>
+      <div className="flex flex-col flex-1 pb-6 h-[55vh] overflow-y-auto">
         
         {/* The Blueprint Stage */}
         <div className="flex flex-col items-center py-8 blueprint-bg border-b border-black/5 shadow-inner">

@@ -1413,14 +1413,9 @@
      记忆库（memory-detail-scroll）、查手机（cp-browser-*）、音乐三处都是这么修的。 */
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: none;
   padding: 12px 16px 24px;
   display: flex;
   flex-direction: column;
-}
-
-.theme-section-page::-webkit-scrollbar {
-  display: none;
 }
 
 /* 底部预留：iOS 不把滚动容器自身的 padding-bottom 计入可滚动区域，超出量少时

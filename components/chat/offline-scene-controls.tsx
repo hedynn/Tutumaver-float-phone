@@ -1,6 +1,6 @@
 "use client";
 import type { OfflineHit } from "./offline-record-search";
-import { useLayoutEffect, useEffect, useId, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Clock, Folder, ChevronRight, ChevronLeft, Pencil, Trash2, X } from "lucide-react";
 import type { ChatSession } from "@/lib/chat-storage";
@@ -11,7 +11,6 @@ import { loadCharacters } from "@/lib/character-storage";
 import { offlineSpeakerMap } from "@/lib/offline-speakers";
 import { parseOfflineDialogue } from "@/lib/offline-dialogue";
 import { OfflineDialogueText } from "./offline-dialogue-text";
-import { OfflineArchiveScrollRail } from "./offline-archive-scroll-rail";
 const OFFLINE_SUMMARY_DIRECT_LIMIT_KEY = "ai_phone_offline_summary_direct_char_limit";
 const OFFLINE_SUMMARY_CHUNK_LIMIT_KEY = "ai_phone_offline_summary_chunk_char_limit";
 
@@ -47,8 +46,6 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
     const [turnDraft, setTurnDraft] = useState<{ original: ChatOfflineTurn; userContent: string; assistantContent: string } | null>(null);
     const [turnError, setTurnError] = useState<{ id: string; message: string } | null>(null);
     const [jump, setJump] = useState<OfflineHit | null>(null);
-    const archiveSheet = useRef<HTMLElement>(null);
-    const archiveSheetId = useId();
     const editorAnchor = useRef<{ card: HTMLElement; sheet: HTMLElement; top: number } | null>(null);
     const pendingAnchor = useRef<typeof editorAnchor.current>(null);
     const editedTurnId = turnDraft?.original.id;
@@ -223,7 +220,7 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
     const compact = view !== "archives";
     const timeFields = <div className="offline-time-fields"><label>开始时间<input type="datetime-local" aria-label="故事开始时间" required value={start} disabled={busy} onChange={e => setStart(e.target.value)} /></label><label>结束时间（可选）<input type="datetime-local" aria-label="故事结束时间" value={end} disabled={busy} onChange={e => setEnd(e.target.value)} /></label></div>;
     const dialog = <div className={`chat-offline-scenes-dialog ${compact ? "offline-centered" : ""}`} role="dialog" aria-modal="true" aria-label={view === "confirm" ? "结束本次线下" : view === "clock" ? "本场时间与状态" : view === "archives" && !archiveDetail ? "往期归档" : "归档详情"} onPointerDown={e => e.stopPropagation()}>
-        <section ref={archiveSheet} id={archiveDetail ? archiveSheetId : undefined} className={`chat-offline-scenes-sheet${archiveDetail ? " offline-archive-detail-sheet" : ""}`}>
+        <section className={`chat-offline-scenes-sheet${archiveDetail ? " offline-archive-detail-sheet" : ""}`}>
             {archiveDetail ? <header className="offline-archive-detail-top">
                 <button type="button" aria-label="返回归档列表" title="返回归档列表" onClick={returnToArchives}><ChevronLeft size={21} strokeWidth={1.8} aria-hidden="true" /></button>
                 <div className="offline-archive-detail-heading">
@@ -309,7 +306,6 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
                 })}
             </> : <>{archives.length ? <div className="offline-archive-list">{[...archives].sort((a,b) => (b.storyStartedAt || b.startedAt).localeCompare(a.storyStartedAt || a.startedAt)).map(a => <button type="button" className="chat-offline-archive-row" key={a.id} onClick={() => setSelected(a)}><Folder size={20} /><span><strong>{a.title}</strong><small>{offlineStoryLabel(a.storyStartedAt || a.startedAt, a.storyEndedAt)}</small></span><ChevronRight size={16} /></button>)}</div> : <p>还没有归档的见面。</p>}</>}
         </section>
-        {archiveDetail ? <OfflineArchiveScrollRail key={archiveDetail.id} sheet={archiveSheet} controlsId={archiveSheetId} /> : null}
     </div>;
     return getContainer() ? createPortal(dialog, getContainer()!) : dialog;
 }

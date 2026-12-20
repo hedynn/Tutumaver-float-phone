@@ -2128,17 +2128,10 @@
     overscroll-behavior: contain;
     touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
     padding: 14px;
     font-size: 12px;
     line-height: 1.7;
     overflow-wrap: anywhere;
-  }
-
-  :root .ii-snapshot-scroll::-webkit-scrollbar {
-    width: 0;
-    height: 0;
-    display: none;
   }
 
   :root .ii-snapshot-footer {

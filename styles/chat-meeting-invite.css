@@ -88,7 +88,7 @@
   box-sizing: border-box;
   position: fixed; inset: 0; width: min(335px, calc(100vw - 48px)); max-width: none;
   max-height: calc(100vh - 36px); max-height: calc(100dvh - 36px); overflow: auto;
-  overscroll-behavior: contain; margin: auto; padding: 0; border: 0; scrollbar-width: none;
+  overscroll-behavior: contain; margin: auto; padding: 0; border: 0;
   color: var(--invite-ink); background: transparent; text-align: left;
 }
 .meeting-invite-letter[open] { animation: invite-present-letter 185ms ease-out both; }

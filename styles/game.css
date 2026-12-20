@@ -196,10 +196,6 @@
   scroll-padding-bottom: var(--gm-bottom-tab-space);
 }
 
-.game-hub-scroll::-webkit-scrollbar {
-  display: none;
-}
-
 /* ===== Segmented Control (Tabs) ===== */
 .game-tabs {
   display: flex;
@@ -1328,10 +1324,6 @@
   animation: gameModalFadeIn 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
   max-height: 90%;
   overflow-y: auto;
-}
-
-.game-modal-card::-webkit-scrollbar {
-  display: none;
 }
 
 @keyframes gameModalFadeIn {

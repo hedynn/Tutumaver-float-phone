@@ -226,7 +226,7 @@ export function DesktopCustomizer({ draft, onDraftChange, onApply, onClose }: De
         ))}
       </div>
 
-      <div className="px-6 pt-2 h-[280px] overflow-y-auto" style={{ scrollbarWidth: 'none' }}>
+      <div className="px-6 pt-2 h-[280px] overflow-y-auto">
         {activeTab === "icons" && (
           <div className="space-y-6">
             <SegmentControl 

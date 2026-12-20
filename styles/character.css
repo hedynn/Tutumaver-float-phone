@@ -550,12 +550,7 @@
   position: relative;
   background: var(--c-panel);
   box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.02);
-  scrollbar-width: none;
   -ms-overflow-style: none;
-}
-
-.char-archive-frame::-webkit-scrollbar {
-  display: none;
 }
 
 .char-archive-header {

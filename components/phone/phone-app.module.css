@@ -11,8 +11,7 @@
 .replayGrip{width:33px;height:4px;margin:0 auto 10px;border-radius:99px;background:#c5c6cc}
 .replayHeading{display:flex;justify-content:space-between;align-items:center;color:#454650;font-size:calc(13px*var(--app-text-scale,1));padding:0 5px 3px}
 .replayHeading span{font-size:calc(12px*var(--app-text-scale,1));color:#93949c;font-variant-numeric:tabular-nums}
-.replayViewport{height:180px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;touch-action:pan-y;mask-image:linear-gradient(to bottom,transparent,#000 10%,#000 90%,transparent)}
-.replayViewport::-webkit-scrollbar{display:none}
+.replayViewport{height:180px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;touch-action:pan-y;mask-image:linear-gradient(to bottom,transparent,#000 10%,#000 90%,transparent)}
 .replaySlide{height:180px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;scroll-snap-align:start;scroll-snap-stop:always;opacity:.2;transform:translateY(4px);transition:opacity .28s ease,transform .28s ease;padding:14px 5px}
 .replaySlideActive{opacity:1;transform:translateY(0)}
 .replaySpeech{width:100%;max-height:100%;overflow:auto;text-align:center;padding:4px 7px}
@@ -83,8 +82,7 @@
 .phone039Hang{background:#ff1532!important;color:#fff!important}
 .phone039Accept{background:#29c56e!important;color:#fff!important}
 .phone039Conversation{position:absolute;z-index:4;top:38%;bottom:147px;left:18px;right:18px;min-height:0;display:flex;flex-direction:column;gap:10px}
-.phone039Transcript{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;mask-image:none;padding:4px 0}
-.phone039Transcript::-webkit-scrollbar{display:none}
+.phone039Transcript{flex:1;min-height:0;overflow-y:auto;mask-image:none;padding:4px 0}
 .phone039Transcript :global(.call039-transcript .vc-line[data-role="user"]){align-items:flex-end}
 .phone039Transcript :global(.call039-transcript .vc-line[data-role="assistant"]){align-items:flex-start}
 .phone039Transcript :global(.call039-transcript .vc-line[data-role="user"] .vc-bubble-main .vc-play){order:3}

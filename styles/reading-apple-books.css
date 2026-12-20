@@ -181,7 +181,6 @@
   min-height: 0;
   padding: 4px 20px max(28px,env(safe-area-inset-bottom));
   overflow-y: auto;
-  scrollbar-width: none;
   container-type: inline-size;
 }
 .reading-shelf-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 -12px 12px 0; }

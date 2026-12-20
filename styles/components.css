@@ -2107,9 +2107,7 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scroll-snap-type: y mandatory;
-  scrollbar-width: none;
 }
-.pv-tabs::-webkit-scrollbar { display: none; }
 .pv-panel .pv-tab:nth-child(4n + 1) { scroll-snap-align: start; }
 .pv-panel .pv-tab {
   min-width: 0;

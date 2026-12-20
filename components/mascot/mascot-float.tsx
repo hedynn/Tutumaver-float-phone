@@ -1925,9 +1925,7 @@ export function MascotFloat() {
           max-height: 360px;
           overflow-y: auto;
           margin-bottom: 10px;
-          scrollbar-width: none;
         }
-        .mascot-chat-messages::-webkit-scrollbar { display: none; }
         .mascot-msg {
           margin-bottom: 8px;
           display: flex;

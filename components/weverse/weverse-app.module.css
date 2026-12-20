@@ -34,8 +34,7 @@
 
 .main { position: absolute; inset: calc(var(--page-header-safe-top, 48px) + var(--phone-appbar-row-height, 42px)) 0 0; overflow: hidden; }
 .mainImmersive { inset: 0; }
-.scrollArea { height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.scrollArea::-webkit-scrollbar { display: none; }
+.scrollArea { height: 100%; overflow: auto; overscroll-behavior: contain; }
 
 .artistFeedHeading {
   background: #fff;
@@ -442,8 +441,7 @@
 
 /* v0.3.5 · living community */
 .postDetailPage { height: 100%; min-height: 0; display: flex; flex-direction: column; background: #fff; overflow: hidden; }
-.postDetailScroller { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; background: #f6f7f8; }
-.postDetailScroller::-webkit-scrollbar { display: none; }
+.postDetailScroller { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; background: #f6f7f8; }
 .postDetailPost { overflow: visible; border-bottom: 1px solid #eceeef; background:#fff; }
 .postDetailPost .post { margin-bottom: 0; border-bottom: 0; }
 .commentsTitleRow { padding-right: 0; border-bottom: 1px solid #f0f1f2; }
@@ -571,8 +569,7 @@
 
 .liveStage { position: relative; flex: 0 0 auto; aspect-ratio: 16 / 9; width: 100%; background: radial-gradient(circle at 50% 30%,#24272b 0,#101214 58%,#070809 100%); color: #fff; overflow: hidden; border-bottom: 3px solid #ff3347; }
 .liveStage::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,rgba(255,255,255,.015),rgba(0,0,0,.12) 54%,rgba(0,0,0,.42)); pointer-events: none; }
-.liveTranscript { position: absolute; inset: 16px 18px 24px; z-index: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding: 2px 0 8px; overscroll-behavior: contain; scrollbar-width: none; }
-.liveTranscript::-webkit-scrollbar { display: none; }
+.liveTranscript { position: absolute; inset: 16px 18px 24px; z-index: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding: 2px 0 8px; overscroll-behavior: contain; }
 .liveSpeechLine, .liveActionLine, .liveSystemLine { max-width: 94%; flex: 0 0 auto; animation: liveLineIn .28s ease both; }
 .liveSpeechLine b, .liveActionLine b { display: block; font-size: calc(9px * var(--app-text-scale, 1)); color: rgba(255,255,255,.57); margin-bottom: 3px; font-weight: 760; }
 .liveSpeechLine p { margin: 0; font-size: calc(15px * var(--app-text-scale, 1)); line-height: 1.45; font-weight: 760; letter-spacing: -.12px; white-space: pre-wrap; text-shadow: 0 1px 8px rgba(0,0,0,.36); }
@@ -599,8 +596,7 @@
 .voiceLiveMetrics { position: relative; z-index: 2; flex: 0 0 auto; min-height: 31px; padding: 6px 13px 0; display: flex; justify-content: flex-end; align-items: center; gap: 13px; color: rgba(255,255,255,.82); font-size: calc(9px * var(--app-text-scale, 1)); font-weight: 700; }
 .voiceLiveMetrics span { display: inline-flex; align-items: center; gap: 5px; }
 .voiceLiveFocus { position: relative; z-index: 2; flex: 0 0 auto; min-height: 205px; padding: 18px 18px 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
-.voiceLiveBubble { position: relative; width: min(88%,330px); max-height: 94px; overflow-y: auto; padding: 10px 13px; border: 1px solid rgba(255,255,255,.22); border-radius: 15px; background: rgba(42,42,50,.62); color: #fff; box-shadow: 0 10px 24px rgba(20,20,28,.15); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); scrollbar-width: none; animation: liveLineIn .25s ease both; }
-.voiceLiveBubble::-webkit-scrollbar { display: none; }
+.voiceLiveBubble { position: relative; width: min(88%,330px); max-height: 94px; overflow-y: auto; padding: 10px 13px; border: 1px solid rgba(255,255,255,.22); border-radius: 15px; background: rgba(42,42,50,.62); color: #fff; box-shadow: 0 10px 24px rgba(20,20,28,.15); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); animation: liveLineIn .25s ease both; }
 .voiceLiveBubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg); background: rgba(42,42,50,.62); border-right: 1px solid rgba(255,255,255,.16); border-bottom: 1px solid rgba(255,255,255,.16); }
 .voiceLiveBubble b { display: block; margin-bottom: 4px; color: rgba(255,255,255,.62); font-size: calc(9px * var(--app-text-scale, 1)); }
 .voiceLiveBubble p { margin: 0; color: #fff; font-size: calc(12px * var(--app-text-scale, 1)); line-height: 1.45; font-weight: 650; white-space: pre-wrap; }
@@ -650,8 +646,7 @@
 .liveArtistEntryAvatars i { width: 22px; height: 22px; margin-right: -5px; border: 2px solid #030405; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #21d6c7; color: #fff; font-style: normal; font-size: calc(8px * var(--app-text-scale, 1)); font-weight: 800; }
 .liveArtistEntryAvatars img { width: 100%; height: 100%; object-fit: cover; }
 
-.liveComments { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 13px 12px; background: #030405; scrollbar-width: none; }
-.liveComments::-webkit-scrollbar { display: none; }
+.liveComments { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 13px 12px; background: #030405; }
 .liveComment { padding: 8px 0; border-bottom: 1px solid #111315; animation: liveCommentIn .24s ease both; display: flex; gap: 8px; }
 .liveCommentBody { min-width: 0; flex: 1; }
 .liveCommentMeta { display: flex; align-items: center; gap: 7px; }
@@ -684,8 +679,7 @@
 
 .liveArtistDrawer { flex: 0 1 clamp(150px,28vh,230px); min-height: 120px; max-height: clamp(150px,28vh,230px); border-bottom: 1px solid #181a1d; background: #030405; overflow: hidden; color: #fff; animation: liveArtistDrawerIn .18s ease both; }
 @keyframes liveArtistDrawerIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
-.liveArtistPanelList { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 6px 13px 10px; scrollbar-width: none; }
-.liveArtistPanelList::-webkit-scrollbar { display: none; }
+.liveArtistPanelList { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 6px 13px 10px; }
 .liveArtistPanelList article { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #111315; }
 .liveArtistPanelList article:last-child { border-bottom: 0; }
 .liveArtistPanelAvatar { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #18cdbf; color: #fff; font-size: calc(11px * var(--app-text-scale, 1)); font-weight: 850; }
@@ -758,8 +752,7 @@
 .officialNoComments { min-height:180px; display:grid; place-items:center; color:#a2a7aa; font-size:calc(11px * var(--app-text-scale, 1)); }
 .officialLivePane { padding:12px; }
 
-.schedulePage { height:100%; overflow-y:auto; background:#f4f5f6; padding:12px 12px 0; scrollbar-width:none; }
-.schedulePage::-webkit-scrollbar { display:none; }
+.schedulePage { height:100%; overflow-y:auto; background:#f4f5f6; padding:12px 12px 0; }
 .scheduleCalendarCard { border-radius:20px; background:#fff; padding:13px 12px 12px; box-shadow:0 1px 0 rgba(0,0,0,.025); }
 .scheduleToolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
 .scheduleMonthNav { display:flex; align-items:center; gap:5px; }

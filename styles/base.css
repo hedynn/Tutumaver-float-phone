@@ -1,10 +1,17 @@
 * {
   box-sizing: border-box;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
 }
-*::-webkit-scrollbar {
-  display: none;
+
+/* Touch devices use OS scroll indicators. Keep desktop gutters out of the
+   phone layout, except in the two long record views with draggable scrollbars. */
+@media not all and (pointer: coarse) {
+  :where(*:not(.offline-archive-detail-sheet, .backend-logs > .page-body)) {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  :where(*:not(.offline-archive-detail-sheet, .backend-logs > .page-body))::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 html,

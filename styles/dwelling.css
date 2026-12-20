@@ -1,8 +1,5 @@
 /* ── Dwelling (栖所) — dark cinematic annotated-stage exploration ── */
 
-.dwelling-app *::-webkit-scrollbar { display: none; }
-.dwelling-app * { scrollbar-width: none; }
-
 .dwelling-app {
   --dw-bg: #0a0a0d;
   --dw-ink: #f0eee8;

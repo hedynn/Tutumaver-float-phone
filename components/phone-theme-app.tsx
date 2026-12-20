@@ -1439,7 +1439,7 @@ function GlobalCSSPage({
       </p>
       <textarea
         className="ui-textarea font-mono ts-13 leading-relaxed flex-1"
-        style={{ minHeight: 280, resize: "none", scrollbarWidth: "none" }}
+        style={{ minHeight: 280, resize: "none" }}
         placeholder={'[data-ui="card"] {\n  border-radius: 14px;\n}\n\n.ui-btn {\n  border-radius: 999px;\n}'}
         value={localCSS}
         onChange={(e) => setLocalCSS(e.target.value)}
