@@ -5,7 +5,7 @@ import "@/styles/reader-pages.css";
 import { BrowserApp } from "@/components/browser/browser-app";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useCallback, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
-import { CloudSun, House, TrainFront, Plane, Package, Landmark, Building2, BriefcaseBusiness, Ticket, BookOpen, Headphones, Gamepad2, Languages, Microscope, PawPrint, CalendarDays, Thermometer, Lightbulb, TriangleAlert, Wind, CloudRain, Fan, KeyRound, Waves, MapPin, DoorOpen, SquareParking, Navigation2, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, X } from "lucide-react";
+import { CloudSun, House, TrainFront, Plane, Package, Landmark, Building2, BriefcaseBusiness, Ticket, BookOpen, Headphones, Gamepad2, Languages, Microscope, PawPrint, CalendarDays, Thermometer, Lightbulb, TriangleAlert, Wind, CloudRain, Fan, KeyRound, Waves, MapPin, DoorOpen, SquareParking, Navigation2, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
@@ -680,6 +680,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                       {item.content?.trim() ? <span className="cp-safari-row-snippet">{readBrowserText(item.content).title}</span> : null}
                       <time className="cp-safari-row-time">{formatVisitedAt(item.createdAt)}</time>
                     </span>
+                    <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
                   </button>
                 </article>)
               );
@@ -694,6 +695,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
                       {item.content?.trim() && item.content.trim()!==item.title.trim() && <span className="cp-safari-row-snippet">{readBrowserText(item.content).title.replace(/^(?:#{2,6}|[-•])\s+/gm,"").replace(/\s+/g," ")}</span>}
                     </span>
+                    <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
                   </button>
                 </article>)
               );

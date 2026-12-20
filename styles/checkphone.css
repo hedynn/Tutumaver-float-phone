@@ -19266,15 +19266,15 @@
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-rows > .cp-safari-row:last-child,
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-rows > :last-child .cp-safari-row { border-bottom:0; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-main {
-  display:grid; grid-template-columns:34px minmax(0,1fr); align-items:start; gap:11px; width:100%; min-width:0;
+  display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:start; gap:11px; width:100%; min-width:0;
   padding:14px 13px; border:0; background:#fff; color:#1c1c1e; text-align:left; cursor:pointer;
 }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-favicon { display:grid; place-items:center; width:32px; height:32px; margin-top:1px; border-radius:9px; background:#f0f0f5; color:#7b8798; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-copy { width:100%; overflow:hidden; display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; text-align:left; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-copy > .cp-safari-row-title { display:block !important; min-width:0; max-width:100%; width:100%; color:#1c1c1e; font-size:15px; line-height:1.35; font-weight:600; overflow:hidden !important; white-space:nowrap !important; text-overflow:ellipsis !important; text-align:left; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-url { display:block; max-width:100%; overflow:hidden; color:#8e8e93; font-size:11px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet { display:none!important; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-time { display:block; margin-top:5px; color:#8e8e93; font-family:inherit; font-size:10px; line-height:1.35; font-weight:400; font-variant-numeric:tabular-nums; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-meta { display:flex; align-items:center; align-self:center; color:#c7c7cc; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-time { display:block; margin:0; color:#8e8e93; font:400 11px/1.35 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-details { display:flex; flex-direction:column; gap:12px; padding:0 15px 15px 58px; background:#fff; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-details p { display:flex; flex-direction:column; gap:4px; margin:0; color:#3a3a3c; font-size:12px; line-height:1.6; text-align:left; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-details b { color:#8e8e93; font-size:10px; font-weight:600; }
@@ -19911,7 +19911,7 @@
 
 /* Safari typography: return to the earlier, quieter scale. */
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-title { font-size:14px !important; line-height:1.34 !important; }
-.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet { display:-webkit-box !important; max-width:100%; margin-top:4px; color:#626269; font-size:11px !important; line-height:1.4 !important; overflow:hidden; text-overflow:ellipsis; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; }
+.hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet { display:-webkit-box !important; max-width:100%; margin-top:0; color:#626269; font-size:11px !important; line-height:1.4 !important; overflow:hidden; text-overflow:ellipsis; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; }
 .hb-browser[data-browser-page="ordinary"]:not([data-browser-owner="user"]) .cp-safari-row-snippet * { display:inline !important; white-space:normal !important; }
 
 /* Phone and Messages headers: symmetric side columns center titles horizontally only.
