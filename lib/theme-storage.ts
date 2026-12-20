@@ -223,25 +223,25 @@ async function saveAssetRecord(record: ThemeAssetRecord): Promise<void> {
   }
 }
 
-async function readAssetRecord(id: string): Promise<ThemeAssetRecord | null> {
+export async function readThemeAssetRecords(ids: string[]): Promise<ThemeAssetRecord[]> {
+  if (!ids.length) return [];
+  const uniqueIds = Array.from(new Set(ids));
   const database = await openThemeDb();
-  if (!database) {
-    return null;
-  }
-
+  if (!database) return [];
   try {
     const transaction = database.transaction(THEME_ASSET_STORE, "readonly");
     const store = transaction.objectStore(THEME_ASSET_STORE);
-    const result = await runRequest(store.get(id));
-    await runTransactionDone(transaction);
-    return (result as ThemeAssetRecord | undefined) ?? null;
+    // Queue every request before yielding so Safari keeps the transaction active.
+    const requests = uniqueIds.map(id => runRequest<ThemeAssetRecord | undefined>(store.get(id)));
+    const [rows] = await Promise.all([Promise.all(requests), runTransactionDone(transaction)]);
+    return rows.filter((row): row is ThemeAssetRecord => Boolean(row));
   } finally {
     database.close();
   }
 }
 
 export async function getThemeAssetDataUrl(id: string): Promise<string | null> {
-  const record = await readAssetRecord(id);
+  const [record] = await readThemeAssetRecords([id]);
   return record?.dataUrl ?? null;
 }
 
@@ -252,21 +252,13 @@ export async function getThemeAssetMap(ids: string[]): Promise<Record<string, st
   uniqueIds.forEach((id) => {
     if (/^(?:https?:|data:|blob:)/i.test(id)) map[id] = id;
   });
-  const rows = await Promise.all(storedIds.map((id) => readAssetRecord(id)));
+  const rows = await readThemeAssetRecords(storedIds);
   rows.forEach((row) => {
-    if (!row) {
-      return;
-    }
     map[row.id] = row.dataUrl;
   });
   return map;
 }
 
-export async function readThemeAssetRecords(ids: string[]): Promise<ThemeAssetRecord[]> {
-  const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
-  const rows = await Promise.all(uniqueIds.map((id) => readAssetRecord(id)));
-  return rows.filter((row): row is ThemeAssetRecord => Boolean(row));
-}
 
 export async function writeThemeAssetRecords(records: ThemeAssetRecord[]): Promise<void> {
   const uniqueRecords = new Map<string, ThemeAssetRecord>();

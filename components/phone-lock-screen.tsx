@@ -12,7 +12,7 @@ export function PhoneLockScreen({ ready, wallpaper = '', startAsleep = false, on
     startAsleep?: boolean;
     onEnter: () => void;
 }) {
-    const [clock, setClock] = useState<Date | null>(null), [pin, setPin] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+    const [clock, setClock] = useState(() => new Date()), [pin, setPin] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
     const [stage, setStage] = useState<"asleep" | "awake" | "pin">(startAsleep ? "asleep" : "awake");
     const swipeStart = useRef<{x:number;y:number}|null>(null);
     const verifyRef = useRef(false);
@@ -25,7 +25,7 @@ export function PhoneLockScreen({ ready, wallpaper = '', startAsleep = false, on
         else onEnter();
     }
 
-    useEffect(() => { setClock(new Date()); const t = setInterval(() => setClock(new Date()), 10000); return () => clearInterval(t); }, []);
+    useEffect(() => { const t = setInterval(() => setClock(new Date()), 10000); return () => clearInterval(t); }, []);
     async function digit(d: string) { if (!ready || busy || verifyRef.current || !config?.pinHash)
         return; const next = (pin + d).slice(0, config.pinLength); setPin(next); setError(''); if (next.length === config.pinLength) {
         verifyRef.current = true;

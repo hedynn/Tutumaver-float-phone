@@ -274,10 +274,21 @@ export function kvEntries(): Array<{ key: string; value: string }> {
 
 export function reportStorageFailure(error:unknown){if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent("local-storage-failure",{detail:{message:"本地保存失败，请保持应用打开，重试保存或导出备份。"}}));console.warn("[Storage] write failed",error);}
 /** Retain two KV checkpoints before version changes, never silently restore or clear live data. Media databases remain untouched. */
-async function saveKvRecoveryCheckpoint(entries:Array<{key:string;value:string}>){
- if(!entries.length||typeof window==="undefined")return;
- const version="float-1.0.1";const db=new Dexie("AiPhoneRecoveryDB");db.version(1).stores({snapshots:"id,createdAt"});
- try{const table=db.table("snapshots");if(await table.get(version))return;await table.put({id:version,createdAt:Date.now(),entries});const rows=await table.orderBy("createdAt").reverse().toArray();for(const old of rows.slice(2))await table.delete(old.id);}finally{db.close();}
+async function saveKvRecoveryCheckpoint(entries: Array<{ key: string; value: string }>) {
+    if (!entries.length || typeof window === "undefined") return;
+    const version = "float-1.0.1";
+    const db = new Dexie("AiPhoneRecoveryDB");
+    db.version(1).stores({ snapshots: "id,createdAt" });
+    try {
+        const table = db.table("snapshots");
+        // Check existence and retention by key without copying entire archives into memory.
+        if (await table.where(":id").equals(version).count()) return;
+        await table.put({ id: version, createdAt: Date.now(), entries });
+        const keys = await table.orderBy("createdAt").reverse().primaryKeys();
+        for (const key of keys.slice(2)) await table.delete(key);
+    } finally {
+        db.close();
+    }
 }
 
 // Publish a migration only after the whole transaction commits. A second tab

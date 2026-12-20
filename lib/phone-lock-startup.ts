@@ -2,7 +2,7 @@ import { loadPhoneLock, resolvePhoneLockWallpaper, type PhoneLockConfig } from '
 import { readThemeProfile } from './theme-storage';
 import { getChatImageFromIndexedDB } from './chat-asset-storage';
 
-export type PreparedPhoneLock = { config: PhoneLockConfig; wallpaper: string };
+export type PreparedPhoneLock = { config: PhoneLockConfig; wallpaper: string; source?: string };
 
 // Call after KV hydration, before mounting the desktop or its lock screen.
 export async function preparePhoneLockForFirstPaint(): Promise<PreparedPhoneLock> {
@@ -14,13 +14,14 @@ export async function preparePhoneLockForFirstPaint(): Promise<PreparedPhoneLock
         void document.fonts?.load('500 120px PhoneClockVariable', '0123456789:').catch(() => []);
     }
     let wallpaper = '';
+    let source = '';
     try {
         const preference = readThemeProfile().cssOverrides['--phone-appearance'];
         const night = preference === 'night' || (preference === 'system' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        const ref = resolvePhoneLockWallpaper(config, night);
-        wallpaper = /^(data:|https?:|blob:)/.test(ref)
-            ? ref
-            : ref ? await getChatImageFromIndexedDB(ref) || '' : '';
+        source = resolvePhoneLockWallpaper(config, night);
+        wallpaper = /^(data:|https?:|blob:)/.test(source)
+            ? source
+            : source ? await getChatImageFromIndexedDB(source) || '' : '';
         if (wallpaper) {
             const image = new Image();
             const loaded = new Promise<void>((resolve, reject) => {
@@ -36,5 +37,5 @@ export async function preparePhoneLockForFirstPaint(): Promise<PreparedPhoneLock
         wallpaper = '';
     }
 
-    return { config, wallpaper };
+    return { config, wallpaper, source };
 }

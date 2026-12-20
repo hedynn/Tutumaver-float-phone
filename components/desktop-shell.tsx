@@ -259,6 +259,7 @@ type DesktopLayout = DesktopIconLayout;
 type DesktopShellProps = {
   initialLockEnabled?: boolean;
   initialLockWallpaper?: string;
+  initialLockSource?: string;
   initialThemeProfile?: ThemeProfile | null;
   initialThemeAssets?: Record<string, string>;
 };
@@ -1163,7 +1164,7 @@ const MusicShellOverlays = memo(function MusicShellOverlays({
   );
 });
 
-export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialLockEnabled, initialLockWallpaper }: DesktopShellProps) {
+export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialLockEnabled, initialLockWallpaper, initialLockSource }: DesktopShellProps) {
   useEffect(() => installKeepAlive(), []);
   useEffect(()=>{const e=new Event("rabbit-inspection-runtime-start");window.dispatchEvent(e);},[]);
   useEffect(() => {
@@ -1506,7 +1507,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     typeof window !== "undefined" ? kvGet("music-custom-css") || "" : ""
   );
   const [draftTheme, setDraftTheme] = useState<ThemeProfile>(() => initialThemeProfile ?? readInitialThemeProfile());
-  const [systemNight, setSystemNight] = useState(false);
+  const [systemNight, setSystemNight] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => {
     const query = window.matchMedia("(prefers-color-scheme: dark)");
     const sync = () => setSystemNight(query.matches);
@@ -1529,6 +1530,10 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   useEffect(() => {
     if (!startupLocked) return;
     const ref = resolvePhoneLockWallpaper(loadPhoneLock(), effectiveAppearance === "night");
+    if (lockRequestRef.current === 0 && initialLockWallpaper && ref === initialLockSource) {
+      ++lockRequestRef.current;
+      return;
+    }
     let alive = true;
     const request = ++lockRequestRef.current;
     if (/^(data:|https?:|blob:)/i.test(ref)) setLockWallpaper(ref);
@@ -1537,7 +1542,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     }).catch(()=>{if(alive && lockRequestRef.current===request)setLockWallpaper("");});
     else setLockWallpaper("");
     return () => { alive=false; };
-  }, [effectiveAppearance, startupLocked]);
+  }, [effectiveAppearance, startupLocked, initialLockSource, initialLockWallpaper]);
 
   // Mirror the effective phone theme to portal hosts outside the phone shell.
   useEffect(() => {
@@ -1823,7 +1828,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     if (useAppIcon) return <span className={`${className} notice-app-icon`} aria-hidden="true"><IconGlyph id={app} /></span>;
     return <span className={`${className} chat-message-notice-avatar-fallback`} aria-hidden="true">{notice.title[0] || "消"}</span>;
   };
-  const themeAssetKey = useMemo(() => collectThemeAssetIds(draftTheme).sort().join("|"), [draftTheme]);
+  const startupAssets = useRef(initialThemeAssets);
   const wallpaperDataUrl = renderTheme.wallpaperAssetId ? themeAssets[renderTheme.wallpaperAssetId] ?? null : null;
   const fontDataUrl = renderTheme.fontAssetId ? themeAssets[renderTheme.fontAssetId] ?? null : null;
   const dockSkinUrl = renderTheme.dockSkinAssetId ? themeAssets[renderTheme.dockSkinAssetId] ?? null : null;
@@ -2451,7 +2456,12 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   }, [desktopReady]);
 
   useEffect(() => {
-    const ids = collectThemeAssetIds(draftTheme);
+    // Layout hydration replaces draftTheme on mount. Only fetch missing assets
+    // once it has settled; subsequent edits can replace bytes under the same ID.
+    if (!desktopReady) return;
+    const prepared = startupAssets.current;
+    startupAssets.current = undefined;
+    const ids = collectThemeAssetIds(draftTheme).filter(id => !prepared || !Object.hasOwn(prepared, id));
     if (ids.length === 0) {
       return;
     }
@@ -2467,7 +2477,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     return () => {
       disposed = true;
     };
-  }, [draftTheme, themeAssetKey]);
+  }, [draftTheme, desktopReady]);
 
 
   useEffect(() => {

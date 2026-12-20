@@ -9,6 +9,7 @@ import { AccountGate } from "@/components/auth/account-gate";
 import { AndroidLocalBackupScheduler } from "@/components/settings/android-local-backup";
 import { CloudBackupScheduler } from "@/components/cloud-backup-scheduler";
 import { MediaMaintenanceScheduler } from "@/components/media-maintenance-scheduler";
+import { PhoneLockScreen } from "./phone-lock-screen";
 import { DesktopShell } from "./desktop-shell";
 import { preparePhoneLockForFirstPaint, type PreparedPhoneLock } from "@/lib/phone-lock-startup";
 import { MusicProvider } from "@/lib/music-context";
@@ -21,17 +22,27 @@ import { getThemeAssetMap, readThemeProfile } from "@/lib/theme-storage";
 import { resolveActiveIconSkins, type ThemeProfile } from "@/lib/theme-types";
 import { shouldRequestPwaFullscreen } from "@/lib/pwa-display-mode";
 
-function SplashScreen() {
+function SplashScreen({ lock, onInteract, onEnter }: {
+  lock: PreparedPhoneLock | null;
+  onInteract: () => void;
+  onEnter: () => void;
+}) {
   return (
     <main className="app-root splash-root">
       <section
         className="phone-shell-wrap splash-shell-wrap"
-        aria-label="正在启动"
+        aria-label={lock ? "手机锁屏" : "正在启动"}
+        onPointerDownCapture={lock ? onInteract : undefined}
+        onKeyDownCapture={lock ? onInteract : undefined}
       >
         <div className="phone-case">
           <div className="phone-frame">
             <div className="phone-shell splash-phone-screen">
-              <span className="startup-spinner" role="status" aria-label="正在读取本机数据" />
+              {lock ? (
+                <PhoneLockScreen ready wallpaper={lock.wallpaper} onEnter={onEnter} />
+              ) : (
+                <span className="startup-spinner" role="status" aria-label="正在读取本机数据" />
+              )}
             </div>
           </div>
         </div>
@@ -85,7 +96,7 @@ async function prepareDesktopThemeForFirstPaint(): Promise<PreparedDesktopTheme>
   const profile = readThemeProfile();
   const assetIds = collectFirstPaintThemeAssetIds(profile);
   const assets = assetIds.length ? await getThemeAssetMap(assetIds) : {};
-  await Promise.all(Object.values(assets).map(preloadImageDataUrl));
+  await Promise.all(Array.from(new Set(Object.values(assets)), preloadImageDataUrl));
   return { profile, assets };
 }
 
@@ -127,26 +138,24 @@ export function MainApp() {
         setStorageLoadFailed(true);
         return;
       }
+      // All three paths depend on KV, but settings and migration do not need theme assets.
+      const themeTask = prepareDesktopThemeForFirstPaint().catch(error => {
+        console.warn("[MainApp] desktop theme preload failed:", error);
+        return null;
+      });
       try {
-        await Promise.all([hydrateSettingsDb(), prepareChatMigration()]);
+        const lockTask = preparePhoneLockForFirstPaint().then(lock => {
+          if (!cancelled && lock.config.enabled) setPreparedPhoneLock(lock);
+        });
+        const [theme] = await Promise.all([themeTask, lockTask, hydrateSettingsDb(), prepareChatMigration()]);
+        if (cancelled) return;
+        setPreparedDesktopTheme(theme);
       } catch (error) {
         console.warn("[MainApp] storage unavailable", error);
         if (!cancelled) setStorageLoadFailed(true);
         return;
       }
-      if (cancelled) return;
-      setStorageLoadFailed(false);
       recommendationCleanup = startContactRecommendationScheduler();
-
-      const themeTask = prepareDesktopThemeForFirstPaint().catch(error => {
-        console.warn("[MainApp] desktop theme preload failed:", error);
-        return null;
-      });
-      const nextPreparedLock = await preparePhoneLockForFirstPaint();
-      const nextPreparedTheme = await themeTask;
-      if (cancelled) return;
-      setPreparedDesktopTheme(nextPreparedTheme);
-      setPreparedPhoneLock(nextPreparedLock);
       setHydrated(true);
     })();
 
@@ -182,7 +191,7 @@ export function MainApp() {
           </div>
           <button
             type="button"
-            onClick={() => { setStorageLoadFailed(false); setInitAttempt((n) => n + 1); }}
+            onClick={() => { setPreparedPhoneLock(null); setStorageLoadFailed(false); setInitAttempt((n) => n + 1); }}
             style={{ padding: "10px 32px", borderRadius: 20, border: "1px solid rgba(255,255,255,0.2)", background: "rgba(255,255,255,0.08)", color: "#fff", fontSize: 14, cursor: "pointer" }}
           >
             重试
@@ -194,24 +203,43 @@ export function MainApp() {
 
   return (
     <AccountGate>
-      {!hydrated ? (
-        <SplashScreen />
-      ) : (
-        <main className="app-root">
-          <MusicProvider>
-            <DesktopShell
-              initialLockEnabled={preparedPhoneLock?.config.enabled}
-              initialLockWallpaper={preparedPhoneLock?.wallpaper}
-              initialThemeProfile={preparedDesktopTheme?.profile}
-              initialThemeAssets={preparedDesktopTheme?.assets}
-            />
-            <CloudBackupScheduler />
-            <AndroidLocalBackupScheduler />
-            <MediaMaintenanceScheduler />
-          </MusicProvider>
-        </main>
-      )}
+      <StartupContent hydrated={hydrated} preparedPhoneLock={preparedPhoneLock} preparedDesktopTheme={preparedDesktopTheme} />
     </AccountGate>
   );
 }
 
+// Keep unlock state inside AccountGate. A pending PIN or swipe must survive
+// the transition to ready, and a failed read or sign-out must discard it.
+function StartupContent({ hydrated, preparedPhoneLock, preparedDesktopTheme }: {
+  hydrated: boolean;
+  preparedPhoneLock: PreparedPhoneLock | null;
+  preparedDesktopTheme: PreparedDesktopTheme | null;
+}) {
+  const [interacting, setInteracting] = useState(false);
+  const [entered, setEntered] = useState(false);
+  if (!hydrated || (interacting && !entered)) {
+    return (
+      <SplashScreen
+        lock={entered ? null : preparedPhoneLock}
+        onInteract={() => setInteracting(true)}
+        onEnter={() => setEntered(true)}
+      />
+    );
+  }
+  return (
+    <main className="app-root">
+      <MusicProvider>
+        <DesktopShell
+          initialLockEnabled={Boolean(preparedPhoneLock && !entered)}
+          initialLockWallpaper={preparedPhoneLock?.wallpaper}
+          initialLockSource={preparedPhoneLock?.source}
+          initialThemeProfile={preparedDesktopTheme?.profile}
+          initialThemeAssets={preparedDesktopTheme?.assets}
+        />
+        <CloudBackupScheduler />
+        <AndroidLocalBackupScheduler />
+        <MediaMaintenanceScheduler />
+      </MusicProvider>
+    </main>
+  );
+}

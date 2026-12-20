@@ -53,7 +53,7 @@ function load(file, mocks, globals = {}) {
   assert.equal((await broken.preparePhoneLockForFirstPaint()).wallpaper, '');
 
   let date = new Date(2026, 10, 15, 13, 37);
-  const lockReact = { ...React, useState: initial => [initial === null ? date : initial, () => {}], useEffect() {}, useRef:value=>({current:value}), useId: () => 'test-clock' };
+  const lockReact = { ...React, useState: initial => [typeof initial === "function" ? date : initial, () => {}], useEffect() {}, useRef:value=>({current:value}), useId: () => 'test-clock' };
   const clock=load('components/phone-lock-clock.tsx', {react:lockReact,'@/lib/phone-lock':{formatPhoneLockDate:()=> '日期',lockClockFont:()=> 'sans-serif',lockClockWeight:()=>300}}).PhoneLockClock;
   const lock = load('components/phone-lock-screen.tsx', {
     './phone-lock-clock': {PhoneLockClock:clock},
@@ -76,8 +76,10 @@ function load(file, mocks, globals = {}) {
   assert.equal(lock({ ready: true, onEnter() {} }), null);
   assert.equal(lock({ ready: false, onEnter() {} }), null);
   const main = fs.readFileSync('components/main-app.tsx', 'utf8');
-  assert(main.indexOf('await hydrateKvDb()') < main.indexOf('await preparePhoneLockForFirstPaint()'));
-  assert(main.indexOf('await preparePhoneLockForFirstPaint()') < main.indexOf('setHydrated(true)'));
-  assert(!main.includes('<PhoneLockScreen'));
+  const kv = main.indexOf('await hydrateKvDb()');
+  const start = main.indexOf('const lockTask = preparePhoneLockForFirstPaint()');
+  const barrier = main.indexOf('await Promise.all([themeTask, lockTask, hydrateSettingsDb(), prepareChatMigration()])');
+  assert(kv >= 0 && kv < start && start < barrier && barrier < main.indexOf('setHydrated(true)'));
+  assert(main.includes('<AccountGate>') && main.includes('<PhoneLockScreen ready'));
   console.log('PASS: disabled lock skips assets/render; startup waits for wallpaper read/load/decode; bad images fall back; custom wallpaper in first markup; all 1,440 clock values retain five characters; hydration precedes lock preparation.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
