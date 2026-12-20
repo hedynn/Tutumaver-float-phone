@@ -1,3 +1,4 @@
+import { storyFoldTags } from "./story-fold-tags";
 import { loadCharacters } from "./character-storage";
 import {
   loadBindingConfig,
@@ -26,7 +27,6 @@ import { loadStoryMessages, replaceStoryMessages, resolveActiveStorySchemes, typ
 import type { ChatMessage } from "./chat-storage";
 import { MacroEngine } from "./macro-engine";
 
-const DEFAULT_STORY_FOLD_TAGS = "think,thinking,summary,story_status,story_theater";
 const DEFAULT_STORY_CONTEXT_EXCLUDED_TAGS = "think,thinking,story_theater";
 const STORY_VOICE_FORMAT_PROMPT = `# 剧情正文格式
 请使用以下统一的剧情正文语义格式：
@@ -64,7 +64,17 @@ function selectStoryPresetPrompts(preset: PresetConfig | null, selectedIds?: str
   };
 }
 
-function buildStorySettingsPrompt(settings: StoryCharacterSettings | undefined, userName: string, regexes: RegexConfig[]): string {
+function storyPerspectivePrompt(settings: StoryCharacterSettings | undefined, userName: string): string {
+  const rule = settings?.userPerspective === "third"
+    ? "使用第三人称指代用户，不以“你”叙述用户。"
+    : settings?.userPerspective === "username"
+      ? "使用用户名“" + userName + "”指代用户。"
+      : "始终用第二人称“你”指代用户，包括动作、感受和场景转换。不要改用姓名、她、他、TA 或第三人称代称。";
+  return "【本轮正文叙事人称】旁白中涉及用户（" + userName + "）时，" + rule
+    + "即使历史、文风示例或番外设定使用其他人称，也遵循此设置。其他角色仍按各自身份叙述，直接引语保留说话者的自然称呼。";
+}
+
+function buildStorySettingsPrompt(settings: StoryCharacterSettings | undefined, regexes: RegexConfig[]): string {
   const longShot = resolveStoryLongShot(regexes);
   const longShotStatus = resolveLongShotPrompt("status", longShot);
   const longShotTheater = resolveLongShotPrompt("theater", longShot);
@@ -72,17 +82,11 @@ function buildStorySettingsPrompt(settings: StoryCharacterSettings | undefined, 
   // 字数收敛到 50–10000：用户存 0/负数按 50 生效，超过 10000 按 10000 生效
   const minChars = Math.max(50, Math.min(10000, settings.minChars ?? 800));
   const maxChars = Math.max(minChars, Math.min(10000, settings.maxChars ?? 1500));
-  const perspective = settings.userPerspective === "third"
-    ? "使用第三人称“TA”称呼用户"
-    : settings.userPerspective === "username"
-      ? `使用用户名“${userName}”称呼用户`
-      : "使用第二人称“你”称呼用户";
   // 方案定义统一存于公用仓库，角色设置只带“启用哪一个”的 id
   const { proseStyle, status, theater } = resolveActiveStorySchemes(settings);
   return [
     "# 当前剧情 APP 专属生成设置",
     `正文长度以 ${minChars}—${maxChars} 字为目标；不得为了凑字数重复内容。`,
-    perspective + "。",
     // 新建方案 prompt 留空时不注入（避免出现“文风方案【xxx】：”这样的空行）
     proseStyle?.prompt?.trim() ? `正文文风方案【${proseStyle.name}】（仅约束写作风格，不是尾部输出格式）：${proseStyle.prompt.trim()}` : (settings.proseStyle ? `文风：${settings.proseStyle}。` : ""),
     proseStyle?.prompt?.trim() ? "" : (settings.proseStylePrompt?.trim() || ""),
@@ -216,7 +220,7 @@ export async function generateStoryCompletion(
 
   const { apiConfig, preset: resolvedPreset, regexes, worldBooks, regexSignature, summaryTag } = resolveStoryConfigs(characterId);
   const preset = selectStoryPresetPrompts(resolvedPreset, options?.settings?.enabledPresetPromptIds);
-  const effectiveFoldTags = options?.sessionFoldTags?.trim() || DEFAULT_STORY_FOLD_TAGS;
+  const effectiveFoldTags = storyFoldTags(options?.sessionFoldTags);
   const effectiveContextExcludedTags = options?.sessionContextExcludedTags?.trim() || DEFAULT_STORY_CONTEXT_EXCLUDED_TAGS;
   const llmMessages = await buildStoryPromptMessages(
     characterId,
@@ -237,6 +241,7 @@ export async function generateStoryCompletion(
   const meta = { characterName: character.name };
   const requestOptions = {
     operation: "generateStoryCompletion",
+    skipWorldline: options?.storyMemory?.independent === true,
     skipOutputRegex: true,
     appId: "story",
     appTags: ["story"],
@@ -312,9 +317,10 @@ async function buildStoryPromptMessages(
   // A Long Shot theater follows the same history-exclusion preference as the native theater.
   const historyExclusions = longShot.theater && excludeTags.includes("story_theater")
     ? `${contextExcludedTags},loom` : contextExcludedTags;
-  const historyMessages = history.map((message) => toHistoryMessage(message, historyExclusions));
-  const memConfig = loadMemoryConfig();
   const independent = Boolean(storyMemory?.independent);
+  const branchHistory = independent ? history.filter(message => message.kind !== "floating-chat-transcript") : history;
+  const historyMessages = branchHistory.map((message) => toHistoryMessage(message, historyExclusions));
+  const memConfig = loadMemoryConfig();
   const afterTimestamp = storyMemory?.inheritRecentMemory === false ? storyMemory.startedAt : undefined;
   const offlineContinuity = !independent && new Set(participantIds ?? [characterId]).size <= 1
     && memConfig.shortTermAllowedSources?.chat !== false && isShortTermHistoryEnabled(preset)
@@ -360,15 +366,16 @@ async function buildStoryPromptMessages(
     regexes,
     userIdentity,
     appId: "story",
-    scheduleSummary: buildCalendarScheduleMarker("character", characterId, getWeekStartIso(now)),
-    currentSchedule: getCurrentCalendarScheduleForPrompt("character", characterId, now),
+    independentStory: independent,
+    scheduleSummary: independent ? "" : buildCalendarScheduleMarker("character", characterId, getWeekStartIso(now)),
+    currentSchedule: independent ? "" : getCurrentCalendarScheduleForPrompt("character", characterId, now),
     coreMemories: coreMemories ? formatCoreMemories(coreMemories) : "",
     longTermMemories: memories ? formatLongTermMemories(memories) : "", memoryRecallEntries: memories || [],
     worldBookActivationContext: wbActivationContext,
     recentBlocks,
     unifiedRecentItems,
   });
-  const settingsPrompt = buildStorySettingsPrompt(settings, userIdentity?.name ?? "用户", regexes);
+  const settingsPrompt = buildStorySettingsPrompt(settings, regexes);
   const participantCharacters = Array.from(new Set(participantIds || []))
     .map((id) => loadCharacters().find((item) => item.id === id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
@@ -386,10 +393,10 @@ async function buildStoryPromptMessages(
     messages.push({ role: "system", content: "# 独立剧情\n本分线不参考角色既有短期、核心或长期记忆，只根据角色设定和本分线已经发生的内容继续。" });
   }
   if (settingsPrompt) messages.push({ role: "system", content: settingsPrompt });
-  if (settings?.floatingPhoneInContext && floatingChatContext?.trim()) {
+  if (!independent && settings?.floatingPhoneInContext && floatingChatContext?.trim()) {
     messages.push({ role: "system", content: `# 悬浮小手机最近线上聊天\n以下记录用于衔接线上与线下剧情，不要逐字复述：\n${floatingChatContext.trim()}` });
   }
-  messages.push({ role: "system", content: STORY_VOICE_FORMAT_PROMPT });
+  messages.push({ role: "system", content: STORY_VOICE_FORMAT_PROMPT + "\n" + storyPerspectivePrompt(settings, userIdentity?.name?.trim() || "用户") });
   return messages;
 }
 
@@ -418,7 +425,7 @@ export async function previewStoryPromptPayload(
 export function rebuildStorySessionRenderCache(characterId: string, sessionId: string, options?: { sessionFoldTags?: string }): StoryMessage[] {
   const { regexSignature, parserVersion } = getStoryRenderSignature(characterId);
   const { regexes, summaryTag } = resolveStoryConfigs(characterId);
-  const effectiveFoldTags = options?.sessionFoldTags?.trim() || DEFAULT_STORY_FOLD_TAGS;
+  const effectiveFoldTags = storyFoldTags(options?.sessionFoldTags);
 
   const character = loadCharacters().find((c) => c.id === characterId);
   const userIdentity = resolveUserIdentity(characterId, "story");

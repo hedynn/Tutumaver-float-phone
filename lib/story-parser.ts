@@ -1,3 +1,4 @@
+import { foldStorySummary } from "./story-fold-tags";
 import type { RegexConfig } from "./settings-types";
 import { applyAllOutputRegex, applyAllReasoningRegex } from "./llm-prompt-assembler";
 import type { MacroEngine } from "./macro-engine";
@@ -33,7 +34,7 @@ function applyFoldTags(text: string, foldTags?: string, overridden?: ReadonlySet
   // 状态栏和小剧场是剧情页的固定尾部区域：即使用户改过高级折叠标签，
   // 这两类输出也始终保留为可展开的折叠块。
   const tags = Array.from(new Set([
-    ...(foldTags || "").split(",").map(t => t.trim()).filter(Boolean),
+    ...(foldTags || "").split(",").map(t => t.trim()).filter(t => t && t.toLowerCase() !== "summary"),
     "story_status",
     "story_theater",
   ]));
@@ -81,7 +82,7 @@ export function parseStoryResponse(
       textForSummary = textForSummary.replace(new RegExp(`<${escaped}>[\\s\\S]*?</${escaped}>`, "gi"), "");
     }
   }
-  const summaryText = extractXmlField(textForSummary, options?.summaryTag);
+  const summaryText = extractXmlField(textForSummary.replace(/<details\b[^>]*>[\s\S]*?<\/details>/gi, ""), options?.summaryTag);
 
   // Temporarily replace fold-tag blocks with placeholders before output regex,
   // so that <content>/<summary> mentioned inside thinking aren't matched by regex rules
@@ -125,7 +126,7 @@ export function parseStoryResponse(
     reasoningProcessed = reasoningProcessed.replace(placeholder, restored);
   }
 
-  const folded = applyFoldTags(reasoningProcessed, options?.foldTags, overrides.replaced);
+  const folded = foldStorySummary(applyFoldTags(reasoningProcessed, options?.foldTags, overrides.replaced), effectiveSummaryTag);
   const renderedText = folded
     .replace(/\r\n/g, "\n")
     .replace(/\n{4,}/g, "\n\n\n")

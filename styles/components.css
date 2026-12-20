@@ -4365,84 +4365,112 @@
 .ui-entry-card[data-active="true"] { border-color: var(--c-icon-active); }
 .ui-entry-card[data-disabled="true"] { opacity: 0.5; }
 
-/* ── 预设条目按 App 筛选：高亮/变暗 ── */
-.ui-entry-card[data-app-match="1"] {
-  border-color: var(--c-icon-active);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-icon-active) 30%, transparent);
-  background: color-mix(in srgb, var(--c-icon-active) 6%, var(--c-card, #fff));
-}
-.ui-entry-card[data-app-match="0"] {
-  opacity: 0.3;
-  filter: grayscale(0.5);
-}
-
-/* ── 折叠组：轻量摘要卡 ── */
-.ui-entry-collapsed-group {
-  padding: 10px 16px !important;
-  gap: 0 !important;
-  border-style: dashed !important;
-  border-width: 1.5px !important;
-}
-
-/* ── 多选悬浮条：跟随列表滚动（sticky），不固定顶部/底部 ── */
-.multi-select-float-bar {
-  position: sticky;
-  top: 8px;
-  z-index: 30;
+/* Preset entries */
+.preset-entries-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--c-card, #fff) 92%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid color-mix(in srgb, var(--c-icon-active) 28%, transparent);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12), inset 0 1px 2px rgba(255, 255, 255, 0.4);
-}
-.multi-select-float-bar .msfb-main {
-  display: flex;
-  align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  margin: 8px 8px 0;
+  white-space: nowrap;
+  container-type: inline-size;
+}
+.preset-entries-head h2 {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: min(5.3cqw, calc(18px * var(--app-text-scale, 1)));
 }
-.multi-select-float-bar .msfb-count {
-  font-size: calc(12px*var(--app-text-scale,1));
-  font-weight: 600;
-  color: var(--c-text-title, #111);
-  white-space: nowrap;
-  margin-right: 2px;
-}
-.multi-select-float-bar .msfb-actions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.multi-select-float-bar .msfb-btn {
+.preset-entries-head button {
   display: inline-flex;
+  flex: none;
+  gap: 5px;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
+  position: relative;
+  border-radius: 18px;
+  padding: 0 13px;
   height: 32px;
-  padding: 0 10px;
-  border-radius: 16px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  background: #fff;
-  color: #4b4b4b;
-  font-size: calc(12px*var(--app-text-scale,1));
+  background: var(--c-card, white);
+  font-size: 12px;
   font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.12s ease, background 0.2s, opacity 0.2s;
-  white-space: nowrap;
 }
-.multi-select-float-bar .msfb-btn:active { transform: scale(0.92); }
-.multi-select-float-bar .msfb-btn:disabled { opacity: 0.4; pointer-events: none; }
-.multi-select-float-bar .msfb-btn:hover { background: #f6f6f6; }
-.multi-select-float-bar .msfb-danger { color: var(--c-danger, #e5484d); border-color: color-mix(in srgb, var(--c-danger, #e5484d) 30%, transparent); }
-.multi-select-float-bar .msfb-done { background: var(--c-icon-active, #111); color: #fff; border-color: transparent; }
-.multi-select-float-bar .msfb-done:hover { background: color-mix(in srgb, var(--c-icon-active, #111) 88%, white); }
+.preset-entries-head button[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.preset-filter-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.preset-filter-option[aria-pressed=true] { background: color-mix(in srgb, currentColor 6%, transparent); }
+.preset-filter-option[aria-pressed=false] svg { visibility: hidden; }
+.ui-entry-card[data-app-match="1"] .ui-entry-icon {
+  color: var(--c-text);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 6px;
+}
+.ui-entry-card.ui-entry-collapsed-group {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  padding: 12px 16px;
+  gap: 8px;
+  font-size: 12px;
+  border: 0;
+}
+.ui-entry-collapsed-group svg { margin-left: auto; opacity: .6; }
+.ui-entry-collapsed-group[aria-expanded=false] svg { transform: rotate(-90deg); }
+.preset-summary { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.preset-grip { padding: 7px 4px; margin: -7px -4px; opacity: .5; cursor: grab; touch-action: none; }
+.preset-check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent);
+}
+.ui-entry-card[data-selected=true] .preset-check { background: var(--c-icon-active); color: white; }
+[data-preset-selecting=true] { padding-bottom: calc(135px + env(safe-area-inset-bottom, 0px)); }
+
+/* Keep the list interactive while choosing more entries. */
+.page-shell > .modal-sheet.preset-batch {
+  position: absolute;
+  z-index: 12;
+  inset: auto 0 0;
+  margin: auto;
+  padding: 0 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-radius: 20px 20px 0 0 !important;
+  box-shadow: 0 -3px 18px rgba(0,0,0,.07);
+  animation: modalSlideUp .22s ease-out;
+}
+.preset-batch-head, .preset-batch-actions {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto 1fr;
+  font-size: calc(13px * var(--app-text-scale, 1));
+}
+.preset-batch-head { border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
+.preset-batch-head button { min-height: 44px; text-align: left; }
+.preset-batch-head button:last-child { text-align: right; font-weight: 600; }
+.preset-batch-actions { grid-template-columns: repeat(4, 1fr); font-size: 12px; }
+.preset-batch-actions button { display: grid; place-items: center; gap: 4px; padding: 10px 0; }
+.preset-batch-actions svg { width: 19px; height: 19px; stroke-width: 1.8; }
+.preset-batch-actions button:last-child { color: var(--c-danger, #e5484d); }
+.preset-batch-actions button:disabled { opacity: .35; }
 
 /* ── Entry card 左滑操作（新增/删除） ── */
 .ui-swipe-wrap {
@@ -5174,26 +5202,16 @@
   text-align: center;
   font-size: calc(10.8px*var(--app-text-scale,1));
   color: var(--c-text);
-  margin-top: 7px;
-  margin-bottom: 0;
-  letter-spacing: 1px;
+  margin: 10px 12px 0;
+  line-height: 1.5;
+  letter-spacing: .06em;
+  text-wrap: balance;
 }
 
 .mem-picker-divider {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 2px 24px;
-  color: var(--c-icon);
-  font-size: calc(9px*var(--app-text-scale,1));
-}
-
-.mem-picker-divider::before,
-.mem-picker-divider::after {
-  content: "";
-  flex: 1;
-  border-top: 1.5px dashed var(--c-panel-border);
+  width: calc(100% - 48px);
+  margin: 8px auto;
+  border-top: 1px dashed var(--c-panel-border);
 }
 
 .mem-picker-cover-letter {
@@ -5229,56 +5247,31 @@
   display: block;
 }
 
-.mem-picker-body {
+.mem-picker-top, .mem-picker-stub, .mem-picker-body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  padding: 16px 20px;
   width: 100%;
 }
-
+.mem-picker-top, .mem-picker-tear, .mem-picker-stub { background: var(--c-card); }
+.mem-picker-body, .mem-picker-stub { gap: 14px; }
+.mem-picker-body { padding: 16px 20px 2px; }
+.mem-picker-stub {
+  padding: 2px 20px 16px;
+  --ticket-edge: radial-gradient(circle 7px at 50% 100%, transparent 6.5px, black 7px) center bottom / 22px 100% round no-repeat;
+  -webkit-mask: var(--ticket-edge);
+  mask: var(--ticket-edge);
+}
 .mem-picker-tear {
-  width: calc(100% + 48px);
-  margin: -12px -24px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 24px;
-}
-
-.mem-picker-tear::before,
-.mem-picker-tear::after {
-  content: "";
-  position: absolute;
-  width: 12px;
-  height: 24px;
-  background: var(--c-page-body-bg);
-  top: 0;
-}
-.mem-picker-tear::before {
-  left: 0;
-  border-radius: 0 12px 12px 0;
-}
-.mem-picker-tear::after {
-  right: 0;
-  border-radius: 12px 0 0 12px;
-}
-
-.mem-picker-tear-line {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 24px;
-  color: var(--c-icon);
-  font-size: calc(9px*var(--app-text-scale,1));
-}
-.mem-picker-tear-line::before,
-.mem-picker-tear-line::after {
-  content: "";
-  flex: 1;
-  border-top: 1.5px dashed var(--c-panel-border);
+  height: 24px;
+  --ticket-notches:
+    radial-gradient(circle at left center, transparent 10px, black 10.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at right center, transparent 10px, black 10.5px) right / 51% 100% no-repeat;
+  -webkit-mask: var(--ticket-notches);
+  mask: var(--ticket-notches);
 }
 
 .mem-picker-card {
@@ -5287,14 +5280,7 @@
   align-items: center;
   gap: 0;
   width: 78%;
-  padding: 0;
-  overflow: hidden;
-  border-radius: 0;
-  border: none;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.04), 0 1px 3px rgba(0,0,0,0.03);
-  background:
-    radial-gradient(circle 8px at 50% 14px, var(--c-page-body-bg) 7.5px, transparent 8px) 0 calc(100%) / 22px 14px repeat-x,
-    var(--c-card);
+  filter: drop-shadow(0 3px 7px rgba(0,0,0,.04));
 }
 
 .mem-picker-prompt {
@@ -5319,25 +5305,59 @@
   opacity: 0.8;
 }
 
-.mem-picker .ui-chip {
-  padding: 5px 10px;
-  font-size: calc(10.8px*var(--app-text-scale,1));
-  border-style: dashed;
+/* Reserve the check mark so selection never changes chip dimensions. */
+.soft-choice, .mem-picker-action button {
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  color: var(--c-text);
+  font-size: calc(12px * var(--app-text-scale, 1));
+  transition: background-color .15s, color .15s;
 }
-
-.mem-picker .ui-chip[data-selected] {
-  border-style: solid;
+.soft-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 32px;
+  padding: 5px 12px 5px 7px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
-
-.mem-picker .ui-chip-lg {
+.soft-choice svg { flex: none; opacity: 0; }
+.soft-choice[aria-pressed=false] > svg { display: none; }
+.soft-choice[aria-pressed=false] { padding-inline: 17px; }
+.soft-choice[aria-pressed=true] { color: var(--c-text-title); background: color-mix(in srgb, currentColor 12%, transparent); }
+.soft-choice[aria-pressed=true] svg { opacity: 1; }
+.mem-picker-chips button {
+  position: relative;
+  padding: 0 9px;
+  min-height: 32px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font-size: calc(10.8px * var(--app-text-scale, 1));
+}
+.mem-picker-chips button[aria-pressed=true] { color: var(--c-text-title); }
+.mem-picker-chips button[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 2px;
+  margin: auto;
+  width: 1.35em;
+  height: 1px;
+  background: currentColor;
+}
+.mem-picker-action button {
   padding: 10px 32px;
-  font-size: calc(12.6px*var(--app-text-scale,1));
-  border-style: dashed;
+  font-size: calc(12.6px * var(--app-text-scale, 1));
+  font-weight: 600;
+  color: var(--c-text-title);
+  background: color-mix(in srgb, var(--c-text) 8%, transparent);
 }
-
-.mem-picker .ui-chip-lg[data-selected] {
-  border-style: solid;
-}
+.mem-picker-action button:disabled { color: var(--c-text-secondary, #858589); cursor: default; }
 
 .mem-picker-chips {
   display: flex;

@@ -3,6 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { LanguageIcon } from "@heroicons/react/24/solid";
+import { foldStorySummary } from "@/lib/story-fold-tags";
 import { marked } from "marked";
 import { translateReasoningText } from "@/lib/reasoning-translate";
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
@@ -87,7 +88,7 @@ function StoryFoldBlock({ label, content, scopeClass, children }: {
             onToggle={(e) => { if (e.currentTarget.open) setHasOpened(true); }}
         >
             <summary>
-                {label}
+                {label === "summary" ? "剧情摘要" : label}
                 {canTranslate && !translation && (
                     <button
                         type="button"
@@ -443,10 +444,10 @@ interface HtmlPageProps {
     html: string;
     onOptionSelect?: (text: string) => void;
     htmlPageMode: "auto" | "contained";
-    serifIframeFallback?: boolean;
+    iframeFontFallback?: "serif" | "sans";
 }
 
-function HtmlPageSegment({ html, onOptionSelect, htmlPageMode, serifIframeFallback }: HtmlPageProps) {
+function HtmlPageSegment({ html, onOptionSelect, htmlPageMode, iframeFontFallback }: HtmlPageProps) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const [height, setHeight] = useState(0);
     const contained = htmlPageMode === "contained";
@@ -465,10 +466,6 @@ function HtmlPageSegment({ html, onOptionSelect, htmlPageMode, serifIframeFallba
         // fixed/100vh 元素会让整页划不动）；contained 模式改由外层同文档 div 滚动。
         // height:auto 把生成页常见的 height:100vh 压回内容高，保证测量与手势链正确。
         const bridge = `<style>html,body{overflow:hidden!important;height:auto!important;min-height:0!important}</style><script>(function(){function measure(){var b=document.body;if(!b)return 0;if(window.innerWidth<50)return 0;var br=b.getBoundingClientRect();var h=Math.max(br.height,b.scrollHeight||0);for(var i=0;i<b.children.length;i++){var c=b.children[i];var r=c.getBoundingClientRect();if(r.width||r.height)h=Math.max(h,r.bottom-br.top,c.scrollHeight||0)}return Math.ceil(h)}var animCount=0,animUntil=0;function isAnim(){return animCount>0&&Date.now()<animUntil}function animStart(){animCount++;animUntil=Date.now()+2000;schedule()}function animStop(){if(animCount>0)animCount--;schedule()}function send(){var h=measure();if(!h)return;window.parent.postMessage({type:"_rhr",h:h,anim:isAnim()},"*")}function schedule(){requestAnimationFrame(function(){send();requestAnimationFrame(send)})}window.addEventListener("load",schedule);window.addEventListener("resize",schedule);document.addEventListener("click",function(e){var t=e.target&&e.target.closest&&e.target.closest("[data-action]");if(t){var a=t.getAttribute("data-action");if(a){e.preventDefault();e.stopPropagation();window.parent.postMessage({type:"_rhr_opt",text:a},"*")}}window.parent.postMessage({type:"_rhr_act"},"*");schedule()},true);document.addEventListener("toggle",function(){window.parent.postMessage({type:"_rhr_act"},"*");schedule()},true);document.addEventListener("transitionrun",animStart,true);document.addEventListener("transitionend",animStop,true);document.addEventListener("transitioncancel",animStop,true);document.addEventListener("animationstart",animStart,true);document.addEventListener("animationend",animStop,true);document.addEventListener("animationcancel",animStop,true);if(window.MutationObserver)new MutationObserver(schedule).observe(document.documentElement,{attributes:true,childList:true,subtree:true,characterData:true});if(window.ResizeObserver){var ro=new ResizeObserver(schedule);ro.observe(document.documentElement);if(document.body)ro.observe(document.body)}setTimeout(send,80);setTimeout(send,500);setTimeout(send,1600)})();<\/script>`;
-        // 默认字体兜底：iframe 是独立文档，继承不到剧情页的宋体（--story-font），
-        // UA 默认是无衬线（iOS 苹方）。把宋体默认值注入到文档最前面——生成页
-        // 自己声明的 font-family 在后面，仍会覆盖这里，只兜底不强制。
-        const fontFallback = `<style>@font-face{font-family:"Noto Serif SC";src:url("/fonts/interview/noto-serif-sc.woff2") format("woff2");font-weight:300 900;font-display:swap}body{font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif}</style>`;
         let h = html;
         // Convert basic markdown inside hidden data divs
         h = h.replace(
@@ -481,11 +478,15 @@ function HtmlPageSegment({ html, onOptionSelect, htmlPageMode, serifIframeFallba
         // Patch template JS: .textContent → .innerHTML so <strong>/<em> tags are preserved
         h = h.replace(/\.textContent\.trim\(\)/g, ".innerHTML.trim()");
         // 字体兜底放到文档最前，保证生成页自己的样式能覆盖它（仅剧情模式启用）
-        if (serifIframeFallback) h = fontFallback + h;
+        if (iframeFontFallback === "serif") {
+            h = `<style>@font-face{font-family:"Noto Serif SC";src:url("/fonts/interview/noto-serif-sc.woff2") format("woff2");font-weight:300 900;font-display:swap}body{font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",Georgia,serif}</style>` + h;
+        } else if (iframeFontFallback === "sans") {
+            h = '<style>body{font-family:"PingFang SC","Hiragino Sans GB","Noto Sans SC",system-ui,sans-serif}</style>' + h;
+        }
         if (h.includes("</body>")) h = h.replace("</body>", bridge + "</body>");
         else h = h + bridge;
         return h;
-    }, [html, contained, serifIframeFallback]);
+    }, [html, contained, iframeFontFallback]);
 
     useEffect(() => {
         const handler = (e: MessageEvent) => {
@@ -595,16 +596,17 @@ export interface StoryHtmlRendererProps {
     messageId: string;
     onOptionSelect?: (text: string) => void;
     htmlPageMode?: "auto" | "contained";
-    /** 剧情模式：给 iframe 生成页注入宋体默认字体兜底 */
-    serifIframeFallback?: boolean;
+    summaryTag?: string;
+    /** 剧情页的默认字体，保留生成页自定义样式 */
+    iframeFontFallback?: "serif" | "sans";
     onVoicePlay?: (segment: StoryVoiceSegment) => void;
     playingVoiceSegmentId?: string | null;
     statusRenderHtml?: string;
     theaterRenderHtml?: string;
 }
 
-function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMode = "auto", serifIframeFallback = false, onVoicePlay, playingVoiceSegmentId, statusRenderHtml, theaterRenderHtml }: StoryHtmlRendererProps) {
-    const segments = useMemo(() => splitContent(content), [content]);
+function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMode = "auto", summaryTag, iframeFontFallback, onVoicePlay, playingVoiceSegmentId, statusRenderHtml, theaterRenderHtml }: StoryHtmlRendererProps) {
+    const segments = useMemo(() => splitContent(summaryTag ? foldStorySummary(content, summaryTag) : content), [content, summaryTag]);
     const scopeClass = `smsg-${messageId.slice(-8)}`;
     const containerRef = useRef<HTMLDivElement>(null);
     useActionDelegate(containerRef, onOptionSelect);
@@ -615,7 +617,7 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
         <div className="story-richtext" ref={containerRef}>
             {segments.map((seg, i) => {
                 if (seg.type === "html-page") {
-                    return <HtmlPageSegment key={`hp-${i}`} html={seg.content} onOptionSelect={onOptionSelect} htmlPageMode={htmlPageMode} serifIframeFallback={serifIframeFallback} />;
+                    return <HtmlPageSegment key={`hp-${i}`} html={seg.content} onOptionSelect={onOptionSelect} htmlPageMode={htmlPageMode} iframeFontFallback={iframeFontFallback} />;
                 }
                 if (seg.type === "fold") {
                     const tailKind = seg.label.toLowerCase() === "story_status"
@@ -635,7 +637,7 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
                                 />
                             ) : splitContent(seg.content).map((innerSeg, innerIndex) => {
                                 if (innerSeg.type === "html-page") {
-                                    return <HtmlPageSegment key={`fold-hp-${i}-${innerIndex}`} html={innerSeg.content} onOptionSelect={onOptionSelect} htmlPageMode={htmlPageMode} serifIframeFallback={serifIframeFallback} />;
+                                    return <HtmlPageSegment key={`fold-hp-${i}-${innerIndex}`} html={innerSeg.content} onOptionSelect={onOptionSelect} htmlPageMode={htmlPageMode} iframeFontFallback={iframeFontFallback} />;
                                 }
                                 if (innerSeg.type === "fold") {
                                     return (

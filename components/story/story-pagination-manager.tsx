@@ -69,7 +69,7 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
   const [groupName, setGroupName] = useState("");
   const [branchName, setBranchName] = useState("");
   const [inheritRecentMemory, setInheritRecentMemory] = useState(false);
-  const [independentStory, setIndependentStory] = useState(false);
+  const [independentStory, setIndependentStory] = useState(true);
   const [deleteSelection, setDeleteSelection] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState("");
   const storyAvatarInputRef = useRef<HTMLInputElement>(null);
@@ -117,7 +117,6 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
     });
     setBranchName("");
     setInheritRecentMemory(false);
-    setIndependentStory(false);
     setBranchModalOpen(false);
   };
 
@@ -258,7 +257,7 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
                 <h2>目录</h2>
                 <div>
                   <button type="button" onClick={props.onExportAll}><ArrowDownTrayIcon width={14} />导出全部</button>
-                  <button type="button" onClick={() => setBranchModalOpen(true)}><PlusIcon width={14} />增加分线</button>
+                  <button type="button" onClick={() => { setIndependentStory(true); setInheritRecentMemory(false); setBranchModalOpen(true); }}><PlusIcon width={14} />增加分线</button>
                   <button
                     type="button"
                     disabled={!deleteSelection.length}
@@ -310,7 +309,7 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
                           <small>
                             {isMain ? "默认主线 · 不可更名删除" : [
                               session.independentStory ? "独立剧情" : "角色记忆",
-                              session.inheritRecentMemory ? "已继承最近记忆" : "从创建时开始",
+                              session.independentStory ? "不读取外部记录" : session.inheritRecentMemory ? "已继承最近记忆" : "从创建时开始",
                             ].join(" · ")}
                           </small>
                           <small className="story-directory-date">最近聊天：{session.lastMessageAt || session.lastMessageId ? new Date(session.lastMessageAt || session.updatedAt).toLocaleString() : "还没有聊天"}</small>
@@ -369,11 +368,11 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
             <header><strong>增加分线</strong><button type="button" onClick={() => setBranchModalOpen(false)}><XMarkIcon width={16} /></button></header>
             <label className="story-settings-field"><span>分线命名</span><input autoFocus value={branchName} onChange={(event) => setBranchName(event.target.value)} placeholder="例如：雨夜之后" /></label>
             <label className="story-settings-toggle-row">
-              <span><strong>接入最近记忆</strong><small>继承创建分线前的短期记忆；选择后不可逆</small></span>
+              <span><strong>接入最近记忆</strong><small>关闭独立剧情后可选，仅控制创建前的短期记忆</small></span>
               <input type="checkbox" checked={inheritRecentMemory} disabled={independentStory} onChange={(event) => setInheritRecentMemory(event.target.checked)} />
             </label>
             <label className="story-settings-toggle-row">
-              <span><strong>独立剧情</strong><small>默认关闭；开启后不参考角色记忆，结束时可手动加入记忆</small></span>
+              <span><strong>独立剧情</strong><small>开启后只沿用人设、绑定设定和本分线内容，结束时可手动加入记忆</small></span>
               <input type="checkbox" checked={independentStory} onChange={(event) => {
                 setIndependentStory(event.target.checked);
                 if (event.target.checked) setInheritRecentMemory(false);

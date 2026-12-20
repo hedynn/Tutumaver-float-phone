@@ -1,9 +1,10 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { DetailActions } from "./detail-actions";
 
 import { useState, useEffect, useRef, useContext, useCallback, useMemo } from "react";
-import { Plus, Upload, Download, Trash2, RotateCcw, ChevronLeft, ChevronDown, GripVertical, MessageSquare, AlertCircle, Maximize2, Replace, CheckSquare, Check, Filter, MoreHorizontal } from "lucide-react";
+import { Plus, Upload, Download, Trash2, RotateCcw, ChevronLeft, ChevronDown, GripVertical, MessageSquare, AlertCircle, Maximize2, Replace, CircleOff, Check, Filter, MoreHorizontal } from "lucide-react";
 import {
     loadPresets,
     savePresets,
@@ -34,6 +35,13 @@ import { SwipeActionRow, useSwipeActions } from "@/components/ui/swipe-actions";
 import { notifyMascotPageContext } from "@/lib/mascot-events";
 import { useTouchSort } from "@/lib/use-touch-sort";
 
+// These additional scopes are used by the preset assembler.
+const PRESET_TAG_GROUPS: TagGroupProfile[] = [
+    ...CONTENT_SCOPE_TAG_GROUPS,
+    ...[["sms", "信息"], ["twitter", "X"], ["lysn", "LYSN"], ["weverse", "Weverse"], ["ytb", "YouTube"]]
+        .map(([id, label]) => ({ id, label, tags: [id], minors: [{ id: id + "_common", label: "通用", tags: [id] }] })),
+];
+
 // ── Tag helpers for backward compat (tags[] > featureTag + followUpOnly) ──
 function getPromptTags(p: Prompt): string[] {
     return getScopedPromptTags(p);
@@ -51,7 +59,7 @@ function matchesSelectedAppTags(p: Prompt, tags: Set<string>): boolean {
     return false;
 }
 
-function getPromptTagGroup(p: Prompt, tagGroups = CONTENT_SCOPE_TAG_GROUPS) {
+function getPromptTagGroup(p: Prompt, tagGroups = PRESET_TAG_GROUPS) {
     const tags = getPromptTags(p);
     return findTagGroupForTags(tagGroups, tags) ?? tagGroups[0];
 }
@@ -61,7 +69,7 @@ function getPromptTagMinor(p: Prompt, group = getPromptTagGroup(p)) {
     return group.minors.find(minor => areTagsEqual(minor.tags, tags)) ?? group.minors[0];
 }
 
-function getPromptTagsLabel(p: Prompt, tagProfiles = flattenTagGroups(CONTENT_SCOPE_TAG_GROUPS)): string {
+function getPromptTagsLabel(p: Prompt, tagProfiles = flattenTagGroups(PRESET_TAG_GROUPS)): string {
     return getTagsLabel(getPromptTags(p), tagProfiles);
 }
 
@@ -344,7 +352,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
     }, []);
 
     const tagGroups = useMemo(() => [
-        ...CONTENT_SCOPE_TAG_GROUPS,
+        ...PRESET_TAG_GROUPS,
         ...buildCustomAppTagGroups(customApps, {
             prompts: presets.flatMap(preset => preset.prompts ?? []),
         }),
@@ -390,17 +398,23 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
         });
     }, [visiblePromptIds]);
 
+    const exitSelectMode = useCallback(() => {
+        setSelectMode(false);
+        setSelectionPresetId(null);
+        setSelectedIds(new Set());
+    }, []);
     const containerRef = useRef<HTMLDivElement>(null);
+    const sheetHost = selectMode ? containerRef.current?.closest(".page-shell") : null;
     useEffect(() => {
         if (viewMode === "detail" && editingId) {
-            setOverrideBack(() => () => setViewMode("list"));
+            setOverrideBack(() => selectMode ? exitSelectMode : () => setViewMode("list"));
             const target = presets.find(p => p.id === editingId);
             setSubpageTitle(target?.name || "预设详情");
         } else {
             setOverrideBack(null);
             setSubpageTitle(null);
         }
-    }, [viewMode, editingId, presets, setOverrideBack, setSubpageTitle]);
+    }, [selectMode, exitSelectMode, viewMode, editingId, presets, setOverrideBack, setSubpageTitle]);
 
     useEffect(() => {
         // Reset scroll only when changing view/preset, not on every field edit.
@@ -784,22 +798,6 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
     const swipe = useSwipeActions();
 
     // ── 多选模式：右滑选中 / 批量操作 / 多选拖拽 ──
-    const enterSelectMode = useCallback(() => {
-        if (!editingId) return;
-        setSelectMode(true);
-        setSelectionPresetId(editingId);
-        setSelectedIds(new Set());
-        setEditingPromptId(null); // 收起展开的编辑，避免手势冲突
-        swipe.close();
-    }, [editingId, swipe]);
-
-    const exitSelectMode = useCallback(() => {
-        setSelectMode(false);
-        setSelectedIds(new Set());
-        setSelectionPresetId(null);
-        swipe.close();
-    }, [swipe]);
-
     const toggleSelect = useCallback((identifier: string) => {
         setSelectedIds(prev => {
             const next = new Set(prev);
@@ -809,8 +807,8 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
         });
     }, []);
 
-    // 右滑条目 → 选中并进入多选模式；已处于多选模式时追加选中
-    const handleSwipeRightSelect = useCallback((identifier: string) => {
+    // 长按或右滑进入多选，拖动排序仅由手柄触发。
+    const beginSelection = useCallback((identifier: string) => {
         if (!editingId) return;
         setSelectMode(true);
         setEditingPromptId(null);
@@ -823,11 +821,20 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
         swipe.close();
     }, [editingId, selectionPresetId, swipe]);
 
+    const hold = useRef<{ x: number; y: number; timer: number } | null>(null);
+    const held = useRef(false);
+    const cancelHold = useCallback(() => {
+        if (hold.current) window.clearTimeout(hold.current.timer);
+        hold.current = null;
+    }, []);
+    useEffect(() => cancelHold, [cancelHold, editingId, viewMode, isActive]);
+
+    const allVisibleSelected = visiblePromptIds.size > 0 && actionableSelectedIds.size === visiblePromptIds.size;
     const selectAllPrompts = useCallback(() => {
         if (!editingId) return;
         setSelectionPresetId(editingId);
-        setSelectedIds(new Set(visiblePromptIds));
-    }, [editingId, visiblePromptIds]);
+        setSelectedIds(new Set(allVisibleSelected ? [] : visiblePromptIds));
+    }, [editingId, visiblePromptIds, allVisibleSelected]);
 
     const bulkSetEnabled = useCallback((enabled: boolean) => {
         const preset = presets.find(p => p.id === editingId);
@@ -1392,65 +1399,31 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
 
                                 {/* Prompts Section */}
                                 <div className="flex flex-col gap-4 mt-3">
-                                    <div className="mx-2 mb-0 mt-2 flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <h2 className="ts-20 font-bold leading-none text-black">Prompt Entries ({preset.prompts?.length || 0})</h2>
-                                            <button
-                                                type="button"
-                                                onClick={() => setAppFilterOpen(true)}
-                                                className={`inline-flex h-8 items-center justify-center gap-1 rounded-full border px-3 text-xs font-bold shadow-sm transition-all active:scale-95 ${appFilterTags.size > 0 || appFilterMode !== "highlight" ? "border-[var(--c-icon-active)] bg-[var(--c-icon-active)] text-white" : "border-black/10 bg-white text-gray-800 hover:bg-gray-50"}`}
-                                            >
-                                                <Filter size={14} strokeWidth={1.8} />
-                                                <span>按 App{appFilterTags.size > 0 ? ` · ${appFilterTags.size} 个` : ""}</span>
-                                            </button>
-                                        </div>
-                                        {!selectMode && (
-                                            <button
-                                                type="button"
-                                                onClick={enterSelectMode}
-                                                className="inline-flex h-8 items-center justify-center gap-1 rounded-full border border-black/10 bg-white px-3 text-xs font-bold text-gray-800 shadow-sm transition-all hover:bg-gray-50 active:scale-95"
-                                            >
-                                                <CheckSquare size={14} strokeWidth={1.8} />
-                                                <span>多选</span>
-                                            </button>
-                                        )}
+                                    <div className="preset-entries-head">
+                                        <h2 className="ts-20 font-bold leading-none">Prompt Entries ({preset.prompts?.length || 0})</h2>
+                                        <button type="button" onClick={() => setAppFilterOpen(true)}
+                                            aria-pressed={appFilterTags.size > 0 || appFilterMode !== "highlight"}>
+                                            <Filter size={14} strokeWidth={1.8} />按 App
+                                        </button>
                                     </div>
 
-                                    {selectMode && (
-                                        <div className="multi-select-float-bar">
-                                            <div className="msfb-main">
-                                                <span className="msfb-count">已选 {actionableSelectedIds.size} 项</span>
-                                                <button type="button" className="msfb-btn" onClick={selectAllPrompts}>
-                                                    <CheckSquare size={15} strokeWidth={1.8} />
-                                                    <span>全选可见</span>
-                                                </button>
-                                                <button type="button" className="msfb-btn" onClick={() => bulkSetEnabled(true)} disabled={actionableSelectedIds.size === 0}>
-                                                    <Check size={15} strokeWidth={2} />
-                                                    <span>启用</span>
-                                                </button>
-                                                <button type="button" className="msfb-btn" onClick={() => bulkSetEnabled(false)} disabled={actionableSelectedIds.size === 0}>
-                                                    <RotateCcw size={15} strokeWidth={1.8} />
-                                                    <span>禁用</span>
-                                                </button>
-                                                <button type="button" className="msfb-btn" onClick={() => bulkExportSelected()} disabled={actionableSelectedIds.size === 0}>
-                                                    <Download size={15} strokeWidth={1.8} />
-                                                    <span>导出</span>
-                                                </button>
-                                                <button type="button" className="msfb-btn msfb-danger" onClick={() => setConfirmDeleteSelected(true)} disabled={actionableSelectedIds.size === 0}>
-                                                    <Trash2 size={15} strokeWidth={1.8} />
-                                                    <span>删除</span>
-                                                </button>
+                                    {isActive && sheetHost && !appFilterOpen && !confirmDeleteSelected && createPortal(
+                                        <section className="modal-sheet preset-batch" aria-label="批量操作">
+                                            <div className="preset-batch-head">
+                                                <button type="button" onClick={selectAllPrompts}>{allVisibleSelected ? "取消全选" : "全选可见"}</button>
+                                                <strong aria-live="polite">已选 {actionableSelectedIds.size} 项</strong>
+                                                <button type="button" onClick={exitSelectMode}>完成</button>
                                             </div>
-                                            <div className="msfb-actions">
-                                                <button type="button" className="msfb-btn msfb-done" onClick={exitSelectMode}>
-                                                    <Check size={15} strokeWidth={2} />
-                                                    <span>完成</span>
-                                                </button>
+                                            <div className="preset-batch-actions">
+                                                <button type="button" onClick={() => bulkSetEnabled(true)} disabled={!actionableSelectedIds.size}><Check />启用</button>
+                                                <button type="button" onClick={() => bulkSetEnabled(false)} disabled={!actionableSelectedIds.size}><CircleOff />禁用</button>
+                                                <button type="button" onClick={() => bulkExportSelected()} disabled={!actionableSelectedIds.size}><Download />导出</button>
+                                                <button type="button" onClick={() => setConfirmDeleteSelected(true)} disabled={!actionableSelectedIds.size}><Trash2 />删除</button>
                                             </div>
-                                        </div>
+                                        </section>, sheetHost
                                     )}
 
-                                    <div ref={promptListRef} className="flex flex-col gap-2"
+                                    <div ref={promptListRef} className="flex flex-col gap-2" data-preset-selecting={selectMode || undefined}
                                         onTouchMove={onPromptTouchMove}
                                         onTouchEnd={onPromptTouchEnd}
                                         onTouchCancel={onPromptTouchEnd}
@@ -1465,34 +1438,16 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                 });
                                             };
 
-                                            if (renderItem.type === "collapse-header") {
-                                                return [
-                                                    <div key={`collapse-header-${renderItem.groupKey}`} className="ui-entry-card ui-entry-collapsed-group" data-app-match="1" onClick={() => toggleExpand(renderItem.groupKey)}>
-                                                        <div className="flex items-center justify-between cursor-pointer">
-                                                            <div className="flex items-center gap-2">
-                                                                <ChevronDown size={16} />
-                                                                <span className="text-xs font-bold text-gray-800">{renderItem.label}</span>
-                                                                <span className="menu-desc ts-11">· {renderItem.count} 个条目</span>
-                                                            </div>
-                                                            <span className="menu-desc ts-11">点击收起</span>
-                                                        </div>
-                                                    </div>,
-                                                ];
-                                            }
-
-                                            if (renderItem.type === "collapsed") {
-                                                return [
-                                                    <div key={`collapsed-${renderItem.groupKey}`} className="ui-entry-card ui-entry-collapsed-group" data-app-match="1" onClick={() => toggleExpand(renderItem.groupKey)}>
-                                                        <div className="flex items-center justify-between cursor-pointer">
-                                                            <div className="flex items-center gap-2">
-                                                                <ChevronDown size={16} style={{ transform: "rotate(-90deg)" }} />
-                                                                <span className="text-xs font-bold text-gray-800">{renderItem.label}</span>
-                                                                <span className="menu-desc ts-11">· {renderItem.prompts.length} 个条目已折叠</span>
-                                                            </div>
-                                                            <span className="menu-desc ts-11">点击展开</span>
-                                                        </div>
-                                                    </div>,
-                                                ];
+                                            if (renderItem.type !== "item") {
+                                                const expanded = renderItem.type === "collapse-header";
+                                                return (
+                                                    <button type="button" key={renderItem.groupKey} className="ui-entry-card ui-entry-collapsed-group"
+                                                        aria-expanded={expanded} onClick={() => toggleExpand(renderItem.groupKey)}>
+                                                        <strong>{renderItem.label}</strong>
+                                                        <span className="menu-desc ts-11">{expanded ? renderItem.count : renderItem.prompts.length} 个条目</span>
+                                                        <ChevronDown size={15} />
+                                                    </button>
+                                                );
                                             }
                                             const prompt = renderItem.prompt;
                                             const isEditing = editingPromptId === prompt.identifier;
@@ -1515,8 +1470,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                     disabled={isEditing}
                                                     leftSwipeDisabled={selectMode}
                                                     rightSwipeEnabled
-                                                    onSwipeRight={() => handleSwipeRightSelect(prompt.identifier)}
-                                                    onTouchStart={isEditing ? undefined : (e) => onPromptTouchStart(_flatIndex, e)}
+                                                    onSwipeRight={() => beginSelection(prompt.identifier)}
                                                     actions={selectMode ? null : (
                                                         <>
                                                             <button
@@ -1572,12 +1526,8 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                     className="ui-entry-card"
                                                     data-active={isEditing}
                                                     data-selected={selectMode && isPromptSelected ? "true" : undefined}
-                                                    data-disabled={!effectiveEnabled}
-                                                    data-app-match={(() => {
-                                                        if (appFilterTags.size === 0) return undefined;
-                                                        if (appFilterMode === "only-show") return undefined;
-                                                        return matchesSelectedAppTags(prompt, appFilterTags) ? "1" : "0";
-                                                    })()}
+                                                    data-disabled={!effectiveEnabled && !isPromptSelected}
+                                                    data-app-match={appFilterMode === "highlight" && appFilterTags.size > 0 && matchesSelectedAppTags(prompt, appFilterTags) ? "1" : undefined}
                                                     style={{
                                                         gap: isEditing ? "12px" : "0px",
                                                         userSelect: isEditing ? undefined : "none",
@@ -1586,8 +1536,30 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                 >
                                                     {/* Summary Row */}
                                                     <div
+                                                        onPointerDown={e => {
+                                                            cancelHold();
+                                                            held.current = false;
+                                                            if (!e.isPrimary || e.button !== 0 || selectMode || swipe.openId ||
+                                                                (e.target as Element).closest("label,button,input,.preset-grip")) return;
+                                                            hold.current = {
+                                                                x: e.clientX, y: e.clientY,
+                                                                timer: window.setTimeout(() => {
+                                                                    held.current = true;
+                                                                    hold.current = null;
+                                                                    beginSelection(prompt.identifier);
+                                                                }, 450),
+                                                            };
+                                                        }}
+                                                        onPointerMove={e => {
+                                                            const start = hold.current;
+                                                            if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) cancelHold();
+                                                        }}
+                                                        onPointerUp={cancelHold}
+                                                        onPointerCancel={cancelHold}
+                                                        onPointerLeave={cancelHold}
+                                                        onContextMenu={e => e.preventDefault()}
                                                         onClick={() => {
-                                                            if (swipe.consumeClickSuppression()) return;
+                                                            if (held.current || swipe.consumeClickSuppression()) return;
                                                             if (swipe.openId || swipe.swipingId) {
                                                                 swipe.close();
                                                                 return;
@@ -1598,20 +1570,15 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                             }
                                                             setEditingPromptId(isEditing ? null : prompt.identifier);
                                                         }}
-                                                        className="flex justify-between items-start gap-2 cursor-pointer"
+                                                        role={selectMode ? "checkbox" : undefined}
+                                                        aria-checked={selectMode ? isPromptSelected : undefined}
+                                                        className="preset-summary flex justify-between items-start gap-2 cursor-pointer"
                                                     >
-                                                        <div className="flex gap-3 flex-1 min-w-0 items-start" style={{ cursor: isEditing ? "default" : "grab" }}>
+                                                        <div className="flex gap-3 flex-1 min-w-0 items-start">
                                                             {selectMode ? (
-                                                                <div
-                                                                    className="mt-[2px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2"
-                                                                    style={{
-                                                                        borderColor: isPromptSelected ? "var(--c-icon-active)" : "rgba(0,0,0,0.25)",
-                                                                        background: isPromptSelected ? "var(--c-icon-active)" : "transparent",
-                                                                        color: "#fff",
-                                                                    }}
-                                                                >
-                                                                    {isPromptSelected && <Check size={13} strokeWidth={3} />}
-                                                                </div>
+                                                                <span className="preset-check" aria-hidden="true">
+                                                                    {isPromptSelected && <Check size={13} strokeWidth={2.5} />}
+                                                                </span>
                                                             ) : (
                                                                 <div className="ui-entry-icon mt-[2px]">
                                                                     <MessageSquare size={20} />
@@ -1620,7 +1587,12 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                             <div className="flex flex-col gap-1 flex-1">
                                                                 <div className="flex items-center gap-[6px]">
                                                                     {/* Drag Handle shown subtly */}
-                                                                    <GripVertical size={14} className="text-[var(--c-text)]" style={{ opacity: isEditing ? 0 : 0.5 }} />
+                                                                    <span className="preset-grip" style={{ visibility: isEditing ? "hidden" : undefined }}
+                                                                        onPointerDown={e => e.stopPropagation()}
+                                                                        onClick={e => e.stopPropagation()}
+                                                                        onTouchStart={e => onPromptTouchStart(_flatIndex, e)}>
+                                                                        <GripVertical size={14} />
+                                                                    </span>
                                                                     <span className="menu-label ts-15 font-semibold break-all">
                                                                         {prompt.name || "未命名提示词"}
                                                                     </span>
@@ -1657,7 +1629,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                         <div className="flex items-center gap-3 shrink-0 mt-[2px]">
                                                             {/* Custom iOS-style Switch */}
                                                             <label
-                                                                className="ui-mini-toggle"
+                                                                className="ui-mini-toggle" style={selectMode ? { visibility: "hidden" } : undefined}
                                                                 onClick={(e) => e.stopPropagation()}
                                                             >
                                                                 <input
@@ -2095,8 +2067,9 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                 key={g.id}
                                                 type="button"
                                                 onClick={() => toggleFilterTag(tag)}
-                                                className={`inline-flex items-center justify-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-all active:scale-95 ${selected ? "border-[var(--c-icon-active)] bg-[var(--c-icon-active)] text-white" : "border-black/10 bg-white text-gray-800 hover:bg-gray-50"}`}
+                                                className="soft-choice" aria-pressed={selected}
                                             >
+                                                <Check size={12} aria-hidden="true" />
                                                 {g.label}
                                             </button>
                                         );
@@ -2109,10 +2082,10 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                 <div className="menu-label ts-12 mb-2">操作模式</div>
                                 <div className="flex flex-col gap-2">
                                     {([
-                                        { id: "highlight", label: "高亮显示", desc: "匹配条目高亮，其它变暗" },
+                                        { id: "highlight", label: "高亮显示", desc: "标记匹配条目，保留全部内容" },
                                         { id: "only-show", label: "仅显示", desc: "只显示匹配条目，隐藏其它" },
-                                        { id: "collapse", label: "仅折叠", desc: "相邻同类条目折叠为摘要，可点击展开/收起；再次点击退出折叠" },
-                                        { id: "group-collapse", label: "同类折叠", desc: "所有同类条目折叠成一组（不管分散在哪）；再次点击退出折叠" },
+                                        { id: "collapse", label: "仅折叠", desc: "合并相邻的同类条目" },
+                                        { id: "group-collapse", label: "同类折叠", desc: "将分散的同类条目合为一组" },
                                     ] as const).map(opt => {
                                         const isActive = appFilterMode === opt.id;
                                         return (
@@ -2128,13 +2101,13 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                         setAppFilterMode(opt.id);
                                                     }
                                                 }}
-                                                className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left transition-all active:scale-[0.98] ${isActive ? "border-[var(--c-icon-active)] bg-[var(--c-icon-active)]/5" : "border-black/10 bg-white hover:bg-gray-50"}`}
+                                                className="preset-filter-option" aria-pressed={isActive}
                                             >
                                                 <div className="flex flex-col gap-0.5">
                                                     <span className="text-xs font-bold text-gray-800">{opt.label}</span>
                                                     <span className="menu-desc ts-11">{opt.desc}</span>
                                                 </div>
-                                                <div className={`h-4 w-4 rounded-full border-2 ${isActive ? "border-[var(--c-icon-active)] bg-[var(--c-icon-active)]" : "border-gray-300"}`} />
+                                                <Check size={16} aria-hidden="true" />
                                             </button>
                                         );
                                     })}

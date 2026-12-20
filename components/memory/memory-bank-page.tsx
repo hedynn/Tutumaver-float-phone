@@ -391,10 +391,6 @@ export function MemoryBankPage({
         }
     }, [view]);
 
-    const handleSelectChar = (char: Character) => {
-        onSelectChar(char.id);
-    };
-
     const handleDeleteEntry = async (id: string) => {
         await deleteMemoryEntry(id);
         setCoreEntries(prev => prev.filter(e => e.id !== id));
@@ -1425,58 +1421,59 @@ export function MemoryBankPage({
     return (
         <div className="mem-picker">
             <div className="mem-picker-card">
-                <p className="mem-picker-cover-title">Every moment we shared becomes a timeless memory</p>
-                <div className="mem-picker-divider"><span>✦</span></div>
-                <div className="mem-picker-cover-wrap">
-                    {"MEMORY".split("").map((ch, i) => (
-                        <span key={i} className={`mem-picker-cover-letter mem-picker-letter-${i}`}>{ch}</span>
-                    ))}
-                    <div className="mem-picker-cover-clip">
-                        {(() => {
-                            const coverSrc = pickedCharId
-                                ? (characters.find(c => c.character.id === pickedCharId)?.character.avatar || "")
-                                : (resolveUserIdentity()?.avatarUrl || "");
-                            return coverSrc ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                    src={coverSrc}
-                                    alt=""
-                                    className="mem-picker-cover"
-                                    draggable={false}
-                                />
-                            ) : null;
-                        })()}
+                <div className="mem-picker-top">
+                    <p className="mem-picker-cover-title">Every moment we shared<br />becomes a timeless memory</p>
+                    <div className="mem-picker-divider" aria-hidden="true" />
+                    <div className="mem-picker-cover-wrap">
+                        {"MEMORY".split("").map((ch, i) => (
+                            <span key={i} className={`mem-picker-cover-letter mem-picker-letter-${i}`}>{ch}</span>
+                        ))}
+                        <div className="mem-picker-cover-clip">
+                            {(() => {
+                                const coverSrc = pickedCharId
+                                    ? (characters.find(c => c.character.id === pickedCharId)?.character.avatar || "")
+                                    : (resolveUserIdentity()?.avatarUrl || "");
+                                return coverSrc ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={coverSrc}
+                                        alt=""
+                                        className="mem-picker-cover"
+                                        draggable={false}
+                                    />
+                                ) : null;
+                            })()}
+                        </div>
+                    </div>
+
+                    <div className="mem-picker-body">
+                        <p className="mem-picker-prompt">
+                            你想查看谁的记忆呢？<br />
+                            <span className="mem-picker-hint">点击TA的卡片查看吧</span>
+                        </p>
+                        <div className="mem-picker-chips">
+                            {characters.map(({ character }) => (
+                                <button
+                                    key={character.id}
+                                    type="button"
+                                    aria-pressed={pickedCharId === character.id}
+                                    onClick={() => setPickedCharId(pickedCharId === character.id ? null : character.id)}
+                                >
+                                    {character.name}
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </div>
-
-                <div className="mem-picker-body">
-                    <p className="mem-picker-prompt">
-                        你想查看谁的记忆呢？<br />
-                        <span className="mem-picker-hint">点击TA的卡片查看吧</span>
-                    </p>
-
-                    <div className="mem-picker-chips">
-                        {characters.map(({ character }) => (
-                            <button
-                                key={character.id}
-                                className="ui-chip"
-                                {...(pickedCharId === character.id ? { "data-selected": "" } : {})}
-                                onClick={() => setPickedCharId(pickedCharId === character.id ? null : character.id)}
-                            >
-                                {character.name}
-                            </button>
-                        ))}
-                    </div>
-
-                    <div className="mem-picker-tear">
-                        <div className="mem-picker-tear-line"><span>✦</span></div>
-                    </div>
-
+                <div className="mem-picker-tear">
+                    <div className="mem-picker-divider" aria-hidden="true" />
+                </div>
+                <div className="mem-picker-stub">
                     <div className="mem-picker-action">
                         <button
-                            className="ui-chip ui-chip-lg"
-                            {...(pickedCharId ? { "data-selected": "" } : {})}
-                            onClick={() => pickedCharId && handleSelectChar(loadCharacters().find(c => c.id === pickedCharId)!)}
+                            type="button"
+                            disabled={!pickedCharId}
+                            onClick={() => pickedCharId && onSelectChar(pickedCharId)}
                         >
                             查看TA的记忆
                         </button>

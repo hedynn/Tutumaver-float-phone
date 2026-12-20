@@ -19,12 +19,15 @@
           /* 背景：纯白（其他主题通过变量覆盖） */
           background:
             linear-gradient(160deg, var(--c-story-bg-top, #ffffff) 0%, var(--c-story-bg-mid, #ffffff) 60%, var(--c-story-bg-bottom, #ffffff) 100%);
-          /* 书籍阅读感：宋体衬线字体，UI 全局统一 */
-          --story-font: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+          --story-font: var(--app-font-family, system-ui, sans-serif);
           font-family: var(--story-font);
           -webkit-user-select: none;
           user-select: none;
           -webkit-touch-callout: none;
+}
+
+.story-app-shell[data-story-serif="true"] {
+  --story-font: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
 }
 
 /* 剧情目录：自定义图床头像、最近聊天日期与导出按钮 */
@@ -1631,6 +1634,35 @@
   backdrop-filter: none !important;
 }
 .story-app-shell .story-top-btn > svg { flex: none; display: block; }
+
+.story-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1px;
+  margin-top: 8px;
+  color: var(--c-story-sub, #8e8e93);
+}
+.story-card-actions button, .story-card-history {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 32px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+}
+.story-card-history select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.story-card-history:focus-within { outline: 1px solid currentColor; }
+.story-card-actions button:disabled, .story-card-history:has(select:disabled) { opacity: .36; }
 
 /* Inline history controls stay quiet against the story paper. */
 .story-reply-versions, .story-reply-version-stepper {

@@ -95,6 +95,42 @@ const keepOriginal = /剧情记录已变化/;
     await assert.rejects(story.saveStoryReplyRetry(id, retryTarget.id, { rawContent: "基准版本已经换了" }, beforeVersionChange, always), keepOriginal);
     assert.equal(rows(id).find(row => row.id === retryTarget.id).replyVersions.selected, 0);
 
+    // A stale creation snapshot must not reset owner preferences.
+    const fork = await story.forkStoryReplyVersion(id, retryTarget.id, 1, revision(id));
+    const branch = story.createOrGetStorySession("role-a", {branchId: "side", baseSession: session, independentStory: true});
+    const group = story.createOrGetStorySession("role-a", {ownerType: "group", ownerId: "role-a"});
+    const find = key => story.loadStorySessions().find(row => row.id === key);
+    story.updateStorySession(id, {settings: {extraPrompt: "main", activeProseStyleSchemeId: "style-A"}, uiPrefs: {theme: "paper"}});
+    const activity = find(id).updatedAt;
+    const shared = {userPerspective: "third", minChars: 7000, maxChars: 10000, streamingEnabled: true};
+    story.updateStorySession(branch.id, {settings: {...shared, extraPrompt: "side", activeProseStyleSchemeId: "style-B"},
+        uiPrefs: {useSerifFont: true, theme: "night"}});
+    const quick = story.createOrGetStorySession("role-a", {branchId: "quick", baseSession: session});
+    for (const row of [find(id), find(fork.id), quick]) {
+        for (const [key,value] of Object.entries(shared)) assert.equal(row.settings[key], value);
+        assert.equal(row.uiPrefs.useSerifFont, true);
+    }
+    assert.equal(find(id).updatedAt, activity);
+    assert.equal(find(id).settings.extraPrompt, "main");
+    assert.equal(find(id).settings.activeProseStyleSchemeId, "style-A");
+    assert.equal(find(id).uiPrefs.theme, "paper");
+    assert.equal(find(branch.id).independentStory, true);
+    assert.equal(find(other.id).settings?.userPerspective, undefined);
+    assert.equal(find(group.id).uiPrefs.useSerifFont, undefined);
+    story.updateStorySession(id, {settings: {userPerspective: "second", streamingEnabled: false}, uiPrefs: {useSerifFont: false}});
+    assert.equal(find(branch.id).settings.extraPrompt, "side");
+    assert.equal(find(branch.id).settings.activeProseStyleSchemeId, "style-B");
+    assert.equal(find(branch.id).settings.userPerspective, "second");
+    assert.equal(find(branch.id).uiPrefs.useSerifFont, false);
+    assert.equal(find(branch.id).settings.streamingEnabled, false);
+    assert.equal(find(branch.id).settings.minChars, 7000);
+    const restored = { exports: {} };
+    new Function("module", "require", outputFiles[0].text)(restored, require);
+    await restored.exports.hydrateStoryStorage();
+    const reopened = restored.exports.loadStorySessions().find(row => row.id === branch.id);
+    assert.deepEqual(reopened.settings, find(branch.id).settings);
+    assert.deepEqual(reopened.uiPrefs, find(branch.id).uiPrefs);
+
     const deleted = make("deleted").id;
     story.deleteStorySessions([deleted], { allowMain: true });
     assert.equal(await story.appendStoryFloatingChatTranscript(deleted, "不能复活已删除的分线"), null);

@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_STORY_FOLD_TAGS } from "@/lib/story-fold-tags";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, PhotoIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { Maximize2, Play, Download, Upload } from "lucide-react";
@@ -551,8 +552,9 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           ) : <p className="story-settings-empty">请先在“配置绑定”中给剧情 APP 绑定大预设。</p>}
         </SettingCard>
 
-        <SettingCard title="生成设置" hint="检查预设条目与生成设置是否重复">
+        <SettingCard title="生成设置" hint="同一角色或群组的所有分线共享流式输出、字体、字数范围和用户人称">
           <ToggleRow title="流式输出" detail="边生成边显示剧情正文；关闭后生成完再一次显示" checked={normalized.streamingEnabled === true} onChange={(value) => patchSettings({ streamingEnabled: value })} />
+          <ToggleRow title="宋体渲染" detail="开启后使用思源宋体，关闭时跟随 Tutuma 默认字体" checked={props.uiPrefs.useSerifFont === true} onChange={(value) => props.onUiPrefsChange({ ...props.uiPrefs, useSerifFont: value })} />
           <div className="story-number-grid">
             <CharLimitInput label="最少字数" value={normalized.minChars ?? 800} onCommit={(minChars) => patchSettings({ minChars })} />
             <CharLimitInput label="最多字数" value={normalized.maxChars ?? 1500} onCommit={(maxChars) => patchSettings({ maxChars })} />
@@ -646,11 +648,13 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
 
         <SettingCard title="悬浮小手机" hint="开启后剧情正文右侧出现手机悬浮球">
           <ToggleRow title="启用悬浮小手机" detail="居中打开窄版小手机，显示与当前角色的线上聊天记录" checked={Boolean(normalized.floatingPhoneEnabled)} onChange={(value) => patchSettings({ floatingPhoneEnabled: value })} />
-          <ToggleRow title="聊天记录衔接剧情上下文" detail="生成剧情时带入小手机最近的线上消息" checked={Boolean(normalized.floatingPhoneInContext)} onChange={(value) => patchSettings({ floatingPhoneInContext: value })} />
+          {props.ownerSessions.find(session => session.id === props.activeSessionId)?.independentStory
+            ? <p className="story-settings-note">独立剧情不会把小手机的线上消息带入正文。</p>
+            : <ToggleRow title="聊天记录衔接剧情上下文" detail="生成剧情时带入小手机最近的线上消息" checked={Boolean(normalized.floatingPhoneInContext)} onChange={(value) => patchSettings({ floatingPhoneInContext: value })} />}
         </SettingCard>
 
         <SettingCard title="标签与高级设置">
-          <label className="story-settings-field"><span>折叠标签</span><input value={props.foldTags} onChange={(event) => props.onTagsChange(event.target.value, props.contextExcludedTags)} placeholder="think,thinking,story_status,story_theater" /></label>
+          <label className="story-settings-field"><span>折叠标签</span><input value={props.foldTags} onChange={(event) => props.onTagsChange(event.target.value, props.contextExcludedTags)} placeholder={DEFAULT_STORY_FOLD_TAGS} /></label>
           <label className="story-settings-field"><span>不进上下文标签</span><input value={props.contextExcludedTags} onChange={(event) => props.onTagsChange(props.foldTags, event.target.value)} placeholder="think,thinking,story_theater" /></label>
           <button className="story-settings-row-button" type="button" onClick={() => setWallpaperOpen(true)}><span><strong>背景壁纸</strong><small>{props.uiPrefs.wallpaper ? "已设置 · 仅当前角色" : "未设置"}</small></span><ChevronLeftIcon width={17} style={{ transform: "rotate(180deg)" }} /></button>
           <button className="story-settings-row-button" type="button" onClick={props.onOpenCss}><span><strong>页面 CSS 样式</strong><small>进入完整样式编辑页面</small></span><ChevronLeftIcon width={17} style={{ transform: "rotate(180deg)" }} /></button>

@@ -58,6 +58,7 @@ export type LLMMessage = {
 };
 
 export interface AssemblerInput {
+    independentStory?: boolean;
     character: Character;
     history: ChatMessage[];
     preset: PresetConfig | null;
@@ -638,6 +639,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
         longTermMemories, coreMemories, scheduleSummary } = input;
     const userIdentity = filterUserIdentityForCharacter(rawUserIdentity, character);
     const appId = input.appId ?? "chat";
+    const independentStory = appId === "story" && input.independentStory === true;
     const filterEnabled = input.featureFilterEnabled !== false;
     const followUpCount = input.followUpCount ?? 0;
     // Compute active tags: appTags if provided, else derive from appId + followUpCount
@@ -777,6 +779,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
 
             if (p.marker) {
 
+                if (independentStory && (p.identifier === "dwellingContext" || p.identifier === "characterRelations")) continue;
                 let markerContent = getMarkerContent(
                     p.identifier, character, userPersonaText,
                     wbBeforeEntries, wbAfterEntries,
@@ -1075,7 +1078,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
         if (finalPayload[0]?.role === "system" && typeof finalPayload[0].content === "string") finalPayload[0].content += "\n\n" + mediaPolicy;
         else finalPayload.unshift({ role: "system", content: mediaPolicy, _debugMeta: { marker: "media_preference" } });
     }
-    const relationBoundary = fixedRelationshipInstruction(character, resolvedUserName, userIdentity?.id ?? null, appId);
+    const relationBoundary = independentStory ? "" : fixedRelationshipInstruction(character, resolvedUserName, userIdentity?.id ?? null, appId);
     if (relationBoundary) finalPayload.push({ role: "system", content: relationBoundary, _debugMeta: { marker: "fixed_relationship" } });
     const observation = appId === "chat" ? relationshipSuggestionInstruction([character.id], userIdentity?.id, history.map(m => m.role === "assistant" ? { ...m, senderCharacterId: m.senderCharacterId || character.id } : m)) : "";
     if (observation) finalPayload.push({ role: "system", content: observation, _debugMeta: { marker: "relationship_review" } });

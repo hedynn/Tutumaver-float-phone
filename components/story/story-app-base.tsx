@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ChevronRight, Smile } from "lucide-react";
+import { storyFoldTags } from "@/lib/story-fold-tags";
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, History, Pencil, RotateCcw, Smile, Trash2 } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { StickerPanel } from "@/components/chat/emoji-panel";
 import { PhoneLauncher, PhoneOverlay, PhoneStatus, PhoneSkin } from "./story-phone";
@@ -572,7 +573,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const [editingContent, setEditingContent] = useState("");
   const [cssModalOpen, setCssModalOpen] = useState(false);
   const [quickStoryOpen, setQuickStoryOpen] = useState(false);
-  const [quickStoryIndependent, setQuickStoryIndependent] = useState(false);
+  const [quickStoryIndependent, setQuickStoryIndependent] = useState(true);
   const [playingVoiceSegmentId, setPlayingVoiceSegmentId] = useState<string | null>(null);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [voiceSequenceProgress, setVoiceSequenceProgress] = useState({ current: 0, total: 0 });
@@ -624,6 +625,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const storyDisplayName = activeGroup?.name || currentCharacter?.name || "剧情";
   const storyAvatar = ownerMainSession?.storyAvatar || currentCharacter?.avatar || "";
   const uiPrefs = currentSession?.uiPrefs || {};
+  const useSerifFont = uiPrefs.useSerifFont === true;
   const storySettings: StoryCharacterSettings = currentSession?.settings || {};
   // 方案定义统一来自公用仓库（所有角色共享），角色设置里只有“启用哪一个”
   const schemeRepo: StorySchemeRepository = useMemo(
@@ -676,8 +678,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       window.removeEventListener("chat-sessions-updated", refresh);
     };
   }, [floatingPhoneOpen]);
-  const floatingChatMessages = useMemo(() => floatingChatSession
-    ? loadStoryPhoneMessages(floatingChatSession.id) : [], [floatingChatSession, floatingChatVersion]);
+  const needPhoneHistory = floatingPhoneOpen || (!currentSession?.independentStory && storySettings.floatingPhoneInContext);
+  const floatingChatMessages = useMemo(() => needPhoneHistory && floatingChatSession
+    ? loadStoryPhoneMessages(floatingChatSession.id) : [], [needPhoneHistory, floatingChatSession, floatingChatVersion]);
   const floatingChatContext = useMemo(() => formatStoryPhoneContext(
     floatingChatMessages, currentCharacter?.name || "角色", phoneUser?.name || "用户",
   ), [currentCharacter?.name, floatingChatMessages, phoneUser?.name]);
@@ -778,7 +781,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     setStoryVersionPreviews({});
     setMessages(loadStoryMessages(session.id));
     setCustomCssDraft(session.customCSS || "");
-    setFoldTagsDraft(session.foldTags ?? "think,thinking,story_status,story_theater");
+    setFoldTagsDraft(storyFoldTags(session.foldTags));
     setContextExcludedTagsDraft(session.contextExcludedTags ?? "think,thinking,story_theater");
     saveStoryLaunchTarget(session);
     setStorageVersion((value) => value + 1);
@@ -1235,7 +1238,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     const next = updateStorySession(currentSession.id, updates);
     if (!next) return;
     setCustomCssDraft(next.customCSS || "");
-    setFoldTagsDraft(next.foldTags ?? "think,thinking,story_status,story_theater");
+    setFoldTagsDraft(storyFoldTags(next.foldTags));
     setContextExcludedTagsDraft(next.contextExcludedTags ?? "think,thinking,story_theater");
     setStorageVersion((value) => value + 1);
   }
@@ -1324,7 +1327,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     if (!next) return;
     if (next.id === activeSessionId) {
       setCustomCssDraft(next.customCSS || "");
-      setFoldTagsDraft(next.foldTags ?? "think,thinking,story_status,story_theater");
+      setFoldTagsDraft(storyFoldTags(next.foldTags));
       setContextExcludedTagsDraft(next.contextExcludedTags ?? "think,thinking,story_theater");
     }
     setStorageVersion((value) => value + 1);
@@ -1406,7 +1409,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       : `当前剧情已经结束，请结合最近上下文，由${storyDisplayName}自然开启一段新的见面剧情。`;
     const next = updateStorySession(session.id, { autoStartPrompt: prompt, autoStartRequestedAt: now.toISOString() }) || session;
     setQuickStoryOpen(false);
-    setQuickStoryIndependent(false);
     activateStorySession(next);
   }
 
@@ -1671,7 +1673,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   async function handleFloatingChatSend(sticker?: { label: string; stickerUrl?: string }) {
     const text = sticker ? `[表情包：${sticker.label}]` : floatingChatDraft.trim();
     if (!text || !activeCharacterId || floatingChatGenerating) return;
-    const storySessionId = activeSessionId;
+    const storySessionId = currentSession?.independentStory ? null : activeSessionId;
     const characterId = activeCharacterId;
     const characterName = currentCharacter?.name || "角色";
     const userName = phoneUser?.name || "用户";
@@ -2077,7 +2079,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
 
   if (settingsOpen) {
     return (
-      <div className={`story-app-shell story-session-${currentSession.id}`} data-story-theme={uiPrefs.theme || "paper"}>
+      <div className={`story-app-shell story-session-${currentSession.id}`} data-story-theme={uiPrefs.theme || "paper"} data-story-serif={useSerifFont}>
         <StorySettingsPage
           characters={characters}
           activeCharacterId={activeCharacterId}
@@ -2138,7 +2140,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   return (
     <div
       className={`story-app-shell story-session-${currentSession.id}`}
-      data-story-theme={uiPrefs.theme || "paper"}
+      data-story-theme={uiPrefs.theme || "paper"} data-story-serif={useSerifFont}
      
       onTouchStart={(event) => handleTouchStart(event.touches[0]?.clientX || 0)}
       onTouchMove={(event) => handleTouchMove(event.touches[0]?.clientX || 0)}
@@ -2173,7 +2175,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
             </div>
             <div className="story-header-center" />
             <div className="story-header-right" style={{ gap: 8 }}>
-              <button className="story-top-btn" onClick={() => setQuickStoryOpen(true)} aria-label="快捷进入新剧情">
+              <button className="story-top-btn" onClick={() => { setQuickStoryIndependent(true); setQuickStoryOpen(true); }} aria-label="快捷进入新剧情">
                 <PlusIcon width={16} height={16} />
               </button>
               <button className="story-top-btn" onClick={() => setCssModalOpen(true)} aria-label="页面样式">
@@ -2343,7 +2345,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                                 playingVoiceSegmentId={playingVoiceSegmentId}
                                 statusRenderHtml={activeStatusRenderHtml}
                                 theaterRenderHtml={activeTheaterRenderHtml}
-                                serifIframeFallback
+                                summaryTag={message.role === "assistant" ? boundPreset?.story_summary_tag || "summary" : undefined}
+                                iframeFontFallback={useSerifFont ? "serif" : "sans"}
                               />
                             </StoryReplyContent>
                           )}
@@ -2367,6 +2370,43 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                             ) : null}
                           </div>
                         )}
+                      {message.role !== "system" && editingMessageId !== message.id && message.id !== inlineRetryTarget && (
+                        <div className="story-card-actions" role="group" aria-label="剧情卡片操作"
+                          onPointerDown={event => event.stopPropagation()} onContextMenu={event => event.stopPropagation()}>
+                          <button type="button" aria-label="复制" onClick={() => handleStoryCopy(contentMessage.rawContent)}>
+                            <Copy size={15} />
+                          </button>
+                          {!alternativePreview && (
+                            <button type="button" aria-label="编辑" disabled={versionDisabled} onClick={() => handleStoryEditStart(message)}>
+                              <Pencil size={15} />
+                            </button>
+                          )}
+                          <button type="button" aria-label="重试" disabled={versionDisabled} onClick={() => void handleStoryRetry(message.id)}>
+                            <RotateCcw size={15} />
+                          </button>
+                          {versions && versions.choices.length > 1 && (
+                            <label className="story-card-history">
+                              <History size={15} aria-hidden="true" />
+                              <select aria-label="选择剧情回复版本" value={versionPosition} disabled={versionDisabled}
+                                onChange={event => {
+                                  const choice = versions.choices[Number(event.target.value)];
+                                  if (choice) void handleStoryVersionChange(message, choice.retry, historical);
+                                }}>
+                                {versions.choices.map((choice, index) => (
+                                  <option key={choice.retry} value={index}>版本 {index + 1}{choice.retry === versions.selected ? "（当前正文）" : ""}</option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
+                          {!alternativePreview && (
+                            <button type="button" aria-label="删除" disabled={versionDisabled} onClick={() => {
+                              if (window.confirm("删除这条剧情内容？")) handleStoryDelete(message.id);
+                            }}>
+                              <Trash2 size={15} />
+                            </button>
+                          )}
+                        </div>
+                      )}
                         {activeMessageId === message.id && (() => {
                           const menu = (
                             <div
@@ -2528,7 +2568,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
             <p className="story-quick-story-question">是否结束当前剧情，快捷进入新剧情？</p>
             <p className="story-settings-note">新分线按当前时间命名。点左上角的名字，可在剧情目录中改名。</p>
             <label className="story-settings-toggle-row">
-              <span><strong>独立剧情分线</strong></span>
+              <span><strong>独立剧情分线</strong><small>关闭后会接入角色记忆和近期记录</small></span>
               <input type="checkbox" checked={quickStoryIndependent} onChange={(event) => setQuickStoryIndependent(event.target.checked)} />
             </label>
             <footer><button type="button" onClick={() => setQuickStoryOpen(false)}>取消</button><button type="button" className="story-settings-primary" onClick={handleQuickStoryCreate}>结束并新建</button></footer>

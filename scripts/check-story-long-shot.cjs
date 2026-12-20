@@ -23,6 +23,16 @@ const pack = { name: "renamed fixture", rules: [
   rule("loom-id", "群像Tab交互卡片", "loom", `<!--RHR-FOLD:theater-->\n${fence}html\n<html><p>THEATER $1</p></html>\n${fence}\n<!--/RHR-FOLD-->`),
 ]};
 const opts = { foldTags:"think,thinking,summary,story_status,story_theater", activeTags:["story"] };
+const nativeDetails = "<details><summary>HTML 标题</summary>内容</details>";
+for (const summaryTag of ["summary", "recap"]) {
+  const source = nativeDetails + "<content>正文</content><" + summaryTag + ">剧情回顾</" + summaryTag + "><story_theater>剧场内容</story_theater>";
+  const parsed = parseStoryResponse(source, [], {foldTags:"think,thinking,story_status,story_theater", summaryTag});
+  assert.equal(parsed.rawText, source);
+  assert.equal(parsed.summaryText, "剧情回顾");
+  assert.ok(parsed.renderedText.includes(nativeDetails));
+  assert.equal(parsed.renderedText.split("<!--RHR-FOLD:summary-->").length, 2);
+  assert.ok(parsed.renderedText.includes("<!--RHR-FOLD:story_theater-->"));
+}
 const status = "<story_status>时间｜傍晚\n地点｜街边</story_status>";
 const theater = "<story_theater>默认片尾文字</story_theater>";
 const customStatus = "<status>时间：今早\n地点：车站</status>";

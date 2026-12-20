@@ -1,8 +1,10 @@
+import { storyFoldTags } from "./story-fold-tags";
 import Dexie from "dexie";
 import { formatChatTimestamp } from "./llm-prompt-assembler";
 import { hydrateKvDb, kvGet, kvSet, registerKvMigration } from "./kv-db";
 
 export type StoryUiPrefs = {
+  useSerifFont?: boolean;
   hideBubble?: boolean;
   hideAvatar?: boolean;
   hideTimestamp?: boolean;
@@ -406,7 +408,7 @@ export type StorySession = {
   foldTags?: string;            // Comma-separated tag names to fold for this session.
   contextExcludedTags?: string; // Comma-separated tag names stripped before sending story history to the LLM.
   uiPrefs?: StoryUiPrefs;
-  /** 剧情 APP 专属设置；每个角色的唯一会话各自独立保存。 */
+  /** 仅人称、流式和字数范围随同一归属的分线同步。 */
   settings?: StoryCharacterSettings;
   lastMessageId?: string;
   lastMessagePreview?: string;
@@ -740,6 +742,49 @@ export function hydrateStoryStorage(): Promise<void> {
   return pendingStoryLoad;
 }
 
+// Keep the existing backup shape. Only these fields follow the owner across branches.
+const sharedStoryKeys = ["userPerspective", "streamingEnabled", "minChars", "maxChars"] as const;
+
+function sharedStoryPrefs(session: StorySession) {
+  const settings: StoryCharacterSettings = {};
+  for (const key of sharedStoryKeys) {
+    const value = session.settings?.[key];
+    if (value !== undefined) Object.assign(settings, { [key]: value });
+  }
+  return { settings, useSerifFont: session.uiPrefs?.useSerifFont };
+}
+
+function withSharedStoryPrefs(session: StorySession, shared: ReturnType<typeof sharedStoryPrefs>): StorySession {
+  const { settings, useSerifFont } = shared;
+  const changeSettings = sharedStoryKeys.some(key => settings[key] !== undefined && session.settings?.[key] !== settings[key]);
+  const changeFont = useSerifFont !== undefined && session.uiPrefs?.useSerifFont !== useSerifFont;
+  if (!changeSettings && !changeFont) return session;
+  return {
+    ...session,
+    ...(changeSettings ? { settings: { ...session.settings, ...settings } } : {}),
+    ...(changeFont ? { uiPrefs: { ...session.uiPrefs, useSerifFont } } : {}),
+  };
+}
+
+// Resolve legacy differences once in memory. Explicit main values win, then the most
+// recently updated branch with a value. Do not rewrite old saves just for opening them.
+function resolveStoryBranchPrefs(sessions: StorySession[]) {
+  const owners = new Map<string, ReturnType<typeof sharedStoryPrefs>>();
+  const ordered = [...sessions].sort((a, b) =>
+    Number(a.branchId === "main") - Number(b.branchId === "main") ||
+    (a.updatedAt || "").localeCompare(b.updatedAt || ""));
+  for (const session of ordered) {
+    const key = getStorySessionOwnerKey(session);
+    const previous = owners.get(key);
+    const current = sharedStoryPrefs(session);
+    owners.set(key, {
+      settings: { ...previous?.settings, ...current.settings },
+      useSerifFont: current.useSerifFont ?? previous?.useSerifFont,
+    });
+  }
+  return sessions.map(session => withSharedStoryPrefs(session, owners.get(getStorySessionOwnerKey(session))!));
+}
+
 async function readStoryStorage() {
   await hydrateKvDb();
   // Never publish an empty snapshot on an IndexedDB read failure.
@@ -747,7 +792,7 @@ async function readStoryStorage() {
     () => Promise.all([storyDb.sessions.toArray(), storyDb.messages.toArray()]));
   _messagesCache = messages;
   const normalized = normalizeStorySessions(sessions);
-  _sessionsCache = normalized.items;
+  _sessionsCache = resolveStoryBranchPrefs(normalized.items);
   if (normalized.changed) persistStorySessionsSnapshot(normalized.items);
   // 迁移失败不应阻塞剧情数据水合（旧结构数据下次启动会再尝试迁移）
   try {
@@ -811,6 +856,7 @@ export function createOrGetStorySession(characterId: string, options: CreateStor
 
   const now = new Date().toISOString();
   const base = options.baseSession;
+  const independent = branchId !== "main" && (options.independentStory ?? !options.inheritRecentMemory);
   const ownerSessions = loadStorySessionsForOwner(ownerType, ownerId);
   const session: StorySession = {
     id: generateId("story_sess"),
@@ -823,20 +869,21 @@ export function createOrGetStorySession(characterId: string, options: CreateStor
     branchId,
     branchName: options.branchName?.trim() || (branchId === "main" ? "主线剧情" : `分线剧情 ${ownerSessions.length}`),
     branchOrder: branchId === "main" ? 0 : options.branchOrder ?? Math.max(0, ...ownerSessions.map((item) => item.branchOrder ?? 0)) + 1,
-    inheritRecentMemory: branchId === "main" ? true : Boolean(options.inheritRecentMemory),
-    inheritRecentMemoryLocked: branchId !== "main" && Boolean(options.inheritRecentMemory),
-    independentStory: branchId === "main" ? false : Boolean(options.independentStory),
+    inheritRecentMemory: branchId === "main" || (!independent && Boolean(options.inheritRecentMemory)),
+    inheritRecentMemoryLocked: branchId !== "main" && !independent && Boolean(options.inheritRecentMemory),
+    independentStory: independent,
     createdAt: now,
     updatedAt: now,
-    foldTags: base?.foldTags ?? "think,thinking,story_status,story_theater",
+    foldTags: storyFoldTags(base?.foldTags),
     contextExcludedTags: base?.contextExcludedTags ?? "think,thinking,story_theater",
     customCSS: base?.customCSS,
     settings: base?.settings ? { ...base.settings } : undefined,
     uiPrefs: base?.uiPrefs ? { ...base.uiPrefs } : {},
   };
-  _sessionsCache.unshift(session);
-  storyDb.sessions.put(session).catch(() => undefined);
-  return session;
+  const created = ownerSessions.length ? withSharedStoryPrefs(session, sharedStoryPrefs(ownerSessions[0])) : session;
+  _sessionsCache.unshift(created);
+  storyDb.sessions.put(created).catch(() => undefined);
+  return created;
 }
 
 export function deleteStorySessions(sessionIds: string[], options?: { allowMain?: boolean }): void {
@@ -931,14 +978,37 @@ export function deleteStoryGroup(groupId: string): void {
 export function updateStorySession(sessionId: string, updates: Partial<StorySession>): StorySession | null {
   const idx = _sessionsCache.findIndex((session) => session.id === sessionId);
   if (idx === -1) return null;
+  const previous = _sessionsCache[idx];
   const next: StorySession = {
-    ..._sessionsCache[idx],
+    ...previous,
     ...updates,
+    ...(updates.settings ? { settings: { ...previous.settings, ...updates.settings } } : {}),
     uiPrefs: { ..._sessionsCache[idx].uiPrefs, ...updates.uiPrefs },
     updatedAt: updates.updatedAt || new Date().toISOString(),
   };
   _sessionsCache[idx] = next;
-  storyDb.sessions.put(next).catch(() => undefined);
+  const sharedChanged = (updates.settings && sharedStoryKeys.some(key => previous.settings?.[key] !== next.settings?.[key]))
+    || previous.uiPrefs?.useSerifFont !== next.uiPrefs?.useSerifFont;
+  if (sharedChanged) {
+    const owner = getStorySessionOwnerKey(next);
+    const shared = sharedStoryPrefs(next);
+    const siblings: StorySession[] = [];
+    _sessionsCache = _sessionsCache.map(row => {
+      if (row.id === sessionId || getStorySessionOwnerKey(row) !== owner) return row;
+      const synced = withSharedStoryPrefs(row, shared);
+      if (synced !== row) siblings.push(synced);
+      return synced;
+    });
+    // Avoid changing sibling activity order or replacing concurrent message previews.
+    void storyDb.transaction("rw", storyDb.sessions, async () => {
+      await storyDb.sessions.put(next);
+      await storyDb.sessions.bulkUpdate(siblings.map(row => ({
+        key: row.id, changes: { settings: row.settings, uiPrefs: row.uiPrefs },
+      })));
+    }).catch(error => console.error("[StoryStorage] Failed to sync branch preferences", error));
+  } else {
+    storyDb.sessions.put(next).catch(() => undefined);
+  }
   return next;
 }
 
@@ -1200,7 +1270,8 @@ export async function forkStoryReplyVersion(sessionId: string, messageId: string
             lastTime = Math.max(lastTime + 1, Date.parse(row.createdAt) || 0);
             return { ...row, ...(row.id === messageId ? storyReplyText(candidate) : {}), id: generateId("story_msg"), sessionId: branch.id, createdAt: new Date(lastTime).toISOString() };
         });
-        const next = storyPreview(branch, copies[copies.length - 1]);
+        const source = _sessionsCache.find(row => row.id === sessionId) ?? original;
+        const next = storyPreview(withSharedStoryPrefs(branch, sharedStoryPrefs(source)), copies[copies.length - 1]);
         await storyDb.sessions.add(next);
         await storyDb.messages.bulkAdd(copies);
         if (!storyHistoryMatches(sessionId, loadStoryMessages(sessionId), expectedHistory)) throw new Error("剧情记录已变化，未新建分线。");

@@ -432,7 +432,7 @@ export function DebugPromptPanel() {
             const history = session ? loadStoryMessages(session.id).filter(message => !isStoryGenerationError(message)) : [];
             let floatingChatContext: string | undefined;
             // A character preview follows their selected single-character branch, never a group's chat.
-            if (session?.settings?.floatingPhoneInContext) {
+            if (!session?.independentStory && session?.settings?.floatingPhoneInContext) {
                 await hydrateChatStorage();
                 const chat = loadChatSessions().find(item => !item.isGroup && item.contactId === storyCharacterId);
                 if (chat) {

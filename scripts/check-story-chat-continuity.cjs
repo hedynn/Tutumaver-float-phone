@@ -83,6 +83,12 @@ async function generate(options = {}) {
   }));
 
   const normal = await generate();
+  const secondPerson = "始终用第二人称“你”指代用户";
+  assert.ok(normal.includes(secondPerson), "unset story settings must match the UI default");
+  const third = await generate({settings: {userPerspective: "third"}});
+  assert.ok(third.includes("使用第三人称指代用户") && !third.includes(secondPerson));
+  const named = await generate({settings: {userPerspective: "username"}});
+  assert.ok(named.includes("使用用户名“") && !named.includes(secondPerson));
   for (const piece of ["ONLINE_FOR_A","ACTIVE_DETAIL_A","ARCHIVE_DETAIL_A","ARCHIVE_SUMMARY_A","场景原文故事继续","已暂停"])
     assert.ok(normal.includes(piece), "missing " + piece);
   for (const piece of ["OTHER_ROLE_RAW","GROUP_RAW","FUTURE_RAW","LONG_ARCHIVE_ORIGINAL","HIDDEN_ANALYSIS","HIDDEN_STATUS","RAW_THOUGHT_PRIVATE","REASONING_PRIVATE","PHOTO_REF_PRIVATE","attachment-secret"])
@@ -90,16 +96,21 @@ async function generate(options = {}) {
   assert.equal(normal.split("ARCHIVE_DETAIL_A").length, 2, "a partially archived turn must not double");
 
   const stream = await generate({settings: {streamingEnabled: true}});
+  assert.ok(stream.includes(secondPerson));
   assert.ok(calls.at(-1).stream && stream.includes("ACTIVE_DETAIL_A"));
 
   const isolated = await generate({storyMemory: {independent: true}});
+  assert.ok(isolated.includes(secondPerson));
   assert.ok(isolated.includes("场景原文故事继续") && !isolated.includes("ACTIVE_DETAIL_A") && !isolated.includes("ONLINE_FOR_A"));
   const preview = await app.previewStoryPromptPayload("a", history, {storyMemory:{independent:true}});
   assert.ok(!JSON.stringify(preview.messages).includes("ACTIVE_DETAIL_A"));
 
   await app.hydrateStoryStorage();
   const main = app.createOrGetStorySession("a");
-  const isolatedBranch = app.createOrGetStorySession("a", { branchId: "isolated", independentStory: true, baseSession: main });
+  const isolatedBranch = app.createOrGetStorySession("a", { branchId: "isolated", baseSession: main });
+  assert.equal(isolatedBranch.independentStory, true);
+  assert.equal(main.independentStory, false);
+  assert.equal(app.createOrGetStorySession("a", {branchId: "linked", independentStory:false}).independentStory, false);
   app.saveStoryLaunchTarget(isolatedBranch);
   assert.equal(app.loadActiveStorySessionForOwner("single", "a").id, isolatedBranch.id);
   const group = app.createOrGetStorySession("a", { ownerType: "group", ownerId: "grp", participantIds: ["a","b"] });
@@ -115,6 +126,10 @@ async function generate(options = {}) {
   for (const secret of ["OTHER_ROLE_ONLINE","GROUP_ONLINE","SYSTEM_NOT_A_MESSAGE","RETRACTED_NOT_A_MESSAGE"]) {
     assert.ok(!floatingChatContext.includes(secret), secret);
   }
+  app.kvSet("ai_phone_worldline_v1", JSON.stringify({activeId:"w", worlds:[{
+    id:"w",name:"WORLDLINE_SECRET",currentState:"OUTSIDE_STATE",archive:[],events:[]
+  }]}));
+  history.push({...history[0],id:"transcript",role:"system",kind:"floating-chat-transcript",rawContent:"PHONE_TRANSCRIPT_SECRET"});
   const beforePreview = calls.length;
   const optIn = {settings:{floatingPhoneInContext:true},floatingChatContext,storyMemory:{independent:true}};
   const phonePreview = JSON.stringify((await app.previewStoryPromptPayload("a", history, optIn)).messages);
@@ -122,10 +137,17 @@ async function generate(options = {}) {
   assert.equal(calls.length, beforePreview, "preview never generates");
   assert.ok(!offPreview.includes("ONLINE_FOR_A") && !offPreview.includes("ACTIVE_DETAIL_A"));
   const phoneRequest = await generate(optIn);
-  for (const mode of [phonePreview, phoneRequest]) {
-    assert.ok(mode.includes("悬浮小手机最近线上聊天") && mode.includes("ONLINE_FOR_A"));
+  const independentStream = await generate({...optIn,settings:{...optIn.settings,streamingEnabled:true}});
+  for (const mode of [phonePreview, phoneRequest, independentStream]) {
+    assert.ok(mode.includes("场景原文故事继续"));
+    for (const forbidden of ["悬浮小手机最近线上聊天","ONLINE_FOR_A","PHONE_TRANSCRIPT_SECRET","WORLDLINE_SECRET","OUTSIDE_STATE"])
+      assert.ok(!mode.includes(forbidden), "independent branch imported " + forbidden);
     assert.ok(!mode.includes("ACTIVE_DETAIL_A") && !mode.includes("OTHER_ROLE_ONLINE") && !mode.includes("GROUP_ONLINE"));
   }
+  const linked = await generate({...optIn,storyMemory:{independent:false}});
+  assert.ok(linked.includes("悬浮小手机最近线上聊天") && linked.includes("ONLINE_FOR_A") && linked.includes("WORLDLINE_SECRET"));
+  history.pop();
+  app.kvSet("ai_phone_worldline_v1", JSON.stringify({worlds:[]}));
   const branchCut = await generate({storyMemory: {inheritRecentMemory: false, startedAt: at(20)}});
   assert.ok(branchCut.includes("ACTIVE_DETAIL_A") && !branchCut.includes("ARCHIVE_DETAIL_A"));
   const groupStory = await generate({participantIds: ["a","b"]});
