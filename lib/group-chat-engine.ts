@@ -1268,19 +1268,10 @@ export async function generateGroupOfflineChatCompletion(
     }
     // 剔除预设配置的文本片段（<思考结束> 等残留标签），不进入记录/提示词
     rawOutput = stripPresetTexts(rawOutput, preset);
-    let parsed = parseOfflineResponse(rawOutput, summaryTag);
-    // 思维链：预设开启「线下标签解析」时从正文提取 <thinking> 标签；关闭时走模型原生 reasoning（官方默认行为）
-    if (offlineTagEnabled) {
-        const tagThinking = extractThinkingTag(rawOutput, thinkingTag);
-        if (tagThinking) reasoning = tagThinking;
-        // 模型漏写 <content> 时 parseOfflineResponse 兜底把全文当正文，thinking 块会残留其中：
-        // 这里统一剥掉，避免思考过程既进思维链又出现在正文（默认标签 thinking 兼容 thought）
-        let cleanedContent = parsed.content;
-        for (const tag of (thinkingTag === "thinking" ? ["thinking", "thought", "think"] : [thinkingTag])) {
-            cleanedContent = stripOnlineThinkingTag(cleanedContent, tag);
-        }
-        parsed = { ...parsed, content: cleanedContent };
-    }
+    const activeThinkingTag = offlineTagEnabled ? thinkingTag : undefined;
+    let parsed = parseOfflineResponse(rawOutput, summaryTag, activeThinkingTag);
+    const tagThinking = offlineTagEnabled ? extractThinkingTag(rawOutput, thinkingTag) : undefined;
+    if (tagThinking) reasoning = tagThinking;
 
     // 摘要缺失时自动补提：只带最后一轮上下文（系统提示 + 最后一条用户消息 + 本次输出），
     // 要求模型补一段摘要，避免「静默结束」导致该轮线下记录没有摘要、进不了短期记忆事件流。
@@ -1303,7 +1294,7 @@ export async function generateGroupOfflineChatCompletion(
         throwIfAborted(options?.signal);
         // 补提请求不带 onReasoning：避免用补提请求的思维链覆盖主请求已累积的完整思维链
         const retryRaw = stripPresetTexts(await sendLLMRequest(config, preset, retryMessages, regexes, meta, { ...requestOptions, onReasoning: undefined }), preset);
-        const retried = parseOfflineResponse(retryRaw, summaryTag);
+        const retried = parseOfflineResponse(retryRaw, summaryTag, activeThinkingTag);
         if (retried.summary.trim()) {
             parsed = { ...parsed, summary: retried.summary.trim() };
             break;
@@ -1314,7 +1305,7 @@ export async function generateGroupOfflineChatCompletion(
         ...parsed,
         // 标签解析开启时补 thinking/thinkingTag（供离线记录展示）；关闭时保持 undefined，思维链走 reasoning（模型原生）
         ...(offlineTagEnabled ? {
-            thinking: extractThinkingTag(rawOutput, thinkingTag) || undefined,
+            thinking: tagThinking || undefined,
             thinkingTag,
         } : {}),
         model: config.defaultModel,

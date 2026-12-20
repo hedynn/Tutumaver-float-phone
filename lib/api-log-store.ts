@@ -16,7 +16,7 @@ export type DebugInfo = {
     rawResponse: string;
     timestamp: string;
     usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
-    /** 模型思维链（reasoning/CoT）原文，独立于回复内容存储，避免被清洗吞掉 */
+    /** 供应商单独返回的推理字段，与 AI 原始回复分开保存。 */
     reasoning?: string;
     /** 调用来源：chat=聊天引擎、background=simpleLLMCall 后台功能（具体功能名看 characterName 标签）、qa=工坊答疑引擎 */
     source?: "chat" | "background" | "qa";
@@ -36,11 +36,11 @@ const MAX_QA_API_LOGS = 50;
 // 八十来条这样的大记录；存在 IndexedDB 里，这个量级没有压力。
 const MAX_API_LOGS_SERIALIZED_CHARS = 8 * 1024 * 1024;
 const MAX_QA_LOGS_SERIALIZED_CHARS = 1024 * 1024;
-// 单条文本截断上限：记忆总结类调用的完整 prompt 动辄几十 KB，写日志前先截断，
+// 请求消息、独立推理字段及元数据的截断上限：记忆总结类调用的完整 prompt 动辄几十 KB，写日志前先截断，
 // 控制每次 push 的 parse/stringify 写放大与常驻体积。
 const MAX_LOG_MESSAGE_CHARS = 4000;
 const MAX_LOG_MESSAGES_TOTAL_CHARS = 96_000;
-const MAX_LOG_RESPONSE_CHARS = 8000;
+const MAX_LOG_REASONING_CHARS = 8000;
 const MAX_LOG_METADATA_CHARS = 200;
 
 const API_LOGS_KEY = "ai_phone_api_logs_v1";
@@ -57,9 +57,6 @@ function _loadLogs(key: string): DebugInfo[] {
         const parsed: unknown = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed as DebugInfo[] : [];
     } catch { return []; }
-}
-function _saveLogs(key: string, logs: DebugInfo[]): void {
-    try { kvSet(key, JSON.stringify(logs)); } catch { /* 日志失败不影响主流程 */ }
 }
 
 function truncateForLog(text: string, limit: number): string {
@@ -98,34 +95,31 @@ function truncateMessagesForLog(messages: DebugInfo["messages"]): DebugInfo["mes
     ];
 }
 
-function truncateEntryForLog(entry: Omit<DebugInfo, "id" | "timestamp">): Omit<DebugInfo, "id" | "timestamp"> {
+function prepareEntryForLog(entry: Omit<DebugInfo, "id" | "timestamp">): Omit<DebugInfo, "id" | "timestamp"> {
     return {
-        ...entry,
+        ...entry, // rawResponse 供详情和复制使用，完整保留。
         characterName: entry.characterName !== undefined
             ? truncateForLog(entry.characterName, MAX_LOG_METADATA_CHARS)
             : undefined,
         model: entry.model !== undefined ? truncateForLog(entry.model, MAX_LOG_METADATA_CHARS) : undefined,
         messages: truncateMessagesForLog(entry.messages),
-        rawResponse: truncateForLog(entry.rawResponse, MAX_LOG_RESPONSE_CHARS),
-        reasoning: entry.reasoning !== undefined ? truncateForLog(entry.reasoning, MAX_LOG_RESPONSE_CHARS) : undefined,
+        reasoning: entry.reasoning !== undefined ? truncateForLog(entry.reasoning, MAX_LOG_REASONING_CHARS) : undefined,
     };
 }
 
-function trimLogsForStorage(logs: DebugInfo[], maxCount: number, maxSerializedChars: number): DebugInfo[] {
-    const candidates = logs.slice(-maxCount);
-    const newestFirst: DebugInfo[] = [];
+function serializeRecentLogs(logs: DebugInfo[], maxCount: number, maxSerializedChars: number): string {
+    const newestFirst: string[] = [];
     let serializedChars = 2; // []
-
-    // 每条只序列化一次，避免超预算时反复 stringify 整个日志环造成主线程卡顿。
-    for (let index = candidates.length - 1; index >= 0; index -= 1) {
-        const entryChars = JSON.stringify(candidates[index]).length;
-        const separatorChars = newestFirst.length > 0 ? 1 : 0;
-        if (serializedChars + separatorChars + entryChars > maxSerializedChars) break;
-        newestFirst.push(candidates[index]);
-        serializedChars += separatorChars + entryChars;
+    // 只序列化一次。最新一条即使单独超出预算也保留全文，超限时从最旧的整条记录开始淘汰。
+    for (let i = logs.length - 1; i >= Math.max(0, logs.length - maxCount); i--) {
+        const entry = JSON.stringify(logs[i]);
+        const size = entry.length + (newestFirst.length ? 1 : 0);
+        if (newestFirst.length && serializedChars + size > maxSerializedChars) break;
+        newestFirst.push(entry);
+        serializedChars += size;
+        if (serializedChars >= maxSerializedChars) break;
     }
-
-    return newestFirst.reverse();
+    return `[${newestFirst.reverse().join(",")}]`;
 }
 
 export function getApiLogs(): DebugInfo[] { return _loadLogs(API_LOGS_KEY); }
@@ -135,7 +129,7 @@ export function clearApiLogs(): void { try { kvRemove(API_LOGS_KEY); } catch { }
 export function getQaApiLogs(): DebugInfo[] { return _loadLogs(QA_LOGS_KEY); }
 export function clearQaApiLogs(): void { try { kvRemove(QA_LOGS_KEY); } catch { } }
 
-/** 追加一条调用日志（id/timestamp 自动生成、超限文本截断），超出数量/体积上限时裁掉最旧的记录。 */
+/** 追加一条调用日志（id/timestamp 自动生成，AI 原始回复保留全文），超出数量/体积上限时裁掉最旧的记录。 */
 export function pushApiLog(entry: Omit<DebugInfo, "id" | "timestamp">): void {
     // 工坊（QA 助手）的调用单独归档，不进聊天页的底层调用日志。
     // 分流只认显式 channel 字段：角色名恰好叫「工坊」的聊天不会被误扔进工坊记录。
@@ -146,10 +140,10 @@ export function pushApiLog(entry: Omit<DebugInfo, "id" | "timestamp">): void {
     try {
         const logs = _loadLogs(key);
         logs.push({
-            ...truncateEntryForLog(entry),
+            ...prepareEntryForLog(entry),
             id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             timestamp: new Date().toISOString(),
         });
-        _saveLogs(key, trimLogsForStorage(logs, maxCount, maxSerializedChars));
+        kvSet(key, serializeRecentLogs(logs, maxCount, maxSerializedChars));
     } catch { /* 日志写入失败不影响主流程 */ }
 }

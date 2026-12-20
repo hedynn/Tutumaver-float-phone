@@ -96,7 +96,7 @@ import { GiftPickerModal } from "./gift-picker-modal";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { loadBindingConfig, loadPresets, loadRegexes, resolveBinding, resolveUserIdentity, USER_IDENTITIES_UPDATED_EVENT } from "@/lib/settings-storage";
 import { generateGroupChatCompletion, generateGroupOfflineChatCompletion, parseGroupChatResponse, buildEditableGroupRoundText } from "@/lib/group-chat-engine";
-import { ensureChatOfflineScene, appendChatOfflineTurn, deleteChatOfflineTurn, deleteChatOfflineTurnsFrom, extractThinkingTag, loadChatOfflineTurns, parseOfflineResponse, saveChatOfflineTurns, updateChatOfflineTurn, type ChatOfflineTurn, type ChatOfflineImage } from "@/lib/chat-offline-storage";
+import { ensureChatOfflineScene, appendChatOfflineTurn, deleteChatOfflineTurn, deleteChatOfflineTurnsFrom, extractThinkingTag, loadChatOfflineTurns, offlineCardContent, parseOfflineResponse, saveChatOfflineTurns, updateChatOfflineTurn, type ChatOfflineTurn, type ChatOfflineImage } from "@/lib/chat-offline-storage";
 import { applyDisplayRegex, applyEditRegex } from "@/lib/llm-prompt-assembler";
 import { scheduleFollowUp, cancelFollowUp, cancelBackgroundGeneration, isBackgroundReplyGenerating } from "@/lib/follow-up-service";
 import { useKeyboardDismissAutoSend } from "@/components/chat/use-keyboard-dismiss-auto-send";
@@ -4514,15 +4514,17 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const getOfflineDisplayText = useCallback((turn: ChatOfflineTurn) => {
         const rawSource = formatOfflineTurnXml(turn);
         const rawDisplay = renderDisplayText(rawSource, 2, true);
+        const cardContent = offlineCardContent(turn);
         const parsed = rawDisplay !== rawSource
-            ? parseOfflineResponse(rawDisplay, turn.summaryTag || "summary")
+            ? parseOfflineResponse(rawDisplay, turn.summaryTag || "summary", turn.thinkingTag)
             : null;
         const hasParsedDisplay = Boolean(parsed?.content.trim() || parsed?.summary.trim());
         return {
+            cardContent,
             userContent: renderDisplayText(turn.userContent, 1, true),
             assistantContent: hasParsedDisplay
-                ? (parsed!.content.trim() || renderDisplayText(turn.assistantContent, 2, true))
-                : renderDisplayText(turn.assistantContent, 2, true),
+                ? (parsed!.content.trim() || renderDisplayText(cardContent, 2, true))
+                : renderDisplayText(cardContent, 2, true),
             summary: hasParsedDisplay
                 ? (parsed!.summary.trim() || renderDisplayText(turn.summary, 2, true))
                 : renderDisplayText(turn.summary, 2, true),
@@ -4688,15 +4690,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         if (!isCurrentOfflineRun()) return;
                         // 与引擎顺序一致：先按预设 strip_texts 清洗原文，再解析（避免剔除文本影响 XML 结构时预览与最终结果不一致）
                         const previewRaw = stripLiteralTexts(offlineStreamAccumRef.current, streamPreviewTagConfig.stripTexts);
-                        const parsed = parseOfflineResponse(previewRaw, streamPreviewTagConfig.summaryTag);
-                        // 流式碎片阶段 XML 标签可能未闭合：content 提取不到时，剥掉开标签残片直接显示原文；
-                        // 思维链/自定义摘要标签按当前预设整块隐藏，避免生成过程中闪现（与引擎最终清洗同源）
-                        const previewContent = (parsed.content
-                            ? stripXmlTagBlocks(parsed.content, [streamPreviewTagConfig.summaryTag, ...streamPreviewTagConfig.offlineThinking])
-                            : stripXmlTagBlocks(previewRaw, [streamPreviewTagConfig.summaryTag, ...streamPreviewTagConfig.offlineThinking])
-                                .replace(/<\/?(?:content|summary|thinking|thought|think)>/gi, "")
-                                .replace(/<[^>]+>/g, "")
-                        ).trim();
+                        // 先隐藏未闭合的思考块，防止其中的正文示例闪入预览。
+                        const visible = stripXmlTagBlocks(previewRaw, streamPreviewTagConfig.offlineThinking);
+                        const parsed = parseOfflineResponse(visible, streamPreviewTagConfig.summaryTag);
+                        const previewContent = stripXmlTagBlocks(parsed.content, [streamPreviewTagConfig.summaryTag, "summary"])
+                            .replace(/<[^>]*$/, "").trim();
                         setOfflineStreamPreview({ content: previewContent, summary: parsed.summary });
                     });
                 };
@@ -4764,14 +4762,13 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         }
 
         const nextContent = applyEditTextRegex(content, 2, true);
-        const parsed = parseOfflineResponse(nextContent, turn.summaryTag || "summary");
+        const parsed = parseOfflineResponse(nextContent, turn.summaryTag || "summary", turn.thinkingTag);
         const assistantContent = parsed.content.trim() || parsed.rawText.trim();
         if (!assistantContent) {
             showChatToast("没有解析到线下正文");
             return;
         }
         
-        // 思维链：parseOfflineResponse 已回归官方两参数（不再提取 thinking）。
         // 若该条原本带标签思维链（预设开启线下标签解析），按原标签从编辑后的正文重新提取，否则保持无。
         const editedThinking = turn.thinkingText !== undefined
             ? (extractThinkingTag(nextContent, turn.thinkingTag) || undefined)
@@ -6062,8 +6059,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
       const updated=updateChatOfflineTurn(session.id,target.turnId,{[field]:image});
       if(updated){setOfflineTurns(previous=>previous.map(turn=>turn.id===target.turnId?updated:turn));}
     };
-    const offlineFooter = (turn: ChatOfflineTurn, role: "user" | "assistant", index: number) => <div className="offline-card-footer" style={{flexWrap:"wrap"}} onPointerDown={e => e.stopPropagation()}>
-        <span title="记录时间；故事时间可通过时钟单独调整">#{index} · {offlineTextCount(role === "user" ? turn.userContent : turn.assistantContent)}字 · {formatChatUiTime(turn.createdAt)}</span>
+    const offlineFooter = (turn: ChatOfflineTurn, role: "user" | "assistant", index: number, text: string) => <div className="offline-card-footer" style={{flexWrap:"wrap"}} onPointerDown={e => e.stopPropagation()}>
+        <span title="记录时间；故事时间可通过时钟单独调整">#{index} · {offlineTextCount(text)}字 · {formatChatUiTime(turn.createdAt)}</span>
         <div style={{flexWrap:"wrap",justifyContent:"flex-end"}}>{role === "assistant" ? <OfflineSceneClock sessionId={session.id} disabled={isOfflineGenerating || offlineSceneBusy} /> : null}
         <button type="button" aria-label="为此条线下内容配图" title="配图" disabled={isOfflineGenerating || offlineSceneBusy} onClick={()=>{setOfflineImageTarget({turnId:turn.id,role});setOfflineImageDialog(true);}}><ImagePlus size={15}/></button>
         <button type="button" aria-label={role === "user" ? "编辑我的线下内容" : "编辑角色线下内容"} disabled={isOfflineGenerating || offlineSceneBusy} onClick={() => handleOfflineEditStart(turn, role)}><Pencil size={15} /></button>
@@ -6199,7 +6196,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                         <OfflineDialogueText text={offlineDisplay.userContent} role="user" characterId={session.contactId} speakers={offlineSpeakers} defaultExpanded={session.collapseBilingualTranslation === false} />
                                     </div>
                                     {turn.userImage&&<OfflineImageAttachment image={turn.userImage} turnId={turn.id} role="user" characterId={session.contactId} onChange={image=>setOfflineImage({turnId:turn.id,role:"user"},image)}/>}
-                                    {offlineFooter(turn, "user", (offlineTurns.indexOf(turn) * 2) + 1)}
+                                    {offlineFooter(turn, "user", (offlineTurns.indexOf(turn) * 2) + 1, turn.userContent)}
                                 </div>
                                 <div className="chat-offline-entry" data-role="assistant" data-offline-hit={offlineHit?.turnId === turn.id && offlineHit?.role === "assistant" || undefined} style={offlineDisplay.assistantContent.trim() ? undefined : { display: "none" }}>
                                     {/* 头像占位：默认 display:none（见 chat.css），供自定义 CSS 显示 */}
@@ -6255,7 +6252,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                         <OfflineDialogueText text={offlineDisplay.assistantContent} role="assistant" characterId={session.contactId} speakers={offlineSpeakers} defaultExpanded={session.collapseBilingualTranslation === false} />
                                     </div>
                                     {turn.assistantImage&&<OfflineImageAttachment image={turn.assistantImage} turnId={turn.id} role="assistant" characterId={session.contactId} onChange={image=>setOfflineImage({turnId:turn.id,role:"assistant"},image)}/>}
-                                    {offlineFooter(turn, "assistant", (offlineTurns.indexOf(turn) * 2) + 2)}
+                                    {offlineFooter(turn, "assistant", (offlineTurns.indexOf(turn) * 2) + 2, offlineDisplay.cardContent)}
                                 </div>
                             </div>
                             </Fragment>

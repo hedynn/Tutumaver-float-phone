@@ -392,21 +392,40 @@ export function extractThinkingTag(rawText: string, tag?: string): string {
     return extractXmlField(rawText.trim(), tags).trim();
 }
 
-export function parseOfflineResponse(rawText: string, summaryTag: string): ParsedOfflineResponse {
+export function parseOfflineResponse(rawText: string, summaryTag: string, thinkingTag?: string): ParsedOfflineResponse {
     const trimmed = rawText.trim();
     const effectiveSummaryTag = summaryTag.trim() || "summary";
-    const summary = extractXmlField(trimmed, [effectiveSummaryTag, "summary"]);
-    let content = extractXmlField(trimmed, ["content"]);
-    if (!content) {
-        // 无 <content> 标签时回退到剥掉摘要标签后的全文
-        content = stripXmlField(stripXmlField(trimmed, effectiveSummaryTag), "summary");
+    // 先排除标签里的示例，避免把思考或摘要中的 <content> 当成角色正文。
+    let visible = trimmed;
+    for (const tag of new Set(["thinking", "thought", "think", thinkingTag?.trim()])) {
+        if (tag && tag.toLowerCase() !== "content" && tag !== effectiveSummaryTag) {
+            visible = stripXmlField(visible, tag);
+        }
+    }
+    const summary = extractXmlField(visible, [effectiveSummaryTag, "summary"]);
+    let body = stripXmlField(visible, effectiveSummaryTag);
+    if (effectiveSummaryTag !== "summary") body = stripXmlField(body, "summary");
+    // 流式预览和最终结果使用同一规则，末段尚未闭合时保留已收到的正文。
+    const parts: string[] = [];
+    for (const match of body.matchAll(/<content>([\s\S]*?)(?:<\/content>|(?=<content>)|$)/gi)) {
+        const part = match[1].trim();
+        if (part) parts.push(part);
     }
     return {
         rawText: trimmed,
-        content: content.trim(),
-        summary: summary.trim(),
+        content: parts.length ? parts.join("\n\n") : body.replace(/<\/?content>/gi, "").trim(),
+        summary,
         summaryTag: effectiveSummaryTag,
     };
+}
+
+/** 旧版只保存第一段正文。仅在原文与这段完全对应时补全显示，不回写存档或版本记录。 */
+export function offlineCardContent(turn: ChatOfflineTurn): string {
+    const { rawText, assistantContent } = turn;
+    if (!rawText || !assistantContent || !/<\/content>[\s\S]*?<content>/i.test(rawText)) return assistantContent;
+    if (extractXmlField(rawText, ["content"]) !== assistantContent.trim()) return assistantContent;
+    const { content } = parseOfflineResponse(rawText, turn.summaryTag || "summary", turn.thinkingTag);
+    return content.startsWith(assistantContent.trim() + "\n\n") ? content : assistantContent;
 }
 
 // ── 聊天列表用：最后一条线下记录 ─────────────────────────────

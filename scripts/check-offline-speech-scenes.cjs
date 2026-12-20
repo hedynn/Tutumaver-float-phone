@@ -7,6 +7,25 @@ assert.equal(speech.parseOfflineDialogue('<speech speaker="user">你好</speech>
 const chars=[{id:'a',name:'A'},{id:'b',name:'B'},{id:'outsider',name:'Outside'}];const maps=mod('lib/offline-speakers.ts',id=>id.includes('character-storage')?{loadCharacters:()=>chars}:{groupMemberName:()=> 'same'});const aliases=maps.offlineSpeakerMap({isGroup:true,participantIds:['a','b']});assert.equal(aliases.a,'a');assert.equal(aliases.same,undefined);assert.equal(aliases.outsider,undefined);assert.equal(aliases.B,'b');
 const memory=new Map();let sessions=[{id:'g',isGroup:true,contactId:'group',participantIds:['a','b']}];const store=mod('lib/chat-offline-storage.ts',id=>id.includes('kv-db')?{kvGet:k=>memory.get(k)||null,kvSet:(k,v)=>memory.set(k,v),kvRemove:k=>memory.delete(k),registerDynamicPrefix(){}}:id.includes('llm-prompt')?{formatChatTimestamp:x=>x}:{loadChatSessions:()=>sessions,restoreChatListEntry(){}});
 assert(store.parseOfflineResponse('<content><speech speaker="a">你好</speech></content>','summary').content.includes('<speech speaker="a">'));
+{
+    const first = "甲".repeat(670);
+    const last = "乙".repeat(17123);
+    const rawText = `<content>${first}</content>\n<content>${last}</content>`;
+    assert.equal(rawText.length, 17832);
+    const turn = { rawText, assistantContent: first, summaryTag: "summary" };
+    const merged = first + "\n\n" + last;
+    assert.equal(store.parseOfflineResponse(rawText, "summary").content, merged);
+    assert.equal(store.offlineCardContent(turn), merged);
+    assert.equal(turn.assistantContent, first);
+    assert.equal(store.offlineCardContent({...turn, assistantContent:"手动修改"}), "手动修改");
+    assert.equal(store.parseOfflineResponse("<content>一</content><content>二", "summary").content, "一\n\n二");
+    const tagged = "<draft><content>示例</content></draft>" + rawText + "<memo>摘要</memo>";
+    const parsed = store.parseOfflineResponse(tagged, "memo", "draft");
+    assert.equal(parsed.content, merged);
+    assert.equal(parsed.summary, "摘要");
+    assert.equal(parsed.rawText, tagged);
+    assert.equal(store.parseOfflineResponse("无标签正文<summary>摘要</summary>", "summary").content, "无标签正文");
+}
 const scene=store.ensureChatOfflineScene('g','group');const turn=store.appendChatOfflineTurn({sessionId:'g',userContent:'hi',assistantContent:'<speech speaker="a">hello</speech>',summary:'legacy summary',summaryTag:'summary'});assert.equal(store.loadChatOfflineProjectionEntries('a').length,0,'active group raw turns never enter memory');
 store.updateChatOfflineScene('g',{status:'paused'});assert(store.loadChatOfflineSceneState('g').active.pausedAt);store.updateChatOfflineScene('g',{status:'active'});assert.equal(store.loadChatOfflineSceneState('g').active.pausedAt,undefined);
 const snapshot=JSON.stringify(store.loadChatOfflineTurns('g'));const archive={...scene,endedAt:new Date().toISOString(),archivedAt:new Date().toISOString(),summary:'A实际参与',title:'见面',memoryTarget:'short_term',participantIds:['a'],turns:[turn]};
