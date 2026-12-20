@@ -1731,7 +1731,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                     }}
                                                                     placeholder="提示词名称 (例如: 主力 Prompt)"
                                                                     rows={1}
-                                                                    className="border-none bg-transparent ts-16 font-semibold outline-none flex-1 min-w-0 font-[inherit] py-1 px-0 text-[var(--c-text)]"
+                                                                    className="border-none bg-transparent ts-16 font-semibold outline-none flex-1 min-w-0 font-[inherit] py-1 px-[14px] text-[var(--c-text)]"
                                                                 />
                                                             </div>
                                                             {!prompt.marker && (

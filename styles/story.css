@@ -1097,7 +1097,7 @@
         .story-settings-primary { background: var(--c-story-heading,#1e293b); color: white; }
         .story-settings-danger { background: rgba(239,68,68,.08); color: #dc2626; }
 
-        .story-floating-phone-ball { position: absolute; right: 14px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 15; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: var(--c-story-sub, #94a3b8); box-shadow: 0 8px 25px rgba(15,23,42,.23); display: flex; align-items: center; justify-content: center; }
+        .story-floating-phone-ball { position: absolute; right: 14px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 15; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: #fff; color: var(--c-story-sub, #94a3b8); box-shadow: 0 2px 8px rgba(0,0,0,.09); display: flex; align-items: center; justify-content: center; }
         .story-mini-phone-overlay { position: absolute; inset: 0; z-index: 330; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15,23,42,.22); backdrop-filter: blur(5px); }
         button.story-header-person { background:transparent; border:none; padding:0; box-shadow:none; }
         .story-header-person > svg { flex:none; opacity:.58; }

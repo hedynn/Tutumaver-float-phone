@@ -1103,6 +1103,10 @@
   --ctx-menu-line: #ffffff38;
   --ctx-menu-pressed: #ffffff20;
 }
+.story-ctx-menu.ctx-menu,
+.mascot-chat-session .chat-floating-ctx-menu {
+  box-shadow: 0 2px 10px rgba(0,0,0,.09);
+}
 .chat-floating-ctx-menu {
   position: fixed;
   right: auto !important;
