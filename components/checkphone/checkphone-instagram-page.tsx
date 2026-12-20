@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -84,6 +85,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -277,10 +279,10 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
               </div>
               <div className="cp-instagram-highlight-strip" aria-label="Story highlights">
                 {highlights.slice(0, 5).map((highlight) => (
-                  <button key={highlight.id} type="button" className="cp-instagram-highlight-item" onClick={() => setSelectedHighlightId(highlight.id)}>
+                  historyTools.card("highlights", highlight, <button key={highlight.id} type="button" className="cp-instagram-highlight-item" onClick={() => setSelectedHighlightId(highlight.id)}>
                     <span>{highlight.coverIcon}</span>
                     <small>{highlight.title}</small>
-                  </button>
+                  </button>)
                 ))}
               </div>
               <div className="cp-instagram-profile-tabs">
@@ -292,10 +294,10 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
 
             <div className="cp-instagram-grid">
               {posts.map((post) => (
-                <button key={post.id} type="button" data-list-item={post.id} className="cp-instagram-tile" onClick={() => setSelectedPostId(post.id)}>
+                historyTools.card("posts", post, <button key={post.id} type="button" data-list-item={post.id} className="cp-instagram-tile" onClick={() => setSelectedPostId(post.id)}>
                   <div className="cp-instagram-tile-cover">{post.coverIcon}</div>
                   <span className="cp-instagram-tile-caption">{post.imageDescription || post.location || ""}</span>
-                </button>
+                </button>)
               ))}
             </div>
           </>
@@ -304,7 +306,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
         {payload && activePost && (
           <section className="cp-instagram-feed" aria-label="Instagram posts">
             {feedPosts.map((post) => (
-              <article key={post.id} className="cp-instagram-feed-post">
+              historyTools.card("posts", post, <article key={post.id} className="cp-instagram-feed-post">
                 <div className="cp-instagram-post-head">
                   <div className="cp-instagram-post-avatar"><CheckPhoneAvatarImage label={payload.profile.name} personId={character.id} fallback={getInstagramInitial(payload.profile.name)} /></div>
                   <div className="cp-instagram-post-author">
@@ -336,7 +338,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
                   </button>
                   <time>{formatInstagramRelativeTime(post.createdAt)}</time>
                 </div>
-              </article>
+              </article>)
             ))}
           </section>
         )}
@@ -408,6 +410,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
         </div>
       )}
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空 Instagram 内容？"

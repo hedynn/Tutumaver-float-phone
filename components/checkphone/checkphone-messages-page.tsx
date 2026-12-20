@@ -1,4 +1,5 @@
 "use client";
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
 
@@ -58,10 +59,12 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
     setLoaded(false);
+    setExtraCount(0);
     setError(null);
     setSnapshot(null);
     setSelectedThreadId(null);
@@ -141,6 +144,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
   }
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [extraCount, setExtraCount] = useState(0);
   const [showBlocked, setShowBlocked] = useState(false);
   useEffect(() => { setShowBlocked(false); }, [character.id, searchQuery]);
   const [smsRevision, setSmsRevision] = useState(0);
@@ -263,8 +267,8 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
 
         {payload && !selectedThread && (
           <div className="cp-messages-thread-list">
-            {[...display.normal, ...(showBlocked ? display.blocked : [])].map((thread) => (
-              <button
+            {[...display.normal, ...display.more.slice(0,extraCount), ...(showBlocked ? display.blocked : [])].map((thread) => (
+              historyTools.row("threads", thread, <button
                 data-list-item={thread.id} key={thread.id}
                 type="button"
                 className="cp-message-thread-card"
@@ -287,8 +291,11 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
                   </p>
                 </div>
                 <ChevronRight size={16} strokeWidth={2.2} className="cp-message-thread-arrow" />
-              </button>
+              </button>)
             ))}
+            {extraCount < display.more.length && (
+              <button type="button" className="cp-message-thread-card" onClick={() => setExtraCount(n => n + 25)}>显示更多会话</button>
+            )}
             {display.blocked.length > 0 && (
               <button type="button" className="cp-message-thread-card" aria-expanded={showBlocked} onClick={() => setShowBlocked(value => !value)}>
                 {showBlocked ? "收起已拦截的虚拟号码" : `已拦截的虚拟号码（${display.blocked.length}）`}
@@ -325,6 +332,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
           </div>
         )}
       </div>
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空信息内容？"

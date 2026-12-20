@@ -3,6 +3,8 @@ import {reconciliationMemory} from './phone-reconcile';
 import {reverseMemory} from "./reverse-phone-state";
 import {secretInspectionProjectionEntries} from "./secret-phone-inspection";
 import {phonePlayMemory,visitMemory} from "./checkphone-play";
+import { deletePhoneItem, mergePhoneHistory, type HistoryTarget } from "./checkphone-history";
+import { loadCheckPhoneSettings } from "./checkphone-settings";
 import Dexie from "dexie";
 import { CHECKPHONE_APP_SPECS, type CheckPhoneAppId, type CheckPhoneManifest, type CheckPhoneSnapshot } from "./checkphone-config";
 import { kvGet, kvRemove, kvSet, registerDynamicPrefix } from "./kv-db";
@@ -208,6 +210,24 @@ export async function savePhoneSnapshot<AppPayload = unknown>(
   batch = false,
 ): Promise<boolean> {
   const previous = snapshotCache.get(snapshot.id);
+  // All refresh pages render this same draft immediately after saving.
+  if (previous && loadCheckPhoneSettings().accumulate) {
+    snapshot.payload = mergePhoneHistory(previous.payload, snapshot.payload);
+  }
+  return persistSnapshot(snapshot, batch);
+}
+
+export async function deleteGeneratedItem<T>(snapshot: CheckPhoneSnapshot<T>, target: HistoryTarget) {
+  if (snapshotCache.get(snapshot.id) !== snapshot) return null;
+  const payload = deletePhoneItem(snapshot.appId, snapshot.payload, target);
+  if (payload === snapshot.payload) return null;
+  const next = { ...snapshot, payload, summary: undefined, updatedAt: new Date().toISOString() };
+  return await persistSnapshot(next, false, true) ? next : null;
+}
+
+async function persistSnapshot(snapshot: CheckPhoneSnapshot, batch: boolean, editing = false) {
+  const previous = snapshotCache.get(snapshot.id);
+  const pending = failedSnapshots.get(snapshot.id);
   failedSnapshots.delete(snapshot.id);
   snapshotCache.set(snapshot.id, snapshot);
   try {
@@ -216,7 +236,11 @@ export async function savePhoneSnapshot<AppPayload = unknown>(
   } catch (error) {
     if (snapshotCache.get(snapshot.id) === snapshot) {
       failedSnapshots.set(snapshot.id, { snapshot, batch });
-      if (batch) {
+      if (batch || editing) {
+        if (editing) {
+          if (pending) failedSnapshots.set(snapshot.id, pending);
+          else failedSnapshots.delete(snapshot.id);
+        }
         if (previous) snapshotCache.set(snapshot.id, previous);
         else snapshotCache.delete(snapshot.id);
       } else if (typeof window !== "undefined") {
@@ -233,7 +257,7 @@ export async function flushPhoneSnapshots(): Promise<void> {
   for (const [key, pending] of [...failedSnapshots]) {
     if (failedSnapshots.get(key) !== pending) continue;
     const { snapshot, batch } = pending;
-    if (!await savePhoneSnapshot(snapshot, batch)) throw new Error("查手机内容保存失败，请稍后重试");
+    if (!await persistSnapshot(snapshot, batch)) throw new Error("查手机内容保存失败，请稍后重试");
     if (batch) {
       const { characterId, appId } = snapshot;
       saveCheckPhoneUnreadAppIds(characterId, [...loadCheckPhoneUnreadAppIds(characterId), appId]);

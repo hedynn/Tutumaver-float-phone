@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -368,6 +369,7 @@ export function CheckPhoneWeiboPage({
     null,
   );
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -859,11 +861,11 @@ export function CheckPhoneWeiboPage({
               {selectedTab === "home" && (
                 <section className="cp-weibo-feed">
                   {payload.homePosts.map((post) => (
-                    <WeiboPostCard
+                    historyTools.row("homePosts", post, <WeiboPostCard
                       key={post.id}
                       post={post}
                       onOpen={() => setSelectedPostId(post.id)}
-                    />
+                    />)
                   ))}
                 </section>
               )}
@@ -931,7 +933,7 @@ export function CheckPhoneWeiboPage({
                     热搜雷达，发现你关心的热点
                   </div>
                   {payload.trendingTopics.map((topic, index) => (
-                    <article
+                    historyTools.row("trendingTopics", topic, <article
                       key={topic.id}
                       className="cp-weibo-topic-card"
 	                      style={{
@@ -1005,7 +1007,7 @@ export function CheckPhoneWeiboPage({
                           </span>
                         )}
                       </div>
-                    </article>
+                    </article>)
                   ))}
                 </section>
               )}
@@ -1139,7 +1141,7 @@ export function CheckPhoneWeiboPage({
 	                    style={{ padding: 0, background: "#fff" }}
 	                  >
                     {payload.messageThreads.map((thread) => (
-                      <button
+                      historyTools.row("messageThreads", thread, <button
                         key={thread.id}
                         type="button"
                         className="cp-weibo-thread-card"
@@ -1228,7 +1230,7 @@ export function CheckPhoneWeiboPage({
                             {getWeiboListPlainText(getThreadPreview(thread))}
                           </p>
                         </div>
-                      </button>
+                      </button>)
                     ))}
                   </div>
                 </section>
@@ -1414,11 +1416,11 @@ export function CheckPhoneWeiboPage({
                     }}
                   >
                     {payload.myPosts.map((post) => (
-                      <WeiboPostCard
+                      historyTools.row("myPosts", post, <WeiboPostCard
                         key={post.id}
                         post={post}
                         onOpen={() => setSelectedPostId(post.id)}
-                      />
+                      />)
                     ))}
                   </div>
                 </section>
@@ -1481,7 +1483,7 @@ export function CheckPhoneWeiboPage({
 
         {payload && activePost && (
           <div className="cp-weibo-scroll cp-weibo-scroll--detail">
-            <article className="cp-weibo-post-detail">
+            <article {...historyTools.hold(payload.homePosts.includes(activePost) ? "homePosts" : "myPosts", activePost.id)} className="cp-weibo-post-detail">
               <WeiboPostCard post={activePost} onOpen={() => {}} />
               <div
                 className="cp-weibo-comment-list"
@@ -1865,6 +1867,7 @@ export function CheckPhoneWeiboPage({
         )}
       </div>
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空微博内容？"

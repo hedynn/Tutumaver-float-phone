@@ -4,12 +4,14 @@ import { DEFAULT_CHECKPHONE_BILINGUAL_PROMPT } from "./bilingual-prompt-defaults
 const CHECKPHONE_SETTINGS_KEY = "checkphone-settings";
 
 export type CheckPhoneSettings = {
+  accumulate: boolean;
   bilingualTranslationEnabled: boolean;
   collapseBilingualTranslation: boolean;
   bilingualTranslationPrompt: string;
 };
 
 const DEFAULT_CHECKPHONE_SETTINGS: CheckPhoneSettings = {
+  accumulate: true,
   bilingualTranslationEnabled: true,
   collapseBilingualTranslation: true,
   bilingualTranslationPrompt: DEFAULT_CHECKPHONE_BILINGUAL_PROMPT,
@@ -24,6 +26,7 @@ export function loadCheckPhoneSettings(): CheckPhoneSettings {
     const parsed = JSON.parse(raw) as Partial<CheckPhoneSettings>;
     return {
       ...DEFAULT_CHECKPHONE_SETTINGS,
+      accumulate: parsed.accumulate !== false,
       bilingualTranslationEnabled: parsed.bilingualTranslationEnabled !== false,
       collapseBilingualTranslation: parsed.collapseBilingualTranslation !== false,
       bilingualTranslationPrompt:

@@ -47,7 +47,7 @@ import { CheckPhoneWeiboPage } from "@/components/checkphone/checkphone-weibo-pa
 import { CheckPhoneXiaohongshuPage } from "@/components/checkphone/checkphone-xiaohongshu-page";
 import { CheckPhoneYoutubePage } from "@/components/checkphone/checkphone-youtube-page";
 import { generateCheckPhoneSelection } from "@/lib/checkphone-batch";
-import { subscribeCheckPhoneRefresh, type CheckPhoneBatchStatus } from "@/lib/checkphone-refresh-tracker";
+import { isAnyCheckPhoneRefreshing, subscribeCheckPhoneRefresh, type CheckPhoneBatchStatus } from "@/lib/checkphone-refresh-tracker";
 import { CheckPhoneXPage } from "@/components/checkphone/checkphone-x-page";
 import { CheckPhoneAvatarImage, CheckPhoneAvatarProvider } from "./checkphone-avatar";
 import { resolveChatCharacterAvatar } from "@/lib/chat-profile-storage";
@@ -375,6 +375,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   const [promptEditorOpen, setPromptEditorOpen] = useState(false);
   const [promptDraft, setPromptDraft] = useState(DEFAULT_CHECKPHONE_BILINGUAL_PROMPT);
   const [checkPhoneSettings, setCheckPhoneSettings] = useState<CheckPhoneSettings>({
+    accumulate: true,
     bilingualTranslationEnabled: true,
     collapseBilingualTranslation: true,
     bilingualTranslationPrompt: DEFAULT_CHECKPHONE_BILINGUAL_PROMPT,
@@ -478,6 +479,10 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   }
 
   function updateCheckPhoneSettings(patch: Partial<CheckPhoneSettings>) {
+    if (patch.accumulate !== undefined && isAnyCheckPhoneRefreshing()) {
+      window.dispatchEvent(new CustomEvent("global-notice", { detail: "生成结束后再切换模式" }));
+      return;
+    }
     const next = { ...checkPhoneSettings, ...patch };
     setCheckPhoneSettings(next);
     saveCheckPhoneSettings(next);
@@ -668,6 +673,13 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
                     <div className="cp-desktop-settings-head">
                       <span>Settings</span>
                       <b>CHECKPHONE</b>
+                    </div>
+                    <div className="cp-desktop-settings-row">
+                      <div>
+                        <strong>累积生成</strong>
+                        <span>{checkPhoneSettings.accumulate ? "保留旧内容，追加新记录" : "下次生成将覆盖旧内容"}</span>
+                      </div>
+                      <Toggle checked={checkPhoneSettings.accumulate} onChange={(accumulate) => updateCheckPhoneSettings({ accumulate })} />
                     </div>
                     <div className="cp-desktop-settings-row">
                       <div>

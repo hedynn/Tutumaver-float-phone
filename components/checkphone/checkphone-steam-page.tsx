@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -110,6 +111,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -330,7 +332,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
                     "--entry-progress": `${progress ?? 0}%`,
                   } as CSSProperties;
                   return (
-                    <button
+                    historyTools.row(selectedTab === "recent" ? "recentlyPlayed" : selectedTab, entry, <button
                       key={entry.id}
                       data-list-item={entry.id}
                       type="button"
@@ -369,7 +371,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
                           <span />
                         </div>
                       ) : null}
-                    </button>
+                    </button>)
                   );
                 })}
               </div>
@@ -442,6 +444,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
         )}
       </div>
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空游戏库内容？"

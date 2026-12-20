@@ -25,6 +25,7 @@ function transpile(path, extra = "", extraImports = {}) {
 const bilingual = transpile("lib/bilingual-text.ts");
 const presentation = transpile("lib/checkphone-browser-presentation.ts");
 const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite, SafariWebpage };", {
+  "./checkphone-history": {},
   "@/lib/bilingual-text": bilingual,
   "@/lib/checkphone-browser-presentation": presentation,
 });

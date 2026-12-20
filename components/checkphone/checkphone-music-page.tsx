@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -259,6 +260,7 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
   const [debugRawOutput, setDebugRawOutput] = useState<string | null>(null);
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
   const innerFloatSeq = useRef(0);
 
   useEffect(() => {
@@ -468,12 +470,12 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
                     </div>
                     <div className="cp-music-track-list">
                       {payload.recentTracks.slice(0, 5).map((track) => (
-                        <MusicTrackRow
+                        historyTools.row("recentTracks", track, <MusicTrackRow
                           key={track.id}
                           track={track}
                           active={track.id === payload.nowPlayingTrackId}
                           onReveal={() => revealMusicInner(track.note, track.tone)}
-                        />
+                        />)
                       ))}
                     </div>
                   </section>
@@ -484,14 +486,14 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
                     </div>
                     <div className="cp-music-playlist-grid">
                       {payload.playlists.slice(0, 4).map((playlist) => (
-                        <MusicPlaylistCard
+                        historyTools.card("playlists", playlist, <MusicPlaylistCard
                           key={playlist.id}
                           playlist={playlist}
                           trackCount={playlist.trackIds.length}
                           leadTrack={playlist.trackIds.map((id) => trackById.get(id)).find(Boolean)}
                           onReveal={() => revealMusicInner(playlist.curatorNote, playlist.tone)}
                           onOpen={() => setSelectedPlaylistId(playlist.id)}
-                        />
+                        />)
                       ))}
                     </div>
                   </section>
@@ -506,12 +508,12 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
                   </div>
                   <div className="cp-music-track-list">
                     {payload.recentTracks.map((track) => (
-                      <MusicTrackRow
+                      historyTools.row("recentTracks", track, <MusicTrackRow
                         key={track.id}
                         track={track}
                         active={track.id === payload.nowPlayingTrackId}
                         onReveal={() => revealMusicInner(track.note, track.tone)}
-                      />
+                      />)
                     ))}
                   </div>
                 </section>
@@ -525,14 +527,14 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
                   </div>
                   <div className="cp-music-playlist-grid cp-music-playlist-grid--stacked">
                     {payload.playlists.map((playlist) => (
-                      <MusicPlaylistCard
+                      historyTools.card("playlists", playlist, <MusicPlaylistCard
                         key={playlist.id}
                         playlist={playlist}
                         trackCount={playlist.trackIds.length}
                         leadTrack={playlist.trackIds.map((id) => trackById.get(id)).find(Boolean)}
                         onReveal={() => revealMusicInner(playlist.curatorNote, playlist.tone)}
                         onOpen={() => setSelectedPlaylistId(playlist.id)}
-                      />
+                      />)
                     ))}
                   </div>
                 </section>
@@ -561,11 +563,11 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
                     </div>
                     <div className="cp-music-track-list">
                       {payload.likedTracks.map((track) => (
-                        <MusicTrackRow
+                        historyTools.row("likedTracks", track, <MusicTrackRow
                           key={track.id}
                           track={track}
                           onReveal={() => revealMusicInner(track.note, track.tone)}
-                        />
+                        />)
                       ))}
                     </div>
                   </section>
@@ -648,6 +650,7 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
         </div>
       ) : null}
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空音乐内容？"

@@ -1,4 +1,5 @@
 "use client";
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {YtbVideoShelf,YtbVideoHub,useYtbVideos} from '@/components/ytb/ytb-videos';
 import {saveYtbState} from '@/lib/ytb-storage';
@@ -246,6 +247,7 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -431,7 +433,7 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
               </button>
               <div className="cp-youtube-history-strip">
                 {watchHistory.slice(0, 4).map((video) => (
-                  <button key={video.id} type="button" data-list-item={video.id} className="cp-youtube-strip-card" onClick={() => navigate("history")}>
+                  historyTools.card("watchHistory", video, <button key={video.id} type="button" data-list-item={video.id} className="cp-youtube-strip-card" onClick={() => navigate("history")}>
                     <div className="cp-youtube-strip-thumb">
                       {video.cover?<img src={video.cover} alt="" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/>:null}
                       <span>{getThumbnailLabel(video)}</span>
@@ -440,7 +442,7 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
                     </div>
                     <strong><CheckPhoneBilingualText text={video.title} tone="youtube" variant="inline" /></strong>
                     <small>{video.channelName}</small>
-                  </button>
+                  </button>)
                 ))}
               </div>
             </section>
@@ -526,12 +528,12 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
                     {group.videos.map((video) => {
                       const videoKey = getVideoKey(video);
                       return (
-                        <VideoCard
+                        historyTools.row("watchHistory", video, <VideoCard
                           key={videoKey}
                           video={video}
                           expanded={expandedEntryKeys.includes(videoKey)}
                           onToggle={() => toggleExpandedEntry(videoKey)}
-                        />
+                        />)
                       );
                     })}
                   </div>
@@ -539,12 +541,12 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
               : listVideos.map((video) => {
                   const videoKey = getVideoKey(video);
                   return (
-                    <VideoCard
+                    historyTools.row(view, video, <VideoCard
                       key={videoKey}
                       video={video}
                       expanded={expandedEntryKeys.includes(videoKey)}
                       onToggle={() => toggleExpandedEntry(videoKey)}
-                    />
+                    />)
                   );
                 })}
           </section>
@@ -562,6 +564,7 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
       ) : null}
 
       <YtbVideoHub getState={()=>loadYtbState()} commit={fn=>saveYtbState(fn(loadYtbState()))} myId={'user:'+(resolveUserIdentity()?.id||'default')} onNotice={text=>setError(text)} onChannel={id=>{setWorksChannel(id);setView('works');}} onPublished={()=>setView('works')}/>
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空 YouTube 内容？"

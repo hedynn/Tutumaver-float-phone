@@ -17,6 +17,10 @@ export type CheckPhoneBatchStatus = { success: boolean; message: string };
 const batches = new Map<string, Promise<CheckPhoneBatchStatus>>();
 const listeners = new Set<Listener>();
 
+export function isAnyCheckPhoneRefreshing(): boolean {
+  return inFlight.size > 0;
+}
+
 export function isCheckPhoneRefreshing(key: string): boolean {
   return inFlight.has(key);
 }

@@ -373,8 +373,8 @@ export const CHECKPHONE_MANIFEST_OPTIONAL_POOL_TEXT = formatCheckPhoneOptionalPo
 function formatSnapshotSummary(payload: unknown): string {
   if (!payload || typeof payload !== "object") return "";
   const record = payload as Record<string, unknown>;
-  if (Array.isArray(record.notes)) {
-    return record.notes
+  if (Array.isArray(record.notes) && !Array.isArray(record.currentBooks)) {
+    return record.notes.slice(0, 6)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const note = item as Record<string, unknown>;
@@ -383,11 +383,10 @@ function formatSnapshotSummary(payload: unknown): string {
         return [title, preview].filter(Boolean).join("：");
       })
       .filter(Boolean)
-      .slice(0, 6)
       .join("\n");
   }
   if (Array.isArray(record.emails)) {
-    return record.emails
+    return record.emails.slice(0, 8)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const email = item as Record<string, unknown>;
@@ -397,11 +396,10 @@ function formatSnapshotSummary(payload: unknown): string {
         return [[senderName, subject].filter(Boolean).join(" · "), preview].filter(Boolean).join("：");
       })
       .filter(Boolean)
-      .slice(0, 8)
       .join("\n");
   }
-  if (Array.isArray(record.orders)) {
-    return record.orders
+  if (Array.isArray(record.orders) && !Array.isArray(record.cartItems)) {
+    return record.orders.slice(0, 8)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const order = item as Record<string, unknown>;
@@ -410,26 +408,12 @@ function formatSnapshotSummary(payload: unknown): string {
         return [shopName, scenario].filter(Boolean).join("：");
       })
       .filter(Boolean)
-      .slice(0, 8)
-      .join("\n");
-  }
-  if (Array.isArray(record.threads)) {
-    return record.threads
-      .map((item) => {
-        if (!item || typeof item !== "object") return "";
-        const thread = item as Record<string, unknown>;
-        const sender = typeof thread.sender === "string" ? thread.sender.trim() : "";
-        const preview = typeof thread.preview === "string" ? thread.preview.trim() : "";
-        return [sender, preview].filter(Boolean).join("：");
-      })
-      .filter(Boolean)
-      .slice(0, 6)
       .join("\n");
   }
   if (record.profile && Array.isArray(record.recentlyPlayed) && Array.isArray(record.wishlist) && Array.isArray(record.library)) {
     const profile = record.profile as Record<string, unknown>;
     const name = typeof profile.name === "string" ? profile.name.trim() : "";
-    const recentSummary = record.recentlyPlayed
+    const recentSummary = record.recentlyPlayed.slice(0, 4)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const game = item as Record<string, unknown>;
@@ -437,12 +421,11 @@ function formatSnapshotSummary(payload: unknown): string {
         const status = typeof game.status === "string" ? game.status.trim() : "";
         return [title, status].filter(Boolean).join("：");
       })
-      .filter(Boolean)
-      .slice(0, 4);
+      .filter(Boolean);
     return [name, ...recentSummary].filter(Boolean).join("\n");
   }
   if (Array.isArray(record.watchHistory) && Array.isArray(record.favorites)) {
-    const historySummary = record.watchHistory
+    const historySummary = record.watchHistory.slice(0, 4)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const video = item as Record<string, unknown>;
@@ -450,12 +433,11 @@ function formatSnapshotSummary(payload: unknown): string {
         const feeling = typeof video.feeling === "string" ? video.feeling.trim() : "";
         return [title, feeling].filter(Boolean).join("：");
       })
-      .filter(Boolean)
-      .slice(0, 4);
+      .filter(Boolean);
     return historySummary.filter(Boolean).join("\n");
   }
   if (Array.isArray(record.watchHistory) && Array.isArray(record.watchLater) && Array.isArray(record.likedVideos)) {
-    const historySummary = record.watchHistory
+    const historySummary = record.watchHistory.slice(0, 4)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const video = item as Record<string, unknown>;
@@ -463,28 +445,26 @@ function formatSnapshotSummary(payload: unknown): string {
         const feeling = typeof video.feeling === "string" ? video.feeling.trim() : "";
         return [title, feeling].filter(Boolean).join("：");
       })
-      .filter(Boolean)
-      .slice(0, 4);
+      .filter(Boolean);
     return historySummary.filter(Boolean).join("\n");
   }
   if (record.profile && Array.isArray(record.posts) && Array.isArray(record.replies) && Array.isArray(record.likes)) {
     const profile = record.profile as Record<string, unknown>;
     const name = typeof profile.name === "string" ? profile.name.trim() : "";
-    const postSummary = record.posts
+    const postSummary = record.posts.slice(0, 4)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const post = item as Record<string, unknown>;
         const body = typeof post.body === "string" ? post.body.trim() : "";
         return body.split(/\r?\n/)[0]?.trim() || "";
       })
-      .filter(Boolean)
-      .slice(0, 4);
+      .filter(Boolean);
     return [name, ...postSummary].filter(Boolean).join("\n");
   }
   if (record.profile && Array.isArray(record.posts) && Array.isArray(record.comments)) {
     const profile = record.profile as Record<string, unknown>;
     const name = typeof profile.name === "string" ? profile.name.trim() : "";
-    const postSummary = record.posts
+    const postSummary = record.posts.slice(0, 4)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const post = item as Record<string, unknown>;
@@ -492,26 +472,24 @@ function formatSnapshotSummary(payload: unknown): string {
         const innerThought = typeof post.innerThought === "string" ? post.innerThought.trim() : "";
         return [title, innerThought].filter(Boolean).join("：");
       })
-      .filter(Boolean)
-      .slice(0, 4);
+      .filter(Boolean);
     return [name, ...postSummary].filter(Boolean).join("\n");
   }
   if (record.profile && Array.isArray(record.posts)) {
     const profile = record.profile as Record<string, unknown>;
     const name = typeof profile.name === "string" ? profile.name.trim() : "";
-    const postSummary = record.posts
+    const postSummary = record.posts.slice(0, 4)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const post = item as Record<string, unknown>;
         const caption = typeof post.caption === "string" ? post.caption.trim() : "";
         return caption.split(/\r?\n/)[0]?.trim() || "";
       })
-      .filter(Boolean)
-      .slice(0, 4);
+      .filter(Boolean);
     return [name, ...postSummary].filter(Boolean).join("\n");
   }
   if (Array.isArray(record.threads) && record.threads.some((item) => item && typeof item === "object" && "title" in (item as Record<string, unknown>))) {
-    return record.threads
+    return record.threads.slice(0, 8)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const thread = item as Record<string, unknown>;
@@ -524,11 +502,10 @@ function formatSnapshotSummary(payload: unknown): string {
         return [title, preview].filter(Boolean).join("：");
       })
       .filter(Boolean)
-      .slice(0, 8)
       .join("\n");
   }
   if (Array.isArray(record.myGroups) && Array.isArray(record.repliedTopics) && Array.isArray(record.publishedTopics)) {
-    const groupSummary = record.myGroups
+    const groupSummary = record.myGroups.slice(0, 3)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const entry = item as Record<string, unknown>;
@@ -536,9 +513,8 @@ function formatSnapshotSummary(payload: unknown): string {
         const latestUpdate = typeof entry.latestUpdate === "string" ? entry.latestUpdate.trim() : "";
         return [name, latestUpdate].filter(Boolean).join("：");
       })
-      .filter(Boolean)
-      .slice(0, 3);
-    const topicSummary = record.repliedTopics
+      .filter(Boolean);
+    const topicSummary = record.repliedTopics.slice(0, 3)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const entry = item as Record<string, unknown>;
@@ -546,12 +522,11 @@ function formatSnapshotSummary(payload: unknown): string {
         const groupName = typeof entry.groupName === "string" ? entry.groupName.trim() : "";
         return [title, groupName].filter(Boolean).join(" · ");
       })
-      .filter(Boolean)
-      .slice(0, 3);
+      .filter(Boolean);
     return [...groupSummary, ...topicSummary].filter(Boolean).join("\n");
   }
   if (Array.isArray(record.threads)) {
-    return record.threads
+    return record.threads.slice(0, 6)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const thread = item as Record<string, unknown>;
@@ -560,7 +535,6 @@ function formatSnapshotSummary(payload: unknown): string {
         return [sender, preview].filter(Boolean).join("：");
       })
       .filter(Boolean)
-      .slice(0, 8)
       .join("\n");
   }
   if (record.profile && Array.isArray(record.works) && Array.isArray(record.savedVideos) && Array.isArray(record.likedVideos)) {
@@ -578,7 +552,7 @@ function formatSnapshotSummary(payload: unknown): string {
   }
   if (Array.isArray(record.history) || Array.isArray(record.bookmarks)) {
     const historySummary = Array.isArray(record.history)
-      ? record.history
+      ? record.history.slice(0, 4)
           .map((item) => {
             if (!item || typeof item !== "object") return "";
             const entry = item as Record<string, unknown>;
@@ -587,10 +561,9 @@ function formatSnapshotSummary(payload: unknown): string {
             return [title, content].filter(Boolean).join("：");
           })
           .filter(Boolean)
-          .slice(0, 4)
       : [];
     const bookmarkSummary = Array.isArray(record.bookmarks)
-      ? record.bookmarks
+      ? record.bookmarks.slice(0, 3)
           .map((item) => {
             if (!item || typeof item !== "object") return "";
             const entry = item as Record<string, unknown>;
@@ -599,13 +572,12 @@ function formatSnapshotSummary(payload: unknown): string {
             return [title, reason].filter(Boolean).join("：");
           })
           .filter(Boolean)
-          .slice(0, 3)
       : [];
     return [...historySummary, ...bookmarkSummary].join("\n");
   }
   if (Array.isArray(record.albums) || Array.isArray(record.photos)) {
     const albumSummary = Array.isArray(record.albums)
-      ? record.albums
+      ? record.albums.slice(0, 4)
           .map((item) => {
             if (!item || typeof item !== "object") return "";
             const album = item as Record<string, unknown>;
@@ -614,10 +586,9 @@ function formatSnapshotSummary(payload: unknown): string {
             return [title, moodLabel].filter(Boolean).join(" · ");
           })
           .filter(Boolean)
-          .slice(0, 4)
       : [];
     const photoSummary = Array.isArray(record.photos)
-      ? record.photos
+      ? record.photos.slice(0, 4)
           .map((item) => {
             if (!item || typeof item !== "object") return "";
             const photo = item as Record<string, unknown>;
@@ -626,7 +597,6 @@ function formatSnapshotSummary(payload: unknown): string {
             return [title, description].filter(Boolean).join("：");
           })
           .filter(Boolean)
-          .slice(0, 4)
       : [];
     return [...albumSummary, ...photoSummary].join("\n");
   }
@@ -636,7 +606,7 @@ function formatSnapshotSummary(payload: unknown): string {
     Array.isArray(record.momentsFeed) &&
     Array.isArray(record.contacts)
   ) {
-    const conversationSummary = record.conversations
+    const conversationSummary = record.conversations.slice(0, 4)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const thread = item as Record<string, unknown>;
@@ -644,9 +614,8 @@ function formatSnapshotSummary(payload: unknown): string {
         const preview = typeof thread.preview === "string" ? thread.preview.trim() : "";
         return [name, preview].filter(Boolean).join("：");
       })
-      .filter(Boolean)
-      .slice(0, 4);
-    const momentSummary = record.momentsFeed
+      .filter(Boolean);
+    const momentSummary = record.momentsFeed.slice(0, 3)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const post = item as Record<string, unknown>;
@@ -654,9 +623,13 @@ function formatSnapshotSummary(payload: unknown): string {
         const body = typeof post.body === "string" ? post.body.trim() : "";
         return [authorLabel, body].filter(Boolean).join("：");
       })
-      .filter(Boolean)
-      .slice(0, 3);
-    return [...conversationSummary, ...momentSummary].join("\n");
+      .filter(Boolean);
+    const contactNames = record.contacts.slice(0, 12).map(c => c?.name).filter(Boolean);
+    const groupNames = record.groups.slice(0, 6).map(g => g?.name).filter(Boolean);
+    return [...conversationSummary, ...momentSummary,
+      contactNames.length ? "联系人：" + contactNames.join("、") : "",
+      groupNames.length ? "群聊：" + groupNames.join("、") : "",
+    ].filter(Boolean).join("\n");
   }
   if (record.headline && Array.isArray(record.accounts) && Array.isArray(record.activities)) {
     const headline = record.headline && typeof record.headline === "object" ? record.headline as Record<string, unknown> : null;
@@ -667,7 +640,7 @@ function formatSnapshotSummary(payload: unknown): string {
         ].filter(Boolean).join(" / ")
       : "";
     const accountSummary = Array.isArray(record.accounts)
-      ? record.accounts
+      ? record.accounts.slice(0, 4)
           .map((item) => {
             if (!item || typeof item !== "object") return "";
             const account = item as Record<string, unknown>;
@@ -677,10 +650,9 @@ function formatSnapshotSummary(payload: unknown): string {
             return [[bankLabel, title].filter(Boolean).join(" "), balance].filter(Boolean).join("：");
           })
           .filter(Boolean)
-          .slice(0, 4)
       : [];
     const activitySummary = Array.isArray(record.activities)
-      ? record.activities
+      ? record.activities.slice(0, 4)
           .map((item) => {
             if (!item || typeof item !== "object") return "";
             const activity = item as Record<string, unknown>;
@@ -689,12 +661,11 @@ function formatSnapshotSummary(payload: unknown): string {
             return [title, amount].filter(Boolean).join("：");
           })
           .filter(Boolean)
-          .slice(0, 4)
       : [];
     return [headlineBits, ...accountSummary, ...activitySummary].filter(Boolean).join("\n");
   }
   if (Array.isArray(record.recents) && Array.isArray(record.contacts) && Array.isArray(record.voicemails)) {
-    const recentSummary = record.recents
+    const recentSummary = record.recents.slice(0, 4)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const call = item as Record<string, unknown>;
@@ -703,9 +674,8 @@ function formatSnapshotSummary(payload: unknown): string {
         const innerThought = typeof call.innerThought === "string" ? call.innerThought.trim() : "";
         return [name, summary || innerThought].filter(Boolean).join("：");
       })
-      .filter(Boolean)
-      .slice(0, 4);
-    const voicemailSummary = record.voicemails
+      .filter(Boolean);
+    const voicemailSummary = record.voicemails.slice(0, 2)
       .map((item) => {
         if (!item || typeof item !== "object") return "";
         const vm = item as Record<string, unknown>;
@@ -714,8 +684,7 @@ function formatSnapshotSummary(payload: unknown): string {
         const preview = transcript.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)[0] ?? "";
         return [name, preview].filter(Boolean).join("：");
       })
-      .filter(Boolean)
-      .slice(0, 2);
+      .filter(Boolean);
     return [...recentSummary, ...voicemailSummary].join("\n");
   }
   if (
@@ -734,7 +703,7 @@ function formatSnapshotSummary(payload: unknown): string {
         ].filter(Boolean).join(" / ")
       : "";
     const viewedSummary = Array.isArray(record.recentlyViewed)
-      ? record.recentlyViewed
+      ? record.recentlyViewed.slice(0, 3)
           .map((item) => {
             if (!item || typeof item !== "object") return "";
             const product = item as Record<string, unknown>;
@@ -743,10 +712,9 @@ function formatSnapshotSummary(payload: unknown): string {
             return [title, priceLabel].filter(Boolean).join("：");
           })
           .filter(Boolean)
-          .slice(0, 3)
       : [];
     const orderSummary = Array.isArray(record.orders)
-      ? record.orders
+      ? record.orders.slice(0, 3)
           .map((item) => {
             if (!item || typeof item !== "object") return "";
             const order = item as Record<string, unknown>;
@@ -755,7 +723,6 @@ function formatSnapshotSummary(payload: unknown): string {
             return [summary, statusLabel].filter(Boolean).join(" · ");
           })
           .filter(Boolean)
-          .slice(0, 3)
       : [];
     return [statsBits, ...viewedSummary, ...orderSummary].filter(Boolean).join("\n");
   }
@@ -978,8 +945,6 @@ function extractRealGroups(
     .filter(Boolean) as CheckPhoneChatPayload["groups"];
 }
 
-const CHECKPHONE_MOMENTS_LIMIT = 8;
-
 function extractRealMoments(characterId: string, userName: string, limit?: number): CheckPhoneChatPayload["momentsFeed"] {
   const worlds = indexCharacterWorlds();
   const world = worlds.get(characterId);
@@ -1078,7 +1043,7 @@ function mergeCheckPhoneMoments(
   real: CheckPhoneChatPayload["momentsFeed"],
   supplemental: CheckPhoneChatPayload["momentsFeed"],
   blockedNames: Set<string>,
-  limit = CHECKPHONE_MOMENTS_LIMIT,
+  limit = Number.POSITIVE_INFINITY,
 ) {
   const unique = new Map<string, CheckPhoneChatPayload["momentsFeed"][number]>();
   for (const [items, isSupplemental] of [[real, false], [supplemental, true]] as const) {
@@ -1086,6 +1051,7 @@ function mergeCheckPhoneMoments(
       const key = `${item.id}::${item.authorLabel}::${item.body}`;
       if (unique.has(key)) continue;
       if (isSupplemental) {
+        if (item.id.startsWith("real_moment_")) continue;
         const author = normalizeEntityName(item.authorLabel);
         if (!author || blockedNames.has(author)) continue;
       }
@@ -1158,7 +1124,7 @@ function mergeChatPayload(
       }),
       (item) => normalizeEntityName(item.name) || item.id,
     ),
-    momentsFeed: mergeCheckPhoneMoments(realPayload.momentsFeed, supplemental?.momentsFeed ?? [], blockedNpcOnlyNames),
+    momentsFeed: mergeCheckPhoneMoments(commit ? realPayload.momentsFeed.slice(0, 8) : realPayload.momentsFeed, supplemental?.momentsFeed ?? [], blockedNpcOnlyNames),
     contacts: mergeBy(
       [],
       (supplemental?.contacts ?? []).filter((item) => {
@@ -1166,7 +1132,7 @@ function mergeChatPayload(
         return !!name && !blockedNpcOnlyNames.has(name) && allowedCheckPhoneContact(characterId,item.name);
       }),
       (item) => normalizeEntityName(item.name) || item.id,
-    ).slice(0, 12),
+    ),
   };
 }
 
@@ -1236,6 +1202,9 @@ async function buildCheckPhoneAppMessages(
       settings.bilingualTranslationPrompt,
     ),
   });
+  if (settings.accumulate && snapshotSummary) {
+    messages.push({ role: "system", content: "查手机已开启累积生成。旧记录由程序保留，摘要仅用于衔接。按原格式生成新增内容，不重抄旧记录。可新增联系人，续聊时沿用原姓名或群名，只写后续消息。为原帖新增评论时保留帖子原文和作者。相册、书籍等仍需提供本次引用的条目。钱包、X 和同步的真实记录按原规则处理。" });
+  }
   if (batchAppIds.includes("browser") && !messages.some(m => typeof m.content === "string" && m.content.includes(readerPrompt))) {
     messages.push({ role: "system", content: readerPrompt + "仅普通浏览器的历史和收藏：按原格式尽量填写简短的[网站名称]，同域名保持一致，不填网址或文章标题。[内容]直接写网页原文，地点页分项写入口和停车信息，影评写情节和解读，资料用小标题或要点。避免摘要和角色旁白，不编造硬数据。" });
   }
@@ -3894,7 +3863,7 @@ function normalizeTelegramPayload(payload: unknown): CheckPhoneTelegramPayload |
         unreadCount: Math.max(0, Math.round(unreadCount)),
         pinned: item.pinned === true,
         muted: item.muted === true,
-        messages: messages.slice(0, 18),
+        messages,
       };
     })
     .filter(Boolean) as CheckPhoneTelegramPayload["threads"];
@@ -5205,9 +5174,8 @@ function normalizeChatPayload(payload: unknown): Partial<CheckPhoneChatPayload> 
       const messages = (Array.isArray(thread.messages) ? thread.messages : [])
         .map((entry) => normalizeBubble(entry))
         .filter(Boolean) as CheckPhoneChatPayload["conversations"][number]["messages"];
-      const slicedMessages = messages.slice(0, 10);
-      const lastMessage = slicedMessages[slicedMessages.length - 1];
-      if (!id || !name || !tagLabel || slicedMessages.length === 0 || !lastMessage) return null;
+      const lastMessage = messages[messages.length - 1];
+      if (!id || !name || !tagLabel || messages.length === 0 || !lastMessage) return null;
       return {
         id,
         name,
@@ -5216,7 +5184,7 @@ function normalizeChatPayload(payload: unknown): Partial<CheckPhoneChatPayload> 
         muted,
         pinned,
         tagLabel,
-        messages: slicedMessages,
+        messages,
       };
     })
     .filter(Boolean) as CheckPhoneChatPayload["conversations"];
@@ -5235,9 +5203,8 @@ function normalizeChatPayload(payload: unknown): Partial<CheckPhoneChatPayload> 
       const messages = (Array.isArray(group.messages) ? group.messages : [])
         .map((entry) => normalizeBubble(entry, true))
         .filter(Boolean) as CheckPhoneChatPayload["groups"][number]["messages"];
-      const slicedMessages = messages.slice(0, 10);
-      const lastMessage = slicedMessages[slicedMessages.length - 1];
-      if (!id || !name || !memberCountLabel || !activityLabel || slicedMessages.length === 0 || !lastMessage) return null;
+      const lastMessage = messages[messages.length - 1];
+      if (!id || !name || !memberCountLabel || !activityLabel || messages.length === 0 || !lastMessage) return null;
       return {
         id,
         name,
@@ -5246,7 +5213,7 @@ function normalizeChatPayload(payload: unknown): Partial<CheckPhoneChatPayload> 
         muted,
         memberCountLabel,
         activityLabel,
-        messages: slicedMessages,
+        messages,
       };
     })
     .filter(Boolean) as CheckPhoneChatPayload["groups"];
@@ -5292,7 +5259,7 @@ function normalizeChatPayload(payload: unknown): Partial<CheckPhoneChatPayload> 
         photoDescription,
         likeCountLabel,
         commentCountLabel,
-        comments: comments.slice(0, 8),
+        comments,
       };
     })
     .filter(Boolean) as CheckPhoneChatPayload["momentsFeed"];
@@ -5327,10 +5294,10 @@ function normalizeChatPayload(payload: unknown): Partial<CheckPhoneChatPayload> 
   }
 
   return {
-    conversations: conversations.slice(0, 6),
-    groups: groups.slice(0, 5),
-    momentsFeed: momentsFeed.slice(0, 6),
-    contacts: contacts.slice(0, 8),
+    conversations,
+    groups,
+    momentsFeed,
+    contacts,
   };
 }
 
@@ -5697,7 +5664,7 @@ function normalizePhonePayload(payload: unknown): CheckPhonePhonePayload | null 
       .slice()
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, 12),
-    contacts: contacts.slice(0, 10),
+    contacts,
     voicemails: voicemails
       .slice()
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -6797,7 +6764,7 @@ function normalizeDoubanPayload(payload: unknown): CheckPhoneDoubanPayload | nul
       likeCount: Math.max(0, Math.round(likeCount)),
       saveCount: Math.max(0, Math.round(saveCount)),
       repostCount: Math.max(0, Math.round(repostCount)),
-      comments: comments.slice(0, 10),
+      comments,
     };
   };
 
@@ -7395,7 +7362,7 @@ function normalizeXiaohongshuPayload(payload: unknown, characterName = ""): Chec
       liked: note.liked === true,
       saved: note.saved === true,
       tags,
-      comments: comments.slice(0, 10),
+      comments,
     };
   };
 
@@ -7429,7 +7396,7 @@ function normalizeXiaohongshuPayload(payload: unknown, characterName = ""): Chec
       .filter(Boolean) as CheckPhoneXiaohongshuPayload["messageThreads"][number]["messages"];
     if (!id || !name || !tagLabel || messages.length === 0) return null;
     const unread = messages[messages.length - 1]?.direction === "incoming";
-    return { id, name, type, unread, tagLabel, messages: messages.slice(0, 10) };
+    return { id, name, type, unread, tagLabel, messages };
   };
 
   const profileRaw = record.profile && typeof record.profile === "object" ? record.profile as Record<string, unknown> : null;
@@ -7688,7 +7655,7 @@ function normalizeWeiboPayload(payload: unknown, characterName?: string): CheckP
       repostCount: Math.max(0, Math.round(repostCount)),
       commentCount: Math.max(0, Math.round(commentCount)),
       likeCount: Math.max(0, Math.round(likeCount)),
-      comments: comments.slice(0, 8),
+      comments,
     };
   };
 
@@ -7742,7 +7709,7 @@ function normalizeWeiboPayload(payload: unknown, characterName?: string): CheckP
       type,
       unread: item.unread === true,
       tagLabel,
-      messages: messages.slice(0, 10),
+      messages,
     };
   };
 

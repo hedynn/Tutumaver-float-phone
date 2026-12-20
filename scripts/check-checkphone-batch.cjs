@@ -38,6 +38,9 @@ imports["./kv-db"] = {
 };
 for (const name of ["browser-video-share", "phone-reconcile", "reverse-phone-state", "secret-phone-inspection", "checkphone-play", "prompt-time"]) imports["./" + name] = {};
 const config = imports["./checkphone-config"] = compile(read("lib/checkphone-config.ts"));
+imports["./checkphone-history"] = compile(read("lib/checkphone-history.ts"));
+imports["./bilingual-prompt-defaults"] = {};
+imports["./checkphone-settings"] = compile(read("lib/checkphone-settings.ts"));
 const storage = imports["./checkphone-storage"] = compile(read("lib/checkphone-storage.ts"));
 const tracker = imports["./checkphone-refresh-tracker"] = compile(read("lib/checkphone-refresh-tracker.ts"));
 const source = read("lib/checkphone-engine.ts");
@@ -158,5 +161,53 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   rejectNotes = false;
   await storage.flushPhoneSnapshots();
   assert.equal(get("c", "notes"), undefined);
+  // Series IDs are local to one generation, including the message IDs.
+  const draft = (appId, payload) => ({ id: "d:" + appId, characterId: "d", appId, payload });
+  const bubble = (text, timeLabel = "09:10") => ({ id: "msg_1", text, timeLabel, direction: "incoming" });
+  const chat = (name, messages) => ({
+    conversations: [{ id: "supp_conv_1", name, messages, preview: messages.at(-1).text }],
+    contacts: [{ id: "supp_contact_1", name }], groups: [], momentsFeed: [],
+  });
+  const firstChat = draft("chat",chat("甲",[bubble("在吗")]));
+  await storage.savePhoneSnapshot(firstChat);
+  await storage.savePhoneSnapshot(draft("chat",chat("乙",[bubble("晚上好")])), true);
+  const latest = draft("chat",chat("甲",[bubble("在吗"),{...bubble("新回复"),id:"msg_2"}]));
+  await storage.savePhoneSnapshot(latest);
+  assert.equal(latest.payload.contacts.length,2);
+  const [alpha,beta] = latest.payload.conversations;
+  assert.notEqual(alpha.id,beta.id);
+  assert.equal(alpha.messages.map(m=>m.text).join(),"在吗,新回复");
+  assert.equal(firstChat.payload.conversations[0].messages.length,1);
+  assert.equal(await storage.deleteGeneratedItem(firstChat,{section:"conversations",id:alpha.id}),null);
+  const edited = await storage.deleteGeneratedItem(latest,{section:"conversations",id:alpha.id,child:"messages",childId:"msg_2"});
+  assert.equal(edited.payload.conversations[0].preview,"在吗");
+  assert.equal(edited.payload.conversations[1].name,"乙");
+  const { mergePhoneHistory, deletePhoneItem } = imports["./checkphone-history"];
+  for (const id of ["real_conv_a","real_group_a","real_moment_a","sms:1","native:1","shared:phone:alpha:beta","native-live:1","native-work:1"]) {
+    const data = {threads:[{id,messages:[bubble("真实记录")]}]};
+    assert.equal(deletePhoneItem("messages",data,{section:"threads",id}),data);
+    assert.equal(deletePhoneItem("messages",data,{section:"threads",id,child:"messages",childId:"msg_1"}),data);
+  }
+  const photos = title => ({albums:[{id:"alpha",title,coverPhotoId:"p"}],photos:[{id:"p",albumId:"alpha",title}],featuredPhotoId:"p"});
+  const both = mergePhoneHistory(photos("旧"),photos("新"));
+  assert.equal(both.albums.length,2);
+  assert.notEqual(both.albums[0].id,both.albums[1].id);
+  assert.equal(both.albums[0].coverPhotoId,both.photos[0].id);
+  assert.equal(both.photos[0].albumId,both.albums[0].id);
+  assert.equal(both.featuredPhotoId,both.photos[0].id);
+  const left = deletePhoneItem("photos",both,{section:"albums",id:both.albums[0].id});
+  assert.equal(left.photos.length,1);
+  assert.equal(left.featuredPhotoId,"p");
+  const post = comments => ({homePosts:[{id:"post1",body:"正文",authorName:"甲",comments}]});
+  const chain = mergePhoneHistory(post([{id:"c",text:"旧评论"}]),post([{id:"c",text:"新评论"},{id:"reply",replyToCommentId:"c",text:"接话"}]));
+  const replies = chain.homePosts[0].comments;
+  assert.equal(replies.length,3);
+  assert.notEqual(replies[0].id,replies[1].id);
+  assert.equal(replies[2].replyToCommentId,replies[1].id);
+  kv.set("checkphone-settings",JSON.stringify({accumulate:false}));
+  await storage.savePhoneSnapshot(draft("chat",chat("丙",[bubble("覆盖") ])),true);
+  assert.equal(get("d","chat").contacts.length,1);
+  assert.equal(get("d","chat").contacts[0].name,"丙");
+  console.log("PASS accumulating, overwrite, ID reuse, threaded replies, stale edit, child delete, native protection, linked albums");
   console.log("PASS Check Phone: remount dedup, single completion + native writes, role isolation, reverse-order overlap, external update/clear, explicit retry");
 })().catch(error => { console.error(error); process.exitCode = 1; });

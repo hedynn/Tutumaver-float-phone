@@ -1,4 +1,5 @@
 "use client";
+import { usePhoneHistory } from "./checkphone-history";
 import {hasPlayChats} from "@/lib/checkphone-play";
 import {PhonePlayComposer} from "./checkphone-play-composer";
 import { hydrateMomentsStorage } from "@/lib/moments-storage";
@@ -602,6 +603,7 @@ export function CheckPhoneChatPage({
   const [error, setError] = useState<string | null>(null);
   const [debugRawOutput, setDebugRawOutput] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -644,7 +646,7 @@ export function CheckPhoneChatPage({
       snapshot?.payload ?? null,
       snapshot?.updatedAt,
     );
-    if (payload) {
+    if (payload && (!nextError || !snapshot)) {
       const now = new Date().toISOString();
       const nextSnapshot: CheckPhoneSnapshot<CheckPhoneChatPayload> = {
         id: `${character.id}:chat`,
@@ -912,7 +914,7 @@ export function CheckPhoneChatPage({
                   {sortedConversations.filter((item) => matchesSearch(getConversationDisplayName(item))).map((item) => {
                     const conversationName = getConversationDisplayName(item);
                     return (
-                    <button
+                    historyTools.row("conversations", item, <button
                       key={item.id}
                       type="button"
                       data-list-item={item.id} className="cp-kakao-conversation-card"
@@ -1058,7 +1060,7 @@ export function CheckPhoneChatPage({
                           {getConversationPreview(item)}
                         </p>
                       </div>
-                    </button>
+                    </button>)
                     );
                   })}
                 </div>
@@ -1075,7 +1077,7 @@ export function CheckPhoneChatPage({
                     }}
                   >
                   {sortedGroups.filter((item) => matchesSearch(item.name)).map((item) => (
-                    <button
+                    historyTools.row("groups", item, <button
                       key={item.id}
                       type="button"
                       data-list-item={item.id} className="cp-kakao-group-card"
@@ -1201,7 +1203,7 @@ export function CheckPhoneChatPage({
                           </span>
                         </div>
                       </div>
-                    </button>
+                    </button>)
                   ))}
                 </div>
               )}
@@ -1210,7 +1212,7 @@ export function CheckPhoneChatPage({
                 <div className="cp-kakao-moments-list">
                   {!momentsPage && <p role="status">正在读取动态…</p>}
                   {momentsPage?.items.map((item) => (
-                    <article key={item.id} className="cp-kakao-moment-card">
+                    historyTools.row("momentsFeed", item, <article key={item.id} className="cp-kakao-moment-card">
                       <header className="cp-kakao-moment-byline">
                         <span className="cp-kakao-moment-avatar"><CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={avatarForIdentity(item.authorId, item.authorLabel)} label={item.authorLabel} /></span>
                         <strong>{item.authorLabel}</strong>
@@ -1232,7 +1234,7 @@ export function CheckPhoneChatPage({
                           ))}
                         </ul>
                       )}
-                    </article>
+                    </article>)
                   ))}
                   {momentsPage?.hasMore && (
                     <button
@@ -1258,7 +1260,7 @@ export function CheckPhoneChatPage({
                     }}
                   >
                   {payload.contacts.filter((item) => matchesSearch(item.name)).map((item) => (
-                    <article
+                    historyTools.row("contacts", item, <article
                       key={item.id}
                       data-list-item={item.id} className="cp-kakao-contact-card"
                         style={{
@@ -1372,7 +1374,7 @@ export function CheckPhoneChatPage({
                           </p>
                         ) : null}
                       </div>
-                    </article>
+                    </article>)
                   ))}
                 </div>
               )}
@@ -1621,6 +1623,7 @@ export function CheckPhoneChatPage({
           </div>
         )}
       </div>
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空聊天内容？"

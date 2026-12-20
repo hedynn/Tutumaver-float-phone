@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, RefreshCw, Trash2, Search, Share2, MoreHorizontal, ListChecks, Paperclip, PenTool, SquarePen, Pin } from "lucide-react";
@@ -34,6 +35,7 @@ export function CheckPhoneNotesPage({
   const [error, setError] = useState<string | null>(null);
   const [debugRawOutput, setDebugRawOutput] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -169,7 +171,7 @@ export function CheckPhoneNotesPage({
             {payload && visibleNotes.length > 0 && (
               <div className="cp-notes-native-list">
                 {visibleNotes.map((note) => (
-                  <button key={note.id} type="button" data-list-item={note.id} className="cp-notes-native-row" onClick={() => setSelectedNoteId(note.id)}>
+                  historyTools.row("notes", note, <button key={note.id} type="button" data-list-item={note.id} className="cp-notes-native-row" onClick={() => setSelectedNoteId(note.id)}>
                     <div className="cp-notes-row-copy">
                       <strong><CheckPhoneBilingualText text={note.title || "无标题"} tone="notes" /></strong>
                       <span className="cp-notes-row-preview"><CheckPhoneBilingualText text={note.preview || note.body} tone="notes" /></span>
@@ -179,7 +181,7 @@ export function CheckPhoneNotesPage({
                       </span>
                     </div>
                     {note.pinned ? <Pin size={15} className="cp-notes-row-pin" /> : <ChevronLeft size={17} className="cp-notes-row-chevron" />}
-                  </button>
+                  </button>)
                 ))}
               </div>
             )}
@@ -209,6 +211,7 @@ export function CheckPhoneNotesPage({
           <span title="新建备忘录"><SquarePen /></span>
         </footer>
       )}
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空备忘录内容？"

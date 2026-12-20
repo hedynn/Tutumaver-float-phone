@@ -21321,3 +21321,20 @@
 [data-theme=sports] .cp-safari-article-heading {border-bottom:3px solid #9ad74a;padding-bottom:14px}
 [data-theme=social] .cp-publication {background:linear-gradient(115deg,#efeaf8,#fcfbff)}
 .cp-safari-reading-page[data-theme=social] .cp-safari-article-kicker {justify-content:flex-start}
+
+/* Generated records use the same swipe gesture and dialog as the main phone. */
+.ui-swipe-wrap[data-swipe-id^="cp:"] { border-radius: 0; flex-shrink: 0; min-width: 0; }
+.ui-swipe-wrap[data-swipe-id^="cp:"] > .ui-swipe-actions[inert] { visibility: hidden; }
+.cp-history-panel { color: var(--c-text,#222); display: flex; flex-direction: column; text-align: left; width: 100%; min-height: 0; font-size: 14px; }
+.cp-history-panel button { background: none; border: 0; padding: 10px; font: inherit; color: inherit; flex: none; }
+.cp-history-panel .ui-swipe-action { background: var(--c-danger,#e44844); color: white; font-size: 12px; }
+.cp-history-tabs { display: flex; overflow-x: auto; gap: 6px; padding: 6px 0 12px; }
+.cp-history-tabs button { border-radius: 18px; padding: 7px 12px; background: #8881; font-size: 13px; white-space: nowrap; }
+.cp-history-tabs button[aria-pressed="true"] { background: var(--c-icon-active,#242424); color: white; }
+.cp-history-panel .cp-history-back { display: flex; align-items: center; gap: 4px; padding-left: 0; }
+.cp-history-list { max-height: 48dvh; overflow-y: auto; overscroll-behavior: contain; }
+.cp-history-entry { display: flex; min-height: 56px; align-items: center; border-bottom: 1px solid #8882; }
+.cp-history-entry span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; padding: 10px 0; }
+.cp-history-entry button:last-child { color: var(--c-danger,#df403b); }
+[data-cp-hold] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.cp-history-entry[data-focused="true"] { background: #8881; border-radius: 10px; padding-left: 10px; }

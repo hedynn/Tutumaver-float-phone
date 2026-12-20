@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import "@/styles/reader-pages.css";
 import { BrowserApp } from "@/components/browser/browser-app";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useCallback, useState } from "react";
@@ -531,6 +532,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   const [debugParseMode, setDebugParseMode] = useState<"raw" | "sanitized" | "failed" | null>(null);
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
   const offsets = useRef({ history: 0, bookmarks: 0 });
   const [activeTab, setActiveTab] = useState<BrowserTab>("history");
   const [searchText, setSearchText] = useState("");
@@ -668,7 +670,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
             {!visibleItems.length && <div className="cp-safari-empty-list">{query ? "没有找到相关网页" : activeTab === "history" ? "暂无历史记录" : "暂无收藏网页"}</div>}
             {activeTab === "history" && visibleHistory.map((item) => {
               return (
-                <article key={item.id} data-list-item={item.id} className="cp-safari-row">
+                historyTools.row("history", item, <article key={item.id} data-list-item={item.id} className="cp-safari-row">
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
@@ -679,12 +681,12 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                     </span>
                     <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
                   </button>
-                </article>
+                </article>)
               );
             })}
             {activeTab === "bookmarks" && visibleBookmarks.map((item) => {
               return (
-                <article key={item.id} data-list-item={item.id} className="cp-safari-row cp-safari-bookmark-row">
+                historyTools.row("bookmarks", item, <article key={item.id} data-list-item={item.id} className="cp-safari-row cp-safari-bookmark-row">
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
@@ -694,13 +696,14 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                     </span>
                     <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
                   </button>
-                </article>
+                </article>)
               );
             })}
           </section>
         )}
         </>}
       </div>
+      {historyTools.panel}
       {confirmClearOpen && <ConfirmDialog title="清空浏览器内容？" message="确认后会清空当前浏览器缓存。之后重新刷新时，不会再带入旧浏览内容。" variant="danger" confirmLabel="确认清空" cancelLabel="取消" onConfirm={handleClear} onCancel={() => setConfirmClearOpen(false)} />}
     </div>
   );
@@ -715,7 +718,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
         theme: selectedItem ? siteOf(selectedItem).theme : undefined,
         notes: selectedItem ? getReaderNotes(selectedItem) : undefined,
         onBack: selectedItem ? () => { setForwardItem(selectedItem); setSelectedItem(null); } : onBack,
-        onForward: !selectedItem && forwardItem ? () => { setSelectedItem(forwardItem); setForwardItem(null); } : undefined,
+        onForward: !selectedItem && forwardItem && [...history, ...bookmarks].includes(forwardItem) ? () => { setSelectedItem(forwardItem); setForwardItem(null); } : undefined,
         share: selectedItem && articleTitle ? { title: articleTitle.title, text: selectedItem.urlLabel } : undefined,
         onRefresh: handleRefresh,
         refreshDisabled: loading,

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -167,6 +168,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
   const [error, setError] = useState<string | null>(null);
   const [debugRawOutput, setDebugRawOutput] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -324,7 +326,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
               {filteredThreads.map((thread) => {
                 const last = getLastMessage(thread);
                 return (
-                  <button
+                  historyTools.row("threads", thread, <button
                     data-list-item={thread.id} key={thread.id}
                     type="button"
                     className="cp-telegram-thread-card"
@@ -355,7 +357,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
                         ) : null}
                       </div>
                     </div>
-                  </button>
+                  </button>)
                 );
               })}
             </div>
@@ -445,6 +447,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
         </div>
       ) : null}
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空 Telegram 内容？"

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { createVideoGestures } from "@/components/xiaohongshu/video-gestures";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type UIEvent } from "react";
@@ -371,6 +372,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
   const [readThreadIds, setReadThreadIds] = useState<Set<string>>(() => new Set());
   const [profileTopbarVisible, setProfileTopbarVisible] = useState(false);
   const [videoCommentsOpen, setVideoCommentsOpen] = useState(false);
@@ -844,12 +846,12 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                   <div className="cp-xhs-waterfall-grid">
                     <div className="cp-xhs-waterfall-column">
                       {homeColumns[0].map((note) => (
-                        <XiaohongshuNoteCard key={note.id} note={note} onOpen={() => setSelectedNoteId(note.id)} />
+                        historyTools.card("homeNotes", note, <XiaohongshuNoteCard key={note.id} note={note} onOpen={() => setSelectedNoteId(note.id)} />)
                       ))}
                     </div>
                     <div className="cp-xhs-waterfall-column">
                       {homeColumns[1].map((note) => (
-                        <XiaohongshuNoteCard key={note.id} note={note} onOpen={() => setSelectedNoteId(note.id)} />
+                        historyTools.card("homeNotes", note, <XiaohongshuNoteCard key={note.id} note={note} onOpen={() => setSelectedNoteId(note.id)} />)
                       ))}
                     </div>
                   </div>
@@ -861,12 +863,12 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                   <div className="cp-xhs-waterfall-grid">
                     <div className="cp-xhs-waterfall-column">
                       {videoColumns[0].map((note) => (
-                        <XiaohongshuNoteCard key={note.id} note={note} displayMode="video" onOpen={() => setSelectedNoteId(note.id)} />
+                        historyTools.card("videoNotes", note, <XiaohongshuNoteCard key={note.id} note={note} displayMode="video" onOpen={() => setSelectedNoteId(note.id)} />)
                       ))}
                     </div>
                     <div className="cp-xhs-waterfall-column">
                       {videoColumns[1].map((note) => (
-                        <XiaohongshuNoteCard key={note.id} note={note} displayMode="video" onOpen={() => setSelectedNoteId(note.id)} />
+                        historyTools.card("videoNotes", note, <XiaohongshuNoteCard key={note.id} note={note} displayMode="video" onOpen={() => setSelectedNoteId(note.id)} />)
                       ))}
                     </div>
                   </div>
@@ -908,7 +910,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                     {payload.messageThreads.map((thread, index) => {
                       const unread = isThreadVisibleUnread(thread, readThreadIds);
                       return (
-                        <button
+                        historyTools.row("messageThreads", thread, <button
                           key={thread.id}
                           type="button"
                           className="cp-xhs-thread-card"
@@ -927,7 +929,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                               {unread ? <span className="cp-xhs-thread-unread-badge">1</span> : <span className="cp-xhs-thread-spacer" />}
                             </div>
                           </div>
-                        </button>
+                        </button>)
                       );
                     })}
                   </div>
@@ -989,12 +991,12 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
                     <div className="cp-xhs-waterfall-grid">
                       <div className="cp-xhs-waterfall-column">
                         {myColumns[0].map((note) => (
-                          <XiaohongshuNoteCard key={note.id} note={note} onOpen={() => setSelectedNoteId(note.id)} />
+                          historyTools.card("myNotes", note, <XiaohongshuNoteCard key={note.id} note={note} onOpen={() => setSelectedNoteId(note.id)} />)
                         ))}
                       </div>
                       <div className="cp-xhs-waterfall-column">
                         {myColumns[1].map((note) => (
-                          <XiaohongshuNoteCard key={note.id} note={note} onOpen={() => setSelectedNoteId(note.id)} />
+                          historyTools.card("myNotes", note, <XiaohongshuNoteCard key={note.id} note={note} onOpen={() => setSelectedNoteId(note.id)} />)
                         ))}
                       </div>
                     </div>
@@ -1042,6 +1044,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
 
         {payload && activeNote && activeNoteIsVideo && (
           <div
+            {...historyTools.hold("videoNotes", activeNote.id)}
             className={`cp-xhs-video-detail-screen${videoCommentsOpen ? " is-comments-open" : ""}`}
             onWheel={handleVideoWheel}
             onTouchStart={handleVideoTouchStart}
@@ -1117,7 +1120,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
             </div>
             <article className="cp-xhs-scroll cp-xhs-scroll--detail">
               <XiaohongshuCover icon={activeNote.coverIcon} tone={activeNote.tone} large />
-              <div className="cp-xhs-note-detail-card">
+              <div {...historyTools.hold(payload.homeNotes.includes(activeNote) ? "homeNotes" : "myNotes", activeNote.id)} className="cp-xhs-note-detail-card">
                 <h3><CheckPhoneBilingualText text={activeNote.title} tone="xiaohongshu" /></h3>
                 <p className="cp-xhs-note-detail-body"><CheckPhoneBilingualText text={activeNote.body} tone="xiaohongshu" /></p>
                 <div className="cp-xhs-note-detail-tags">
@@ -1220,6 +1223,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
         )}
       </div>
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空小红书内容？"

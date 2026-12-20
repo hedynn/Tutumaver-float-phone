@@ -1,4 +1,5 @@
 "use client";
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
 
@@ -99,6 +100,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
   const [searchQuery, setSearchQuery] = useState("");
   const [nativePhoneRevision, setNativePhoneRevision] = useState(0);
   useEffect(() => { const refresh = () => setNativePhoneRevision(v => v + 1); window.addEventListener(PHONE_EVENT, refresh); window.addEventListener(COMMUNICATIONS_UPDATED_EVENT, refresh); return () => { window.removeEventListener(PHONE_EVENT, refresh); window.removeEventListener(COMMUNICATIONS_UPDATED_EVENT, refresh); }; }, []);
@@ -323,7 +325,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                   {filteredRecents.map((item) => {
                     const isExpanded = selectedCallId === item.id;
                     return (
-                    <div key={item.id} className={`cp-accordion-wrapper ${isExpanded ? "is-expanded" : ""}`}>
+                    historyTools.row("recents", item, <div key={item.id} className={`cp-accordion-wrapper ${isExpanded ? "is-expanded" : ""}`}>
                       <button
                         type="button"
                         className={`cp-phone-call-card cp-phone-call-card--${item.direction} ${isExpanded ? "is-active" : ""}`}
@@ -354,7 +356,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                           <PhoneDetail label="当时想法" text={item.innerThought} thought />
                         </div>
                       )}
-                    </div>
+                    </div>)
                   )})}
                 </div>
               )}
@@ -364,7 +366,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                   {filteredContacts.map((item) => {
                     const isExpanded = selectedContactId === item.id;
                     return (
-                    <div key={item.id} className={`cp-accordion-wrapper ${isExpanded ? "is-expanded" : ""}`}>
+                    historyTools.row("contacts", item, <div key={item.id} className={`cp-accordion-wrapper ${isExpanded ? "is-expanded" : ""}`}>
                       <button
                         type="button"
                         className={`cp-phone-contact-card ${isExpanded ? "is-active" : ""}`}
@@ -390,7 +392,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                           <PhoneDetail label="联系人备注" text={item.note} />
                         </div>
                       )}
-                    </div>
+                    </div>)
                   )})}
                 </div>
               )}
@@ -400,7 +402,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                   {filteredVoicemails.map((item) => {
                     const isExpanded = selectedVoicemailId === item.id;
                     return (
-                    <div key={item.id} className={`cp-accordion-wrapper ${isExpanded ? "is-expanded" : ""}`}>
+                    historyTools.row("voicemails", item, <div key={item.id} className={`cp-accordion-wrapper ${isExpanded ? "is-expanded" : ""}`}>
                       <button
                         type="button"
                         className={`cp-phone-call-card cp-phone-voicemail-card ${isExpanded ? "is-active" : ""}`}
@@ -426,7 +428,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                           <PhoneDetail label="留言转写" text={item.transcript} />
                         </div>
                       )}
-                    </div>
+                    </div>)
                   )})}
                 </div>
               )}
@@ -457,6 +459,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
           })}
         </nav>
       </div>
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空电话内容？"

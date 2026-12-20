@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -59,6 +60,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -315,7 +317,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
             ) : (
           <div className="cp-takeout-list">
             {visibleOrders.map((order) => (
-              <button
+              historyTools.row("orders", order, <button
                 key={order.id}
                 type="button"
                 className="cp-takeout-order-card"
@@ -340,7 +342,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
                     <div className="cp-takeout-btn cp-takeout-btn-primary">再来一单</div>
                   </div>
                 </div>
-              </button>
+              </button>)
             ))}
           </div>
             )}
@@ -449,6 +451,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
         ) : null}
       </div>
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空外卖内容？"

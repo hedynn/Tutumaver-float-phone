@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { BookOpenText, ChevronLeft, Highlighter, LibraryBig, NotebookText, RefreshCw, Trash2 } from "lucide-react";
@@ -81,6 +82,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
   const [debugSanitizedOutput, setDebugSanitizedOutput] = useState<string | null>(null);
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -247,7 +249,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
               {selectedTab === "current" && (
                 <>
                   {featuredBook && (
-                    <button className="cp-reader-featured" type="button" onClick={() => setSelectedBookId(featuredBook.id)}>
+                    <button {...historyTools.hold("currentBooks", featuredBook.id)} className="cp-reader-featured" type="button" onClick={() => setSelectedBookId(featuredBook.id)}>
                       <ReadingCover book={featuredBook} />
                       <div className="cp-reader-featured-info">
                         <strong>{featuredBook.title}</strong>
@@ -262,7 +264,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
                     <section className="cp-reader-current">
                       <h2>其他在读</h2>
                       <div className="cp-reader-shelf">
-                        {otherCurrentBooks.map((book) => <ReadingBookCard key={book.id} book={book} onOpen={() => setSelectedBookId(book.id)} />)}
+                        {otherCurrentBooks.map((book) => historyTools.card("currentBooks", book, <ReadingBookCard key={book.id} book={book} onOpen={() => setSelectedBookId(book.id)} />))}
                       </div>
                     </section>
                   )}
@@ -283,7 +285,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
                   {payload.highlights.map((item) => {
                     const book = allBooks.find((entry) => entry.id === item.bookId);
                     return (
-                      <article
+                      historyTools.row("highlights", item, <article
                         key={item.id}
                         className="cp-reading-highlight-card"
                       >
@@ -293,7 +295,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
                           <span><CheckPhoneBilingualText text={book?.title || "未知书籍"} tone="reading" /></span>
                           <em>{item.chapterLabel}</em>
                         </div>
-                      </article>
+                      </article>)
                     );
                   })}
                 </section>
@@ -303,7 +305,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
                 <section className="cp-reader-shelf">
                   {!payload.libraryBooks.length && <p className="cp-reader-empty">书架里暂无书籍</p>}
                   {payload.libraryBooks.map((book) => (
-                    <ReadingBookCard key={book.id} book={book} onOpen={() => setSelectedBookId(book.id)} />
+                    historyTools.card("libraryBooks", book, <ReadingBookCard key={book.id} book={book} onOpen={() => setSelectedBookId(book.id)} />)
                   ))}
                 </section>
               )}
@@ -314,7 +316,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
                   {payload.notes.map((item) => {
                     const book = allBooks.find((entry) => entry.id === item.bookId);
                     return (
-                      <article
+                      historyTools.row("notes", item, <article
                         key={item.id}
                         className="cp-reading-note-card"
                       >
@@ -324,7 +326,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
                           <span><CheckPhoneBilingualText text={book?.title || "未知书籍"} tone="reading" /></span>
                           <em>{item.updatedLabel}</em>
                         </div>
-                      </article>
+                      </article>)
                     );
                   })}
                 </section>
@@ -426,6 +428,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
         </div>
       )}
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空阅读内容？"

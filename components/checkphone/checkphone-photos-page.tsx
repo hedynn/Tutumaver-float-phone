@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, Images, LibraryBig, RefreshCw, Sparkles, Trash2 } from "lucide-react";
@@ -43,6 +44,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
   const [error, setError] = useState<string | null>(null);
   const [debugRawOutput, setDebugRawOutput] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -213,7 +215,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
 
             {homeSection === "featured" && featuredPhoto && (
               <section className="cp-photo-feature">
-                <div className={`cp-photo-feature-frame ${getToneClass(featuredPhoto.tone)}`}>
+                <div {...historyTools.hold("photos", featuredPhoto.id)} className={`cp-photo-feature-frame ${getToneClass(featuredPhoto.tone)}`}>
                   <PhotoPreviewIcon icon={featuredPhoto.previewIcon} large />
                   <div className="cp-photo-feature-caption">
                     <span>{featuredPhoto.shotAtLabel}</span>
@@ -228,7 +230,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                 {highlightedPhotos.length > 1 ? (
                   <div className="cp-photo-mini-grid">
                     {highlightedPhotos.slice(1).map((photo) => (
-                      <button
+                      historyTools.card("photos", photo, <button
                         key={photo.id}
                         data-list-item={photo.id}
                         type="button"
@@ -237,7 +239,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                         onClick={() => setSelectedPhotoId(photo.id)}
                       >
                         <PhotoPreviewIcon icon={photo.previewIcon} />
-                      </button>
+                      </button>)
                     ))}
                   </div>
                 ) : null}
@@ -250,7 +252,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                   {albums.map((album) => {
                     const cover = photos.find((photo) => photo.id === album.coverPhotoId);
                     return (
-                      <button key={album.id} type="button" data-list-item={album.id} className="cp-photo-album-card" onClick={() => setSelectedAlbumId(album.id)}>
+                      historyTools.card("albums", album, <button key={album.id} type="button" data-list-item={album.id} className="cp-photo-album-card" onClick={() => setSelectedAlbumId(album.id)}>
                         <div className={`cp-photo-album-cover ${cover ? getToneClass(cover.tone) : "cp-photo-thumb--mist"}`}>
                           {cover ? <PhotoPreviewIcon icon={cover.previewIcon} /> : null}
                         </div>
@@ -262,7 +264,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                           <h4><CheckPhoneBilingualText text={album.title} tone="photos" /></h4>
                           <p><CheckPhoneBilingualText text={album.moodLabel} tone="photos" /></p>
                         </div>
-                      </button>
+                      </button>)
                     );
                   })}
                 </div>
@@ -273,7 +275,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
               <section className="cp-photo-grid-wrap">
                 <div className="cp-photo-grid cp-photo-library-grid">
                   {photos.map((photo) => (
-                    <button
+                    historyTools.card("photos", photo, <button
                       key={photo.id}
                       data-list-item={photo.id}
                       type="button"
@@ -282,7 +284,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                       onClick={() => setSelectedPhotoId(photo.id)}
                     >
                       <PhotoPreviewIcon icon={photo.previewIcon} />
-                    </button>
+                    </button>)
                   ))}
                 </div>
               </section>
@@ -303,7 +305,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
             </section>
             <div className="cp-photo-grid cp-photo-library-grid">
               {albumPhotos.map((photo) => (
-                <button
+                historyTools.card("photos", photo, <button
                   key={photo.id}
                   data-list-item={photo.id}
                   type="button"
@@ -312,7 +314,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                   onClick={() => setSelectedPhotoId(photo.id)}
                 >
                   <PhotoPreviewIcon icon={photo.previewIcon} />
-                </button>
+                </button>)
               ))}
             </div>
           </div>
@@ -321,7 +323,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
         {payload && selectedPhoto && (
           <div className="cp-photos-scroll">
             <article className="cp-photo-detail">
-              <div className={`cp-photo-detail-frame ${getToneClass(selectedPhoto.tone)}`}>
+              <div {...historyTools.hold("photos", selectedPhoto.id)} className={`cp-photo-detail-frame ${getToneClass(selectedPhoto.tone)}`}>
                 <PhotoPreviewIcon icon={selectedPhoto.previewIcon} large />
               </div>
               <div className="cp-photo-detail-meta">
@@ -351,6 +353,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
           ))}
         </nav>
       )}
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空相册内容？"

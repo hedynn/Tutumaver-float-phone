@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {
   useEffect,
@@ -165,6 +166,7 @@ export function CheckPhoneDouyinPage({
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [captionCanExpand, setCaptionCanExpand] = useState(false);
@@ -1131,7 +1133,7 @@ export function CheckPhoneDouyinPage({
               }}
             >
               {currentVideos.map((video) => (
-                <button
+                historyTools.card(selectedTab === "works" ? "works" : selectedTab === "liked" ? "likedVideos" : "savedVideos", video, <button
                   key={video.id}
                   type="button"
                   onClick={() => {
@@ -1190,7 +1192,7 @@ export function CheckPhoneDouyinPage({
                       ▷ {formatCount(video.playCount)}
                     </div>
                   ) : null}
-                </button>
+                </button>)
               ))}
             </div>
             {currentVideos.length === 0 && (
@@ -1226,6 +1228,7 @@ export function CheckPhoneDouyinPage({
       {payload && activeVideo && (
         <div
           key={activeVideo.id}
+          {...historyTools.hold(selectedTab === "works" ? "works" : selectedTab === "liked" ? "likedVideos" : "savedVideos", activeVideo.id)}
           className={`cp-douyin-detail${commentsOpen ? " cp-douyin-detail--comments-open" : ""}`}
           onTouchStart={handleDetailTouchStart}
           onTouchMove={handleDetailTouchMove}
@@ -1394,6 +1397,7 @@ export function CheckPhoneDouyinPage({
         />
       ) : null}
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空抖音内容？"

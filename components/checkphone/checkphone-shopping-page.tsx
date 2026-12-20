@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, Heart, RefreshCw, Search, Trash2, Truck, ShoppingCart, Home, Star, Plus, type LucideIcon } from "lucide-react";
@@ -116,6 +117,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
   const [error, setError] = useState<string | null>(null);
   const [debugRawOutput, setDebugRawOutput] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
   const [translationPreview, setTranslationPreview] = useState<ShoppingTranslationPreview | null>(null);
 
   useEffect(() => {
@@ -334,7 +336,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}>
                       {payload.recommendations.map((item) => (
-                        <button
+                        historyTools.card("recommendations", item, <button
                           key={item.id}
                           type="button"
                           onClick={() => {
@@ -354,7 +356,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                               <Plus size={16} />
                             </div>
                           </div>
-                        </button>
+                        </button>)
                       ))}
                     </div>
                   </section>
@@ -364,7 +366,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 8px 4px" }}>Cart</h2>
                   {payload.cartItems.map((item) => (
-                    <button
+                    historyTools.row("cartItems", item, <button
                       key={item.id}
                       type="button"
                       onClick={() => {
@@ -391,7 +393,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                           </div>
                         </div>
                       </div>
-                    </button>
+                    </button>)
                   ))}
                   {payload.cartItems.length > 0 && (
                      <div style={{ marginTop: "16px", background: "#fff", borderRadius: "16px", padding: "20px", boxShadow: "0 4px 20px rgba(0,0,0,0.03)" }}>
@@ -417,7 +419,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 8px 4px" }}>Orders</h2>
                   {payload.orders.map((order) => (
-                    <button
+                    historyTools.row("orders", order, <button
                       key={order.id}
                       type="button"
                       onClick={() => {
@@ -447,7 +449,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                           </div>
                         </div>
                       </div>
-                    </button>
+                    </button>)
                   ))}
                 </section>
               )}
@@ -457,7 +459,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                   <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 8px 4px" }}>Favorites</h2>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}>
                     {payload.savedItems.map((item) => (
-                      <button
+                      historyTools.card("savedItems", item, <button
                         key={item.id}
                         type="button"
                         onClick={() => {
@@ -477,7 +479,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "auto" }}>
                           <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "#222", fontWeight: "bold" }}>{item.priceLabel}</span>
                         </div>
-                      </button>
+                      </button>)
                     ))}
                   </div>
                 </section>
@@ -660,6 +662,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
           </div>
         </div>
       )}
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空购物内容？"

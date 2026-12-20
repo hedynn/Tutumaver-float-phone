@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -157,6 +158,7 @@ export function CheckPhoneDoubanPage({ character, onBack }: CheckPhoneDoubanPage
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -329,7 +331,7 @@ export function CheckPhoneDoubanPage({ character, onBack }: CheckPhoneDoubanPage
               </nav>
 
               <section className="cp-douban-activity-list">
-                {activities.map((item) => <ActivityCard key={item.id} item={item} />)}
+                {activities.map((item) => historyTools.row("activities", item, <ActivityCard key={item.id} item={item} />))}
               </section>
             </div>
 
@@ -344,6 +346,7 @@ export function CheckPhoneDoubanPage({ character, onBack }: CheckPhoneDoubanPage
         )}
       </div>
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空豆瓣内容？"

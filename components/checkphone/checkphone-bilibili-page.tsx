@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -83,6 +84,7 @@ export function CheckPhoneBilibiliPage({ character, onBack }: CheckPhoneBilibili
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -252,7 +254,7 @@ export function CheckPhoneBilibiliPage({ character, onBack }: CheckPhoneBilibili
 
             <div className="cp-bilibili-list" style={{ gap: 0, padding: "0 12px" }}>
               {currentEntries.map((entry) => (
-                <button key={entry.id} type="button" data-list-item={entry.id} className="cp-bilibili-card" onClick={() => setSelectedEntryId(entry.id)} style={{ flexDirection: "row", padding: "12px 0", borderBottom: "1px solid #f0f0f0", borderRadius: 0, boxShadow: "none", background: "transparent", alignItems: "flex-start" }}>
+                historyTools.row(selectedTab === "history" ? "watchHistory" : "favorites", entry, <button key={entry.id} type="button" data-list-item={entry.id} className="cp-bilibili-card" onClick={() => setSelectedEntryId(entry.id)} style={{ flexDirection: "row", padding: "12px 0", borderBottom: "1px solid #f0f0f0", borderRadius: 0, boxShadow: "none", background: "transparent", alignItems: "flex-start" }}>
                   <div
                     className="cp-bilibili-card-icon"
                     style={{
@@ -288,7 +290,7 @@ export function CheckPhoneBilibiliPage({ character, onBack }: CheckPhoneBilibili
                     </div>
                   </div>
                   <div style={{ padding: "0 8px", color: "#999" }}>⋮</div>
-                </button>
+                </button>)
               ))}
             </div>
           </>
@@ -377,6 +379,7 @@ export function CheckPhoneBilibiliPage({ character, onBack }: CheckPhoneBilibili
         )}
       </div>
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空 B站 内容？"

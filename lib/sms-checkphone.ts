@@ -57,5 +57,5 @@ export function checkPhoneSmsDisplay(threads: CheckPhoneMessageThread[]) {
     normal.push(thread);
   }
   const visible = normal.slice(0, blocked.length ? 24 : 25);
-  return { normal: visible, blocked: blocked.slice(0, 25 - visible.length) };
+  return { normal: visible, more: normal.slice(visible.length), blocked: blocked.slice(0, 25 - visible.length) };
 }

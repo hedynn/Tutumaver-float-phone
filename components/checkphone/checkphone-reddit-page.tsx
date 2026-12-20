@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState, type UIEvent } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -227,6 +228,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
   const [debugParseError, setDebugParseError] = useState<string | null>(null);
   const [debugNormalizeError, setDebugNormalizeError] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -429,7 +431,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
             {selectedTab === "posts" && (
               <section className="cp-reddit-feed">
                 {payload.posts.map((post) => (
-                  <RedditPostCard key={post.id} post={post} />
+                  historyTools.row("posts", post, <RedditPostCard key={post.id} post={post} />)
                 ))}
               </section>
             )}
@@ -437,7 +439,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
             {selectedTab === "comments" && (
               <section className="cp-reddit-feed">
                 {payload.comments.map((comment) => (
-                  <RedditCommentCard key={comment.id} comment={comment} />
+                  historyTools.row("comments", comment, <RedditCommentCard key={comment.id} comment={comment} />)
                 ))}
               </section>
             )}
@@ -487,6 +489,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
         </nav>
       )}
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空 Reddit 内容？"

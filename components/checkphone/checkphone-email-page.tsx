@@ -1,5 +1,6 @@
 "use client";
 
+import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -67,6 +68,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
   const [error, setError] = useState<string | null>(null);
   const [debugRawOutput, setDebugRawOutput] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -227,7 +229,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
                   const avatarStyle = { background: getAvatarColor(email.senderName), color: "#fff" };
 
                   return (
-                    <button
+                    historyTools.row("emails", email, <button
                       data-list-item={email.id} key={email.id}
                       type="button"
                       className={`cp-email-item ${email.unread ? "is-unread" : ""}`}
@@ -254,7 +256,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
                       <div className="cp-email-item-actions">
                         <Star size={20} strokeWidth={email.starred ? 2.5 : 1.5} className={email.starred ? 'cp-email-star-active' : 'cp-email-star'} />
                       </div>
-                    </button>
+                    </button>)
                   );
                 })}
               </div>
@@ -347,6 +349,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
         </div>
       )}
 
+      {historyTools.panel}
       {confirmClearOpen && (
         <ConfirmDialog
           title="清空邮箱内容？"
