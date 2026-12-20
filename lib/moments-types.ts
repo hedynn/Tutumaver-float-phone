@@ -63,12 +63,16 @@ export type MomentReplyTarget = {
     commentId: string;
     npcName?: string;
     initial?: boolean;
+    prepared?: { original: string; text: string };
 };
 
 export type PendingReaction = {
     replyTargets?: MomentReplyTarget[];
     id: string;
-    type: "npc_reaction" | "ai_comment" | "reply_batch" | "character_reply" | "npc_reply";
+    // Prepared tasks contain only public text. Legacy tasks still generate on demand.
+    originalPost?: { content: string; photoDescription?: string };
+    publicReactions?: string;
+    type: "prepared_npc" | "prepared_reply" | "npc_reaction" | "ai_comment" | "reply_batch" | "character_reply" | "npc_reply";
     postId: string;
     characterId: string;
     fireAt: number;                   // 触发时间戳 ms
