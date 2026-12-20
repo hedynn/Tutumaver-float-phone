@@ -10,13 +10,13 @@
 [data-phone-appearance="night"] .settings-main-menu :is(.card-desc,.card-featured-desc,.settings-account-sub){color:var(--settings-muted)}
 /* Keep the detail title centered between equally sized header columns. */
 .settings-unified .page-header-content:has(.settings-detail-actions) {
-  grid-template-columns: 88px minmax(0, 1fr) 88px;
+  --action-width: 34px;
+  --actions-width: calc(2 * var(--action-width));
+  grid-template-columns: var(--actions-width) minmax(0, 1fr) var(--actions-width);
 }
 .settings-unified .page-header-content:has(.settings-detail-actions > button:nth-child(3)) {
-  grid-template-columns: 120px minmax(0, 1fr) 120px;
-  padding-inline: 8px;
+  --actions-width: calc(3 * var(--action-width));
 }
-.settings-detail-actions:has(> button:nth-child(3)) button { width: 40px; }
 .settings-unified .page-header-content:has(.settings-detail-actions) .page-title {
   overflow: hidden;
   white-space: nowrap;
@@ -26,8 +26,8 @@
 .settings-detail-actions button {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--action-width);
+  height: 40px;
   padding: 0;
   border: 0;
   background: transparent;
