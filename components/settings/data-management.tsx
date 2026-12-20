@@ -830,7 +830,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
             </span>
           </div>
           <label className="menu-item data-readonly-item data-export-scope">
-            <span className="menu-label">导出范围</span>
+            <span className="menu-label-group"><span className="menu-label">导出范围</span></span>
             <Select aria-label="导出范围" value={exportAppId} onChange={event => setExportAppId(event.target.value)} disabled={Boolean(busy)}>
               <option value="">按模块导出</option>
               <optgroup label="单独导出应用">
@@ -1234,8 +1234,8 @@ export function DataManagement({ onNotice }: DataManagementProps) {
               ? `将导出「${confirmRequest.labels}」。${cloudConfig.excludeMedia ? "本次不包含图片/多媒体。" : confirmRequest.dynamicImageDays ? `聊天与朋友圈动态图片仅包含最近${confirmRequest.dynamicImageDays}天，头像与主题资源完整保留。` : "包含所选范围内的图片和多媒体。"}是否继续？`
               : confirmRequest.type === "import"
                 ? confirmRequest.overwrite
-                  ? `覆盖导入会用备份中的数据覆盖已选模块：${confirmRequest.labels}。建议先导出当前数据。是否继续？`
-                  : `将合并导入以下模块：${confirmRequest.labels}。列表型数据会按 ID 去重合并，同 ID 项以备份为准。是否继续？`
+                  ? `将导入「${confirmRequest.labels}」。同一条记录以备份为准。整张列表若存为一条记录，本机新增的列表项可能丢失。建议先备份本机数据。是否继续？`
+                  : `将合并导入「${confirmRequest.labels}」。缺少的记录会补入，已有记录通常保留本机版本。部分列表会用备份替换同 ID 的整项。是否继续？`
                 : confirmRequest.type === "media-maintenance"
                   ? "将按规则压缩/清理过期动态媒体：4 天以上压缩图片，7 天以上清理聊天图片、朋友圈/小红书真实图和本地音乐，并清理确定无引用的旧主题素材。壁纸、图标、dock、字体等仍在引用的常驻资源不会删除。是否继续？"
                   : confirmRequest.type === "orphan-theme"
