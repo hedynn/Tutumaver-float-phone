@@ -386,7 +386,7 @@ function buildPostMessages(input: AssemblerInput) {
             "1. 作者写一条[朋友圈]正文及可选照片[/朋友圈]。",
             "2. 只根据这条公开动态、公开配图和本批前面的评论模拟熟人互动。NPC不知道作者与用户的私聊、私信、私下关系、状态和心声，不能猜测或暗示，不能冒充用户或作者。不要虚构用户参与。",
             "输出[NPC点赞]昵称用逗号分隔[/NPC点赞]和[NPC评论]每行一条，昵称: 内容 或 昵称 回复 之前的昵称: 内容[/NPC评论]。无互动可留空。",
-            "3. 作者自然选择其中零到五条评论接话，每条写成[接话 1]正文[/接话]。数字是评论区非空行序号，从1开始，含楼中楼。不要给评论加编号，不接话就省略。",
+            "3. 作者按性格、关系和评论内容自然决定是否接话、回哪几条，可以都不回，不必逐条回应。每条评论最多接话一次，写成[接话 1]正文[/接话]。数字是评论区非空行序号，从1开始，含楼中楼。不要给评论加编号，不接话就省略。",
             allowPostActions(input.preset)
                 ? "4. 仅在有自然理由时，最后按规则另写私信或群消息。不得把私信或状态写进公开区。"
                 : "禁止私信、群消息和其他额外动作。",
@@ -994,8 +994,6 @@ async function generateAIComment(post: MomentPost, character: Character): Promis
     return true;
 }
 
-const MAX_CHARACTER_REPLIES_PER_POST = 5;
-
 // Keep the first deadline even if the app is backgrounded or more comments arrive.
 function enqueueReplies(postId: string, targets: MomentReplyTarget[]) {
     if (!targets.length) return;
@@ -1065,8 +1063,7 @@ function validChoices(post: MomentPost, targets: MomentReplyTarget[]): ReplyChoi
         if (npcName) {
             const parent = byId.get(comment.replyToCommentId ?? "");
             if (parent?.authorType !== "npc" || parent.authorName !== npcName) return [];
-        } else if (comment.authorType !== "user" && comments.filter(c => c.authorType === "character" && c.authorId === characterId &&
-            c.replyToCommentId && c.replyToAuthorType !== "user").length >= MAX_CHARACTER_REPLIES_PER_POST) return [];
+        }
         if (comments.some(c => c.replyToCommentId === commentId && (npcName
             ? c.authorType === "npc" && c.authorName === npcName
             : c.authorType === "character" && c.authorId === characterId))) return [];
@@ -1147,22 +1144,13 @@ function applyReplies(post: MomentPost, task: PendingReaction, choices: ReplyCho
     const notify = new Set<string>();
     const counted = new Map<string, ReplyChoice>();
     const chars = loadCharacters();
-    const counts = new Map<string, number>();
-    for (const c of loadMomentComments(post.id)) {
-        if (c.authorType === "character" && c.replyToCommentId && c.replyToAuthorType !== "user") counts.set(c.authorId, (counts.get(c.authorId) ?? 0) + 1);
-    }
     for (const [index, content] of replies.entries()) {
         const choice = choices[index];
         if (!choice || !content || content.includes("[不回复]") || content.includes("[接话")) continue;
         const { characterId, comment, npcName, character } = choice;
         if (!live.some(c => c.commentId === comment.id && c.characterId === characterId &&
             c.npcName === npcName && c.comment.content === comment.content)) continue;
-        if (!npcName) {
-            const count = counts.get(characterId) ?? 0;
-            if (comment.authorType !== "user" && count >= MAX_CHARACTER_REPLIES_PER_POST) continue;
-            if (comment.authorType !== "user") counts.set(characterId, count + 1);
-            if (!choice.initial || !counted.has(characterId)) counted.set(characterId, choice);
-        }
+        if (!npcName && (!choice.initial || !counted.has(characterId))) counted.set(characterId, choice);
         addMomentComment({
             postId: post.id, authorType: npcName ? "npc" : "character",
             authorId: npcName ? 'npc_reply_' + task.id + '_' + index : characterId,
