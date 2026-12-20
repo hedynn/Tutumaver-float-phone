@@ -7940,7 +7940,8 @@
 
 .chat-room-wrapper[data-offline-notes="true"] .chat-offline-menu-trigger { display:none !important; }
 
-.chat-room-wrapper[data-offline-notes="true"] .chat-offline-scenes-dialog:not(.offline-centered) { padding-top:calc(var(--page-header-safe-top,var(--safe-area-top,48px)) + 12px) !important; }
+.chat-room-wrapper[data-offline-notes="true"] .chat-offline-scenes-dialog:not(.offline-centered) { padding-top:calc(var(--page-header-safe-top,var(--safe-area-top,48px)) + 12px) !important; padding-inline:0 !important; }
+.chat-room-wrapper[data-offline-notes="true"] .chat-offline-scenes-dialog:not(.offline-centered) > .chat-offline-scenes-sheet { padding-inline:16px !important; }
 
 }
 
