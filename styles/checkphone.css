@@ -21247,6 +21247,8 @@
 .cp-history-list { max-height: 48dvh; overflow-y: auto; overscroll-behavior: contain; }
 .cp-history-entry { display: flex; min-height: 56px; align-items: center; border-bottom: 1px solid #8882; }
 .cp-history-entry span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; padding: 10px 0; }
+.cp-history-panel .cp-history-entry { min-height: 48px; padding-block: 4px; }
+.cp-history-panel .cp-history-entry span { padding-block: 5px; }
 .cp-history-entry button:last-child { color: var(--c-danger,#df403b); }
 [data-cp-hold] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .cp-history-entry[data-focused="true"] { background: #8881; border-radius: 10px; padding-left: 10px; }
