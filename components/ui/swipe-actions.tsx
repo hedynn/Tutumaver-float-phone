@@ -170,17 +170,23 @@ export function useSwipeActions(width = DEFAULT_ACTIONS_WIDTH, { dismissible = f
 
 export type SwipeActionsController = ReturnType<typeof useSwipeActions>;
 
-export function SwipeActionRow({ controller, id, disabled, actions, onTouchStart, onSwipeRight, rightSwipeEnabled = false, leftSwipeDisabled = false, children }: {
+export function SwipeActionRow({ controller, id, disabled, actions, slideActions, onTouchStart, onSwipeRight, rightSwipeEnabled = false, leftSwipeDisabled = false, children }: {
     controller: SwipeActionsController;
     id: string;
     disabled?: boolean;
     actions: ReactNode;
+    slideActions?: boolean;
     onTouchStart?: (e: React.TouchEvent<HTMLDivElement>) => void;
     onSwipeRight?: () => void;
     rightSwipeEnabled?: boolean;
     leftSwipeDisabled?: boolean;
     children: ReactNode;
 }) {
+    const controls = (controller.dismissible || controller.isRevealed(id)) && (
+        <div className="ui-swipe-actions" inert={controller.dismissible && (!controller.isOpen(id) || disabled)}>
+            {actions}
+        </div>
+    );
     return (
         <div
             className="ui-swipe-wrap"
@@ -200,11 +206,7 @@ export function SwipeActionRow({ controller, id, disabled, actions, onTouchStart
                 }
             } : undefined}
         >
-            {(controller.dismissible || controller.isRevealed(id)) && (
-                <div className="ui-swipe-actions" inert={controller.dismissible && (!controller.isOpen(id) || disabled)}>
-                    {actions}
-                </div>
-            )}
+            {!slideActions && controls}
             <div
                 className="ui-swipe-content"
                 style={{
@@ -213,6 +215,7 @@ export function SwipeActionRow({ controller, id, disabled, actions, onTouchStart
                 }}
             >
                 {children}
+                {slideActions && controls}
             </div>
         </div>
     );

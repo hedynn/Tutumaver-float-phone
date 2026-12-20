@@ -105,6 +105,9 @@ const MODULE_ICONS: Record<DataModuleId, LucideIcon> = {
   apps: Smartphone,
   resource_hub: Store,
   creative: Sparkles,
+  media: HardDrive,
+  library: Database,
+  temporary: Archive,
   cache: Archive,
 };
 
@@ -119,6 +122,9 @@ const MODULE_ACCENTS: Record<DataModuleId, string> = {
   apps: CONTENT_APP_ACCENTS.calendar,
   resource_hub: CONTENT_APP_ACCENTS.shopping,
   creative: CONTENT_APP_ACCENTS.story,
+  media: BINDING_ACCENTS.voice,
+  library: CONTENT_APP_ACCENTS.calendar,
+  temporary: BINDING_ACCENTS.api,
   cache: BINDING_ACCENTS.regex,
 };
 
@@ -838,6 +844,18 @@ export function DataManagement({ onNotice }: DataManagementProps) {
               onChange={setSelectedExportModules}
               ariaLabel="选择导出模块"
             />
+            <details className="mt-3 text-left ts-12">
+              <summary>查看各模块包含的内容</summary>
+              {DATA_MODULES.map(module => (
+                <p key={module.id} className="mt-2"><strong>{module.label}</strong> · {module.description}</p>
+              ))}
+            </details>
+            {selectedExportModules.length < ALL_MODULE_IDS.length && (
+              <p className="menu-desc mt-2">
+                本次未选中{DATA_MODULES.filter(module => !selectedExportModules.includes(module.id)).map(module => module.label).join("、")}。
+                {selectedExportModules.includes("chat") && !selectedExportModules.includes("media") && "部分聊天附件可能无法恢复。"}
+              </p>
+            )}
           </div>
           <div className="data-menu-actions">
             <button type="button" className={`ui-btn ui-btn-primary ${busy === "导出中" ? "is-busy" : ""}`} onClick={() => handleExport(selectedExportModules)} disabled={Boolean(busy)}>

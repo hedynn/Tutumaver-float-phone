@@ -1,15 +1,5 @@
 import type { DataModuleDefinition, DataModuleId } from "./types";
 
-// localStorage keys owned by other modules. The catch-all "cache" module
-// (includeAll) excludes these so it never double-counts them in stats/backups
-// and — critically — never deletes the migration flags. Those flags live in
-// volatile localStorage while the real data lives in IndexedDB; deleting a flag
-// while the DB still has data would shadow real data with empty caches on reload.
-const RESERVED_LOCAL_STORAGE_KEYS = [
-  "ai_phone_idb_migrated_v1",
-  "ai_phone_settings_idb_migrated_v1",
-];
-
 // Never put the credential used to reach the cloud inside that same cloud
 // backup. The run state is device-local bookkeeping and would also make every
 // backup change itself. Everything else in AiPhoneKvDB is caught by the
@@ -35,17 +25,17 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
   {
     id: "chat",
     label: "聊天数据",
-    description: "会话、消息、联系人、聊天设置和待回复状态",
+    description: "单聊、群聊、线下、短信、电话、答疑助手、聊天插件和待回复状态",
     variant: "action",
     critical: true,
     sources: [
       { type: "indexeddb", dbName: "AiPhoneChatDB", label: "聊天记录" },
-      { type: "indexeddb", dbName: "AiPhoneMediaCacheDB", label: "聊天与工具媒体缓存" },
       { type: "indexeddb", dbName: "AiPhoneQaDB", label: "答疑助手会话" },
       {
         type: "kv",
         label: "聊天设置与待处理状态",
         keys: [
+          "ai_phone_native_phone_v1", "ai_phone_sms_v1",
           "ai_phone_chat_settings_v1",
           "ai_phone_manual_call_groups_v1",
           "ai_phone_chat_character_profiles_v1",
@@ -162,7 +152,7 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
   {
     id: "characters",
     label: "角色卡与素材",
-    description: "角色卡，以及角色卡编辑器里使用的身份/背景素材",
+    description: "角色卡、角色版本、世界线、关系布局、身份和背景素材",
     variant: "success",
     critical: true,
     sources: [
@@ -171,9 +161,9 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
         label: "角色卡与角色素材",
         keys: [
           "ai_phone_characters_v1",
+          "ai_phone_character_worlds_v1", "ai_phone_worldline_v1", "ai_phone_character_world_layout_v1",
           "ai_phone_bg_items_v1",
           "ai_phone_character_versions_v1",
-          "ai_phone_character_worlds_v1",
           "ai_phone_relationship_suggestions_v1",
         ],
       },
@@ -199,7 +189,7 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_canvas_pan_v2",
           "ai_phone_widgets_v1",
           "ai_phone_diy_templates_v1",
-          "ai_phone_theme_profile_v1",
+          "ai_phone_theme_profile_v1", "ai_phone_theme_presets_v1", "ai_phone_received_stickers_v1",
           "css-schemes-v1",
           "chat-app-custom-css",
           "chat-profile-background-v1",
@@ -252,9 +242,10 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
   {
     id: "social",
     label: "社交内容",
-    description: "朋友圈、小红书、好友申请和社交互动状态",
+    description: "朋友圈、小红书、X、Weverse、LYSN、TheQoo、提问箱、YouTube 和好友申请",
     variant: "action",
     sources: [
+      { type: "localStorage", label: "TheQoo", keys: ["ai_phone_theqoo_state_v1"] },
       // Moments posts & comments live in their own DB (per-record rows).
       { type: "indexeddb", dbName: "AiPhoneMomentsDB", label: "朋友圈记录" },
       {
@@ -265,9 +256,9 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_moments_pending_reactions_v1",
           "ai_phone_moments_config_v1",
           "ai_phone_moments_last_seen_v1",
-          "ai_phone_character_worlds_v1",
-          "ai_phone_character_world_layout_v1",
-          "ai_phone_xiaohongshu_state_v1",
+          "ai_phone_xiaohongshu_state_v1", "ai_phone_twitter_v1",
+          "ai_phone_question_box_v1", "ai_phone_question_box_v2",
+          "ai_phone_ytb_v1", "ai_phone_ytb_videos_v1",
           "ai_phone_friend_requests_v1",
           "ai_phone_contact_recommendations_v1",
           "ai_phone_shared_communications_v1",
@@ -281,14 +272,10 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
   {
     id: "apps",
     label: "内容应用",
-    description: "日历、日记、购物、余额、阅读、音乐、经期记录与应用偏好",
+    description: "钱包、购物、日历、日记、iCity、相册、经期、Netflix、自定义应用及阅读音乐偏好",
     variant: "teal",
     large: true,
     sources: [
-      { type: "indexeddb", dbName: "reading-db", label: "阅读书架与章节" },
-      { type: "indexeddb", dbName: "reading-raw-files", label: "阅读原始文件" },
-      { type: "indexeddb", dbName: "reading-appearance-assets", label: "阅读外观素材" },
-      { type: "indexeddb", dbName: "ai_phone_music_db_v1", label: "本地音乐" },
       {
         type: "kv",
         label: "内容应用配置与缓存",
@@ -299,7 +286,7 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_calendar_master_v1",
           "ai_phone_calendar_master_v2",
           "ai_phone_calendar_config_v1",
-          "ai_phone_diary_entries_v1",
+          "ai_phone_diary_entries_v1", "ai_phone_netflix_v1",
           "ai_phone_icity_v1",
           "rabbit_icity_access_v1",
           "ai_phone_diary_entry_timer_settings_v1",
@@ -323,12 +310,6 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "netease_cookie_v1",
           "music_queue_v1",
           "music_track_playlist_map_v1",
-          "music-playlists-cache",
-          "music-recommend-daily",
-          "music-recommend-fm",
-          "music-recommend-playlists",
-          "music-recommend-hot-search",
-          "music-recommend-toplists",
           "music-user-recent",
           "reading-import-diagnostic-v1",
           "reading_import_diag_v1",
@@ -344,9 +325,6 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
         prefixes: [
           "ai_phone_character_wallet_v1_",
           "ai_phone_user_wallet_v1_",
-          "music-search-cache:",
-          "music-playlist-tracks-",
-          "music-playlist-detail-",
           "ai_phone_custom_app_data_v1:",
           "ai_phone_custom_app_timeline_v1:",
         ],
@@ -379,7 +357,7 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
   {
     id: "creative",
     label: "创作与玩法",
-    description: "故事、地图、住宅、黑市与查手机快照",
+    description: "剧情、查手机快照、地图、住宅、黑市、游戏、小说和采访杂志",
     variant: "success",
     large: true,
     sources: [
@@ -399,6 +377,7 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "map_dm_prompts",
           "map_dm_token_config",
           "map_adventure_summary_config",
+          "ai_phone_novelnow_v1", "ai_phone_interview_magazine_programmes_v1", "ai_phone_interview_magazine_hosts_v2",
           "ai_phone_interview_magazine_issues_v1",
           "ai_phone_interview_magazine_drafts_v1",
           "ai_phone_interview_magazine_host_prompt_v1",
@@ -419,8 +398,54 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
       },
     ],
   },
+  {
+    id: "media",
+    label: "聊天与工具媒体",
+    description: "聊天和工具保存的图片、音视频及附件。缺少此项时部分消息的原文件可能无法打开",
+    variant: "teal",
+    large: true,
+    sources: [{ type: "indexeddb", dbName: "AiPhoneMediaCacheDB", label: "聊天与工具媒体缓存" }],
+  },
+  {
+    id: "library",
+    label: "书库与本地音乐",
+    description: "书架、章节、阅读原文件、阅读外观素材与本地音乐库",
+    variant: "teal",
+    large: true,
+    sources: [
+      { type: "indexeddb", dbName: "reading-db", label: "阅读书架与章节" },
+      { type: "indexeddb", dbName: "reading-raw-files", label: "阅读原始文件" },
+      { type: "indexeddb", dbName: "reading-appearance-assets", label: "阅读外观素材" },
+      { type: "indexeddb", dbName: "ai_phone_music_db_v1", label: "本地音乐" },
+    ],
+  },
+  {
+    id: "temporary",
+    label: "应用缓存",
+    description: "音乐搜索、推荐、在线歌单及曲目列表缓存",
+    variant: "warning",
+    sources: [{
+      type: "kv",
+      label: "音乐缓存",
+      keys: [
+          "music-playlists-cache",
+          "music-recommend-daily",
+          "music-recommend-fm",
+          "music-recommend-playlists",
+          "music-recommend-hot-search",
+          "music-recommend-toplists",
+      ],
+      prefixes: [
+          "music-search-cache:",
+          "music-playlist-tracks-",
+          "music-playlist-detail-",
+      ],
+    }],
+  },
 ];
 
+const ownedLocalKeys = PRIMARY_DATA_MODULES.flatMap(module => module.sources.flatMap(source =>
+  source.type === "localStorage" ? source.keys ?? [] : []));
 const ownedKvKeys = PRIMARY_DATA_MODULES.flatMap((module) => module.sources.flatMap((source) =>
   source.type === "kv" ? (source.keys ?? []) : []));
 const ownedKvPrefixes = PRIMARY_DATA_MODULES.flatMap((module) => module.sources.flatMap((source) =>
@@ -430,8 +455,8 @@ export const DATA_MODULES: DataModuleDefinition[] = [
   ...PRIMARY_DATA_MODULES,
   {
     id: "cache",
-    label: "缓存与未分类数据",
-    description: "浏览器遗留键、临时状态，以及尚未显式归类的键值数据",
+    label: "其他与未分类数据",
+    description: "浏览器遗留数据及未归类的应用记录，可能包含存档，建议随完整备份保留",
     variant: "warning",
     large: true,
     sources: [
@@ -442,7 +467,7 @@ export const DATA_MODULES: DataModuleDefinition[] = [
         excludeKeys: [...ownedKvKeys, ...KV_BACKUP_EXCLUDED_KEYS],
         excludePrefixes: ownedKvPrefixes,
       },
-      { type: "localStorage", label: "浏览器遗留缓存", includeAll: true, excludeKeys: RESERVED_LOCAL_STORAGE_KEYS },
+      { type: "localStorage", label: "浏览器遗留缓存", includeAll: true, excludeKeys: ownedLocalKeys },
     ],
   },
 ];
@@ -452,5 +477,7 @@ export function getDataModule(id: DataModuleId): DataModuleDefinition | undefine
 }
 
 export function getLightModuleIds(): DataModuleId[] {
-  return DATA_MODULES.filter((module) => !module.large).map((module) => module.id);
+  // Size alone cannot tell a large story archive from disposable cache.
+  const skipped = new Set<DataModuleId>(["voice_favorites", "media", "library", "temporary", "cache"]);
+  return DATA_MODULES.filter(module => !skipped.has(module.id)).map(module => module.id);
 }

@@ -9,6 +9,9 @@ export type DataModuleId =
   | "apps"
   | "resource_hub"
   | "creative"
+  | "media"
+  | "library"
+  | "temporary"
   | "cache";
 
 export type IconVariant = "action" | "success" | "warning" | "danger" | "teal";

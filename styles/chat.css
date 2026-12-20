@@ -8070,13 +8070,11 @@
   transition: transform 180ms ease, opacity 180ms ease;
   touch-action: none;
 }
-/* Match the Music capsule tint throughout the gesture, but filter only once settled. */
+/* Keep the message glass active through entry, touch, drag and dismissal. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media not (prefers-reduced-transparency: reduce) {
     .phone-shell .chat-message-notice-bar:not([data-notice-app="phone"]) {
       background: var(--music-pill-tint);
-    }
-    .phone-shell .chat-message-notice-bar[data-phase="banner"][data-glass-ready="true"]:not([data-notice-app="phone"]):not([data-dragging]):not(:active) {
       -webkit-backdrop-filter: var(--music-pill-filter);
       backdrop-filter: var(--music-pill-filter);
     }

@@ -123,7 +123,7 @@ export function usePhoneHistory<T>(snapshot: CheckPhoneSnapshot<T> | null, updat
     const entry = nested ? item as Entry : sections.get(key)?.get(item.id);
     if (!entry || !isGeneratedRow(item.id)) return element;
     const id = ["cp",nested ? "manager" : "list",key,target.id,target.childId].join(":");
-    return <SwipeActionRow key={id} id={id} controller={swipe} disabled={loading}
+    return <SwipeActionRow key={id} id={id} controller={swipe} slideActions disabled={loading}
       actions={<button type="button" className="ui-swipe-action" data-variant="delete"
         onClick={() => ask(target,entry)}><Trash2 size={17}/>删除</button>}>
       {nested ? element : card(key,item,element)}
