@@ -1,3 +1,4 @@
+import { recordLettersStoryEnd } from "./time-letters-events";
 import type { ChatSession } from "./chat-storage";
 import { loadCharacters } from "./character-storage";
 import { resolveAuxiliaryApiConfig, resolveUserIdentity } from "./settings-storage";
@@ -260,6 +261,10 @@ export async function saveChatOfflineScene(session: ChatSession, draft: OfflineS
     if (session.isGroup && !archive.participantIds?.length) throw new Error("请勾选本场实际参与的角色。");
     assertChatOfflineSceneUnchanged(session.id, draft.scene.id, draft.fingerprint);
     archiveChatOfflineScene(archive, draft.fingerprint);
+    if (!session.isGroup && storyEnd) {
+        try { recordLettersStoryEnd(session.id, storyEnd); }
+        catch (error) { console.warn("线下已归档，无法同步主动联系计时", error); }
+    }
     // Count one reviewed scene; no extra API request during archive save.
     try { if (loadMemoryConfig().shortTermAllowedSources?.chat !== false) for (const id of session.isGroup ? archive.participantIds || [] : [session.contactId]) incrementEventCounter(id); } catch { /* archive is already saved */ }
 }

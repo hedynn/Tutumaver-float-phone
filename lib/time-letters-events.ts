@@ -14,7 +14,7 @@ let engine: LettersEngine | undefined;
 type Room = {sessionId: string; isGroup: boolean; offline: boolean};
 const rooms = new Map<string, Room>();
 export const LETTERS_OFFLINE_INTERACTION_PREFIX = "chat-offline-interaction:";
-type OfflineInteraction = { startedAt: number; endedAt?: number };
+type OfflineInteraction = { startedAt: number; endedAt?: number; storyEndAt?: number };
 
 export function getLettersOfflineInteraction(sessionId: string): OfflineInteraction | null {
     try {
@@ -29,6 +29,15 @@ export function noteLettersOfflineInteraction(sessionId: string) {
     const previous = getLettersOfflineInteraction(sessionId);
     if (previous && !previous.endedAt) return;
     kvSet(LETTERS_OFFLINE_INTERACTION_PREFIX + sessionId, JSON.stringify({ startedAt: Date.now() }));
+}
+
+// Keep the real mode exit independent from the daily contact clock.
+export function recordLettersStoryEnd(sessionId: string, storyEnd: string) {
+    const storyEndAt = Date.parse(storyEnd);
+    if (!Number.isFinite(storyEndAt) || storyEndAt <= 0) return;
+    const previous = getLettersOfflineInteraction(sessionId);
+    const startedAt = previous && !previous.endedAt ? previous.startedAt : Date.now();
+    kvSet(LETTERS_OFFLINE_INTERACTION_PREFIX + sessionId, JSON.stringify({ startedAt, storyEndAt }));
 }
 
 function finishLettersOfflineInteraction(sessionId: string) {
