@@ -1,12 +1,14 @@
 "use client";
 import { PhoneLockSettings } from "@/components/chat/phone-lock-settings";
 import {glassMaterialFill} from "@/lib/glass-material";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertCircle,
   AppWindow,
   Bookmark,
+  Check,
+  ChevronRight,
   CheckCircle2,
   Code2,
   Download,
@@ -22,9 +24,10 @@ import {
   Type,
   Upload,
   Wallpaper,
+  type LucideIcon,
 } from "lucide-react";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
-import { GlassIcon } from "@/components/ui/glass-icon";
+import styles from "./phone-theme-app.module.css";
 import { DEFAULT_THEME_PROFILE, normalizeThemeProfile, resolveActiveIconSkins, resolveThemeAppearance, captureThemeAppearance, type ThemeProfile } from "@/lib/theme-types";
 import type { DesktopIconId, IconId } from "@/lib/desktop-config";
 import { ICONS } from "@/lib/desktop-config";
@@ -81,7 +84,6 @@ type ThemeSection =
   | "css"
   | "lock";
 
-type ThemeMenuItemSection = Exclude<ThemeSection, "menu"> | "presets" | "transfer" | "reset";
 type WallpaperSliderField = "wallpaperOpacity" | "wallpaperBlur" | "wallpaperScale" | "wallpaperX" | "wallpaperY";
 
 type PhoneThemeAppProps = {
@@ -105,70 +107,65 @@ type PhoneThemeAppProps = {
   wallpaperStyle?: CSSProperties;
 };
 
-function IconChevronRight() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="9 18 15 12 9 6" />
-    </svg>
-  );
+const APPEARANCES = [
+  {key:"day",label:"日间"},
+  {key:"night",label:"夜间"},
+  {key:"system",label:"跟随系统"},
+] as const;
+const DESIGN_SECTIONS = [
+  {section:"palette",icon:PaintBucket,label:"主题色",desc:"调色板预设"},
+  {section:"wallpaper",icon:Wallpaper,label:"壁纸",desc:"桌面背景"},
+  {section:"icons",icon:LayoutGrid,label:"图标",desc:"应用图标"},
+  {section:"widgets",icon:AppWindow,label:"桌面组件",desc:"小组件"},
+] as const;
+
+function AppearanceThumbnail({ mode }: { mode: typeof APPEARANCES[number]["key"] }) {
+  return <span className={styles.thumbnail} data-mode={mode} aria-hidden="true">
+    <span className={styles.thumbnailStatus}><i/><i/></span>
+    <span className={styles.thumbnailHeading}/>
+    <span className={styles.thumbnailRows}><i/><i/><i/></span>
+    <span className={styles.thumbnailRows}><i/><i/></span>
+    <span className={styles.thumbnailHome}/>
+  </span>;
 }
 
-function IconPalette() {
-  return <PaintBucket size={22} strokeWidth={1.75} />;
+function ThemeGroup({ title, children }: { title: string; children: ReactNode }) {
+  return <section className={styles.group} aria-label={title}>
+    <h2>{title}</h2><div className={styles.groupSurface}>{children}</div>
+  </section>;
 }
 
-function IconWallpaper() {
-  return <Wallpaper size={22} strokeWidth={1.75} />;
+function ThemeRowContent({icon:Icon,label,desc,children,navigate}: {
+  icon:LucideIcon;label:string;desc?:string;children?:ReactNode;navigate?:boolean;
+}) {
+  return <>
+    <span className={styles.rowIcon}><Icon size={19} strokeWidth={1.65} aria-hidden="true"/></span>
+    <span className={styles.rowLabel}><span>{label}</span>{desc&&<small>{desc}</small>}</span>
+    {children}
+    {navigate&&<ChevronRight className={styles.chevron} size={16} aria-hidden="true"/>}
+  </>;
 }
 
-function IconGrid() {
-  return <LayoutGrid size={22} strokeWidth={1.75} />;
+function ThemeAction({icon,label,desc,item,variant,navigate=true,onClick}: {
+  icon:LucideIcon;label:string;desc?:string;item?:ThemeSection;variant?:"danger";navigate?:boolean;onClick:MouseEventHandler<HTMLButtonElement>;
+}) {
+  return <button type="button" className={styles.row} data-list-item={item} data-variant={variant} onClick={onClick}>
+    <ThemeRowContent icon={icon} label={label} desc={desc} navigate={navigate}/>
+  </button>;
 }
 
-function IconWidgets() {
-  return <AppWindow size={22} strokeWidth={1.75} />;
+function ThemeSwitch({icon,label,checked,onChange}: {
+  icon:LucideIcon;label:string;checked:boolean;onChange:(next:boolean)=>void;
+}) {
+  return <label className={styles.row}>
+    <ThemeRowContent icon={icon} label={label}>
+      <span className={styles.switchControl}>
+        <input type="checkbox" role="switch" checked={checked} onChange={event=>onChange(event.currentTarget.checked)}/>
+        <span aria-hidden="true"/>
+      </span>
+    </ThemeRowContent>
+  </label>;
 }
-
-function IconCase() {
-  return <Smartphone size={22} strokeWidth={1.75} />;
-}
-
-function IconCode() {
-  return <Code2 size={22} strokeWidth={1.75} />;
-}
-
-function IconTransfer() {
-  return <Download size={22} strokeWidth={1.75} />;
-}
-
-function IconPresets() {
-  return <Bookmark size={22} strokeWidth={1.75} />;
-}
-
-function IconReset() {
-  return <RotateCcw size={22} strokeWidth={1.75} />;
-}
-
-const MENU_ITEMS: Array<{
-  section: ThemeMenuItemSection;
-  icon: () => React.JSX.Element;
-  /** 菜单里用的玻璃图标名，见 assets/glass-icons/ */
-  glass: string;
-  label: string;
-  desc?: string;
-  color?: string;
-  glow?: string;
-}> = [
-  { section: "palette", icon: IconPalette, label: "主题色", desc: "调色板预设", color: BINDING_ACCENTS.preset, glow: `color-mix(in srgb, ${BINDING_ACCENTS.preset} 35%, transparent)`, glass: "palette" },
-  { section: "wallpaper", icon: IconWallpaper, label: "壁纸", desc: "桌面背景", color: BINDING_ACCENTS.api, glow: `color-mix(in srgb, ${BINDING_ACCENTS.api} 35%, transparent)`, glass: "wallpaper" },
-  { section: "icons", icon: IconGrid, label: "图标", desc: "应用图标", color: BINDING_ACCENTS.regex, glow: `color-mix(in srgb, ${BINDING_ACCENTS.regex} 35%, transparent)`, glass: "icons" },
-  { section: "widgets", icon: IconWidgets, label: "桌面组件", desc: "小组件", color: BINDING_ACCENTS.voice, glow: `color-mix(in srgb, ${BINDING_ACCENTS.voice} 35%, transparent)`, glass: "widgets" },
-  { section: "case", icon: IconCase, label: "状态栏", color: BINDING_ACCENTS.memory, glass: "status-bar" },
-  { section: "css", icon: IconCode, label: "CSS 变量", desc: "当前配置的样式变量", color: BINDING_ACCENTS.embedding, glow: `color-mix(in srgb, ${BINDING_ACCENTS.embedding} 35%, transparent)`, glass: "css" },
-  { section: "presets", icon: IconPresets, label: "主题预设", desc: "保存、切换与管理", color: BINDING_ACCENTS.preset, glow: `color-mix(in srgb, ${BINDING_ACCENTS.preset} 35%, transparent)`, glass: "theme-transfer" },
-  { section: "transfer", icon: IconTransfer, label: "主题导入 / 导出", desc: "备份与迁移", color: BINDING_ACCENTS.api, glow: `color-mix(in srgb, ${BINDING_ACCENTS.api} 35%, transparent)`, glass: "theme-transfer" },
-  { section: "reset", icon: IconReset, label: "恢复默认", desc: "重置外观", color: BINDING_ACCENTS.regex, glow: `color-mix(in srgb, ${BINDING_ACCENTS.regex} 30%, transparent)`, glass: "theme-reset" },
-];
 
 const menuIconStyle = (color?: string): CSSProperties => ({
   "--icon-color": color ?? "var(--c-icon)",
@@ -301,9 +298,14 @@ export function PhoneThemeApp({
   const [presetPendingDelete, setPresetPendingDelete] = useState<ThemePreset | null>(null);
   const [confirmThemeReset, setConfirmThemeReset] = useState<"night" | "all" | null>(null);
   const scrollBody = useRef<HTMLDivElement>(null);
+  const menuScrollTop = useRef(0);
   useLayoutEffect(() => {
-    if (section !== "menu" && scrollBody.current) scrollBody.current.scrollTop = 0;
+    if (scrollBody.current) scrollBody.current.scrollTop = section === "menu" ? menuScrollTop.current : 0;
   }, [section]);
+  function openSection(next: Exclude<ThemeSection, "menu">) {
+    menuScrollTop.current = scrollBody.current?.scrollTop ?? 0;
+    setSection(next);
+  }
   const resetOrigin = useRef<{ body: HTMLDivElement; trigger: HTMLButtonElement; scrollTop: number } | null>(null);
   const restoreResetOrigin = useRef(false);
   function openThemeReset(trigger: HTMLButtonElement, target: "night" | "all") {
@@ -468,151 +470,99 @@ export function PhoneThemeApp({
     }
   }
 
-  const title = section === "menu" ? "\u5916\u89C2" : SECTION_TITLES[section];
+  const title = section === "menu" ? "" : SECTION_TITLES[section];
+  const desktopIconScale = Math.max(70, Math.min(120, Math.round((Number(rootDraft.cssOverrides["--desktop-app-icon-scale"]) || 1) * 100)));
 
   return (
-    <PageShell title={title} onBack={handleBack} bodyRef={scrollBody}>
+    <PageShell title={title} onBack={handleBack} bodyRef={scrollBody} className={styles.shell}>
         {section === "menu" ? (
-          <div className="page-menu appearance-main-menu">
-            {/* Section 1: 外观定制 — 2x2 card grid */}
-            <div>
-              <h3 className="appearance-menu-section-title">Appearance</h3>
-              <div className="card-grid mt-2.5">
-                {MENU_ITEMS.filter(item => ["palette", "wallpaper", "icons", "widgets"].includes(item.section)).map((item) => (
-                  <button
-                    key={item.section}
-                    data-list-item={item.section}
-                    className="app-card card-card"
-                    type="button"
-                    onClick={() => {
-                      if (item.section !== "transfer" && item.section !== "reset" && item.section !== "presets") {
-                        setSection(item.section);
-                      }
-                    }}
-                  >
-                    <span className="card-icon card-icon-glass">
-                      <GlassIcon name={item.glass} />
-                    </span>
-                    <span className="card-card-body">
-                      <span className="card-label">{item.label}</span>
-                      <span className="card-desc">{item.desc}</span>
-                    </span>
-                    <span className="card-card-chevron" aria-hidden="true"><IconChevronRight /></span>
-                  </button>
-                ))}
+          <section className={styles.menu} aria-label="主题">
+            <header className={styles.heading}><h1>主题</h1></header>
+
+            <ThemeGroup title="显示与外观">
+              <div className={styles.appearances} role="group" aria-label="显示模式">
+                {APPEARANCES.map(({ key, label }) => {
+                  const selected = (rootDraft.cssOverrides["--phone-appearance"] || "day") === key;
+                  return (
+                    <button key={key} type="button" aria-pressed={selected} className={styles.appearance} onClick={() => {
+                      if (selected) return;
+                      const next = { ...rootDraft, cssOverrides: { ...rootDraft.cssOverrides, "--phone-appearance": key } };
+                      void applyGlobal(next);
+                    }}>
+                      <AppearanceThumbnail mode={key} />
+                      <span className={styles.appearanceLabel}>{label}</span>
+                      <span className={styles.selectionMark} aria-hidden="true">{selected && <Check size={12} strokeWidth={2.7}/>}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-
-            <div>
-              <h3 className="appearance-menu-section-title">Lock Screen</h3>
-              <button type="button" data-list-item="lock" className="app-card card-featured mt-2.5" onClick={()=>setSection("lock")}>
-                <span className="card-icon card-icon-glass"><LockKeyhole size={21} strokeWidth={1.75}/></span>
-                <div className="card-featured-body"><div className="card-featured-label">手机锁屏</div><div className="card-featured-desc">壁纸、时间样式与密码</div></div>
-                <span className="card-featured-chevron"><IconChevronRight/></span>
-              </button>
-            </div>
-
-            {/* Section 2: 系统设置 — Glass list group (has toggle) */}
-            <div>
-              <h3 className="appearance-menu-section-title">System Settings</h3>
-              <div className="menu-group mt-2.5">
-                <section aria-label="显示模式" className="menu-item" style={{display:"block",padding:"12px 14px"}}>
-                  <h4 className="mb-3 ts-14 font-medium">显示与外观</h4>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[{key:"day",label:"日间"},{key:"night",label:"夜间"},{key:"system",label:"跟随系统"}].map(item=>{
-                      const selected=(rootDraft.cssOverrides["--phone-appearance"]||"day")===item.key;
-                      return <button key={item.key} type="button" aria-pressed={selected} className="flex flex-col items-center gap-2 ts-12" onClick={()=>{
-                        if(selected)return;
-                        const next={...rootDraft,cssOverrides:{...rootDraft.cssOverrides,"--phone-appearance":item.key}};
-                        void applyGlobal(next);
-                      }}>
-                        <span className="phone-screen-thumbnail relative w-full max-w-[58px] border" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)",background:item.key==="system"?"linear-gradient(90deg,#f3f3f7 50%,#202126 50%)":item.key==="night"?"#202126":"#f3f3f7"}}>
-                          {[0,1,2].map(i=><span key={i} className="absolute left-[12%] right-[12%] h-[16%] rounded-md" style={{top:`${19+i*23}%`,background:item.key==="system"?"linear-gradient(90deg,#fff 50%,#383940 50%)":item.key==="night"?"#383940":"#fff"}}/>)}
-                        </span>
-                        <span>{item.label}</span>
-                        <span aria-hidden="true" className="w-4 h-4 rounded-full border flex items-center justify-center" style={{borderColor:selected?"var(--c-icon-active)":"var(--c-card-border)"}}>{selected&&<span className="w-2 h-2 rounded-full bg-[var(--c-icon-active)]"/>}</span>
-                      </button>;
-                    })}
+              <details className={styles.material}>
+                <summary className={styles.row}>
+                  <ThemeRowContent icon={Layers} label="玻璃材质" desc="实时预览与细节调整" navigate />
+                </summary>
+                <div className={styles.materialContent}>
+                  <ThemeGlassPreview draft={draft} night={editingNight}/>
+                  <p className={styles.caption}>实时预览 · {editingNight ? "夜间" : "日间"}</p>
+                  {[
+                    {key:"--widget-glass-tint",label:"底色不透明度",min:0,max:80,initial:20,unit:"%"},
+                    {key:"--widget-glass-blur",label:"背景模糊",min:0,max:30,initial:22,unit:"px"},
+                    {key:"--widget-glass-saturation",label:"背景饱和度",min:100,max:200,initial:160,unit:"%"},
+                    {key:"--widget-glass-highlight",label:"边缘高光",min:0,max:100,initial:25,unit:"%"},
+                    {key:"--widget-glass-edge",label:"边缘宽度",min:0,max:2,initial:1,unit:"px"},
+                  ].map(item=>{
+                    const stored=parseFloat(draft.cssOverrides[item.key]??"");
+                    const value=Number.isFinite(stored)?Math.min(item.max,Math.max(item.min,item.key.endsWith("-highlight")?stored*100:stored)):item.initial;
+                    return <label key={item.key} className={styles.materialSlider}>
+                      <span><span>{item.label}</span><span>{Math.round(value)}{item.unit}</span></span>
+                      <input className="ui-slider w-full" aria-label={item.label} type="range" min={item.min} max={item.max} step={1} value={value} onChange={e=>{
+                        const n=Number(e.target.value);
+                        const next={...draft,cssOverrides:{...draft.cssOverrides,[item.key]:item.key.endsWith("-highlight")?String(n/100):n+item.unit}};
+                        onDraftChange(next);
+                      }}/>
+                    </label>;
+                  })}
+                  <div className={styles.materialActions}>
+                    <button type="button" onClick={()=>{
+                      const cssOverrides={...draft.cssOverrides};
+                      for(const key of ["--widget-glass-tint","--widget-glass-blur","--widget-glass-saturation","--widget-glass-highlight","--widget-glass-edge"])delete cssOverrides[key];
+                      const next={...draft,cssOverrides};onDraftChange(next);void onApply(next);
+                    }}>重置玻璃材质</button>
+                    <button type="button" onClick={()=>{void onApply(draft);onNotice("玻璃材质已保存");}}>保存材质</button>
                   </div>
-                </section>
-                <details className="menu-item appearance-glass-settings">
-                  <summary className="menu-item glass-material-summary">
-                    <span className="card-icon card-icon-glass"><Layers size={20} aria-hidden="true" /></span>
-                    <span className="menu-label appearance-menu-item-label">玻璃材质</span>
-                    <span className="menu-right" aria-hidden="true"><IconChevronRight /></span>
-                  </summary>
-                  <div className="flex flex-col gap-3 px-4 pt-3 pb-4">
-                    <ThemeGlassPreview draft={draft} night={editingNight}/>
-                    <p className="ts-11 text-[var(--c-text)]">实时预览 · {editingNight ? "夜间" : "日间"}</p>
-                    {[
-                      {key:"--widget-glass-tint",label:"底色不透明度",min:0,max:80,initial:20,unit:"%"},
-                      {key:"--widget-glass-blur",label:"背景模糊",min:0,max:30,initial:22,unit:"px"},
-                      {key:"--widget-glass-saturation",label:"背景饱和度",min:100,max:200,initial:160,unit:"%"},
-                      {key:"--widget-glass-highlight",label:"边缘高光",min:0,max:100,initial:25,unit:"%"},
-                      {key:"--widget-glass-edge",label:"边缘宽度",min:0,max:2,initial:1,unit:"px"},
-                    ].map(item=>{
-                      const stored=parseFloat(draft.cssOverrides[item.key]??"");
-                      const value=Number.isFinite(stored)?Math.min(item.max,Math.max(item.min,item.key.endsWith("-highlight")?stored*100:stored)):item.initial;
-                      return <label key={item.key} className="flex flex-col gap-1">
-                        <span className="flex justify-between ts-12"><span>{item.label}</span><span className="tabular-nums">{Math.round(value)}{item.unit}</span></span>
-                        <input className="ui-slider w-full" aria-label={item.label} type="range" min={item.min} max={item.max} step={1} value={value} onChange={e=>{
-                          const n=Number(e.target.value);
-                          const next={...draft,cssOverrides:{...draft.cssOverrides,[item.key]:item.key.endsWith("-highlight")?String(n/100):n+item.unit}};
-                          onDraftChange(next);
-                        }}/>
-                      </label>;
-                    })}
-                    <div className="glass-material-actions">
-                      <button type="button" className="glass-material-action glass-material-reset" onClick={()=>{
-                        const cssOverrides={...draft.cssOverrides};
-                        for(const key of ["--widget-glass-tint","--widget-glass-blur","--widget-glass-saturation","--widget-glass-highlight","--widget-glass-edge"])delete cssOverrides[key];
-                        const next={...draft,cssOverrides};onDraftChange(next);void onApply(next);
-                      }}><RotateCcw size={15} aria-hidden="true"/>重置玻璃材质</button>
-                      <button type="button" className="glass-material-action glass-material-save" onClick={()=>{void onApply(draft);onNotice("玻璃材质已保存");}}><Save size={15} aria-hidden="true"/>保存材质</button>
-                    </div>
-                    <p className="ts-11 text-[var(--c-text)]">适用于玻璃模式的小组件、图标外罩、文件夹和 Dock；透明样式及自定义皮肤保持原样。</p>
-                  </div>
-                </details>
-                <div className="menu-item desktop-grid-setting">
-                  <span className="card-icon card-icon-glass"><LayoutGrid size={20}/></span>
-                  <span className="menu-label appearance-menu-item-label">桌面行列</span>
-                  <div className="desktop-grid-selects">
+                  <p className={styles.caption}>适用于玻璃模式的小组件、图标外罩、文件夹和 Dock。透明样式和自定义皮肤不变。</p>
+                </div>
+              </details>
+              {DESIGN_SECTIONS.map(item => (
+                <ThemeAction key={item.section} item={item.section} icon={item.icon} label={item.label} desc={item.desc} onClick={()=>openSection(item.section)}/>
+              ))}
+            </ThemeGroup>
+
+            <ThemeGroup title="桌面">
+              <div className={styles.row}>
+                <ThemeRowContent icon={LayoutGrid} label="桌面行列">
+                  <div className={styles.selects}>
                     <select aria-label="桌面列数" value={gridConfig.cols} onChange={e=>void changeDesktopGrid({cols:Number(e.target.value)})}>{[3,4,5].map(n=><option key={n} value={n}>{n} 列</option>)}</select>
                     <select aria-label="桌面行数" value={gridConfig.rows} onChange={e=>void changeDesktopGrid({rows:Number(e.target.value)})}>{[4,5,6,7].map(n=><option key={n} value={n}>{n} 行</option>)}</select>
                   </div>
-                </div>
-                <label className="menu-item desktop-grid-setting desktop-icon-size-setting">
-                  <span className="card-icon card-icon-glass"><LayoutGrid size={20}/></span>
-                  <span className="menu-label appearance-menu-item-label">APP 图标大小</span>
-                  <span className="desktop-icon-size-control">
-                    <input className="ui-slider" type="range" min={70} max={120} step={1} aria-label="APP 图标大小" value={Math.max(70,Math.min(120,Math.round((Number(rootDraft.cssOverrides["--desktop-app-icon-scale"])||1)*100)))} onChange={e=>{const next={...rootDraft,cssOverrides:{...rootDraft.cssOverrides,"--desktop-app-icon-scale":String(Number(e.target.value)/100)}};void applyGlobal(next);}}/>
-                    <span className="menu-desc tabular-nums">{Math.max(70,Math.min(120,Math.round((Number(rootDraft.cssOverrides["--desktop-app-icon-scale"])||1)*100)))}%</span>
+                </ThemeRowContent>
+              </div>
+              <label className={styles.row}>
+                <ThemeRowContent icon={LayoutGrid} label="App 图标大小">
+                  <span className={styles.rangeControl}>
+                    <input className="ui-slider" type="range" min={70} max={120} step={1} aria-label="APP 图标大小" value={desktopIconScale} onChange={e=>{const next={...rootDraft,cssOverrides:{...rootDraft.cssOverrides,"--desktop-app-icon-scale":String(Number(e.target.value)/100)}};void applyGlobal(next);}}/>
+                    <span>{desktopIconScale}%</span>
                   </span>
-                </label>
-                <div className="menu-item desktop-grid-setting">
-                  <span className="card-icon card-icon-glass"><Type size={20}/></span>
-                  <span className="menu-label appearance-menu-item-label">隐藏应用名称</span>
-                  <label className="block w-10 h-[22px] cursor-pointer relative shrink-0 ml-auto">
-                    <input aria-label="隐藏应用名称" type="checkbox" role="switch" checked={gridConfig.hideLabels} onChange={e=>void changeDesktopGrid({hideLabels:e.target.checked})} className="w-full h-full rounded-[11px] m-0 outline-none" style={{appearance:"none",backgroundColor:gridConfig.hideLabels?"var(--c-success)":"var(--c-page-body-bg)",transition:"0.2s"}}/>
-                    <div className="absolute w-[18px] h-[18px] bg-white rounded-full top-[2px] pointer-events-none" style={{left:gridConfig.hideLabels?20:2,transition:"0.2s",boxShadow:"0 2px 4px rgba(0,0,0,0.15)"}}/>
-                  </label>
-                </div>
-                <div className="menu-item desktop-grid-setting">
-                  <span className="card-icon card-icon-glass"><AppWindow size={20}/></span>
-                  <span className="menu-label appearance-menu-item-label">显示底部导航条</span>
-                  <label className="block w-10 h-[22px] cursor-pointer relative shrink-0 ml-auto">
-                    <input aria-label="显示底部导航条" type="checkbox" role="switch" checked={rootDraft.showDesktopRecents===true} onChange={e=>{const next={...rootDraft,showDesktopRecents:e.target.checked};void applyGlobal(next);}} className="w-full h-full rounded-[11px] m-0 outline-none" style={{appearance:"none",backgroundColor:rootDraft.showDesktopRecents?"var(--c-success)":"var(--c-page-body-bg)",transition:"0.2s"}}/>
-                    <div className="absolute w-[18px] h-[18px] bg-white rounded-full top-[2px] pointer-events-none" style={{left:rootDraft.showDesktopRecents?20:2,transition:"0.2s",boxShadow:"0 2px 4px rgba(0,0,0,0.15)"}}/>
-                  </label>
-                </div>
-                {rootDraft.showDesktopRecents && ([
-                  ["desktopHomeBarLift", "导航条位置", -30, 40, 0],
-                  ["desktopHomeBarWidth", "导航条长度", 48, 180, 92],
-                ] as const).map(([key, label, min, max, fallback]) => (
-                  <label key={key} className="menu-item desktop-grid-setting desktop-icon-size-setting">
-                    <span className="card-icon card-icon-glass"><AppWindow size={20}/></span>
-                    <span className="menu-label appearance-menu-item-label">{label}</span>
-                    <span className="desktop-icon-size-control">
+                </ThemeRowContent>
+              </label>
+              <ThemeSwitch icon={Type} label="隐藏应用名称" checked={gridConfig.hideLabels} onChange={checked=>void changeDesktopGrid({hideLabels:checked})}/>
+              <ThemeSwitch icon={AppWindow} label="显示底部导航条" checked={rootDraft.showDesktopRecents === true} onChange={checked=>void applyGlobal({...rootDraft,showDesktopRecents:checked})}/>
+              {rootDraft.showDesktopRecents && ([
+                ["desktopHomeBarLift", "导航条位置", -30, 40, 0],
+                ["desktopHomeBarWidth", "导航条长度", 48, 180, 92],
+              ] as const).map(([key, label, min, max, fallback]) => (
+                <label key={key} className={styles.row}>
+                  <ThemeRowContent icon={AppWindow} label={label}>
+                    <span className={styles.rangeControl}>
                       <input className="ui-slider" type="range" min={min} max={max} step={1} aria-label={label}
                         value={rootDraft[key] ?? fallback}
                         onChange={e => onRootDraftChange({...rootDraft, [key]: e.currentTarget.valueAsNumber})}
@@ -620,145 +570,36 @@ export function PhoneThemeApp({
                           // Native change fires on commit. Leave the thumb's drag handling to Safari.
                           if (input) input.onchange = () => void onRootApply({...rootDraft, [key]: input.valueAsNumber});
                         }}/>
-                      <span className="menu-desc tabular-nums">{rootDraft[key] ?? fallback}px</span>
+                      <span>{rootDraft[key] ?? fallback}px</span>
                     </span>
-                  </label>
-                ))}
-                {/* 状态栏开关 + 位置调节 */}
-                {(() => {
-                  const caseItem = MENU_ITEMS.find(i => i.section === "case")!;
-                  return (
-                    <div className="menu-item cursor-pointer" onClick={() => {
-                        const stored = readPwaDisplayPreference(document.cookie);
-                        setScreenPref(stored ?? (shellChannel() === "beta" ? "browser" : "fullscreen"));
-                        setShowStatusBarAdjust(true);
-                      }}>
-                      <span className="card-icon card-icon-glass"><GlassIcon name={caseItem.glass} /></span>
-                      <span className="menu-label appearance-menu-item-label">{caseItem.label}</span>
-                      <label
-                        className="block w-10 h-[22px] cursor-pointer relative shrink-0 ml-auto"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <input
-                          type="checkbox" role="switch"
-                          checked={!rootDraft.hideTopBar}
-                          onChange={(e) => { const next = { ...rootDraft, hideTopBar: !e.target.checked }; void applyGlobal(next); }}
-                          className="w-full h-full rounded-[11px] m-0 outline-none"
-                          style={{
-                            appearance: "none",
-                            backgroundColor: !rootDraft.hideTopBar ? "var(--c-success)" : "var(--c-page-body-bg)",
-                            transition: "0.2s",
-                          }}
-                        />
-                        <div className="absolute w-[18px] h-[18px] bg-white rounded-full top-[2px] pointer-events-none" style={{
-                          left: !rootDraft.hideTopBar ? 20 : 2,
-                          transition: "0.2s",
-                          boxShadow: "0 2px 4px rgba(0,0,0,0.15)",
-                        }} />
-                      </label>
-                    </div>
-                  );
-                })()}
-                <button
-                  className="menu-item"
-                  type="button"
-                  onClick={() => { setShellMode(readShellModeOverride()); setShowShellMode(true); }}
-                >
-                  <span className="card-icon card-icon-glass"><GlassIcon name="agent-computer" /></span>
-                  <span className="menu-label appearance-menu-item-label">{"显示形态"}</span>
-                </button>
-                <button type="button" className="menu-item" onClick={() => setShowTextAdjust(true)}>
-                  <span className="card-icon card-icon-glass"><GlassIcon name="text" /></span>
-                  <span className="menu-label appearance-menu-item-label">文字</span>
-                  <span className="menu-right"><IconChevronRight /></span>
-                </button>
-                <button type="button" className="menu-item" onClick={event => openThemeReset(event.currentTarget, "night")}>
-                  <span className="card-icon card-icon-glass"><RotateCcw size={20} aria-hidden="true" /></span>
-                  <span className="menu-label appearance-menu-item-label">恢复默认</span>
-                  <span className="menu-right"><IconChevronRight /></span>
-                </button>
-              </div>
-            </div>
+                  </ThemeRowContent>
+                </label>
+              ))}
+            </ThemeGroup>
 
-            {/* Section 3: 高级 — Featured card for CSS */}
-            {(() => {
-              const presetItem = MENU_ITEMS.find(i => i.section === "presets")!;
-              return (
-                <div>
-                  <h3 className="appearance-menu-section-title">Theme Presets</h3>
-                  <button
-                    className="app-card card-featured mt-2.5"
-                    type="button"
-                    onClick={openThemePresets}
-                  >
-                    <span className="card-icon" style={menuIconStyle(presetItem.color)}>
-                      <Bookmark size={21} strokeWidth={1.75} />
-                    </span>
-                    <div className="card-featured-body">
-                      <div className="card-featured-label">{presetItem.label}</div>
-                      <div className="card-featured-desc">{presetItem.desc}</div>
-                    </div>
-                    <span className="card-featured-chevron"><IconChevronRight /></span>
-                  </button>
-                </div>
-              );
-            })()}
+            <ThemeGroup title="锁屏、文字与显示">
+              <ThemeAction item="lock" icon={LockKeyhole} label="手机锁屏" desc="壁纸、时间样式与密码" onClick={()=>openSection("lock")}/>
+              <ThemeAction icon={Smartphone} label="状态栏" desc="位置、灵动岛与系统状态栏" onClick={()=>{
+                const stored = readPwaDisplayPreference(document.cookie);
+                setScreenPref(stored ?? (shellChannel() === "beta" ? "browser" : "fullscreen"));
+                setShowStatusBarAdjust(true);
+              }}/>
+              <ThemeSwitch icon={Layers} label="显示状态栏" checked={!rootDraft.hideTopBar} onChange={checked=>void applyGlobal({...rootDraft,hideTopBar:!checked})}/>
+              <ThemeAction icon={AppWindow} label="显示形态" onClick={()=>{setShellMode(readShellModeOverride());setShowShellMode(true);}}/>
+              <ThemeAction icon={Type} label="文字" onClick={()=>setShowTextAdjust(true)}/>
+            </ThemeGroup>
 
-            {/* Section 4: 高级 — Featured card for CSS */}
-            {(() => {
-              const cssItem = MENU_ITEMS.find(i => i.section === "css")!;
-              return (
-                <div>
-                  <h3 className="appearance-menu-section-title">Advanced</h3>
-                  <button
-                    className="app-card card-featured mt-2.5"
-                    type="button"
-                    data-list-item="css"
-                    onClick={() => setSection("css")}
-                  >
-                    <span className="card-icon card-icon-glass">
-                      <GlassIcon name={cssItem.glass} />
-                    </span>
-                    <div className="card-featured-body">
-                      <div className="card-featured-label">{cssItem.label}</div>
-                      <div className="card-featured-desc">{cssItem.desc}</div>
-                    </div>
-                    <span className="card-featured-chevron"><IconChevronRight /></span>
-                  </button>
-                </div>
-              );
-            })()}
+            <ThemeGroup title="预设与高级设置">
+              <ThemeAction icon={Bookmark} label="主题预设" desc="保存、切换与管理" onClick={openThemePresets}/>
+              <ThemeAction item="css" icon={Code2} label="CSS 变量" desc="自定义样式" onClick={()=>openSection("css")}/>
+              <ThemeAction icon={Download} label="主题导入 / 导出" desc="备份与迁移" onClick={()=>setShowThemeTransfer(true)}/>
+            </ThemeGroup>
 
-            {/* Section 5: 系统 — 2-column card grid */}
-            <div>
-              <h3 className="appearance-menu-section-title">System</h3>
-              <div className="card-grid mt-2.5">
-                {MENU_ITEMS.filter(item => ["transfer", "reset"].includes(item.section)).map((item) => (
-                  <button
-                    key={item.section}
-                    className="app-card card-card"
-                    type="button"
-                    onClick={event => {
-                      if (item.section === "transfer") {
-                        setShowThemeTransfer(true);
-                      } else {
-                        openThemeReset(event.currentTarget, "all");
-                      }
-                    }}
-                  >
-                    <span className="card-icon card-icon-glass">
-                      <GlassIcon name={item.glass} />
-                    </span>
-                    <span className="card-card-body">
-                      <span className="card-label">{item.label}</span>
-                      {item.desc && <span className="card-desc">{item.desc}</span>}
-                    </span>
-                    <span className="card-card-chevron" aria-hidden="true"><IconChevronRight /></span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+            <ThemeGroup title="恢复默认">
+              <ThemeAction variant="danger" icon={RotateCcw} label="恢复夜间默认" desc="保留日间和当前显示模式" onClick={event=>openThemeReset(event.currentTarget,"night")}/>
+              <ThemeAction variant="danger" icon={RotateCcw} label="恢复默认外观" desc="保留已导入的素材" onClick={event=>openThemeReset(event.currentTarget,"all")}/>
+            </ThemeGroup>
+          </section>
         ) : section === "lock" ? (
           <PhoneLockSettings standalone/>
         ) : section === "wallpaper" ? (
@@ -1205,79 +1046,49 @@ function PalettePresetPage({
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
   return (
-    <div className="theme-section-page" data-bottom-reserve>
-      <div className="flex flex-col gap-4">
-        <div>
-          <div className="grid grid-cols-4 gap-2">
-            {COLOR_ITEMS.map((seed) => {
-              const currentValue = draft.cssOverrides[seed.key] || seed.defaultValue;
-              const isActive = activeKey === seed.key;
-              return (
-                <div key={seed.key} className="flex flex-col items-center cursor-pointer" onClick={() => setActiveKey(isActive ? null : seed.key)}>
-                  <div className="relative w-full aspect-square rounded-lg overflow-hidden border-2"
-                    style={{
-                      backgroundImage: "conic-gradient(#ccc 25%, #fff 25% 50%, #ccc 50% 75%, #fff 75%)",
-                      backgroundSize: "8px 8px",
-                      borderColor: isActive ? "var(--c-icon-active)" : "var(--c-card-border)",
-                    }}>
-                    <div className="absolute inset-0" style={{ background: currentValue }} />
-                  </div>
-                  <div className="ts-10 font-medium mt-1 text-center leading-tight truncate w-full">{seed.label}</div>
-                </div>
-              );
-            })}
-          </div>
-          {activeKey && (() => {
-            const seed = COLOR_ITEMS.find(s => s.key === activeKey);
-            if (!seed) return null;
+    <div className={`theme-section-page ${styles.editor}`} data-bottom-reserve>
+      <ThemeGroup title="配色">
+        <div className={styles.swatchGrid}>
+          {COLOR_ITEMS.map((seed) => {
             const currentValue = draft.cssOverrides[seed.key] || seed.defaultValue;
-            const { hex, alpha } = parseColorAlpha(currentValue);
+            const isActive = activeKey === seed.key;
             return (
-              <div className="mt-3 rounded-xl bg-[var(--c-card)] border border-[var(--c-card-border)] overflow-hidden">
-                <label className="relative block w-full h-[120px] cursor-pointer"
-                  style={{ backgroundImage: "conic-gradient(#ccc 25%, #fff 25% 50%, #ccc 50% 75%)", backgroundSize: "12px 12px" }}>
-                  <div className="absolute inset-0" style={{ background: currentValue }} />
-                  <input type="color" value={hex}
-                    onChange={(e) => handleColorChange(seed.key, buildColor(e.target.value, alpha))}
-                    className="absolute inset-0 opacity-0 cursor-pointer" />
-                </label>
-                <div className="px-3 py-2.5 flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="ts-11 text-[var(--c-text)] flex-shrink-0">透明度</span>
-                    <input type="range" min={0} max={100} step="any"
-                      value={alpha * 100}
-                      onChange={(e) => handleColorChange(seed.key, buildColor(hex, Number(e.target.value) / 100))}
-                      className="ui-slider flex-1" />
-                    <span className="ui-slider-value">{Math.round(alpha * 100)}%</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="ts-12 font-medium">{seed.label}</span>
-                    <span className="ts-10 text-[var(--c-text)] font-mono">{seed.key}</span>
-                  </div>
-                </div>
-              </div>
+              <button type="button" key={seed.key} className={styles.swatchOption} aria-pressed={isActive} onClick={() => setActiveKey(isActive ? null : seed.key)}>
+                <span className={styles.swatch}><i style={{ background: currentValue }}/>{isActive && <span aria-hidden="true"><Check size={13} strokeWidth={2.6}/></span>}</span>
+                <span>{seed.label}</span>
+              </button>
             );
-          })()}
+          })}
         </div>
-      </div>
-      <div className="flex items-center gap-2 mt-4">
-        <button
-          type="button"
-          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] border border-black/10 bg-white px-4 text-xs font-bold text-gray-800 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-95 focus:outline-none"
-          onClick={handleReset}
-        >
-          <RotateCcw size={15} strokeWidth={1.8} />
-          <span>重置</span>
-        </button>
-        <button
-          type="button"
-          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
-          onClick={handleApplyAll}
-        >
-          <PaintBucket size={15} strokeWidth={1.8} />
-          <span>应用</span>
-        </button>
-      </div>
+      </ThemeGroup>
+      {activeKey && (() => {
+        const seed = COLOR_ITEMS.find(s => s.key === activeKey);
+        if (!seed) return null;
+        const currentValue = draft.cssOverrides[seed.key] || seed.defaultValue;
+        const { hex, alpha } = parseColorAlpha(currentValue);
+        return (
+          <ThemeGroup title={seed.label}>
+            <div className={styles.swatchEditor}>
+              <label className={styles.swatchPreview}>
+                <span style={{ background: currentValue }} />
+                <input aria-label={`选择${seed.label}`} type="color" value={hex}
+                  onChange={(e) => handleColorChange(seed.key, buildColor(e.target.value, alpha))}/>
+              </label>
+              <label className={styles.materialSlider}>
+                <span><span>透明度</span><span>{Math.round(alpha * 100)}%</span></span>
+                <input aria-label="透明度" type="range" min={0} max={100} step="any" value={alpha * 100}
+                  onChange={(e) => handleColorChange(seed.key, buildColor(hex, Number(e.target.value) / 100))}
+                  className="ui-slider" />
+              </label>
+              <code className={styles.caption}>{seed.key}</code>
+            </div>
+          </ThemeGroup>
+        );
+      })()}
+      <ThemeGroup title="主题色设置">
+        <ThemeAction icon={PaintBucket} label="应用" onClick={handleApplyAll} navigate={false}/>
+        <ThemeAction icon={RotateCcw} label="重置" onClick={handleReset} variant="danger" navigate={false}/>
+      </ThemeGroup>
     </div>
   );
 }
@@ -1933,18 +1744,9 @@ function WallpaperPage({
 
   return (
     <div className="theme-section-page" data-bottom-reserve style={{ gap: 14 }}>
-      {/* Upload button */}
-      <div className="flex flex-col items-center justify-center pt-2 pb-4 border-b border-black/5">
-        <button
-          type="button"
-          className="inline-flex items-center justify-center gap-1.5 rounded-[20px] bg-black px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
-          onClick={() => fileRef.current?.click()}
-        >
-          <Plus size={15} strokeWidth={1.8} />
-          {"\u6DFB\u52A0\u58C1\u7EB8"}
-        </button>
-        <p className="mt-3 text-[calc(11px*var(--app-text-scale,1))] font-medium text-gray-400">上传并管理个性化桌面壁纸</p>
-      </div>
+      <ThemeGroup title="桌面壁纸">
+        <ThemeAction icon={Plus} label="添加壁纸" onClick={()=>fileRef.current?.click()} navigate={false}/>
+      </ThemeGroup>
       <input
         ref={fileRef}
         type="file"
@@ -2037,23 +1839,19 @@ function WallpaperPage({
       {/* Wallpaper library grid */}
       {library.length > 0 ? (
         <div className="wp-grid">
-          {library.map((assetId) => {
+          {library.map((assetId, index) => {
             const isActive = draft.wallpaperAssetId === assetId;
             const src = thumbs[assetId];
             return (
-              <div
-                key={assetId}
-                className={`wp-card${isActive ? " wp-card-active" : ""}`}
-                onClick={() => handleSelect(assetId)}
-                role="button"
-                tabIndex={0}
-              >
-                {src ? (
-                  <img className="wp-card-img" src={src} alt="" />
-                ) : (
-                  <div className="wp-card-img bg-[var(--c-page-body-bg)]" />
-                )}
-                {isActive && <span className="wp-card-badge">{"\u4F7F\u7528\u4E2D"}</span>}
+              <div key={assetId} className={`wp-card${isActive ? " wp-card-active" : ""}`}>
+                <button type="button" className={styles.wallpaperPick} aria-pressed={isActive} aria-label={`壁纸 ${index + 1}`} onClick={()=>handleSelect(assetId)}>
+                  {src ? (
+                    <img className="wp-card-img" src={src} alt="" />
+                  ) : (
+                    <span className="wp-card-img bg-[var(--c-page-body-bg)]" />
+                  )}
+                  {isActive && <span className="wp-card-badge">使用中</span>}
+                </button>
                 <button
                   type="button"
                   className="ui-card-delete"

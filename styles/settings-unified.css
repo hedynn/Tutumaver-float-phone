@@ -1,13 +1,32 @@
 /* Settings share one grouped surface; scoped to the Settings application. */
 .settings-unified {
- --settings-background:#f2f2f7; --settings-card:#fff; --settings-field:var(--ui-picker-light);
- --settings-ink:#202124; --settings-muted:#74747b; --settings-border:rgba(60,60,67,.12);
+ --settings-background:var(--native-system-group); --settings-card:var(--native-system-panel); --settings-field:var(--native-system-field);
+ --settings-ink:var(--native-system-ink); --settings-muted:var(--native-system-muted); --settings-border:var(--native-system-hair);
  --c-card:var(--settings-card); --c-surface:var(--settings-field);
  --c-text:var(--settings-ink); --c-text-title:var(--settings-ink);
  --c-border:var(--settings-border); --c-page-body-bg:var(--settings-background); --c-header-bg:var(--settings-background); --c-panel:var(--settings-card); --c-input:var(--settings-field); --surface-card:var(--settings-card); --surface-inset:var(--settings-field); background:var(--settings-background);color:var(--settings-ink);
 }
 .settings-main-menu :is(.card-desc,.card-featured-desc,.settings-account-sub){color:#797e85}
 [data-phone-appearance="night"] .settings-main-menu :is(.card-desc,.card-featured-desc,.settings-account-sub){color:var(--settings-muted)}
+.settings-main-menu {
+  gap: 18px;
+}
+.native-settings-page-title {
+  margin: 2px 2px 0;
+  font-size: calc(31px * var(--app-text-scale,1));
+  line-height: 1.2;
+  font-weight: 720;
+  letter-spacing: -.035em;
+  color: var(--settings-ink);
+}
+.binding-native-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.settings-unified .native-settings-control > .ui-toggle[data-checked] {
+  background-color: var(--native-system-green);
+}
 /* Keep the detail title centered between equally sized header columns. */
 .settings-unified .page-header-content:has(.settings-detail-actions) {
   --action-width: 34px;
@@ -51,7 +70,7 @@
 .settings-unified :is(.binding-choice-card-large,.binding-choice-card-small){min-height:86px}
 .settings-unified .binding-global-primary-row{grid-template-columns:repeat(2,minmax(0,1fr))}
 .settings-unified :is(.modal-overlay,.binding-picker-overlay){position:absolute;inset:0;display:flex;align-items:center!important;justify-content:center;padding:20px;background:rgba(0,0,0,.30);box-sizing:border-box}
-.settings-unified :is(.modal-dialog,.binding-picker-dialog){background:var(--settings-card)!important;color:var(--settings-ink);border-radius:22px!important;border:0!important;box-shadow:0 16px 55px #0002!important;width:100%;max-width:440px;max-height:calc(100% - 24px);overflow-y:auto;min-height:0;bottom:auto!important;margin:0!important}
+.settings-unified :is(.modal-dialog:not(.native-confirm-dialog),.binding-picker-dialog){background:var(--settings-card)!important;color:var(--settings-ink);border-radius:22px!important;border:0!important;box-shadow:0 16px 55px #0002!important;width:100%;max-width:440px;max-height:calc(100% - 24px);overflow-y:auto;min-height:0;bottom:auto!important;margin:0!important}
 .settings-unified :is(.binding-sheet-option,.binding-aux-option){background:var(--settings-card);color:var(--settings-ink)}
 .settings-unified .binding-sheet-option[data-selected=true]{background:var(--settings-field)}
 .settings-unified .settings-prompt-dialog{display:flex;flex-direction:column;gap:14px;padding:20px;overflow:hidden}
@@ -60,7 +79,7 @@
 .settings-unified .settings-dialog-heading button{padding:6px;border:0;border-radius:50%;background:var(--settings-field);color:inherit}
 .settings-unified .settings-prompt-text{width:100%;min-height:160px;height:36vh;max-height:360px;resize:vertical;overflow:auto;padding:13px;line-height:1.7;font-size:calc(14px * var(--app-text-scale,1));box-sizing:border-box}
 .settings-unified .settings-prompt-actions{display:flex;justify-content:space-between;gap:12px;flex:none}
-[data-phone-appearance="night"] .settings-unified{--settings-background:#1c1c1e;--settings-card:#2c2c2e;--settings-field:var(--ui-picker-night);--settings-ink:#f2f2f7;--settings-muted:#aaaab1;--settings-border:rgba(255,255,255,.12);color-scheme:dark}
+[data-phone-appearance="night"] .settings-unified{color-scheme:dark}
 
 .settings-unified :is(.menu-label,.binding-choice-label,.binding-choice-value){color:var(--settings-ink)}
 .settings-unified .binding-picker-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
@@ -94,7 +113,7 @@
 .settings-unified .user-identity-dialog > .modal-body{min-height:0;overflow-y:auto}
 
 /* Sheets centered by Settings are complete cards, including the scrolling edge. */
-.settings-unified .modal-sheet {
+.settings-unified .modal-sheet:not(.native-action-sheet) {
  border-radius:22px!important;
  width:100%;max-width:440px;max-height:calc(100% - 24px);min-height:0;
  background:var(--settings-card);color:var(--settings-ink);

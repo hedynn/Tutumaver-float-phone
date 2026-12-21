@@ -30,17 +30,18 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const native = !overlayClassName && !dialogClassName;
   return (
     <div className={`modal-overlay ${overlayClassName ?? ""}`} data-ui="modal" onClick={onCancel}>
-      <div className={`modal-dialog ${dialogClassName ?? ""}`} data-ui="modal-dialog" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal-dialog ${native ? "native-confirm-dialog" : dialogClassName ?? ""}`} data-ui="modal-dialog" role="alertdialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header" data-ui="modal-header">
-          {Icon && <div className="ui-icon-circle" data-variant={variant === "default" ? undefined : variant}><Icon size={20} /></div>}
+          {Icon && <div className="ui-icon-circle" data-variant={variant === "default" ? undefined : variant} aria-hidden="true"><Icon size={native ? 18 : 20} /></div>}
           <h3 className="modal-title">{title}</h3>
         </div>
         {message && <div className="modal-body" data-ui="modal-body"><p>{message}</p></div>}
         <div className="modal-footer" data-ui="modal-footer">
-          {cancelLabel && <button className="ui-btn ui-btn-ghost" onClick={onCancel}>{cancelLabel}</button>}
-          <button className={`ui-btn ui-btn-${variant === "default" ? "primary" : variant}`} onClick={onConfirm}>{confirmLabel}</button>
+          {cancelLabel && <button type="button" className="ui-btn ui-btn-ghost" onClick={onCancel}>{cancelLabel}</button>}
+          <button type="button" className={`ui-btn ui-btn-${variant === "default" ? "primary" : variant}`} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>
     </div>
@@ -105,13 +106,13 @@ export function BottomSheet({
   // modal-overlay-bottom 贴到底，否则 .modal-sheet 那套「只有上圆角 + 向上滑入」
   // 的样式会浮在屏幕中间、下沿方角悬空，看着就像坏了。
   return (
-    <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={onClose}>
-      <div className="modal-sheet" data-ui="modal-sheet" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay modal-overlay-bottom native-sheet-overlay" data-ui="modal" onClick={onClose}>
+      <div className="modal-sheet native-action-sheet" data-ui="modal-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header" data-ui="modal-header">
-          <button className="modal-header-btn modal-header-btn-muted" onClick={onClose}><X size={18} /></button>
+          <button type="button" aria-label="关闭" className="modal-header-btn modal-header-btn-muted" onClick={onClose}><X size={18} /></button>
           <h3 className="modal-title">{title}</h3>
           {onDone ? (
-            <button className="modal-header-btn modal-header-btn-action" onClick={onDone}><Check size={18} /></button>
+            <button type="button" aria-label="完成" className="modal-header-btn modal-header-btn-action" onClick={onDone}><Check size={18} /></button>
           ) : (
             <span style={{ width: 28 }} />
           )}

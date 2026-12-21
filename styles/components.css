@@ -2,6 +2,32 @@
    Modal / Overlay Classes (.modal-*)
    ══════════════════════════════════════════ */
 
+:root {
+  --native-system-group: #f2f2f7;
+  --native-system-panel: #fff;
+  --native-system-field: #ececf1;
+  --native-system-ink: #1c1c1e;
+  --native-system-muted: #5f6066;
+  --native-system-hair: rgb(60 60 67 / 16%);
+  --native-system-action: #005fc4;
+  --native-system-danger: #c72134;
+  --native-system-green: #2abc60;
+  --native-system-pressed: #f2f2f7;
+  --native-system-radius: 13px;
+}
+[data-phone-appearance="night"] {
+  --native-system-group: #1c1c1e;
+  --native-system-panel: #2c2c2e;
+  --native-system-field: #3a3a3c;
+  --native-system-ink: #f2f2f7;
+  --native-system-muted: #b8b8be;
+  --native-system-hair: rgb(235 235 245 / 18%);
+  --native-system-action: #8bc0ff;
+  --native-system-danger: #ff8089;
+  --native-system-green: #30c664;
+  --native-system-pressed: #3a3a3c;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -132,6 +158,66 @@
 .modal-dialog .modal-footer .ui-btn {
   flex: 1;
 }
+
+/* Opt-in material for ordinary shared dialogs only. Caller-owned placement,
+   forms, invites and call windows retain their own geometry. */
+.modal-dialog.native-confirm-dialog {
+  width: min(285px, calc(100% - 42px));
+  max-width: 285px;
+  padding: 0;
+  gap: 0;
+  background: var(--native-system-panel);
+  color: var(--native-system-ink);
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 9px 36px rgb(0 0 0 / 17%);
+}
+.native-confirm-dialog.modal-dialog > .modal-header { padding: 17px 17px 10px; text-align: center; }
+.native-confirm-dialog .modal-title { color: var(--native-system-ink); font-size: calc(17px * var(--app-text-scale,1)); font-weight: 660; }
+.native-confirm-dialog .modal-header .ui-icon-circle {
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: var(--native-system-field);
+  box-shadow: none;
+}
+.native-confirm-dialog.modal-dialog > .modal-body { flex: 0 1 auto; padding: 0 17px 16px; }
+.native-confirm-dialog.modal-dialog > .modal-body p {
+  color: var(--native-system-muted);
+  font-size: calc(13px * var(--app-text-scale,1));
+  overflow-wrap: anywhere;
+}
+.native-confirm-dialog.modal-dialog > .modal-footer {
+  flex: none;
+  display: flex;
+  gap: 0;
+  border-top: 1px solid var(--native-system-hair);
+}
+.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn {
+  min-height: 47px;
+  border-radius: 0;
+  padding: 8px 10px;
+  background: transparent;
+  color: var(--native-system-action);
+  font-size: calc(15px * var(--app-text-scale,1));
+  box-shadow: none;
+}
+.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn + .ui-btn { border-inline-start: 1px solid var(--native-system-hair); }
+.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-ghost { font-weight: 470; }
+.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-danger { color: var(--native-system-danger); }
+.native-sheet-overlay.modal-overlay-bottom { padding: 0 11px max(8px, env(safe-area-inset-bottom, 0px)); }
+.native-action-sheet.modal-sheet {
+  max-width: 442px;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 17px;
+  color: var(--native-system-ink);
+  background: var(--native-system-panel);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 14%);
+}
+.native-action-sheet > .modal-header { border-color: var(--native-system-hair); }
+.native-action-sheet .modal-title { color: var(--native-system-ink); font-size: calc(16px * var(--app-text-scale,1)); }
+.native-action-sheet > .modal-body { min-height: 0; overscroll-behavior: contain; }
 
 .cloud-deployment-scope-dialog {
   width: min(84%, 340px);
@@ -2372,6 +2458,83 @@
 /* ══════════════════════════════════════════
    Menu Group System (.menu-*)
    ══════════════════════════════════════════ */
+
+/* Shared one-level Settings groups. Heading/description remain outside the surface. */
+.native-settings-group { min-width: 0; }
+.native-settings-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 22px;
+  margin: 0 12px 6px;
+  color: var(--native-system-muted);
+}
+.native-settings-group-heading h3 { margin: 0; font-size: calc(13px * var(--app-text-scale,1)); font-weight: 540; }
+.native-settings-list {
+  display: flex;
+  flex-direction: column;
+  background: var(--native-system-panel);
+  color: var(--native-system-ink);
+  border-radius: var(--native-system-radius);
+  overflow: hidden;
+}
+.native-settings-row {
+  min-width: 0;
+  min-height: 49px;
+  width: 100%;
+  padding: 10px 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  border: none;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.native-settings-row + .native-settings-row { border-top: 1px solid var(--native-system-hair); }
+button.native-settings-row { cursor: pointer; }
+button.native-settings-row:active { background: var(--native-system-pressed); }
+.native-settings-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 27px;
+  flex: 0 0 26px;
+  color: var(--native-system-action);
+}
+.native-settings-icon > :is(svg,img) { width: 20px; height: 20px; object-fit: contain; }
+.native-settings-icon .binding-choice-icon {
+  color: var(--native-system-action);
+  background: transparent;
+  width: 26px;
+  height: 26px;
+}
+.native-settings-icon .binding-choice-icon svg { width: 19px; height: 19px; }
+.native-settings-copy {
+  min-width: 0;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 3px;
+}
+.native-settings-label { font-size: calc(15px * var(--app-text-scale,1)); font-weight: 560; line-height: 1.25; overflow-wrap: anywhere; }
+.native-settings-description { font-size: calc(12px * var(--app-text-scale,1)); color: var(--native-system-muted); line-height: 1.4; overflow-wrap: anywhere; }
+.native-settings-value {
+  max-width: 38%;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(13px * var(--app-text-scale,1));
+  color: var(--native-system-muted);
+}
+.native-settings-chevron { align-self: center; flex: none; color: var(--native-system-muted); opacity: .77; }
+.native-settings-control { flex: none; display: inline-flex; align-items: center; }
+.native-settings-inline { display: inline-flex; align-items: center; gap: 4px; }
 
 .menu-group {
   display: flex;
