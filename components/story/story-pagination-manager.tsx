@@ -1,5 +1,6 @@
 "use client";
 
+import { StorySearch, type StorySearchTarget } from "./story-search";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeftIcon,
@@ -34,6 +35,8 @@ type StoryPaginationManagerProps = {
   onGroupCreate: (characterIds: string[], name: string) => void;
   onGroupRename: (groupId: string, name: string) => void;
   onGroupDelete: (groupId: string) => void;
+  summaryTag?: string;
+  onSearchResult: (hit: StorySearchTarget) => void;
   onSessionSelect: (sessionId: string) => void;
   onBranchCreate: (input: StoryBranchCreateInput) => void;
   onBranchDelete: (sessionIds: string[]) => void;
@@ -61,6 +64,7 @@ function AvatarCollage({ characters, large = false, customAvatar }: { characters
 }
 
 export function StoryPaginationManager(props: StoryPaginationManagerProps) {
+  const [searchOpen, setSearchOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(Boolean(props.onDirectClose));
   const closeCatalog = props.onDirectClose ?? (() => setCatalogOpen(false));
   const [groupModalOpen, setGroupModalOpen] = useState(false);
@@ -223,9 +227,15 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
             <span><strong>分线剧情</strong><small>{Math.max(0, props.sessions.length - 1)} 条分线 · 打开目录管理</small></span>
             <ChevronRightIcon width={16} />
           </button>
+          <button type="button" onClick={() => setSearchOpen(true)}>
+            <span><strong>搜索剧情记录</strong><small>按关键词查找对话和正文</small></span>
+            <ChevronRightIcon width={16} />
+          </button>
         </div>
       </section>
 
+      {searchOpen && <StorySearch sessions={props.sessions} activeId={props.activeSessionId}
+        summaryTag={props.summaryTag} onSelect={props.onSearchResult} onBack={() => setSearchOpen(false)} />}
       {catalogOpen ? (
         <div className="story-catalog-overlay">
           <header className="story-settings-header">

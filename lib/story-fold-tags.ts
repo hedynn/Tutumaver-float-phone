@@ -17,3 +17,11 @@ export function foldStorySummary(text: string, summaryTag = "summary"): string {
     ? "\n<!--RHR-FOLD:summary-->\n" + body.trim() + "\n<!--/RHR-FOLD-->\n"
     : match);
 }
+
+export function storyBody(text: string, summaryTag?: string) {
+  return foldStorySummary(text, summaryTag)
+    .replace(/<!--RHR-FOLD:[\s\S]*?<!--\/RHR-FOLD-->/gi, "")
+    .replace(/<(think|thinking|story_status|story_theater|style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<\/?[a-z][^>]*>/gi, "")
+    .trim();
+}

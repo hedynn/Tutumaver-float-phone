@@ -1647,3 +1647,47 @@
 .story-reply-versions .story-reply-fork {
   color: var(--c-story-heading, #1e293b);
 }
+
+/* 剧情记录搜索 */
+.story-search-field, .story-search-scope {
+  display: flex;
+  align-items: center;
+  margin: 12px 16px 0;
+  padding: 0 10px;
+  gap: 7px;
+  background: color-mix(in srgb, var(--c-story-sub, #888) 12%, transparent);
+  color: var(--c-story-sub, #888);
+  border-radius: 11px;
+}
+.story-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--c-story-text, #222);
+  font: 16px var(--story-font);
+}
+.story-search-field input::placeholder { color: var(--c-story-sub, #888); font-size: 13px; }
+.story-search-scope { padding: 3px; gap: 0; }
+.story-search-scope button, .story-search-hit {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 400 calc(13px * var(--app-text-scale, 1))/1.65 var(--story-font);
+}
+.story-search-scope button { flex: 1; min-height: 33px; border-radius: 9px; }
+.story-search-scope button[aria-pressed="true"] {
+  background: var(--c-story-bubble-bg, #fff);
+  color: var(--c-story-text, #222);
+}
+.story-search-hit {
+  display: block;
+  width: 100%;
+  padding: 14px 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+}
+.story-search-hit small { display: block; margin-bottom: 5px; color: var(--c-story-sub, #888); }

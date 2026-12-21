@@ -3,7 +3,7 @@
 import { OfflineImageComposeDialog } from "@/components/chat/offline-image-attachment";
 import { useOfflineImageUrl } from "@/components/chat/offline-image-url";
 import { formatChatUiTime } from "@/lib/chat-time";
-import { foldStorySummary, storyFoldTags } from "@/lib/story-fold-tags";
+import { storyBody, storyFoldTags } from "@/lib/story-fold-tags";
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, History, ImagePlus, PenLine, SendHorizontal, Pencil, RotateCcw, Smile, Trash2 } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { StickerPanel } from "@/components/chat/emoji-panel";
@@ -59,6 +59,7 @@ function MiniPhoneIcon({ size = 18 }: { size?: number }) {
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import { Avatar } from "@/components/ui/primitives";
 import { StoryHtmlRenderer, type StoryVoiceSegment } from "@/components/ui/story-html-renderer";
+import { findStoryRange, type StorySearchTarget } from "./story-search";
 import { StorySettingsPage, STORY_DEFAULT_STATUS_RENDER, STORY_DEFAULT_THEATER_RENDER } from "@/components/story/story-settings-page";
 import { loadCharacters } from "@/lib/character-storage";
 import { captureStoryReading, restoreStoryReading } from "@/lib/story-reading-position";
@@ -204,14 +205,6 @@ function isAbortLikeError(error: unknown): boolean {
   if (error instanceof DOMException && error.name === "AbortError") return true;
   if (error instanceof Error) return error.name === "AbortError" || /aborted|abort/i.test(error.message);
   return false;
-}
-
-function storyBody(text: string, summaryTag?: string) {
-  return foldStorySummary(text, summaryTag)
-    .replace(/<!--RHR-FOLD:[\s\S]*?<!--\/RHR-FOLD-->/gi, "")
-    .replace(/<(think|thinking|story_status|story_theater|style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
-    .replace(/<\/?[a-z][^>]*>/gi, "")
-    .trim();
 }
 
 const StoryCardStats = memo(function StoryCardStats({ text, summaryTag, number, date }: {
@@ -577,6 +570,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [autoReading, setAutoReading] = useState(false);
   const [currentReadExpanded, setCurrentReadExpanded] = useState(false);
+  const searchTarget = useRef<StorySearchTarget | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const shellInnerRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef(true);
@@ -918,7 +912,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       stageScrollMemoRef.current = node.scrollTop;
       return;
     }
-    if (!shouldStickToBottom) return;
+    if (searchTarget.current || !shouldStickToBottom) return;
 
     autoBottomLockRef.current = true;
     scrollStoryToBottom();
@@ -1114,7 +1108,11 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     if (!node || !snapshot) return;
     const contentChanged = snapshot.sessionId !== activeSessionIdRef.current
       || snapshot.messageCount !== messagesLengthRef.current;
-    if (contentChanged) {
+    const hit = searchTarget.current;
+    searchTarget.current = null;
+    const row = hit && Array.from(node.querySelectorAll<HTMLElement>("[data-story-message-id]"))
+      .find(item => item.dataset.storyMessageId === hit.messageId);
+    if (!row && contentChanged) {
       // 设置期间切换了角色或有新消息：贴到底部看最新内容（贴底 effect 在设置
       // 打开期间已按旧依赖跑过空转，返回时不会再触发，需要在这里补一次）
       autoBottomLockRef.current = true;
@@ -1125,7 +1123,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       return () => stickTimers.forEach((id) => window.clearTimeout(id));
     }
     const target = stageScrollMemoRef.current;
-    if (target <= 0) return;
+    if (!row && target <= 0) return;
+    const range = row && hit ? findStoryRange(row, hit) : null;
     autoBottomLockRef.current = false; // 恢复期间不要被贴底逻辑拽走
     // .story-stage 的 CSS scroll-behavior:smooth 会把 scrollTop 赋值变成
     // 平滑滚动动画（表现为"返回后看着页面从顶部一路滑下来"，很晕）。
@@ -1142,7 +1141,10 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     const apply = () => {
       if (cancelled) return;
       const max = Math.max(0, node.scrollHeight - node.clientHeight);
-      node.scrollTop = Math.min(target, max);
+      const position = row
+        ? node.scrollTop + (range || row).getBoundingClientRect().top - node.getBoundingClientRect().top - node.clientHeight * 0.3
+        : target;
+      node.scrollTop = Math.max(0, Math.min(position, max));
     };
     apply();
     // iOS 上刚挂载的容器同帧写 scrollTop 偶发不生效；rAF 回调仍在首帧
@@ -2087,6 +2089,23 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
           }}
           onGroupDelete={handleStoryGroupDelete}
           onSessionSelect={handleStorySessionSelect}
+          onSearchResult={(hit) => {
+            const session = ownerSessions.find(item => item.id === hit.sessionId);
+            if (!session) return;
+            const history = loadStoryMessages(session.id);
+            const index = history.findIndex(item => item.id === hit.messageId);
+            if (index < 0) return;
+            searchTarget.current = hit;
+            setAutoReading(false);
+            if (session.id !== activeSessionId) activateStorySession(session);
+            else setStoryVersionPreviews(prev => {
+              const next = { ...prev };
+              delete next[hit.messageId];
+              return next;
+            });
+            setVisibleMessageCount(count => Math.max(count, history.length - index));
+            setSettingsOpen(false);
+          }}
           onBranchCreate={handleStoryBranchCreate}
           onBranchDelete={handleStoryBranchDelete}
           onSessionUpdate={handleStorySessionUpdate}

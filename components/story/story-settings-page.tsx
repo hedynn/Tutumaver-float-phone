@@ -1,5 +1,6 @@
 "use client";
 
+import type { StorySearchTarget } from "./story-search";
 import { DEFAULT_STORY_FOLD_TAGS } from "@/lib/story-fold-tags";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, PhotoIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/24/solid";
@@ -42,6 +43,7 @@ type StorySettingsPageProps = {
   onGroupCreate: (characterIds: string[], name: string) => void;
   onGroupRename: (groupId: string, name: string) => void;
   onGroupDelete: (groupId: string) => void;
+  onSearchResult: (hit: StorySearchTarget) => void;
   onSessionSelect: (sessionId: string) => void;
   onBranchCreate: (input: StoryBranchCreateInput) => void;
   onBranchDelete: (sessionIds: string[]) => void;
@@ -516,6 +518,8 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           onGroupCreate={props.onGroupCreate}
           onGroupRename={props.onGroupRename}
           onGroupDelete={props.onGroupDelete}
+          onSearchResult={props.onSearchResult}
+          summaryTag={props.boundPreset?.story_summary_tag}
           onSessionSelect={props.onSessionSelect}
           onBranchCreate={props.onBranchCreate}
           onBranchDelete={props.onBranchDelete}
