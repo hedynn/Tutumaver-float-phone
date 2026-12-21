@@ -744,10 +744,10 @@
           background: var(--c-story-input-bar, var(--c-story-meta-bg, #ffffff));
           border-top: 1px solid rgba(100,116,139,.08);
           min-height: 52px;
-          padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
+          padding: 8px 6px calc(env(safe-area-inset-bottom, 0px) + 8px) 12px;
           display: flex;
           align-items: flex-end;
-          gap: 8px;
+          gap: 4px;
           transition: none;
         }
         .story-composer:focus-within {
@@ -1083,7 +1083,7 @@
         .story-mini-phone-composer button:disabled { opacity:.32; }
         .story-phone-stickers > div { height: min(165px, 23vh); }
         .story-send-btn {
-          width: 38px;
+          width: 34px;
           height: 38px;
           flex-shrink: 0;
           border-radius: 0;
@@ -1108,7 +1108,7 @@
           color: var(--story-idle-color);
           opacity: 1;
         }
-        .story-send-btn + .story-send-btn { margin-left: -8px; }
+        .story-send-btn + .story-send-btn { margin-left: -4px; }
         .story-generating-head {
           transition: opacity 0.18s ease;
         }

@@ -263,6 +263,29 @@ function parseLegacyStoryVoiceMarker(inner: string): { text: string; speaker?: s
     return { speaker: separator[1].trim(), text: separator[2].trim() };
 }
 
+// A punctuation mark before a closing star followed by Han text can make
+// Markdown treat that star as an opener. Supply a temporary word boundary
+// inside matching delimiters, without changing stored text or inserting HTML.
+function parseStoryMarkdown(source: string): string {
+    let boundary = "STORYCJKEDGE";
+    while (source.includes(boundary)) boundary += "X";
+    const prepared = source.replace(
+        /(?<![\\*~])(\*{1,3}|~~)(?![*~\s])([^*~\r\n<>\x60]+?)(?<!\\)\1(?![*~])/gu,
+        (whole, mark: string, body: string, offset: number) => {
+            if (!/\p{Script=Han}/u.test(body)) return whole;
+            const left = source[offset - 1] || "";
+            const right = source[offset + whole.length] || "";
+            const open = /[\p{L}\p{N}]/u.test(left) && /^\p{P}/u.test(body);
+            const close = /[\p{L}\p{N}]/u.test(right) && /\p{P}$/u.test(body);
+            const trailing = /[ \t\u3000]$/u.test(body);
+            if (!open && !close && !trailing) return whole;
+            return mark + (open ? boundary : "") + body + (close || trailing ? boundary : "") + mark;
+        },
+    );
+    const html = marked.parse(prepared, { async: false }) as string;
+    return prepared === source ? html : html.split(boundary).join("");
+}
+
 function MarkdownSegment({
     content,
     scopeClass,
@@ -347,7 +370,7 @@ function MarkdownSegment({
             .replace(/(>)\s*\n\n\s*(<)/g, "$1\n$2");       // remove blank lines between HTML tags
 
         // 1. Markdown → HTML
-        const rawHtml = marked.parse(preprocessed, { async: false }) as string;
+        const rawHtml = parseStoryMarkdown(preprocessed);
 
         // 2. Strip only <script> tags (security), keep everything else as-is
         //    No DOMPurify — regex-processed HTML is user-configured and trusted
