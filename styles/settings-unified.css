@@ -45,8 +45,15 @@
 .settings-unified .settings-option-group{overflow:hidden}
 .settings-unified .ai-media-row{padding:15px 16px;min-height:52px;border-bottom:1px solid var(--settings-border);background:transparent;color:var(--settings-ink);font-size:calc(14.4px * var(--app-text-scale,1));font-weight:700}
 .settings-unified .ai-media-row:last-child{border-bottom:0}
-.settings-unified .ai-media-row select{max-width:53%;padding:7px 9px}
+.settings-unified .ai-media-row > .native-picker{margin-inline-start:auto;flex:0 0 auto;font-size:calc(13.5px * var(--app-text-scale,1));font-weight:400}
+.settings-unified .image-settings-page .ai-media-row:has(> .native-picker){flex-wrap:wrap;row-gap:2px;padding-block:10px}
+.settings-unified .image-settings-page .ai-media-row:has(.settings-row-description){flex-wrap:nowrap;padding-block:15px}
+.settings-unified .image-settings-page details > .ai-media-platform-settings > .ai-media-row{border-bottom:0}
+.settings-unified .image-settings-page details > .ai-media-platform-settings + .ai-media-platform-settings{border-top:1px solid var(--settings-border)}
 .settings-unified .ai-media-note{line-height:1.65;margin:9px 4px 0;opacity:1}
+/* Keep card footnotes out of the page-level spacing between groups. */
+.settings-unified .settings-card-with-note{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.settings-unified .settings-card-with-note > .menu-desc{line-height:1.5;margin:0 16px;opacity:1}
 .settings-unified .settings-row-description{display:block;color:var(--settings-muted);margin-top:5px;line-height:1.5}
 .settings-unified :is(.binding-choice-card-large,.binding-choice-card-small){min-height:86px}
 .settings-unified .binding-global-primary-row{grid-template-columns:repeat(2,minmax(0,1fr))}

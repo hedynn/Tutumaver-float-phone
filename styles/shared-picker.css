@@ -1,5 +1,4 @@
-/* Native form pickers share the same fill as Settings' API configuration fields.
- * Keep sizing, typography, native option menus, and bespoke app controls. */
+/* Shared single-choice pickers. */
 :root {
   --ui-picker-light: #f2f2f7;
   --ui-picker-radius: 11px;
@@ -14,30 +13,61 @@
 .chat-app[data-chat-theme="dark"] { --ui-picker-fill: var(--c-input, #292d32); }
 .chat-app[data-chat-theme="light"] { --ui-picker-fill: var(--ui-picker-light); }
 
-/* The chat voice controls use a boxed native selector. Leave plain selects
- * to their owning component, including the unboxed Time Letters choices. */
-select.chat-user-voice-select {
-  background-color: var(--ui-picker-fill);
-  border-radius: var(--ui-picker-radius);
+/* Important layer wins over legacy app themes, including dark mode. */
+@layer native-pickers {
+  select:not([multiple], [size]:not([size="1"], [size="0"])) {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    background: transparent var(--ui-picker-chevron) no-repeat right center / 14px 14px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding-inline: 0 18px !important;
+    text-align: right !important;
+    text-align-last: right !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    field-sizing: content;
+  }
+
+  .quick-action-select-shell, .model-combobox-field, .model-combobox-field > input {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .quick-action-select-shell > select {
+    background-image: none !important;
+    padding-inline-end: 0 !important;
+  }
+  .model-combobox-field > input {
+    text-align: right !important;
+    padding-inline-end: 0 !important;
+  }
 }
 
-/* Render a neutral chevron where Safari would otherwise paint its own solid gray button.
- * Keep listboxes, app-owned custom wrappers, and their existing arrows untouched. */
-:is(select.chat-user-voice-select, .settings-unified select.ui-select):not([multiple], [size]) {
-  -webkit-appearance: none;
-  appearance: none;
-  background-image: var(--ui-picker-chevron);
-  background-repeat: no-repeat;
-  background-position: right 8px center;
-  background-size: 12px;
-  padding-inline-end: 24px;
-  text-overflow: ellipsis;
+.native-picker {
+  position: relative;
+  display: inline-grid;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding-inline-end: 18px;
+  box-sizing: border-box;
+  background: var(--ui-picker-chevron) no-repeat right center / 14px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
-
-.settings-unified .model-combobox-field > input {
-  background: transparent;
-  border: 0;
+.native-picker > select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
 }
+.native-picker:has(select:focus-visible) { outline: 1px solid currentColor; }
 
 /* Only the shared component defaults consume this fill. Local transparent
  * controls must keep their existing backgrounds. */
