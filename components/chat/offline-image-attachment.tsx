@@ -11,7 +11,7 @@ import {prepareEnglishPrompt,suggestOfflineImagePrompt,suggestScenePrompt,type S
 import {loadChatOfflineTurns} from '@/lib/chat-offline-storage';
 import type {ChatSession} from '@/lib/chat-storage';
 import {loadApiConfigs,loadBindingConfig,resolveBinding,resolveUserIdentity} from '@/lib/settings-storage';
-import {resolveImageSubjects} from '@/lib/image-subjects';
+import {appearanceText,resolveImageSubjects} from '@/lib/image-subjects';
 import {boundImageSettings,isNaiImageModel,generateImageFromConfiguredApi} from '@/lib/image-generation-service';
 import {describeOfflinePhoto} from '@/lib/photo-library-vision';
 import {useOfflineImageUrl} from './offline-image-url';
@@ -62,8 +62,8 @@ export function OfflineImageComposeDialog({target,session,story,characterId,onCl
      focus:focus.trim(),language,
      subject:duo?'仅角色和用户两人':character?'仅角色':user?'仅用户':'路人或场景，不加入角色与用户',
      appearance:{
-       character:character?cached(imageSettings.characterReferences?.[characterId]?.featurePrompt):'',
-       user:identity?cached(imageSettings.userReferences?.[identity.id]?.featurePrompt):'',
+       character:character?cached(appearanceText(imageSettings.characterReferences?.[characterId],nai)):'',
+       user:identity?cached(appearanceText(imageSettings.userReferences?.[identity.id],nai)):'',
      },
    };
  };
@@ -131,7 +131,7 @@ export function OfflineImageComposeDialog({target,session,story,characterId,onCl
        <option value="nai">英文标签（NAI）</option>
      </select>}
    </div>
-   {language!=='zh'&&<small className="offline-image-language-hint">生成建议时一并翻译所选人物外貌。直接生图时，如需翻译会调用一次文字 API。</small>}
+   {language!=='zh'&&<small className="offline-image-language-hint">{nai?'优先使用每个人的 NAI 英文标签，留空时沿用原外貌描述。':'生成建议时一并翻译所选人物外貌。'}直接生图时，如需翻译会调用一次文字 API。</small>}
    {story&&<button type="button" className="offline-image-floor-toggle" disabled={busy||!story.text} onClick={suggest}>根据本条剧情生成建议</button>}{floors>0&&<><button type="button" className="offline-image-floor-toggle" aria-expanded={floorsOpen} onClick={()=>setFloorsOpen(v=>!v)}>根据楼层生成建议 {floorsOpen?'−':'+'}</button>{floorsOpen&&<div className="offline-image-floor-range"><label>从<input aria-label="起始楼层" type="number" min={1} max={floors} value={from} onChange={e=>setFrom(Number(e.target.value))}/></label><label>到<input aria-label="结束楼层" type="number" min={from} max={floors} value={to} onChange={e=>setTo(Number(e.target.value))}/></label><button type="button" disabled={busy||from<1||to<from||to>floors} onClick={suggest}>生成建议</button></div>}</>}
    <label>生图提示词<textarea aria-label="生图提示词" disabled={busy} placeholder="手动填写，或在上方生成建议" value={prompt} maxLength={16000} onChange={e=>setPrompt(e.target.value)}/></label>
    <button type="button" className="offline-image-generate" disabled={busy||!prompt.trim()} onClick={generate}>{busy?'处理中…':preview?'重新生成':'生成图片'}</button></div>}

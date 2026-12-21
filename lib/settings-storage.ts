@@ -782,6 +782,7 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
             assetId: typeof rawRef.assetId === "string" && rawRef.assetId ? rawRef.assetId : undefined,
             updatedAt: typeof rawRef.updatedAt === "number" ? rawRef.updatedAt : Date.now(),
             featurePrompt: typeof rawRef.featurePrompt === "string" ? rawRef.featurePrompt : "",
+            naiFeaturePrompt: typeof rawRef.naiFeaturePrompt === "string" ? rawRef.naiFeaturePrompt : "",
             enabled: rawRef.enabled !== false,
             selfieOnly: rawRef.selfieOnly !== false,
             faceCrop: crop && typeof crop.x === "number" && typeof crop.y === "number"
@@ -802,6 +803,7 @@ function normalizeImageGenerationSettings(settings: Partial<ImageGenerationSetti
             assetId: typeof rawRef.assetId === "string" && rawRef.assetId ? rawRef.assetId : undefined,
             updatedAt: typeof rawRef.updatedAt === "number" ? rawRef.updatedAt : Date.now(),
             featurePrompt: typeof rawRef.featurePrompt === "string" ? rawRef.featurePrompt : "",
+            naiFeaturePrompt: typeof rawRef.naiFeaturePrompt === "string" ? rawRef.naiFeaturePrompt : "",
             enabled: rawRef.enabled !== false,
             faceCrop: crop && typeof crop.x === "number" && typeof crop.y === "number"
                 ? { x: Math.max(0, Math.min(1, crop.x)), y: Math.max(0, Math.min(1, crop.y)),

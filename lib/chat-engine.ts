@@ -62,7 +62,7 @@ import {
 import {faceToFaceInstruction} from "./chat-face-to-face";
 import { assemblePromptPayload, applyOutputRegex, type LLMMessage, type LLMContentPart } from "./llm-prompt-assembler";
 import { MacroEngine, postProcessTrim } from "./macro-engine";
-import { getStatusRegionConfig, onlineStatusReminder, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
+import { getStatusRegionConfig, addOnlineStatusFormat, ONLINE_STATUS_MARKER, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
 import {
     buildProviderDebugMessages,
     buildProviderRequest,
@@ -683,6 +683,18 @@ async function prepareChatLlmRequest<T extends { role: string }>(
     const nextMessages = Array.isArray(payload.messages)
         ? payload.messages as unknown as T[]
         : messages;
+    // 手机和插件会追加规则。只移动普通私聊的格式提醒，不拆散工具调用与结果。
+    if (purpose === "chat" && !lettersRequestId) {
+        const index = nextMessages.findIndex(message => {
+            const rule = message as { marker?: string; _debugMeta?: { marker?: string } };
+            return message.role === "system" && (rule.marker ?? rule._debugMeta?.marker) === ONLINE_STATUS_MARKER;
+        });
+        if (index >= 0 && index < nextMessages.length - 1 && nextMessages.slice(index + 1).every(m => m.role === "system")) {
+            const ordered = nextMessages.slice();
+            ordered.push(...ordered.splice(index, 1));
+            return { messages: ordered, preset: nextPreset };
+        }
+    }
     return { messages: nextMessages, preset: nextPreset };
 }
 
@@ -2332,10 +2344,9 @@ export async function buildChatPromptMessages(
         if(!options?.callFormatInstruction){const check=inspectionIntentInstruction(character.id);if(check)llmMessages.push({role:'system',content:check});}
     }
     if(resolvedAppId==="chat"&&!isOfflineMode&&!options?.callFormatInstruction&&!promptProfile&&!(effectiveAppTags??[]).some(tag=>tag==="voice"||tag==="video")){const face=faceToFaceInstruction(session);if(face)llmMessages.push({role:"system",content:face});}
-    if (options?.onlineStatusReminder && resolvedAppId === "chat" && !session.isGroup && !isOfflineMode
+    if (options?.onlineStatusReminder && !options.lettersRequestId && resolvedAppId === "chat" && !session.isGroup && !isOfflineMode
         && !options.callFormatInstruction && !promptProfile && effectiveAppTags?.includes("text")) {
-        const reminder = onlineStatusReminder(statusRegionCfg);
-        if (reminder) llmMessages.push({ role: "system", content: reminder });
+        addOnlineStatusFormat(llmMessages, statusRegionCfg);
     }
     return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
 }

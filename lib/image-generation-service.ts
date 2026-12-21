@@ -1,5 +1,5 @@
 import { buildImageUrl, cleanBase64, extractFromObject, normalizeBaseUrl } from "./image-generation-format";
-import {resolveImageSubjects} from './image-subjects';
+import {appearanceText,needsTranslation,resolveImageSubjects} from './image-subjects';
 import type { ImageGenerationSettings, NovelAiPreset } from "./settings-types";
 import { loadBindingConfig, loadImageGenerationSettings, resolveBinding, resolveUserIdentity, DEFAULT_NOVELAI_PRESET } from "./settings-storage";
 import { applyImageGenerationBinding } from "./image-generation-binding";
@@ -701,12 +701,37 @@ export async function generateImageFromConfiguredApi(params: {
   const generationUserIdentity = subjects.user ? resolveUserIdentity(params.characterId, params.appId) : null;
 
 
-  const description = params.description.trim();
+  let description = params.description.trim();
   if (!description) return null;
 
-  const english = params.englishAppearance;
   const nai = isNaiImageModel(settings);
-  const subjectInstruction = !english && !nai ? subjects.instruction
+  // OpenAI 兼容模式：使用当前激活预设（旧配置由存储层迁移后仍保持兼容）
+  const openaiPreset = settings.openaiPresets?.find(preset => preset.id === settings.activeOpenAiPresetId)
+    || settings.openaiPresets?.[0];
+  const openaiSettings = openaiPreset ? { ...settings, ...openaiPreset } : settings;
+  const naiApiKey = settings.novelai?.apiKey?.trim();
+  if (settings.provider === "novelai" ? !naiApiKey
+    : !openaiSettings.apiKey.trim() || !openaiSettings.baseUrl.trim() || !openaiSettings.model.trim()) return null;
+
+  let english = params.englishAppearance;
+  // 剧情和线下弹窗已准备好英文。其他入口仅在外貌需要翻译时合并请求一次。
+  if (nai && !english) {
+    english = {
+      character: subjects.character && params.characterId ? appearanceText(settings.characterReferences?.[params.characterId], true) : "",
+      user: generationUserIdentity ? appearanceText(settings.userReferences?.[generationUserIdentity.id], true) : "",
+    };
+    if (needsTranslation(english.character) || needsTranslation(english.user)) {
+      throwIfAborted(params.signal);
+      const { prepareEnglishPrompt } = await import("./offline-image-rules");
+      const result = await prepareEnglishPrompt(params.characterId, undefined, params.appId || "chat", description, {
+        appearance: english, language: "nai", focus: "", subject: subjects.instruction,
+      });
+      throwIfAborted(params.signal);
+      english = result.appearance;
+      description = result.prompt;
+    }
+  }
+  const subjectInstruction = !english ? subjects.instruction
     : subjects.duo ? "two people only, distinct faces, keep each person's features separate"
     : subjects.character ? "solo, character only"
     : subjects.user ? "solo, user only"
@@ -717,9 +742,7 @@ export async function generateImageFromConfiguredApi(params: {
   ].filter(Boolean);
 
   // NovelAI 模式
-  if (settings.provider === "novelai") {
-    const naiApiKey = settings.novelai?.apiKey?.trim();
-    if (!naiApiKey) return null;
+  if (settings.provider === "novelai" && naiApiKey) {
 
     const presets = settings.novelai?.presets && settings.novelai.presets.length > 0
       ? settings.novelai.presets
@@ -728,11 +751,7 @@ export async function generateImageFromConfiguredApi(params: {
 
     const positiveParts: string[] = [];
     if (activePreset.positivePrompt?.trim()) positiveParts.push(activePreset.positivePrompt.trim());
-    positiveParts.push(...traits(
-      english?.character ?? settings.characterReferences?.[params.characterId || ""]?.featurePrompt?.trim(),
-      english?.user ?? settings.userReferences?.[generationUserIdentity?.id || ""]?.featurePrompt?.trim(),
-      generationUserIdentity?.name,
-    ));
+    positiveParts.push(...traits(english?.character, english?.user));
     if (description) positiveParts.push(description);
     positiveParts.push(subjectInstruction);
     const fullPrompt = positiveParts.join(", ");
@@ -758,12 +777,6 @@ export async function generateImageFromConfiguredApi(params: {
       revisedPrompt: data.revisedPrompt,
     };
   }
-
-  // OpenAI 兼容模式：使用当前激活预设（旧配置由存储层迁移后仍保持兼容）
-  const openaiPreset = settings.openaiPresets?.find(preset => preset.id === settings.activeOpenAiPresetId)
-    || settings.openaiPresets?.[0];
-  const openaiSettings = openaiPreset ? { ...settings, ...openaiPreset } : settings;
-  if (!openaiSettings.apiKey.trim() || !openaiSettings.baseUrl.trim() || !openaiSettings.model.trim()) return null;
 
   const reference = subjects.character && params.characterId
     ? settings.characterReferences?.[params.characterId] : undefined;
@@ -855,5 +868,5 @@ export function hasCharacterReferenceImage(characterId?: string): boolean {
   if (!characterId) return false;
   const settings = loadImageGenerationSettings();
   const ref = settings.characterReferences?.[characterId];
-  return Boolean((ref?.assetId && ref.enabled !== false) || ref?.featurePrompt?.trim());
+  return Boolean((ref?.assetId && ref.enabled !== false) || appearanceText(ref, isNaiImageModel(settings)));
 }

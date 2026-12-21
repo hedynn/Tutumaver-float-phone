@@ -21,6 +21,7 @@ import {
     fetchImageGenerationModels,
     fetchNovelAiModels,
     filterImageModels,
+    isNaiImageModel,
     generateImageFromConfiguredApi,
 } from "@/lib/image-generation-service";
 import { Alert } from "@/components/ui/feedback";
@@ -990,10 +991,10 @@ export function ImageGenerationSettings() {
 
             <div className="flex flex-col gap-2">
                 <p className="settings-menu-section-title">Character Identity</p>
-                {settings.provider === "novelai" && (
+                {isNaiImageModel(settings) && (
                     <Alert variant="info">
                         <Info size={16} className="mt-[2px] shrink-0" />
-                        <span className="leading-[1.5]">NovelAI 会使用角色专属特征提示词，但暂不读取参考图；切回 OpenAI 兼容引擎后参考图仍会保留。</span>
+                        <span className="leading-[1.5]">NAI 只使用外貌文字，不上传参考图。已保存的图片可继续用于 GPT 生图。</span>
                     </Alert>
                 )}
                 <div
@@ -1036,7 +1037,8 @@ export function ImageGenerationSettings() {
                                         <span className="menu-label truncate">{character.name}</span>
                                         <span className="menu-desc truncate">
                                             {preview ? (ref?.enabled === false ? "参考图已关闭" : "参考图已启用") : "未上传参考图"}
-                                            {ref?.featurePrompt?.trim() ? " · 已设人物特征" : ""}
+                                            {ref?.featurePrompt?.trim() ? " · 已设外貌" : ""}
+                                            {ref?.naiFeaturePrompt?.trim() ? " · 已设 NAI 标签" : ""}
                                         </span>
                                     </span>
                                     <ChevronDown size={16} className={selectedCharacterId === character.id ? "-rotate-90 opacity-70" : "opacity-40"} />
@@ -1066,14 +1068,27 @@ export function ImageGenerationSettings() {
                         </div>
 
                         <div className="flex flex-col gap-1">
-                            <label className="menu-desc ml-1">专属人物特征提示词</label>
+                            <label className="menu-desc ml-1" htmlFor="image-appearance">中文外貌描述（GPT）</label>
                             <Textarea
+                                id="image-appearance"
                                 value={selectedReference?.featurePrompt || ""}
                                 onChange={(event) => updateCharacterReference(selectedCharacter.id, { featurePrompt: event.target.value })}
                                 placeholder="例如：黑色长卷发、灰蓝色眼睛、左眼下有一颗小痣、清冷气质……"
                                 rows={4}
                             />
-                            <span className="menu-desc ml-1">生成该角色图片时自动追加，OpenAI 与 NovelAI 均生效。</span>
+                            <span className="menu-desc ml-1">GPT 使用这栏描述，可保留原有的中英文内容。</span>
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                            <label className="menu-desc ml-1" htmlFor="nai-appearance">英文外貌标签（NAI）</label>
+                            <Textarea
+                                id="nai-appearance"
+                                value={selectedReference?.naiFeaturePrompt || ""}
+                                onChange={(event) => updateCharacterReference(selectedCharacter.id, { naiFeaturePrompt: event.target.value })}
+                                placeholder="long curly black hair, blue-gray eyes, mole under left eye"
+                                rows={3}
+                            />
+                            <span className="menu-desc ml-1">NAI 优先使用这栏英文标签。留空时沿用上方描述，如需翻译会调用文字 API。</span>
                         </div>
 
                         {settings.provider !== "novelai" && (

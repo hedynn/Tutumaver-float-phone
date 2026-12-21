@@ -1,4 +1,5 @@
 import {parseJsonWithRepair,stripJsonWrapperNoise} from "./checkphone-json-repair";
+import {needsTranslation} from "./image-subjects";
 import {kvGet,kvSet,registerDynamicPrefix} from "./kv-db";
 import type {ChatOfflineTurn} from "./chat-offline-storage";
 import type {ChatSession} from "./chat-storage";
@@ -37,7 +38,7 @@ export function advanceOfflineImageExchange(_sessionId:string,_characterId:strin
 export type SceneLanguage = "zh" | "en" | "nai";
 type Appearance = { character: string; user: string };
 export type SceneOptions = { focus: string; language: SceneLanguage; subject: string; appearance: Appearance };
-const needsTranslation = (text:string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text);
+
 
 function floorContent(turns:ChatOfflineTurn[],start:number,end:number,focus:string):string{
  if(!Number.isInteger(start)||!Number.isInteger(end)||start<1||end<start||end>turns.length*2)throw Error("楼层超出当前线下记录范围。");
@@ -70,7 +71,7 @@ export async function suggestScenePrompt(characterId:string,sessionId:string,app
 }
 
 // A manually entered prompt may bypass the suggestion step entirely.
-export async function prepareEnglishPrompt(characterId:string,sessionId:string,app:"story"|"chat",prompt:string,options:SceneOptions){
+export async function prepareEnglishPrompt(characterId:string|undefined,sessionId:string|undefined,app:string,prompt:string,options:SceneOptions){
  const {character,user}=options.appearance;
  if(![prompt,character,user].some(needsTranslation)){
    checkEnglish(prompt);
@@ -79,7 +80,7 @@ export async function prepareEnglishPrompt(characterId:string,sessionId:string,a
  return requestPrompt(characterId,sessionId,app,prompt,options,true);
 }
 
-async function requestPrompt(characterId:string,sessionId:string,app:"story"|"chat",scene:string,options:SceneOptions,manual:boolean){
+async function requestPrompt(characterId:string|undefined,sessionId:string|undefined,app:string,scene:string,options:SceneOptions,manual:boolean){
  const binding=resolveBinding(loadBindingConfig(),characterId,app);
  const config=loadApiConfigs().find(c=>c.id===binding.apiConfigId);if(!config)throw Error("请先给角色绑定文字 API。");
  const presets=loadPresets(characterId);const preset=(binding.presetId?presets.find(p=>p.id===binding.presetId):undefined)||presets.find(p=>p.builtIn)||null;

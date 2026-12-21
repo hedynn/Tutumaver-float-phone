@@ -6,13 +6,13 @@
 //   native（默认）→ 原章节文本，字节级等于历史版本，所有存量用户无感；
 //   off           → 空，整节从提示词消失，AI 自然不再输出 [内心]；
 //   custom        → 「## 状态栏」+ 契约整段正文（契约自带【逻辑】【格式】与包裹要求）。
-// 只有包含宏的预设（默认预设天生包含；社区预设作者可自愿声明）支持自定义——
-// 不含宏的预设完全不受本机制影响，聊天信息页的入口会置灰。
+// 普通线上私聊另行检查最终拼装的提示词，补上预设遗漏的已启用契约。
 //
 // 渲染侧配套：custom 模式下生成的消息盖 statusRegionMode 戳，折叠区不再画
 // 便利贴容器，改由用户的渲染代码（沙盒 iframe，AI 壳内原文经 window.STATUS_RAW
 // 与 {{RAW}} 注入）接管。原生时期的消息永远按原生渲染，切换可逆。
 
+import type { LLMMessage } from "./llm-prompt-assembler";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 
 export type StatusRegionMode = "native" | "off" | "custom";
@@ -193,14 +193,46 @@ export function resolveStatusRegionSection(
     return variant === "group" ? NATIVE_STATUS_REGION_SECTION_GROUP : NATIVE_STATUS_REGION_SECTION;
 }
 
-/** 仅提醒本次私聊回复的格式，不把历史心声放回上下文。 */
-export function onlineStatusReminder(config: StatusRegionConfig): string {
-    if (config.mode === "off") return "";
-    const format = isCustomStatusRegionActive(config)
-        ? "按本轮自定义状态栏契约的字段和顺序，在正文前完整输出一次 [状态栏]…[/状态栏]，不另写原生心声。"
-        : "在正文前按预设输出状态数值，并完整写一次 [内心]…[/内心]，用角色此刻未说出口的真实想法替换省略号。";
-    return "【本轮私聊格式】正式回复时，" + format +
-        "即使历史消息没有显示心声、本轮只有短句或表情包，也不要省略。多条气泡共用一份，工具调用中间步骤不输出。";
+export const ONLINE_STATUS_MARKER = "online-status-format";
+
+/** 只改本次请求副本。历史气泡已合并，每个用户回合最多标注一次，不还原旧心声。 */
+export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegionConfig): void {
+    if (config.mode === "off") return;
+    const custom = isCustomStatusRegionActive(config);
+    const tag = custom ? "状态栏" : "内心";
+    const shell = `[${tag}]（历史内容已隐藏）[/${tag}]`;
+    const turns: number[] = [];
+    let inReply = false;
+    messages.forEach((message, index) => {
+        if (!message._debugMeta?._fromHistory) return;
+        if (message.role === "user") inReply = false;
+        if (inReply || message.role !== "assistant" || message.toolCalls?.length ||
+            typeof message.content !== "string" || !message.content.trim()) return;
+        inReply = true;
+        turns.push(index);
+    });
+    for (const index of turns.slice(-2)) {
+        const message = messages[index];
+        messages[index] = { ...message, content: shell + "\n" + message.content };
+    }
+
+    const contract = custom ? config.contract.trim() : "";
+    const missing = contract && !messages.some(message =>
+        message.role === "system" && typeof message.content === "string" && message.content.includes(contract));
+    const format = custom
+        ? "正式回复必须以 [状态栏] 开头，按契约的字段和顺序填写本轮内容，以 [/状态栏] 闭合。不另写原生心声。"
+        : "正式回复先按预设输出状态数值，再写 [内心] 和 [/内心] 包裹的本轮真实想法。";
+    messages.push({
+        role: "system",
+        systemPlacement: "top-level",
+        _debugMeta: { marker: ONLINE_STATUS_MARKER },
+        content: [
+            missing ? resolveStatusRegionSection(config) : "",
+            "【本轮私聊格式】" + format,
+            "完成后再写聊天正文。短句或表情包也不能省略心声，多条气泡共用一份。仅调用工具的中间步骤除外。",
+            "历史中的时间戳仅供理解时间，隐藏标记仅示意结构。不要输出时间戳、隐藏标记或占位符。",
+        ].filter(Boolean).join("\n"),
+    });
 }
 
 /** {{statusRegionExampleLine}} 的解析值（主动消息类条目的静默输出格式块） */

@@ -1,3 +1,11 @@
+import type { ImageGenerationSettings } from "./settings-types";
+
+export const needsTranslation = (text:string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text);
+
+export function appearanceText(ref: ImageGenerationSettings["characterReferences"][string] | undefined, nai: boolean) {
+  return (nai && ref?.naiFeaturePrompt?.trim()) || ref?.featurePrompt?.trim() || "";
+}
+
 /** Subject selection is shared by every provider; identity references cannot add people. */
 export function resolveImageSubjects(params:{characterId?:string;includeUserReference?:boolean;omitCharacterReference?:boolean;userReferenceMode?:'solo'|'duo'}){
  const user=!!params.includeUserReference&&!params.omitCharacterReference;
