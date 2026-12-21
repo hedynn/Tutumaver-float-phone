@@ -538,7 +538,6 @@ function RecommendTab({ formatTime, onPlayNetease, onPlayAll, onGoSearch, onOpen
 
     const hasRecommendContent = dailySongs.length + playlists.length + hotSearches.length + toplists.length > 0;
     const greeting = greetingByHour();
-    const today = new Date();
     const dailyCover = dailySongs[0]?.coverUrl;
 
     return (

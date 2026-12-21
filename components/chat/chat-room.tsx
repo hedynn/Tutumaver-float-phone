@@ -3591,6 +3591,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     history,
                     {
                         appTags: theaterMode ? ["chat"] : ["chat", "text"],
+                        onlineStatusReminder: !theaterMode,
                         signal: generationRun.controller.signal,
                     },
                     {
@@ -4184,6 +4185,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 await generateChatCompletion(session, latestMessages, {
                     // 时间来信始终按普通文字聊天生成，不继承用户手动的番外指令模式。
                     appTags: theaterMode && !lettersRequestId ? ["chat"] : ["chat", "text"],
+                    onlineStatusReminder: !theaterMode && !lettersRequestId,
                     lettersRequestId,
                     signal: generationRun.controller.signal,
                 }, {

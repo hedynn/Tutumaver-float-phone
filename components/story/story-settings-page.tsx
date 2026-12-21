@@ -500,7 +500,6 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
       <header className="story-settings-header">
         <button type="button" onClick={props.onClose} aria-label="返回剧情"><ChevronLeftIcon width={19} /></button>
         <strong>剧情设置</strong>
-        <button type="button" onClick={props.onClose} aria-label="关闭设置"><XMarkIcon width={17} /></button>
       </header>
       <main className="story-settings-scroll">
         <StoryPaginationManager

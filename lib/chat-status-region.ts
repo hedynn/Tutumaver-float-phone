@@ -193,6 +193,16 @@ export function resolveStatusRegionSection(
     return variant === "group" ? NATIVE_STATUS_REGION_SECTION_GROUP : NATIVE_STATUS_REGION_SECTION;
 }
 
+/** 仅提醒本次私聊回复的格式，不把历史心声放回上下文。 */
+export function onlineStatusReminder(config: StatusRegionConfig): string {
+    if (config.mode === "off") return "";
+    const format = isCustomStatusRegionActive(config)
+        ? "按本轮自定义状态栏契约的字段和顺序，在正文前完整输出一次 [状态栏]…[/状态栏]，不另写原生心声。"
+        : "在正文前按预设输出状态数值，并完整写一次 [内心]…[/内心]，用角色此刻未说出口的真实想法替换省略号。";
+    return "【本轮私聊格式】正式回复时，" + format +
+        "即使历史消息没有显示心声、本轮只有短句或表情包，也不要省略。多条气泡共用一份，工具调用中间步骤不输出。";
+}
+
 /** {{statusRegionExampleLine}} 的解析值（主动消息类条目的静默输出格式块） */
 export function resolveStatusRegionExampleLine(config: StatusRegionConfig): string {
     if (config.mode === "off") return "如果决定静默，不输出任何内容。";

@@ -1286,12 +1286,6 @@ export function ShoppingApp({ onClose, visible = true, onIdle, onBusyChange }: S
     );
   }
 
-  const topSubtitle = selectedProduct
-    ? selectedProduct.tagLabel
-    : activeOrder
-      ? activeOrderShipping?.statusLabel ?? activeOrder.statusLabel
-      : "分类推荐与心动清单";
-
   const backAction = selectedProduct
     ? () => {
       setTranslationPreview(null);

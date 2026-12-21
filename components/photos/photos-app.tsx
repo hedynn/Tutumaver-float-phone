@@ -28,7 +28,7 @@ import { loadMomentPosts } from "@/lib/moments-storage";
 import type { Character } from "@/lib/character-types";
 import { getChatImageFromIndexedDB, saveChatImageToIndexedDB } from "@/lib/chat-asset-storage";
 import { deleteThemeAsset, describeAssetSaveError } from "@/lib/theme-storage";
-import type { PhotoAppearance, PhotoPersonSlot, PhotoRecord, PhotoSourceStrategy } from "@/lib/photo-library-types";
+import type { PhotoAppearance, PhotoPersonSlot, PhotoRecord } from "@/lib/photo-library-types";
 import {
   PHOTO_LIBRARY_UPDATED_EVENT,
   appendPhotoRecords,
@@ -578,10 +578,6 @@ export function PhotosApp({ onClose, onNotice }: Props) {
     setCharacterCurrentTraits(characterId, text);
   };
 
-  const updateStrategy = (value: PhotoSourceStrategy) => {
-    setPhotoLibraryPreferences({ importedStrategy: value === "album_only" ? "album_only" : "album_then_generated" });
-  };
-
   const toggleImport = (key: "enabledCharacterIds" | "enabledOfficialIds" | "enabledAlternateIds", id: string) => {
     const selected = preferences[key];
     setPhotoLibraryPreferences({ [key]: selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id] });
@@ -773,7 +769,6 @@ export function PhotosApp({ onClose, onNotice }: Props) {
     const imageUrl = imageMap[detailPhoto.assetId];
     const generated = detailPhoto.origin === "generated";
     const generatedOwner = generatedPhotoOwner(detailPhoto);
-    const generator = generatedOwner ? characterById.get(generatedOwner) : undefined;
     const activeUsage = detailPhoto.usageHistory.filter((usage) => usage.usedAt > (detailPhoto.releasedAt || 0));
     const storyCover = photoStackCover(detailPhoto, photos);
     const stackMemberCount = photos.filter((photo) => photo.stackId === detailPhoto.id).length;

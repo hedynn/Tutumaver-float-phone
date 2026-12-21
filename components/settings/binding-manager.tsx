@@ -29,12 +29,6 @@ import { CUSTOM_APPS_UPDATED_EVENT, loadInstalledCustomApps } from "@/lib/custom
 import { toCustomAppIconId } from "@/lib/custom-app-types";
 import type { InstalledCustomApp } from "@/lib/custom-app-types";
 
-/** Map ContentAppId → IconId (only needed where they differ) */
-const APP_ICON_MAP: Partial<Record<ContentAppId, IconId>> = {
-    adventure: "mapmode",
-    twitter: "twitter",
-};
-const appIconId = (appId: ContentAppId): IconId => APP_ICON_MAP[appId] ?? appId as IconId;
 import type {
     BindingConfig,
     BindingSlot,
@@ -48,7 +42,7 @@ import type {
     RegexConfig,
 } from "@/lib/settings-types";
 import { CONTENT_APP_LABELS } from "@/lib/settings-types";
-import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
+import { BINDING_ACCENTS } from "@/lib/ui-accent-colors";
 import {
     loadBindingConfig,
     saveBindingConfig,
@@ -101,7 +95,6 @@ const AUX_FIELD_VISUALS: Record<AuxBindingField, { icon: LucideIcon; color: stri
     qaApiConfigId: { icon: Wrench, color: BINDING_ACCENTS.api },
 };
 
-const APP_OVERRIDE_COLORS = CONTENT_APP_ACCENTS;
 const REGEX_BINDABLE_APP_IDS: ContentAppId[] = ["chat", "group_chat", "story"];
 
 const bindingAccentStyle = (color: string): CSSProperties => ({
@@ -117,6 +110,18 @@ const isCustomAppBindingId = (appId: string | null | undefined): boolean => (
 const canBindRegexInApp = (appId: string | null | undefined): boolean => (
     Boolean(appId && (REGEX_BINDABLE_APP_IDS.includes(appId as ContentAppId) || isCustomAppBindingId(appId)))
 );
+
+function BindingPickerHeader({ label, onClose }: { label: string; onClose: () => void }) {
+    return (
+        <div className="binding-picker-header">
+            <button type="button" className="binding-picker-icon-btn" onClick={onClose} aria-label="关闭">
+                <X size={17} />
+            </button>
+            <h3 className="binding-picker-title">选择{label}</h3>
+            <span className="binding-picker-header-spacer" />
+        </div>
+    );
+}
 
 export function BindingManager() {
     const { setSubpageTitle, setOverrideBack } = useContext(SettingsContext);
@@ -787,28 +792,7 @@ export function BindingManager() {
                     aria-label={`选择${label}`}
                     onClick={(event) => event.stopPropagation()}
                 >
-                    <div className="binding-picker-header">
-                        <button
-                            type="button"
-                            className="binding-picker-icon-btn"
-                            onClick={() => setActiveGlobalSheetField(null)}
-                            aria-label="关闭"
-                        >
-                            <X size={17} />
-                        </button>
-                        <h3 className="binding-picker-title">选择{label}</h3>
-                        {isMulti ? (
-                            <button
-                                type="button"
-                                className="binding-picker-done-btn"
-                                onClick={() => setActiveGlobalSheetField(null)}
-                            >
-                                完成
-                            </button>
-                        ) : (
-                            <span className="binding-picker-header-spacer" />
-                        )}
-                    </div>
+                    <BindingPickerHeader label={label} onClose={() => setActiveGlobalSheetField(null)} />
                     <div className="binding-picker-body">
                         <div className="binding-sheet-list">
                             {!hideUnsetOption && (
@@ -888,28 +872,7 @@ export function BindingManager() {
                     aria-label={`选择${label}`}
                     onClick={(event) => event.stopPropagation()}
                 >
-                    <div className="binding-picker-header">
-                        <button
-                            type="button"
-                            className="binding-picker-icon-btn"
-                            onClick={() => setActiveSlotSheetField(null)}
-                            aria-label="关闭"
-                        >
-                            <X size={17} />
-                        </button>
-                        <h3 className="binding-picker-title">选择{label}</h3>
-                        {isMulti ? (
-                            <button
-                                type="button"
-                                className="binding-picker-done-btn"
-                                onClick={() => setActiveSlotSheetField(null)}
-                            >
-                                完成
-                            </button>
-                        ) : (
-                            <span className="binding-picker-header-spacer" />
-                        )}
-                    </div>
+                    <BindingPickerHeader label={label} onClose={() => setActiveSlotSheetField(null)} />
                     <div className="binding-picker-body">
                         <div className="binding-sheet-list">
                             {/* 全局层的 API/预设/身份不提供"未设置"（角色/应用层保留"跟随上级"） */}

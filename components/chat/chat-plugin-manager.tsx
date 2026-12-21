@@ -149,7 +149,6 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
         setConfirmDeleteId(null);
     };
 
-    const pluginErrors = (pluginId: string) => errors.filter(e => e.pluginId === pluginId && e.level === "error").length;
     const statusText = safeMode
         ? "安全模式 · 插件全部未加载"
         : runtimeState.started
@@ -204,7 +203,6 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
                     ) : (
                         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                             {plugins.map(p => {
-                                const errorCount = pluginErrors(p.manifest.id);
                                 const legacy = p.manifest.id === LETTERS_ID;
                                 const hasSettings = !legacy && (p.manifest.settings?.length ?? 0) > 0;
                                 const settingsOpen = settingsOpenId === p.manifest.id;

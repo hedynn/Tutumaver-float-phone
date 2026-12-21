@@ -719,8 +719,7 @@
   line-height: 1.2;
 }
 
-.binding-picker-icon-btn,
-.binding-picker-done-btn {
+.binding-picker-icon-btn {
   min-width: 40px;
   height: 40px;
   border: none;
@@ -731,12 +730,6 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-}
-
-.binding-picker-done-btn {
-  color: var(--c-icon-active);
-  font-size: calc(11.7px*var(--app-text-scale,1));
-  font-weight: 600;
 }
 
 .binding-picker-header-spacer {

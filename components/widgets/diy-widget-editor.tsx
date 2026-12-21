@@ -10,9 +10,7 @@ type DIYWidgetEditorProps = {
   onClose: () => void;
 };
 
-const SIZES: WidgetSize[] = ["2x2", "2x4", "4x4"];
-
-export function DIYWidgetEditor({ template, onSave, onClose }: DIYWidgetEditorProps) {
+export function DIYWidgetEditor({ template, onSave }: DIYWidgetEditorProps) {
   const [mode, setMode] = useState<"image" | "code">(template?.mode === "code" ? "code" : "image");
   const [size, setSize] = useState<WidgetSize>(template?.size || "2x2");
   const [name, setName] = useState(template?.name || "DIY组件");

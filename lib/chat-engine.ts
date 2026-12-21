@@ -61,7 +61,7 @@ import {
 import {faceToFaceInstruction} from "./chat-face-to-face";
 import { assemblePromptPayload, applyOutputRegex, type LLMMessage, type LLMContentPart } from "./llm-prompt-assembler";
 import { MacroEngine, postProcessTrim } from "./macro-engine";
-import { getStatusRegionConfig, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
+import { getStatusRegionConfig, onlineStatusReminder, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
 import {
     buildProviderDebugMessages,
     buildProviderRequest,
@@ -411,6 +411,7 @@ export type DebugPromptRequestOptions = {
 };
 
 type ChatPromptBuildOptions = {
+    onlineStatusReminder?: boolean;
     lettersRequestId?: string;
     /** Per-call output contract; appended only to this request, never persisted as conversation history. */
     callFormatInstruction?: string;
@@ -2311,6 +2312,11 @@ export async function buildChatPromptMessages(
         if(!options?.callFormatInstruction){const check=inspectionIntentInstruction(character.id);if(check)llmMessages.push({role:'system',content:check});}
     }
     if(resolvedAppId==="chat"&&!isOfflineMode&&!options?.callFormatInstruction&&!promptProfile&&!(effectiveAppTags??[]).some(tag=>tag==="voice"||tag==="video")){const face=faceToFaceInstruction(session);if(face)llmMessages.push({role:"system",content:face});}
+    if (options?.onlineStatusReminder && resolvedAppId === "chat" && !session.isGroup && !isOfflineMode
+        && !options.callFormatInstruction && !promptProfile && effectiveAppTags?.includes("text")) {
+        const reminder = onlineStatusReminder(statusRegionCfg);
+        if (reminder) llmMessages.push({ role: "system", content: reminder });
+    }
     return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
 }
 
