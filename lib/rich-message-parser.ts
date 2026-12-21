@@ -609,7 +609,8 @@ function extractBracketBlock(text: string, tag: string): { cleaned: string; cont
     let match;
     while ((match = rx.exec(cleaned)) !== null) {
         const block = match[1].trim();
-        if (!block) continue;
+        // 旧版历史提示和预设示例可能被模型逐字照抄。仅忽略整段占位，保留同轮真实字段。
+        if (!block || /^[（(]\s*(?:历史内容已隐藏|按状态栏契约输出)\s*[）)]$/.test(block)) continue;
         if (content) content += "\n\n";
         content += block;
     }

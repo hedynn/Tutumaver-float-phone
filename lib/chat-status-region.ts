@@ -195,32 +195,15 @@ export function resolveStatusRegionSection(
 
 export const ONLINE_STATUS_MARKER = "online-status-format";
 
-/** 只改本次请求副本。历史气泡已合并，每个用户回合最多标注一次，不还原旧心声。 */
+/** 仅在系统指令中说明格式，不向历史回复写入可被模仿的占位内容。 */
 export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegionConfig): void {
     if (config.mode === "off") return;
     const custom = isCustomStatusRegionActive(config);
-    const tag = custom ? "状态栏" : "内心";
-    const shell = `[${tag}]（历史内容已隐藏）[/${tag}]`;
-    const turns: number[] = [];
-    let inReply = false;
-    messages.forEach((message, index) => {
-        if (!message._debugMeta?._fromHistory) return;
-        if (message.role === "user") inReply = false;
-        if (inReply || message.role !== "assistant" || message.toolCalls?.length ||
-            typeof message.content !== "string" || !message.content.trim()) return;
-        inReply = true;
-        turns.push(index);
-    });
-    for (const index of turns.slice(-2)) {
-        const message = messages[index];
-        messages[index] = { ...message, content: shell + "\n" + message.content };
-    }
-
     const contract = custom ? config.contract.trim() : "";
     const missing = contract && !messages.some(message =>
         message.role === "system" && typeof message.content === "string" && message.content.includes(contract));
     const format = custom
-        ? "正式回复必须以 [状态栏] 开头，按契约的字段和顺序填写本轮内容，以 [/状态栏] 闭合。不另写原生心声。"
+        ? "正式回复第一行写 [状态栏]，按自定义契约的顺序逐项填写本轮真实内容，确认每个必填项都有值后再写 [/状态栏]。不另写原生心声。"
         : "正式回复先按预设输出状态数值，再写 [内心] 和 [/内心] 包裹的本轮真实想法。";
     messages.push({
         role: "system",
@@ -230,7 +213,7 @@ export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegi
             missing ? resolveStatusRegionSection(config) : "",
             "【本轮私聊格式】" + format,
             "完成后再写聊天正文。短句或表情包也不能省略心声，多条气泡共用一份。仅调用工具的中间步骤除外。",
-            "历史中的时间戳仅供理解时间，隐藏标记仅示意结构。不要输出时间戳、隐藏标记或占位符。",
+            "历史消息仅供理解上下文。只回复当前这一轮，不重演之前的对话，不输出时间戳、示例说明或占位符。",
         ].filter(Boolean).join("\n"),
     });
 }
@@ -239,7 +222,7 @@ export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegi
 export function resolveStatusRegionExampleLine(config: StatusRegionConfig): string {
     if (config.mode === "off") return "如果决定静默，不输出任何内容。";
     if (isCustomStatusRegionActive(config)) {
-        return "如果决定静默，按照以下格式输出：\n[状态栏]（按状态栏契约输出）[/状态栏]";
+        return "如果决定静默，仍须按自定义契约完整填写本轮状态栏，省略聊天正文。";
     }
     return NATIVE_STATUS_REGION_EXAMPLE_LINE;
 }
@@ -256,7 +239,7 @@ export function resolveStatusRegionComposition(config: StatusRegionConfig): stri
 /** {{statusRegionFullExample}} 的解析值（「## 完整示例」里的状态值+内心行） */
 export function resolveStatusRegionFullExample(config: StatusRegionConfig): string {
     if (config.mode === "off") return "";
-    if (isCustomStatusRegionActive(config)) return "[状态栏]（按状态栏契约输出）[/状态栏]";
+    if (isCustomStatusRegionActive(config)) return "以下仅展示聊天正文。实际回复时，须先按自定义契约完整填写本轮状态栏。";
     return NATIVE_STATUS_REGION_FULL_EXAMPLE;
 }
 
