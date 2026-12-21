@@ -137,31 +137,33 @@ function ProseStyleEditor({
 }
 
 // 剧情字数输入：编辑期间允许清空、全选重输，不做强制纠正；失焦或回车才落库。
-// 存成 0 或超过 10000 时原样保留用户数字，由生成引擎在提示词里收敛到 50–10000。
-function CharLimitInput({ label, value, onCommit }: { label: string; value: number; onCommit: (value: number) => void }) {
-  const [draft, setDraft] = useState(String(value));
+// 建议上限留空存为 0，区别于旧存档未设置时的默认值。
+function CharLimitInput({ optional = false, value, onCommit }: { optional?: boolean; value: number; onCommit: (value: number) => void }) {
+  const display = optional && value <= 0 ? "" : String(value);
+  const [draft, setDraft] = useState(display);
   const [focused, setFocused] = useState(false);
   useEffect(() => {
-    if (!focused) setDraft(String(value));
-  }, [value, focused]);
+    if (!focused) setDraft(display);
+  }, [display, focused]);
   const commitDraft = () => {
     const trimmed = draft.trim();
-    const parsed = trimmed === "" ? NaN : Number(trimmed);
-    if (!Number.isFinite(parsed)) {
-      setDraft(String(value));
+    const parsed = trimmed === "" && !optional ? NaN : Math.trunc(Number(trimmed));
+    if (!Number.isSafeInteger(parsed) || parsed < 0) {
+      setDraft(display);
       return;
     }
-    onCommit(Math.trunc(parsed));
-    setDraft(String(Math.trunc(parsed)));
+    onCommit(parsed);
+    setDraft(optional && !parsed ? "" : String(parsed));
   };
-  const outOfRange = value < 50 || value > 10000;
+  const outOfRange = !optional && (value < 50 || value > 10000);
   return (
     <label>
-      <span>{label}</span>
+      <span>{optional ? "建议上限" : "最少字数"}</span>
       <input
         type="number"
-        min={50}
-        max={10000}
+        min={optional ? undefined : 50}
+        max={optional ? undefined : 10000}
+        placeholder={optional ? "不限" : undefined}
         inputMode="numeric"
         value={draft}
         onFocus={() => setFocused(true)}
@@ -169,7 +171,7 @@ function CharLimitInput({ label, value, onCommit }: { label: string; value: numb
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
       />
-      <small className="story-char-limit-hint" data-out={outOfRange ? "true" : undefined}>{outOfRange ? `已保存 ${value}，生成时按 50–10000 生效` : "范围 50–10000"}</small>
+      <small className="story-char-limit-hint" data-out={outOfRange ? "true" : undefined}>{optional ? "可超出，留空不限" : outOfRange ? `已保存 ${value}，生成时按 50–10000 生效` : "范围 50–10000"}</small>
     </label>
   );
 }
@@ -556,8 +558,8 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           <ToggleRow title="流式输出" detail="边生成边显示剧情正文；关闭后生成完再一次显示" checked={normalized.streamingEnabled === true} onChange={(value) => patchSettings({ streamingEnabled: value })} />
           <ToggleRow title="宋体渲染" detail="开启后使用思源宋体，关闭时跟随 Tutuma 默认字体" checked={props.uiPrefs.useSerifFont === true} onChange={(value) => props.onUiPrefsChange({ ...props.uiPrefs, useSerifFont: value })} />
           <div className="story-number-grid">
-            <CharLimitInput label="最少字数" value={normalized.minChars ?? 800} onCommit={(minChars) => patchSettings({ minChars })} />
-            <CharLimitInput label="最多字数" value={normalized.maxChars ?? 1500} onCommit={(maxChars) => patchSettings({ maxChars })} />
+            <CharLimitInput value={normalized.minChars ?? 800} onCommit={(minChars) => patchSettings({ minChars })} />
+            <CharLimitInput optional value={normalized.maxChars ?? 1500} onCommit={(maxChars) => patchSettings({ maxChars })} />
           </div>
           <label className="story-settings-field"><span>用户人称</span><select value={normalized.userPerspective} onChange={(event) => patchSettings({ userPerspective: event.target.value as StoryCharacterSettings["userPerspective"] })}><option value="second">第二人称“你”</option><option value="third">第三人称“TA”</option><option value="username">使用用户名“{props.userName}”</option></select></label>
           <ProseStyleEditor schemes={repo.proseStyleSchemes} activeId={normalized.activeProseStyleSchemeId!} onChange={(proseStyleSchemes, activeProseStyleSchemeId) => { patchRepo({ proseStyleSchemes }); patchSettings({ activeProseStyleSchemeId }); }} />

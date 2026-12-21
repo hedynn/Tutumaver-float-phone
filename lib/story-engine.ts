@@ -74,19 +74,26 @@ function storyPerspectivePrompt(settings: StoryCharacterSettings | undefined, us
     + "即使历史、文风示例或番外设定使用其他人称，也遵循此设置。其他角色仍按各自身份叙述，直接引语保留说话者的自然称呼。";
 }
 
+function storyLengthPrompt(settings?: StoryCharacterSettings): string {
+  if (!settings) return "";
+  const min = Math.max(50, Math.min(10000, settings.minChars ?? 800));
+  const preferred = settings.maxChars ?? 1500;
+  return [
+    `【本轮正文篇幅】本轮剧情正文必须至少写满 ${min} 字，未达到最低字数前不要收尾或进入摘要。只计算本轮正文，思考、摘要、状态栏和小剧场均不计入。`,
+    preferred > min ? `建议上限为 ${preferred} 字，无需写满，情节需要时可超出。` : "允许超过最低字数，按情节自然收尾。",
+    "通过推进情节、展开场景和人物互动写足篇幅，避免重复或灌水。",
+  ].join("");
+}
+
 function buildStorySettingsPrompt(settings: StoryCharacterSettings | undefined, regexes: RegexConfig[]): string {
   const longShot = resolveStoryLongShot(regexes);
   const longShotStatus = resolveLongShotPrompt("status", longShot);
   const longShotTheater = resolveLongShotPrompt("theater", longShot);
   if (!settings) return [longShotStatus, longShotTheater].filter(Boolean).join("\n");
-  // 字数收敛到 50–10000：用户存 0/负数按 50 生效，超过 10000 按 10000 生效
-  const minChars = Math.max(50, Math.min(10000, settings.minChars ?? 800));
-  const maxChars = Math.max(minChars, Math.min(10000, settings.maxChars ?? 1500));
   // 方案定义统一存于公用仓库，角色设置只带“启用哪一个”的 id
   const { proseStyle, status, theater } = resolveActiveStorySchemes(settings);
   return [
     "# 当前剧情 APP 专属生成设置",
-    `正文长度以 ${minChars}—${maxChars} 字为目标；不得为了凑字数重复内容。`,
     // 新建方案 prompt 留空时不注入（避免出现“文风方案【xxx】：”这样的空行）
     proseStyle?.prompt?.trim() ? `正文文风方案【${proseStyle.name}】（仅约束写作风格，不是尾部输出格式）：${proseStyle.prompt.trim()}` : (settings.proseStyle ? `文风：${settings.proseStyle}。` : ""),
     proseStyle?.prompt?.trim() ? "" : (settings.proseStylePrompt?.trim() || ""),
@@ -396,7 +403,11 @@ async function buildStoryPromptMessages(
   if (!independent && settings?.floatingPhoneInContext && floatingChatContext?.trim()) {
     messages.push({ role: "system", content: `# 悬浮小手机最近线上聊天\n以下记录用于衔接线上与线下剧情，不要逐字复述：\n${floatingChatContext.trim()}` });
   }
-  messages.push({ role: "system", content: STORY_VOICE_FORMAT_PROMPT + "\n" + storyPerspectivePrompt(settings, userIdentity?.name?.trim() || "用户") });
+  messages.push({ role: "system", content: [
+    STORY_VOICE_FORMAT_PROMPT,
+    storyPerspectivePrompt(settings, userIdentity?.name?.trim() || "用户"),
+    storyLengthPrompt(settings),
+  ].filter(Boolean).join("\n") });
   return messages;
 }
 
