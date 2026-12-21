@@ -418,13 +418,13 @@ export type StorySession = {
 export type StoryMessageRole = "user" | "assistant" | "system";
 
 /** Alternate text is stored with its reply, never as another turn in model history. */
-export type StoryReplyText = Pick<StoryMessage, "rawContent" | "renderedContent" | "storySummary" | "regexSignature" | "parserVersion">;
+export type StoryReplyText = Pick<StoryMessage, "illustration" | "rawContent" | "renderedContent" | "storySummary" | "regexSignature" | "parserVersion">;
 export type StoryReplyVersion = StoryReplyText & { retry: number };
 export type StoryReplyVersions = { selected: number; nextRetry: number; choices: StoryReplyVersion[] };
 
 export function storyReplyText(message: StoryReplyText): StoryReplyText {
     return {
-        rawContent: message.rawContent, renderedContent: message.renderedContent,
+        illustration: message.illustration, rawContent: message.rawContent, renderedContent: message.renderedContent,
         storySummary: message.storySummary, regexSignature: message.regexSignature, parserVersion: message.parserVersion,
     };
 }
@@ -466,6 +466,7 @@ export type StoryMessage = {
   storySummary?: string;
   regexSignature?: string;
   parserVersion?: number;
+  illustration?: { ref?: string; prompt: string };
   replyVersions?: StoryReplyVersions;
   createdAt: string;
 };
@@ -1226,7 +1227,7 @@ export async function saveStoryReplyRetry(
         const keepsOlderSelection = !latest && selected > 0;
         const keep = new Set([0, ...(keepsOlderSelection ? [selected] : []), ...choices.filter(v => v.retry > 0 && (!keepsOlderSelection || v.retry !== selected)).slice(keepsOlderSelection ? -3 : -4).map(v => v.retry)]);
         return {
-            ...target, ...(latest ? output : {}),
+            ...target, ...(latest ? storyReplyText(output) : {}),
             replyVersions: { selected: latest ? retry : selected, nextRetry: retry + 1, choices: [...choices.filter(v => keep.has(v.retry)), added] },
         };
     }, true);
@@ -1329,6 +1330,26 @@ export function deleteStoryMessagesFrom(sessionId: string, messageId: string): v
 }
 
 /** Edit a story message's rawContent (renderedContent will be rebuilt by cache invalidation) */
+// A card image is presentation data. Update only that field, never the story text.
+export async function setStoryIllustration(messageId: string, retry: number, illustration: StoryMessage["illustration"]) {
+    const changes = await storyDb.transaction("rw", storyDb.messages, async () => {
+        const row = await storyDb.messages.get(messageId);
+        const versions = row?.replyVersions;
+        if (!row || (versions ? !versions.choices.some(v => v.retry === retry) : retry !== 0)) {
+            throw new Error("该剧情版本已不存在。");
+        }
+        const patch: Partial<StoryMessage> = {};
+        if (!versions || versions.selected === retry) patch.illustration = illustration;
+        if (versions) patch.replyVersions = {
+            ...versions, choices: versions.choices.map(v => v.retry === retry ? { ...v, illustration } : v),
+        };
+        await storyDb.messages.update(messageId, patch);
+        return patch;
+    });
+    const index = _messagesCache.findIndex(row => row.id === messageId);
+    if (index >= 0) _messagesCache[index] = { ..._messagesCache[index], ...changes };
+}
+
 export function editStoryMessage(messageId: string, newRawContent: string): void {
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx === -1) return;
@@ -1347,7 +1368,7 @@ export function replaceStoryMessages(sessionId: string, messages: StoryMessage[]
     const merge = (row: StoryMessage) => {
         const next = row.sessionId === sessionId ? rendered.get(row.id) : undefined;
         if (!next || next.rawContent !== row.rawContent) return row;
-        return { ...row, ...storyReplyText(next) };
+        return { ...row, ...storyReplyText(next), illustration: row.illustration };
     };
     _messagesCache = _messagesCache.map(merge);
     void storyDb.transaction("rw", storyDb.messages, async () => {

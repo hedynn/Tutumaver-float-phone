@@ -1,7 +1,10 @@
 "use client";
 
-import { storyFoldTags } from "@/lib/story-fold-tags";
-import { ChevronDown, ChevronLeft, ChevronRight, Copy, History, Pencil, RotateCcw, Smile, Trash2 } from "lucide-react";
+import { OfflineImageComposeDialog } from "@/components/chat/offline-image-attachment";
+import { useOfflineImageUrl } from "@/components/chat/offline-image-url";
+import { formatChatUiTime } from "@/lib/chat-time";
+import { foldStorySummary, storyFoldTags } from "@/lib/story-fold-tags";
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, History, ImagePlus, PenLine, SendHorizontal, Pencil, RotateCcw, Smile, Trash2 } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { StickerPanel } from "@/components/chat/emoji-panel";
 import { PhoneLauncher, PhoneOverlay, PhoneStatus, PhoneSkin } from "./story-phone";
@@ -95,6 +98,7 @@ import {
   STORY_SCHEME_REPO_EVENT,
   deleteStoryMessage,
   deleteStoryMessagesFrom,
+  setStoryIllustration,
   editStoryMessage,
   type StoryMessage,
   type StorySchemeRepository,
@@ -202,10 +206,31 @@ function isAbortLikeError(error: unknown): boolean {
   return false;
 }
 
-function formatStoryTime(iso: string): string {
-  const date = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+function storyBody(text: string, summaryTag?: string) {
+  return foldStorySummary(text, summaryTag)
+    .replace(/<!--RHR-FOLD:[\s\S]*?<!--\/RHR-FOLD-->/gi, "")
+    .replace(/<(think|thinking|story_status|story_theater|style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<\/?[a-z][^>]*>/gi, "")
+    .trim();
+}
+
+const StoryCardStats = memo(function StoryCardStats({ text, summaryTag, number, date }: {
+  text: string; summaryTag?: string; number: number; date: string;
+}) {
+  const count = useMemo(() => {
+    const body = storyBody(text, summaryTag).replace(/\s/g, "");
+    return Array.from(body).length;
+  }, [text, summaryTag]);
+  return <span className="story-card-stats">#{number} · {count}字 · {formatChatUiTime(date)}</span>;
+});
+
+function StoryIllustration({ image, onClick, disabled }: { disabled: boolean; image: NonNullable<StoryMessage["illustration"]>; onClick: () => void }) {
+  const url = useOfflineImageUrl(image.ref);
+  return (
+    <button type="button" className="story-illustration" disabled={disabled} aria-label="查看或更换配图" onClick={onClick}>
+      {url ? <img src={url} alt="剧情配图" loading="lazy" /> : image.prompt}
+    </button>
+  );
 }
 
 const CSS_EXAMPLE = STORY_CSS_EXAMPLE;
@@ -487,16 +512,20 @@ const StoryComposer = memo(function StoryComposer({
             submit();
           }
         }}
-        placeholder="你该怎么回应"
+        aria-label="剧情输入"
       />
-      <button
+      <button type="button" className="story-send-btn" aria-label="续写剧情" title="续写剧情"
+        disabled={isGenerating} onClick={() => onSend("继续")}>
+        <PenLine size={18} />
+      </button>
+      <button type="button"
         className="story-send-btn"
         onClick={submit}
         aria-label={isGenerating ? "停止剧情生成" : "发送剧情输入"}
         title={isGenerating ? "停止剧情生成" : "发送剧情输入"}
         disabled={!isGenerating && !draft.trim()}
       >
-        {isGenerating ? <StopIcon width={17} height={17} /> : <PaperAirplaneIcon width={17} height={17} className="story-send-icon" />}
+        {isGenerating ? <StopIcon width={17} height={17} /> : <SendHorizontal size={18} />}
       </button>
     </div>
   );
@@ -530,6 +559,10 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const [generatingSessionIds, setGeneratingSessionIds] = useState<ReadonlyMap<string, string | null>>(() => new Map());
   const generatingSessionsRef = useRef<ReadonlyMap<string, string | null>>(generatingSessionIds);
   const [storyStreamPreviews] = useState(createStoryStreamPreviews);
+  const [picture, setPicture] = useState<{
+    sessionId: string; turnId: string; role: "user" | "assistant"; retry: number;
+    text: string; image: StoryMessage["illustration"];
+  } | null>(null);
   const [storyVersionPreviews, setStoryVersionPreviews] = useState<Record<string, number>>({});
   const [storyVersionBusy, setStoryVersionBusy] = useState(false);
   const storyVersionWriteRef = useRef(false);
@@ -743,6 +776,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     activeSessionIdRef.current = session.id;
     setVisibleMessageCount(STORY_INITIAL_LOAD);
     setStoryVersionPreviews({});
+    setPicture(null);
     setMessages(loadStoryMessages(session.id));
     setCustomCssDraft(session.customCSS || "");
     setFoldTagsDraft(storyFoldTags(session.foldTags));
@@ -959,6 +993,14 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     node.addEventListener("toggle", handleToggle, true);
     return () => node.removeEventListener("toggle", handleToggle, true);
   }, [activeSessionId, settingsOpen]);
+
+  const cardNumbers = useMemo(() => {
+    const numbers = new Map<string, number>();
+    for (const message of messages) {
+      if (message.role !== "system") numbers.set(message.id, numbers.size + 1);
+    }
+    return numbers;
+  }, [messages]);
 
   const visibleMessages = useMemo(() => {
     return messages.slice(-visibleMessageCount);
@@ -1749,6 +1791,16 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; }
   }
 
+  async function savePicture(image?: StoryMessage["illustration"]) {
+    if (!picture) return;
+    try {
+      await setStoryIllustration(picture.turnId, picture.retry, image);
+      if (activeSessionIdRef.current === picture.sessionId) setMessages(loadStoryMessages(picture.sessionId));
+    } catch (error) {
+      showVoiceNotice(error instanceof Error ? error.message : "配图保存失败");
+    }
+  }
+
   function handleStoryDelete(msgId: string) {
     deleteStoryMessage(msgId);
     setMessages(prev => prev.filter(m => m.id !== msgId));
@@ -2179,6 +2231,15 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                   const displayVersion = versions?.choices[versionIndex >= 0 ? versionIndex : Math.max(0, versions.choices.findIndex(v => v.retry === versions.selected))];
                   const alternativePreview = Boolean(historical && displayVersion && displayVersion.retry !== versions?.selected);
                   const contentMessage = alternativePreview && displayVersion ? displayVersion : message;
+                  const summaryTag = message.role === "assistant" ? boundPreset?.story_summary_tag || "summary" : undefined;
+                  const openPicture = () => {
+                    if (message.role === "system") return;
+                    setPicture({
+                      sessionId: activeSessionId, turnId: message.id, role: message.role,
+                      retry: displayVersion?.retry ?? 0, image: contentMessage.illustration,
+                      text: storyBody(contentMessage.rawContent, summaryTag),
+                    });
+                  };
                   const versionPosition = Math.max(0, versions?.choices.indexOf(displayVersion!) ?? 0);
                   const versionDisabled = storyVersionBusy || isGenerating || Boolean(editingMessageId);
                   const swipeVersion = !historical && !versionDisabled && versions && versions.choices.length > 1
@@ -2222,7 +2283,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                             <span className="story-msg-name">{speakerName}</span>
                             {message.id === inlineRetryTarget ? (
                               <span className="story-msg-time story-generating-head" role="status">正在重试</span>
-                            ) : <span className="story-msg-time">{formatStoryTime(message.createdAt)}</span>}
+                            ) : null}
                           </div>
                         </div>
                       ) : null}
@@ -2265,12 +2326,15 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                                 playingVoiceSegmentId={playingVoiceSegmentId}
                                 statusRenderHtml={activeStatusRenderHtml}
                                 theaterRenderHtml={activeTheaterRenderHtml}
-                                summaryTag={message.role === "assistant" ? boundPreset?.story_summary_tag || "summary" : undefined}
+                                summaryTag={summaryTag}
                                 iframeFontFallback={useSerifFont ? "serif" : "sans"}
                               />
                             </StoryReplyContent>
                           )}
                         </div>
+                        {contentMessage.illustration && message.id !== inlineRetryTarget && editingMessageId !== message.id && (
+                          <StoryIllustration disabled={versionDisabled} key={contentMessage.illustration.ref} image={contentMessage.illustration} onClick={openPicture} />
+                        )}
                         {versions && versions.choices.length > 1 && editingMessageId !== message.id && (
                           <div className="story-reply-versions">
                             <div className="story-reply-version-stepper" role="group" aria-label="回复版本">
@@ -2291,49 +2355,56 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                           </div>
                         )}
                       {message.role !== "system" && editingMessageId !== message.id && message.id !== inlineRetryTarget && (
-                        <div className="story-card-actions" role="group" aria-label="剧情卡片操作"
-                          onPointerDown={event => event.stopPropagation()} onContextMenu={event => event.stopPropagation()}>
-                          <button type="button" aria-label="复制" onClick={() => handleStoryCopy(contentMessage.rawContent)}>
-                            <Copy size={15} />
-                          </button>
-                          {!alternativePreview && (
-                            <button type="button" aria-label="编辑" disabled={versionDisabled} onClick={() => handleStoryEditStart(message)}>
-                              <Pencil size={15} />
+                        <div className="story-card-footer">
+                          <StoryCardStats number={cardNumbers.get(message.id)!} date={message.createdAt}
+                            text={contentMessage.rawContent} summaryTag={summaryTag} />
+                          <div className="story-card-actions" role="group" aria-label="剧情卡片操作"
+                            onPointerDown={event => event.stopPropagation()} onContextMenu={event => event.stopPropagation()}>
+                            <button type="button" aria-label="为此条剧情配图" title="配图" disabled={versionDisabled} onClick={openPicture}>
+                              <ImagePlus size={15} />
                             </button>
-                          )}
-                          <button type="button" aria-label="重试" disabled={versionDisabled} onClick={() => void handleStoryRetry(message.id)}>
-                            <RotateCcw size={15} />
-                          </button>
-                          {versions && versions.choices.length > 1 && (
-                            <label className="story-card-history">
-                              <History size={15} aria-hidden="true" />
-                              <select aria-label="选择剧情回复版本" value={versionPosition}
-                                disabled={isGenerating || Boolean(editingMessageId)} aria-disabled={versionDisabled || undefined}
-                                onPointerDown={event => {
-                                  if (versionDisabled) event.preventDefault();
-                                  else captureVersionPickerReading(message.id);
-                                }}
-                                onKeyDown={event => {
-                                  if (versionDisabled && event.key !== "Tab") event.preventDefault();
-                                  else if (event.key !== "Tab" && event.key !== "Escape") captureVersionPickerReading(message.id);
-                                }}
-                                onChange={event => {
-                                  const choice = versions.choices[Number(event.target.value)];
-                                  if (choice) void handleStoryVersionChange(message, choice.retry, historical, true);
-                                }}>
-                                {versions.choices.map((choice, index) => (
-                                  <option key={choice.retry} value={index}>版本 {index + 1}{choice.retry === versions.selected ? "（当前正文）" : ""}</option>
-                                ))}
-                              </select>
-                            </label>
-                          )}
-                          {!alternativePreview && (
-                            <button type="button" aria-label="删除" disabled={versionDisabled} onClick={() => {
-                              if (window.confirm("删除这条剧情内容？")) handleStoryDelete(message.id);
-                            }}>
-                              <Trash2 size={15} />
+                            <button type="button" aria-label="复制" onClick={() => handleStoryCopy(contentMessage.rawContent)}>
+                              <Copy size={15} />
                             </button>
-                          )}
+                            {!alternativePreview && (
+                              <button type="button" aria-label="编辑" disabled={versionDisabled} onClick={() => handleStoryEditStart(message)}>
+                                <Pencil size={15} />
+                              </button>
+                            )}
+                            <button type="button" aria-label="重试" disabled={versionDisabled} onClick={() => void handleStoryRetry(message.id)}>
+                              <RotateCcw size={15} />
+                            </button>
+                            {versions && versions.choices.length > 1 && (
+                              <label className="story-card-history">
+                                <History size={15} aria-hidden="true" />
+                                <select aria-label="选择剧情回复版本" value={versionPosition}
+                                  disabled={isGenerating || Boolean(editingMessageId)} aria-disabled={versionDisabled || undefined}
+                                  onPointerDown={event => {
+                                    if (versionDisabled) event.preventDefault();
+                                    else captureVersionPickerReading(message.id);
+                                  }}
+                                  onKeyDown={event => {
+                                    if (versionDisabled && event.key !== "Tab") event.preventDefault();
+                                    else if (event.key !== "Tab" && event.key !== "Escape") captureVersionPickerReading(message.id);
+                                  }}
+                                  onChange={event => {
+                                    const choice = versions.choices[Number(event.target.value)];
+                                    if (choice) void handleStoryVersionChange(message, choice.retry, historical, true);
+                                  }}>
+                                  {versions.choices.map((choice, index) => (
+                                    <option key={choice.retry} value={index}>版本 {index + 1}{choice.retry === versions.selected ? "（当前正文）" : ""}</option>
+                                  ))}
+                                </select>
+                              </label>
+                            )}
+                            {!alternativePreview && (
+                              <button type="button" aria-label="删除" disabled={versionDisabled} onClick={() => {
+                                if (window.confirm("删除这条剧情内容？")) handleStoryDelete(message.id);
+                              }}>
+                                <Trash2 size={15} />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       )}
                         {activeMessageId === message.id && (() => {
@@ -2386,6 +2457,14 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         <div className="story-voice-notice" role="status">{voiceNotice}</div>
       ) : null}
 
+      {picture && visible && picture.sessionId === activeSessionId && shellInnerRef.current && (
+        <OfflineImageComposeDialog
+          story={{ ...picture, host: shellInnerRef.current, onRemove: () => void savePicture() }}
+          characterId={activeCharacterId} target={picture}
+          onClose={() => setPicture(null)}
+          onCreate={(_, image) => void savePicture({ ref: image.ref, prompt: image.prompt })}
+        />
+      )}
       <StoryComposer
         isGenerating={isGenerating}
         key={activeSessionId}

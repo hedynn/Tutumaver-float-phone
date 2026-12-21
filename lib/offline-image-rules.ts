@@ -42,11 +42,16 @@ function floorContent(turns:ChatOfflineTurn[],start:number,end:number):string{
 }
 export async function suggestOfflineImagePrompt(session:ChatSession,turns:ChatOfflineTurn[],start:number,end:number,auto=false,forced=false):Promise<string>{
  const content=floorContent(turns,start,end);
- const binding=resolveBinding(loadBindingConfig(),session.contactId,"chat");
- const config=loadApiConfigs().find(c=>c.id===binding.apiConfigId);if(!config)throw Error("请先给角色绑定 Chat API。");
- const presets=loadPresets(session.contactId);const preset=(binding.presetId?presets.find(p=>p.id===binding.presetId):undefined)||presets.find(p=>p.builtIn)||null;
- const instructions=auto&&!forced?"如果当前线下片段没有自然、明确值得拍成照片的场景或物品，只输出 SKIP。不要为了配图而硬造事件。":"请从已发生的线下文本中选择最有代表性的一个确实存在的可视场景。";
- const raw=await sendLLMRequest(config,preset,[{role:"system",content:`你只负责为线下叙事生成**一张**写实或符合情境的图像描述，不继续剧情，不编造文本没有的具体人物外貌。${instructions}输出一段不超过450字的中文视觉提示词；不要JSON、标签、解释或多张图片。`},{role:"user",content:`已发生剧情楼层 ${start}–${end}：\n${content}\n请生成一个单张图像提示词。`}],[],undefined,{skipOutputRegex:true,skipWorldline:true,appId:"chat-offline-image",debugSessionId:session.id});
+ return suggestScenePrompt(session.contactId,session.id,"chat",`已发生剧情楼层 ${start}–${end}：\n${content}`,auto&&!forced);
+}
+
+export async function suggestScenePrompt(characterId:string,sessionId:string,app:"story"|"chat",scene:string,allowSkip=false):Promise<string>{
+ if(!scene.trim())throw Error("没有可用于配图的正文。");
+ const binding=resolveBinding(loadBindingConfig(),characterId,app);
+ const config=loadApiConfigs().find(c=>c.id===binding.apiConfigId);if(!config)throw Error("请先给角色绑定文字 API。");
+ const presets=loadPresets(characterId);const preset=(binding.presetId?presets.find(p=>p.id===binding.presetId):undefined)||presets.find(p=>p.builtIn)||null;
+ const instructions=allowSkip?"如果当前线下片段没有自然、明确值得拍成照片的场景或物品，只输出 SKIP。不要为了配图而硬造事件。":"请从已发生的剧情文本中选择最有代表性的一个确实存在的可视场景。";
+ const raw=await sendLLMRequest(config,preset,[{role:"system",content:`你只负责为下方叙事生成**一张**写实或符合情境的图像描述，不继续剧情，不编造文本没有的具体人物外貌。${instructions}输出一段不超过450字的中文视觉提示词；不要JSON、标签、解释或多张图片。`},{role:"user",content:`${scene}\n请生成一个单张图像提示词。`}],[],undefined,{skipOutputRegex:true,skipWorldline:true,appId:app==="story"?"story":"chat-offline-image",debugSessionId:sessionId});
  const clean=raw.replace(/^```[^\n]*\n?|```$/g,"").trim().slice(0,1800);
  if(!clean||/^SKIP\b/i.test(clean))return "";
  return clean;

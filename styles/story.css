@@ -763,8 +763,9 @@
           outline: none;
           resize: none;
           overflow-y: auto;
-          background: var(--c-story-input-inner, rgba(248, 250, 252, 0.78));
-          color: var(--c-story-text, #3a3b3c);
+          background: #fff;
+          color-scheme: light;
+          color: #222;
           font-family: inherit;
           font-size: calc(14px*var(--app-text-scale,1));
           line-height: 20px;
@@ -1080,15 +1081,6 @@
         .story-mini-phone-composer button:first-child { width:24px; background:none; color:#414145; }
         .story-mini-phone-composer button:disabled { opacity:.32; }
         .story-phone-stickers > div { height: min(165px, 23vh); }
-        .story-composer:focus-within textarea {
-          background: var(--c-story-input-inner-focus, rgba(248, 250, 252, 0.94));
-        }
-        .story-composer textarea::placeholder {
-          /* 占位提示：字号更小、颜色更浅 */
-          font-size: calc(12px*var(--app-text-scale,1));
-          color: color-mix(in srgb, var(--c-story-placeholder, #94a3b8) 55%, transparent);
-          font-weight: 300;
-        }
         .story-send-btn {
           width: 38px;
           height: 38px;
@@ -1114,9 +1106,7 @@
         .story-send-btn:disabled {
           opacity: 0.48;
         }
-        .story-send-icon {
-          display: block;
-        }
+        .story-send-btn + .story-send-btn { margin-left: -8px; }
         .story-generating-head {
           transition: opacity 0.18s ease;
         }
@@ -1564,13 +1554,37 @@
 }
 .story-app-shell .story-top-btn > svg { flex: none; display: block; }
 
+.story-illustration {
+  display: block;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  background: transparent;
+  color: var(--c-story-sub, #8e8e93);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.story-illustration img { display: block; width: 100%; height: auto; }
+.story-card-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin-top: 8px;
+  color: var(--c-story-sub, #8e8e93);
+}
+.story-card-stats {
+  font: 400 calc(10px * var(--app-text-scale,1))/1.5 system-ui, sans-serif;
+  white-space: nowrap;
+}
 .story-card-actions {
+  margin-left: auto;
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 1px;
-  margin-top: 8px;
-  color: var(--c-story-sub, #8e8e93);
 }
 .story-card-actions button, .story-card-history {
   position: relative;
