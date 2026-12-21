@@ -1563,6 +1563,14 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const longPressTriggeredRef = useRef(false);
 
     const scrollRef = useRef<HTMLDivElement>(null);
+    // Skins can change the list gap. Measure it once per style change, not per bubble.
+    useLayoutEffect(() => {
+        const list = scrollRef.current;
+        if (!list || session.isGroup || offlineMode) return;
+        const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+        list.style.setProperty("--assistant-turn-gap", Math.max(0, 24 - gap) + "px");
+        return () => { list.style.removeProperty("--assistant-turn-gap"); };
+    }, [session.id, session.isGroup, offlineMode, kakao, liveCSS, globalChatCSS]);
     const mountedRef = useRef(true);
     const isGeneratingRef = useRef(false);
     const visibleMessagesRef = useRef<ChatMessage[]>([]);
@@ -5829,25 +5837,31 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         // Both layouts use the same day dividers and batch clocks. Only the
         // skin uses batch boundaries to determine consecutive row styling.
         const timing = buildKktDisplayGroups(visible, !!session.isGroup);
+        const assistantTurns = new Set<string>();
         const consecutive = new Set<string>();
         const spaced = new Set<string>();
-        if (!kakao) {
-            for (let i = 1; i < visible.length; i++) {
-                const previous = visible[i - 1];
-                const current = visible[i];
-                if (uiRole(previous) === uiRole(current) && uiRole(current) !== "system"
-                    && (!session.isGroup || previous.senderCharacterId === current.senderCharacterId)
-                    && new Date(current.createdAt).getTime() - new Date(previous.createdAt).getTime() <= 60_000) {
-                    consecutive.add(current.id);
-                }
-                // A clock terminates a display group even for legacy rows without a batch ID.
-                const previousGroup = timing.byId.get(previous.id);
-                if (!consecutive.has(current.id) || previousGroup?.lastId === previous.id) {
-                    spaced.add(current.id);
-                }
+        for (let i = 1; i < visible.length; i++) {
+            const previous = visible[i - 1];
+            const current = visible[i];
+            const role = uiRole(current);
+            const sameRole = uiRole(previous) === role;
+            const previousGroup = timing.byId.get(previous.id);
+            // Match the visible clock boundary even for replies less than a minute apart.
+            if (!session.isGroup && sameRole && role === "assistant" && !timing.dateStarts.has(current.id)
+                && previousGroup?.lastId === previous.id && timing.byId.get(current.id)?.firstId === current.id) {
+                assistantTurns.add(current.id);
+            }
+            if (kakao) continue;
+            if (sameRole && role !== "system"
+                && (!session.isGroup || previous.senderCharacterId === current.senderCharacterId)
+                && new Date(current.createdAt).getTime() - new Date(previous.createdAt).getTime() <= 60_000) {
+                consecutive.add(current.id);
+            }
+            if (!consecutive.has(current.id) || previousGroup?.lastId === previous.id) {
+                spaced.add(current.id);
             }
         }
-        return { ...timing, consecutive, spaced };
+        return { ...timing, consecutive, spaced, assistantTurns };
     }, [getMessageDisplayContent, projectedMessages, session.isGroup, voiceCallGroups, kakao]);
 
     const getSelectableStoredMessageId = useCallback((msg: RenderChatMessage): string | null => {
@@ -6556,7 +6570,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     } : {};
 
                     return (
-                        <div key={msg.id} data-chat-message-batch="" className="flex flex-col gap-4" {...(hiddenEmpty ? { style: { display: "none" } } : {})} {...(isEmptyBubble && renderMsg.reasoningText && !showTime ? { "data-reasoning-only": "" } : {})}>
+                        <div key={msg.id} data-chat-message-batch="" data-assistant-turn={displayGroups.assistantTurns.has(msg.id) || undefined} className="flex flex-col gap-4" {...(hiddenEmpty ? { style: { display: "none" } } : {})} {...(isEmptyBubble && renderMsg.reasoningText && !showTime ? { "data-reasoning-only": "" } : {})}>
                             {showTime && <KktDateDivider dateTime={msg.createdAt} />}
                             {/* 思维链触发条（Claude app 风格）：点击打开底部弹窗 */}
                             {renderMsg.reasoningText && msg.role !== "user" && uiRole(msg) !== "system" && (

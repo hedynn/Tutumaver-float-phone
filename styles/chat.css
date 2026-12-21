@@ -8653,3 +8653,13 @@
   /* Preserve the list gap and leave extra space after the preceding clock. */
   margin-top: 8px !important;
 }
+
+/* Keep the same 24px separation as a speaker change, including the list gap. */
+.chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
+  > [data-chat-message-batch][data-assistant-turn] {
+  margin-top: 0 !important;
+}
+.chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
+  > [data-chat-message-batch][data-assistant-turn] > .chat-msg-wrapper[id^="message-"][data-role="assistant"]:not([data-reasoning-empty]):not([data-reasoning-row]) {
+  margin-top: var(--assistant-turn-gap, 8px) !important;
+}
