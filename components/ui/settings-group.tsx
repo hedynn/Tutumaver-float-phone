@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronRight, Trash2 } from "lucide-react";
+import { SwipeActionRow, useSwipeActions } from "./swipe-actions";
+import { ChevronRight } from "lucide-react";
 
 export function SettingsGroup({ title, trailing, children }: { title?: string; trailing?: ReactNode; children: ReactNode }) {
     return (
@@ -48,17 +49,45 @@ export function SettingsControlRow({ control, ...content }: RowContent & { contr
 }
 
 
-/** A disclosure with a separate destructive target, never a button inside a button. */
+/** Reuse the existing horizontal gesture. A swipe never commits deletion. */
+export function SettingsSwipeRow({ children, onRemove, label }: {
+    children: ReactNode;
+    onRemove?: () => void;
+    label: string;
+}) {
+    const swipe = useSwipeActions(76, { dismissible: true });
+    if (!onRemove) return <>{children}</>;
+    const remove = () => { swipe.close(); onRemove(); };
+    return <div className="native-settings-record"
+        onKeyDown={event => {
+            if (event.key === "Escape") swipe.close();
+            if (event.key === "Delete" && !event.repeat && (event.target as HTMLElement).matches(".native-settings-row,button[aria-pressed]")) {
+                event.preventDefault();
+                remove();
+            }
+        }}>
+        <SwipeActionRow id="record" controller={swipe} actions={
+            <button type="button" className="ui-swipe-action" data-variant="delete"
+                aria-label={`删除${label}`} onClick={remove}>删除</button>
+        }>
+            <div className="settings-swipe-face" onClickCapture={event => {
+                if (!swipe.openId) return;
+                event.preventDefault();
+                event.stopPropagation();
+                swipe.close();
+            }}>
+                {children}
+            </div>
+        </SwipeActionRow>
+    </div>;
+}
+
 export function SettingsRecordRow({ onOpen, onRemove, accessibleLabel, ...content }: RowContent & {
     onOpen: () => void;
     onRemove?: () => void;
     accessibleLabel: string;
 }) {
-    if (!onRemove) return <SettingsRow {...content} accessibleLabel={`编辑 ${accessibleLabel}`} onClick={onOpen} />;
-    return <div className="native-settings-record">
+    return <SettingsSwipeRow label={accessibleLabel} onRemove={onRemove}>
         <SettingsRow {...content} accessibleLabel={`编辑 ${accessibleLabel}`} onClick={onOpen} />
-        <button type="button" className="native-settings-remove" aria-label={`删除 ${accessibleLabel}`} onClick={onRemove}>
-            <Trash2 size={17} aria-hidden="true" />
-        </button>
-    </div>;
+    </SettingsSwipeRow>;
 }

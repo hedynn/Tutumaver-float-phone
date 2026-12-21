@@ -262,7 +262,6 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
             activeBook && (
                 <DetailActions label="世界书"
                     onExport={() => exportWorldBook(activeBook)}
-                    onDelete={() => setConfirmDeleteTarget({ type: 'book', id: activeBook.id })}
                 />
             )
         ) : (
@@ -479,7 +478,6 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
             <input type="file" accept=".json" className="hidden" ref={entryFileInputRef} onChange={handleEntryImportFile} />
             {viewMode === "list" ? (
                 <>
-                    <h2 className="native-settings-page-title">世界书</h2>
 
                     {books.length === 0 ? (
                         <div className="ui-empty mt-2">
@@ -497,7 +495,8 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                     ) : (
                         <SettingsGroup title="世界书列表">
                             {books.map(book => (
-                                <SettingsRecordRow key={book.id} accessibleLabel={book.name || "未命名世界书"} label={book.name || "未命名世界书"}
+                                <SettingsRecordRow key={book.id}
+                                    onRemove={() => setConfirmDeleteTarget({ type: 'book', id: book.id })} accessibleLabel={book.name || "未命名世界书"} label={book.name || "未命名世界书"}
                                     description={book.description} icon={<BookOpen size={19} />} value={`${book.entries?.length || 0} 个条目`}
                                     onOpen={() => { setActiveBookId(book.id); setViewMode("detail"); }} />
                             ))}

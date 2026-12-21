@@ -184,12 +184,9 @@
 .settings-unified .modal-sheet > .modal-header {flex:none}
 .settings-unified .modal-sheet > .modal-body {min-height:0;overflow-y:auto;overscroll-behavior:contain}
 /* Center both configuration forms below the status area. The overlay already has 20px padding. */
-.settings-unified .modal-sheet.api-config-sheet {
-  height: calc(100% - 2 * (max(48px, env(safe-area-inset-top, 0px)) - 20px));
-}
 .settings-unified .api-config-options {
   display: grid;
-  gap: 18px;
+  gap: 0;
 }
 .settings-unified .api-config-options .menu-desc {
   white-space: normal;
@@ -363,4 +360,178 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .settings-compact-title,.settings-unified .ui-toggle-knob {transition:none}
+}
+
+/* Settings hierarchy. Only the landing screen uses a large title. */
+.settings-unified {
+  --pref-title: calc(17px * var(--app-text-scale,1));
+  --pref-row: calc(16px * var(--app-text-scale,1));
+  --pref-note: calc(13px * var(--app-text-scale,1));
+  --pref-rule: .5px solid var(--settings-border);
+  --pref-space: clamp(16px,5%,21px);
+}
+.settings-unified .native-settings-detail {
+  padding: 18px var(--pref-space) calc(32px + env(safe-area-inset-bottom,0px));
+  font-size: var(--pref-row);
+  line-height: 1.4;
+  color: var(--settings-ink);
+}
+.settings-unified .page-header-content:has(.page-back-btn > span) {
+  --nav-side: min(28%, 84px);
+  grid-template-columns:var(--nav-side) minmax(0,1fr) var(--nav-side);
+}
+.settings-unified .page-header-content:has(.settings-detail-actions > button:nth-child(3)) {--nav-side:102px}
+.settings-unified .page-header-content .page-title {display:block;text-align:center;min-width:0}
+.settings-unified .page-header-content .page-header-right {justify-self:end}
+.settings-unified .native-settings-detail :is(.menu-label,.native-settings-label,.ai-media-row,.binding-sheet-option,.content-quantity-row,.ui-collapsible-header,.ui-slider-label,.chat-contact-name,.voice-favorite-card strong,.data-chip-label) {
+  font-size:var(--pref-row);font-weight:400;letter-spacing:normal;line-height:1.35;color:var(--settings-ink)
+}
+.settings-unified .native-settings-detail :is(.menu-desc,.native-settings-description,.voice-favorite-card small,.ai-media-note,.settings-row-description,.binding-priority-note,.ui-slider-hints,.ui-slider-hint,.data-chip-main small) {
+  color:var(--settings-muted);font-size:var(--pref-note);font-weight:400;line-height:1.4;letter-spacing:normal;opacity:1
+}
+.settings-unified .native-settings-detail :is(h2.ts-20,.settings-menu-section-title,.card-section-label,.native-settings-group-heading h3,.settings-api-form h3,.menu-desc.ml-1) {
+  color:var(--settings-muted);font-size:var(--pref-note);font-weight:400;letter-spacing:normal;line-height:1.35
+}
+.settings-unified .native-settings-detail :is(h2.ts-20,.settings-menu-section-title,.card-section-label,.settings-api-form h3) {margin:0 15px 7px}
+.settings-unified .native-settings-detail :is(.native-settings-list,.ui-group-card,.menu-group,.ui-entry-card,.ui-collapsible,.g-card,.app-card,.voice-favorite-card,.settings-option-group,.settings-fields,.settings-model-group,.api-config-options,.settings-preset-options) {
+  border:0;border-radius:12px;background:var(--settings-card);box-shadow:none
+}
+.settings-unified .native-settings-detail :is(.ui-group-card,.menu-group,.ui-entry-card,.ui-collapsible,.g-card,.app-card) {animation:none;opacity:1;transform:none}
+.settings-unified .native-settings-detail :is(.ui-input,.ui-select,.ui-textarea,textarea,select,.content-quantity-fields input) {
+  font-size:max(16px,var(--pref-row));font-family:inherit;font-weight:400;line-height:1.35;min-width:0;box-shadow:none;letter-spacing:normal
+}
+.settings-unified .native-settings-detail :is(.ui-input,.ui-select,.ui-textarea) {min-height:44px;border:0}
+.settings-unified .native-settings-detail :is(.ui-input,.ui-textarea)::placeholder {color:var(--settings-muted);opacity:.65;font-size:inherit}
+.settings-unified .native-settings-detail :is(.ui-slider,input[type="range"]) {accent-color:var(--native-system-action)}
+.settings-unified .native-settings-detail :is(.ui-toggle-row,.menu-item,.ai-media-row) {min-height:48px;box-shadow:none}
+.settings-unified .native-settings-detail .ui-toggle-row {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 15px;background:var(--settings-card);border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none
+}
+.settings-unified .native-settings-detail .ui-toggle-row .menu-desc {margin-top:3px}
+.settings-unified .native-settings-detail .ui-toggle-row .ui-toggle {flex:none}
+.settings-unified .native-settings-detail .ai-media-row select {color:var(--settings-muted);background:transparent;border:none;text-align-last:right;padding-block:2px}
+.settings-unified .native-settings-detail .ai-media-row > input[type="checkbox"] {
+  appearance:none;-webkit-appearance:none;flex:none;width:49px;height:30px;border:0;margin:0;padding:0;
+  border-radius:20px;background:var(--native-switch-track);cursor:pointer;transition:background-color .2s
+}
+.settings-unified .native-settings-detail .ai-media-row > input[type="checkbox"]::before {
+  content:"";display:block;position:static;margin:2px;width:26px;height:26px;border-radius:50%;background:white;box-shadow:0 1px 4px #0003;transition:transform .2s
+}
+.settings-unified .native-settings-detail .ai-media-row > input[type="checkbox"]:checked {background:var(--native-system-green)}
+.settings-unified .native-settings-detail .ai-media-row > input[type="checkbox"]:checked::before {transform:translateX(19px)}
+
+/* Keep actions behind the opaque row while it slides, including in dark mode. */
+.settings-unified .native-settings-record {display:block;min-width:0;overflow:hidden;border-radius:12px}
+.settings-unified :is(.native-settings-list,.settings-preset-options) > .native-settings-record {border-radius:0}
+.settings-unified .native-settings-record > .ui-swipe-wrap {width:100%;border-radius:inherit}
+.settings-unified .native-settings-record .settings-swipe-face {background:var(--settings-card);min-width:0}
+.settings-unified .native-settings-record .settings-swipe-face > .native-settings-row {min-height:51px}
+.settings-unified .native-settings-record .ui-swipe-action[data-variant="delete"] {
+  background:#ff3b30;color:#fff;width:76px;font-size:var(--pref-row);font-weight:400;border-radius:0
+}
+.settings-unified .native-settings-list > .native-settings-record::before {z-index:2}
+.settings-unified .native-settings-record .native-settings-row:focus-visible {outline:2px solid var(--native-system-action);outline-offset:-2px}
+.settings-unified .native-settings-record .settings-swipe-face > .ui-group-card {margin:0}
+.settings-unified .settings-preset-options {overflow:hidden}
+.settings-unified .settings-preset-options :is(.settings-swipe-face, .settings-preset-options) > button,
+.settings-unified .settings-preset-options > button {
+  display:flex;align-items:center;justify-content:space-between;text-align:start;width:100%;min-height:46px;gap:8px;
+  padding:9px 15px;font:inherit;color:var(--settings-ink);background:var(--settings-card);border:none;overflow-wrap:anywhere
+}
+.settings-unified .settings-preset-options > * + * {border-top:var(--pref-rule)}
+.settings-unified .settings-preset-options button[aria-pressed="true"]::after {
+  content:"";width:7px;height:14px;border:solid var(--native-system-action);border-width:0 2px 2px 0;transform:rotate(45deg);flex:none;margin-right:5px
+}
+
+/* Editor sheets, action rows and grouped form fields */
+.settings-unified .modal-overlay-bottom > .native-settings-editor.modal-sheet {
+  max-height:calc(100% - max(12px,var(--page-header-safe-top,48px)));
+  height:auto;padding-bottom:0;overflow:hidden;background:var(--settings-background)
+}
+.settings-unified .native-settings-editor.modal-sheet > .modal-header {
+  display:grid;grid-template-columns:minmax(58px,1fr) auto minmax(58px,1fr);align-items:center;gap:4px;
+  padding:4px var(--pref-space);min-height:52px;border:0;box-shadow:inset 0 -.5px var(--settings-border)
+}
+.settings-unified .native-settings-editor.modal-sheet .modal-header .modal-header-btn {
+  width:auto;min-width:44px;min-height:44px;padding:0;font-family:inherit;font-size:var(--pref-row);font-weight:400;justify-self:start;justify-content:start
+}
+.settings-unified .native-settings-editor.modal-sheet .modal-header .modal-header-btn-action {justify-self:end;justify-content:end;font-weight:600}
+.settings-unified :is(.native-settings-editor.modal-sheet .modal-header,.binding-picker-header,.settings-dialog-heading,.modal-dialog,.modal-expand) :is(.modal-header-title,.binding-picker-title,.modal-title,h3) {
+  color:var(--settings-ink);font-size:var(--pref-title);font-weight:600;line-height:1.3;letter-spacing:normal;margin:0
+}
+.settings-unified .native-settings-editor.modal-sheet > .modal-body {
+  min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;
+  padding:20px var(--pref-space) calc(24px + env(safe-area-inset-bottom,0px));background:var(--settings-background)
+}
+.settings-unified .settings-api-form {display:flex;flex-direction:column;gap:22px}
+.settings-unified .settings-api-form section > p {color:var(--settings-muted);font-size:var(--pref-note);line-height:1.4;margin:6px 15px 0}
+.settings-unified .settings-fields > div {
+  display:flex;align-items:center;flex-direction:row;gap:12px;min-height:47px;margin-left:15px;padding-right:15px
+}
+.settings-unified .settings-fields > div + div,.settings-unified .settings-api-actions,.settings-unified .settings-api-actions button + button {border-top:var(--pref-rule)}
+.settings-unified .native-settings-editor .settings-fields > div > label {
+  margin:0;color:var(--settings-ink);font-size:var(--pref-row);font-weight:400;flex:none;max-width:42%;padding-block:9px
+}
+.settings-unified .native-settings-editor .settings-fields > div > :is(input.ui-input,select.ui-select) {
+  flex:1 1 0;width:0;min-width:0;text-align:right;text-align-last:right;background-color:transparent;
+  color:var(--settings-ink);padding-block:8px;padding-left:0;border-radius:0;border:none
+}
+.settings-unified .native-settings-editor .settings-fields > div > input.ui-input {padding-right:0}
+.settings-unified .native-settings-editor .settings-fields > div > select.ui-select {color:var(--settings-muted)}
+.settings-unified .settings-api-form .settings-model-group .model-combobox-field {background:transparent;min-height:47px;border:0;box-shadow:none}
+.settings-unified .settings-api-form .settings-model-group .model-combobox-field input {background:none;padding-left:15px}
+.settings-unified .settings-api-actions {margin-left:15px;display:flex;flex-direction:column}
+.settings-unified .settings-api-actions button {
+  display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:46px;text-align:start;border:0;
+  background:none;padding:9px 15px 9px 0;color:var(--native-system-action);font:inherit;font-size:var(--pref-row)
+}
+.settings-unified .settings-api-actions button:active,.settings-unified .settings-preset-options button[aria-pressed]:active {background:var(--native-system-pressed)}
+.settings-unified .settings-api-actions button:disabled {opacity:.5}
+.settings-unified .settings-api-form .api-config-options {display:flex;flex-direction:column;gap:0;overflow:hidden}
+.settings-unified .settings-api-form .api-config-options > .ui-toggle-row {padding-left:0;margin-left:15px;border-radius:0}
+.settings-unified .settings-api-form .api-config-options > .ui-toggle-row + .ui-toggle-row {border-top:var(--pref-rule)}
+
+.settings-unified .native-settings-detail :is(.ui-btn,.ui-link-btn) {
+  font-family:inherit;letter-spacing:normal;font-weight:400;box-shadow:none;text-shadow:none;line-height:1.35
+}
+.settings-unified .native-settings-detail .ui-btn:not(.ui-swipe-action) {
+  font-size:var(--pref-row);border-radius:10px;min-height:44px;white-space:normal;min-width:0
+}
+.settings-unified .native-settings-detail :is(.ui-btn-soft-action,.ui-btn-success,.ui-btn-action,.ui-btn-outline,.ui-btn-ghost,.ui-btn-primary):not(.ui-swipe-action) {
+  color:var(--native-system-action);background:var(--settings-card);border:0;box-shadow:none
+}
+.settings-unified .native-settings-detail :is(.modal-footer,.settings-prompt-actions,.ui-group-card,.menu-group,.ui-entry-card) .ui-btn:not(.ui-btn-danger,.ui-swipe-action) {background:transparent;color:var(--native-system-action);border:none;box-shadow:none}
+.settings-unified .native-settings-detail .ui-btn-danger {background:transparent;color:var(--native-system-danger);box-shadow:none}
+.settings-unified .native-settings-detail .ui-btn:active {opacity:.6;transform:none}
+.settings-unified .native-settings-detail .ui-btn:disabled {opacity:.4}
+.settings-unified .native-settings-detail .native-confirm-dialog .modal-footer > .ui-btn {border-radius:0;flex:1;min-height:46px}
+.settings-unified .native-settings-detail .native-confirm-dialog .modal-footer > .ui-btn + .ui-btn {border-left:var(--pref-rule);font-weight:600}
+.settings-unified .native-settings-detail .settings-prompt-dialog {padding:18px;gap:15px}
+.settings-unified .settings-dialog-heading {justify-content:center;text-align:center}
+.settings-unified .settings-prompt-actions {display:flex;gap:0;justify-content:space-evenly;border-top:var(--pref-rule)}
+.settings-unified .native-settings-detail .settings-prompt-actions > .ui-btn {padding:8px 6px;font-size:var(--pref-row)}
+.settings-unified .settings-prompt-actions > .ui-btn-primary {font-weight:600}
+.settings-unified .native-settings-detail .settings-prompt-dialog .settings-prompt-text {border:0;background:var(--settings-field);line-height:1.55;padding:12px}
+.settings-unified .native-settings-detail .ui-entry-card > :is(.ui-input,.ui-textarea) {background:var(--settings-field)}
+.settings-unified .native-settings-detail .menu-group > .menu-item {background:transparent;border:0}
+.settings-unified .native-settings-detail .menu-group > .menu-item + .menu-item {border-top:var(--pref-rule)}
+.settings-unified .native-settings-detail .menu-group > .menu-item::after {display:none}
+.settings-unified .native-settings-detail .menu-group .menu-right {color:var(--settings-muted)}
+.settings-unified .native-settings-detail .binding-picker-dialog .binding-sheet-option {padding-block:11px}
+.settings-unified .native-settings-detail .binding-picker-dialog .binding-sheet-option-text {font-size:var(--pref-row);font-weight:400}
+.settings-unified .native-settings-detail :is(.ui-collapsible-header,.ui-entry-card,.ui-group-card) .ui-btn {padding-inline:8px}
+.settings-unified .native-settings-detail :is(.ui-entry-card,.ui-group-card,.ui-collapsible) :is(.ui-btn,.ui-link-btn) svg {flex:none}
+.settings-unified .native-settings-detail .ui-empty {gap:10px;padding:36px 14px}
+.settings-unified .native-settings-detail .ui-empty .menu-label {font-size:var(--pref-title);font-weight:600}
+.settings-unified .native-settings-detail .ui-empty .ui-btn {background:transparent}
+.settings-unified .native-settings-detail .voice-favorite-card p {font-size:var(--pref-row);line-height:1.45}
+.settings-unified .native-settings-detail .voice-favorite-card small {opacity:1}
+.settings-unified .native-settings-detail .voice-favorite-card {gap:5px}
+.settings-unified .native-settings-detail .voice-favorite-card audio {margin-top:8px}
+.settings-unified .settings-voice-form > div:has(> .menu-desc) > .menu-desc,.settings-unified .user-identity-dialog label.menu-desc {margin-left:12px}
+.settings-unified .settings-model-group .model-combobox-options {background:var(--settings-card);color:var(--settings-ink)}
+@media (max-width:360px) {
+  .settings-unified .native-settings-detail .settings-prompt-actions > .ui-btn {font-size:calc(15px * var(--app-text-scale,1));padding-inline:4px}
+  .settings-unified .settings-fields > div {gap:8px;margin-left:12px;padding-right:12px}
 }

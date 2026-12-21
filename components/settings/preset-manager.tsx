@@ -672,7 +672,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                     onExport={() => setConfirmExportId(activePreset.id)}
                     {...(activePreset.builtIn
                         ? { onReset: () => setConfirmResetId(activePreset.id) }
-                        : { onDelete: () => setConfirmDeleteId(activePreset.id) })}
+                        : {})}
                 />
             )
         ) : (
@@ -1085,7 +1085,6 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
             <input type="file" accept=".json" className="hidden" ref={entryFileInputRef} onChange={handleEntryImportFile} />
             {viewMode === "list" ? (
                 <>
-                    <h2 className="native-settings-page-title">预设</h2>
 
                     {presets.length === 0 ? (
                         <div className="ui-empty mt-5">
@@ -1105,7 +1104,8 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                     ) : (
                         <SettingsGroup title="预设列表">
                             {presets.map(preset => (
-                                <SettingsRecordRow key={preset.id} accessibleLabel={preset.name || "未命名预设"} label={preset.name || "未命名预设"}
+                                <SettingsRecordRow key={preset.id}
+                                    onRemove={preset.builtIn ? undefined : () => setConfirmDeleteId(preset.id)} accessibleLabel={preset.name || "未命名预设"} label={preset.name || "未命名预设"}
                                     description={preset.description} icon={<MessageSquare size={19} />} value={` ${preset.builtIn ? "内置 · " : ""}${preset.prompts?.length || 0} 项`.trim()}
                                     onOpen={() => { setEditingId(preset.id); setViewMode("detail"); }} />
                             ))}

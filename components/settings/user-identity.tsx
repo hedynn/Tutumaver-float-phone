@@ -3,7 +3,7 @@
 import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
 import type { ReactNode } from "react";
 import { useState, useEffect, useCallback, useContext } from "react";
-import { Plus, User, Trash2, AlertCircle, Camera, Link, X, Check } from "lucide-react";
+import { Plus, User, AlertCircle, Camera, Link } from "lucide-react";
 import { SettingsContext } from "../phone-settings-app";
 import { loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
 import { Input } from "@/components/ui/form";
@@ -129,7 +129,6 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
 
     return (
         <div className="flex flex-col gap-6">
-            <h2 className="native-settings-page-title">个人资料</h2>
             {accountSection}
 
             {identities.length === 0 ? (
@@ -161,9 +160,9 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
                 <div className="modal-overlay modal-overlay-bottom">
                     <div className="modal-sheet user-identity-dialog native-settings-editor" role="dialog" aria-modal="true" aria-label={isNewIdentity ? "添加身份" : "编辑身份"} data-ui="modal-sheet">
                         <div className="modal-header" data-ui="modal-header">
-                            <button onClick={() => { if (isNewIdentity && editingId) removeIdentity(editingId); setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted" aria-label="取消"><X size={18} /></button>
+                            <button onClick={() => { if (isNewIdentity && editingId) removeIdentity(editingId); setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted" aria-label="取消">取消</button>
                             <span className="modal-header-title">{isNewIdentity ? "添加身份" : "编辑身份"}</span>
-                            <button onClick={() => { setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action" aria-label="完成"><Check size={18} /></button>
+                            <button onClick={() => { setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action" aria-label="完成">完成</button>
                         </div>
 
                         <div className="modal-body hide-scrollbar flex flex-col gap-4 pb-10" data-ui="modal-body">
@@ -219,7 +218,7 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
 
                                         <div className="flex gap-3">
                                             <div className="flex flex-col gap-1 flex-1 min-w-0">
-                                                <label className="menu-desc ml-1">名字 (Name)</label>
+                                                <label className="menu-desc ml-1">名字</label>
                                                 <Input
                                                     type="text"
                                                     value={identity.name}
@@ -245,7 +244,7 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
 
                                         <div className="flex gap-3">
                                             <div className="flex flex-col gap-1 flex-1 min-w-0">
-                                                <label className="menu-desc ml-1">年龄 (Age)</label>
+                                                <label className="menu-desc ml-1">年龄</label>
                                                 <input
                                                     type="text"
                                                     value={identity.age}
@@ -255,7 +254,7 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
                                                 />
                                             </div>
                                             <div className="flex flex-col gap-1 flex-1 min-w-0">
-                                                <label className="menu-desc ml-1">职业 (Occupation)</label>
+                                                <label className="menu-desc ml-1">职业</label>
                                                 <input
                                                     type="text"
                                                     value={identity.occupation}

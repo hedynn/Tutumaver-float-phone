@@ -243,8 +243,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
 
     const defaultTitle = currentPage === "main"
         ? "设置"
-        : currentPage === "api" || currentPage === "voice" || currentPage === "imageGeneration" || currentPage === "presets" || currentPage === "worldbook" || currentPage === "regex" || currentPage === "identity"
-            ? ""
+        : currentPage === "identity" ? "个人资料"
             : currentPage === "moderation"
                 ? "管理中心"
                 : SETTINGS_MENU.find(m => m.id === currentPage)?.label || "设置";
@@ -537,7 +536,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                     // shrink-0：page-body 是 flex 容器，包裹层默认可压缩——内容超一屏时会被压到
                     // 恰好一屏高、卡片从中溢出，底部 padding 落不到内容末尾，最后一张卡贴死滚动边界
                     //（iOS 底部工具栏/安全区一盖就"没放下又滚不动"）。尾部留白 = 原 pb-8 + 安全区。
-                    <div className="native-settings-detail">
+                    <div className="native-settings-detail" data-settings-page={currentPage}>
                         {renderSubPage()}
                     </div>
                 )}

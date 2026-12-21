@@ -296,7 +296,6 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
             activeGroup && (
                 <DetailActions label="正则组"
                     onExport={() => exportRegexGroup(activeGroup)}
-                    onDelete={() => setConfirmDeleteTarget({ type: 'group', id: activeGroup.id })}
                 />
             )
         ) : (
@@ -519,7 +518,6 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
             <input type="file" accept=".json" className="hidden" ref={ruleFileInputRef} onChange={handleRuleImportFile} />
             {viewMode === "list" ? (
                 <>
-                    <h2 className="native-settings-page-title">正则规则</h2>
 
                     {groups.length === 0 ? (
                         <div className="ui-empty mt-2">
@@ -537,7 +535,8 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                     ) : (
                         <SettingsGroup title="正则组">
                             {groups.map(group => (
-                                <SettingsRecordRow key={group.id} accessibleLabel={group.name || "未命名正则组"} label={group.name || "未命名正则组"}
+                                <SettingsRecordRow key={group.id}
+                                    onRemove={() => setConfirmDeleteTarget({ type: 'group', id: group.id })} accessibleLabel={group.name || "未命名正则组"} label={group.name || "未命名正则组"}
                                     description={group.description} icon={<Database size={19} />} value={`${group.rules?.length || 0} 条规则`}
                                     onOpen={() => { setActiveGroupId(group.id); setViewMode("detail"); }} />
                             ))}

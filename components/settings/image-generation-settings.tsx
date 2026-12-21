@@ -1,4 +1,5 @@
 "use client";
+import { SettingsSwipeRow } from "../ui/settings-group";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, Fragment, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { AlertCircle, Camera, ChevronDown, Image, Info, Plus, Power, RefreshCw, ScanFace, Sparkles, Trash2, Upload } from "lucide-react";
@@ -205,9 +206,11 @@ export function ImageGenerationSettings() {
         persist({ ...settings, openaiPresets: [...openaiPresets, newPreset], activeOpenAiPresetId: newId, requestMode: newPreset.requestMode, apiKey: newPreset.apiKey, baseUrl: newPreset.baseUrl, model: newPreset.model, size: newPreset.size, quality: newPreset.quality, extraPrompt: newPreset.extraPrompt });
     }, [activeOpenAiPreset, openaiPresets, persist, settings]);
 
-    const deleteOpenAiPreset = useCallback(() => {
+    const deleteOpenAiPreset = useCallback((id: string) => {
         if (openaiPresets.length <= 1) return;
-        const next = openaiPresets.filter(preset => preset.id !== activeOpenAiPresetId);
+        const next = openaiPresets.filter(preset => preset.id !== id);
+        if (next.length === openaiPresets.length) return;
+        if (id !== activeOpenAiPresetId) { persist({ ...settings, openaiPresets: next }); return; }
         const active = next[0];
         persist({ ...settings, openaiPresets: next, activeOpenAiPresetId: active.id, requestMode: active.requestMode, apiKey: active.apiKey, baseUrl: active.baseUrl, model: active.model, size: active.size, quality: active.quality, extraPrompt: active.extraPrompt });
     }, [activeOpenAiPresetId, openaiPresets, persist, settings]);
@@ -276,7 +279,7 @@ export function ImageGenerationSettings() {
         const nextActivePreset = nextPresets[Math.min(deletedIndex, nextPresets.length - 1)];
         updateNovelAi({
             presets: nextPresets,
-            activePresetId: nextActivePreset.id,
+            activePresetId: naiSettings.activePresetId === presetId ? nextActivePreset.id : naiSettings.activePresetId,
         });
     }, [naiSettings, updateNovelAi]);
 
@@ -457,7 +460,6 @@ export function ImageGenerationSettings() {
     const selectedReference = selectedCharacter ? referenceFor(selectedCharacter.id) : undefined;
     return (
         <div className="flex flex-col gap-6 pb-8">
-            <h2 className="native-settings-page-title">图像生成 API</h2>
 
             <div className="menu-group">
                 <div className="menu-item">
@@ -533,7 +535,7 @@ export function ImageGenerationSettings() {
                         <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
                             <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
                                 <label className="menu-label text-sm font-semibold">NovelAI 参数预设</label>
-                                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                                <div className="flex gap-2 sm:items-center">
                                     <button
                                         type="button"
                                         onClick={addPreset}
@@ -543,31 +545,20 @@ export function ImageGenerationSettings() {
                                         <Plus size={14} />
                                         新建预设
                                     </button>
-                                    {naiSettings.presets.length > 1 && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setPendingDeletePresetId(naiSettings.activePresetId)}
-                                            className="ui-btn ui-btn-danger min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"
-                                            title="删除当前选中的预设"
-                                        >
-                                            <Trash2 size={14} />
-                                            删除预设
-                                        </button>
-                                    )}
+                                    
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div className="flex flex-col gap-1">
                                     <span className="menu-desc ml-1">切换当前预设</span>
-                                    <Select
-                                        value={naiSettings.activePresetId}
-                                        onChange={(event) => updateNovelAi({ activePresetId: event.target.value })}
-                                    >
+                                    <div className="settings-preset-options">
                                         {naiSettings.presets.map(p => (
-                                            <option key={p.id} value={p.id}>{p.name}</option>
+                                            <SettingsSwipeRow key={p.id} label={p.name} onRemove={naiSettings.presets.length > 1 ? () => setPendingDeletePresetId(p.id) : undefined}>
+                                                <button type="button" aria-pressed={p.id === naiSettings.activePresetId} onClick={() => updateNovelAi({ activePresetId: p.id })}>{p.name || "未命名预设"}</button>
+                                            </SettingsSwipeRow>
                                         ))}
-                                    </Select>
+                                    </div>
                                 </div>
                                 <div className="flex flex-col gap-1">
                                     <span className="menu-desc ml-1">预设名称</span>
@@ -742,17 +733,21 @@ export function ImageGenerationSettings() {
                         <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
                             <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
                                 <label className="menu-label text-sm font-semibold">OpenAI API 配置预设</label>
-                                <div className="grid grid-cols-2 gap-2 sm:flex">
+                                <div className="flex gap-2">
                                     <button type="button" onClick={addOpenAiPreset} className="ui-btn ui-btn-soft-action min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"><Plus size={14} />新建预设</button>
-                                    {openaiPresets.length > 1 && <button type="button" onClick={() => setPendingDeleteOpenAiPresetId(activeOpenAiPresetId)} className="ui-btn ui-btn-danger min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"><Trash2 size={14} />删除预设</button>}
+                                    
                                 </div>
                             </div>
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 <div className="flex flex-col gap-1">
                                     <span className="menu-desc ml-1">当前预设</span>
-                                    <Select value={activeOpenAiPresetId} onChange={(event) => selectOpenAiPreset(event.target.value)}>
-                                        {openaiPresets.map(preset => <option key={preset.id} value={preset.id}>{preset.name.trim() || "未命名预设"}</option>)}
-                                    </Select>
+                                    <div className="settings-preset-options">
+                                        {openaiPresets.map(p => (
+                                            <SettingsSwipeRow key={p.id} label={p.name} onRemove={openaiPresets.length > 1 ? () => setPendingDeleteOpenAiPresetId(p.id) : undefined}>
+                                                <button type="button" aria-pressed={p.id === activeOpenAiPresetId} onClick={() => selectOpenAiPreset(p.id)}>{p.name.trim() || "未命名预设"}</button>
+                                            </SettingsSwipeRow>
+                                        ))}
+                                    </div>
                                 </div>
                                 <div className="flex flex-col gap-1">
                                     <span className="menu-desc ml-1">预设备注</span>
@@ -1178,21 +1173,7 @@ export function ImageGenerationSettings() {
                 </ContentDialog>
             )}
 
-            {pendingDeleteOpenAiPresetId && (
-                <ConfirmDialog
-                    title="确认删除预设？"
-                    message={`预设“${openaiPresets.find(p => p.id === pendingDeleteOpenAiPresetId)?.name || "未命名预设"}”删除后无法恢复，其中的 API Key 也会一起删除。`}
-                    icon={Trash2}
-                    variant="danger"
-                    confirmLabel="确认删除"
-                    cancelLabel="取消"
-                    onConfirm={() => {
-                        deleteOpenAiPreset();
-                        setPendingDeleteOpenAiPresetId(null);
-                    }}
-                    onCancel={() => setPendingDeleteOpenAiPresetId(null)}
-                />
-            )}
+            
             {pendingDeletePresetId && (
                 <ConfirmDialog
                     title="确认删除预设？"
@@ -1218,7 +1199,7 @@ export function ImageGenerationSettings() {
                     confirmLabel="确认删除"
                     cancelLabel="取消"
                     onConfirm={() => {
-                        deleteOpenAiPreset();
+                        deleteOpenAiPreset(pendingDeleteOpenAiPresetId);
                         setPendingDeleteOpenAiPresetId(null);
                     }}
                     onCancel={() => setPendingDeleteOpenAiPresetId(null)}

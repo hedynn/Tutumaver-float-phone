@@ -1,7 +1,8 @@
 "use client";
 import {useContext,useEffect,useRef,useState} from "react";
 import {downloadFile} from "@/lib/download-utils";
-import {Download,Star,Trash2,X} from "lucide-react";
+import {SettingsSwipeRow} from "../ui/settings-group";
+import {Download,Star,X} from "lucide-react";
 import {getTtsVolume} from "@/lib/tts-service";
 import {SettingsContext} from "../phone-settings-app";
 import {listVoiceFavorites,removeVoiceFavorite,buildVoiceFavoritesExport,VOICE_EXPORT_LABELS,VOICE_FAVORITES_EVENT,type VoiceFavorite,type VoiceExportModule} from "@/lib/voice-favorites";
@@ -12,7 +13,7 @@ import {resolveUserIdentity} from "@/lib/settings-storage";
 function Clip({clip,onDelete}:{clip:VoiceFavorite;onDelete:()=>void}){
  const [url,setUrl]=useState("");const audio=useRef<HTMLAudioElement>(null);
  useEffect(()=>{const value=URL.createObjectURL(clip.audio);setUrl(value);return()=>{audio.current?.pause();URL.revokeObjectURL(value);};},[clip.audio]);
- return <article className="voice-favorite-card"><header><strong>{clip.role==="user"?"我":chatContactDisplayName(clip.characterId)}</strong><button aria-label="删除这条收藏" onClick={onDelete}><Trash2 size={17}/></button></header><small>{VOICE_EXPORT_LABELS[clip.kind]} · {new Date(clip.createdAt).toLocaleString()}</small><p>{clip.text}</p>{url&&<audio ref={audio} controls preload="none" src={url} onPlay={e=>{e.currentTarget.volume=getTtsVolume();document.querySelectorAll("audio").forEach(a=>{if(a!==e.currentTarget)a.pause();});}}/>}</article>;
+ return <SettingsSwipeRow label="这条收藏" onRemove={onDelete}><article className="voice-favorite-card"><header><strong>{clip.role==="user"?"我":chatContactDisplayName(clip.characterId)}</strong></header><small>{VOICE_EXPORT_LABELS[clip.kind]} · {new Date(clip.createdAt).toLocaleString()}</small><p>{clip.text}</p>{url&&<audio ref={audio} controls preload="none" src={url} onPlay={e=>{e.currentTarget.volume=getTtsVolume();document.querySelectorAll("audio").forEach(a=>{if(a!==e.currentTarget)a.pause();});}}/>}</article></SettingsSwipeRow>;
 }
 export function VoiceFavoritesPage(){
  const {setSubpageTitle,setOverrideBack}=useContext(SettingsContext);
