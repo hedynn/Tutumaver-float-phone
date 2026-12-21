@@ -530,11 +530,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const [generatingSessionIds, setGeneratingSessionIds] = useState<ReadonlyMap<string, string | null>>(() => new Map());
   const generatingSessionsRef = useRef<ReadonlyMap<string, string | null>>(generatingSessionIds);
   const [storyStreamPreviews] = useState(createStoryStreamPreviews);
-  // 抽屉滑动手势用 ref 而不是 state：手指按住时 touchmove 每帧都在触发，
-  // 逐帧 setState 会让整个剧情页以事件频率重渲染（iOS 上拉到顶/底按住不动时
-  // 表现为持续的重排/闪烁）
-  const dragStartXRef = useRef<number | null>(null);
-  const dragDeltaXRef = useRef(0);
   const [storyVersionPreviews, setStoryVersionPreviews] = useState<Record<string, number>>({});
   const [storyVersionBusy, setStoryVersionBusy] = useState(false);
   const storyVersionWriteRef = useRef(false);
@@ -1709,29 +1704,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     markGenerating(activeSessionId, false);
   }
 
-  function handleTouchStart(clientX: number) {
-    dragStartXRef.current = clientX;
-    dragDeltaXRef.current = 0;
-  }
-
-  function handleTouchMove(clientX: number) {
-    if (dragStartXRef.current == null) return;
-    dragDeltaXRef.current = clientX - dragStartXRef.current;
-  }
-
-  function handleTouchEnd() {
-    const dragStartX = dragStartXRef.current;
-    const dragDeltaX = dragDeltaXRef.current;
-    if (dragStartX == null) return;
-    // 从右边缘向左滑进入完整剧情设置页
-    const screenW = typeof window !== "undefined" ? window.innerWidth : 400;
-    if (dragStartX > screenW - 32 && dragDeltaX < -54) {
-      setSettingsOpen(true);
-    }
-    dragStartXRef.current = null;
-    dragDeltaXRef.current = 0;
-  }
-
   // ── Long-press & context menu handlers ──
   function handleMsgPointerDown(e: React.PointerEvent, msgId: string) {
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
@@ -1767,10 +1739,10 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       return;
     }
     if (!onSwipe || start.messageId !== messageId || e.pointerType !== "touch" ||
-      start.x < 32 || start.x > window.innerWidth - 32 || window.getSelection()?.isCollapsed === false) return;
+      start.x < 16 || start.x > window.innerWidth - 16 || window.getSelection()?.isCollapsed === false) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    if (Math.abs(dx) >= 56 && Math.abs(dx) >= 1.6 * Math.abs(dy)) onSwipe(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) >= 32 && Math.abs(dx) >= 1.4 * Math.abs(dy)) onSwipe(dx < 0 ? 1 : -1);
   }
   function handleMsgPointerCancel() {
     startPosRef.current = null; longPressTriggeredRef.current = false;
@@ -2099,16 +2071,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     <div
       className={`story-app-shell story-session-${currentSession.id}`}
       data-story-theme={uiPrefs.theme || "paper"} data-story-serif={useSerifFont}
-     
-      onTouchStart={(event) => handleTouchStart(event.touches[0]?.clientX || 0)}
-      onTouchMove={(event) => handleTouchMove(event.touches[0]?.clientX || 0)}
-      onTouchEnd={handleTouchEnd}
-      onMouseDown={(event) => handleTouchStart(event.clientX)}
-      onMouseMove={(event) => {
-        if (dragStartXRef.current != null) handleTouchMove(event.clientX);
-      }}
-      onMouseUp={handleTouchEnd}
-      onMouseLeave={handleTouchEnd}
     >
       {/* Styles moved to styles/story.css */}
       {uiPrefs.wallpaper ? <div className="story-wallpaper-layer" style={{ backgroundImage: `url(${uiPrefs.wallpaper})` }} /> : null}
