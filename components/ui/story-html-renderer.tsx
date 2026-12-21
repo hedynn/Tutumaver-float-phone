@@ -229,6 +229,33 @@ function escapeHtmlAttribute(value: string): string {
         .replace(/>/g, "&gt;");
 }
 
+// Keep inline typography separate from speech. Never mount the source markup.
+function formatStoryDialogue(source: string) {
+    if (!/<span\b/i.test(source) || typeof document === "undefined") {
+        return { html: escapeHtmlAttribute(source), text: source };
+    }
+    const template = document.createElement("template");
+    template.innerHTML = source;
+    const root = template.content;
+    root.querySelectorAll("script,style,template").forEach(node => node.remove());
+    for (const node of Array.from(root.querySelectorAll("*")).reverse()) {
+        if (node.localName !== "span") {
+            node.replaceWith(...Array.from(node.childNodes));
+            continue;
+        }
+        const span = document.createElement("span");
+        const style = (node as HTMLElement).style;
+        for (const key of ["color", "background-color", "letter-spacing", "font-weight", "font-style",
+            "padding", "border-radius", "box-decoration-break", "-webkit-box-decoration-break"]) {
+            const value = style?.getPropertyValue(key);
+            if (value) span.style.setProperty(key, value);
+        }
+        span.append(...Array.from(node.childNodes));
+        node.replaceWith(span);
+    }
+    return { html: template.innerHTML, text: (root.textContent || "").trim() };
+}
+
 function parseLegacyStoryVoiceMarker(inner: string): { text: string; speaker?: string } {
     const normalized = inner.trim();
     const separator = normalized.match(/^([^：:\n]{1,32})[：:]\s*([\s\S]+)$/);
@@ -259,7 +286,8 @@ function MarkdownSegment({
                 const parsed = legacyInner == null
                     ? { text: (standardInner ?? curlyInner ?? "").trim(), speaker: undefined }
                     : parseLegacyStoryVoiceMarker(legacyInner);
-                if (!parsed.text) return _whole;
+                const dialogue = formatStoryDialogue(parsed.text);
+                if (!dialogue.text) return _whole;
                 const id = `${voiceIdPrefix}:${voiceIndex++}`;
                 const token = `STORYVOICEPLACEHOLDER${voicePlaceholders.length}END`;
                 const speakerAttr = parsed.speaker
@@ -269,7 +297,7 @@ function MarkdownSegment({
                 // 朗读逐句切换时不再重跑整条 markdown/regex 管线，万字正文也不会卡死
                 voicePlaceholders.push({
                     token,
-                    html: `<span class="story-voice-segment" data-story-voice-segment="${escapeHtmlAttribute(id)}" data-story-voice-text="${escapeHtmlAttribute(encodeURIComponent(parsed.text))}"${speakerAttr}>「${escapeHtmlAttribute(parsed.text)}」<button type="button" class="story-voice-play" data-story-voice-play="${escapeHtmlAttribute(id)}" aria-label="朗读这句对白" title="播放"><span aria-hidden="true">▶</span></button></span>`,
+                    html: `<span class="story-voice-segment" data-story-voice-segment="${escapeHtmlAttribute(id)}" data-story-voice-text="${escapeHtmlAttribute(encodeURIComponent(dialogue.text))}"${speakerAttr}>「${dialogue.html}」<button type="button" class="story-voice-play" data-story-voice-play="${escapeHtmlAttribute(id)}" aria-label="朗读这句对白" title="播放"><span aria-hidden="true">▶</span></button></span>`,
                 });
                 return token;
             })
@@ -341,7 +369,7 @@ function MarkdownSegment({
             .replace(/<p>\s*(<br\s*\/?>)\s*<\/p>/gi, "");
 
         for (const placeholder of voicePlaceholders) {
-            trimmed = trimmed.replace(placeholder.token, placeholder.html);
+            trimmed = trimmed.replace(placeholder.token, () => placeholder.html);
         }
         for (const placeholder of semanticPlaceholders) {
             trimmed = trimmed.replace(placeholder.token, placeholder.html);
