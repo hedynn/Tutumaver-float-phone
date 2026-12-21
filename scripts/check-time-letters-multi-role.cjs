@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('n
 const esbuild=require(path.join(process.cwd(),'node_modules/esbuild'));
 require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
 (async()=>{
- const built=await esbuild.build({stdin:{contents:'export {createLettersEngine} from "./lib/time-letters";export {hydrateKvDb,kvGet,kvSet} from "./lib/kv-db";export {openLettersRoom,updateLettersMode,noteLettersOfflineInteraction,getLettersOfflineInteraction} from "./lib/time-letters-events";',resolveDir:process.cwd()},bundle:true,platform:'node',write:false,jsx:'automatic',plugins:[{name:'test-entry',setup(build){build.onLoad({filter:/\/lib\/time-letters\.js$/},args=>{const raw=fs.readFileSync(args.path,'utf8');return {contents:raw.replace(/return\s*\{\s*mount,\s*openRoom,/, 'return { drainUnifiedTaskQueue, reconcilePendingNativeReply, completeNativeReply, releaseFailedNativeReply, hostChatGenerationSessions, mount, openRoom,'),loader:'js'};});}}]});
+ const built=await esbuild.build({stdin:{contents:'export {createLettersEngine} from "./lib/time-letters";export {hydrateKvDb,kvGet,kvSet} from "./lib/kv-db";export {openLettersRoom,updateLettersMode,noteLettersOfflineInteraction,getLettersOfflineInteraction} from "./lib/time-letters-events";',resolveDir:process.cwd()},bundle:true,platform:'node',write:false,jsx:'automatic',plugins:[{name:'test-entry',setup(build){build.onLoad({filter:/\/lib\/time-letters\.js$/},args=>{const raw=fs.readFileSync(args.path,'utf8');return {contents:raw.replace(/return\s*\{\s*mount,\s*openRoom,/, 'return { setRoleSettingByKey, drainUnifiedTaskQueue, reconcilePendingNativeReply, completeNativeReply, releaseFailedNativeReply, hostChatGenerationSessions, mount, openRoom,'),loader:'js'};});}}]});
  const module={exports:{}};new Function('module','require',built.outputFiles[0].text)(module,require);
  const api=module.exports;
  process.env.TZ='UTC';
@@ -116,6 +116,24 @@ require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
  quiet.complete('quietB');await quiet.engine.drainUnifiedTaskQueue();
  assert.equal(quiet.rounds[1][0],'quietA');assert(quiet.rounds[1][1]>=at('10:00') && quiet.rounds[1][1]<=at('10:30'));
  quiet.complete('quietA');quiet.close();
+ // 已逾期的计划在夜间被顺延。关闭免打扰应立即复核，且不能越过正在退避的同会话履约。
+ fakeNow=at('22:33');
+ for(const blocked of [false,true]){
+  const id=blocked?'quietBlocked':'quietRelease',key='character:'+id+'char';
+  const room=scenario([id],false,['20:37']);
+  Object.assign(room.data().roleSettings[key],{enableQuietHours:true,quietHoursStart:'22:30',quietHoursEnd:'06:00',proactiveIntervalRange:'0-1'});
+  await room.engine.drainUnifiedTaskQueue();
+  const {quietDeferredFromAt,nextProactiveAt}=room.data().sessions[id];
+  assert(nextProactiveAt>=at('06:00')+86400000 && quietDeferredFromAt<fakeNow);
+  if(blocked)room.data().events.push({id:'earlier',sessionId:id,type:'commitment',status:'pending',dueAt:quietDeferredFromAt,retryAfter:at('23:00')});
+  room.engine.setRoleSettingByKey(key,'enableQuietHours',false);
+  await room.flush(-1);
+  assert.equal(room.data().sessions[id].nextProactiveAt,quietDeferredFromAt);
+  assert.deepEqual(room.rounds,blocked?[]:[[id,quietDeferredFromAt]]);
+  await room.engine.drainUnifiedTaskQueue();
+  assert.equal(room.rounds.length,blocked?0:1);
+  room.close();
+ }
  // A's earlier handoff times out while B has work and A has a context event.
  // A's pending 18:27 proactive clock must not jump ahead during the retry interval.
  fakeNow=at('18:53');
