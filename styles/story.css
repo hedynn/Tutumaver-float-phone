@@ -735,6 +735,7 @@
         }
         /* === 底部输入栏（固定在底部，无圆角） === */
         .story-composer {
+          --story-idle-color: color-mix(in srgb, var(--c-story-sub, #94a3b8) 48%, transparent);
           position: absolute;
           left: 0;
           right: 0;
@@ -763,7 +764,7 @@
           outline: none;
           resize: none;
           overflow-y: auto;
-          background: #f2f2f7;
+          background: var(--story-idle-color);
           color-scheme: light;
           color: #222;
           font-family: inherit;
@@ -1104,7 +1105,8 @@
           transform: translateY(0) scale(0.96);
         }
         .story-send-btn:disabled {
-          opacity: 0.48;
+          color: var(--story-idle-color);
+          opacity: 1;
         }
         .story-send-btn + .story-send-btn { margin-left: -8px; }
         .story-generating-head {
