@@ -35,22 +35,6 @@ type ImageGenerationApiResponse = {
   revisedPrompt?: string;
 };
 
-const IMAGE_MODEL_HINTS = [
-  "image",
-  "img",
-  "dall",
-  "flux",
-  "stable",
-  "sd",
-  "midjourney",
-  "mj",
-  "ideogram",
-  "imagen",
-  "qwen-image",
-  "kolors",
-  "wan",
-];
-
 function mergePrompt(description: string, extraPrompt: string): string {
   const main = description.trim();
   const extra = extraPrompt.trim();
@@ -219,12 +203,14 @@ async function parseImageGenerationResponse(res: Response, signal?: AbortSignal)
   };
 }
 
-export function filterLikelyImageModels(models: string[]): string[] {
-  const filtered = models.filter(model => {
-    const lower = model.toLowerCase();
-    return IMAGE_MODEL_HINTS.some(hint => lower.includes(hint));
-  });
-  return filtered.length > 0 ? filtered : models;
+function isNaiModelName(model: string) {
+  return /(?:^|[^a-z])(?:nai(?:[-_ ]?diffusion)?|novel[-_ ]?ai)(?![a-z])/i.test(model);
+}
+
+export function filterImageModels(models: string[]): string[] {
+  return [...new Set(models)].filter(model =>
+    /(?:^|[^a-z])(?:chat)?gpt[-_ ]?image(?![a-z])/i.test(model) || isNaiModelName(model)
+  );
 }
 
 export async function fetchImageGenerationModels(settings: Pick<ImageGenerationSettings, "apiKey" | "baseUrl" | "requestMode">): Promise<string[]> {
@@ -678,7 +664,20 @@ export async function fetchNovelAiModels(apiKey: string): Promise<string[]> {
   }
 }
 
+export function boundImageSettings(characterId?: string, appId?: string) {
+  return applyImageGenerationBinding(loadImageGenerationSettings(),
+    resolveBinding(loadBindingConfig(), characterId, appId).imageConfigId);
+}
+
+export function isNaiImageModel(settings: ImageGenerationSettings) {
+  if (settings.provider === "novelai") return true;
+  const preset = settings.openaiPresets?.find(p => p.id === settings.activeOpenAiPresetId) || settings.openaiPresets?.[0];
+  return isNaiModelName(preset?.model || settings.model);
+}
+
 export async function generateImageFromConfiguredApi(params: {
+  /** Translations prepared for this picture only. Never write back to identity settings. */
+  englishAppearance?: { character: string; user: string };
   userInitiated?: boolean;
   description: string;
   characterId?: string;
@@ -695,14 +694,7 @@ export async function generateImageFromConfiguredApi(params: {
   // Dwelling is a room-image-first app; its existing room-entry flow intentionally generates automatically.
   if(params.userInitiated !== true && params.appId !== "dwelling") return null;
 
-  const storedSettings = params.settings ?? loadImageGenerationSettings();
-  // 显式传入 settings 的配置测试/工具调用保持原样；正常业务调用才读取绑定。
-  const settings = params.settings
-    ? storedSettings
-    : applyImageGenerationBinding(
-        storedSettings,
-        resolveBinding(loadBindingConfig(), params.characterId, params.appId).imageConfigId,
-      );
+  const settings = params.settings ?? boundImageSettings(params.characterId, params.appId);
   if (!settings.enabled) return null;
   const subjects=resolveImageSubjects(params);
   // Freeze this identity at generation start, even if bindings change while reading assets.
@@ -711,6 +703,17 @@ export async function generateImageFromConfiguredApi(params: {
 
   const description = params.description.trim();
   if (!description) return null;
+
+  const english = params.englishAppearance;
+  const subjectInstruction = !english ? subjects.instruction
+    : subjects.duo ? "two people only, distinct faces, keep each person's features separate"
+    : subjects.character ? "solo, character only"
+    : subjects.user ? "solo, user only"
+    : "scenery or bystanders only";
+  const traits = (character?: string, user?: string, name?: string) => [
+    subjects.character && character ? (english ? "Character appearance: " : "角色外貌：") + character : "",
+    subjects.user && user ? (english ? "User appearance: " : `当前用户${name ? `「${name}」` : ""}外貌：`) + user : "",
+  ].filter(Boolean);
 
   // NovelAI 模式
   if (settings.provider === "novelai") {
@@ -724,15 +727,13 @@ export async function generateImageFromConfiguredApi(params: {
 
     const positiveParts: string[] = [];
     if (activePreset.positivePrompt?.trim()) positiveParts.push(activePreset.positivePrompt.trim());
-    const characterFeaturePrompt = subjects.character && params.characterId
-      ? settings.characterReferences?.[params.characterId]?.featurePrompt?.trim()
-      : "";
-    const activeUser = generationUserIdentity;
-    const userFeaturePrompt = activeUser ? settings.userReferences?.[activeUser.id]?.featurePrompt?.trim() : "";
-    if (characterFeaturePrompt) positiveParts.push(`角色外貌：${characterFeaturePrompt}`);
-    if (userFeaturePrompt) positiveParts.push(`当前用户${activeUser?.name ? `「${activeUser.name}」` : ""}外貌：${userFeaturePrompt}`);
+    positiveParts.push(...traits(
+      english?.character ?? settings.characterReferences?.[params.characterId || ""]?.featurePrompt?.trim(),
+      english?.user ?? settings.userReferences?.[generationUserIdentity?.id || ""]?.featurePrompt?.trim(),
+      generationUserIdentity?.name,
+    ));
     if (description) positiveParts.push(description);
-    positiveParts.push(subjects.instruction);
+    positiveParts.push(subjectInstruction);
     const fullPrompt = positiveParts.join(", ");
 
     const novelAiRequestMode = settings.novelai?.requestMode || settings.requestMode;
@@ -803,17 +804,21 @@ export async function generateImageFromConfiguredApi(params: {
     : "当前聊天角色";
   const userName = currentUser?.name || "当前绑定用户";
   const imageIdentityInstructions = referenceRoles.map((role, index) =>
-    role === "character"
+    english ? `Reference image ${index + 1}: use only for the ${role}'s face and appearance.`
+    : role === "character"
       ? `第${index + 1}张参考图 = 角色「${characterName}」本人的脸部与外貌。只能用于角色，绝不能作为用户的脸。`
       : `第${index + 1}张参考图 = 用户身份「${userName}」本人的脸部与外貌。只能用于用户，绝不能作为角色的脸。`
   );
   const prompt = mergePrompt([
     description,
-    characterPrompt ? `【角色固定外观】${characterPrompt}` : "",
-    userPrompt ? `【当前用户${currentUser?.name ? `「${currentUser.name}」` : ""}固定外观】${userPrompt}` : "",
+    ...(english ? traits(english.character, english.user) : [
+      characterPrompt ? `【角色固定外观】${characterPrompt}` : "",
+      userPrompt ? `【当前用户${currentUser?.name ? `「${currentUser.name}」` : ""}固定外观】${userPrompt}` : "",
+    ]),
     ...imageIdentityInstructions,
-    openaiSettings.extraPrompt,
-    subjects.instruction,
+    // The size picker stores a bilingual hint. Keep its English half for English prompts.
+    english ? openaiSettings.extraPrompt?.replace(/【画面比例】([^，\n]*?)(\d+:\d+) 构图，([^\n]*)/g, "Aspect ratio $2, $3") : openaiSettings.extraPrompt,
+    subjectInstruction,
   ].filter(Boolean).join("\n\n"), "");
 
   const data = openaiSettings.requestMode === "direct"

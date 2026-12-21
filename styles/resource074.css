@@ -96,3 +96,7 @@
 .chat-room-wrapper[data-offline-notes=true] .offline-composer>textarea.chat-input-textarea{height:38px;min-height:38px;padding:8px 2px;line-height:22px;border:0!important;background:transparent!important;background-color:transparent!important;border-radius:0;box-shadow:none!important;outline:none;resize:none;appearance:none;-webkit-appearance:none}
 .chat-room-wrapper[data-offline-notes=true] .offline-composer>button{height:38px}
 .chat-info-menu .inspection-areas-toggle[aria-expanded="true"] .menu-right svg { transform: rotate(180deg); }
+.offline-image-generation .offline-image-focus{min-height:60px}
+.offline-image-generation .offline-image-language{padding:0;min-height:32px;background:transparent}
+.offline-image-language select{outline:none}
+.offline-image-language-hint,.offline-image-focus::placeholder{color:var(--oi-muted);font-size:.88em;line-height:1.5}

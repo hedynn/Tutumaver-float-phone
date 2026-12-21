@@ -20,7 +20,7 @@ import { isAndroidApp } from "@/lib/android-runtime";
 import {
     fetchImageGenerationModels,
     fetchNovelAiModels,
-    filterLikelyImageModels,
+    filterImageModels,
     generateImageFromConfiguredApi,
 } from "@/lib/image-generation-service";
 import { Alert } from "@/components/ui/feedback";
@@ -289,8 +289,6 @@ export function ImageGenerationSettings() {
         });
     }, [persist, settings]);
 
-    const likelyModels = useMemo(() => filterLikelyImageModels(models), [models]);
-
     const fetchModels = async () => {
         setStatus(null);
         if (!activeOpenAiPreset.apiKey.trim() || !activeOpenAiPreset.baseUrl.trim()) {
@@ -300,10 +298,12 @@ export function ImageGenerationSettings() {
         setIsFetchingModels(true);
         try {
             const fetched = await fetchImageGenerationModels(activeOpenAiPreset);
-            setModels(fetched);
+            const available = filterImageModels(fetched);
+            setModels(available);
             setStatus({
                 success: true,
-                message: fetched.length > 0 ? `已拉取 ${fetched.length} 个模型。` : "接口返回为空，可手动填写模型名。",
+                message: available.length ? `可选 ${available.length} 个 GPT Image 或 NAI 模型。`
+                    : "未找到 GPT Image 或 NAI 模型，可手动填写模型名。",
             });
         } catch (err) {
             setModels([]);
@@ -798,10 +798,10 @@ export function ImageGenerationSettings() {
                                         type="text"
                                         value={activeOpenAiPreset.model}
                                         onChange={(event) => updateOpenAiPreset({ model: event.target.value })}
-                                        placeholder="gpt-image-2 / image2 / chatgpt-image-latest"
-                                        className={likelyModels.length > 0 ? "w-full pr-9" : "w-full"}
+                                        placeholder="gpt-image-2 / nai-diffusion-4"
+                                        className={models.length > 0 ? "w-full pr-9" : "w-full"}
                                     />
-                                    {likelyModels.length > 0 && (
+                                    {models.length > 0 && (
                                         <>
                                             <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 opacity-60" />
                                             <select
@@ -813,7 +813,7 @@ export function ImageGenerationSettings() {
                                                 className="absolute inset-y-0 right-0 w-10 cursor-pointer opacity-0"
                                             >
                                                 <option value="">选择拉取到的模型...</option>
-                                                {likelyModels.map(model => <option key={model} value={model}>{model}</option>)}
+                                                {models.map(model => <option key={model} value={model}>{model}</option>)}
                                             </select>
                                         </>
                                     )}

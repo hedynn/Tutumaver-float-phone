@@ -7,11 +7,12 @@ import {Plus,X} from 'lucide-react';
 import type {ChatOfflineImage} from '@/lib/chat-offline-storage';
 import {saveChatImageToIndexedDB,getChatImageFromIndexedDB} from '@/lib/chat-asset-storage';
 import {TextImage} from '@/components/media/text-image';
-import {suggestOfflineImagePrompt,suggestScenePrompt} from '@/lib/offline-image-rules';
+import {prepareEnglishPrompt,suggestOfflineImagePrompt,suggestScenePrompt,type SceneLanguage,type SceneOptions} from '@/lib/offline-image-rules';
 import {loadChatOfflineTurns} from '@/lib/chat-offline-storage';
 import type {ChatSession} from '@/lib/chat-storage';
-import {loadApiConfigs,loadBindingConfig,resolveBinding} from '@/lib/settings-storage';
-import {generateImageFromConfiguredApi} from '@/lib/image-generation-service';
+import {loadApiConfigs,loadBindingConfig,resolveBinding,resolveUserIdentity} from '@/lib/settings-storage';
+import {resolveImageSubjects} from '@/lib/image-subjects';
+import {boundImageSettings,isNaiImageModel,generateImageFromConfiguredApi} from '@/lib/image-generation-service';
 import {describeOfflinePhoto} from '@/lib/photo-library-vision';
 import {useOfflineImageUrl} from './offline-image-url';
 type Target={turnId:string;role:'user'|'assistant'};
@@ -28,6 +29,11 @@ type ComposeProps = {
  | {story:StoryTarget;target:Target;session?:never});
 export function OfflineImageComposeDialog({target,session,story,characterId,onClose,onCreate}:ComposeProps){
  const appId=story?'story':'offline-chat';
+ const [focus,setFocus]=useState('');
+ const [imageSettings]=useState(()=>boundImageSettings(characterId,appId));
+ const nai=isNaiImageModel(imageSettings);
+ const [language,setLanguage]=useState<SceneLanguage>(nai?'nai':'zh');
+ const translations=useRef(new Map<string,string>());
  const [mode,setMode]=useState<'choose'|'decoration'|'ai'>(target?'decoration':'choose');
  const [targetRole,setTargetRole]=useState<'user'|'assistant'>(target?.role||'user');
  const [source,setSource]=useState<'album'|'generate'>(story?'generate':'album'),[ref,setRef]=useState<string | undefined>(story?.image?.ref),[preview,setPreview]=useState<string>();
@@ -47,8 +53,45 @@ export function OfflineImageComposeDialog({target,session,story,characterId,onCl
   onCreate(target||{turnId:'__next__',role:targetRole},{prompt:prompt.trim()||'相册图片',ref:imageRef,usage:ai?usage:'decoration',recognition,description:description.trim()||undefined,futureOnly:!!target&&future,targetRole:target?.role||targetRole});onClose();};
  const chooseFile=(file:File)=>void run(async()=>{if(file.size>20*1024*1024)throw Error('请选择 20MB 内的图片');const next='asset://'+await saveChatImageToIndexedDB(file);if(!mounted.current)return;setRef(next);setPreview(undefined);setDescription('');setRecognition('direct');if(mode==='decoration'&&!target)add(next);});
  const manual=()=>void run(async()=>{if(!ref)throw Error('请先选择图片或确认生成预览');const data=await getChatImageFromIndexedDB(ref.slice(8));if(!data)throw Error('无法读取图片');const text=await describeOfflinePhoto(data);if(mounted.current){setDescription(text);setRecognition('manual');}});
- const suggest=()=>void run(async()=>{const text=story?await suggestScenePrompt(characterId,story.sessionId,"story",story.text):await suggestOfflineImagePrompt(session,turns,from,to);if(!text)throw Error(story?'该条剧情没有可用画面':'所选楼层没有可用画面');if(mounted.current)setPrompt(text);});
- const generate=()=>void run(async()=>{const result=await generateImageFromConfiguredApi({userInitiated:true,description:prompt,appId,characterId,useReferenceImage:!omitCharacterReference,omitCharacterReference,includeUserReference,userReferenceMode});if(!result)throw Error('请先配置并启用生图 API');const assetId=await saveChatImageToIndexedDB(result.blob);const next='asset://'+assetId;if((target?.role||targetRole)==='user')appendUserGeneratedPhoto({assetId,prompt:result.prompt,appId});else{const now=Date.now();appendPhotoRecords([{id:createPhotoId(),assetId,linkedCharacterIds:[characterId],sharedPairIds:[],usageHistory:[],aiUsable:true,visionStatus:'unprocessed',origin:'generated',generatedByCharacterId:characterId,generationPrompt:result.prompt,sourceAppId:appId,createdAt:now,updatedAt:now}]);}if(mounted.current)setPreview(next);});
+ const sceneOptions=():SceneOptions=>{
+   const {character,user,duo}=resolveImageSubjects({characterId,includeUserReference,omitCharacterReference,userReferenceMode});
+   const identity=user?resolveUserIdentity(characterId,appId):null;
+   const cached=(value='')=>translations.current.get(value.trim())??value.trim();
+   return {
+     focus:focus.trim(),language,
+     subject:duo?'仅角色和用户两人':character?'仅角色':user?'仅用户':'路人或场景，不加入角色与用户',
+     appearance:{
+       character:character?cached(imageSettings.characterReferences?.[characterId]?.featurePrompt):'',
+       user:identity?cached(imageSettings.userReferences?.[identity.id]?.featurePrompt):'',
+     },
+   };
+ };
+ const remember=(options:SceneOptions,appearance:SceneOptions['appearance'])=>{
+   for(const key of ['character','user'] as const){
+     if(options.appearance[key]!==appearance[key])translations.current.set(options.appearance[key],appearance[key]);
+   }
+ };
+ const suggest=()=>void run(async()=>{
+   const options=sceneOptions();
+   const suggestion=story?await suggestScenePrompt(characterId,story.sessionId,"story",story.text,options)
+     :await suggestOfflineImagePrompt(session,turns,from,to,options);
+   remember(options,suggestion.appearance);
+   if(mounted.current)setPrompt(suggestion.prompt);
+ });
+ const generate=()=>void run(async()=>{
+   if(!imageSettings.enabled)throw Error('请先配置并启用生图 API');
+   const options=sceneOptions();
+   const english=language==='zh'?undefined:await prepareEnglishPrompt(characterId,story?story.sessionId:session.id,story?'story':'chat',prompt.trim(),options);
+   if(english){
+     remember(options,english.appearance);
+     if(!mounted.current)return;
+     setPrompt(english.prompt);
+   }
+   const result=await generateImageFromConfiguredApi({
+     userInitiated:true,description:english?.prompt??prompt,englishAppearance:english?.appearance,settings:imageSettings,
+     appId,characterId,useReferenceImage:!omitCharacterReference,omitCharacterReference,includeUserReference,userReferenceMode,
+   });
+   if(!result)throw Error('请先配置并启用生图 API');const assetId=await saveChatImageToIndexedDB(result.blob);const next='asset://'+assetId;if((target?.role||targetRole)==='user')appendUserGeneratedPhoto({assetId,prompt:result.prompt,appId});else{const now=Date.now();appendPhotoRecords([{id:createPhotoId(),assetId,linkedCharacterIds:[characterId],sharedPairIds:[],usageHistory:[],aiUsable:true,visionStatus:'unprocessed',origin:'generated',generatedByCharacterId:characterId,generationPrompt:result.prompt,sourceAppId:appId,createdAt:now,updatedAt:now}]);}if(mounted.current)setPreview(next);});
  if(!host)return null;
  return createPortal(<div className="offline-image-sheet-overlay" data-theme={dark?'dark':'light'} onClick={()=>{if(!busy)onClose();}}><section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={story?"剧情配图":"添加线下图片"} className="offline-image-sheet" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'&&!busy)onClose();if(e.key==='Tab'){const items=e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not([hidden]),textarea,select');const first=items[0],last=items[items.length-1];if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
  <header><h3>{mode==='choose'?'添加图片':mode==='ai'?'传递给 AI':target?'为此条内容配图':'氛围配图'}</h3></header>
@@ -59,7 +102,24 @@ export function OfflineImageComposeDialog({target,session,story,characterId,onCl
  {(mode==='ai'||future)&&<div className="offline-image-form"><div className="offline-image-row"><span>识图方式</span><span>{recognition==='manual'?'描述转交':'随对话识图'}</span><button type="button" disabled={busy||!ref} onClick={manual}>手动识图</button></div><label className="offline-image-row"><span>图片用途</span><select value={usage} onChange={e=>setUsage(e.target.value as typeof usage)}><option value="scene">剧情参考</option><option value="interactive">角色互动</option></select></label></div>}
  {!target&&<label className="offline-image-row"><span>附加到</span><select value={targetRole} onChange={e=>setTargetRole(e.target.value as typeof targetRole)}><option value="user">下一条我方内容</option><option value="assistant">下一轮对方内容</option></select></label>}
  {recognition==='manual'&&(mode==='ai'||future)&&<label className="offline-image-description">识图描述<textarea aria-label="可编辑识图描述" value={description} maxLength={16000} onChange={e=>setDescription(e.target.value)}/></label>}
- {source==='generate'&&<div className="offline-image-generation"><ImageSubjectControls characterId={characterId} busy={busy} includeUser={includeUserReference} omitCharacter={omitCharacterReference} mode={userReferenceMode} onUser={setIncludeUserReference} onOmit={setOmitCharacterReference} onMode={setUserReferenceMode}/><label>生图提示词<textarea aria-label="生图提示词" placeholder={story?"填写生图提示词":"填写提示词，或根据楼层生成建议"} value={prompt} maxLength={16000} onChange={e=>setPrompt(e.target.value)}/></label>{story&&<button type="button" className="offline-image-floor-toggle" disabled={busy||!story.text} onClick={suggest}>根据本条剧情生成建议</button>}{floors>0&&<><button type="button" className="offline-image-floor-toggle" aria-expanded={floorsOpen} onClick={()=>setFloorsOpen(v=>!v)}>根据楼层生成建议 {floorsOpen?'−':'+'}</button>{floorsOpen&&<div className="offline-image-floor-range"><label>从<input aria-label="起始楼层" type="number" min={1} max={floors} value={from} onChange={e=>setFrom(Number(e.target.value))}/></label><label>到<input aria-label="结束楼层" type="number" min={from} max={floors} value={to} onChange={e=>setTo(Number(e.target.value))}/></label><button type="button" disabled={busy||from<1||to<from||to>floors} onClick={suggest}>生成建议</button></div>}</>}<button type="button" className="offline-image-generate" disabled={busy||!prompt.trim()} onClick={generate}>{busy?'处理中…':preview?'重新生成':'生成图片'}</button></div>}
+ {source==='generate'&&<div className="offline-image-generation"><ImageSubjectControls characterId={characterId} busy={busy} includeUser={includeUserReference} omitCharacter={omitCharacterReference} mode={userReferenceMode} onUser={setIncludeUserReference} onOmit={setOmitCharacterReference} onMode={setUserReferenceMode}/>
+   <label>剧情焦点（选填）
+     <textarea className="offline-image-focus" aria-label="剧情焦点" rows={2} disabled={busy}
+       placeholder="粘贴原文，或描述想画的一幕，如他回头看向窗外时" value={focus} onChange={e=>setFocus(e.target.value)}/>
+   </label>
+   <div className="offline-image-row offline-image-language">
+     <span>提示词语言</span>
+     {nai?<span>英文标签（NAI）</span>:<select aria-label="提示词语言" disabled={busy} value={language}
+       onChange={e=>setLanguage(e.target.value as SceneLanguage)}>
+       <option value="zh">中文</option>
+       <option value="en">英文</option>
+       <option value="nai">英文标签（NAI）</option>
+     </select>}
+   </div>
+   {language!=='zh'&&<small className="offline-image-language-hint">生成建议时一并翻译所选人物外貌。直接生图时，如需翻译会调用一次文字 API。</small>}
+   {story&&<button type="button" className="offline-image-floor-toggle" disabled={busy||!story.text} onClick={suggest}>根据本条剧情生成建议</button>}{floors>0&&<><button type="button" className="offline-image-floor-toggle" aria-expanded={floorsOpen} onClick={()=>setFloorsOpen(v=>!v)}>根据楼层生成建议 {floorsOpen?'−':'+'}</button>{floorsOpen&&<div className="offline-image-floor-range"><label>从<input aria-label="起始楼层" type="number" min={1} max={floors} value={from} onChange={e=>setFrom(Number(e.target.value))}/></label><label>到<input aria-label="结束楼层" type="number" min={from} max={floors} value={to} onChange={e=>setTo(Number(e.target.value))}/></label><button type="button" disabled={busy||from<1||to<from||to>floors} onClick={suggest}>生成建议</button></div>}</>}
+   <label>生图提示词<textarea aria-label="生图提示词" disabled={busy} placeholder="手动填写，或在上方生成建议" value={prompt} maxLength={16000} onChange={e=>setPrompt(e.target.value)}/></label>
+   <button type="button" className="offline-image-generate" disabled={busy||!prompt.trim()} onClick={generate}>{busy?'处理中…':preview?'重新生成':'生成图片'}</button></div>}
  {preview&&<div className="offline-image-preview-actions"><span>预览尚未确认</span><button type="button" disabled={busy} onClick={()=>{setRef(preview);setPreview(undefined);setDescription('');setRecognition('direct');}}>使用这张图</button></div>}
  {story?.image&&<button type="button" className="offline-image-source-action" disabled={busy} onClick={()=>{story.onRemove();onClose();}}>移除本条配图</button>}
  {error&&<p role="alert">{error}</p>}
