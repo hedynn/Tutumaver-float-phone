@@ -565,10 +565,10 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
 
         <SettingCard title="语音与播放">
           <ToggleRow title="开启语音" detail="启动当前角色绑定到剧情 APP 的语音；不会自动阅读" checked={Boolean(props.uiPrefs.voiceEnabled)} onChange={(value) => props.onUiPrefsChange({ ...props.uiPrefs, voiceEnabled: value })} />
-          <p className="story-settings-note">总播放键按次播放下一句；每句对白末尾的小按钮仍可单独播放。</p>
+          <p className="story-settings-note">点击对白末尾的播放键，单独播放这一句。</p>
         </SettingCard>
 
-        <SettingCard title="自动阅读" hint="开启后可在“续写”旁启动自动滚动，解放双手阅读">
+        <SettingCard title="自动阅读" hint="开启后可在输入栏上方启动自动滚动，解放双手阅读">
           <ToggleRow title="开启自动阅读" detail="可从最新角色消息或当前页面位置开始" checked={Boolean(props.uiPrefs.autoReadingEnabled)} onChange={(value) => props.onUiPrefsChange({ ...props.uiPrefs, autoReadingEnabled: value })} />
           {props.uiPrefs.autoReadingEnabled ? (
             <label className="story-auto-reading-speed">
@@ -586,7 +586,7 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           ) : null}
         </SettingCard>
 
-        <SettingCard title="快捷输入面板" hint="开启后“续写”右侧出现“输入”按钮；方案保存在公用仓库，所有角色共享">
+        <SettingCard title="快捷输入面板" hint="开启后输入栏上方出现“输入”按钮；方案保存在公用仓库，所有角色共享">
           <ToggleRow
             title="开启快捷输入面板"
             detail="输入框上方展开窄长横幅，点按选项即插入输入框，选项过多可左右滑动"

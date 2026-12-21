@@ -405,6 +405,7 @@
           gap: 6px;
         }
         .story-meta-title {
+          overflow-wrap: anywhere;
           font-family: var(--story-font, serif);
           font-size: calc(16px*var(--app-text-scale,1));
           font-weight: 600;
@@ -751,49 +752,6 @@
         .story-composer:focus-within {
           background: var(--c-story-input-bar-focus, var(--c-story-meta-bg, #ffffff));
         }
-        .story-sequence-play {
-          position: absolute;
-          left: 12px;
-          top: -31px;
-          width: 27px;
-          height: 27px;
-          padding: 0;
-          border: 0;
-          border-radius: 50%;
-          background: var(--c-story-bubble-bg, rgba(255, 255, 255, 0.96));
-          color: var(--c-story-sub, #94a3b8);
-          box-shadow: var(--story-paper-shadow-soft);
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 8px;
-          line-height: 1;
-          z-index: 2;
-          opacity: 0.58;
-          touch-action: manipulation;
-        }
-        .story-sequence-play[data-enabled="true"] {
-          color: var(--c-story-heading, #1e293b);
-          opacity: 1;
-        }
-        .story-sequence-play[data-playing="true"] {
-          animation: story-voice-pulse 1.15s ease-in-out infinite;
-        }
-        .story-sequence-play:disabled {
-          cursor: wait;
-        }
-        .story-sequence-play small {
-          position: absolute;
-          left: 32px;
-          top: 50%;
-          min-width: 32px;
-          transform: translateY(-50%);
-          color: var(--c-story-sub, #94a3b8);
-          font-size: calc(9px*var(--app-text-scale,1));
-          font-weight: 500;
-          white-space: nowrap;
-          text-align: left;
-        }
         .story-composer textarea {
           flex: 1;
           min-width: 0;
@@ -816,24 +774,15 @@
           appearance: none;
           -webkit-appearance: none;
         }
-        .story-continue-btn {
+        .story-composer-tools {
           position: absolute;
-          left: 76px;
+          left: 12px;
           top: -30px;
-          height: 26px;
-          padding: 0 10px;
-          border: 0;
-          border-radius: 13px;
-          background: var(--c-story-bubble-bg, rgba(255,255,255,.96));
-          color: var(--c-story-sub, #94a3b8);
-          box-shadow: var(--story-paper-shadow-soft);
-          font: 500 calc(10px*var(--app-text-scale,1))/1 var(--story-font);
+          display: flex;
+          gap: 8px;
         }
-        .story-continue-btn:disabled { opacity: .45; }
+        .story-quick-input-btn,
         .story-auto-read-btn {
-          position: absolute;
-          left: 126px;
-          top: -30px;
           height: 26px;
           padding: 0 10px;
           border: 0;
@@ -846,9 +795,6 @@
         .story-auto-read-btn[data-reading="true"] { color: var(--c-story-heading, #1e293b); }
         .story-auto-read-btn:disabled, .story-current-read-btn:disabled { opacity: .45; }
         .story-current-read-btn {
-          position: absolute;
-          left: 174px;
-          top: -30px;
           height: 26px;
           max-width: 150px;
           padding: 0 7px;
@@ -868,24 +814,7 @@
         .story-current-read-btn:not([data-expanded="true"]) { width: 26px; max-width: 26px; justify-content: center; padding: 0; }
         .story-current-read-btn[data-expanded="true"] { color: var(--c-story-heading, #1e293b); }
 
-        /* ── 快捷输入面板：“续写”右侧的“输入”按钮 + 输入框上方的横幅面板 ── */
-        .story-quick-input-btn {
-          position: absolute;
-          left: 126px;
-          top: -30px;
-          height: 26px;
-          padding: 0 10px;
-          border: 0;
-          border-radius: 13px;
-          background: var(--c-story-bubble-bg, rgba(255,255,255,.96));
-          color: var(--c-story-sub, #94a3b8);
-          box-shadow: var(--story-paper-shadow-soft);
-          font: 500 calc(10px*var(--app-text-scale,1))/1 var(--story-font);
-        }
         .story-quick-input-btn[data-open="true"] { color: var(--c-story-heading, #1e293b); }
-        /* 开启快捷输入后，“自动/从当前位置阅读”按钮整体右移，避免重叠 */
-        .story-composer[data-quick-input="true"] .story-auto-read-btn { left: 176px; }
-        .story-composer[data-quick-input="true"] .story-current-read-btn { left: 224px; }
         /* 窄长横幅面板：位于悬浮按钮行上方，选项过多时左右滑动 */
         .story-quick-panel {
           position: absolute;
@@ -1104,7 +1033,7 @@
         .story-mini-phone-overlay { position: absolute; inset: 0; z-index: 330; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15,23,42,.22); backdrop-filter: blur(5px); }
         button.story-header-person { background:transparent; border:none; padding:0; box-shadow:none; }
         .story-header-person > svg { flex:none; opacity:.58; }
-        .story-floating-phone-ball { touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; cursor:grab; }
+        .story-floating-phone-ball { appearance:none; -webkit-tap-highlight-color:transparent; touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; cursor:grab; }
         .story-floating-phone-ball[data-dragging] { transform:scale(1.1); cursor:grabbing; opacity:.85; }
         .story-mini-phone {
           width:var(--story-phone-resting-width, min(82vw, 34vh, 302px));

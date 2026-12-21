@@ -315,11 +315,7 @@ const StoryComposer = memo(function StoryComposer({
   drafts,
   isGenerating,
   appendRef,
-  voiceEnabled,
-  voicePlaying,
-  voiceProgress,
   onSend,
-  onContinue,
   autoReadingEnabled,
   autoReading,
   currentReadExpanded,
@@ -327,7 +323,6 @@ const StoryComposer = memo(function StoryComposer({
   onToggleAutoReading,
   onCurrentReadControl,
   onStop,
-  onPlayNext,
   quickInputEnabled,
   quickInputOptions,
   quickInputCursor,
@@ -336,11 +331,7 @@ const StoryComposer = memo(function StoryComposer({
   sessionId: string;
   drafts: Map<string, string>;
   appendRef: React.RefObject<((text: string) => void) | null>;
-  voiceEnabled: boolean;
-  voicePlaying: boolean;
-  voiceProgress: { current: number; total: number };
   onSend: (text: string) => void;
-  onContinue: () => void;
   autoReadingEnabled: boolean;
   autoReading: boolean;
   currentReadExpanded: boolean;
@@ -348,7 +339,6 @@ const StoryComposer = memo(function StoryComposer({
   onToggleAutoReading: () => void;
   onCurrentReadControl: () => void;
   onStop: () => void;
-  onPlayNext: () => void;
   quickInputEnabled: boolean;
   quickInputOptions: string[];
   quickInputCursor: "left" | "middle" | "right";
@@ -422,7 +412,7 @@ const StoryComposer = memo(function StoryComposer({
   };
 
   return (
-    <div data-keyboard-bar className="story-composer" data-quick-input={quickInputEnabled ? "true" : undefined}>
+    <div data-keyboard-bar className="story-composer">
       {quickInputEnabled && quickPanelOpen && quickInputOptions.length > 0 ? (
         <div className="story-quick-panel" role="toolbar" aria-label="快捷输入面板">
           {quickInputOptions.map((option, index) => (
@@ -437,66 +427,47 @@ const StoryComposer = memo(function StoryComposer({
           ))}
         </div>
       ) : null}
-      <button
-        type="button"
-        className="story-sequence-play"
-        data-enabled={voiceEnabled ? "true" : undefined}
-        data-playing={voicePlaying ? "true" : undefined}
-        onClick={onPlayNext}
-        disabled={voicePlaying}
-        aria-label="播放下一句角色对白"
-        title="播放下一句"
-      >
-        <span aria-hidden="true">{voicePlaying ? "…" : "▶"}</span>
-        {voiceProgress.total > 0 ? (
-          <small>{voiceProgress.current}/{voiceProgress.total}</small>
-        ) : null}
-      </button>
-      <button
-        type="button"
-        className="story-continue-btn"
-        onClick={onContinue}
-        disabled={isGenerating}
-      >
-        续写
-      </button>
-      {quickInputEnabled ? (
-        <button
-          type="button"
-          className="story-quick-input-btn"
-          data-open={quickPanelOpen ? "true" : undefined}
-          onClick={() => setQuickPanelOpen((open) => !open)}
-          aria-expanded={quickPanelOpen}
-          aria-label={quickPanelOpen ? "收起快捷输入面板" : "展开快捷输入面板"}
-        >
-          输入
-        </button>
-      ) : null}
-      {autoReadingEnabled ? (
-        <>
-          <button
-            type="button"
-            className="story-auto-read-btn"
-            data-reading={autoReading ? "true" : undefined}
-            onClick={onToggleAutoReading}
-            disabled={!autoReading && !canAutoRead}
-            aria-label={autoReading ? "停止自动阅读" : "从最新角色消息开始自动阅读"}
-          >
-            {autoReading ? "停止" : "自动"}
-          </button>
-          <button
-            type="button"
-            className="story-current-read-btn"
-            data-expanded={currentReadExpanded ? "true" : undefined}
-            onClick={onCurrentReadControl}
-            disabled={!canAutoRead}
-            aria-label={currentReadExpanded ? "从当前位置开始自动阅读" : "展开当前位置阅读按钮"}
-            title="从当前位置开始阅读"
-          >
-            <BookOpenIcon width={14} height={14} aria-hidden="true" />
-            {currentReadExpanded ? <span>从当前位置开始阅读</span> : null}
-          </button>
-        </>
+      {quickInputEnabled || autoReadingEnabled ? (
+        <div className="story-composer-tools">
+          {quickInputEnabled ? (
+            <button
+              type="button"
+              className="story-quick-input-btn"
+              data-open={quickPanelOpen ? "true" : undefined}
+              onClick={() => setQuickPanelOpen((open) => !open)}
+              aria-expanded={quickPanelOpen}
+              aria-label={quickPanelOpen ? "收起快捷输入面板" : "展开快捷输入面板"}
+            >
+              输入
+            </button>
+          ) : null}
+          {autoReadingEnabled ? (
+            <>
+              <button
+                type="button"
+                className="story-auto-read-btn"
+                data-reading={autoReading ? "true" : undefined}
+                onClick={onToggleAutoReading}
+                disabled={!autoReading && !canAutoRead}
+                aria-label={autoReading ? "停止自动阅读" : "从最新角色消息开始自动阅读"}
+              >
+                {autoReading ? "停止" : "自动"}
+              </button>
+              <button
+                type="button"
+                className="story-current-read-btn"
+                data-expanded={currentReadExpanded ? "true" : undefined}
+                onClick={onCurrentReadControl}
+                disabled={!canAutoRead}
+                aria-label={currentReadExpanded ? "从当前位置开始自动阅读" : "展开当前位置阅读按钮"}
+                title="从当前位置开始阅读"
+              >
+                <BookOpenIcon width={14} height={14} aria-hidden="true" />
+                {currentReadExpanded ? <span>从当前位置开始阅读</span> : null}
+              </button>
+            </>
+          ) : null}
+        </div>
       ) : null}
       <textarea
         ref={textareaRef}
@@ -576,7 +547,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const [quickStoryIndependent, setQuickStoryIndependent] = useState(true);
   const [playingVoiceSegmentId, setPlayingVoiceSegmentId] = useState<string | null>(null);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-  const [voiceSequenceProgress, setVoiceSequenceProgress] = useState({ current: 0, total: 0 });
   const [autoReading, setAutoReading] = useState(false);
   const [currentReadExpanded, setCurrentReadExpanded] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -598,7 +568,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const voicePlaybackRef = useRef<{ abort: () => void } | null>(null);
   const voiceRequestIdRef = useRef(0);
   const voiceNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const voiceSequenceIndexRef = useRef(0);
   const miniPhoneScrollRef = useRef<HTMLDivElement | null>(null);
   const autoStartedSessionIdsRef = useRef(new Set<string>());
 
@@ -752,8 +721,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   }, [visible]);
 
   useEffect(() => {
-    voiceSequenceIndexRef.current = 0;
-    setVoiceSequenceProgress({ current: 0, total: 0 });
     voiceRequestIdRef.current += 1;
     voicePlaybackRef.current?.abort();
     voicePlaybackRef.current = null;
@@ -1450,12 +1417,12 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     voiceNoticeTimerRef.current = setTimeout(() => setVoiceNotice(null), 2600);
   }, []);
 
-  const playStoryVoice = useCallback(async (segment: StoryVoiceSegment): Promise<boolean> => {
-    if (!activeCharacterId || !segment.text.trim()) return false;
+  const handleStoryVoicePlay = useCallback(async (segment: StoryVoiceSegment) => {
+    if (!activeCharacterId || !segment.text.trim()) return;
 
     if (!uiPrefs.voiceEnabled) {
       showVoiceNotice("请先在剧情语音中开启语音");
-      return false;
+      return;
     }
 
     if (playingVoiceSegmentId === segment.id) {
@@ -1463,13 +1430,13 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       voicePlaybackRef.current?.abort();
       voicePlaybackRef.current = null;
       setPlayingVoiceSegmentId(null);
-      return false;
+      return;
     }
 
     const voiceConfig = resolveVoiceConfig(activeCharacterId, "story");
     if (!voiceConfig || !voiceConfig.enableTTS) {
       showVoiceNotice("请先在配置绑定中为剧情绑定可用的语音方案");
-      return false;
+      return;
     }
 
     unlockAudioPlayback();
@@ -1486,18 +1453,16 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         blob = await synthesizeSpeech(segment.text, voiceConfig);
         if (blob) cacheStoryVoice(cacheKey, blob);
       }
-      if (requestId !== voiceRequestIdRef.current) return false;
+      if (requestId !== voiceRequestIdRef.current) return;
       if (!blob) throw new Error("语音服务没有返回音频");
 
       const playback = playAudioBlobViaMediaElement(blob);
       voicePlaybackRef.current = playback;
       await playback.promise;
-      return requestId === voiceRequestIdRef.current;
     } catch (error) {
       if (requestId === voiceRequestIdRef.current) {
         showVoiceNotice(error instanceof Error ? error.message : "语音播放失败，请检查语音配置");
       }
-      return false;
     } finally {
       if (requestId === voiceRequestIdRef.current) {
         voicePlaybackRef.current = null;
@@ -1505,62 +1470,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       }
     }
   }, [activeCharacterId, playingVoiceSegmentId, showVoiceNotice, uiPrefs.voiceEnabled]);
-
-  const handleStoryVoicePlay = useCallback((segment: StoryVoiceSegment) => {
-    void playStoryVoice(segment);
-  }, [playStoryVoice]);
-
-  const collectStoryVoiceSegments = useCallback((): StoryVoiceSegment[] => {
-    const stage = scrollRef.current;
-    if (!stage) return [];
-    const assistantRows = Array.from(stage.querySelectorAll<HTMLElement>('.story-row[data-role="assistant"]'));
-    const latestRowWithDialogue = assistantRows.reverse().find((row) => row.querySelector("[data-story-voice-segment]"));
-    if (!latestRowWithDialogue) return [];
-    return Array.from(latestRowWithDialogue.querySelectorAll<HTMLElement>("[data-story-voice-segment]")).flatMap((element) => {
-      const id = element.dataset.storyVoiceSegment;
-      const encodedText = element.dataset.storyVoiceText;
-      if (!id || !encodedText) return [];
-      return [{
-        id,
-        text: decodeURIComponent(encodedText),
-        speaker: element.dataset.storyVoiceSpeaker
-          ? decodeURIComponent(element.dataset.storyVoiceSpeaker)
-          : undefined,
-      }];
-    });
-  }, []);
-
-  const handlePlayNextStoryVoice = useCallback(async () => {
-    if (!uiPrefs.voiceEnabled) {
-      showVoiceNotice("请先在剧情语音中开启语音");
-      return;
-    }
-    if (playingVoiceSegmentId) return;
-    const segments = collectStoryVoiceSegments();
-    if (segments.length === 0) {
-      showVoiceNotice("当前页面还没有可播放的角色对白");
-      return;
-    }
-
-    let index = voiceSequenceIndexRef.current;
-    if (index >= segments.length) {
-      const restart = window.confirm("已经播放完，是否从头开始？");
-      if (!restart) return;
-      index = 0;
-      voiceSequenceIndexRef.current = 0;
-    }
-    setVoiceSequenceProgress({ current: index + 1, total: segments.length });
-    const completed = await playStoryVoice(segments[index]);
-    if (!completed) return;
-
-    const nextIndex = index + 1;
-    if (nextIndex < segments.length) {
-      voiceSequenceIndexRef.current = nextIndex;
-      return;
-    }
-
-    voiceSequenceIndexRef.current = segments.length;
-  }, [collectStoryVoiceSegments, playStoryVoice, playingVoiceSegmentId, showVoiceNotice, uiPrefs.voiceEnabled]);
 
   async function handleSend(userTextInput: string) {
     const userText = userTextInput.trim();
@@ -1693,7 +1602,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
 
     }).catch((error) => {
       if (!isCurrentGeneration() || isAbortLikeError(error)) return;
-      const text = error instanceof Error ? error.message : "剧情自动开场失败，请点击续写重试。";
+      const text = error instanceof Error ? error.message : "剧情自动开场失败，请发送消息重试。";
       pushStoryMessage({ sessionId, role: "system", kind: "generation-error", rawContent: text, renderedContent: text });
       if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
       setStorageVersion((value) => value + 1);
@@ -2265,7 +2174,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                   )}
                 </div>
                 <div className="story-meta-body">
-                  <div className="story-meta-title">本次阅读：《 {storyDisplayName} 》</div>
+                  <div className="story-meta-title">{currentSession?.branchName || "主线剧情"}</div>
                   <div className="story-meta-tags">
                     {userIdentity?.name || "我"} x {storyDisplayName}
                   </div>
@@ -2521,11 +2430,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         sessionId={activeSessionId}
         drafts={composerDrafts}
         appendRef={appendRef}
-        voiceEnabled={Boolean(uiPrefs.voiceEnabled)}
-        voicePlaying={Boolean(playingVoiceSegmentId)}
-        voiceProgress={voiceSequenceProgress}
         onSend={(text) => { void handleSend(text); }}
-        onContinue={() => { void handleSend("继续"); }}
         autoReadingEnabled={Boolean(uiPrefs.autoReadingEnabled)}
         autoReading={autoReading}
         currentReadExpanded={currentReadExpanded}
@@ -2539,7 +2444,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
           else startAutoReading("current");
         }}
         onStop={handleStopGeneration}
-        onPlayNext={() => { void handlePlayNextStoryVoice(); }}
         quickInputEnabled={Boolean(uiPrefs.quickInputEnabled)}
         quickInputOptions={quickInputOptions}
         quickInputCursor={quickInputCursor}

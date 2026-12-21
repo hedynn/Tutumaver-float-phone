@@ -17,7 +17,7 @@ export type StoryUiPrefs = {
   autoReadingEnabled?: boolean;
   /** 自动阅读滚动速度，单位为像素/秒。 */
   autoReadingSpeed?: number;
-  /** 是否在“续写”右侧显示快捷输入面板按钮。 */
+  /** 是否在输入栏上方显示快捷输入面板按钮。 */
   quickInputEnabled?: boolean;
   /** 当前角色启用的快捷输入方案（存于公用方案仓库），仅保存选择。 */
   activeQuickInputSchemeId?: string;

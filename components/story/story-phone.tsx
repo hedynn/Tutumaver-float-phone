@@ -27,14 +27,14 @@ export function PhoneLauncher({ onOpen, children }: { onOpen: () => void; childr
       const bottom = (composer?.getBoundingClientRect().top ?? box.bottom) - box.top - 8;
       return {top, width: Math.max(1, box.width - button.offsetWidth - 16), height: Math.max(1, bottom - top - button.offsetHeight)};
     }
-    function place() {
+    function place(area?: ReturnType<typeof bounds>) {
       if (!position) return;
-      const {top,width,height} = bounds();
+      const {top,width,height} = area ?? bounds();
       button.style.left = 8 + width * clamp(position.x) + "px";
       button.style.top = top + height * clamp(position.y) + "px";
       button.style.bottom = button.style.right = "auto";
     }
-    const observer = new ResizeObserver(place);
+    const observer = new ResizeObserver(() => place());
     for (const el of [parent,header,composer]) if (el) observer.observe(el);
     place();
     let press: {id:number; x:number; y:number; left:number; top:number} | undefined;
@@ -76,9 +76,10 @@ export function PhoneLauncher({ onOpen, children }: { onOpen: () => void; childr
         if (Math.hypot(dx,dy)>9) { clearTimeout(timer); consumed = true; }
         return;
       }
-      const {top,width,height}=bounds();
+      const area = bounds();
+      const {top,width,height} = area;
       position={x:clamp((press.left+dx-8)/width), y:clamp((press.top+dy-top)/height)};
-      place();
+      place(area);
     };
     function finishPress(e: PointerEvent) {
       if (press?.id !== e.pointerId) return;
