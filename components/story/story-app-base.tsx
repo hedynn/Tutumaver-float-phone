@@ -71,6 +71,7 @@ import {
   rebuildStorySessionRenderCache,
 } from "@/lib/story-engine";
 import {
+  storyCardTransparency,
   createOrGetStorySession,
   createStoryGroup,
   deleteStoryGroup,
@@ -2190,8 +2191,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
             autoBottomLockRef.current = !streamIsVisible() && !generatingSessionsRef.current.get(activeSessionIdRef.current) && distanceFromBottom <= 12;
           }}
         >
-          <div className="story-stage-inner">
-            
+          <div className="story-stage-inner" style={uiPrefs.wallpaper ? {
+            "--story-card-fill": `${100 - storyCardTransparency(uiPrefs)}%`,
+          } as React.CSSProperties : undefined}>
             {/* ====== 顶部信息阅读卡片 ====== */}
             <div className="story-meta">
               <div className="story-meta-layout">

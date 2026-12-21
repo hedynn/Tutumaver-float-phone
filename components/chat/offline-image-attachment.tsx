@@ -105,8 +105,9 @@ export function OfflineImageComposeDialog({target,session,story,characterId,onCl
  {source==='generate'&&<div className="offline-image-generation"><ImageSubjectControls characterId={characterId} busy={busy} includeUser={includeUserReference} omitCharacter={omitCharacterReference} mode={userReferenceMode} onUser={setIncludeUserReference} onOmit={setOmitCharacterReference} onMode={setUserReferenceMode}/>
    <label>剧情焦点（选填）
      <textarea className="offline-image-focus" aria-label="剧情焦点" rows={2} disabled={busy}
-       placeholder="粘贴原文，或描述想画的一幕，如他回头看向窗外时" value={focus} onChange={e=>setFocus(e.target.value)}/>
+       placeholder="例如：吃饭的时候" value={focus} onChange={e=>setFocus(e.target.value)}/>
    </label>
+   <small className="offline-image-language-hint">用一句话描述场景，AI 会从{story?'本条剧情':'所选楼层'}中找出对应片段，提炼画面重点。</small>
    <div className="offline-image-row offline-image-language">
      <span>提示词语言</span>
      {nai?<span>英文标签（NAI）</span>:<select aria-label="提示词语言" disabled={busy} value={language}

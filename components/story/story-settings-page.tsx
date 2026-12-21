@@ -13,6 +13,7 @@ import type { Character } from "@/lib/character-types";
 import type { PresetConfig } from "@/lib/settings-types";
 import type { StoryCharacterSettings, StoryGroup, StoryProseStyleScheme, StoryQuickInputScheme, StorySchemeRepository, StorySession, StoryTailScheme, StoryUiPrefs } from "@/lib/story-storage";
 import {
+  storyCardTransparency,
   STORY_DEFAULT_STATUS_RENDER,
   STORY_DEFAULT_THEATER_RENDER,
   STORY_DEFAULT_QUICK_INPUT_OPTIONS,
@@ -446,6 +447,34 @@ function QuickOptionsEditor({
   );
 }
 
+function WallpaperPreview({ prefs, onChange }: { prefs: StoryUiPrefs; onChange: (prefs: StoryUiPrefs) => void }) {
+  const [value, setValue] = useState(() => storyCardTransparency(prefs));
+  const slider = useRef<HTMLInputElement>(null);
+  // Native change fires on release. Avoid rewriting the wallpaper data on every input event.
+  useEffect(() => {
+    const node = slider.current;
+    if (!node) return;
+    const save = () => onChange({ ...prefs, cardTransparency: node.valueAsNumber });
+    node.addEventListener("change", save);
+    return () => node.removeEventListener("change", save);
+  }, [prefs, onChange]);
+  return <>
+    <div className="story-wallpaper-preview" style={prefs.wallpaper ? { backgroundImage: `url("${prefs.wallpaper}")` } : undefined}>
+      {prefs.wallpaper ? (
+        <div className="story-card-sample" style={{ "--story-card-fill": `${100 - value}%` } as React.CSSProperties}>
+          <strong>对话预览</strong>
+          <p>窗外的风吹动了书页。他抬起头，笑着问：“读到哪儿了？”</p>
+        </div>
+      ) : <><PhotoIcon width={30} /><span>当前未设置剧情壁纸</span></>}
+    </div>
+    <label className="story-card-slider">
+      <span>对话卡片透明度 <output>{value}%</output></span>
+      <input ref={slider} type="range" min={0} max={100} step={1} aria-label="对话卡片透明度"
+        aria-valuetext={value + "%"} value={value} onChange={event => setValue(event.currentTarget.valueAsNumber)} />
+    </label>
+  </>;
+}
+
 export function StorySettingsPage(props: StorySettingsPageProps) {
   const normalized = useMemo(() => normalizeSettings(props.settings, props.schemeRepo), [props.settings, props.schemeRepo]);
   const repo = props.schemeRepo;
@@ -485,13 +514,11 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           <strong>背景壁纸</strong><span />
         </header>
         <main className="story-wallpaper-main">
-          <div className="story-wallpaper-preview" style={props.uiPrefs.wallpaper ? { backgroundImage: `url(${props.uiPrefs.wallpaper})` } : undefined}>
-            {!props.uiPrefs.wallpaper ? <><PhotoIcon width={30} /><span>当前未设置剧情壁纸</span></> : null}
-          </div>
+          <WallpaperPreview prefs={props.uiPrefs} onChange={props.onUiPrefsChange} />
           <input ref={fileRef} hidden type="file" accept="image/*" onChange={(event) => readWallpaper(event.target.files?.[0])} />
           <button className="story-settings-primary" type="button" onClick={() => fileRef.current?.click()}>从手机相册选择</button>
           {props.uiPrefs.wallpaper ? <button className="story-settings-danger" type="button" onClick={() => props.onUiPrefsChange({ ...props.uiPrefs, wallpaper: undefined })}>清除当前壁纸</button> : null}
-          <p>壁纸只应用于当前见面对象的剧情页面，不影响聊天、主页和其他角色。</p>
+          <p>透明度越高，壁纸越清晰。壁纸和透明度仅用于当前剧情分页。</p>
         </main>
       </div>
     );

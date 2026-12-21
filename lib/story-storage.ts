@@ -13,6 +13,8 @@ export type StoryUiPrefs = {
   voiceEnabled?: boolean;
   /** 当前角色剧情页独立壁纸（data URL 或可访问 URL）。 */
   wallpaper?: string;
+  /** Percentage of wallpaper visible through the reading card. */
+  cardTransparency?: number;
   /** 是否在剧情输入栏显示自动阅读控制。 */
   autoReadingEnabled?: boolean;
   /** 自动阅读滚动速度，单位为像素/秒。 */
@@ -26,6 +28,11 @@ export type StoryUiPrefs = {
   /** @deprecated 旧版按角色保存的插入光标位置；已迁移进公用方案仓库。 */
   quickInputCursor?: "left" | "middle" | "right";
 };
+
+export function storyCardTransparency(prefs: StoryUiPrefs) {
+  const value = prefs.cardTransparency;
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : 30;
+}
 
 /** 快捷输入面板默认选项：成对引号 + 常用标点。 */
 export const STORY_DEFAULT_QUICK_INPUT_OPTIONS = ["“”", "「」", "，", "？", "……"];

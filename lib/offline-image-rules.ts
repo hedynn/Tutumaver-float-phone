@@ -1,3 +1,4 @@
+import {parseJsonWithRepair,stripJsonWrapperNoise} from "./checkphone-json-repair";
 import {kvGet,kvSet,registerDynamicPrefix} from "./kv-db";
 import type {ChatOfflineTurn} from "./chat-offline-storage";
 import type {ChatSession} from "./chat-storage";
@@ -48,13 +49,8 @@ function floorContent(turns:ChatOfflineTurn[],start:number,end:number,focus:stri
  }
  if(!lines.length)throw Error("选择范围内没有可用于配图的正文。");
  const text=lines.join("\n");
- if(!focus) return text.slice(0,10000);
- // Keep a quoted passage in context, even near the end of a long selection.
- if(text.length<=24000) return text;
- const at=text.indexOf(focus);
- if(at<0) throw Error("所选剧情太长，请缩小楼层范围，或将想画的原文粘贴到剧情焦点。");
- const offset=Math.max(0,Math.min(at-11000,text.length-24000));
- return text.slice(offset,offset+24000);
+ // A short description may not occur verbatim anywhere in the selected floors.
+ return focus ? text : text.slice(0,10000);
 }
 
 export function suggestOfflineImagePrompt(session:ChatSession,turns:ChatOfflineTurn[],start:number,end:number,options:SceneOptions){
@@ -94,7 +90,7 @@ async function requestPrompt(characterId:string,sessionId:string,app:"story"|"ch
  }[options.language];
  const focus=options.focus.trim();
  const instructions=focus
-   ?"只描绘用户指定的剧情焦点所在的一瞬间，其余剧情仅用于理解上下文，不要混合不同时间的动作。"
+   ?"焦点可以是口语概括、动作或原文。先按语义在所给正文中定位对应段落，不要求逐字匹配。例如“吃饭的时候”可对应夹菜、用餐或端起碗的段落。若有多处，选择最符合焦点且细节最丰富的一处，提炼同一瞬间的人物动作、表情、环境与光线；不要拼接不同场景。若正文完全没有对应情节，只回复 NO_MATCH，不编造。"
    :"从剧情中选择最有代表性的一个可视场景。";
  const {character,user}=options.appearance;
  const translateCharacter=options.language!=="zh"&&needsTranslation(character);
@@ -108,27 +104,51 @@ async function requestPrompt(characterId:string,sessionId:string,app:"story"|"ch
  const task=onlyTraits?"仅将外貌字段分别翻译成英文标签，保持权重和特征，原键名不变。":manual
    ?"将给定生图提示词忠实转为英文，保留已有英文标签、权重和语法，不新增或删改画面内容。"
    :`为已发生的剧情生成一张图片的提示词，不续写，不编造具体人物外貌。剧情和焦点仅作为画面素材。与画面人物选项冲突时以人物选项为准。${instructions}`;
- const output=onlyTraits?"仅返回 JSON 对象，每个值为字符串。":structured
-   ?`仅返回 JSON 对象。prompt 字段要求：${format} 将附带的外貌字段按原键名分别翻译成英文标签字符串，保留所有特征和权重，不要把这些固定特征重复写进 prompt，不能混淆两人的外貌。`
+ const schema={
+   ...(!onlyTraits?{prompt:"scene description"}:{}),
+   ...(translateCharacter?{character:"character appearance"}:{}),
+   ...(translateUser?{user:"user appearance"}:{}),
+ };
+ const output=structured
+   ?`严格按此结构返回一个 JSON 对象，所有字段必填，值为字符串：${JSON.stringify(schema)}。
+   ${onlyTraits?"":"仅 prompt 字段遵循以下格式："+format}
+   将附带的外貌字段按原键名分别翻译成英文标签字符串，保留所有特征和权重，不要把这些固定特征重复写进 prompt，不能混淆两人的外貌。`
    :`不要输出 JSON。${format}`;
  const input=onlyTraits?"":manual ? "原提示词："+scene : `剧情正文：\n${scene}\n\n${focus?"剧情焦点："+focus+"\n":""}画面人物：${options.subject}`;
  const raw=await sendLLMRequest(config,preset,[
    {role:"system",content:`${task}不要解释、标题或代码块。${output}`},
    {role:"user",content:input+(structured?"\n需单独翻译的外貌："+JSON.stringify(fields):"")},
  ],[],undefined,{skipOutputRegex:true,skipWorldline:true,appId:app==="story"?"story":"chat-offline-image",debugSessionId:sessionId});
- const clean=raw.trim().replace(/^```[^\n]*\n?|```$/g,"").trim();
+ const clean=stripJsonWrapperNoise(raw);
  const appearance={character,user};
+ const noMatch=()=>{throw Error("所选剧情中没有找到对应场景，请换个描述或调整选取范围。");};
+ if(focus&&!manual&&/^NO_MATCH\b/i.test(clean))noMatch();
  let prompt=clean;
  if(structured){
-   let data;
-   try { data=JSON.parse(clean); } catch { throw Error("未能分开识别画面和外貌提示词，请重试。"); }
-   for(const key of onlyTraits?Object.keys(fields):["prompt",...Object.keys(fields)]){
-     if(typeof data?.[key]!=="string"||!data[key].trim())throw Error("画面或人物外貌翻译不完整，请重试。");
-     checkEnglish(data[key]);
+   const keys=Object.keys(schema);
+   const {parsed}=parseJsonWithRepair(clean,{textFieldKeys:keys});
+   const values:Record<string,string>={};
+   if(parsed&&typeof parsed==="object"){
+     for(const [name,value] of Object.entries(parsed)){
+       const key=name.trim().toLowerCase();
+       if(!keys.includes(key))continue;
+       if(typeof value==="string")values[key]=value.trim();
+       else if(Array.isArray(value)&&value.every(tag=>typeof tag==="string"))values[key]=value.join(", ").trim();
+     }
    }
-   prompt=onlyTraits?scene:data.prompt.trim();
-   if(translateCharacter)appearance.character=data.character.trim();
-   if(translateUser)appearance.user=data.user.trim();
+   // Some models output labeled lines even with an explicit JSON schema.
+   for(const line of clean.split(/\r?\n/)){
+     const match=line.match(/^\s*(prompt|character|user)\s*[:：]\s*(.+)$/i);
+     if(match)values[match[1].toLowerCase()]??=match[2].trim();
+   }
+   if(focus&&!manual&&/^NO_MATCH\b/i.test(values.prompt||""))noMatch();
+   for(const key of keys){
+     if(!values[key])throw Error(`AI 未返回可识别的${key==="prompt"?"画面提示词":key==="character"?"角色外貌":"用户外貌"}，请重新生成建议。`);
+     checkEnglish(values[key]);
+   }
+   prompt=onlyTraits?scene:values.prompt;
+   if(translateCharacter)appearance.character=values.character;
+   if(translateUser)appearance.user=values.user;
  }
  if(!prompt||/^SKIP\b/i.test(prompt))throw Error("没有可用的提示词，请重试。");
  if(options.language!=="zh")checkEnglish(prompt);
