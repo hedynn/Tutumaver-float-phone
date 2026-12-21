@@ -55,15 +55,12 @@
 }
 
 .card {
-  --metal: linear-gradient(127deg, #dedad1 2%, #c9c6bd 43%, #9a9993 76%, #72736e);
-  --glint: #ffffff3b;
-  --card-ink: #1a1b19;
-  --card-subtle: #373b39;
-  --card-dot: #3f443e34;
-  --card-border: #ffffff6b;
-  --emboss: 0 1px 1px #fffc, 0 -1px #20211d48;
-  --chip-metal: linear-gradient(145deg, #faf8ef, #cbc9bf 43%, #868782);
-  --chip-seam: #4e514b88;
+  --card-fill: var(--ios-surface, #fff);
+  --card-ink: var(--ios-label, #1c1c1e);
+  --card-subtle: var(--ios-secondary, #626267);
+  --card-border: var(--ios-separator, #e3e3e7);
+  --chip-fill: var(--ios-field, #e9e9ee);
+  --chip-line: var(--ios-secondary, #626267);
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
@@ -77,34 +74,13 @@
   padding: clamp(13px, 5vw, 24px);
   overflow: hidden;
   border: 1px solid var(--card-border);
-  border-radius: 13px;
+  border-radius: var(--ios-radius, 12px);
   color: var(--card-ink);
-  background:
-    radial-gradient(ellipse at 14% 2%, var(--glint), transparent 63%),
-    repeating-linear-gradient(112deg, transparent 0 2px, #fff0 2px 3px, #fff1 3px 3.4px),
-    var(--metal);
-  box-shadow: inset 0 1px 0 #ffffff65, inset 0 -1px 1px #15171754;
+  background: var(--card-fill);
 }
 
 .card:is([data-card-kind="credit"], [data-account-kind="investment"]) {
-  --metal: linear-gradient(127deg, #40444a, #30333a 40%, #22252a 72%, #141619);
-  --glint: #bec6d736;
-  --card-ink: #f6f3eb;
-  --card-subtle: #cbc6bc;
-  --card-dot: #c9cbd245;
-  --card-border: #a9acb868;
-  --emboss: 0 -1px #ffffff28, 0 1px 2px #000b;
-  --chip-metal: linear-gradient(145deg, #f6e7bd, #d4c39d 47%, #8f7e58);
-  --chip-seam: #50442e98;
-}
-
-.card::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: radial-gradient(circle, var(--card-dot) 0 .8px, transparent 1.1px) 0 0 / 7px 7px;
-  mask-image: radial-gradient(ellipse at 85% 52%, #000 0, #000 13%, transparent 71%);
+  --card-fill: color-mix(in srgb, var(--ios-surface, #fff) 93%, var(--ios-control-blue, #005eca));
 }
 
 .heading, .hardware, .details, .issuer {
@@ -131,9 +107,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 700 calc(clamp(15px, 4.8vw, 23px) * var(--app-text-scale, 1)) / 1.1 Georgia, "Times New Roman", serif;
+  font: 700 calc(clamp(15px, 4.8vw, 23px) * var(--app-text-scale, 1)) / 1.1 var(--app-font-family, system-ui, sans-serif);
   letter-spacing: .04em;
-  text-shadow: var(--emboss);
 }
 
 .issuerNames span, .holder span, .settlement span, .cardType {
@@ -155,22 +130,21 @@
   position: relative;
   width: 39px;
   height: 29px;
-  border: 1px solid #5553489e;
+  border: 1px solid var(--chip-line);
   border-radius: 6px;
   background:
-    linear-gradient(90deg, transparent 30%, var(--chip-seam) 31% 33%, transparent 34% 66%, var(--chip-seam) 67% 69%, transparent 70%),
-    linear-gradient(transparent 33%, var(--chip-seam) 34% 36%, transparent 37% 63%, var(--chip-seam) 64% 66%, transparent 67%),
-    var(--chip-metal);
-  box-shadow: inset 0 1px 1px #fff9, inset 0 -1px 1px #15151552, 0 2px 3px #0004;
+    linear-gradient(90deg, transparent 30%, var(--chip-line) 31% 33%, transparent 34% 66%, var(--chip-line) 67% 69%, transparent 70%),
+    linear-gradient(transparent 33%, var(--chip-line) 34% 36%, transparent 37% 63%, var(--chip-line) 64% 66%, transparent 67%),
+    var(--chip-fill);
 }
 
 .chip::after {
   content: "";
   position: absolute;
   inset: 6px 13px;
-  border: 1px solid var(--chip-seam);
+  border: 1px solid var(--chip-line);
   border-radius: 3px;
-  background: var(--chip-metal);
+  background: var(--chip-fill);
 }
 
 .contactless { transform: rotate(90deg); margin-inline-end: 5px; }
@@ -183,7 +157,6 @@
   min-height: 22px;
   font: 700 clamp(13px, 4.05vw, 19px) / 1.1 ui-monospace, SFMono-Regular, monospace;
   letter-spacing: .11em;
-  text-shadow: var(--emboss);
   white-space: nowrap;
 }
 
@@ -196,12 +169,10 @@
   text-overflow: ellipsis;
   font-size: calc(10.5px * var(--app-text-scale, 1));
   letter-spacing: .08em;
-  text-shadow: var(--emboss);
 }
 .settlement { flex-shrink: 0; text-align: right; }
 .settlement strong {
   display: block;
-  font: italic 750 calc(17px * var(--app-text-scale, 1)) / 1.2 Georgia, "Times New Roman", serif;
+  font: 690 calc(17px * var(--app-text-scale, 1)) / 1.2 var(--app-font-family, system-ui, sans-serif);
   letter-spacing: .07em;
-  text-shadow: var(--emboss);
 }

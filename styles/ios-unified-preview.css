@@ -1,0 +1,296 @@
+/* iOS comparison branch: style the existing chrome and shared controls.
+   Never reset touch/scroll, document contents, picture surfaces or user CSS here. */
+:root {
+  --ios-radius: 12px;
+  --ios-field-radius: 11px;
+  --ios-sheet-radius: 20px;
+  --ios-alert-radius: 14px;
+  --ios-body: calc(15px * var(--app-text-scale, 1));
+  --ios-heading: calc(17px * var(--app-text-scale, 1));
+  --ios-caption: calc(13px * var(--app-text-scale, 1));
+  --ios-window: #f2f2f7;
+  --ios-surface: #fff;
+  --ios-field: #e9e9ee;
+  --ios-label: #1c1c1e;
+  --ios-secondary: #626267;
+  --ios-separator: rgb(60 60 67 / 16%);
+  --ios-bar: rgb(255 255 255 / 94%);
+  --ios-control-blue: #005eca;
+  --ios-button-white: #fff;
+  --ios-control-red: #c82132;
+  --ios-control-green: #2bbd60;
+  --ios-switch-off: #d8d8de;
+  --ios-selection-shadow: 0 1px 4px rgb(0 0 0 / 13%);
+}
+
+:is([data-phone-appearance="night"], [data-chat-theme="dark"], [data-story-theme="night"], [data-city-theme="night"], .netflix-app) {
+  --ios-window: #1c1c1e;
+  --ios-surface: #2c2c2e;
+  --ios-field: #3a3a3c;
+  --ios-label: #f2f2f7;
+  --ios-secondary: #b5b5bc;
+  --ios-separator: rgb(235 235 245 / 18%);
+  --ios-bar: rgb(36 36 38 / 95%);
+  --ios-control-blue: #8bc1ff;
+  --ios-button-white: #172232;
+  --ios-control-red: #ff7b80;
+  --ios-switch-off: #505054;
+  --ios-selection-shadow: 0 1px 4px rgb(0 0 0 / 32%);
+}
+
+/* Respect the independently light chat and music palettes. */
+:is(.chat-app[data-chat-theme="light"], .music-app, .checkphone-app .cp-chat-module) {
+  --ios-window: #f2f2f7;
+  --ios-surface: #fff;
+  --ios-field: #e9e9ee;
+  --ios-label: #1c1c1e;
+  --ios-secondary: #626267;
+  --ios-separator: rgb(60 60 67 / 16%);
+  --ios-bar: rgb(255 255 255 / 94%);
+  --ios-control-blue: #005eca;
+  --ios-button-white: #fff;
+  --ios-control-red: #c82132;
+  --ios-switch-off: #d8d8de;
+  --ios-selection-shadow: 0 1px 4px rgb(0 0 0 / 13%);
+}
+
+/* Preserve opacity/translucency preferences and the app's own header contrast.
+   Cover overlays, the reader, calls and user wallpapers aren't ordinary toolbars. */
+:where(.phone-shell) .page-shell > .page-header > .page-header-content > .page-title {
+  font-size: var(--ios-heading);
+  font-weight: 640;
+  letter-spacing: -.01em;
+}
+:where(.phone-shell) .page-shell:where(:not(.moments-feed-page, [data-offline-notes="true"], [data-ii-kkt-style])) > .page-header:not(.pointer-events-none) {
+  box-shadow: inset 0 -1px var(--ios-separator);
+}
+:where(.phone-shell) .page-back-btn {
+  color: var(--ios-control-blue);
+}
+.phone-shell :is(
+  .story-header, .story-settings-header, .photos-topbar, .calendar-apple-topbar,
+  .reading-shelf-appbar, .game-hub-header, .app-market-header, .city-top,
+  .dwelling-header, .qa-header, .interview-header, .wallet-page-header,
+  .cp-notes-appbar, .cp-messages-appbar, .cp-browser-unified-compact, .cp-shopping-appbar,
+  .cp-chat-appbar, .cp-reading-appbar, .cp-email-md-appbar, .cp-douban-appbar,
+  .cp-telegram-list-appbar, .cp-bilibili-appbar, .cp-youtube-appbar, .cp-x-appbar
+) {
+  box-shadow: inset 0 -1px var(--ios-separator);
+}
+.phone-shell :is(.story-settings-header > strong, .photos-topbar-title h1, .qa-header-title) {
+  font-size: var(--ios-heading);
+  font-weight: 640;
+  letter-spacing: -.01em;
+}
+
+/* Grouped layout, retaining all existing layout containers and scroll offsets. */
+.settings-unified {
+  --settings-background: var(--ios-window);
+  --settings-card: var(--ios-surface);
+  --settings-ink: var(--ios-label);
+  --settings-muted: var(--ios-secondary);
+  --settings-border: var(--ios-separator);
+}
+[data-phone-appearance="night"] .settings-unified {
+  --settings-background: var(--ios-window);
+  --settings-card: var(--ios-surface);
+  --settings-ink: var(--ios-label);
+  --settings-muted: var(--ios-secondary);
+  --settings-border: var(--ios-separator);
+}
+.phone-shell :is(.menu-group, .ui-group-card, .ui-config-card, .story-settings-card, .photos-sheet) {
+  border-radius: var(--ios-radius);
+}
+.phone-shell :is(.menu-group, .ui-group-card, .story-settings-card) { box-shadow: none; }
+.phone-shell .menu-group .menu-item { min-height: 46px; }
+.phone-shell .menu-group :is(.menu-label,.menu-desc) { letter-spacing: normal; }
+.phone-shell .menu-group .menu-label { font-size: var(--ios-body); }
+.phone-shell .menu-group .menu-item:not(:last-child)::after { border-color: var(--ios-separator); }
+.phone-shell .menu-group .menu-item:has(> .menu-icon):not(:last-child)::after { inset-inline-start: 57px; }
+.phone-shell .settings-unified .menu-group { border-radius: var(--ios-radius); }
+
+/* Search inputs remain real system search fields. Their containers share tone and
+   corners, not keyboard avoidance or any hard-coded scrolling heights. */
+.phone-shell :is(
+  .chat-search-bar, .story-search-field, .music-search-bar, .reading-search-bar,
+  .app-market-search, .cp-kakao-search, .cp-email-search-bar
+) {
+  border-radius: var(--ios-field-radius);
+  background-color: var(--ios-field);
+  box-shadow: none;
+}
+.phone-shell :is(.story-search-field,.reading-search-bar,.app-market-search) {
+  background-image: none;
+  border-color: transparent;
+}
+.phone-shell .story-search-field,
+.phone-shell .story-search-scope { margin-inline: 16px; }
+.phone-shell .story-search-field input { font-size: 16px; }
+.phone-shell .story-search-field input::placeholder { font-size: var(--ios-caption); }
+.phone-shell .story-search-hit { border-color: var(--ios-separator); }
+.phone-shell .story-search-hit strong { background: none; color: inherit; font-weight: 720; }
+
+.phone-shell :is(.ui-input, .ui-select, .ui-textarea):where(:not(.ui-input-inline)) {
+  border-radius: var(--ios-field-radius);
+}
+.phone-shell :is(.ui-btn-primary, .ui-btn-action, .ui-btn-danger, .ui-btn-success) {
+  box-shadow: none;
+}
+.phone-shell .ui-btn { border-radius: 10px; }
+.phone-shell .ui-toggle { background-color: var(--ios-switch-off); }
+.phone-shell .ui-toggle[data-checked] { background-color: var(--ios-control-green); }
+.phone-shell .ui-toggle-knob { box-shadow: 0 1px 3px rgb(0 0 0 / 18%); }
+
+/* Native-like segmented slider: the rest/active colors are not document colors. */
+.phone-shell :is(
+  .ui-segmented-control, .call-archive-tabs, .chat-sound-mode,
+  .story-search-scope, .story-quick-cursor-options, .qa-segment,
+  .game-tabs, .dwelling-room-tabs, .cp-douban-segment, .city-tabs
+) {
+  border-radius: var(--ios-field-radius);
+  background: var(--ios-field);
+  gap: 2px;
+  padding: 3px;
+  border-color: transparent;
+  box-shadow: none;
+}
+.phone-shell :is(
+  .ui-segmented-control, .call-archive-tabs, .chat-sound-mode,
+  .story-search-scope, .story-quick-cursor-options, .qa-segment,
+  .game-tabs, .dwelling-room-tabs, .cp-douban-segment, .city-tabs
+) > :is(button,.dwelling-room-tab) {
+  border-radius: 8px;
+  color: var(--ios-secondary);
+  background: transparent;
+}
+.phone-shell :is(
+  .ui-segmented-control, .call-archive-tabs, .chat-sound-mode,
+  .story-search-scope, .story-quick-cursor-options, .qa-segment,
+  .game-tabs, .dwelling-room-tabs, .cp-douban-segment, .city-tabs
+) > :is(button,.dwelling-room-tab):is([aria-pressed="true"], [aria-selected="true"], [data-active="true"], .is-active, .active) {
+  color: var(--ios-label);
+  background: var(--ios-surface);
+  box-shadow: var(--ios-selection-shadow);
+}
+.phone-shell :is(.qa-segment,.cp-douban-segment) > .is-active::after { display: none; }
+
+/* Docked navigations use their existing shared height/safe-area implementation. */
+.phone-shell :is(
+  .chat-tab-bar, .music-tabbar, .photos-tabbar, .app-market-tabbar, .city-bottom,
+  .cp-phone-tabbar, .cp-kakao-tabbar, .cp-photo-library-nav, .cp-reading-tabbar,
+  .cp-shopping-tabbar, .cp-music-tabbar, .cp-weibo-tabbar, .cp-xhs-tabbar,
+  .cp-douban-bottom-nav, .cp-telegram-bottom-nav, [data-phone-nav="docked"]
+) {
+  border-top-color: var(--ios-separator);
+  box-shadow: inset 0 1px var(--ios-separator);
+}
+.phone-shell :is(.photos-tabbar, .music-tabbar, .app-market-tabbar) :is(button, .music-tabbar-item, .app-market-tab):is(
+  [aria-pressed="true"], [aria-selected="true"], [data-active="true"], .is-active
+) {
+  font-weight: 650;
+}
+.phone-shell :is(.chat-tab-bar, .photos-tabbar) > button:is([aria-pressed="true"], [data-active="true"], .is-active) {
+  color: var(--ios-control-blue);
+}
+
+/* The shared confirmation component opts in. Large form sheets and custom
+   action dialogs keep their layout/placement. No global targeting of every modal. */
+.modal-dialog.ios-confirm-dialog {
+  width: min(300px, calc(100% - 44px));
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ios-alert-radius);
+  color: var(--ios-label);
+  background: var(--ios-surface);
+  box-shadow: 0 10px 36px rgb(0 0 0 / 16%);
+}
+.ios-confirm-dialog.modal-dialog > .modal-header {
+  padding: 16px 18px 10px;
+}
+.ios-confirm-dialog .modal-title { font-size: var(--ios-heading); color: var(--ios-label); }
+.ios-confirm-dialog.modal-dialog > .modal-body {
+  flex: 0 1 auto;
+  padding: 0 18px 15px;
+}
+.ios-confirm-dialog.modal-dialog > .modal-body p {
+  color: var(--ios-secondary);
+  font-size: var(--ios-caption);
+  overflow-wrap: anywhere;
+}
+.ios-confirm-dialog.modal-dialog > .modal-footer {
+  display: flex;
+  gap: 0;
+  border-top: 1px solid var(--ios-separator);
+  flex: none;
+}
+.modal-dialog.ios-confirm-dialog > .modal-footer > .ui-btn {
+  min-height: 47px;
+  border-radius: 0;
+  padding: 8px 10px;
+  color: var(--ios-control-blue);
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--ios-body);
+  line-height: 1.2;
+  font-weight: 590;
+}
+.modal-dialog.ios-confirm-dialog > .modal-footer > .ui-btn + .ui-btn { border-inline-start: 1px solid var(--ios-separator); }
+.modal-dialog.ios-confirm-dialog > .modal-footer > .ui-btn-danger { color: var(--ios-control-red); }
+.modal-dialog.ios-confirm-dialog > .modal-footer > .ui-btn-ghost { font-weight: 470; }
+.phone-shell .modal-overlay-bottom > .modal-sheet {
+  border-top-left-radius: var(--ios-sheet-radius);
+  border-top-right-radius: var(--ios-sheet-radius);
+}
+
+/* Story surfaces use the system group treatment only on the default paper
+   preset. Deliberate themes, wallpaper inks, serif choice and custom CSS remain. */
+.phone-shell .story-app-shell[data-story-theme="paper"]:not([data-story-custom-css], :has(> .story-wallpaper-layer)) {
+  background: var(--ios-window);
+  --story-paper-shadow: none;
+  --story-paper-shadow-soft: none;
+}
+.phone-shell .story-app-shell[data-story-theme="paper"]:not([data-story-custom-css], :has(> .story-wallpaper-layer))
+  :is(.story-settings-page, .story-catalog-overlay, .story-header, .story-settings-header) {
+  background: var(--ios-window);
+  color: var(--ios-label);
+  border-color: var(--ios-separator);
+}
+.phone-shell .story-app-shell[data-story-theme="paper"]:not([data-story-custom-css], :has(> .story-wallpaper-layer))
+  :is(.story-stage-inner, .story-settings-card) {
+  background-color: var(--ios-surface);
+  border-radius: var(--ios-radius);
+  border-color: var(--ios-separator);
+  box-shadow: none;
+}
+.phone-shell .story-app-shell[data-story-theme="paper"]:not([data-story-custom-css], :has(> .story-wallpaper-layer)) .story-meta-cover {
+  border-radius: 9px;
+}
+.phone-shell .story-app-shell[data-story-theme="paper"]:not([data-story-custom-css], :has(> .story-wallpaper-layer)) .story-meta-cover img {
+  filter: none;
+}
+.phone-shell .story-app-shell[data-story-theme="paper"]:not([data-story-custom-css], :has(> .story-wallpaper-layer), [data-story-serif="true"])
+   :is(.story-meta-title, .story-msg-name, .story-msg-time) { letter-spacing: 0; }
+.phone-shell .story-app-shell[data-story-theme="paper"]:not([data-story-custom-css], :has(> .story-wallpaper-layer)) .story-stage-inner {
+  --c-story-text: var(--ios-label);
+  --c-story-heading: var(--ios-label);
+  --c-story-text-light: var(--ios-secondary);
+  --c-story-sub: var(--ios-secondary);
+}
+.phone-shell .story-app-shell[data-story-theme="paper"]:not([data-story-custom-css], :has(> .story-wallpaper-layer))
+   :is(.story-settings-card h2, .story-settings-header button, .story-header-person, .story-top-btn, .story-search-field input) {
+  color: var(--ios-label);
+}
+
+/* Wallet and Check Phone Assets share one panel. Its actual controls/receipts
+   stay the same; these variables only change the unconfigured chrome. */
+.phone-shell .wallet-page-root {
+  --wallet-page: var(--ios-window);
+  --wallet-text: var(--ios-label);
+  --wallet-surface: var(--ios-surface);
+  --wallet-soft: var(--ios-field);
+  --wallet-border: var(--ios-separator);
+  --wallet-muted: var(--ios-secondary);
+  --wallet-secondary: var(--ios-secondary);
+  --wallet-action: var(--ios-control-blue);
+}

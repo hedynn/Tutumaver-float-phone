@@ -51,7 +51,7 @@
 .settings-unified :is(.binding-choice-card-large,.binding-choice-card-small){min-height:86px}
 .settings-unified .binding-global-primary-row{grid-template-columns:repeat(2,minmax(0,1fr))}
 .settings-unified :is(.modal-overlay,.binding-picker-overlay){position:absolute;inset:0;display:flex;align-items:center!important;justify-content:center;padding:20px;background:rgba(0,0,0,.30);box-sizing:border-box}
-.settings-unified :is(.modal-dialog,.binding-picker-dialog){background:var(--settings-card)!important;color:var(--settings-ink);border-radius:22px!important;border:0!important;box-shadow:0 16px 55px #0002!important;width:100%;max-width:440px;max-height:calc(100% - 24px);overflow-y:auto;min-height:0;bottom:auto!important;margin:0!important}
+.settings-unified :is(.modal-dialog:not(.ios-confirm-dialog),.binding-picker-dialog){background:var(--settings-card)!important;color:var(--settings-ink);border-radius:22px!important;border:0!important;box-shadow:0 16px 55px #0002!important;width:100%;max-width:440px;max-height:calc(100% - 24px);overflow-y:auto;min-height:0;bottom:auto!important;margin:0!important}
 .settings-unified :is(.binding-sheet-option,.binding-aux-option){background:var(--settings-card);color:var(--settings-ink)}
 .settings-unified .binding-sheet-option[data-selected=true]{background:var(--settings-field)}
 .settings-unified .settings-prompt-dialog{display:flex;flex-direction:column;gap:14px;padding:20px;overflow:hidden}

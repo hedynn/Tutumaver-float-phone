@@ -2066,7 +2066,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
 
   if (settingsOpen) {
     return (
-      <div className={`story-app-shell story-session-${currentSession.id}`} data-story-theme={uiPrefs.theme || "paper"} data-story-serif={useSerifFont}>
+      <div className={`story-app-shell story-session-${currentSession.id}`} data-story-theme={uiPrefs.theme || "paper"} data-story-serif={useSerifFont} data-story-custom-css={currentSession.customCSS ? "" : undefined}>
         <StorySettingsPage
           characters={characters}
           activeCharacterId={activeCharacterId}
@@ -2145,7 +2145,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     <div
       ref={storyRootRef}
       className={`story-app-shell story-session-${currentSession.id}`}
-      data-story-theme={uiPrefs.theme || "paper"} data-story-serif={useSerifFont}
+      data-story-theme={uiPrefs.theme || "paper"} data-story-serif={useSerifFont} data-story-custom-css={currentSession.customCSS ? "" : undefined}
     >
       {/* Styles moved to styles/story.css */}
       {uiPrefs.wallpaper ? <div className="story-wallpaper-layer" style={{ backgroundImage: `url(${uiPrefs.wallpaper})` }} /> : null}
