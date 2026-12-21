@@ -831,7 +831,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
           </div>
           <label className="menu-item data-readonly-item data-export-scope">
             <span className="menu-label-group"><span className="menu-label">导出范围</span></span>
-            <Select aria-label="导出范围" value={exportAppId} onChange={event => setExportAppId(event.target.value)} disabled={Boolean(busy)}>
+            <Select data-picker="inline" aria-label="导出范围" value={exportAppId} onChange={event => setExportAppId(event.target.value)} disabled={Boolean(busy)}>
               <option value="">按模块导出</option>
               <optgroup label="单独导出应用">
                 {APP_DATA.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}

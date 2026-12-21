@@ -67,7 +67,7 @@ function LettersSettings(p: Props) {
         const value = String(s[key]);
         return <label className="menu-item">
             <span className="menu-label-group"><span className="menu-label">{label}</span>{hint && <span className="menu-desc">{hint}</span>}</span>
-            <select value={value} onChange={e => save(key, e.target.value)}>
+            <select data-picker="inline" value={value} onChange={e => save(key, e.target.value)}>
                 {!options.some(([v]) => v === value) && <option value={value}>{value}</option>}
                 {options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
             </select>
@@ -113,7 +113,7 @@ function LettersSettings(p: Props) {
             <label className="menu-item">
                 <span className="chat-info-icon" style={{ "--icon-color": colors.api } as CSSProperties}><UserRound size={22} strokeWidth={1.75}/></span>
                 <span className="menu-label-group"><span className="menu-label">当前角色</span></span>
-                {p.roles.length ? <select value={p.role} onChange={e => p.selectRole(e.target.value)}>
+                {p.roles.length ? <select data-picker="inline" value={p.role} onChange={e => p.selectRole(e.target.value)}>
                     {p.roles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select> : <span className="menu-desc">请先添加角色</span>}
             </label>

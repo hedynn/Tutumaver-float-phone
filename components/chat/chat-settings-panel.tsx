@@ -1723,7 +1723,7 @@ export function ChatSettingsPanel({
                                 <span className="menu-label">角色语音快捷绑定</span>
                                 <span className="menu-desc">从已添加的语音方案中选择，同步到配置绑定</span>
                             </div>
-                            <select
+                            <select data-picker="inline"
                                 aria-label="角色语音快捷绑定"
                                 className="chat-user-voice-select"
                                 value={selectedCharacterVoiceId}
@@ -1754,7 +1754,7 @@ export function ChatSettingsPanel({
                             <span className="menu-label">通话时谁先开口</span>
                             <span className="menu-desc">{session.isGroup ? "群语音 · 对方先说时从参会角色中选一位" : "适用于此会话的语音和视频通话"}</span>
                         </div>
-                        <select
+                        <select data-picker="inline"
                             className="chat-user-voice-select"
                             value={firstSpeaker}
                             onChange={event => {

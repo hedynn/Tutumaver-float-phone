@@ -389,7 +389,7 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
                     <div className="menu-item">
                         <Play size={20} className="text-[var(--c-icon)]"/>
                         <div className="menu-label-group"><span className="menu-label">用户语音</span><span className="menu-desc">语音条与通话台词共用 首次点击合成</span></div>
-                        <select className="ui-input chat-user-voice-select" aria-label="用户语音配置" value={userVoiceId} onChange={e => { setUserVoiceId(e.target.value); saveSettings({ globalUserVoiceConfigId: e.target.value }); }}><option value="">不开启合成</option>{userVoiceId && !voiceConfigs.some(c => c.id === userVoiceId) && <option value={userVoiceId}>配置已删除</option>}{voiceConfigs.map(c => <option key={c.id} value={c.id}>{c.name || c.provider}</option>)}</select>
+                        <select data-picker="inline" className="ui-input chat-user-voice-select" aria-label="用户语音配置" value={userVoiceId} onChange={e => { setUserVoiceId(e.target.value); saveSettings({ globalUserVoiceConfigId: e.target.value }); }}><option value="">不开启合成</option>{userVoiceId && !voiceConfigs.some(c => c.id === userVoiceId) && <option value={userVoiceId}>配置已删除</option>}{voiceConfigs.map(c => <option key={c.id} value={c.id}>{c.name || c.provider}</option>)}</select>
                     </div>
                     <button className="menu-item" onClick={() => { setDraftStatus(status); setEditingStatus(true); }}>
                         <LayoutPanelTop size={20} className="text-[var(--c-icon)]" />

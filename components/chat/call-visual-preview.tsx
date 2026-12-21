@@ -57,7 +57,7 @@ export function CallVisualPreview({kind,group}:{kind:CallVisualKind;group:CallVi
     measure();const ro=new ResizeObserver(measure);ro.observe(el);const shell=el.closest<HTMLElement>(".phone-shell");if(shell)ro.observe(shell);return()=>ro.disconnect();
   },[]);
   return <section className="call-visual-preview" aria-label={kind==="voice"?"语音通话预览":"视频通话预览"}>
-    <div className="call-visual-preview-head">{kind==="voice"?<Phone size={16}/>:<Video size={16}/>}<strong>实时预览</strong><select aria-label="预览角色" value={selected} onChange={e=>setSelected(e.target.value)}><option value="">默认示例</option>{sessions.map(s=>{const c=loadCharacters().find(c=>c.id===s.contactId);return <option value={s.id} key={s.id}>{c?chatContactDisplayName(c.id,s):s.alias||"角色"}</option>})}</select></div>
+    <div className="call-visual-preview-head">{kind==="voice"?<Phone size={16}/>:<Video size={16}/>}<strong>实时预览</strong><select data-picker="inline" aria-label="预览角色" value={selected} onChange={e=>setSelected(e.target.value)}><option value="">默认示例</option>{sessions.map(s=>{const c=loadCharacters().find(c=>c.id===s.contactId);return <option value={s.id} key={s.id}>{c?chatContactDisplayName(c.id,s):s.alias||"角色"}</option>})}</select></div>
     <div ref={host} className="call-visual-preview-viewport"><div ref={el=>{if(el)el.setAttribute("inert","");}} className="call-visual-preview-frame" aria-hidden="true" style={{width:frame.w,height:frame.h,transform:`translate(-50%,-50%) scale(${frame.scale})`}}><PreviewSurface kind={kind} group={group} session={session}/></div></div>
     <p className="call-visual-preview-note">本地示例 · 不发起通话、不调用 API</p>
   </section>;

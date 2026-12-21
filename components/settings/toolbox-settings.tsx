@@ -807,7 +807,7 @@ export function ToolboxSettings() {
                     <span className="menu-desc !mt-0 !whitespace-normal">单条消息最多进行几轮工具调用（每轮一次模型请求，轮内条数不限）。连续干活的任务（如角色电脑跑命令）可调高</span>
                 </div>
                 <div className="shrink-0 w-[112px]">
-                    <Select
+                    <Select data-picker="inline"
                         value={String(maxToolRounds)}
                         onChange={e => handleMaxToolRoundsChange(Number(e.target.value))}
                     >

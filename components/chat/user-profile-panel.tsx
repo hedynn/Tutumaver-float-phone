@@ -2036,7 +2036,7 @@ function ScheduledMessages({children}: {children: ReactNode}) {
                     <span className="menu-label">触发方式</span>
                 </div>
                 <div className="menu-right">
-                    <select
+                    <select data-picker="inline"
                         className="text-right border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                         value={tmMode}
                         onChange={e => { setTmMode(e.target.value as "idle" | "once"); setTmHint(null); }}
@@ -2052,7 +2052,7 @@ function ScheduledMessages({children}: {children: ReactNode}) {
                     <span className="menu-label">角色</span>
                 </div>
                 <div className="menu-right">
-                    <select
+                    <select data-picker="inline"
                         className="text-right border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                         value={tmCharId}
                         onChange={e => { setTmCharId(e.target.value); setTmHint(null); }}
@@ -2077,7 +2077,7 @@ function ScheduledMessages({children}: {children: ReactNode}) {
                             value={tmValue}
                             onChange={e => setTmValue(e.target.value)}
                         />
-                        <select
+                        <select data-picker="inline"
                             className="border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                             value={tmUnit}
                             onChange={e => {setTmUnit(e.target.value as typeof tmUnit); setTmValue(""); setTmHint(null);}}
@@ -2101,7 +2101,7 @@ function ScheduledMessages({children}: {children: ReactNode}) {
                             aria-label="最短等待" value={tmIdleValue}
                             onChange={e => setTmIdleValue(e.target.value)}
                         /><span>至</span><input {...integerField(idleMax)} aria-label="最长等待" className="schedule-value text-left border-none outline-none ts-13 text-[var(--c-text)] bg-transparent" value={tmIdleMax} onChange={e=>setTmIdleMax(e.target.value)}/>
-                        <select
+                        <select data-picker="inline"
                             className="border-none outline-none ts-13 text-[var(--c-text)] bg-transparent"
                             value={tmIdleUnit}
                             onChange={e => {setTmIdleUnit(e.target.value as typeof tmIdleUnit); setTmIdleValue(""); setTmIdleMax(""); setTmHint(null);}}

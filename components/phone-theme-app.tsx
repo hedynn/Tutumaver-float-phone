@@ -577,8 +577,8 @@ export function PhoneThemeApp({
                   <span className="card-icon card-icon-glass"><LayoutGrid size={20}/></span>
                   <span className="menu-label appearance-menu-item-label">桌面行列</span>
                   <div className="desktop-grid-selects">
-                    <select aria-label="桌面列数" value={gridConfig.cols} onChange={e=>void changeDesktopGrid({cols:Number(e.target.value)})}>{[3,4,5].map(n=><option key={n} value={n}>{n} 列</option>)}</select>
-                    <select aria-label="桌面行数" value={gridConfig.rows} onChange={e=>void changeDesktopGrid({rows:Number(e.target.value)})}>{[4,5,6,7].map(n=><option key={n} value={n}>{n} 行</option>)}</select>
+                    <select data-picker="inline" aria-label="桌面列数" value={gridConfig.cols} onChange={e=>void changeDesktopGrid({cols:Number(e.target.value)})}>{[3,4,5].map(n=><option key={n} value={n}>{n} 列</option>)}</select>
+                    <select data-picker="inline" aria-label="桌面行数" value={gridConfig.rows} onChange={e=>void changeDesktopGrid({rows:Number(e.target.value)})}>{[4,5,6,7].map(n=><option key={n} value={n}>{n} 行</option>)}</select>
                   </div>
                 </div>
                 <label className="menu-item desktop-grid-setting desktop-icon-size-setting">

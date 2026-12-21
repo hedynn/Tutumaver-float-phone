@@ -1,4 +1,5 @@
-/* Shared single-choice pickers. */
+/* Native form pickers share the same fill as Settings' API configuration fields.
+ * Keep sizing, typography, native option menus, and bespoke app controls. */
 :root {
   --ui-picker-light: #f2f2f7;
   --ui-picker-radius: 11px;
@@ -13,9 +14,34 @@
 .chat-app[data-chat-theme="dark"] { --ui-picker-fill: var(--c-input, #292d32); }
 .chat-app[data-chat-theme="light"] { --ui-picker-fill: var(--ui-picker-light); }
 
+/* The chat voice controls use a boxed native selector. Leave plain selects
+ * to their owning component, including the unboxed Time Letters choices. */
+select.chat-user-voice-select {
+  background-color: var(--ui-picker-fill);
+  border-radius: var(--ui-picker-radius);
+}
+
+/* Render a neutral chevron where Safari would otherwise paint its own solid gray button.
+ * Keep listboxes, app-owned custom wrappers, and their existing arrows untouched. */
+:is(select.chat-user-voice-select, .settings-unified select.ui-select):not([multiple], [size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: var(--ui-picker-chevron);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px;
+  padding-inline-end: 24px;
+  text-overflow: ellipsis;
+}
+
+.settings-unified .model-combobox-field > input {
+  background: transparent;
+  border: 0;
+}
+
 /* Important layer wins over legacy app themes, including dark mode. */
 @layer native-pickers {
-  select:not([multiple], [size]:not([size="1"], [size="0"])) {
+  select[data-picker="inline"], .native-picker > select {
     -webkit-appearance: none !important;
     appearance: none !important;
     background: transparent var(--ui-picker-chevron) no-repeat right center / 14px 14px !important;
@@ -30,23 +56,10 @@
     box-sizing: border-box !important;
     field-sizing: content;
   }
-
-  .quick-action-select-shell, .model-combobox-field, .model-combobox-field > input {
-    background: transparent !important;
-    border: 0 !important;
-    box-shadow: none !important;
-  }
-  .quick-action-select-shell > select {
-    background-image: none !important;
-    padding-inline-end: 0 !important;
-  }
-  .model-combobox-field > input {
-    text-align: right !important;
-    padding-inline-end: 0 !important;
-  }
 }
 
 .native-picker {
+  -webkit-tap-highlight-color: transparent;
   position: relative;
   display: inline-grid;
   align-items: center;
@@ -67,7 +80,7 @@
   height: 100%;
   opacity: 0;
 }
-.native-picker:has(select:focus-visible) { outline: 1px solid currentColor; }
+.native-picker:has(select:focus-visible) > span { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Only the shared component defaults consume this fill. Local transparent
  * controls must keep their existing backgrounds. */

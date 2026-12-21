@@ -138,7 +138,7 @@ export function RedPacketModal({ mode, isGroup, onSend, onClose }: RedPacketModa
                 </div>
                 <div className="p-5 flex flex-col gap-3.5">
                     <label className="flex items-center justify-between ts-12">币种
-                        <select className="ui-input" value={currency} onChange={e => setCurrency(e.target.value as typeof currency)}>
+                        <select data-picker="inline" className="ui-input" value={currency} onChange={e => setCurrency(e.target.value as typeof currency)}>
                             <option value="CNY">人民币 CNY</option><option value="KRW">韩元 KRW</option><option value="JPY">日元 JPY</option><option value="USD">美元 USD</option><option value="EUR">欧元 EUR</option><option value="HKD">港币 HKD</option><option value="TWD">新台币 TWD</option><option value="AUD">澳元 AUD</option>
                         </select>
                     </label>
