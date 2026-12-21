@@ -32,11 +32,17 @@
     --music-material-solid: rgb(var(--music-material-rgb));
     --music-chrome-tint: linear-gradient(110deg, rgb(255 255 255 / .90), rgb(255 255 255 / .95));
     --music-pill-tint: linear-gradient(110deg, rgb(var(--music-material-rgb) / .76), rgb(var(--music-material-rgb) / .69));
-    --music-dialog-tint: linear-gradient(140deg, rgb(var(--music-material-rgb) / .98), rgb(var(--music-material-rgb) / .95));
     --music-pill-filter: blur(10px);
     --music-pill-shadow: 0 4px 18px rgb(36 54 73 / .09);
     --music-dialog-shadow: 0 10px 32px rgb(36 54 73 / .13);
     --music-tint-scrim: rgb(0 0 0 / .27);
+}
+
+:is(.music-app, .music-player) {
+    --music-dialog-tint: rgb(var(--music-material-rgb) / .98);
+}
+.offline-music-v2 {
+    --music-dialog-tint: linear-gradient(140deg, rgb(var(--music-material-rgb) / .98), rgb(var(--music-material-rgb) / .95));
 }
 
 .offline-music-v2[data-theme="dark"] {
