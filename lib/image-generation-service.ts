@@ -705,7 +705,8 @@ export async function generateImageFromConfiguredApi(params: {
   if (!description) return null;
 
   const english = params.englishAppearance;
-  const subjectInstruction = !english ? subjects.instruction
+  const nai = isNaiImageModel(settings);
+  const subjectInstruction = !english && !nai ? subjects.instruction
     : subjects.duo ? "two people only, distinct faces, keep each person's features separate"
     : subjects.character ? "solo, character only"
     : subjects.user ? "solo, user only"
@@ -766,7 +767,7 @@ export async function generateImageFromConfiguredApi(params: {
 
   const reference = subjects.character && params.characterId
     ? settings.characterReferences?.[params.characterId] : undefined;
-  const shouldUseReference = Boolean(params.useReferenceImage && reference?.assetId && reference.enabled !== false);
+  const shouldUseReference = !nai && Boolean(params.useReferenceImage && reference?.assetId && reference.enabled !== false);
   // The image settings are the sole source of fixed-face references. Photos' current traits remain separate.
   const rawReferenceImageDataUrl = shouldUseReference && reference?.assetId
     ? await getChatImageFromIndexedDB(reference.assetId).catch(() => null)
@@ -786,7 +787,7 @@ export async function generateImageFromConfiguredApi(params: {
   }
   const currentUser = generationUserIdentity;
   const userReference = currentUser ? settings.userReferences?.[currentUser.id] : undefined;
-  if (subjects.user && userReference?.assetId && userReference.enabled !== false) {
+  if (!nai && subjects.user && userReference?.assetId && userReference.enabled !== false) {
     const userImage = await getChatImageFromIndexedDB(userReference.assetId).catch(() => null);
     if (userImage) {
       const normalized = await normalizeReferenceImageForEdit(userImage, userReference.faceCrop).catch(() => null);

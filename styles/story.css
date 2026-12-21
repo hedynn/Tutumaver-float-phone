@@ -1041,6 +1041,10 @@
         .story-ink-panel { display: grid; gap: 8px; }
         .story-ink-panel header { display: flex; align-items: center; justify-content: space-between; font-size: calc(13px * var(--app-text-scale,1)); }
         .story-ink-panel button { border: 0; background: transparent; color: var(--c-story-sub, #777); padding: 6px 0; font-size: 12px; }
+        .story-ink-presets { display: flex; align-items: center; gap: 14px; }
+        .story-ink-presets select { min-width: 0; flex: 1; border: 0; background: transparent; font-size: 13px; color: inherit; text-overflow: ellipsis; }
+        .story-ink-presets button { flex: none; min-height: 36px; color: inherit; }
+        .story-ink-hint { color: var(--c-story-sub, #888); font-size: 11px; line-height: 1.5; }
         .story-ink-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px 16px; }
         .story-ink-grid label { display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: calc(12px * var(--app-text-scale,1)); }
         .story-ink-grid small { display: block; color: var(--c-story-sub, #888); font: 11px/1.5 ui-monospace, monospace; }

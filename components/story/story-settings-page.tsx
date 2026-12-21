@@ -1,7 +1,7 @@
 "use client";
 
 import type { StorySearchTarget } from "./story-search";
-import { readingCardStyle, readingKeys, readingLabels, type ReadingColors, type ReadingKey } from "@/lib/story-reading-colors";
+import { readingCardStyle, readingKeys, readingLabels, type ReadingPalette, type ReadingColors, type ReadingKey } from "@/lib/story-reading-colors";
 import { DEFAULT_STORY_FOLD_TAGS } from "@/lib/story-fold-tags";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, PhotoIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/24/solid";
@@ -448,7 +448,12 @@ function QuickOptionsEditor({
   );
 }
 
-function WallpaperPreview({ prefs, onChange }: { prefs: StoryUiPrefs; onChange: (prefs: StoryUiPrefs) => void }) {
+function WallpaperPreview({ prefs, onChange, palettes, onPalettesChange }: {
+  prefs: StoryUiPrefs;
+  onChange: (prefs: StoryUiPrefs) => void;
+  palettes: ReadingPalette[];
+  onPalettesChange: (next: ReadingPalette[]) => void;
+}) {
   const [value, setValue] = useState(() => storyCardTransparency(prefs));
   const slider = useRef<HTMLInputElement>(null);
   const sample = useRef<HTMLDivElement>(null);
@@ -467,6 +472,23 @@ function WallpaperPreview({ prefs, onChange }: { prefs: StoryUiPrefs; onChange: 
     }
     setSwatches(next);
   }, [prefs.theme, prefs.wallpaper, colors]);
+
+  const [selectedName, setSelectedName] = useState("");
+  const matching = palettes.filter(p => readingKeys.every(key => p.colors[key] === colors[key]));
+  const active = matching.find(p => p.name === selectedName) ?? matching[0];
+  function savePalette() {
+    const name = window.prompt("保存当前文字配色，请输入名称")?.trim();
+    if (!name) return;
+    const next = { name, colors: { ...swatches, ...colors } };
+    if (palettes.some(p => p.name === name)) {
+      if (!window.confirm(`覆盖已有配色“${name}”？`)) return;
+      onPalettesChange(palettes.map(p => p.name === name ? next : p));
+    } else {
+      onPalettesChange([...palettes, next]);
+    }
+    setSelectedName(name);
+    applyColors(next.colors);
+  }
 
   function applyColors(next: ReadingColors) {
     setColors(next);
@@ -521,6 +543,26 @@ function WallpaperPreview({ prefs, onChange }: { prefs: StoryUiPrefs; onChange: 
         <span>剧情文字颜色</span>
         <button type="button" onClick={() => applyColors({})}>恢复主题色</button>
       </header>
+      <div className="story-ink-presets">
+        {palettes.length > 0 && <select aria-label="切换文字配色" value={active?.name ?? ""}
+          onChange={event => {
+            const selected = palettes.find(p => p.name === event.currentTarget.value);
+            if (selected) {
+              setSelectedName(selected.name);
+              applyColors({ ...selected.colors });
+            }
+          }}>
+          <option disabled value="">{Object.keys(colors).length ? "自定义配色" : "跟随主题"}</option>
+          {palettes.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+        </select>}
+        <button type="button" disabled={!readingKeys.every(key => colors[key] || swatches[key])} onClick={savePalette}>保存当前配色</button>
+        {active && <button type="button" onClick={() => {
+          if (window.confirm(`删除共享配色“${active.name}”？已应用的文字颜色会保留。`)) {
+            onPalettesChange(palettes.filter(p => p !== active));
+          }
+        }}>删除</button>}
+      </div>
+      <small className="story-ink-hint">配色可跨角色使用，仅切换当前分页的文字颜色。</small>
       <div className="story-ink-grid" ref={palette}>
         {readingKeys.map(key => {
           const hex = colors[key] || swatches[key] || "#000000";
@@ -579,7 +621,8 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           <strong>背景壁纸</strong><span />
         </header>
         <main className="story-wallpaper-main">
-          <WallpaperPreview key={props.activeSessionId} prefs={props.uiPrefs} onChange={props.onUiPrefsChange} />
+          <WallpaperPreview key={props.activeSessionId} prefs={props.uiPrefs} onChange={props.onUiPrefsChange}
+            palettes={repo.readingPalettes ?? []} onPalettesChange={readingPalettes => patchRepo({ readingPalettes })} />
           <input ref={fileRef} hidden type="file" accept="image/*" onChange={(event) => readWallpaper(event.target.files?.[0])} />
           <button className="story-settings-primary" type="button" onClick={() => fileRef.current?.click()}>从手机相册选择</button>
           {props.uiPrefs.wallpaper ? <button className="story-settings-danger" type="button" onClick={() => props.onUiPrefsChange({ ...props.uiPrefs, wallpaper: undefined })}>清除当前壁纸</button> : null}

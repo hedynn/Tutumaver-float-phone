@@ -1,4 +1,4 @@
-import type { ReadingColors } from "./story-reading-colors";
+import { readPalettes, type ReadingColors, type ReadingPalette } from "./story-reading-colors";
 import { storyFoldTags } from "./story-fold-tags";
 import Dexie from "dexie";
 import { formatChatTimestamp } from "./llm-prompt-assembler";
@@ -151,6 +151,7 @@ export type StoryQuickInputScheme = {
 
 /** 公用方案仓库：文风/状态栏/小剧场/快捷输入方案的定义都全局共享，角色只保存“启用哪一个”的选择。 */
 export type StorySchemeRepository = {
+  readingPalettes?: ReadingPalette[];
   proseStyleSchemes: StoryProseStyleScheme[];
   statusSchemes: StoryTailScheme[];
   theaterSchemes: StoryTailScheme[];
@@ -267,6 +268,7 @@ export function loadStorySchemeRepository(): StorySchemeRepository {
     : [];
 
   return {
+    readingPalettes: readPalettes(item.readingPalettes),
     proseStyleSchemes: proseStyleSchemes.length ? proseStyleSchemes : fallback.proseStyleSchemes,
     statusSchemes: statusSchemes.length ? statusSchemes : fallback.statusSchemes,
     theaterSchemes: theaterSchemes.length ? theaterSchemes : fallback.theaterSchemes,
