@@ -14,9 +14,10 @@ type PageShellProps = {
   className?: string;
   bodyRef?: Ref<HTMLDivElement>;
   clearHeader?: boolean;
+  backContent?: ReactNode;
 };
 
-export function PageShell({ title = "", onBack, leftAction, rightAction, children, footer, className, bodyRef, clearHeader = false }: PageShellProps) {
+export function PageShell({ title = "", onBack, leftAction, rightAction, children, footer, className, bodyRef, clearHeader = false, backContent }: PageShellProps) {
   const root=useRef<HTMLDivElement>(null);
   useAppBack(()=>onBack?.(),()=>!!onBack&&!!root.current?.getClientRects().length,20);
   return (
@@ -34,7 +35,7 @@ export function PageShell({ title = "", onBack, leftAction, rightAction, childre
         <div className="page-header-content" style={clearHeader ? { background: "transparent", backdropFilter: "none", WebkitBackdropFilter: "none" } : undefined}>
           {onBack ? (
             <button className="page-back-btn" type="button" onClick={onBack} aria-label="返回">
-              <ChevronLeft size={24} strokeWidth={1.5} />
+              {backContent ?? <ChevronLeft size={24} strokeWidth={1.5} />}
             </button>
           ) : leftAction ? (
             <span>{leftAction}</span>

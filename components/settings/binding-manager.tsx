@@ -1052,7 +1052,7 @@ export function BindingManager() {
             {level === "character" && (
                 <>
                     <section className="flex flex-col gap-3">
-                        <p className="settings-menu-section-title">Character Defaults</p>
+                        <p className="settings-menu-section-title">角色默认配置</p>
                         {renderCharacterSlotCards()}
                         <PresetModuleControls characterId={selectedCharId}/>
                     </section>
@@ -1080,7 +1080,7 @@ export function BindingManager() {
                 <>
                     <section className="flex flex-col gap-3">
                         <div className="flex flex-col gap-1">
-                            <p className="settings-menu-section-title">App Binding</p>
+                            <p className="settings-menu-section-title">应用配置</p>
                             <p className="binding-priority-note">调用优先级：角色绑定 ＞ APP绑定 ＞ 全局绑定</p>
                         </div>
                         {renderBindingSlotCards(currentSlot, inheritLabel, setActiveSlotSheetField, {

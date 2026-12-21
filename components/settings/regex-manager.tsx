@@ -1,10 +1,11 @@
 "use client";
 
+import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
 import { DetailActions } from "./detail-actions";
 
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { useState, useEffect, useRef, useContext, useCallback, useMemo } from "react";
-import { Plus, Trash2, Download, Database, Play, Upload, ChevronLeft, AlertCircle, Maximize2, X, Replace, Copy, Check } from "lucide-react";
+import { Plus, Trash2, Download, Database, Play, Upload, AlertCircle, Maximize2, X, Replace, Copy, Check } from "lucide-react";
 import {
     loadRegexes,
     saveRegexes,
@@ -299,22 +300,20 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                 />
             )
         ) : (
-            <div className="flex items-center gap-2">
+            <div className="settings-list-actions">
                 <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] border border-black/10 bg-white px-4 text-xs font-bold text-gray-800 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-95 focus:outline-none"
+                    className="native-settings-add" aria-label="导入正则" title="导入正则"
                 >
-                    <Upload size={15} strokeWidth={1.8} />
-                    <span>导入正则</span>
+                    <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
                 </button>
                 <button
                     type="button"
                     onClick={addGroup}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
+                    className="native-settings-add" aria-label="新建正则" title="新建正则"
                 >
-                    <Plus size={15} strokeWidth={1.8} />
-                    <span>新建正则</span>
+                    <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
                 </button>
             </div>
         ));
@@ -520,9 +519,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
             <input type="file" accept=".json" className="hidden" ref={ruleFileInputRef} onChange={handleRuleImportFile} />
             {viewMode === "list" ? (
                 <>
-                    <div className="flex items-center">
-                        <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">Regex</h2>
-                    </div>
+                    <h2 className="native-settings-page-title">正则规则</h2>
 
                     {groups.length === 0 ? (
                         <div className="ui-empty mt-2">
@@ -538,46 +535,20 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                             </button>
                         </div>
                     ) : (
-                        <div className="flex flex-col gap-3">
+                        <SettingsGroup title="正则组">
                             {groups.map(group => (
-                                <div
-                                    key={group.id}
-                                    className="ui-config-card min-w-0 cursor-pointer"
-                                    style={{ minHeight: "84px", padding: "16px", justifyContent: "space-between" }}
-                                    role="button"
-                                    tabIndex={0}
-                                    aria-label={`编辑 ${group.name || "正则组"}`}
-                                    onClick={() => { setActiveGroupId(group.id); setViewMode("detail"); }}
-                                    onKeyDown={(event) => {
-                                        if (event.target !== event.currentTarget) return;
-                                        if (event.key === "Enter" || event.key === " ") {
-                                            event.preventDefault();
-                                            setActiveGroupId(group.id);
-                                            setViewMode("detail");
-                                        }
-                                    }}
-                                >
-                                    <div className="min-w-0 flex flex-col gap-1.5">
-                                        <div className="min-w-0 flex items-center gap-[6px]">
-                                            <Database size={16} className="shrink-0" />
-                                            <span className="truncate text-[calc(14.4px*var(--app-text-scale,1))] font-bold leading-tight text-[var(--c-text-title)]">{group.name}</span>
-                                        </div>
-                                        <span className="menu-desc truncate">{group.description || `${group.rules?.length || 0} 个规则`}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="menu-desc ts-12">规则 {group.rules?.length || 0}</span>
-                                        <ChevronLeft size={16} className="opacity-40" style={{ transform: "rotate(180deg)" }} />
-                                    </div>
-                                </div>
+                                <SettingsRecordRow key={group.id} accessibleLabel={group.name || "未命名正则组"} label={group.name || "未命名正则组"}
+                                    description={group.description} icon={<Database size={19} />} value={`${group.rules?.length || 0} 条规则`}
+                                    onOpen={() => { setActiveGroupId(group.id); setViewMode("detail"); }} />
                             ))}
-                        </div>
+                        </SettingsGroup>
                     )}
                 </>
             ) : (
                 <>
                     {activeGroup && (
                         <div className="flex flex-col gap-4 pb-6">
-                            <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">Regex Info</h2>
+                            <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">正则组信息</h2>
                             <div className="ui-entry-card" style={{ cursor: "default" }}>
                                 <div className="flex flex-col gap-2">
                                     <label className="menu-label ts-13 font-semibold ml-1">正则组名称</label>
@@ -603,7 +574,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                             </div>
 
                             <div className="flex flex-col gap-4 mt-2">
-                            <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-[var(--settings-ink)]">Regex Rules ({activeGroup.rules?.length || 0})</h2>
+                            <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-[var(--settings-ink)]">正则规则（{activeGroup.rules?.length || 0}）</h2>
 
                             <button
                                 className="ui-btn ui-btn-outline w-full ts-13"

@@ -1,10 +1,11 @@
 "use client";
 
+import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
 import { createPortal } from "react-dom";
 import { DetailActions } from "./detail-actions";
 
 import { useState, useEffect, useRef, useContext, useCallback, useMemo } from "react";
-import { Plus, Upload, Download, Trash2, RotateCcw, ChevronLeft, ChevronDown, GripVertical, MessageSquare, AlertCircle, Maximize2, Replace, CircleOff, Check, Filter, MoreHorizontal } from "lucide-react";
+import { Plus, Upload, Download, Trash2, RotateCcw, ChevronDown, GripVertical, MessageSquare, AlertCircle, Maximize2, Replace, CircleOff, Check, Filter, MoreHorizontal } from "lucide-react";
 import {
     loadPresets,
     savePresets,
@@ -675,22 +676,20 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                 />
             )
         ) : (
-            <div className="flex items-center gap-2">
+            <div className="settings-list-actions">
                 <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] border border-black/10 bg-white px-4 text-xs font-bold text-gray-800 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md active:scale-95 focus:outline-none"
+                    className="native-settings-add" aria-label="导入预设" title="导入预设"
                 >
-                    <Upload size={15} strokeWidth={1.8} />
-                    <span>导入预设</span>
+                    <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
                 </button>
                 <button
                     type="button"
                     onClick={addPreset}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
+                    className="native-settings-add" aria-label="新建预设" title="新建预设"
                 >
-                    <Plus size={15} strokeWidth={1.8} />
-                    <span>新建预设</span>
+                    <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
                 </button>
             </div>
         ));
@@ -1086,9 +1085,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
             <input type="file" accept=".json" className="hidden" ref={entryFileInputRef} onChange={handleEntryImportFile} />
             {viewMode === "list" ? (
                 <>
-                    <div className="flex items-center">
-                        <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">Presets</h2>
-                    </div>
+                    <h2 className="native-settings-page-title">预设</h2>
 
                     {presets.length === 0 ? (
                         <div className="ui-empty mt-5">
@@ -1106,41 +1103,13 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                             </div>
                         </div>
                     ) : (
-                        <div className="flex flex-col gap-3">
+                        <SettingsGroup title="预设列表">
                             {presets.map(preset => (
-                                <div
-                                    key={preset.id}
-                                    className="ui-config-card min-w-0 cursor-pointer"
-                                    style={{ minHeight: "84px", padding: "16px", justifyContent: "space-between" }}
-                                    role="button"
-                                    tabIndex={0}
-                                    aria-label={`编辑 ${preset.name || "预设"}`}
-                                    onClick={() => { setEditingId(preset.id); setViewMode("detail"); }}
-                                    onKeyDown={(event) => {
-                                        if (event.target !== event.currentTarget) return;
-                                        if (event.key === "Enter" || event.key === " ") {
-                                            event.preventDefault();
-                                            setEditingId(preset.id);
-                                            setViewMode("detail");
-                                        }
-                                    }}
-                                >
-                                    <div className="min-w-0 flex flex-col gap-1.5">
-                                        <div className="min-w-0 flex items-center gap-[6px]">
-                                            <span className="truncate text-[calc(14.4px*var(--app-text-scale,1))] font-bold leading-tight text-[var(--c-text-title)]">{preset.name}</span>
-                                            {preset.builtIn && (
-                                                <span className="ui-badge shrink-0" data-variant="success">内置</span>
-                                            )}
-                                        </div>
-                                        <span className="menu-desc truncate">{preset.description || `包含 ${preset.prompts?.length || 0} 个设定条目`}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="menu-desc ts-12">条目 {preset.prompts?.length || 0}</span>
-                                        <ChevronLeft size={16} style={{ transform: "rotate(180deg)", opacity: 0.4 }} />
-                                    </div>
-                                </div>
+                                <SettingsRecordRow key={preset.id} accessibleLabel={preset.name || "未命名预设"} label={preset.name || "未命名预设"}
+                                    description={preset.description} icon={<MessageSquare size={19} />} value={` ${preset.builtIn ? "内置 · " : ""}${preset.prompts?.length || 0} 项`.trim()}
+                                    onOpen={() => { setEditingId(preset.id); setViewMode("detail"); }} />
                             ))}
-                        </div>
+                        </SettingsGroup>
                     )}
                 </>
             ) : (
@@ -1150,7 +1119,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                         const enabledGenerationParameters = resolveEnabledGenerationParameters(preset);
                         return (
                             <div key={preset.id} className="flex flex-col gap-4 pb-[24px]">
-                                <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">Preset Info</h2>
+                                <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">预设信息</h2>
                                 <div className="ui-entry-card" style={{ cursor: "default" }}>
                                         <div className="flex flex-col gap-2">
                                             <div className="flex justify-between items-center">
@@ -1400,7 +1369,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                 {/* Prompts Section */}
                                 <div className="flex flex-col gap-4 mt-3">
                                     <div className="preset-entries-head">
-                                        <h2 className="ts-20 font-bold leading-none">Prompt Entries ({preset.prompts?.length || 0})</h2>
+                                        <h2 className="ts-20 font-bold leading-none">提示词条目（{preset.prompts?.length || 0}）</h2>
                                         <button type="button" onClick={() => setAppFilterOpen(true)}
                                             aria-pressed={appFilterTags.size > 0 || appFilterMode !== "highlight"}>
                                             <Filter size={14} strokeWidth={1.8} />按 App

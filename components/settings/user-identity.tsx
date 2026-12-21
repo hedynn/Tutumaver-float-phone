@@ -1,7 +1,9 @@
 "use client";
 
+import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
+import type { ReactNode } from "react";
 import { useState, useEffect, useCallback, useContext } from "react";
-import { Plus, User, Trash2, FileEdit, AlertCircle, Camera, Link, X, Check } from "lucide-react";
+import { Plus, User, Trash2, AlertCircle, Camera, Link, X, Check } from "lucide-react";
 import { SettingsContext } from "../phone-settings-app";
 import { loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
 import { Input } from "@/components/ui/form";
@@ -62,7 +64,7 @@ function fileToDataUrl(file: File, maxSize = 400, quality = 0.8): Promise<string
     });
 }
 
-export function UserIdentitySettings() {
+export function UserIdentitySettings({ accountSection, accountFooter }: { accountSection?: ReactNode; accountFooter?: ReactNode } = {}) {
     const { setSubpageRightAction } = useContext(SettingsContext);
     const [identities, setIdentitiesRaw] = useState<UserIdentity[]>([]);
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -104,10 +106,9 @@ export function UserIdentitySettings() {
         setSubpageRightAction("identity",
             <button
                 onClick={addIdentity}
-                className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
+                type="button" className="native-settings-add" title="新增身份" aria-label="新增身份"
             >
-                <Plus size={15} strokeWidth={1.8} />
-                <span>新增身份</span>
+                <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
             </button>
         );
         return () => setSubpageRightAction("identity", null);
@@ -128,9 +129,8 @@ export function UserIdentitySettings() {
 
     return (
         <div className="flex flex-col gap-6">
-            <div className="flex items-center">
-                <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">User Identity</h2>
-            </div>
+            <h2 className="native-settings-page-title">个人资料</h2>
+            {accountSection}
 
             {identities.length === 0 ? (
                 <div className="ui-empty">
@@ -146,73 +146,24 @@ export function UserIdentitySettings() {
                     </button>
                 </div>
             ) : (
-                <div className="grid grid-cols-2 gap-3">
+                <SettingsGroup title="身份卡片">
                     {identities.map(identity => (
-                        <div
-                            key={identity.id}
-                            className="ui-config-card min-w-0 cursor-pointer overflow-hidden"
-                            style={{ aspectRatio: "3 / 2", padding: "12px", justifyContent: "space-between" }}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={`编辑 ${identity.name || "身份"}`}
-                            onClick={() => setEditingId(identity.id)}
-                            onKeyDown={(event) => {
-                                if (event.target !== event.currentTarget) return;
-                                if (event.key === "Enter" || event.key === " ") {
-                                    event.preventDefault();
-                                    setEditingId(identity.id);
-                                }
-                            }}
-                        >
-                            <div className="min-w-0 flex flex-col gap-1">
-                                <span className="truncate text-[calc(14.4px*var(--app-text-scale,1))] font-bold leading-tight text-[var(--c-text-title)]">{identity.name || "未命名身份"}</span>
-                                <span className="menu-desc truncate">{identity.occupation || identity.bio || identity.gender || "未填写身份信息"}</span>
-                            </div>
-                            <div className="flex items-end justify-between gap-2">
-                                {identity.avatarUrl ? (
-                                    <img src={identity.avatarUrl} alt={identity.name} className="h-9 w-9 rounded-full object-cover shrink-0" />
-                                ) : (
-                                    <div className="h-9 w-9 rounded-full bg-[var(--c-page-body-bg)] text-[var(--c-icon)] grid place-items-center shrink-0">
-                                        <User size={18} />
-                                    </div>
-                                )}
-
-                                <div className="flex gap-2 shrink-0 items-center">
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            setEditingId(identity.id);
-                                        }}
-                                        className="ui-link-btn"
-                                    >
-                                        <FileEdit size={18} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            setConfirmDeleteId(identity.id);
-                                        }}
-                                        className="ui-link-btn"
-                                        data-variant="danger"
-                                    >
-                                        <Trash2 size={18} />
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
+                        <SettingsRecordRow key={identity.id} accessibleLabel={identity.name || "未命名身份"} label={identity.name || "未命名身份"}
+                            description={identity.occupation || identity.bio || identity.gender || "未填写身份信息"} icon={<span className="native-identity-avatar">{identity.avatarUrl ? <img src={identity.avatarUrl} alt="" /> : <User size={19} />}</span>}
+                            onOpen={() => setEditingId(identity.id)} onRemove={() => setConfirmDeleteId(identity.id)} />
                     ))}
-                </div>
+                </SettingsGroup>
             )}
+
+            {accountFooter}
 
             {editingId && (
                 <div className="modal-overlay modal-overlay-bottom">
-                    <div className="modal-sheet user-identity-dialog" data-ui="modal-sheet">
+                    <div className="modal-sheet user-identity-dialog native-settings-editor" role="dialog" aria-modal="true" aria-label={isNewIdentity ? "添加身份" : "编辑身份"} data-ui="modal-sheet">
                         <div className="modal-header" data-ui="modal-header">
-                            <button onClick={() => { if (isNewIdentity && editingId) removeIdentity(editingId); setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted"><X size={18} /></button>
+                            <button onClick={() => { if (isNewIdentity && editingId) removeIdentity(editingId); setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted" aria-label="取消"><X size={18} /></button>
                             <span className="modal-header-title">{isNewIdentity ? "添加身份" : "编辑身份"}</span>
-                            <button onClick={() => { setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action"><Check size={18} /></button>
+                            <button onClick={() => { setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action" aria-label="完成"><Check size={18} /></button>
                         </div>
 
                         <div className="modal-body hide-scrollbar flex flex-col gap-4 pb-10" data-ui="modal-body">

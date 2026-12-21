@@ -10,8 +10,8 @@ import { loadKeepAlive, saveKeepAlive, keepAliveStatus } from "@/lib/keep-alive"
 import {isAndroidApp} from "@/lib/android-runtime";
 import {AndroidSettings} from "./settings/android-settings";
 
-import { useState, useEffect, useLayoutEffect, useCallback, useRef, createContext, type CSSProperties, type ReactNode } from "react";
-import { Activity, Check, ChevronRight, Database, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, Mic, SlidersHorizontal, UserCircle, Wrench, X, RefreshCw, CloudUpload } from "lucide-react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, createContext, type ReactNode } from "react";
+import { Activity, Check, Database, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, Mic, SlidersHorizontal, UserCircle, Wrench, X, RefreshCw, CloudUpload, ChevronLeft } from "lucide-react";
 import { BottomSheet, ConfirmDialog } from "./ui/modal";
 import { useAccount } from "@/lib/account-context";
 import { isSelfHostedModeEnabled } from "@/lib/self-hosting";
@@ -93,18 +93,6 @@ const SETTINGS_MENU = [
     { id: "identity", icon: UserCircle, label: "用户身份", desc: "个人信息", iconColor: BINDING_ACCENTS.identity , glass: "identity" },
     { id: "about", icon: Info, label: "关于与声明", desc: "版本与协议", iconColor: BINDING_ACCENTS.memory , glass: "about" },
 ] as const;
-
-const accountIconStyle = {
-    "--icon-color": BINDING_ACCENTS.identity,
-} as CSSProperties;
-
-const passwordIconStyle = {
-    "--icon-color": BINDING_ACCENTS.api,
-} as CSSProperties;
-
-const logoutIconStyle = {
-    "--icon-color": "var(--c-danger)",
-} as CSSProperties;
 
 function readKeepAliveStatus() {
     const local = keepAliveStatus();
@@ -208,7 +196,6 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     const [pwdBusy, setPwdBusy] = useState(false);
     const [pwdError, setPwdError] = useState("");
     const [confirmLogout, setConfirmLogout] = useState(false);
-    const [accountSheetOpen, setAccountSheetOpen] = useState(false);
 
     // ── 管理中心入口：仅 role=admin 的账号可见 ──
     const [isAdmin, setIsAdmin] = useState(false);
@@ -280,6 +267,8 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         if (overrideBack) {
             overrideBack();
         } else if (currentPage !== "main") {
+            if (pwdModalOpen) { closePwdModal(); return; }
+            if (confirmLogout) { setConfirmLogout(false); return; }
             setCurrentPage("main");
             setSubpageTitle(null);
             setOverrideBack(null);
@@ -331,6 +320,10 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         onNotice(next ? "已开启后台保活" : "已关闭后台保活");
     }, [onNotice]);
 
+    const profileAvatar = <span className="settings-profile-avatar" aria-hidden="true">
+        {(!selfHostedMode && (account?.displayName || account?.username)?.trim() && Array.from((account.displayName || account.username).trim())[0].toUpperCase()) || <UserCircle size={31} strokeWidth={1.5} />}
+    </span>;
+
     const renderSubPage = () => {
         switch (currentPage) {
             case "android": return <AndroidSettings onNotice={onNotice}/>;
@@ -364,7 +357,21 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
             case "moderation":
                 return <ModerationCenter onNotice={onNotice} />;
             case "identity":
-                return <UserIdentitySettings />;
+                return <UserIdentitySettings accountSection={!selfHostedMode && account ? <>
+                    <div className="settings-profile-detail">
+                        {profileAvatar}
+                        <strong>{account.displayName || account.username}</strong>
+                        {account.displayName && <span>@{account.username}</span>}
+                    </div>
+                    <SettingsGroup title="登录与安全">
+                        <SettingsControlRow label="用户名" value={`@${account.username}`}
+                            control={<button type="button" className="native-settings-action" onClick={handleCopyUsername}>复制</button>} />
+                        <SettingsRow icon={<KeyRound size={19} />} label="修改密码" onClick={() => setPwdModalOpen(true)} />
+                    </SettingsGroup>
+                </> : null} accountFooter={!selfHostedMode && account ? <SettingsGroup>
+                    <SettingsControlRow label={<button type="button" className="native-settings-action" data-danger
+                        onClick={() => setConfirmLogout(true)}>退出登录</button>} />
+                </SettingsGroup> : null} />;
             case "about":
                 return <AboutDeclaration />;
             default:
@@ -421,40 +428,33 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
 
     return (
         <SettingsContext.Provider value={{ setSubpageTitle, setOverrideBack, setSubpageRightAction }}>
-            <PageShell className="settings-unified" title={currentPage === "main" ? "" : title} onBack={handleBack} rightAction={currentPage !== "main" ? subpageRightActions[currentPage] : undefined} bodyRef={pageBodyRef}>
+            <PageShell className="settings-unified" title={currentPage === "main" ? "" : title} onBack={handleBack} backContent={currentPage === "main" ? undefined : <><ChevronLeft size={23} strokeWidth={2} /><span>{subpageTitle ? "返回" : "设置"}</span></>} rightAction={currentPage !== "main" ? subpageRightActions[currentPage] : undefined} bodyRef={pageBodyRef}>
                 {currentPage === "main" && (
                     <div className="page-menu settings-main-menu">
                         <h1 className="native-settings-page-title">设置</h1>
-                        {!selfHostedMode && (
-                            <button type="button" className="settings-account-card" onClick={() => setAccountSheetOpen(true)}>
-                                <span className="settings-account-avatar"><GlassIcon name="account" /></span>
-                                <span className="settings-account-copy">
-                                    <span className="settings-account-name">{account.displayName || account.username}</span>
-                                    <span className="settings-account-sub">账号、密码与登录</span>
-                                </span>
-                                <ChevronRight size={18} className="settings-account-chevron" />
-                            </button>
-                        )}
-                        <SettingsGroup title="接口配置">
+                        <SettingsGroup>
+                            <SettingsRow id="identity" variant="profile" icon={profileAvatar}
+                                label={(!selfHostedMode && (account?.displayName || account?.username)) || "用户身份"}
+                                description={!selfHostedMode && account ? "用户身份、账号与安全" : "管理身份卡片与个人资料"}
+                                onClick={() => setCurrentPage("identity")} />
+                        </SettingsGroup>
+                        <SettingsGroup title="模型与接口">
                             {settingRow("api")}
                             {settingRow("voice")}
-                        </SettingsGroup>
-                        <SettingsGroup title="数据与规则">
-                            {(["contentPrompts", "aiBehavior", "presets", "worldbook", "regex", "voiceFavorites"] as const).map(id => settingRow(id))}
-                            {settingRow("data", "导入、导出与备份")}
-                            {settingRow("binding")}
-                        </SettingsGroup>
-                        <SettingsGroup title="图像生成">
                             {settingRow("imageGeneration")}
+                        </SettingsGroup>
+                        <SettingsGroup title="角色与内容">
+                            {(["binding", "presets", "worldbook", "regex", "contentPrompts", "aiBehavior"] as const).map(id => settingRow(id))}
+                        </SettingsGroup>
+                        <SettingsGroup title="储存与备份">
+                            {settingRow("data", "导入、导出与备份")}
+                            {settingRow("voiceFavorites")}
                         </SettingsGroup>
                         <SettingsGroup title="连接与工具">
                             {settingRow("cloud")}
                             {settingRow("toolbox")}
                             {settingRow("agentComputer")}
                         </SettingsGroup>
-                        {isAndroidApp() && <SettingsGroup>
-                            <SettingsRow id="android" icon={<Info size={18} />} label="关于与更新" description="版本、导入更新包与网站服务" onClick={() => setCurrentPage("android")} />
-                        </SettingsGroup>}
                         <SettingsGroup title="运行设置">
                             <SettingsControlRow icon={<GlassIcon name="time-aware" />} label="真实时间感知" description="控制全局历史事件流中是否注入时间戳"
                                 control={<Toggle checked={timeAware} onChange={handleTimeAwareChange} className="settings-toggle-control" />} />
@@ -473,8 +473,8 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             <SettingsControlRow icon={<Activity size={18} strokeWidth={1.8} />} label="错误诊断悬浮球" description="遇到报错时开启，再试一次并查看排查建议"
                                 control={<Toggle checked={errorDiagnosticsEnabled} onChange={handleErrorDiagnosticsChange} className="settings-toggle-control" />} />
                         </SettingsGroup>
-                        <SettingsGroup title="用户">
-                            {settingRow("identity")}
+                        <SettingsGroup title="关于">
+                            {isAndroidApp() && <SettingsRow id="android" icon={<Info size={18} />} label="关于与更新" description="版本、导入更新包与网站服务" onClick={() => setCurrentPage("android")} />}
                             {settingRow("about")}
                         </SettingsGroup>
                         {diagnosticsOpen && <KeepAliveDiagnostics onClose={() => setDiagnosticsOpen(false)} />}
@@ -486,98 +486,52 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                 </SettingsGroup>
                             </BottomSheet>
                         )}
-                        {accountSheetOpen && (
-                            <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={() => setAccountSheetOpen(false)}>
-                                <div className="modal-sheet" data-ui="modal-sheet" onClick={event => event.stopPropagation()}>
-                                    <div className="modal-header" data-ui="modal-header">
-                                        <button className="modal-header-btn modal-header-btn-muted" onClick={() => setAccountSheetOpen(false)}><X size={18} /></button>
-                                        <h3 className="modal-title">账号</h3>
-                                        <span style={{ width: 44 }} />
-                                    </div>
-                                    <div className="modal-body modal-body-tight" data-ui="modal-body">
-                                        <div className="menu-group">
-                                            <div className="menu-item settings-tools-menu-item">
-                                                <span className="card-icon" style={accountIconStyle}>
-                                                    <UserCircle size={22} strokeWidth={1.75} />
-                                                </span>
-                                                <span className="settings-tools-menu-copy">
-                                                    <span className="menu-label appearance-menu-item-label">当前账号</span>
-                                                    <span className="menu-desc settings-tools-menu-desc">@{account.username}</span>
-                                                </span>
-                                                <span className="menu-right">
-                                                    <button className="ui-btn ui-btn-outline py-1 px-3 ts-12" style={{ whiteSpace: "nowrap" }} onClick={handleCopyUsername}>复制</button>
-                                                </span>
-                                            </div>
-                                            <button type="button" className="menu-item settings-tools-menu-item w-full text-left" onClick={() => { setAccountSheetOpen(false); setPwdModalOpen(true); }}>
-                                                <span className="card-icon" style={passwordIconStyle}>
-                                                    <KeyRound size={22} strokeWidth={1.75} />
-                                                </span>
-                                                <span className="settings-tools-menu-copy">
-                                                    <span className="menu-label appearance-menu-item-label">修改密码</span>
-                                                    <span className="menu-desc settings-tools-menu-desc">需验证当前密码</span>
-                                                </span>
-                                                <span className="menu-right"><ChevronRight size={17} className="settings-account-chevron" /></span>
-                                            </button>
-                                            <button type="button" className="menu-item settings-tools-menu-item w-full text-left" onClick={() => { setAccountSheetOpen(false); setConfirmLogout(true); }}>
-                                                <span className="card-icon" style={logoutIconStyle}>
-                                                    <LogOut size={22} strokeWidth={1.75} />
-                                                </span>
-                                                <span className="settings-tools-menu-copy">
-                                                    <span className="menu-label appearance-menu-item-label" style={{ color: "var(--c-danger)" }}>退出登录</span>
-                                                    <span className="menu-desc settings-tools-menu-desc">退出后需重新输入用户名和密码</span>
-                                                </span>
-                                                <span className="menu-right"><ChevronRight size={17} className="settings-account-chevron" /></span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {pwdModalOpen && (
-                            <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={closePwdModal}>
-                                <div className="modal-sheet" data-ui="modal-sheet" onClick={event => event.stopPropagation()}>
-                                    <div className="modal-header" data-ui="modal-header">
-                                        <button className="modal-header-btn modal-header-btn-muted" onClick={closePwdModal} disabled={pwdBusy}><X size={18} /></button>
-                                        <h3 className="modal-title">修改密码</h3>
-                                        <button className="modal-header-btn modal-header-btn-action" onClick={() => void handleChangePassword()} disabled={pwdBusy}>
-                                            {pwdBusy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
-                                        </button>
-                                    </div>
-                                    <div className="modal-body" data-ui="modal-body">
-                                        <div className="flex flex-col gap-3 px-1">
-                                            <input type="password" className="ui-input" placeholder="当前密码" autoComplete="current-password"
-                                                value={oldPwd} onChange={event => setOldPwd(event.target.value)} />
-                                            <input type="password" className="ui-input" placeholder="新密码（至少 6 位）" autoComplete="new-password"
-                                                value={newPwd} onChange={event => setNewPwd(event.target.value)} />
-                                            <input type="password" className="ui-input" placeholder="确认新密码" autoComplete="new-password"
-                                                value={confirmPwd} onChange={event => setConfirmPwd(event.target.value)} />
-                                            {pwdError ? <p className="ts-12" style={{ color: "var(--c-danger)" }}>{pwdError}</p> : null}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {confirmLogout && (
-                            <ConfirmDialog
-                                title="退出登录"
-                                message={`当前账号 @${account.username}。退出后需要重新输入用户名和密码才能登录，密码无法找回，请确认已牢记。`}
-                                icon={LogOut}
-                                variant="danger"
-                                confirmLabel="退出登录"
-                                onConfirm={() => { setConfirmLogout(false); void logout(); }}
-                                onCancel={() => setConfirmLogout(false)}
-                            />
-                        )}
                     </div>
                 )}
 
+                {currentPage === "identity" && <>
+                    {pwdModalOpen && (
+                        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={closePwdModal}>
+                            <div className="modal-sheet native-settings-editor" data-ui="modal-sheet" role="dialog" aria-modal="true" aria-label="修改密码" onClick={event => event.stopPropagation()}>
+                                <div className="modal-header" data-ui="modal-header">
+                                    <button type="button" aria-label="取消" className="modal-header-btn modal-header-btn-muted" onClick={closePwdModal} disabled={pwdBusy}><X size={18} /></button>
+                                    <h3 className="modal-title">修改密码</h3>
+                                    <button type="button" aria-label="确认修改密码" className="modal-header-btn modal-header-btn-action" onClick={() => void handleChangePassword()} disabled={pwdBusy}>
+                                        {pwdBusy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
+                                    </button>
+                                </div>
+                                <div className="modal-body" data-ui="modal-body">
+                                    <div className="flex flex-col gap-3 px-1">
+                                        <input type="password" className="ui-input" placeholder="当前密码" autoComplete="current-password"
+                                            value={oldPwd} onChange={event => setOldPwd(event.target.value)} />
+                                        <input type="password" className="ui-input" placeholder="新密码（至少 6 位）" autoComplete="new-password"
+                                            value={newPwd} onChange={event => setNewPwd(event.target.value)} />
+                                        <input type="password" className="ui-input" placeholder="确认新密码" autoComplete="new-password"
+                                            value={confirmPwd} onChange={event => setConfirmPwd(event.target.value)} />
+                                        {pwdError ? <p className="ts-12" style={{ color: "var(--c-danger)" }}>{pwdError}</p> : null}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {confirmLogout && (
+                        <ConfirmDialog
+                            title="退出登录"
+                            message={`当前账号 @${account.username}。退出后需要重新输入用户名和密码才能登录，密码无法找回，请确认已牢记。`}
+                            icon={LogOut}
+                            variant="danger"
+                            confirmLabel="退出登录"
+                            onConfirm={() => { setConfirmLogout(false); void logout(); }}
+                            onCancel={() => setConfirmLogout(false)}
+                        />
+                    )}
+                </>}
                 {currentPage !== "main" && (
                     // shrink-0：page-body 是 flex 容器，包裹层默认可压缩——内容超一屏时会被压到
                     // 恰好一屏高、卡片从中溢出，底部 padding 落不到内容末尾，最后一张卡贴死滚动边界
                     //（iOS 底部工具栏/安全区一盖就"没放下又滚不动"）。尾部留白 = 原 pb-8 + 安全区。
-                    <div className="block min-h-full shrink-0 p-4 box-border" style={{ paddingBottom: "calc(32px + env(safe-area-inset-bottom, 0px))" }}>
+                    <div className="native-settings-detail">
                         {renderSubPage()}
                     </div>
                 )}

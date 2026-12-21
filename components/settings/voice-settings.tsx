@@ -1,7 +1,8 @@
 "use client";
 
+import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
 import { useState, useEffect, useRef, useCallback, useContext } from "react";
-import { Plus, Play, Pause, AlertCircle, RefreshCw, FileEdit, Trash2, X, Check, Upload, List } from "lucide-react";
+import { Plus, Play, Pause, AlertCircle, RefreshCw, Trash2, X, Check, Upload, List } from "lucide-react";
 import { SettingsContext } from "../phone-settings-app";
 import type { VoiceApiConfig } from "@/lib/settings-types";
 import { loadVoiceConfigs, saveVoiceConfigs } from "@/lib/settings-storage";
@@ -340,10 +341,9 @@ export function VoiceSettings() {
         setSubpageRightAction("voice",
             <button
                 onClick={addConfig}
-                className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
+                type="button" className="native-settings-add" title="新增语音方案" aria-label="新增语音方案"
             >
-                <Plus size={15} strokeWidth={1.8} />
-                <span>新增语音方案</span>
+                <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
             </button>
         );
         return () => setSubpageRightAction("voice", null);
@@ -632,9 +632,7 @@ export function VoiceSettings() {
 
     return (
         <div className="flex flex-col gap-6">
-            <div className="flex items-center">
-                <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">Voice API</h2>
-            </div>
+            <h2 className="native-settings-page-title">语音 API</h2>
 
             {configs.length === 0 ? (
                 <div className="ui-empty">
@@ -650,63 +648,22 @@ export function VoiceSettings() {
                     </button>
                 </div>
             ) : (
-                <div className="grid grid-cols-2 gap-3">
+                <SettingsGroup title="语音配置">
                     {configs.map(config => (
-                        <div
-                            key={config.id}
-                            className="ui-config-card min-w-0 cursor-pointer"
-                            style={{ aspectRatio: "3 / 2", padding: "12px", justifyContent: "space-between" }}
-                            role="button"
-                            tabIndex={0}
-                            aria-label={`编辑 ${config.name || config.provider}`}
-                            onClick={() => setEditingId(config.id)}
-                            onKeyDown={(event) => {
-                                if (event.target !== event.currentTarget) return;
-                                if (event.key === "Enter" || event.key === " ") {
-                                    event.preventDefault();
-                                    setEditingId(config.id);
-                                }
-                            }}
-                        >
-                            <div className="min-w-0 flex flex-col gap-1">
-                                <span className="truncate text-[calc(14.4px*var(--app-text-scale,1))] font-bold leading-tight text-[var(--c-text-title)]">{config.name || config.provider}</span>
-                                <span className="menu-desc truncate">{config.defaultVoice || config.model || config.provider || "未设置音色"}</span>
-                            </div>
-                            <div className="flex gap-2 shrink-0 items-center justify-end">
-                                <button
-                                    type="button"
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        setEditingId(config.id);
-                                    }}
-                                    className="ui-link-btn"
-                                >
-                                    <FileEdit size={18} />
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        setConfirmDeleteId(config.id);
-                                    }}
-                                    className="ui-link-btn"
-                                    data-variant="danger"
-                                >
-                                    <Trash2 size={18} />
-                                </button>
-                            </div>
-                        </div>
+                        <SettingsRecordRow key={config.id} accessibleLabel={config.name || config.provider} label={config.name || config.provider}
+                            description={config.defaultVoice || config.model || config.provider || "未设置音色"} icon={<Play size={19} />}
+                            onOpen={() => setEditingId(config.id)} onRemove={() => setConfirmDeleteId(config.id)} />
                     ))}
-                </div>
+                </SettingsGroup>
             )}
 
             {editingId && (
                 <div className="modal-overlay modal-overlay-bottom">
-                    <div className="modal-sheet api-config-sheet" data-ui="modal-sheet">
+                    <div className="modal-sheet api-config-sheet native-settings-editor" role="dialog" aria-modal="true" aria-label={isNewConfig ? "添加语音配置" : "编辑语音配置"} data-ui="modal-sheet">
                         <div className="modal-header" data-ui="modal-header">
-                            <button onClick={() => { if (isNewConfig && editingId) removeConfig(editingId); setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted"><X size={18} /></button>
+                            <button onClick={() => { if (isNewConfig && editingId) removeConfig(editingId); setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted" aria-label="取消"><X size={18} /></button>
                             <span className="modal-header-title">{isNewConfig ? "添加语音配置" : "编辑语音配置"}</span>
-                            <button onClick={() => { setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action"><Check size={18} /></button>
+                            <button onClick={() => { setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action" aria-label="完成"><Check size={18} /></button>
                         </div>
 
                         <div className="modal-body voice-config-body hide-scrollbar pb-10" data-ui="modal-body">
