@@ -764,7 +764,7 @@
           outline: none;
           resize: none;
           overflow-y: auto;
-          background: color-mix(in srgb, var(--c-story-sub, #94a3b8) 12%, transparent);
+          background: color-mix(in srgb, var(--c-story-sub, #94a3b8) 10%, transparent);
           color-scheme: light;
           color: #222;
           font-family: inherit;
