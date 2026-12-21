@@ -80,7 +80,6 @@ select.chat-user-voice-select {
   height: 100%;
   opacity: 0;
 }
-.native-picker:has(select:focus-visible) > span { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Only the shared component defaults consume this fill. Local transparent
  * controls must keep their existing backgrounds. */

@@ -99,6 +99,10 @@
 
 textarea.interview-glass-input {
   border-radius: 14px;
+}
+
+.interview-host-fields > .interview-glass-input,
+textarea.interview-glass-input {
   padding: 10px 12px;
   line-height: 1.5;
 }
