@@ -11,7 +11,7 @@ import {isAndroidApp} from "@/lib/android-runtime";
 import {AndroidSettings} from "./settings/android-settings";
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, createContext, type ReactNode } from "react";
-import { Activity, Check, Database, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, Mic, SlidersHorizontal, UserCircle, Wrench, X, RefreshCw, CloudUpload, ChevronLeft } from "lucide-react";
+import { Activity, Check, Database, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, Mic, SlidersHorizontal, UserCircle, Wrench, X, RefreshCw, CloudUpload, ChevronLeft, Clock, Timer, Shield, FileText, Zap, Headphones, Images } from "lucide-react";
 import { BottomSheet, ConfirmDialog } from "./ui/modal";
 import { useAccount } from "@/lib/account-context";
 import { isSelfHostedModeEnabled } from "@/lib/self-hosting";
@@ -37,10 +37,8 @@ import { AgentComputerSettings } from "./settings/agent-computer-settings";
 import { fetchIsAdmin } from "@/lib/moderation-client";
 import { PageShell } from "./ui/page-shell";
 import { SettingsControlRow, SettingsGroup, SettingsRow } from "./ui/settings-group";
-import { GlassIcon } from "./ui/glass-icon";
 import { Toggle } from "./ui/form";
 import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
-import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
 
 export const SettingsContext = createContext<{
     setSubpageTitle: (title: string | null) => void;
@@ -75,23 +73,23 @@ type SubPage =
     | "about";
 
 const SETTINGS_MENU = [
-    { id: "contentPrompts", icon: SlidersHorizontal, label: "内容提示词", desc: "各应用内容方向与生成语言", iconColor: BINDING_ACCENTS.api, glass: "" },
-    { id: "aiBehavior", icon: SlidersHorizontal, label: "图片设置", desc: "配图倾向与相册来源权限", iconColor: BINDING_ACCENTS.api, glass: "" },
+    { id: "contentPrompts", icon: SlidersHorizontal, label: "内容提示词", desc: "各应用内容方向与生成语言" },
+    { id: "aiBehavior", icon: Images, label: "图片设置", desc: "配图倾向与相册来源权限" },
 
-    { id: "api", icon: HardDrive, label: "API 设置", desc: "大模型接口", iconColor: BINDING_ACCENTS.api , glass: "api" },
-    { id: "voice", icon: Mic, label: "语音 API", desc: "语音合成", iconColor: BINDING_ACCENTS.voice , glass: "voice" },
-    { id: "imageGeneration", icon: Image, label: "图像生成 API", desc: "模型、参考图与提示词", iconColor: CONTENT_APP_ACCENTS.moments , glass: "image-generation" },
-    { id: "presets", icon: Fingerprint, label: "预设", desc: "角色预设", iconColor: BINDING_ACCENTS.preset , glass: "presets" },
-    { id: "worldbook", icon: Globe, label: "世界书", desc: "世界观设定", iconColor: BINDING_ACCENTS.worldBook , glass: "worldbook" },
-    { id: "regex", icon: Database, label: "正则规则", desc: "文本替换", iconColor: BINDING_ACCENTS.regex , glass: "regex" },
-    { id: "voiceFavorites", icon: Layers, label: "语音收藏", desc: "本地回听与按模块导出", iconColor: BINDING_ACCENTS.api, glass: "" },
-    { id: "data", icon: Layers, label: "数据管理", desc: "导入导出", iconColor: BINDING_ACCENTS.api , glass: "data" },
-    { id: "binding", icon: Link2, label: "配置绑定", desc: "管理全局默认、角色与应用的配置绑定关系", iconColor: BINDING_ACCENTS.identity , glass: "binding" },
-    { id: "cloud", icon: CloudUpload, label: "云服务部署", desc: "备份 / 离线推送一站配置", iconColor: BINDING_ACCENTS.api , glass: "" },
-    { id: "toolbox", icon: Wrench, label: "聊天工具箱", desc: "外部工具调用", iconColor: BINDING_ACCENTS.voice , glass: "toolbox" },
-    { id: "agentComputer", icon: Laptop, label: "角色电脑", desc: "云端小电脑（自部署）", iconColor: BINDING_ACCENTS.memory , glass: "agent-computer" },
-    { id: "identity", icon: UserCircle, label: "用户身份", desc: "个人信息", iconColor: BINDING_ACCENTS.identity , glass: "identity" },
-    { id: "about", icon: Info, label: "关于与声明", desc: "版本与协议", iconColor: BINDING_ACCENTS.memory , glass: "about" },
+    { id: "api", icon: HardDrive, label: "API 设置", desc: "大模型接口" },
+    { id: "voice", icon: Mic, label: "语音 API", desc: "语音合成" },
+    { id: "imageGeneration", icon: Image, label: "图像生成 API", desc: "模型、参考图与提示词" },
+    { id: "presets", icon: Fingerprint, label: "预设", desc: "角色预设" },
+    { id: "worldbook", icon: Globe, label: "世界书", desc: "世界观设定" },
+    { id: "regex", icon: Database, label: "正则规则", desc: "文本替换" },
+    { id: "voiceFavorites", icon: Headphones, label: "语音收藏", desc: "本地回听与按模块导出" },
+    { id: "data", icon: Layers, label: "数据管理", desc: "导入导出" },
+    { id: "binding", icon: Link2, label: "配置绑定", desc: "管理全局默认、角色与应用的配置绑定关系" },
+    { id: "cloud", icon: CloudUpload, label: "云服务部署", desc: "备份 / 离线推送一站配置" },
+    { id: "toolbox", icon: Wrench, label: "聊天工具箱", desc: "外部工具调用" },
+    { id: "agentComputer", icon: Laptop, label: "角色电脑", desc: "云端小电脑（自部署）" },
+    { id: "identity", icon: UserCircle, label: "用户身份", desc: "个人信息" },
+    { id: "about", icon: Info, label: "关于与声明", desc: "版本与协议" },
 ] as const;
 
 function readKeepAliveStatus() {
@@ -280,8 +278,9 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     const settingRow = (id: typeof SETTINGS_MENU[number]["id"], description?: string) => {
         const item = SETTINGS_MENU.find(entry => entry.id === id)!;
         const Icon = item.icon;
-        return <SettingsRow key={id} id={id} icon={item.glass ? <GlassIcon name={item.glass} /> : <Icon size={18} strokeWidth={1.75} />}
-            label={item.label} description={description ?? item.desc} onClick={() => setCurrentPage(id)} />;
+        return <SettingsRow key={id} id={id} icon={<Icon size={18} strokeWidth={2} />}
+            label={item.label} accessibleLabel={item.label + "，" + (description ?? item.desc)}
+            description={id === "binding" ? "全局默认、角色与应用" : undefined} onClick={() => setCurrentPage(id)} />;
     };
 
     const handleTimeAwareChange = useCallback((next: boolean) => {
@@ -379,8 +378,15 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         }
     };
 
+    const menuOffset = useRef(0);
     useLayoutEffect(() => {
-        pageBodyRef.current?.scrollTo({ top: 0, left: 0, behavior: "auto" });
+        const body = pageBodyRef.current;
+        if (!body) return;
+        body.scrollTop = currentPage === "main" ? menuOffset.current : 0;
+        if (currentPage !== "main") return;
+        const remember = () => { menuOffset.current = Math.max(0, body.scrollTop); };
+        body.addEventListener("scroll", remember, { passive: true });
+        return () => body.removeEventListener("scroll", remember);
     }, [currentPage]);
 
     // Check for pending mascot navigation mode on mount (stored by desktop-shell)
@@ -428,7 +434,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
 
     return (
         <SettingsContext.Provider value={{ setSubpageTitle, setOverrideBack, setSubpageRightAction }}>
-            <PageShell className="settings-unified" title={currentPage === "main" ? "" : title} onBack={handleBack} backContent={currentPage === "main" ? undefined : <><ChevronLeft size={23} strokeWidth={2} /><span>{subpageTitle ? "返回" : "设置"}</span></>} rightAction={currentPage !== "main" ? subpageRightActions[currentPage] : undefined} bodyRef={pageBodyRef}>
+            <PageShell className="settings-unified" largeTitleKey={currentPage} title={currentPage === "main" ? "" : title} onBack={handleBack} backContent={currentPage === "main" ? undefined : <><ChevronLeft size={23} strokeWidth={2} /><span>{subpageTitle ? "返回" : "设置"}</span></>} rightAction={currentPage !== "main" ? subpageRightActions[currentPage] : undefined} bodyRef={pageBodyRef}>
                 {currentPage === "main" && (
                     <div className="page-menu settings-main-menu">
                         <h1 className="native-settings-page-title">设置</h1>
@@ -456,19 +462,19 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             {settingRow("agentComputer")}
                         </SettingsGroup>
                         <SettingsGroup title="运行设置">
-                            <SettingsControlRow icon={<GlassIcon name="time-aware" />} label="真实时间感知" description="控制全局历史事件流中是否注入时间戳"
+                            <SettingsControlRow icon={<Clock size={18} />} label="真实时间感知" description="控制全局历史事件流中是否注入时间戳"
                                 control={<Toggle checked={timeAware} onChange={handleTimeAwareChange} className="settings-toggle-control" />} />
-                            <SettingsControlRow icon={<GlassIcon name="keep-alive" />} label={<span className="native-settings-inline">后台保活<SettingsInfoButton label="保活运行诊断" onClick={() => setDiagnosticsOpen(true)} /></span>}
+                            <SettingsControlRow icon={<Timer size={18} />} label={<span className="native-settings-inline">后台保活<SettingsInfoButton label="保活运行诊断" onClick={() => setDiagnosticsOpen(true)} /></span>}
                                 description="尽量延长后台运行时间，返回时自动恢复"
                                 control={<Toggle checked={keepAlive} onChange={handleKeepAliveChange} className="settings-toggle-control" />} />
                         </SettingsGroup>
                         {isAdmin && <SettingsGroup title="管理">
-                            <SettingsRow icon={<GlassIcon name="moderation" />} label="管理中心" description="举报队列、应用审核与用户封禁" onClick={() => setCurrentPage("moderation")} />
+                            <SettingsRow icon={<Shield size={18} />} label="管理中心" description="举报队列、应用审核与用户封禁" onClick={() => setCurrentPage("moderation")} />
                         </SettingsGroup>}
                         <SettingsGroup title="悬浮工具" trailing={<SettingsInfoButton label="悬浮球偏好设置" onClick={() => setFloatingDockSheetOpen(true)} />}>
-                            <SettingsControlRow icon={<GlassIcon name="prompt-viewer" />} label="提示词查看器" description="开启后显示悬浮按钮，可查看当前提示词"
+                            <SettingsControlRow icon={<FileText size={18} />} label="提示词查看器" description="开启后显示悬浮按钮，可查看当前提示词"
                                 control={<Toggle checked={promptViewerEnabled} onChange={handlePromptViewerChange} className="settings-toggle-control" />} />
-                            <SettingsControlRow icon={<GlassIcon name="quick-action" />} label="快捷操作" description="快速切换 API 与世界书"
+                            <SettingsControlRow icon={<Zap size={18} />} label="快捷操作" description="快速切换 API 与世界书"
                                 control={<Toggle checked={quickActionEnabled} onChange={handleQuickActionChange} className="settings-toggle-control" />} />
                             <SettingsControlRow icon={<Activity size={18} strokeWidth={1.8} />} label="错误诊断悬浮球" description="遇到报错时开启，再试一次并查看排查建议"
                                 control={<Toggle checked={errorDiagnosticsEnabled} onChange={handleErrorDiagnosticsChange} className="settings-toggle-control" />} />

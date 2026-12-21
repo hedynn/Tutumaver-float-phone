@@ -1,6 +1,6 @@
 "use client";
 
-import {useRef, type ReactNode, type Ref} from "react";
+import {useLayoutEffect, useRef, type ReactNode, type Ref} from "react";
 import {useAppBack} from "@/lib/back-navigation";
 import { ChevronLeft } from "lucide-react";
 
@@ -14,11 +14,40 @@ type PageShellProps = {
   className?: string;
   bodyRef?: Ref<HTMLDivElement>;
   clearHeader?: boolean;
+  largeTitleKey?: string;
   backContent?: ReactNode;
 };
 
-export function PageShell({ title = "", onBack, leftAction, rightAction, children, footer, className, bodyRef, clearHeader = false, backContent }: PageShellProps) {
+export function PageShell({ title = "", onBack, leftAction, rightAction, children, footer, className, bodyRef, clearHeader = false, backContent, largeTitleKey }: PageShellProps) {
   const root=useRef<HTMLDivElement>(null);
+  const compactTitle = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const node = root.current;
+    const body = node?.querySelector<HTMLElement>(":scope > .page-body");
+    const compact = compactTitle.current;
+    if (!largeTitleKey || title || !node || !body || !compact) return;
+    const heading = body.querySelector<HTMLElement>(".native-settings-page-title, h1");
+    if (!heading) return;
+    compact.textContent = heading.textContent;
+    let threshold = 0;
+    const sync = () => node.toggleAttribute("data-compact-title", body.scrollTop >= threshold);
+    const measure = () => {
+      const edge = node.querySelector(".page-header")?.getBoundingClientRect().bottom;
+      if (edge === undefined) return;
+      threshold = Math.max(1, body.scrollTop + heading.getBoundingClientRect().bottom - edge - 8);
+      sync();
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(heading);
+    observer.observe(body);
+    body.addEventListener("scroll", sync, { passive: true });
+    return () => {
+      observer.disconnect();
+      body.removeEventListener("scroll", sync);
+      node.removeAttribute("data-compact-title");
+    };
+  }, [largeTitleKey, title]);
   useAppBack(()=>onBack?.(),()=>!!onBack&&!!root.current?.getClientRects().length,20);
   return (
     <div ref={root} className={`page-shell ${className ?? ""}`}>
@@ -42,7 +71,7 @@ export function PageShell({ title = "", onBack, leftAction, rightAction, childre
           ) : (
             <span style={{ width: 40 }} />
           )}
-          <span className="page-title">{title}</span>
+          <span className="page-title">{largeTitleKey && !title ? <span ref={compactTitle} aria-hidden="true" className="settings-compact-title" /> : title}</span>
           <span className="page-header-right">{rightAction ?? <span style={{ width: 40 }} />}</span>
         </div>
       </header>

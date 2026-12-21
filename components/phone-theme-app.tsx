@@ -474,7 +474,7 @@ export function PhoneThemeApp({
   const desktopIconScale = Math.max(70, Math.min(120, Math.round((Number(rootDraft.cssOverrides["--desktop-app-icon-scale"]) || 1) * 100)));
 
   return (
-    <PageShell title={title} onBack={handleBack} bodyRef={scrollBody} className={styles.shell}>
+    <PageShell largeTitleKey={section} title={title} onBack={handleBack} bodyRef={scrollBody} className={styles.shell}>
         {section === "menu" ? (
           <section className={styles.menu} aria-label="主题">
             <header className={styles.heading}><h1>主题</h1></header>
