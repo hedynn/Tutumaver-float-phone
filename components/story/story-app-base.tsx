@@ -3,6 +3,7 @@
 import { OfflineImageComposeDialog } from "@/components/chat/offline-image-attachment";
 import { useOfflineImageUrl } from "@/components/chat/offline-image-url";
 import { formatChatUiTime } from "@/lib/chat-time";
+import { readingCardStyle } from "@/lib/story-reading-colors";
 import { storyBody, storyFoldTags } from "@/lib/story-fold-tags";
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, History, ImagePlus, PenLine, SendHorizontal, Pencil, RotateCcw, Smile, Trash2 } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
@@ -573,6 +574,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const [currentReadExpanded, setCurrentReadExpanded] = useState(false);
   const searchTarget = useRef<StorySearchTarget | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const storyRootRef = useRef<HTMLDivElement | null>(null);
   const shellInnerRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef(true);
   const activeSessionIdRef = useRef("");
@@ -2141,6 +2143,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
 
   return (
     <div
+      ref={storyRootRef}
       className={`story-app-shell story-session-${currentSession.id}`}
       data-story-theme={uiPrefs.theme || "paper"} data-story-serif={useSerifFont}
     >
@@ -2191,9 +2194,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
             autoBottomLockRef.current = !streamIsVisible() && !generatingSessionsRef.current.get(activeSessionIdRef.current) && distanceFromBottom <= 12;
           }}
         >
-          <div className="story-stage-inner" style={uiPrefs.wallpaper ? {
-            "--story-card-fill": `${100 - storyCardTransparency(uiPrefs)}%`,
-          } as React.CSSProperties : undefined}>
+          <div className="story-stage-inner" style={uiPrefs.wallpaper
+            ? readingCardStyle(storyCardTransparency(uiPrefs), uiPrefs.wallpaperTextColors)
+            : undefined}>
             {/* ====== 顶部信息阅读卡片 ====== */}
             <div className="story-meta">
               <div className="story-meta-layout">
@@ -2478,9 +2481,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         <div className="story-voice-notice" role="status">{voiceNotice}</div>
       ) : null}
 
-      {picture && visible && picture.sessionId === activeSessionId && shellInnerRef.current && (
+      {picture && visible && picture.sessionId === activeSessionId && storyRootRef.current && (
         <OfflineImageComposeDialog
-          story={{ ...picture, host: shellInnerRef.current, onRemove: () => void savePicture() }}
+          story={{ ...picture, host: storyRootRef.current, onRemove: () => void savePicture() }}
           characterId={activeCharacterId} target={picture}
           onClose={() => setPicture(null)}
           onCreate={(_, image) => void savePicture({ ref: image.ref, prompt: image.prompt })}

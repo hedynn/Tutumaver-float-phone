@@ -1,3 +1,4 @@
+import type { ReadingColors } from "./story-reading-colors";
 import { storyFoldTags } from "./story-fold-tags";
 import Dexie from "dexie";
 import { formatChatTimestamp } from "./llm-prompt-assembler";
@@ -15,6 +16,7 @@ export type StoryUiPrefs = {
   wallpaper?: string;
   /** Percentage of wallpaper visible through the reading card. */
   cardTransparency?: number;
+  wallpaperTextColors?: ReadingColors;
   /** 是否在剧情输入栏显示自动阅读控制。 */
   autoReadingEnabled?: boolean;
   /** 自动阅读滚动速度，单位为像素/秒。 */

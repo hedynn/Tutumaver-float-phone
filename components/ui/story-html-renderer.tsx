@@ -305,7 +305,11 @@ function MarkdownSegment({
             ? content.replace(/「([^」\n]+)」|⌈([^⌈⌋]+)⌋|“([^“”\n]+)”/g, (_whole, standardInner: string | undefined, legacyInner: string | undefined, curlyInner: string | undefined) => {
                 // “……”按剧情格式约定是环境音效（非人声），不配语音按钮；
                 // 其余“……”对白作为兼容识别，同样可点按朗读
-                if (curlyInner != null && /^[…．.。・~～！!？?\s]+$/.test(curlyInner)) return _whole;
+                if (curlyInner != null && /^[…．.。・~～！!？?\s]+$/.test(curlyInner)) {
+                    const token = `STORYSOUNDPLACEHOLDER${semanticPlaceholders.length}END`;
+                    semanticPlaceholders.push({ token, html: `<span class="story-sound">${escapeHtmlAttribute(_whole)}</span>` });
+                    return token;
+                }
                 const parsed = legacyInner == null
                     ? { text: (standardInner ?? curlyInner ?? "").trim(), speaker: undefined }
                     : parseLegacyStoryVoiceMarker(legacyInner);

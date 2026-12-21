@@ -11,7 +11,7 @@
 .preset-module-controls summary{cursor:pointer;font-weight:500}.preset-module-controls label{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:44px}.preset-module-controls label span{min-width:0;overflow-wrap:anywhere}.preset-module-controls select{flex:none;max-width:50%;font:inherit;background:var(--c-input,#eee);border:0;border-radius:10px;padding:6px;color:inherit}
 .offline-image-sheet-overlay,.offline-music-v2{--oi-bg:rgba(255,255,255,.96);--oi-fill:#f5f5f7;--oi-ink:#1d1d1f;--oi-muted:#77777d;--oi-primary:#202023;--oi-on-primary:#fff;--oi-line:rgba(0,0,0,.065);font-family:inherit;font-size:calc(13px * var(--app-text-scale,1));color:var(--oi-ink)}
 .offline-image-sheet-overlay[data-theme=dark],.offline-music-v2[data-theme=dark]{--oi-bg:rgba(38,38,41,.97);--oi-fill:#343437;--oi-ink:#f5f5f7;--oi-muted:#b1b1b8;--oi-primary:#eeeeef;--oi-on-primary:#202023;--oi-line:rgba(255,255,255,.10)}
-.offline-image-sheet-overlay{position:absolute;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:64px 16px 20px;box-sizing:border-box;background:rgba(0,0,0,.22);backdrop-filter:blur(3px)}
+.offline-image-sheet-overlay{position:absolute;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:64px 16px max(20px,env(safe-area-inset-bottom,0px));box-sizing:border-box;background:rgba(0,0,0,.22);backdrop-filter:blur(3px)}
 .offline-image-sheet{width:100%;max-width:400px;max-height:100%;min-width:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;background:var(--oi-bg);border:1px solid var(--oi-line);border-radius:24px;padding:18px;box-sizing:border-box;box-shadow:0 8px 28px #0002;outline:none}
 .offline-image-sheet *{box-sizing:border-box}.offline-image-sheet h3{font-size:calc(16px * var(--app-text-scale,1));font-weight:600;margin:0}.offline-image-sheet button,.offline-image-sheet input,.offline-image-sheet select,.offline-image-sheet textarea{font:inherit;color:inherit;min-width:0}
 .offline-image-sheet button{cursor:pointer}.offline-image-sheet button:disabled{opacity:.45;cursor:default}.offline-image-sheet button:focus-visible,.offline-music-v2 button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
@@ -98,7 +98,13 @@
 .chat-info-menu .inspection-areas-toggle[aria-expanded="true"] .menu-right svg { transform: rotate(180deg); }
 .offline-image-generation .offline-image-focus{min-height:60px}
 .offline-image-generation .offline-image-language{padding:0;min-height:32px;background:transparent}
-.offline-image-language select{outline:none}
+.offline-image-language select{
+  flex:0 1 auto;field-sizing:content;width:auto;min-width:44px;min-height:32px;
+  padding-inline:0;text-align-last:right;outline:none;
+}
+@supports not (field-sizing:content){
+  .offline-image-language select:has(option:not([value="nai"]):checked){width:4.5em}
+}
 .offline-image-sheet .offline-image-language-hint,
 .offline-image-sheet .ti-subject-hint,
 .offline-image-sheet .offline-image-generation textarea::placeholder,

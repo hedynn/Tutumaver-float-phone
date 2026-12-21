@@ -1,6 +1,7 @@
 "use client";
 
 import type { StorySearchTarget } from "./story-search";
+import { readingCardStyle, readingKeys, readingLabels, type ReadingColors, type ReadingKey } from "@/lib/story-reading-colors";
 import { DEFAULT_STORY_FOLD_TAGS } from "@/lib/story-fold-tags";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, PhotoIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/24/solid";
@@ -450,6 +451,40 @@ function QuickOptionsEditor({
 function WallpaperPreview({ prefs, onChange }: { prefs: StoryUiPrefs; onChange: (prefs: StoryUiPrefs) => void }) {
   const [value, setValue] = useState(() => storyCardTransparency(prefs));
   const slider = useRef<HTMLInputElement>(null);
+  const sample = useRef<HTMLDivElement>(null);
+  const palette = useRef<HTMLDivElement>(null);
+  const [colors, setColors] = useState<ReadingColors>(() => prefs.wallpaperTextColors ?? {});
+  const [swatches, setSwatches] = useState<ReadingColors>({});
+  // Read the actual theme colors, including inherited dialogue and sound colors.
+  useEffect(() => {
+    if (!sample.current) return;
+    const next: ReadingColors = {};
+    for (const key of readingKeys) {
+      const el = sample.current.querySelector<HTMLElement>(`[data-ink="${key}"]`);
+      if (!el) continue;
+      const rgb = getComputedStyle(el).color.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (rgb) next[key] = "#" + rgb.slice(1).map(channel => Number(channel).toString(16).padStart(2, "0")).join("");
+    }
+    setSwatches(next);
+  }, [prefs.theme, prefs.wallpaper, colors]);
+
+  function applyColors(next: ReadingColors) {
+    setColors(next);
+    onChange({ ...prefs, wallpaperTextColors: next });
+  }
+
+  useEffect(() => {
+    const panel = palette.current;
+    if (!panel) return;
+    const save = (event: Event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== "color") return;
+      const key = input.name as ReadingKey;
+      onChange({ ...prefs, wallpaperTextColors: { ...prefs.wallpaperTextColors, [key]: input.value } });
+    };
+    panel.addEventListener("change", save);
+    return () => panel.removeEventListener("change", save);
+  }, [prefs, onChange]);
   // Native change fires on release. Avoid rewriting the wallpaper data on every input event.
   useEffect(() => {
     const node = slider.current;
@@ -461,9 +496,18 @@ function WallpaperPreview({ prefs, onChange }: { prefs: StoryUiPrefs; onChange: 
   return <>
     <div className="story-wallpaper-preview" style={prefs.wallpaper ? { backgroundImage: `url("${prefs.wallpaper}")` } : undefined}>
       {prefs.wallpaper ? (
-        <div className="story-card-sample" style={{ "--story-card-fill": `${100 - value}%` } as React.CSSProperties}>
-          <strong>对话预览</strong>
-          <p>窗外的风吹动了书页。他抬起头，笑着问：“读到哪儿了？”</p>
+        <div className="story-card-sample" ref={sample} style={readingCardStyle(value, colors)}>
+          <div className="story-msg-name" data-ink="name">对话预览</div>
+          <div className="story-richtext">
+            <div className="story-scene" data-ink="scene">— 傍晚 · 书房 —</div>
+            <span data-ink="body">风吹动书页。</span><span className="story-sound" data-ink="sound">“……”</span>
+            他<span className="story-accent" data-ink="accent">轻轻</span>抬头。<br />
+            <span className="story-voice-segment" data-ink="dialogue">「读到哪儿了？」</span><br />
+            <em className="story-thought" data-ink="thought">真想再多坐一会儿。</em>
+            <blockquote data-ink="quote">书里写着，夏天还很长。</blockquote>
+            <div className="story-fold-block__content" data-ink="fold">本段小结</div>
+          </div>
+          <div className="story-card-footer" data-ink="meta">#1 · 52字 · 18:30</div>
         </div>
       ) : <><PhotoIcon width={30} /><span>当前未设置剧情壁纸</span></>}
     </div>
@@ -472,6 +516,27 @@ function WallpaperPreview({ prefs, onChange }: { prefs: StoryUiPrefs; onChange: 
       <input ref={slider} type="range" min={0} max={100} step={1} aria-label="对话卡片透明度"
         aria-valuetext={value + "%"} value={value} onChange={event => setValue(event.currentTarget.valueAsNumber)} />
     </label>
+    {prefs.wallpaper && <section className="story-ink-panel">
+      <header>
+        <span>剧情文字颜色</span>
+        <button type="button" onClick={() => applyColors({})}>恢复主题色</button>
+      </header>
+      <div className="story-ink-grid" ref={palette}>
+        {readingKeys.map(key => {
+          const hex = colors[key] || swatches[key] || "#000000";
+          return <label key={key}>
+            <span className="story-ink-swatch" style={{ backgroundColor: hex }}>
+              <input type="color" name={key} aria-label={readingLabels[key] + "颜色"} value={hex}
+                onInput={event => {
+                  const color = event.currentTarget.value;
+                  setColors(previous => ({ ...previous, [key]: color }));
+                }} />
+            </span>
+            <span>{readingLabels[key]}<small>{hex.toUpperCase()}</small></span>
+          </label>;
+        })}
+      </div>
+    </section>}
   </>;
 }
 
@@ -514,7 +579,7 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           <strong>背景壁纸</strong><span />
         </header>
         <main className="story-wallpaper-main">
-          <WallpaperPreview prefs={props.uiPrefs} onChange={props.onUiPrefsChange} />
+          <WallpaperPreview key={props.activeSessionId} prefs={props.uiPrefs} onChange={props.onUiPrefsChange} />
           <input ref={fileRef} hidden type="file" accept="image/*" onChange={(event) => readWallpaper(event.target.files?.[0])} />
           <button className="story-settings-primary" type="button" onClick={() => fileRef.current?.click()}>从手机相册选择</button>
           {props.uiPrefs.wallpaper ? <button className="story-settings-danger" type="button" onClick={() => props.onUiPrefsChange({ ...props.uiPrefs, wallpaper: undefined })}>清除当前壁纸</button> : null}

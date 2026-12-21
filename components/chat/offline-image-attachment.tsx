@@ -43,6 +43,7 @@ export function OfflineImageComposeDialog({target,session,story,characterId,onCl
  const [usage,setUsage]=useState<'scene'|'interactive'>('scene'),[future,setFuture]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[floorsOpen,setFloorsOpen]=useState(false);
  const turns=session?loadChatOfflineTurns(session.id):[],floors=turns.length*2;
  const [from,setFrom]=useState(Math.max(1,floors-1)),[to,setTo]=useState(Math.max(1,floors));
+ const backdropPress=useRef(false);
  const [host,setHost]=useState<HTMLElement|null>(null),[dark,setDark]=useState(false);const input=useRef<HTMLInputElement>(null),dialog=useRef<HTMLElement>(null);const mounted=useRef(true);const url=useOfflineImageUrl(preview||ref);
  useEffect(()=>{mounted.current=true;const h=story?.host??document.querySelector<HTMLElement>('.chat-room-wrapper[data-offline-notes="true"]');setHost(h);const root=story?h?.closest('.story-app-shell'):h?.closest('.chat-app');const sync=()=>setDark(story?root?.getAttribute('data-story-theme')==='night':root?.getAttribute('data-chat-theme')==='dark');sync();const observer=new MutationObserver(sync);if(root)observer.observe(root,{attributes:true,attributeFilter:[story?'data-story-theme':'data-chat-theme']});dialog.current?.focus();return()=>{mounted.current=false;observer.disconnect();};},[]);
  useEffect(()=>{dialog.current?.focus();},[host]);
@@ -93,7 +94,20 @@ export function OfflineImageComposeDialog({target,session,story,characterId,onCl
    });
    if(!result)throw Error('请先配置并启用生图 API');const assetId=await saveChatImageToIndexedDB(result.blob);const next='asset://'+assetId;if((target?.role||targetRole)==='user')appendUserGeneratedPhoto({assetId,prompt:result.prompt,appId});else{const now=Date.now();appendPhotoRecords([{id:createPhotoId(),assetId,linkedCharacterIds:[characterId],sharedPairIds:[],usageHistory:[],aiUsable:true,visionStatus:'unprocessed',origin:'generated',generatedByCharacterId:characterId,generationPrompt:result.prompt,sourceAppId:appId,createdAt:now,updatedAt:now}]);}if(mounted.current)setPreview(next);});
  if(!host)return null;
- return createPortal(<div className="offline-image-sheet-overlay" data-theme={dark?'dark':'light'} onClick={()=>{if(!busy)onClose();}}><section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={story?"剧情配图":"添加线下图片"} className="offline-image-sheet" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape'&&!busy)onClose();if(e.key==='Tab'){const items=e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not([hidden]),textarea,select');const first=items[0],last=items[items.length-1];if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
+ return createPortal(<div className="offline-image-sheet-overlay" data-theme={dark?'dark':'light'}
+   onPointerDown={event=>{
+     event.stopPropagation();
+     backdropPress.current=event.target===event.currentTarget;
+   }}
+   onPointerCancel={()=>{backdropPress.current=false;}}
+   onPointerUp={event=>event.stopPropagation()}
+   onClick={event=>{
+     event.stopPropagation();
+     // A drag starting inside the sheet can also produce a click on the backdrop.
+     if(event.target===event.currentTarget&&(backdropPress.current||event.detail===0))onClose();
+     backdropPress.current=false;
+   }}>
+ <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={story?"剧情配图":"添加线下图片"} className="offline-image-sheet" onKeyDown={e=>{if(e.key==='Escape'&&!busy)onClose();if(e.key==='Tab'){const items=e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not([hidden]),textarea,select');const first=items[0],last=items[items.length-1];if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
  <header><h3>{mode==='choose'?'添加图片':mode==='ai'?'传递给 AI':target?'为此条内容配图':'氛围配图'}</h3></header>
  {mode==='choose'?<><div className="offline-image-purpose"><button type="button" onClick={()=>setMode('decoration')}><strong>氛围配图</strong><small>仅自己看，不传递给 AI</small></button><button type="button" onClick={()=>setMode('ai')}><strong>传递给 AI</strong><small>作为剧情参考或角色互动</small></button></div><button className="offline-image-cancel" type="button" onClick={onClose}>取消</button></>:<>
  <button className="offline-image-pick" type="button" disabled={busy} onClick={()=>input.current?.click()}>{url?<img src={url} alt={preview?'生成预览，尚未使用':'已选择图片'}/>:<><Plus size={24}/><small>点击选择相册图片</small></>}</button><input ref={input} type="file" accept="image/*" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)chooseFile(file);}}/>
