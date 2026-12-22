@@ -1509,16 +1509,17 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const [editingContent, setEditingContent] = useState("");
     const [editingResponseBatchId, setEditingResponseBatchId] = useState<string | null>(null);
     const [editingResponseRoundId, setEditingResponseRoundId] = useState<string | null>(null);
-    const replyEditorOpen = !!(editingResponseBatchId || editingResponseRoundId);
-    const replyViewport = useRef<HTMLDivElement>(null);
+    const editorId = editingMessageId || editingResponseBatchId || editingResponseRoundId;
+    const editorViewport = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
-        const layer = replyViewport.current;
-        if (!replyEditorOpen || !layer) return;
+        const layer = editorViewport.current;
+        if (!editorId || !layer) return;
         const card = layer.firstElementChild as HTMLElement | null;
         const field = card?.querySelector("textarea");
         if (!card || !field) return;
         const viewport = window.visualViewport;
-        // Keep the editor in the original theme scope. Only fit its rows to the visible area.
+        // iOS can pan the visual viewport and resize the room in separate frames.
+        // Position within their intersection so keyboard space is never deducted twice.
         const fit = () => {
             const rect = layer.getBoundingClientRect();
             const top = viewport?.offsetTop ?? 0;
@@ -1526,27 +1527,41 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             const above = Math.max(0, top - rect.top);
             const below = Math.max(0, rect.bottom - bottom);
             layer.style.paddingTop = `max(env(safe-area-inset-top, 0px), ${above + 8}px)`;
-            layer.style.paddingBottom = (below + 8) + "px";
+            layer.style.paddingBottom = `${below + 8}px`;
         };
         card.style.display = "grid";
         card.style.gridTemplateColumns = "minmax(0, 1fr)";
         card.style.gridTemplateRows = "auto minmax(0, 1fr) auto";
-        card.style.height = "min(100%, 78vh)";
+        card.style.height = editingMessageId ? "auto" : "min(100%, 78vh)";
+        card.style.maxHeight = "min(100%, 78vh)";
         card.style.minHeight = "0";
         field.style.minHeight = "0";
-        field.style.height = "100%";
-        field.style.maxHeight = "none";
+        field.style.height = editingMessageId ? "180px" : "100%";
+        field.style.maxHeight = "100%";
         field.style.overflowY = "auto";
         fit();
-        viewport?.addEventListener("resize", fit);
-        viewport?.addEventListener("scroll", fit);
-        window.addEventListener("resize", fit);
-        return () => {
-            viewport?.removeEventListener("resize", fit);
-            viewport?.removeEventListener("scroll", fit);
-            window.removeEventListener("resize", fit);
+        field.focus({ preventScroll: true });
+        let frame = 0;
+        const scheduleFit = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(fit);
         };
-    }, [replyEditorOpen]);
+        scheduleFit();
+        const observer = new ResizeObserver(scheduleFit);
+        observer.observe(layer, { box: "border-box" });
+        viewport?.addEventListener("resize", scheduleFit);
+        viewport?.addEventListener("scroll", scheduleFit);
+        window.addEventListener("resize", scheduleFit);
+        window.addEventListener("scroll", scheduleFit);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+            viewport?.removeEventListener("resize", scheduleFit);
+            viewport?.removeEventListener("scroll", scheduleFit);
+            window.removeEventListener("resize", scheduleFit);
+            window.removeEventListener("scroll", scheduleFit);
+        };
+    }, [editorId, editingMessageId]);
     const [editingResponseContent, setEditingResponseContent] = useState("");
     const [savingEditedResponse, setSavingEditedResponse] = useState(false);
     const savingEditedResponseRef = useRef(false);
@@ -7438,7 +7453,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             )}
 
             {editingMessageId && (
-                <div className="chat-html-overlay" onClick={() => { setEditingMessageId(null); setEditingContent(""); }}>
+                <div ref={editorViewport} className="chat-html-overlay" onClick={() => { setEditingMessageId(null); setEditingContent(""); }}>
                     <div
                         className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"
                         onClick={(e) => e.stopPropagation()}
@@ -7455,7 +7470,6 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                             >✕</button>
                         </div>
                         <textarea
-                            autoFocus
                             value={editingContent}
                             onChange={(e) => setEditingContent(e.target.value)}
                             className="w-full min-h-[180px] max-h-[52vh] resize-none rounded-2xl border border-[var(--c-border)] bg-[var(--c-input)] px-4 py-3 ts-14 text-[var(--c-text)] outline-none"
@@ -7479,7 +7493,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             )}
 
             {(editingResponseBatchId || editingResponseRoundId) && (
-                <div ref={replyViewport} className="chat-html-overlay" onClick={closeReplyEditor}>
+                <div ref={editorViewport} className="chat-html-overlay" onClick={closeReplyEditor}>
                     <div
                         className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"
                         onClick={(e) => e.stopPropagation()}
@@ -7497,7 +7511,6 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                             >✕</button>
                         </div>
                         <textarea
-                            autoFocus
                             value={editingResponseContent}
                             readOnly={savingEditedResponse}
                             onChange={(e) => setEditingResponseContent(e.target.value)}
