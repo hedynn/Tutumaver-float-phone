@@ -1,0 +1,235 @@
+
+/* Common system alerts, including callers that supply positioning classes. */
+.modal-overlay.native-alert-overlay {
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+  background:rgb(0 0 0 / 34%);padding:16px;overscroll-behavior:contain;
+}
+.phone-shell > .modal-overlay.native-alert-overlay {position:absolute;inset:0;z-index:100000}
+.modal-overlay.native-alert-overlay > .modal-dialog.native-confirm-dialog,
+.modal-overlay > .modal-dialog.native-content-dialog,
+.modal-overlay > .modal-sheet.native-compact-panel {
+  --alert-rule:.5px solid var(--native-system-hair);
+  display:flex;flex-direction:column;align-items:stretch;gap:0;box-sizing:border-box;
+  background:var(--native-system-panel);color:var(--native-system-ink);
+  width:min(100%,270px);max-width:100%;height:auto;max-height:calc(100% - 24px);
+  padding:0;border:0;border-radius:14px;overflow:hidden;
+  box-shadow:0 4px 18px rgb(0 0 0 / 9%);
+}
+.modal-overlay > .modal-dialog.native-content-dialog,
+.modal-overlay > .modal-sheet.native-compact-panel {width:min(100%,320px)}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+  .modal-overlay.native-alert-overlay > .modal-dialog.native-confirm-dialog,
+  .modal-overlay > .modal-sheet.native-compact-panel {
+    background:color-mix(in srgb,var(--native-system-group) 86%,transparent);
+    backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%)
+  }
+}
+.modal-overlay > :is(.native-confirm-dialog,.native-content-dialog,.native-compact-panel) > .modal-header {
+  background:transparent;border:0;display:flex;align-items:center;justify-content:center;min-height:0;
+  padding:18px 16px 5px;gap:0;text-align:center;box-shadow:none
+}
+.modal-overlay > .native-confirm-dialog > .modal-header:not(:has(+ .modal-body)) {padding-bottom:18px}
+.modal-overlay > :is(.native-confirm-dialog,.native-content-dialog,.native-compact-panel) > .modal-header .modal-title {
+  margin:0;color:var(--native-system-ink);font-size:calc(17px * var(--app-text-scale,1));
+  letter-spacing:0;font-weight:600;line-height:1.3;overflow-wrap:anywhere;text-align:center
+}
+.modal-overlay > :is(.native-confirm-dialog,.native-content-dialog,.native-compact-panel) > .modal-body {
+  min-height:0;overflow-y:auto;overscroll-behavior:contain;flex:0 1 auto;padding:0 16px 17px;box-sizing:border-box
+}
+.modal-overlay > .native-confirm-dialog.modal-dialog > .modal-body p {
+  margin:0;color:var(--native-system-ink);font-size:calc(13px * var(--app-text-scale,1));font-weight:400;
+  line-height:1.4;text-align:center;overflow-wrap:anywhere
+}
+.modal-overlay > .native-confirm-dialog.modal-dialog > .modal-body p + p {margin-top:6px}
+.modal-overlay > :is(.native-confirm-dialog,.native-content-dialog) > .modal-footer {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;padding:0;
+  margin:0;width:100%;flex:none;border-top:var(--alert-rule);
+}
+.modal-overlay > :is(.native-confirm-dialog,.native-content-dialog) > .modal-footer > .ui-btn,
+.modal-overlay > .native-compact-panel > .native-panel-close {
+  position:static;display:flex;justify-content:center;align-items:center;min-height:44px;
+  padding:10px 6px;border:0;border-radius:0;box-shadow:none;background:transparent;
+  color:var(--native-system-action);font:inherit;font-size:calc(17px * var(--app-text-scale,1));
+  line-height:1.25;font-weight:400;white-space:normal;overflow-wrap:anywhere;cursor:pointer;
+}
+.modal-overlay > :is(.native-confirm-dialog,.native-content-dialog) > .modal-footer > .ui-btn + .ui-btn {border-left:var(--alert-rule)}
+.modal-overlay > .native-compact-panel > .native-panel-close {border-top:var(--alert-rule);font-weight:600;flex:none}
+.modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-danger,
+.settings-unified .native-settings-detail .modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-danger {
+  color:var(--native-system-danger);background:transparent;font-weight:400
+}
+.modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer:has(.ui-btn-danger) > .ui-btn-ghost,
+.modal-overlay > :is(.native-confirm-dialog,.native-content-dialog) > .modal-footer > .ui-btn-primary {font-weight:600}
+.modal-overlay > .native-compact-panel[data-single-action] > .modal-header > :not(.modal-title) {display:none}
+.modal-overlay > .native-compact-panel:not([data-single-action]) > .modal-header {justify-content:space-between;padding:10px 14px}
+.modal-overlay > .native-compact-panel > .modal-body,
+.modal-overlay > .native-content-dialog > .modal-body {padding:10px 14px 15px}
+.modal-overlay > .native-compact-panel .modal-body > .flex:has(> button.ui-btn:only-of-type),
+.modal-overlay > .native-compact-panel .modal-body > .flex:has(> button.ui-btn + button.ui-btn) {gap:0;border-radius:11px;overflow:hidden}
+.modal-overlay > .native-compact-panel .modal-body > .flex > button.ui-btn {
+  border-radius:0;min-height:44px;box-shadow:none;color:var(--native-system-action);background:var(--native-system-panel);font-weight:400
+}
+.modal-overlay > .native-compact-panel .modal-body > .flex > button.ui-btn + button.ui-btn {border-top:var(--alert-rule)}
+@media(prefers-reduced-motion:no-preference){
+  .modal-overlay > .modal-dialog.native-confirm-dialog,.modal-overlay > .modal-sheet.native-compact-panel {
+    animation:systemAlertIn .17s cubic-bezier(.15,.7,.3,1)
+  }
+  @keyframes systemAlertIn {from {opacity:0;transform:scale(1.055)} to {opacity:1;transform:scale(1)}}
+}
+@media(prefers-reduced-motion:reduce){
+  .modal-overlay.native-alert-overlay,.modal-overlay.native-alert-overlay > * {animation:none}
+}
+
+/* Grouped settings and field notes */
+.settings-unified .settings-main-menu .native-settings-group-heading {gap:5px}
+.settings-unified .settings-main-menu .native-settings-description {font-size:var(--pref-note);line-height:1.38}
+.settings-unified .settings-main-menu .native-settings-row[data-variant="profile"] .native-settings-label {font-weight:600;font-size:calc(20px * var(--app-text-scale,1))}
+.settings-unified .native-settings-list > .native-settings-record .ui-swipe-actions {clip-path:inset(.5px .5px .5px 0)}
+.settings-unified .settings-api-form .settings-model-group .settings-model-hint {
+  margin:0;padding:0 15px 12px;color:var(--settings-muted);font-size:var(--pref-note);
+  line-height:1.45;font-weight:400;text-align:start;white-space:normal;overflow-wrap:anywhere;
+}
+.settings-unified .settings-api-form .settings-model-group .model-combobox:has(.settings-model-hint) {gap:0;padding:0;display:block}
+.settings-unified .settings-api-form .settings-model-group .model-combobox-field {padding-inline:0 10px}
+.settings-unified .settings-api-form .settings-model-group .model-combobox-field > input {padding-left:15px}
+.settings-unified .settings-api-form .settings-model-group .model-combobox-options > button {font-size:var(--pref-row);min-height:44px;padding:9px 15px;font-weight:400}
+.settings-unified .settings-model-group .model-combobox-options > button + button {border-top:var(--pref-rule)}
+.settings-unified .native-settings-detail .settings-voice-form .settings-fields label {margin:0}
+.settings-unified .native-settings-detail .voice-favorite-filters {
+  display:grid;grid-template-columns:1fr 1.35fr 1.35fr 1fr;align-items:stretch;
+  border-radius:10px;gap:1px;padding:2px;background:color-mix(in srgb,var(--settings-muted) 15%,transparent)
+}
+.settings-unified .native-settings-detail .voice-favorite-filters button[aria-pressed] {
+  border:0;background:transparent;position:relative;min-width:0;padding:6px 2px;min-height:30px;
+  border-radius:8px;font-size:var(--pref-note);font-weight:400;line-height:1.25;color:var(--settings-ink)
+}
+.settings-unified .native-settings-detail .voice-favorite-filters button[aria-pressed="true"] {
+  background:var(--settings-card);box-shadow:0 1px 3px #0002,0 0 0 .5px #00000008;font-weight:600
+}
+.settings-unified .voice-favorite-filters button[aria-pressed="false"] + button[aria-pressed="false"]::before {
+  content:"";position:absolute;left:0;top:24%;bottom:24%;border-left:var(--pref-rule)
+}
+.settings-unified .voice-favorites-page > p.menu-desc {text-align:center;margin:24px 15px}
+.settings-unified .voice-favorites-page .ai-media-row > svg {color:var(--native-system-action)}
+.settings-unified .voice-favorites-page .voice-export-options {display:flex;flex-direction:column;gap:0}
+.settings-unified .voice-export-options .data-module-chip {
+  position:relative;display:flex;width:100%;align-items:center;min-height:46px;
+  background:transparent;color:var(--settings-ink);border:0;border-radius:0;box-shadow:none;padding:9px 4px
+}
+.settings-unified .voice-export-options .data-module-chip + .data-module-chip {border-top:var(--pref-rule)}
+.settings-unified .voice-export-options .data-chip-mark {display:none}
+.settings-unified .voice-export-options .data-chip-main {display:flex;flex:1;align-items:center;justify-content:space-between;flex-direction:row;padding-right:26px}
+.settings-unified .voice-export-options [aria-pressed="true"]::after {
+  position:absolute;content:"";right:8px;width:7px;height:14px;transform:rotate(45deg);
+  border:solid var(--native-system-action);border-width:0 2px 2px 0
+}
+.settings-unified .settings-app-rows {border-radius:12px;overflow:hidden;background:var(--settings-card)}
+.settings-unified .native-settings-detail .settings-app-rows .settings-option-group {border-radius:0}
+.settings-unified .settings-app-rows .settings-option-group + .settings-option-group::before,
+.settings-unified .settings-app-rows .ai-media-row[aria-expanded=true]::after {
+  content:"";display:block;height:1px;background:var(--settings-border);margin-left:15px;transform:scaleY(.5)
+}
+.settings-unified .settings-app-rows .ai-media-row {position:relative;border:none}
+.settings-unified .settings-app-rows .ai-media-row[aria-expanded=true]::after {position:absolute;bottom:0;left:0;right:0}
+.settings-unified .settings-app-rows .settings-option-group > :not(:first-child) {margin-inline-start:15px;border-bottom:var(--pref-rule);width:calc(100% - 15px)}
+.settings-unified .settings-app-rows .settings-option-group > :last-child {border-bottom:0}
+.settings-unified .settings-app-rows .ai-media-row svg {opacity:.58;color:var(--settings-muted)}
+.settings-unified .native-settings-detail .modal-overlay .modal-dialog.native-text-prompt {
+  display:flex;align-items:stretch;gap:0;padding:0;max-width:362px;max-height:calc(100% - 16px);
+  overflow:hidden;border-radius:16px!important
+}
+.settings-unified .native-text-prompt .settings-dialog-heading {padding:16px 16px 12px}
+.settings-unified .native-settings-detail .modal-dialog.native-text-prompt .settings-prompt-text {
+  flex:1 1 auto;min-height:76px;width:calc(100% - 30px);margin:0 15px 15px;
+  font-size:max(16px,var(--pref-row));line-height:1.45;resize:none
+}
+.settings-unified .native-text-prompt .settings-prompt-actions {
+  display:grid;grid-template-columns:1.25fr 1fr 1fr;align-self:stretch;width:100%;gap:0;margin:0;padding:0
+}
+.settings-unified .native-settings-detail .native-text-prompt .settings-prompt-actions > button.ui-btn {
+  font-size:var(--pref-row);border-radius:0;min-width:0;padding:10px 3px;min-height:46px;border:none
+}
+.settings-unified .native-settings-detail .native-text-prompt .settings-prompt-actions > button.ui-btn + button.ui-btn {border-left:var(--pref-rule)}
+.settings-unified .native-settings-detail .settings-record-fields {
+  display:flex;flex-direction:column;gap:0;padding:0 15px;overflow:visible
+}
+.settings-unified .native-settings-detail h2.ts-20:has(+ .settings-record-fields),
+.settings-unified .native-settings-detail .settings-record-fields ~ h2.ts-20 {margin:0 15px -9px}
+.settings-unified .native-settings-detail .settings-record-fields > div:nth-child(-n+2) {
+  display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;align-items:center;min-height:48px
+}
+.settings-unified .settings-record-fields > div + div {border-top:var(--pref-rule)}
+.settings-unified .settings-record-fields .menu-label.ml-1 {margin:0}
+.settings-unified .settings-record-fields > div:nth-child(2) > label {align-self:start;padding-top:12px}
+.settings-unified .native-settings-detail .settings-record-fields > div > :is(.ui-input,.ui-textarea) {
+  width:100%;padding:11px 0;line-height:1.4;text-align:end;color:var(--settings-ink);background:transparent;border:0;border-radius:0
+}
+.settings-unified .native-settings-detail .settings-add-entry,
+.settings-unified .native-settings-detail button.settings-group-test.ui-btn {
+  display:flex;width:100%;gap:8px;min-height:46px;align-items:center;justify-content:flex-start;
+  background:var(--settings-card);border:none;border-radius:12px;color:var(--native-system-action);
+  box-shadow:none;font-family:inherit;font-size:var(--pref-row);font-weight:400;padding:10px 15px
+}
+.settings-unified .settings-add-entry:active {opacity:.6}
+.settings-unified .native-settings-detail .menu-desc.text-center.mt-10 {margin:8px 15px}
+
+/* Shared hand-built dialogs with a header, a body and an action footer. */
+.modal-overlay > .modal-dialog:not(.native-confirm-dialog):has(> .modal-header + .modal-body + .modal-footer) {
+  border-radius:16px;background:var(--native-system-panel);color:var(--native-system-ink);
+  box-shadow:0 5px 20px #0002;padding:18px 0 0;gap:12px;overflow:hidden
+}
+.modal-overlay > .modal-dialog:not(.native-confirm-dialog):has(> .modal-header + .modal-body + .modal-footer) > :is(.modal-header,.modal-body) {
+  padding-inline:16px;box-sizing:border-box
+}
+.modal-overlay > .modal-dialog:has(> .modal-header + .modal-body + .modal-footer) > .modal-header .ui-icon-circle {display:none}
+.modal-overlay > .modal-dialog:not(.native-confirm-dialog):has(> .modal-header + .modal-body) > .modal-footer:has(> .ui-btn) {
+  width:100%;gap:0;display:flex;border-top:.5px solid var(--native-system-hair);flex:none;padding:0
+}
+.modal-overlay > .modal-dialog:not(.native-confirm-dialog):has(> .modal-header + .modal-body) > .modal-footer > .ui-btn {
+  flex:1;box-shadow:none;background:none;border-radius:0;border:0;
+  font-size:calc(16px * var(--app-text-scale,1));color:var(--native-system-action);min-height:44px
+}
+.modal-overlay > .modal-dialog:not(.native-confirm-dialog):has(> .modal-header + .modal-body) > .modal-footer > .ui-btn + .ui-btn {border-left:.5px solid var(--native-system-hair)}
+.modal-overlay > .modal-dialog:not(.native-confirm-dialog):has(> .modal-header + .modal-body) > .modal-footer > .ui-btn-danger {color:var(--native-system-danger)}
+.modal-overlay .modal-expand {border-radius:16px;box-shadow:0 4px 18px #0002}
+.modal-overlay .modal-expand .modal-header-btn {border:0;background:none;box-shadow:none;color:var(--native-system-action)}
+.modal-overlay .modal-expand .modal-header-title {font-size:calc(17px * var(--app-text-scale,1));font-weight:600}
+.moments-feed-page .feed-post-header {position:relative}
+.moments-feed-page .feed-post-header:has(.feed-post-action-menu) {z-index:13}
+.moments-feed-page .feed-post-action-menu {
+  top:calc(100% + 3px);right:0;min-width:164px;border:none;border-radius:13px;overflow:hidden;
+  padding:0;background:color-mix(in srgb,var(--native-system-panel) 90%,transparent);
+  backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:0 5px 20px #0002
+}
+.moments-feed-page .feed-post-action-menu[data-above="true"] {top:auto;bottom:calc(100% + 3px)}
+.moments-feed-page .feed-post-action-menu button {
+  display:flex;flex-direction:row-reverse;justify-content:space-between;border-radius:0;
+  min-height:44px;padding:9px 15px;font-size:calc(16px * var(--app-text-scale,1));font-weight:400;color:var(--native-system-ink)
+}
+.moments-feed-page .feed-post-action-menu button svg {width:17px;height:17px}
+.moments-feed-page .feed-post-action-menu button + button {border-top:.5px solid var(--native-system-hair)}
+.moments-feed-page .feed-post-action-menu button[data-danger=true] {color:var(--native-system-danger)}
+.moments-feed-page .moments-hero-cover .sr-only {display:none}
+.moments-feed-page .moments-dialog {max-width:320px;border-radius:16px;padding:18px 16px 0;overflow:auto}
+.moments-feed-page .moments-dialog h3 {text-align:center;font-weight:600}
+.moments-feed-page .moments-dialog input {border:0;font-size:max(16px,calc(16px * var(--app-text-scale,1)))}
+.moments-feed-page .moments-dialog .moments-dialog-actions {display:flex;gap:0;border-top:.5px solid var(--native-system-hair);margin:15px -16px 0}
+.moments-feed-page .moments-dialog .moments-dialog-actions button {
+  flex:1;min-height:45px;border-radius:0;box-shadow:none;background:transparent;
+  color:var(--native-system-action);font-size:calc(17px * var(--app-text-scale,1));font-weight:400
+}
+.moments-feed-page .moments-dialog .moments-dialog-actions button + button {border-left:.5px solid var(--native-system-hair);font-weight:600}
+.moments-feed-page .moments-dialog .moments-music-actions button {color:var(--native-system-danger)}
+
+.moments-feed-page .moments-header-actions :is(.moments-header-edit,.moments-header-compose),
+.moments-feed-page > .page-header .page-back-btn {
+  border:none;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+  color:white;text-shadow:0 1px 4px #0006
+}
+.moments-feed-page .moments-header-actions .moments-header-edit {font-size:calc(16px * var(--app-text-scale,1));font-weight:400}
+.moments-feed-page .moments-header-actions .moments-header-compose svg {width:22px;height:22px}
+.settings-unified .modal-overlay > .native-compact-panel .native-settings-row {gap:10px;font-size:var(--pref-row)}
+.settings-unified .native-settings-detail .modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer .ui-btn {font-size:var(--pref-title);min-height:44px}
+.settings-unified .modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-ghost {font-weight:600}
+.settings-unified .native-settings-detail .settings-record-fields > .ui-collapsible {border-radius:0}

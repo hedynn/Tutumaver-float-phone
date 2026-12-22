@@ -300,7 +300,7 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
 
             {confirmDeleteId && (
                 <ConfirmDialog
-                    title="确认删除？"
+                    title={`删除“${identities.find(item => item.id === confirmDeleteId)?.name || "此身份"}”？`}
                     message="删除身份卡片后无法恢复。是否继续？"
                     icon={AlertCircle}
                     variant="danger"

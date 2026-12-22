@@ -548,7 +548,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                     {activeGroup && (
                         <div className="flex flex-col gap-4 pb-6">
                             <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">正则组信息</h2>
-                            <div className="ui-entry-card" style={{ cursor: "default" }}>
+                            <div className="ui-entry-card settings-record-fields" style={{ cursor: "default" }}>
                                 <div className="flex flex-col gap-2">
                                     <label className="menu-label ts-13 font-semibold ml-1">正则组名称</label>
                                     <input
@@ -561,11 +561,11 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                                 </div>
 
                                 <div className="flex flex-col gap-2">
-                                    <label className="menu-label ts-13 font-semibold ml-1">简介描述</label>
+                                    <label className="menu-label ts-13 font-semibold ml-1">简介</label>
                                     <textarea
                                         value={activeGroup.description || ""}
                                         onChange={(e) => updateGroup(activeGroup.id, { description: e.target.value })}
-                                        placeholder="简介描述..."
+                                        placeholder="选填"
                                         rows={2}
                                         className="ui-textarea resize-none"
                                     />
@@ -576,7 +576,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                             <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-[var(--settings-ink)]">正则规则（{activeGroup.rules?.length || 0}）</h2>
 
                             <button
-                                className="ui-btn ui-btn-outline w-full ts-13"
+                                className="ui-btn ui-btn-outline settings-group-test w-full ts-13"
                                 onClick={() => setGroupTestOpen(!groupTestOpen)}
                             >
                                 <Play size={14} fill="currentColor" /> {groupTestOpen ? "收起整组测试" : "整组测试"}
@@ -666,7 +666,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                             <div className="flex flex-col gap-2">
                                 {visibleRules.length === 0 ? (
                                     <div className="menu-desc text-center mt-10 ts-14">
-                                        没找到相关的正则规则
+                                        暂无正则规则
                                     </div>
                                 ) : (
                                     visibleRules.map(rule => {
@@ -1018,7 +1018,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
                             <button
                                 type="button"
                                 onClick={() => setAddRuleMenuOpen(true)}
-                                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
+                                className="settings-add-entry"
                             >
                                 <Plus size={15} strokeWidth={1.8} />
                                 添加条目
@@ -1063,7 +1063,7 @@ export function RegexManager({ isActive = true }: { isActive?: boolean } = {}) {
             )}
 
             {addRuleMenuOpen && activeGroup && (
-                <BottomSheet title="添加条目" onClose={() => setAddRuleMenuOpen(false)}>
+                <BottomSheet compact title="添加条目" onClose={() => setAddRuleMenuOpen(false)}>
                     <div className="flex flex-col gap-2">
                         <button
                             type="button"

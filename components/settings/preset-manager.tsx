@@ -1120,7 +1120,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                         return (
                             <div key={preset.id} className="flex flex-col gap-4 pb-[24px]">
                                 <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">预设信息</h2>
-                                <div className="ui-entry-card" style={{ cursor: "default" }}>
+                                <div className="ui-entry-card settings-record-fields" style={{ cursor: "default" }}>
                                         <div className="flex flex-col gap-2">
                                             <div className="flex justify-between items-center">
                                                 <label className="menu-label ts-13 font-semibold ml-1">预设名称</label>
@@ -1135,11 +1135,11 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                         </div>
 
                                         <div className="flex flex-col gap-2">
-                                            <label className="menu-label ts-13 font-semibold ml-1">简介描述</label>
+                                            <label className="menu-label ts-13 font-semibold ml-1">简介</label>
                                             <textarea
                                                 value={preset.description || ""}
                                                 onChange={(e) => updatePreset(preset.id, { description: e.target.value })}
-                                                placeholder="在这个预设的描述..."
+                                                placeholder="选填"
                                                 rows={2}
                                                 className="ui-textarea resize-none"
                                             />
@@ -1823,7 +1823,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                     <button
                                         type="button"
                                         onClick={() => setAddEntryMenuOpen(true)}
-                                        className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
+                                        className="settings-add-entry"
                                     >
                                         <Plus size={15} strokeWidth={1.8} />
                                         添加条目
@@ -1940,7 +1940,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                 const preset = presets.find(p => p.id === editingId);
                 if (!preset) return null;
                 return (
-                    <BottomSheet title="添加条目" onClose={() => setAddEntryMenuOpen(false)}>
+                    <BottomSheet compact title="添加条目" onClose={() => setAddEntryMenuOpen(false)}>
                         <div className="flex flex-col gap-2">
                             <button
                                 type="button"

@@ -264,7 +264,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         const body = scrollRef.current;
         const host = body?.closest<HTMLElement>(".moments-feed-page");
         if (!body || !host) return;
-        setPostDelete({ id, host, trigger, scrollTop: body.scrollTop });
+        setPostDelete({ id, host: host.closest<HTMLElement>(".phone-shell") ?? host, trigger, scrollTop: body.scrollTop });
     };
 
     const cancelPostDelete = () => {
@@ -411,7 +411,7 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
         >
                 <section className="moments-profile-hero">
                     <button type="button" className="moments-hero-cover" onClick={() => coverInputRef.current?.click()} aria-label="更换朋友圈背景">
-                        {coverUrl ? <img src={coverUrl} alt="朋友圈背景" /> : <span>点击设置背景</span>}
+                        {coverUrl ? <img src={coverUrl} alt="朋友圈背景" /> : <span className="sr-only">点击设置背景</span>}
                     </button>
                     <input ref={coverInputRef} type="file" accept="image/*" onChange={handleCoverUpload} className="hidden" />
                     <div className="moments-profile-info">
@@ -502,24 +502,21 @@ export function MomentsFeed({ onCloseApp }: MomentsFeedProps) {
                         {lightboxPhoto.postId && posts.some(p => p.id === lightboxPhoto.postId) && <button type="button" onClick={() => jumpToPost(lightboxPhoto.postId!)}>查看原动态与评论</button>}
                         <button type="button" className="moments-photo-remove-button" onClick={() => setPhotoToRemove(lightboxPhoto)}>{lightboxPhoto.postId ? "从相册移除" : "删除照片"}</button>
                     </div>
-                    {photoToRemove && <div className="moments-photo-delete-layer" role="presentation" onClick={() => setPhotoToRemove(null)}>
-                        <div className="moments-photo-delete-dialog" role="alertdialog" aria-modal="true" aria-label="移除相册照片" onClick={e => e.stopPropagation()}>
-                            <strong>{photoToRemove.postId ? "从相册移除这张照片？" : "删除这张照片？"}</strong>
-                            <p>{photoToRemove.postId ? "原动态和动态中的照片会保留。" : "这张单独上传的照片将从相册和主页移除。"}</p>
-                            <div className="moments-photo-delete-actions">
-                                <button type="button" onClick={() => setPhotoToRemove(null)}>取消</button>
-                                <button type="button" onClick={() => { removeAlbumPhoto(photoToRemove); setPhotoToRemove(null); setLightboxIndex(null); }}>确认移除</button>
-                            </div>
-                        </div>
-                    </div>}
+                    {photoToRemove && <ConfirmDialog
+                        title={photoToRemove.postId ? "从相册移除这张照片？" : "删除这张照片？"}
+                        message={photoToRemove.postId ? "原动态和动态中的照片会保留。" : "这张单独上传的照片将从相册和主页移除。"}
+                        variant="danger" confirmLabel={photoToRemove.postId ? "移除" : "删除"}
+                        onCancel={() => setPhotoToRemove(null)}
+                        onConfirm={() => { removeAlbumPhoto(photoToRemove); setPhotoToRemove(null); setLightboxIndex(null); }}
+                    />}
                 </div>, overlayHost
             )}
 
             {/* Delete confirm dialog */}
             {postDelete && createPortal(
                 <ConfirmDialog
-                    title="确定删除这条朋友圈吗？"
-                    message="删除后无法恢复，评论也会一并删除。"
+                    title="删除这条朋友圈？"
+                    message="动态和评论将一并删除，且无法恢复。"
                     icon={AlertCircle}
                     variant="danger"
                     confirmLabel="删除"

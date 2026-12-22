@@ -28,7 +28,7 @@ import { splitBilingualText } from "@/lib/bilingual-text";
 import { retryMomentGeneratedPhoto } from "@/lib/generated-image-retry";
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
-import { AlertCircle, Trash2, MoreHorizontal, MapPin, Heart, MessageCircle, Pencil } from "lucide-react";
+import { Trash2, MoreHorizontal, MapPin, Heart, MessageCircle, Pencil } from "lucide-react";
 import confirmStyle from "./moment-comment-confirm.module.css";
 import { getMomentsScreenName, getPostPhotos } from "@/lib/moments-profile";
 import { MomentsPhotoImage, useMomentsPhotoUrl } from "./moments-photo";
@@ -65,6 +65,7 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
     // photoRetryError 只用于提示词弹窗内的即时校验；生成失败改用一次性弹窗，不再挂红字
     const [photoRetryError, setPhotoRetryError] = useState("");
     const [photoFailureNotice, setPhotoFailureNotice] = useState("");
+    const [actionsAbove, setActionsAbove] = useState(false);
     const [showPostActions, setShowPostActions] = useState(false);
     const postActionsRef = useRef<HTMLDivElement>(null);
     const postActionsBtnRef = useRef<HTMLButtonElement>(null);
@@ -402,17 +403,20 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                     ref={postActionsBtnRef}
                     className="feed-post-more-btn p-1 text-[var(--c-icon)] opacity-70"
                     type="button"
-                    aria-label="更多操作"
+                    aria-label="更多操作" aria-expanded={showPostActions}
                     title="更多操作"
                     onClick={(event) => {
                         event.stopPropagation();
+                        const trigger = event.currentTarget;
+                        const bottom = trigger.closest(".page-body")?.getBoundingClientRect().bottom ?? window.innerHeight;
+                        setActionsAbove(bottom - trigger.getBoundingClientRect().bottom < 108);
                         setShowPostActions(prev => !prev);
                     }}
                 >
                     <MoreHorizontal size={18} strokeWidth={1.75} />
                 </button>
                 {showPostActions && (
-                    <div ref={postActionsRef} className="feed-post-action-menu" onClick={event => event.stopPropagation()}>
+                    <div ref={postActionsRef} className="feed-post-action-menu" data-above={actionsAbove} onClick={event => event.stopPropagation()}>
                         <button type="button" onClick={openPostEditor}>
                             <Pencil size={14} strokeWidth={1.75} />
                             <span>编辑动态</span>
@@ -652,13 +656,13 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
 
             {deleteCommentTarget && createPortal(
                 <div
-                    className={`modal-overlay ${confirmStyle.overlay}`}
+                    className={`modal-overlay native-alert-overlay ${confirmStyle.overlay}`}
                     data-ui="modal"
                     onClick={event => { event.stopPropagation(); closeCommentDelete(true); }}
                 >
                     <div
                         ref={commentConfirmRef}
-                        className={`modal-dialog ${confirmStyle.centered}`}
+                        className={`modal-dialog native-confirm-dialog ${confirmStyle.centered}`}
                         data-ui="modal-dialog"
                         role="alertdialog"
                         aria-modal="true"
@@ -667,8 +671,8 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                         onClick={event => event.stopPropagation()}
                     >
                         <div className="modal-header" data-ui="modal-header">
-                            <div className="ui-icon-circle" data-variant="danger"><AlertCircle size={20} aria-hidden /></div>
-                            <h3 className="modal-title" id={commentConfirmId}>确定删除这条评论吗？</h3>
+
+                            <h3 className="modal-title" id={commentConfirmId}>删除这条评论？</h3>
                         </div>
                         <div className="modal-body" data-ui="modal-body" id={`${commentConfirmId}-message`}>
                             <p className={confirmStyle.preview}>
@@ -688,7 +692,7 @@ export function MomentPostCard({ post, onUpdate, onRequestDelete, onOpenCommentC
                         </div>
                     </div>
                 </div>,
-                deleteCommentTarget.host,
+                deleteCommentTarget.host.closest<HTMLElement>(".phone-shell") ?? deleteCommentTarget.host,
             )}
 
             {/* Timestamp + action buttons */}

@@ -509,7 +509,7 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                     {activeBook && (
                         <div className="flex flex-col gap-4 pb-6">
                             <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">世界书信息</h2>
-                            <div className="ui-entry-card" style={{ cursor: "default" }}>
+                            <div className="ui-entry-card settings-record-fields" style={{ cursor: "default" }}>
                                 <div className="flex flex-col gap-2">
                                     <label className="menu-label ts-13 font-semibold ml-1">世界书名称</label>
                                     <input
@@ -522,11 +522,11 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                                 </div>
 
                                 <div className="flex flex-col gap-2">
-                                    <label className="menu-label ts-13 font-semibold ml-1">简介描述</label>
+                                    <label className="menu-label ts-13 font-semibold ml-1">简介</label>
                                     <textarea
                                         value={activeBook.description || ""}
                                         onChange={(e) => updateBook(activeBook.id, { description: e.target.value })}
-                                        placeholder="简介描述..."
+                                        placeholder="选填"
                                         rows={2}
                                         className="ui-textarea resize-none"
                                     />
@@ -804,7 +804,7 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                             <button
                                 type="button"
                                 onClick={() => setAddEntryMenuOpen(true)}
-                                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
+                                className="settings-add-entry"
                             >
                                 <Plus size={15} strokeWidth={1.8} />
                                 添加条目
@@ -850,7 +850,7 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
             )}
 
             {addEntryMenuOpen && activeBook && (
-                <BottomSheet title="添加条目" onClose={() => setAddEntryMenuOpen(false)}>
+                <BottomSheet compact title="添加条目" onClose={() => setAddEntryMenuOpen(false)}>
                     <div className="flex flex-col gap-2">
                         <button
                             type="button"

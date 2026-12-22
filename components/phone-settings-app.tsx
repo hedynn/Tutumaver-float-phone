@@ -279,7 +279,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         const Icon = item.icon;
         return <SettingsRow key={id} id={id} icon={<Icon size={18} strokeWidth={2} />}
             label={item.label} accessibleLabel={item.label + "，" + (description ?? item.desc)}
-            description={id === "binding" ? "全局默认、角色与应用" : undefined} onClick={() => setCurrentPage(id)} />;
+            onClick={() => setCurrentPage(id)} />;
     };
 
     const handleTimeAwareChange = useCallback((next: boolean) => {
@@ -461,21 +461,21 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             {settingRow("agentComputer")}
                         </SettingsGroup>
                         <SettingsGroup title="运行设置">
-                            <SettingsControlRow icon={<Clock size={18} />} label="真实时间感知" description="控制全局历史事件流中是否注入时间戳"
+                            <SettingsControlRow icon={<Clock size={18} />} label="真实时间感知" description="在历史事件中加入时间戳"
                                 control={<Toggle checked={timeAware} onChange={handleTimeAwareChange} className="settings-toggle-control" />} />
                             <SettingsControlRow icon={<Timer size={18} />} label={<span className="native-settings-inline">后台保活<SettingsInfoButton label="保活运行诊断" onClick={() => setDiagnosticsOpen(true)} /></span>}
-                                description="尽量延长后台运行时间，返回时自动恢复"
+                                description="延长后台运行时间，返回时自动恢复"
                                 control={<Toggle checked={keepAlive} onChange={handleKeepAliveChange} className="settings-toggle-control" />} />
                         </SettingsGroup>
                         {isAdmin && <SettingsGroup title="管理">
                             <SettingsRow icon={<Shield size={18} />} label="管理中心" description="举报队列、应用审核与用户封禁" onClick={() => setCurrentPage("moderation")} />
                         </SettingsGroup>}
                         <SettingsGroup title="悬浮工具" trailing={<SettingsInfoButton label="悬浮球偏好设置" onClick={() => setFloatingDockSheetOpen(true)} />}>
-                            <SettingsControlRow icon={<FileText size={18} />} label="提示词查看器" description="开启后显示悬浮按钮，可查看当前提示词"
+                            <SettingsControlRow icon={<FileText size={18} />} label="提示词查看器" description="查看当前发送的提示词"
                                 control={<Toggle checked={promptViewerEnabled} onChange={handlePromptViewerChange} className="settings-toggle-control" />} />
                             <SettingsControlRow icon={<Zap size={18} />} label="快捷操作" description="快速切换 API 与世界书"
                                 control={<Toggle checked={quickActionEnabled} onChange={handleQuickActionChange} className="settings-toggle-control" />} />
-                            <SettingsControlRow icon={<Activity size={18} strokeWidth={1.8} />} label="错误诊断悬浮球" description="遇到报错时开启，再试一次并查看排查建议"
+                            <SettingsControlRow icon={<Activity size={18} strokeWidth={1.8} />} label="错误诊断悬浮球" description="重试后查看报错原因和建议"
                                 control={<Toggle checked={errorDiagnosticsEnabled} onChange={handleErrorDiagnosticsChange} className="settings-toggle-control" />} />
                         </SettingsGroup>
                         <SettingsGroup title="关于">
@@ -484,9 +484,9 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                         </SettingsGroup>
                         {diagnosticsOpen && <KeepAliveDiagnostics onClose={() => setDiagnosticsOpen(false)} />}
                         {floatingDockSheetOpen && (
-                            <BottomSheet title="悬浮球设置" onClose={() => setFloatingDockSheetOpen(false)}>
+                            <BottomSheet compact closeLabel="完成" title="悬浮球设置" onClose={() => setFloatingDockSheetOpen(false)}>
                                 <SettingsGroup>
-                                    <SettingsControlRow icon={<SlidersHorizontal size={18} />} label="贴边半透明收拢模式"
+                                    <SettingsControlRow label="贴边时半透明收起"
                                         control={<Toggle checked={floatingDockEnabled} onChange={handleFloatingDockChange} className="settings-toggle-control" />} />
                                 </SettingsGroup>
                             </BottomSheet>

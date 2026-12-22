@@ -304,7 +304,7 @@ export function ApiSettings() {
                                         <section>
                                             <h3>默认模型</h3>
                                             <div className="settings-model-group">
-                                                <ModelCombobox apiId={config.id} value={config.defaultModel} onChange={defaultModel=>updateConfig(config.id,{defaultModel})}/>
+                                                <ModelCombobox grouped apiId={config.id} value={config.defaultModel} onChange={defaultModel=>updateConfig(config.id,{defaultModel})}/>
                                                 <div className="settings-api-actions">
                                             <button
                                                 onClick={() => fetchModels(config)}
@@ -371,8 +371,8 @@ export function ApiSettings() {
 
             {confirmDeleteId && (
                 <ConfirmDialog
-                    title="确认删除？"
-                    message="删除配置后无法恢复。是否继续？"
+                    title={`删除“${configs.find(item => item.id === confirmDeleteId)?.name || "此配置"}”？`}
+                    message="此操作无法撤销。"
                     icon={AlertCircle}
                     variant="danger"
                     confirmLabel="确认删除"

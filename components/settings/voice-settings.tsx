@@ -1127,8 +1127,8 @@ export function VoiceSettings() {
 
             {confirmDeleteId && (
                 <ConfirmDialog
-                    title="确认删除？"
-                    message="删除配置后无法恢复。是否继续？"
+                    title={`删除“${configs.find(item => item.id === confirmDeleteId)?.name || "此语音配置"}”？`}
+                    message="此操作无法撤销。"
                     icon={AlertCircle}
                     variant="danger"
                     confirmLabel="确认删除"

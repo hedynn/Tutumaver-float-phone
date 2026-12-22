@@ -4,11 +4,12 @@ import {useEffect, useId, useRef, useState} from 'react';
 import {ChevronDown, Check} from 'lucide-react';
 import {readModelList} from '@/lib/model-list-cache';
 
-export function ModelCombobox({apiId, value, onChange, compact=false}: {
+export function ModelCombobox({apiId, value, onChange, compact=false, grouped=false}: {
     apiId: string;
     value: string;
     onChange: (id: string) => void;
     compact?: boolean;
+    grouped?: boolean;
 }) {
     const [draft, setDraft] = useState(value);
     const [models, setModels] = useState(() => readModelList(apiId));
@@ -60,7 +61,8 @@ export function ModelCombobox({apiId, value, onChange, compact=false}: {
     return <div ref={root} className={'model-combobox'+(compact?' is-compact':'')}>
         <div className="model-combobox-field">
             <input className="ui-input" role="combobox" aria-label="模型 ID 或搜索关键词"
-                aria-expanded={open} aria-controls={id} aria-autocomplete="list"
+                aria-expanded={open && (!grouped || filtered.length > 0)} aria-controls={id}
+                aria-describedby={grouped && open && !filtered.length ? id+"-hint" : undefined} aria-autocomplete="list"
                 aria-activedescendant={active>=0 ? `${id}-${active}` : undefined}
                 value={draft} placeholder="输入模型 ID 或关键词"
                 onFocus={() => {setAll(true); setOpen(true);}}
@@ -82,7 +84,10 @@ export function ModelCombobox({apiId, value, onChange, compact=false}: {
                 setOpen(!(open && all)); setAll(true); setActive(-1);
             }}><ChevronDown size={16}/></button>
         </div>
-        {open && <div className="model-combobox-options" id={id} role="listbox">
+        {grouped && open && !filtered.length && <p id={id+"-hint"} className="settings-model-hint" role="status">
+            {models.length ? "没有匹配项。可直接输入完整的模型 ID。" : "可直接输入模型 ID，或从下方拉取模型列表。"}
+        </p>}
+        {open && (!grouped || filtered.length > 0) && <div className="model-combobox-options" id={id} role="listbox">
             {filtered.length ? filtered.map((model,index) =>
                 <button type="button" role="option" aria-selected={model===value} id={`${id}-${index}`}
                     key={model} className={index===active?'is-active':''} onClick={() => commit(model)}>
