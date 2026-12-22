@@ -1509,6 +1509,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const [editingContent, setEditingContent] = useState("");
     const [editingResponseBatchId, setEditingResponseBatchId] = useState<string | null>(null);
     const [editingResponseRoundId, setEditingResponseRoundId] = useState<string | null>(null);
+    const editingMessage = editingMessageId ? messages.find(m => m.id === editingMessageId) : null;
+    const editingUserMessage = editingMessage?.role === "user";
     const editorId = editingMessageId || editingResponseBatchId || editingResponseRoundId;
     const editorViewport = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
@@ -1528,6 +1530,12 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             const below = Math.max(0, rect.bottom - bottom);
             layer.style.paddingTop = `max(env(safe-area-inset-top, 0px), ${above + 8}px)`;
             layer.style.paddingBottom = `${below + 8}px`;
+            // Short user edits otherwise leave the unused space split above and below.
+            if (editingUserMessage) {
+                const keyboardOpen = viewport && Math.abs(viewport.scale - 1) < 0.05
+                    && Math.max(window.innerHeight, document.documentElement.clientHeight) - viewport.height > 80;
+                card.style.alignSelf = keyboardOpen ? "flex-end" : "";
+            }
         };
         card.style.display = "grid";
         card.style.gridTemplateColumns = "minmax(0, 1fr)";
@@ -1561,7 +1569,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             window.removeEventListener("resize", scheduleFit);
             window.removeEventListener("scroll", scheduleFit);
         };
-    }, [editorId, editingMessageId]);
+    }, [editorId, editingMessageId, editingUserMessage]);
     const [editingResponseContent, setEditingResponseContent] = useState("");
     const [savingEditedResponse, setSavingEditedResponse] = useState(false);
     const savingEditedResponseRef = useRef(false);
@@ -6072,7 +6080,6 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         syncMessagesFromStorage();
     };
 
-    const editingMessage = editingMessageId ? messages.find(m => m.id === editingMessageId) : null;
     const editingPhotoDescription = editingMessage?.mediaType === "image" || editingMessage?.mediaType === "media_file" && editingMessage.mediaData?.fileType === "image";
     const editingSystemInstruction = editingMessage ? isSystemInstructionMessage(editingMessage) : false;
 
