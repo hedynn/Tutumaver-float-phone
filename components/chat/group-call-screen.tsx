@@ -19,7 +19,7 @@ import { resolveVoiceConfig, resolveUserVoiceConfig, synthesizeSpeech, playAudio
 import { parseCallOutput } from "@/lib/call-participation";
 import { displayCallAction, originalCallSpeech, splitCallTranscript, VOICE_CALL_FORMAT, VIDEO_CALL_FORMAT } from "@/lib/call-transcript";
 import { groupMemberAvatar, groupMemberName } from "@/lib/group-chat-profile";
-import {useCallVisual,useCallSessionVisual} from "@/lib/chat-call-appearance";
+import {useCallVisual,useCallSessionVisual,useCallAsset,resolveCallImage} from "@/lib/chat-call-appearance";
 import { useCallKeyboardOffsetStyle } from "./use-call-keyboard-offset";
 import { CallVolumeControl, UploadedVideoVolumeControl } from "./call-volume-control";
 import { useCallScreenSounds } from "@/lib/chat-sound";
@@ -211,11 +211,19 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
         setCallState("IDLE"); }, [minimized, stopAudio, setCallState]);
     const liveCallAssets=useCallSessionVisual(session);
     const [resolvedBgs, setResolvedBgs] = useState<Record<string, string>>({});
-    const [voiceBgResolved, setVoiceBgResolved] = useState<string | null>(null);
-    useEffect(() => { let canceled = false; (async () => { const { getChatImageFromIndexedDB } = await import("@/lib/chat-asset-storage"); const resolve = async (value?: string) => !value ? "" : /^(data:|https?:)/.test(value) ? value : await getChatImageFromIndexedDB(value) || ""; const map = { ...liveCallAssets.groupVideoBackgrounds, self: liveCallAssets.groupVideoBackgrounds?.self || globalCallAppearance }; const pairs = await Promise.all(Object.entries(map).map(async ([id, value]) => [id, await resolve(value)])); const bg = await resolve(liveCallAssets.voiceBackground); if (!canceled) {
-        setResolvedBgs(Object.fromEntries(pairs));
-        setVoiceBgResolved(bg || null);
-    } })(); return () => { canceled = true; }; }, [liveCallAssets.groupVideoBackgrounds, liveCallAssets.voiceBackground, globalCallAppearance]);
+    const voiceBgResolved = useCallAsset(liveCallAssets.voiceBackground);
+    useEffect(() => {
+        let canceled = false;
+        const map = { ...liveCallAssets.groupVideoBackgrounds, self: liveCallAssets.groupVideoBackgrounds?.self || globalCallAppearance };
+        setResolvedBgs({});
+        for (const [id, ref] of Object.entries(map)) {
+            if (!ref) continue;
+            void resolveCallImage(ref).then(url => {
+                if (!canceled && url) setResolvedBgs(prev => ({...prev, [id]: url}));
+            });
+        }
+        return () => { canceled = true; };
+    }, [liveCallAssets.groupVideoBackgrounds, globalCallAppearance]);
     const queueUserText = useCallback((userText: string, kind: "speech" | "action" = "speech") => {
         const text = userText.trim();
         if (!text || !started || !["IDLE", "USER_SPEAKING"].includes(stateRef.current) || minimizedRef.current)

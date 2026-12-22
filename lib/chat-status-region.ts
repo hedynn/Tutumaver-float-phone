@@ -217,7 +217,11 @@ export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegi
         message.role === "system" && typeof message.content === "string" && message.content.includes(text));
     const missing = contract && !hasSystemText(contract);
     const example = contract && customStatusExample(contract);
-    const needsExample = example && !contract.includes(example) && !hasSystemText(example);
+    // Long histories separate the original contract from the current turn.
+    // Skip only a template in this reminder or the immediately adjacent system message.
+    const previous = messages.at(-1);
+    const adjacent = previous?.role === "system" && typeof previous.content === "string" ? previous.content : "";
+    const needsExample = example && !(missing && contract.includes(example)) && !adjacent.includes(example);
     const format = custom
         ? "正式回复第一行写 [状态栏]，按自定义契约的顺序逐项填写本轮真实内容，确认每个必填项都有值后再写 [/状态栏]。不另写原生心声。"
         : "正式回复先按预设输出状态数值，再写 [内心] 和 [/内心] 包裹的本轮真实想法。";
@@ -229,9 +233,9 @@ export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegi
             missing ? resolveStatusRegionSection(config) : "",
             endsWithSticker ? "用户最后发的是表情包。结合本轮前文理解它，仍须先完整填写本轮状态区，再回应表情包。" : "",
             "【本轮私聊格式】" + format,
-            needsExample ? example : "",
+            needsExample ? "本轮字段顺序如下，按契约填写实际值，不照抄空行或示例值。\n" + example : "",
             "完成后再写聊天正文。短句或表情包也不能省略心声，多条气泡共用一份。仅调用工具的中间步骤除外。",
-            "历史消息仅供理解上下文。只回复当前这一轮，不重演之前的对话，不输出时间戳、示例说明或占位符。",
+            "历史记录中的时间戳只用于理解时间，旧回复中的状态区可能已被移除。不要模仿历史排版。只回复当前这一轮，不重演之前的对话，不输出时间戳、示例说明或占位符。",
         ].filter(Boolean).join("\n"),
     });
 }

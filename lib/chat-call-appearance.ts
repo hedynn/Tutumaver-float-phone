@@ -110,16 +110,76 @@ export function useCallSessionVisual(session?:ChatSession):CallSessionVisual {
   },[session?.id,session?.voiceBackground,session?.videoBackground,session?.callAppearance,session?.groupVideoBackgrounds]);
   return value;
 }
-/** Asset-only resolver; cancellation prevents an older background replacing a newer choice. */
-export function useCallAsset(reference?:string|null):string|null {
-  const [resolved,setResolved]=useState<string|null>(()=>reference&&/^(data:|https?:|blob:)/i.test(reference)?reference:null);
-  useEffect(()=>{
-    let alive=true;
-    if(!reference){setResolved(null);return;}
-    if(/^(data:|https?:|blob:)/i.test(reference)){setResolved(reference);return;}
+// Local assets have unique IDs. Share pending reads and bound retained data URLs.
+const callImages = new Map<string, string>();
+const pendingImages = new Map<string, Promise<string | null>>();
+const maxImageChars = 12 * 1024 * 1024;
+const directImage = /^(data:|https?:|blob:)/i;
+
+function peekCallImage(ref?: string | null): string | null {
+  if (!ref) return null;
+  return directImage.test(ref) ? ref : callImages.get(ref) ?? null;
+}
+
+export function resolveCallImage(ref?: string | null): Promise<string | null> {
+  const cached = peekCallImage(ref);
+  if (!ref || cached) return Promise.resolve(cached);
+  const pending = pendingImages.get(ref);
+  if (pending) return pending;
+  const read = import("@/lib/chat-asset-storage")
+    .then(storage => storage.getChatImageFromIndexedDB(ref))
+    .then(url => {
+      if (url && url.length <= maxImageChars) {
+        let size = url.length;
+        for (const image of callImages.values()) size += image.length;
+        for (const [id, image] of callImages) {
+          if (callImages.size < 6 && size <= maxImageChars) break;
+          callImages.delete(id);
+          size -= image.length;
+        }
+        callImages.set(ref, url);
+      }
+      return url || null;
+    })
+    .catch(() => null)
+    .finally(() => pendingImages.delete(ref));
+  pendingImages.set(ref, read);
+  return read;
+}
+
+export function usePreloadCallBackgrounds(session: ChatSession, active: boolean) {
+  const {voiceBackground, videoBackground, groupVideoBackgrounds, isGroup} = session;
+  useEffect(() => {
+    if (!active) return;
+    const refs = new Set([voiceBackground, ...(isGroup
+      ? Object.values(groupVideoBackgrounds ?? {}).filter(Boolean).slice(0, 2)
+      : [videoBackground])]);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      for (const ref of refs) {
+        if (!ref || directImage.test(ref) || callImages.has(ref)) continue;
+        void resolveCallImage(ref).then(url => {
+          if (cancelled || !url || !/^data:image\//i.test(url) || !callImages.has(ref)) return;
+          const image = new Image();
+          image.src = url;
+          void image.decode?.().catch(() => {});
+        });
+      }
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [active, isGroup, voiceBackground, videoBackground, groupVideoBackgrounds]);
+}
+
+export function useCallAsset(reference?: string | null): string | null {
+  const [resolved, setResolved] = useState<{ref: string; url: string} | null>(null);
+  useEffect(() => {
+    let alive = true;
     setResolved(null);
-    void import("@/lib/chat-asset-storage").then(({getChatImageFromIndexedDB})=>getChatImageFromIndexedDB(reference)).then(url=>{if(alive)setResolved(url||null);}).catch(()=>{if(alive)setResolved(null);});
-    return()=>{alive=false;};
-  },[reference]);
-  return resolved;
+    if (!reference || directImage.test(reference)) return;
+    void resolveCallImage(reference).then(url => {
+      if (alive && url) setResolved({ref: reference, url});
+    });
+    return () => { alive = false; };
+  }, [reference]);
+  return resolved && resolved.ref === reference ? resolved.url : peekCallImage(reference);
 }
