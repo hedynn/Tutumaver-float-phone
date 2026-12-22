@@ -86,6 +86,7 @@ import {
   loadStorySessions,
   loadStorySessionsForOwner,
   loadStorySchemeRepository,
+  resolveActiveStorySchemes,
   pushStoryMessage,
   clearStoryAttemptErrors,
   isStoryGenerationError,
@@ -627,10 +628,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [schemeRepoVersion, ready],
   );
-  const activeStatusScheme = schemeRepo.statusSchemes.find((item) => item.id === storySettings.activeStatusSchemeId)
-    ?? storySettings.statusSchemes?.find((item) => item.id === storySettings.activeStatusSchemeId);
-  const activeTheaterScheme = schemeRepo.theaterSchemes.find((item) => item.id === storySettings.activeTheaterSchemeId)
-    ?? storySettings.theaterSchemes?.find((item) => item.id === storySettings.activeTheaterSchemeId);
+  const { status: activeStatusScheme, theater: activeTheaterScheme } = resolveActiveStorySchemes(storySettings, schemeRepo);
   const activeStatusRenderHtml = activeStatusScheme?.renderHtml
     ?? (["status-default", "status-html"].includes(activeStatusScheme?.id || "") ? STORY_DEFAULT_STATUS_RENDER : "");
   const activeTheaterRenderHtml = activeTheaterScheme?.renderHtml

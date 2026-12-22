@@ -23,7 +23,12 @@ import { getWeekStartIso } from "./calendar-utils";
 import { parseStoryResponse } from "./story-parser";
 import { longShotTailTags, resolveLongShotPrompt, resolveStoryLongShot } from "./story-long-shot";
 import { STORY_PARSER_VERSION } from "./story-parser";
-import { loadStoryMessages, replaceStoryMessages, resolveActiveStorySchemes, type StoryCharacterSettings, type StoryMessage } from "./story-storage";
+import {
+  loadStoryMessages, replaceStoryMessages, resolveActiveStorySchemes,
+  STORY_DEFAULT_STATUS_SCHEME, STORY_DEFAULT_STATUS_HTML_SCHEME,
+  STORY_DEFAULT_THEATER_SCHEME, STORY_DEFAULT_FURRY_THEATER_SCHEME,
+  type StoryCharacterSettings, type StoryMessage, type StoryTailScheme,
+} from "./story-storage";
 import type { ChatMessage } from "./chat-storage";
 import { MacroEngine } from "./macro-engine";
 
@@ -85,13 +90,23 @@ function storyLengthPrompt(settings?: StoryCharacterSettings): string {
   ].join("");
 }
 
-function buildStorySettingsPrompt(settings: StoryCharacterSettings | undefined, regexes: RegexConfig[]): string {
-  const longShot = resolveStoryLongShot(regexes);
-  const longShotStatus = resolveLongShotPrompt("status", longShot);
-  const longShotTheater = resolveLongShotPrompt("theater", longShot);
-  if (!settings) return [longShotStatus, longShotTheater].filter(Boolean).join("\n");
-  // 方案定义统一存于公用仓库，角色设置只带“启用哪一个”的 id
-  const { proseStyle, status, theater } = resolveActiveStorySchemes(settings);
+// 仅为未改写的内置契约补齐闭合标签。自定义契约（含改过的内置方案）保持原文。
+function storyTailPrompt(scheme: StoryTailScheme | null, kind: "status" | "theater"): string {
+  const prompt = scheme?.prompt?.trim();
+  if (!prompt) return "";
+  const defaults = kind === "status"
+    ? [STORY_DEFAULT_STATUS_SCHEME, STORY_DEFAULT_STATUS_HTML_SCHEME]
+    : [STORY_DEFAULT_THEATER_SCHEME, STORY_DEFAULT_FURRY_THEATER_SCHEME];
+  if (!defaults.some(item => item.id === scheme?.id && item.prompt === prompt)) return prompt;
+  const tag = `story_${kind}`;
+  return prompt.replace(`<${tag}>`, `一组完整的 <${tag}>…</${tag}>，将省略号替换为本轮实际内容`);
+}
+
+function buildStorySettingsPrompt(
+  settings: StoryCharacterSettings | undefined,
+  proseStyle: ReturnType<typeof resolveActiveStorySchemes>["proseStyle"],
+): string {
+  if (!settings) return "";
   return [
     "# 当前剧情 APP 专属生成设置",
     // 新建方案 prompt 留空时不注入（避免出现“文风方案【xxx】：”这样的空行）
@@ -99,8 +114,6 @@ function buildStorySettingsPrompt(settings: StoryCharacterSettings | undefined, 
     proseStyle?.prompt?.trim() ? "" : (settings.proseStylePrompt?.trim() || ""),
     settings.extraPrompt?.trim() || "",
     ...(settings.customPromptEntries || []).filter((item) => item.enabled && item.content.trim()).map((item) => `专属条目【${item.name || "未命名"}】：${item.content.trim()}`),
-    longShotStatus || status?.prompt?.trim() || "",
-    longShotTheater || theater?.prompt?.trim() || "",
   ].filter(Boolean).join("\n");
 }
 
@@ -382,7 +395,13 @@ async function buildStoryPromptMessages(
     recentBlocks,
     unifiedRecentItems,
   });
-  const settingsPrompt = buildStorySettingsPrompt(settings, regexes);
+  // 新分线可能还没有 settings，尾部仍按设置页显示的公用方案解析。
+  const { proseStyle, status, theater } = resolveActiveStorySchemes(settings);
+  const settingsPrompt = buildStorySettingsPrompt(settings, proseStyle);
+  const tailPrompts = [
+    resolveLongShotPrompt("status", longShot) || storyTailPrompt(status, "status"),
+    resolveLongShotPrompt("theater", longShot) || storyTailPrompt(theater, "theater"),
+  ].filter(Boolean);
   const participantCharacters = Array.from(new Set(participantIds || []))
     .map((id) => loadCharacters().find((item) => item.id === id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
@@ -407,6 +426,8 @@ async function buildStoryPromptMessages(
     STORY_VOICE_FORMAT_PROMPT,
     storyPerspectivePrompt(settings, userIdentity?.name?.trim() || "用户"),
     storyLengthPrompt(settings),
+    tailPrompts.length ? "【本轮附加输出】逐项遵循下列方案的位置、格式与触发条件。按要求在正文后输出的内容依次列出，与正文和摘要分开，不要遗漏或重复。" : "",
+    ...tailPrompts,
   ].filter(Boolean).join("\n") });
   return messages;
 }

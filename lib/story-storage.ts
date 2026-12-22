@@ -298,12 +298,14 @@ export function loadStoryTailSchemes(settings: StoryCharacterSettings | undefine
 }
 
 /** 解析某角色当前启用的文风/状态栏/小剧场方案（公用仓库 + 旧数据回退）。 */
-export function resolveActiveStorySchemes(settings: StoryCharacterSettings | undefined): {
+export function resolveActiveStorySchemes(
+  settings: StoryCharacterSettings | undefined,
+  repo: StorySchemeRepository = loadStorySchemeRepository(),
+): {
   proseStyle: StoryProseStyleScheme | null;
   status: StoryTailScheme | null;
   theater: StoryTailScheme | null;
 } {
-  const repo = loadStorySchemeRepository();
   const pickProse = settings?.proseStyleSchemes?.find((item) => item.id === settings?.activeProseStyleSchemeId) || null;
   const pickStatus = settings?.statusSchemes?.find((item) => item.id === settings?.activeStatusSchemeId) || null;
   const pickTheater = settings?.theaterSchemes?.find((item) => item.id === settings?.activeTheaterSchemeId) || null;
