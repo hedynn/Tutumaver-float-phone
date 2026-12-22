@@ -533,6 +533,27 @@ function shouldApplyEmptyGenerateGuard(config: ApiConfig): boolean {
     return config.preventEmptyGenerateRambling === true;
 }
 
+// 表情包通常只有 mediaData。检索时保留同一轮的文字，遇到上轮回复即停止。
+function getStickerTurn(history: ChatMessage[]) {
+    const last = history.at(-1);
+    if (!last || last.mediaType !== "sticker" || !isRealUserHistoryMessage(last)) return;
+
+    const describe = (msg: ChatMessage) => `[表情包:${msg.mediaData?.label?.trim() || "表情"}]`;
+    // 限制长串连发对记忆检索的开销，优先保留最近的内容。
+    let query = "";
+    const limit = 1024;
+    for (let i = history.length - 1; i >= 0 && query.length < limit; i--) {
+        const msg = history[i];
+        if (msg.role !== "user") break;
+        if (!isRealUserHistoryMessage(msg)) continue;
+        const body = msg.content.trim();
+        const label = msg.mediaType === "sticker" ? describe(msg) : "";
+        const part = body && body !== label ? `${body} ${label}`.trim() : label;
+        if (part) query = `${part} ${query}`.trim().slice(-limit);
+    }
+    return { id: last.id, description: describe(last), query };
+}
+
 function isRealUserHistoryMessage(message: ChatMessage): boolean {
     if (message.role !== "user") return false;
     if (message.isRetracted) return false;
@@ -2126,8 +2147,17 @@ export async function buildChatPromptMessages(
         }
     }
 
+    const ordinaryTextChat = options?.onlineStatusReminder && !options.lettersRequestId && resolvedAppId === "chat" && !session.isGroup && !isOfflineMode
+        && !options.callFormatInstruction && !promptProfile && effectiveAppTags?.includes("text");
+    const stickerTurn = ordinaryTextChat ? getStickerTurn(historyForPrompt) : undefined;
+    const lastPrompt = promptHistory.at(-1);
+    // 只补齐宏读取的正文，保留原始记录和视觉识别使用的图片。
+    if (stickerTurn && lastPrompt && lastPrompt.id === stickerTurn.id && !lastPrompt.content.trim()) {
+        lastPrompt.content = stickerTurn.description;
+    }
+    const userQuery = stickerTurn?.query || [...historyForPrompt].reverse().find(m => m.role === "user")?.content || "";
     const [memResults, coreResults, musicLocal, musicCloud] = await Promise.all([
-        retrieveMemoriesForPrompt(character.id, `本轮用户问题：${[...historyForPrompt].reverse().find(m => m.role === "user")?.content || ""}\n近期背景：${wbActivationContext}`, memConfig).catch(() => null),
+        retrieveMemoriesForPrompt(character.id, `本轮用户问题：${userQuery}\n近期背景：${wbActivationContext}`, memConfig).catch(() => null),
         retrieveCoreMemoriesForPrompt(character.id, memConfig).catch(() => null),
         buildMusicLocalMacro(),
         buildMusicCloudMacro(),
@@ -2344,9 +2374,8 @@ export async function buildChatPromptMessages(
         if(!options?.callFormatInstruction){const check=inspectionIntentInstruction(character.id);if(check)llmMessages.push({role:'system',content:check});}
     }
     if(resolvedAppId==="chat"&&!isOfflineMode&&!options?.callFormatInstruction&&!promptProfile&&!(effectiveAppTags??[]).some(tag=>tag==="voice"||tag==="video")){const face=faceToFaceInstruction(session);if(face)llmMessages.push({role:"system",content:face});}
-    if (options?.onlineStatusReminder && !options.lettersRequestId && resolvedAppId === "chat" && !session.isGroup && !isOfflineMode
-        && !options.callFormatInstruction && !promptProfile && effectiveAppTags?.includes("text")) {
-        addOnlineStatusFormat(llmMessages, statusRegionCfg);
+    if (ordinaryTextChat) {
+        addOnlineStatusFormat(llmMessages, statusRegionCfg, Boolean(stickerTurn));
     }
     return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
 }

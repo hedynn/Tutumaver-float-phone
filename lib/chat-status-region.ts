@@ -209,7 +209,7 @@ function customStatusExample(contract: string): string {
 }
 
 /** 仅在系统指令中说明格式，不向历史回复写入可被模仿的占位内容。 */
-export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegionConfig): void {
+export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegionConfig, endsWithSticker = false): void {
     if (config.mode === "off") return;
     const custom = isCustomStatusRegionActive(config);
     const contract = custom ? config.contract.trim() : "";
@@ -227,6 +227,7 @@ export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegi
         _debugMeta: { marker: ONLINE_STATUS_MARKER },
         content: [
             missing ? resolveStatusRegionSection(config) : "",
+            endsWithSticker ? "用户最后发的是表情包。结合本轮前文理解它，仍须先完整填写本轮状态区，再回应表情包。" : "",
             "【本轮私聊格式】" + format,
             needsExample ? example : "",
             "完成后再写聊天正文。短句或表情包也不能省略心声，多条气泡共用一份。仅调用工具的中间步骤除外。",
