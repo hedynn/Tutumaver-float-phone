@@ -114,7 +114,7 @@ export function VoiceCallLayout(props: {
     name: string; avatar: string; userName: string; userAvatar: string; lines: VoiceCallLine[]; playingId: string | null;
     state: string; duration: string; queued: number; error: string | null; onClearError: () => void;
     onMinimize?: () => void; onSummon: () => void; onInput: () => void; onHangup: () => void; onAccept: () => void; onDecline: () => void; incoming: boolean;
-    onPlay: (line: VoiceCallLine) => void; onFavorite?: (id:string) => void; onRetry?: (id: string) => void; onEdit: (id: string, text: string) => void; onDelete: (id: string) => void; onOutput: () => void; outputName: string;
+    onPlay: (line: VoiceCallLine) => void; onFavorite?: (id:string) => void; onRetry?: (id: string) => void; onEdit?: (id: string, text: string) => void; onDelete: (id: string) => void; onOutput: () => void; outputName: string;
     input: ReactNode; settings: ReactNode; group?: { count: number; title: string; selectedId: string; avatars: ReactNode; onMembers: () => void; positions: Map<string, number> };
 }) {
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -158,10 +158,10 @@ export function VoiceCallLayout(props: {
                 <ChatContextMenuRow>
                     {line.role === "assistant" && props.onRetry &&
                         <ChatContextMenuButton disabled={busy} onClick={()=>{setSelected(null); props.onRetry?.(line.id);}}>重试以下</ChatContextMenuButton>}
-                    <ChatContextMenuButton disabled={busy} onClick={() => {
+                    {props.onEdit && <ChatContextMenuButton disabled={busy} onClick={() => {
                         setSelected(null);
                         setEdit({id: line.id, text: line.text});
-                    }}>编辑这句</ChatContextMenuButton>
+                    }}>编辑这句</ChatContextMenuButton>}
                     {props.onFavorite &&
                         <ChatContextMenuButton disabled={busy} onClick={()=>{setSelected(null); props.onFavorite?.(line.id);}}>收藏语音</ChatContextMenuButton>}
                     <ChatContextMenuButton danger disabled={!connected || props.state === "PROCESSING" || (!!props.group && busy)}
@@ -175,7 +175,7 @@ export function VoiceCallLayout(props: {
                 onClose={() => setEdit(null)}
                 onSend={() => {
                     if (busy || !edit.text.trim()) return;
-                    props.onEdit(edit.id, edit.text.trim());
+                    props.onEdit?.(edit.id, edit.text.trim());
                     setEdit(null);
                 }}/>}
         {props.input}
