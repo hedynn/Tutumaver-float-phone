@@ -8,7 +8,7 @@ import { parseCallOutput, SINGLE_CALL_ACTIONS } from "@/lib/call-participation";
 import { useChatCallIdentity, useChatUserAvatar } from "./use-chat-user-avatar";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { ChatSession, ChatMessage, loadChatMessages, pushChatMessage, deleteChatMessagesByIds, getLatestCharacterStateValues } from "@/lib/chat-storage";
+import { ChatSession, ChatMessage, loadChatMessages, pushChatMessage, editChatMessage, deleteChatMessagesByIds, getLatestCharacterStateValues } from "@/lib/chat-storage";
 import { getStatusRegionConfig, isCustomStatusRegionActive } from "@/lib/chat-status-region";
 import { VoiceInputDialog, VoiceCallLayout } from "./voice-call-layout";
 import { parseAIResponse } from "@/lib/rich-message-parser";
@@ -366,6 +366,17 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
         finally { if (token === audioTokenRef.current) { audioAbortRef.current = null; setPlayingSubtitleId(null); if ((stateRef.current as string) !== "ENDED") setCallState("IDLE"); } }
     }, [session.contactId, playCallAudio, playingSubtitleId, setCallState]);
 
+    const editSubtitle = (id: string, text: string) => {
+        if (stateRef.current !== "IDLE" || !text.trim()) return;
+        const current = subtitles.find(item => item.id === id);
+        if (!current || current.text === text) return;
+        editChatMessage(id, text);
+        messagesRef.current = messagesRef.current.map(item => item.id === id ? {...item, content: text} : item);
+        setSubtitles(prev => prev.map(item => item.id === id ? {...item, text} : item));
+        subtitleAudioCacheRef.current.delete(id);
+        clearSpeechFailure();
+    };
+
     const deleteSubtitle = useCallback((id: string) => {
         if (["PROCESSING", "CONNECTING", "ENDED"].includes(stateRef.current)) return;
         if (!subtitles.some(s => s.id === id)) return;
@@ -453,6 +464,6 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
         <>
         {favoriteLine && <VoiceFavoriteDialog key={favoriteLine.id} draft={{kind:"call",sourceKey:`${session.id}:voice:${favoriteLine.id}`,text:originalCallSpeech(favoriteLine.text),characterId:session.contactId,role:favoriteLine.role,getAudio:async()=>subtitleAudioCacheRef.current.get(favoriteLine.id)}} onClose={()=>setFavoriteLine(null)}/> }
         {callState !== "ENDED" && <SpeechFailureNotice failure={speechFailure} onClose={clearSpeechFailure} busy={callState !== "IDLE"}/>}
-        <VoiceCallLayout name={callIdentity.name} avatar={callIdentity.avatar} userName={userNameRef.current} userAvatar={effectiveUserAvatar} lines={subtitles} playingId={playingSubtitleId} state={callState} duration={formatTime(callDuration)} queued={queuedTurns} error={replyError} onClearError={() => setReplyError(null)} onMinimize={onMinimize} onSummon={handleRegenerate} onInput={() => setInputVisible(true)} onHangup={handleHangup} incoming={initiator === "character"} onAccept={() => setCallState("IDLE")} onDecline={decline} onPlay={playSubtitle} onFavorite={id=>setFavoriteLine(subtitles.find(line=>line.id===id)||null)} onRetry={id => void runConversationTurn(id)} onDelete={deleteSubtitle} outputName={outputName} onOutput={() => { void selectCallAudioOutput().then(() => setOutputName("已选设备")).catch(error => setReplyError(error instanceof Error ? error.message : "请在系统中选择播放设备")); }} settings={<><CallVolumeControl/><p>逐句点击喇叭重听 长按台词可重试以下或删除</p><p>输入后点击召唤才生成回复</p></>} input={inputOpen && <VoiceInputDialog style={keyboardOffsetStyle} value={typedText} onChange={setTypedText} busy={callState !== "IDLE"} onSend={handleTextSubmit} onClose={closeInput}/>}/></>
+        <VoiceCallLayout name={callIdentity.name} avatar={callIdentity.avatar} userName={userNameRef.current} userAvatar={effectiveUserAvatar} lines={subtitles} playingId={playingSubtitleId} state={callState} duration={formatTime(callDuration)} queued={queuedTurns} error={replyError} onClearError={() => setReplyError(null)} onMinimize={onMinimize} onSummon={handleRegenerate} onInput={() => setInputVisible(true)} onHangup={handleHangup} incoming={initiator === "character"} onAccept={() => setCallState("IDLE")} onDecline={decline} onPlay={playSubtitle} onFavorite={id=>setFavoriteLine(subtitles.find(line=>line.id===id)||null)} onRetry={id => void runConversationTurn(id)} onEdit={editSubtitle} onDelete={deleteSubtitle} outputName={outputName} onOutput={() => { void selectCallAudioOutput().then(() => setOutputName("已选设备")).catch(error => setReplyError(error instanceof Error ? error.message : "请在系统中选择播放设备")); }} settings={<><CallVolumeControl/><p>逐句点击喇叭重听 长按台词可编辑或删除</p><p>输入后点击召唤才生成回复</p></>} input={inputOpen && <VoiceInputDialog style={keyboardOffsetStyle} value={typedText} onChange={setTypedText} busy={callState !== "IDLE"} onSend={handleTextSubmit} onClose={closeInput}/>}/></>
     </div>;
 }
