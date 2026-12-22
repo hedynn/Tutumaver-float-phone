@@ -209,7 +209,7 @@ function customStatusExample(contract: string): string {
 }
 
 /** 仅在系统指令中说明格式，不向历史回复写入可被模仿的占位内容。 */
-export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegionConfig, endsWithSticker = false): void {
+export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegionConfig, endsWithSticker = false, turnRule = ""): void {
     if (config.mode === "off") return;
     const custom = isCustomStatusRegionActive(config);
     const contract = custom ? config.contract.trim() : "";
@@ -235,6 +235,7 @@ export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegi
             "【本轮私聊格式】" + format,
             needsExample ? "本轮字段顺序如下，按契约填写实际值，不照抄空行或示例值。\n" + example : "",
             "完成后再写聊天正文。短句或表情包也不能省略心声，多条气泡共用一份。仅调用工具的中间步骤除外。",
+            turnRule,
             "历史记录中的时间戳只用于理解时间，旧回复中的状态区可能已被移除。不要模仿历史排版。只回复当前这一轮，不重演之前的对话，不输出时间戳、示例说明或占位符。",
         ].filter(Boolean).join("\n"),
     });

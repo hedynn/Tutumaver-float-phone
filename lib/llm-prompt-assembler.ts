@@ -58,6 +58,7 @@ export type LLMMessage = {
 };
 
 export interface AssemblerInput {
+    separateReplyHistory?: boolean;
     independentStory?: boolean;
     character: Character;
     history: ChatMessage[];
@@ -148,6 +149,7 @@ type PromptBlock = {
     order: number;
     marker: string;
     fromHistory?: boolean;
+    replyHistory?: { batch?: string; time: string; prefix: string };
     liveAudio?: string;
     imageUrls?: string[];
     imageUrl?: string;      // vision: image URL/data URL attached to this prompt block
@@ -475,6 +477,7 @@ function getMarkerContent(
 }
 
 function pushChronologicalShortTermBlocks(params: {
+    separateReplyHistory?: boolean;
     blocks: PromptBlock[];
     items: UnifiedRecentItem[];
     history: ChatMessage[];
@@ -579,6 +582,9 @@ function pushChronologicalShortTermBlocks(params: {
         blocks.push({
             text,
             role: isAssistantImage ? "user" : promptRole,
+            replyHistory: params.separateReplyHistory && promptRole === "assistant" && !isAssistantImage
+                ? { batch: msg.responseBatchId || msg.responseRoundId, time: ts, prefix: showTs ? ts + "\n" : "" }
+                : undefined,
             depth,
             order: 999,
             marker: `History [${item.historyIndex}]`,
@@ -904,6 +910,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
         // 历史注入被关闭：不输出 <shortTermMemory>、近期动态与聊天记录
     } else if (useChronologicalShortTerm) {
         pushChronologicalShortTermBlocks({
+            separateReplyHistory: input.separateReplyHistory,
             blocks,
             items: input.unifiedRecentItems!,
             history,
@@ -1039,6 +1046,9 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
             blocks.push({
                 text,
                 role: isAssistantImage ? "user" : promptRole,
+                replyHistory: input.separateReplyHistory && promptRole === "assistant" && !isAssistantImage
+                    ? { batch: msg.responseBatchId || msg.responseRoundId, time: ts, prefix: showTs ? ts + "\n" : "" }
+                    : undefined,
                 depth: distFromBottom,
                 order: 999,
                 marker: `History [${distFromBottom}]`,
@@ -2237,11 +2247,35 @@ export function applyEditRegex(text: string, regexGroups: RegexConfig[], placeme
 
 function assembleMessages(blocks: PromptBlock[], regexes: RegexConfig[], activeTags: string[], historyOnly: boolean) {
     const finalPayload: LLMMessage[] = [];
+    let previousReply: PromptBlock["replyHistory"];
     blocks.forEach(b => {
         const inputCtx: RegexContext = b.fromHistory
             ? { depth: b.depth, activeTags, history: true }
             : { activeTags };
-        const processedText = b.role === "tool" ? b.text : applyInputRegex(b.text, regexes, inputCtx);
+        let processedText = b.role === "tool" ? b.text : applyInputRegex(b.text, regexes, inputCtx);
+        // Preserve regex input. Move only the generated prefix out of assistant examples.
+        const reply = b.replyHistory;
+        const prefixKept = reply && (!reply.prefix || processedText.startsWith(reply.prefix));
+        if (reply?.prefix && prefixKept) {
+            processedText = processedText.slice(reply.prefix.length);
+        }
+        if (reply) {
+            if (!processedText.trim() && !b.imageUrl && !b.imageUrls?.length) return;
+            const sameTurn = previousReply && (reply.batch || previousReply.batch
+                ? reply.batch === previousReply.batch
+                : reply.time === previousReply.time);
+            // A system boundary survives both same-role merge passes. Legacy rows
+            // without batch IDs fall back to the displayed minute when available.
+            const clock = prefixKept ? reply.time : "";
+            if (!sameTurn && (clock || previousReply)) {
+                finalPayload.push({
+                    role: "system",
+                    content: clock ? `【历史角色回复时间：${clock.slice(1, -1)}】` : "【另一轮历史角色回复】",
+                    _debugMeta: { marker: "history-reply-boundary", _fromHistory: true },
+                });
+            }
+        }
+        previousReply = reply;
         const carriesNativeToolData = b.role === "tool" || Boolean(b.toolCalls?.length);
 
         const canMerge = historyOnly

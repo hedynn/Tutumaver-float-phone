@@ -102,7 +102,7 @@ import { buildUserPublicCalendarContext, buildCalendarScheduleMarker, getCurrent
 import { getWeekStartIso } from "./calendar-utils";
 import { routineConversationPrompt } from "./character-routine";
 import { buildCharacterTimeContext } from "./character-time";
-import { getPromptTimestampOptionsForTimeContext } from "./prompt-time";
+import { getPromptTimestampOptionsForTimeContext, resolvePromptTimeAware } from "./prompt-time";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { pushApiLog } from "./api-log-store";
 export { getApiLogs, clearApiLogs, type DebugInfo } from "./api-log-store";
@@ -2194,6 +2194,7 @@ export async function buildChatPromptMessages(
         
         character,
         history: promptHistory,
+        separateReplyHistory: ordinaryTextChat,
         preset,
         worldBooks,
         regexes,
@@ -2375,7 +2376,16 @@ export async function buildChatPromptMessages(
     }
     if(resolvedAppId==="chat"&&!isOfflineMode&&!options?.callFormatInstruction&&!promptProfile&&!(effectiveAppTags??[]).some(tag=>tag==="voice"||tag==="video")){const face=faceToFaceInstruction(session);if(face)llmMessages.push({role:"system",content:face});}
     if (ordinaryTextChat) {
-        addOnlineStatusFormat(llmMessages, statusRegionCfg, Boolean(stickerTurn));
+        const localTime = resolvePromptTimeAware()
+            ? promptTimeContext.characterTime || promptTimeContext.systemTime
+            : "";
+        const turnRule = (localTime ? `角色当前当地时间为${localTime}。` : "")
+            + "只写此刻发出的这一轮消息，可以连续发多条气泡。不要补写过去的回复，不要自行跳到稍后再追问，也不要假定用户已执行刚提出的建议。";
+        if (statusRegionCfg.mode === "off") {
+            llmMessages.push({ role: "system", content: turnRule + "不输出时间戳。", systemPlacement: "top-level" });
+        } else {
+            addOnlineStatusFormat(llmMessages, statusRegionCfg, Boolean(stickerTurn), turnRule);
+        }
     }
     return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
 }
