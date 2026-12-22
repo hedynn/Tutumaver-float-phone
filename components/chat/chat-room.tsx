@@ -1539,20 +1539,29 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         };
         card.style.display = "grid";
         card.style.gridTemplateColumns = "minmax(0, 1fr)";
-        card.style.gridTemplateRows = "auto minmax(0, 1fr) auto";
+        // Keep a usable editing row even during a transiently small iOS viewport.
+        card.style.gridTemplateRows = editingUserMessage ? "auto minmax(88px, 180px) auto" : "auto minmax(0, 1fr) auto";
+        if (editingUserMessage) card.style.overflowY = "auto";
         card.style.height = editingMessageId ? "auto" : "min(100%, 78vh)";
         card.style.maxHeight = "min(100%, 78vh)";
         card.style.minHeight = "0";
         field.style.minHeight = "0";
-        field.style.height = editingMessageId ? "180px" : "100%";
+        field.style.height = editingMessageId && !editingUserMessage ? "180px" : "100%";
         field.style.maxHeight = "100%";
         field.style.overflowY = "auto";
         fit();
         field.focus({ preventScroll: true });
         let frame = 0;
+        let settled = 0;
         const scheduleFit = () => {
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(fit);
+            // The phone shell can finish translating after the final viewport
+            // event without changing the overlay's border-box size.
+            if (editingUserMessage) {
+                window.clearTimeout(settled);
+                settled = window.setTimeout(fit, 400);
+            }
         };
         scheduleFit();
         const observer = new ResizeObserver(scheduleFit);
@@ -1563,6 +1572,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         window.addEventListener("scroll", scheduleFit);
         return () => {
             observer.disconnect();
+            window.clearTimeout(settled);
             cancelAnimationFrame(frame);
             viewport?.removeEventListener("resize", scheduleFit);
             viewport?.removeEventListener("scroll", scheduleFit);
