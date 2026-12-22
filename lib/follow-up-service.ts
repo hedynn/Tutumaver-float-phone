@@ -27,7 +27,7 @@ import {
     getLatestCharacterStateValues,
 } from "./chat-storage";
 import type { ChatMessage, StateValue } from "./chat-storage";
-import { generateChatCompletion, flattenCompletionResult, TimeLettersReplyRejectedError } from "./chat-engine";
+import { generateChatCompletion, flattenCompletionResult, TimeLettersReplyRejectedError, UnresolvedChatDraftError } from "./chat-engine";
 import { armFollowUpBailout, armIdleReconnectBailout, cancelBailoutKey, cancelBailoutPrefix, cancelFollowUpBailout, startBailoutHeartbeat } from "./push-bailout-client";
 import { isWithinPushQuietHours } from "./push-client";
 import {
@@ -244,6 +244,11 @@ export async function requestBackgroundChatReply(sessionId: string, lettersReque
         if (error instanceof TimeLettersReplyRejectedError) {
             window.dispatchEvent(new CustomEvent("followup-fired", { detail: { sessionId: session.id } }));
             return { ok: false, skipped: "letters_reply_rejected" };
+        }
+        if (error instanceof UnresolvedChatDraftError) {
+            pushChatMessage({ sessionId, role: "system", mediaType: "tool_notice", content: "未能安全分离模型草稿和正式回复。原文可在 API 日志查看。" });
+            window.dispatchEvent(new CustomEvent("followup-fired", { detail: { sessionId: session.id } }));
+            return { ok: false, skipped: "unresolved_draft" };
         }
         console.error("[BackgroundReply] Error:", error);
         const errorMsg = pushChatMessage({

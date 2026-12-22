@@ -7,11 +7,12 @@ for(const k of ["window","document","localStorage","CustomEvent","StorageEvent",
 const fixture=String.raw`
 export {createLettersEngine} from "./lib/time-letters";
 export {connectLetters} from "./lib/time-letters-events";
+export {saveStatusRegionConfig} from "./lib/chat-status-region";
 export {hydrateKvDb} from "./lib/kv-db";
 export {saveBindingConfig,loadBindingConfig,saveApiConfigs} from "./lib/settings-storage";
 export {saveCharacters} from "./lib/character-storage";
 export {saveChatSessions,loadChatMessages,pushChatMessage} from "./lib/chat-storage";
-export {generateChatCompletion} from "./lib/chat-engine";
+export {generateChatCompletion,sendLLMToolRequest,sendLLMToolStreamRequest} from "./lib/chat-engine";
 export {requestBackgroundChatReply} from "./lib/follow-up-service";
 `;
 const build=esbuild.buildSync({stdin:{contents:fixture,resolveDir:process.cwd()},jsx:"automatic",bundle:true,platform:"node",write:false});
@@ -37,7 +38,8 @@ global.fetch=async (url,init)=>{
   a.saveApiConfigs([{id:"api",provider:"custom",apiKey:"dummy-no-network",baseUrl:"https://provider.invalid/v1",defaultModel:"test",enableNativeTools:false,enableImageRecognition:false,enableImageGeneration:false}]);
   a.saveBindingConfig({...a.loadBindingConfig(),globalDefaults:{apiConfigId:"api"}},false);
   const session={id,contactId:"fixture-c",name:"样本",createdAt:stamp,updatedAt:stamp,isGroup:false,streamOnline:false};
-  a.saveChatSessions([session]);a.pushChatMessage({sessionId:id,role:"user",content:"下午见",createdAt:stamp});
+  a.saveChatSessions([session]);
+  a.saveStatusRegionConfig(id,{mode:"custom",contract:"填写[状态栏]字段[/状态栏]",renderHtml:"<p>{{字段}}</p>",previewRaw:""});a.pushChatMessage({sessionId:id,role:"user",content:"下午见",createdAt:stamp});
   const storage={}, key="character-time-state-v2";
   const engine=a.createLettersEngine({signal:new AbortController().signal,isRoomOffline:()=>false,toast:()=>{},getChatDirectory:()=>({sessions:[session],contacts:[]}),loadCharacters:()=>[{id:"fixture-c",name:"样本"}],loadChatMessages:a.loadChatMessages,delay:()=>{},every:()=>{},read:k=>storage[k],write:(k,v)=>{storage[k]=v},settings:()=>({}),setSetting:()=>{},recognize:async()=>{throw Error("unexpected recognition")}});
   a.connectLetters(engine);
@@ -135,6 +137,56 @@ global.fetch=async (url,init)=>{
     assert.ok(a.loadChatMessages(id).some(message=>message.content===output));
   }
   assert.equal(calls.length,10);
+  // Mock provider transcript: the shared reply boundary runs before any
+  // draft card/action can be interpreted, including on the Letters background path.
+  const panel="[状态栏]\n自定义栏=平静\n[/状态栏]";
+  const mixed="考虑当前上下文和角色状态：\n检查规则：\n不生成卡片。\n\n组织聊天消息正文：\n"+
+    "[照片:这是示例]\n[邀请见面]说明=这也是示例[/邀请见面]\n[资料更新]\n\n"+
+    panel+"\n旧草稿。\n\n让我们连续发出两个 \x60append_chunk\x60 调用。\n"+
+    panel+"\n新正文。\n\n还有一条。";
+  for(const streaming of [false,true]){
+    session.streamOnline=streaming;
+    a.saveChatSessions([session]);
+    const name=streaming?"transcript-stream":"transcript-json";
+    setupProactive(name);
+    output=mixed;
+    assert.deepEqual(await a.requestBackgroundChatReply(id,name),{ok:true});
+    const persisted=a.loadChatMessages(id).filter(message=>message.lettersRequestId===name);
+    assert.deepEqual(persisted.map(message=>message.content),["新正文。","还有一条。"]);
+    assert.equal(persisted[0].statusPanel,"自定义栏=平静");
+    assert.ok(persisted.every(message=>!message.mediaType));
+    assert.equal(Boolean(calls.at(-1)[1].stream),streaming);
+    if(streaming) assert.ok(storage[key].pendingNativeReplies[id]?.streamChunkCount>0,"buffered tokens must count as provider activity before delivery");
+  }
+  assert.equal(calls.length,12);
+  // Native-tool transport receives the same content shape as the reported reply,
+  // with no actual tool calls. Test raw logging, output, and preview separately.
+  const config={id:"provider",provider:"custom",apiKey:"dummy-no-network",baseUrl:"https://provider.invalid/v1",defaultModel:"test"};
+  const request=[{role:"user",content:"现在有空吗？"}];
+  for(const streaming of [false,true]){
+    let preview="";
+    const args=[config,null,request,[],[],{characterName:"样本"},{appId:"chat",debugSessionId:id}];
+    const result=streaming
+      ? await a.sendLLMToolStreamRequest(...args,{onDelta:text=>{preview+=text}})
+      : await a.sendLLMToolRequest(...args);
+    assert.equal(result.content,panel+"\n新正文。\n\n还有一条。");
+    assert.equal(JSON.parse(result.rawResponse).content,mixed);
+    assert.deepEqual(result.toolCalls,[]);
+    if(streaming) assert.equal(preview,result.content);
+  }
+  assert.equal(calls.length,14);
+
+  // A successful provider request with no trustworthy final text is neither
+  // a delivery nor a network error. It does not write draft cards or reroll.
+  const beforeBlocked=a.loadChatMessages(id).filter(message=>message.role==="assistant").length;
+  const dueBlocked=setupProactive("unresolved-draft");
+  output='Thinking process:\nExample tags: [照片:示例], [邀请见面], [资料更新]. No final answer.';
+  assert.deepEqual(await a.requestBackgroundChatReply(id,"unresolved-draft"),{ok:false,skipped:"unresolved_draft"});
+  assert.equal(calls.length,15);
+  assert.equal(storage[key].pendingNativeReplies[id],undefined);
+  assert.ok(storage[key].sessions[id].nextProactiveAt>dueBlocked);
+  assert.equal(storage[key].sessions[id].proactiveRetryAfter,0);
+  assert.equal(a.loadChatMessages(id).filter(message=>message.role==="assistant").length,beforeBlocked);
   console.log("PASS: stale proactive work makes zero API calls before generation and leaves no stale bubbles after generation or just before storage; catchup, other-role isolation, failed normal replies, fulfillment, follow-up and editable mixed content remain intact");
   dom.window.close();process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)})

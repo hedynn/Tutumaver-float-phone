@@ -43,7 +43,22 @@ export type ActionContext = {
 
 // ── Parser ──
 
-const ACTION_TAGS = ["朋友圈", "群消息", "评论", "回复", "消息", "私信", "资料更新"] as const;
+const ACTION_TAGS = ["朋友圈", "群消息", "评论", "回复", "消息", "私信", "资料更新", "关系建议"] as const;
+type ActionType = typeof ACTION_TAGS[number];
+
+function needsObjectPayload(type: ActionType): boolean {
+    return type === "资料更新" || type === "关系建议";
+}
+
+function isJsonObjectPayload(text: string): boolean {
+    if (!text.startsWith("{") || !text.endsWith("}")) return false;
+    try {
+        const value: unknown = JSON.parse(text);
+        return value !== null && typeof value === "object" && !Array.isArray(value);
+    } catch {
+        return false;
+    }
+}
 
 function normalizeActionQuotes(text: string): string {
     return text.replace(/[\u201C\u201D\u2018\u2019\u300C\u300D]/g, "\"");
@@ -57,20 +72,17 @@ function unwrapActionTarget(text: string): string {
     return trimmed;
 }
 
-function parseActionHeader(header: string): { actor?: string; type: string; target?: string } | null {
+function parseActionHeader(header: string): { actor?: string; type: ActionType; target?: string } | null {
     let rest = normalizeActionQuotes(header).trim();
     let actor: string | undefined;
 
     const actorMatch = /^"([^"]+)"\s*([\s\S]*)$/.exec(rest);
     if (actorMatch) {
-        const actorRest = actorMatch[2].trim();
-        if (ACTION_TAGS.some(tag => actorRest.startsWith(tag))) {
-            actor = actorMatch[1].trim();
-            rest = actorRest;
-        }
+        actor = actorMatch[1].trim();
+        rest = actorMatch[2].trim();
     }
 
-    const type = ACTION_TAGS.find(tag => rest.startsWith(tag));
+    const type = ACTION_TAGS.find(tag => rest === tag || (rest.startsWith(tag) && /[\s"]/.test(rest[tag.length])));
     if (!type) return null;
 
     const targetText = rest.slice(type.length).trim();
@@ -91,96 +103,148 @@ function removeActionRanges(text: string, ranges: Array<{ start: number; end: nu
     return result;
 }
 
-function collectActionBlocks(text: string, requireClosingTag: boolean): {
-    actions: ActionTag[];
-    ranges: Array<{ start: number; end: number }>;
-} {
-    const actions: ActionTag[] = [];
-    const ranges: Array<{ start: number; end: number }> = [];
-    const openTagPattern = /\[([^\]\n]+)\]/g;
+type ActionRange = { type: ActionType; start: number; end: number };
+type ActionHeader = NonNullable<ReturnType<typeof parseActionHeader>>;
+type ActionOpening = ActionHeader & { start: number; end: number };
 
-    let match: RegExpExecArray | null;
-    while ((match = openTagPattern.exec(text)) !== null) {
-        const parsed = parseActionHeader(match[1]);
-        if (!parsed) continue;
-
-        const contentStart = openTagPattern.lastIndex;
-        const closingTag = `[/${parsed.type}]`;
-        const closingStart = text.indexOf(closingTag, contentStart);
-
-        if (closingStart < 0) {
-            if (requireClosingTag) continue;
-
-            const content = text.slice(contentStart).trim();
-            if (!content) continue;
-
-            actions.push({ ...parsed, content, rawText: text.slice(match.index) });
-            ranges.push({ start: match.index, end: text.length });
-            break;
+// Lex the whole bracket token so a nested example in a rich quote does not
+// turn into a real action. Quoted names and bracketed text may contain ']'.
+function bracketEnd(text: string, start: number): number {
+    let depth = 1;
+    const quoted = /"(?:[^"\\\r\n]|\\.)*"/y;
+    for (let i = start + 1; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === "\n" || ch === "\r") break;
+        if (ch === '"') {
+            quoted.lastIndex = i;
+            if (quoted.test(text)) { i = quoted.lastIndex - 1; continue; }
         }
+        if (ch === "[") depth++;
+        if (ch === "]" && --depth === 0) return i + 1;
+    }
+    return start + 1;
+}
 
-        const end = closingStart + closingTag.length;
-        const content = text.slice(contentStart, closingStart).trim();
-        actions.push({ ...parsed, content, rawText: text.slice(match.index, end) });
-        ranges.push({ start: match.index, end });
-        openTagPattern.lastIndex = end;
+function* unfencedActionText(text: string): Generator<{ offset: number; source: string }> {
+    let cursor = 0;
+    let fence = "";
+    for (const line of text.matchAll(/^ {0,3}(\x60{3,}|~{3,})([^\r\n]*)\r?$/gm)) {
+        const marker = line[1];
+        if (!fence) {
+            yield { offset: cursor, source: text.slice(cursor, line.index) };
+            fence = marker;
+        } else if (marker.startsWith(fence) && !line[2].trim()) {
+            fence = "";
+            cursor = line.index + line[0].length;
+        }
+    }
+    if (!fence) yield { offset: cursor, source: text.slice(cursor) };
+}
+
+function* actionHeaders(text: string): Generator<{ header: string; start: number; end: number }> {
+    // Scan multiline inline code only between fence delimiters. An unmatched
+    // backtick in prose must not hide the beginning/end of a fenced example.
+    const tokens = /(?<!\x60)(\x60+)(?!\x60)[\s\S]*?(?<!\x60)\1(?!\x60)|\\\[|"(?:[^"\\\r\n]|\\.)*"|(?<![A-Za-z0-9_'])'(?:[^'\\\r\n]|\\.)*'(?![A-Za-z0-9_'])|“[^”\r\n]*”|‘[^’\r\n]*’|「[^」\r\n]*」|『[^』\r\n]*』|《[^》\r\n]*》|\[/gu;
+    for (const { offset, source } of unfencedActionText(text)) {
+        tokens.lastIndex = 0;
+        let token: RegExpExecArray | null;
+        while ((token = tokens.exec(source))) {
+            if (token[0] !== "[") continue;
+            const start = token.index;
+            const lineStart = source.lastIndexOf("\n", start - 1) + 1;
+            if (/^(?: {4}| {0,3}\t|\s*>)/.test(source.slice(lineStart, start))) continue;
+            const end = bracketEnd(source, start);
+            if (end === start + 1) {
+                const nextLine = source.indexOf("\n", end);
+                tokens.lastIndex = nextLine === -1 ? source.length : nextLine;
+                continue;
+            }
+            tokens.lastIndex = end;
+            yield { header: source.slice(start + 1, end - 1).trim(), start: offset + start, end: offset + end };
+        }
+    }
+}
+
+function collectActionBlocks(text: string): { actions: ActionTag[]; ranges: ActionRange[] } {
+    const actions: ActionTag[] = [];
+    const ranges: ActionRange[] = [];
+    const pending = new Map<ActionType, ActionOpening[]>();
+    const paired: Array<{ opening: ActionOpening; bodyEnd: number; end: number }> = [];
+    let ordinaryOpenings = 0;
+    let disputedBoundary = false;
+    for (const { header, start, end } of actionHeaders(text)) {
+        if (header.startsWith("/")) {
+            const type = ACTION_TAGS.find(tag => tag === header.slice(1));
+            if (!type) continue;
+            const opening = pending.get(type)?.pop();
+            if (!opening) { disputedBoundary = true; continue; }
+            paired.push({ opening, bodyEnd: start, end });
+            continue;
+        }
+        const parsed = parseActionHeader(header);
+        if (!parsed) continue;
+        if (parsed.type !== "关系建议") ordinaryOpenings++;
+        // Even an invalid action is a syntactic barrier: its close must
+        // never be borrowed by an earlier, unclosed operation.
+        const openings = pending.get(parsed.type) ?? [];
+        if (!pending.has(parsed.type)) pending.set(parsed.type, openings);
+        openings.push({ ...parsed, start, end });
     }
 
+    // A complete outer action owns its payload. A complete tag inside that
+    // payload is not a second action. Crossed spans have no trustworthy owner.
+    paired.sort((a, b) => a.opening.start - b.opening.start);
+    for (let i = 0; i < paired.length;) {
+        const outer = paired[i++];
+        let edge = outer.end;
+        while (i < paired.length && paired[i].opening.start < edge) {
+            edge = Math.max(edge, paired[i++].end);
+        }
+        if (edge === outer.end) append(outer.opening, outer.bodyEnd, outer.end);
+        else disputedBoundary = true;
+    }
+
+    // Preserve the unambiguous legacy one-block form. If syntax was crossed,
+    // malformed, or inline, do not interpret the rest of the reply as data.
+    const unclosed = [...pending.values()].flat();
+    const legacy = unclosed[0];
+    if (!disputedBoundary && ordinaryOpenings === 1 && unclosed.length === 1 && legacy && !needsObjectPayload(legacy.type)) {
+        const lineStart = text.lastIndexOf("\n", legacy.start - 1) + 1;
+        const lineEnd = text.indexOf("\n", legacy.end);
+        const firstBodyLine = text.slice(legacy.end, lineEnd === -1 ? text.length : lineEnd).trim();
+        const hasLaterParagraph = /\n[ \t]*\r?\n\s*\S/.test(text.slice(legacy.end));
+        const punctuationThenParagraph = hasLaterParagraph && /^[\p{P}\p{S}]+$/u.test(firstBodyLine);
+        if (!text.slice(lineStart, legacy.start).trim() && !punctuationThenParagraph) {
+            append(legacy, text.length, text.length);
+        }
+    }
+
+    function append({ start, end: bodyStart, ...action }: ActionOpening, bodyEnd: number, end: number) {
+        const content = text.slice(bodyStart, bodyEnd).trim();
+        if (action.type === "资料更新" && !profileUpdateDestination(action.target)) return;
+        if (needsObjectPayload(action.type) && !isJsonObjectPayload(content)) return;
+        ranges.push({ type: action.type, start, end });
+        if (content) actions.push({ ...action, content, rawText: text.slice(start, end) });
+    }
     return { actions, ranges };
 }
 
-/**
- * Extract action tags from LLM output text.
- * Returns the clean text (with all action tags stripped) and an array of parsed actions.
- *
- * Supported formats:
- *   [朋友圈]内容[/朋友圈]                     — single-person
- *   ["角色名"朋友圈]内容[/朋友圈]              — group (actor)
- *   [评论 "关键词"]内容[/评论]                  — single-person
- *   ["角色名"评论 "关键词"]内容[/评论]          — group (actor + target)
- *   [回复 "关键词"]内容[/回复]                  — single-person
- *   ["角色名"回复 "关键词"]内容[/回复]          — group (actor + target)
- *   [消息]内容[/消息]                          — single-person
- *   ["角色名"私信]内容[/私信]                  — group (actor)
- *   [群消息 "群名"]内容[/群消息]                — cross-context
- */
-/** Hide only relationship review metadata without altering other action tags. */
+/** Hide complete relationship review metadata without altering other action tags. */
 export function stripRelationshipReviewTags(text: string): string {
-    return text.replace(/\[(?:["“]([^"”]+)["”]\s*)?关系建议\]([\s\S]*?)\[\/关系建议\]/g, "")
-        .replace(/\[(?:["“][^"”]+["”]\s*)?关系建议\][\s\S]*$/g, "").trim();
+    const { ranges } = collectActionBlocks(text);
+    return removeActionRanges(text, ranges.filter(range => range.type === "关系建议")).trim();
 }
 
+/** Extract flat, paired action blocks and keep the remaining conversation. */
 export function parseActionTags(text: string): {
     cleanText: string;
     actions: ActionTag[];
 } {
-    // Review metadata is closed-only; malformed/open blocks are hidden but never executed.
-    const reviewActions: ActionTag[] = [];
-    const visible = text.replace(/\[(?:["“]([^"”]+)["”]\s*)?关系建议\]([\s\S]*?)\[\/关系建议\]/g, (rawText, actor, content) => {
-        reviewActions.push({type:"关系建议", actor, content:content.trim(),rawText}); return "";
-    }).replace(/\[(?:["“][^"”]+["”]\s*)?关系建议\][\s\S]*$/g, "");
-    let cleanText = visible;
-
-    // Normalize smart/curly quotes to ASCII quotes for reliable matching.
-    const normalized = normalizeActionQuotes(visible);
-    let { actions, ranges } = collectActionBlocks(normalized, true);
-
-    if (actions.length > 0) {
-        cleanText = removeActionRanges(normalized, ranges).trim();
-    }
-
-    // Fallback: open tag without closing tag (AI omitted [/TAG]) — take content to end of text
-    if (actions.length === 0) {
-        ({ actions, ranges } = collectActionBlocks(normalized, false));
-        if (actions.length > 0) {
-            cleanText = removeActionRanges(normalized, ranges).trim();
-        }
-    }
-
-    // Strip action shells (AI hallucination cleanup)
-    cleanText = stripEmptyActionShells(cleanText);
-
-    return { cleanText, actions: [...reviewActions, ...actions] };
+    const { ranges, actions } = collectActionBlocks(text);
+    return {
+        cleanText: stripEmptyActionShells(removeActionRanges(text, ranges)),
+        actions,
+    };
 }
 
 
@@ -280,19 +344,25 @@ export async function dispatchActions(
 }
 
 
+function profileUpdateDestination(target: string | undefined): "chat" | "weverse" | "lysn" | undefined {
+    switch (target?.trim().toLowerCase()) {
+        case "chat": return "chat";
+        case "wvs":
+        case "weverse": return "weverse";
+        case "lysn":
+        case "bubble": return "lysn";
+        default: return undefined;
+    }
+}
+
 async function dispatchProfileUpdate(action: ActionTag, context: ActionContext): Promise<void> {
-    // Profile 行为从沟通渠道发起；当前开放 Chat -> Chat/WVS，后续 LYSN 可复用同一个动作壳。
+    // Profile actions only dispatch from Chat.
     if (context.sourceEngine !== "chat") return;
-    const target = (action.target || "").trim().toLowerCase();
-    if (target === "chat") {
-        await applyAutonomousChatProfileAction(context.characterId, action.content);
-        return;
+    switch (profileUpdateDestination(action.target)) {
+        case "chat": await applyAutonomousChatProfileAction(context.characterId, action.content); break;
+        case "weverse": await applyAutonomousWeverseProfileAction(context.characterId, action.content); break;
+        case "lysn": await applyLysnProfileAction(context.characterId, action.content); break;
     }
-    if (target === "wvs" || target === "weverse") {
-        await applyAutonomousWeverseProfileAction(context.characterId, action.content);
-        return;
-    }
-    if (target === "lysn" || target === "bubble") await applyLysnProfileAction(context.characterId, action.content);
 }
 
 /**

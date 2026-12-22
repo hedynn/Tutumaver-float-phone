@@ -52,7 +52,7 @@ import { StickerSearchSuggest } from "./sticker-search-suggest";
 import { StateValuesPanel } from "./state-values-panel";
 import {FACE_SCENE_ID,faceActionText,parseUserFaceAction,canQuoteChatMessage} from "@/lib/chat-face-to-face";
 import { ChatStateTrigger } from "./chat-state-dialog";
-import { generateChatCompletion, generateOfflineChatCompletion, flattenCompletionResult, TimeLettersReplyRejectedError } from "@/lib/chat-engine";
+import { generateChatCompletion, generateOfflineChatCompletion, flattenCompletionResult, TimeLettersReplyRejectedError, UnresolvedChatDraftError } from "@/lib/chat-engine";
 import { offlineSpeakerMap } from "@/lib/offline-speakers";
 import { RotateCcw, Volume2, History } from "lucide-react";
 import { compactOfflineParagraphs, OfflineDialogueText } from "./offline-dialogue-text";
@@ -1511,9 +1511,12 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const [editingContent, setEditingContent] = useState("");
     const [editingResponseBatchId, setEditingResponseBatchId] = useState<string | null>(null);
     const [editingResponseRoundId, setEditingResponseRoundId] = useState<string | null>(null);
+    const [draftRecovery, setDraftRecovery] = useState<{ sessionId: string; text: string } | null>(null);
+    const activeDraftRecovery = draftRecovery?.sessionId === session.id ? draftRecovery : null;
+    useEffect(() => { setDraftRecovery(null); }, [session.id]);
     const editingMessage = editingMessageId ? messages.find(m => m.id === editingMessageId) : null;
     const editingUserMessage = editingMessage?.role === "user";
-    const editorId = editingMessageId || editingResponseBatchId || editingResponseRoundId;
+    const editorId = activeDraftRecovery ? "draft-recovery" : editingMessageId || editingResponseBatchId || editingResponseRoundId;
     const editorViewport = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
         const layer = editorViewport.current;
@@ -4331,6 +4334,19 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             }
         } catch (error: any) {
             if (!isCurrentGeneration() || isAbortLikeError(error) || error instanceof TimeLettersReplyRejectedError) return;
+            if (error instanceof UnresolvedChatDraftError) {
+                if (!lettersRequestId && mountedRef.current && isChatRoomElementVisible(wrapperRef.current)) {
+                    setDraftRecovery({ sessionId: session.id, text: error.original });
+                }
+                const notice = pushChatMessage({
+                    sessionId: session.id,
+                    role: "system",
+                    mediaType: "tool_notice",
+                    content: "未能安全分离模型草稿和正式回复。原文可在 API 日志查看。",
+                });
+                setMessages(prev => [...prev, notice]);
+                return;
+            }
             const errorMsg = pushChatMessage({
                 sessionId: session.id,
                 role: "system",
@@ -7471,7 +7487,31 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 </div>
             )}
 
-            {editingMessageId && (
+            {activeDraftRecovery && (
+                <div ref={editorViewport} className="chat-html-overlay" onClick={() => setDraftRecovery(null)}>
+                    <div role="dialog" aria-modal="true" aria-label="恢复回复原文"
+                        className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"
+                        onKeyDown={event => { if (event.key === "Escape") setDraftRecovery(null); }}
+                        onClick={event => event.stopPropagation()}>
+                        <div className="flex flex-col gap-1">
+                            <span className="menu-label">恢复回复原文</span>
+                            <span className="menu-desc !mt-0">未识别到可靠的正式回复。可编辑、复制；不会写入聊天，也不会触发动作。原文仍可在 API 日志查看。</span>
+                        </div>
+                        <textarea
+                            aria-label="模型原文"
+                            value={activeDraftRecovery.text}
+                            onChange={event => setDraftRecovery({ sessionId: session.id, text: event.target.value })}
+                            className="w-full min-h-[180px] max-h-[52vh] resize-none rounded-2xl border border-[var(--c-border)] bg-[var(--c-input)] px-4 py-3 ts-14 text-[var(--c-text)] outline-none"
+                        />
+                        <div className="flex justify-end gap-2">
+                            <button type="button" className="ui-btn ui-btn-outline" onClick={() => setDraftRecovery(null)}>关闭</button>
+                            <button type="button" className="ui-btn ui-btn-primary" onClick={() => copyTextToClipboard(activeDraftRecovery.text)}>复制</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {!activeDraftRecovery && editingMessageId && (
                 <div ref={editorViewport} className="chat-html-overlay" onClick={() => { setEditingMessageId(null); setEditingContent(""); }}>
                     <div
                         className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"
@@ -7511,7 +7551,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 </div>
             )}
 
-            {(editingResponseBatchId || editingResponseRoundId) && (
+            {!activeDraftRecovery && (editingResponseBatchId || editingResponseRoundId) && (
                 <div ref={editorViewport} className="chat-html-overlay" onClick={closeReplyEditor}>
                     <div
                         className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"

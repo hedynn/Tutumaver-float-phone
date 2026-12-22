@@ -62,7 +62,7 @@ import {
 import {faceToFaceInstruction} from "./chat-face-to-face";
 import { assemblePromptPayload, applyOutputRegex, type LLMMessage, type LLMContentPart } from "./llm-prompt-assembler";
 import { MacroEngine, postProcessTrim } from "./macro-engine";
-import { getStatusRegionConfig, addOnlineStatusFormat, ONLINE_STATUS_MARKER, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
+import { getStatusRegionConfig, isCustomStatusRegionActive, addOnlineStatusFormat, ONLINE_STATUS_MARKER, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
 import {
     buildProviderDebugMessages,
     buildProviderRequest,
@@ -127,6 +127,35 @@ export class ChatEngineError extends Error {
         super(message);
         this.name = "ChatEngineError";
     }
+}
+
+export class UnresolvedChatDraftError extends ChatEngineError {
+    constructor(readonly original: string) {
+        super("未能安全分离模型草稿和正式回复；原文已保留，未作为聊天发送。");
+        this.name = "UnresolvedChatDraftError";
+    }
+}
+
+function makeChatReplyFilter(purpose: string, options?: { appTags?: string[]; debugSessionId?: string }) {
+    const enabled = purpose === "chat" && !options?.appTags?.includes("offline");
+    const config = enabled && options?.debugSessionId ? getStatusRegionConfig(options.debugSessionId) : undefined;
+    const mode = config ? (config.mode === "off" ? "off" : isCustomStatusRegionActive(config) ? "custom" : "native") : undefined;
+    return createChatReplyFilter(enabled, mode);
+}
+
+function checkUnresolvedChatDraft(
+    reply: ReturnType<typeof createChatReplyFilter>,
+    config: ApiConfig,
+    characterName: string | undefined,
+    options: Parameters<typeof apiLogChannelFor>[0],
+    reasoning?: string,
+): void {
+    const text = reply.unresolvedDraft;
+    if (!text) return;
+    // Never round-trip unresolved text through a response plugin, formatter,
+    // renderer, or tool parser. Keep the exact bytes in the existing raw log.
+    pushApiLog({ ...apiLogChannelFor(options), model: config.defaultModel, characterName, messages: [], rawResponse: text, reasoning });
+    throw new UnresolvedChatDraftError(text);
 }
 
 export { TimeLettersReplyRejectedError } from "./time-letters-events";
@@ -850,10 +879,25 @@ function emptyResponseDetails(data: unknown): {
     return { finishReason, blockReason, safetyRatings, message };
 }
 
-function checkChatReply(original: string | undefined, output: string, model: string, characterName?: string, options?: Parameters<typeof apiLogChannelFor>[0]) {
-    if (!original || output.trim()) return;
-    pushApiLog({ ...apiLogChannelFor(options), model, characterName, messages: [], rawResponse: original });
-    throw new ChatEngineError("模型返回了草稿，未能识别正式回复，请重试。");
+type ChatStreamScope = { debugSessionId?: string; lettersRequestId?: string };
+
+function emitChatStreamDelta(chunk: string, purpose: string, options?: ChatStreamScope) {
+    const sessionId = options?.debugSessionId;
+    currentLetters()?.stream({ sessionId, purpose, requestId: options?.lettersRequestId });
+    emitChatPluginEvent("llm.streamChunk", { chunk, sessionId, purpose });
+}
+
+// Draft separation can hold the UI output even while the provider is working.
+// Record the first real delta for Time Letters without sending provider text or tool arguments.
+function observeLettersProviderStream(purpose: string, options?: ChatStreamScope) {
+    if (!options?.debugSessionId || !options.lettersRequestId || purpose !== "chat") return undefined;
+    const { debugSessionId: sessionId, lettersRequestId: requestId } = options;
+    let seen = false;
+    return () => {
+        if (seen) return;
+        seen = true;
+        currentLetters()?.stream({ sessionId, purpose, requestId });
+    };
 }
 
 async function readSseStream(
@@ -863,6 +907,7 @@ async function readSseStream(
     callbacks?: ChatCompletionStreamCallbacks,
     stripTimestamps = true,
     onUsage?: (usage: unknown) => void,
+    onProviderActivity?: () => void,
 ): Promise<{ content: string; rawResponse: string }> {
     if (!response.body) throw new ChatEngineError("流式响应没有 body。");
     const reader = response.body.getReader();
@@ -882,6 +927,7 @@ async function readSseStream(
     const handleParsed = async (parsed: unknown) => {
         onUsage?.(parsed);
         const parts = parseProviderStreamDelta(providerKind, parsed);
+        if (parts.reasoning || parts.content) onProviderActivity?.();
         if (parts.reasoning) {
             await callbacks?.onReasoningDelta?.(parts.reasoning);
         }
@@ -952,7 +998,7 @@ export async function sendLLMStreamRequest(
     callbacks?: ChatCompletionStreamCallbacks,
 ): Promise<ChatCompletionStreamResult> {
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = createChatReplyFilter(pluginPurpose === "chat" && !options?.appTags?.includes("offline"));
+    const reply = makeChatReplyFilter(pluginPurpose, options);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -966,8 +1012,7 @@ export async function sendLLMStreamRequest(
     const pluginCallbacks: ChatCompletionStreamCallbacks | undefined = callbacks ? {
         ...callbacks,
         onDelta: (text: string) => {
-            currentLetters()?.stream({ chunk: text, sessionId: options?.debugSessionId, purpose: pluginPurpose });
-            emitChatPluginEvent("llm.streamChunk", { chunk: text, sessionId: options?.debugSessionId, purpose: pluginPurpose });
+            emitChatStreamDelta(text, pluginPurpose, options);
             return originalOnDelta?.(text);
         },
     } : undefined;
@@ -996,9 +1041,9 @@ export async function sendLLMStreamRequest(
             },
         };
         let streamUsage: DebugTokenUsage = {};
-        const { content: streamedContent, rawResponse } = await readSseStream(reply, response, request.providerKind, streamLogCallbacks, !options?.skipTimestampStrip, value => { streamUsage = mergeDebugStreamUsage(streamUsage, value); });
+        const { content: streamedContent, rawResponse } = await readSseStream(reply, response, request.providerKind, streamLogCallbacks, !options?.skipTimestampStrip, value => { streamUsage = mergeDebugStreamUsage(streamUsage, value); }, observeLettersProviderStream(pluginPurpose, options));
         finishDebugTokenRound(tokenSnapshot.id, streamUsage, (reply.original ?? streamedContent) + streamedReasoning);
-        checkChatReply(reply.original, streamedContent, config.defaultModel, meta?.characterName, options);
+        checkUnresolvedChatDraft(reply, config, meta?.characterName, options, streamedReasoning);
         if (!streamedContent.trim()) {
             throw new ChatEngineError("流式响应没有解析到文本增量。");
         }
@@ -1083,7 +1128,7 @@ export async function sendLLMRequest(
     },
 ): Promise<string> {
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = createChatReplyFilter(pluginPurpose === "chat" && !options?.appTags?.includes("offline"));
+    const reply = makeChatReplyFilter(pluginPurpose, options);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -1159,7 +1204,7 @@ export async function sendLLMRequest(
             } catch { /* Diagnostics must not interrupt generation. */ }
         }
         let rawOutput = reply.push(parsed.content || "") + reply.flush();
-        checkChatReply(reply.original, rawOutput, config.defaultModel, meta?.characterName, options);
+        checkUnresolvedChatDraft(reply, config, meta?.characterName, options, parsed.reasoning);
 
         if (parsed.reasoning) {
             try { options?.onReasoning?.(parsed.reasoning); } catch { /* 捕获回调异常，不影响主流程 */ }
@@ -1330,7 +1375,7 @@ export async function sendLLMToolStreamRequest(
 ): Promise<LLMToolRequestResult> {
     void regexes;
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = createChatReplyFilter(pluginPurpose === "chat" && !options?.appTags?.includes("offline"));
+    const reply = makeChatReplyFilter(pluginPurpose, options);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -1368,10 +1413,12 @@ export async function sendLLMToolStreamRequest(
         // 容错解析：中转把超长工具参数 JSON 行切开时做碎片重组，
         // 不再因单行 JSON Parse error 杀掉整条流（写 APP 大参数时高发）
         const sseParser = createSseJsonParser();
+        const onProviderActivity = observeLettersProviderStream(pluginPurpose, options);
         const handleParsedDelta = async (data: unknown) => {
             streamUsage = mergeDebugStreamUsage(streamUsage, data);
             {
                     const delta = parseProviderStreamDelta(request.providerKind, data);
+                    if (delta.reasoning || delta.content || delta.toolCallDeltas?.length) onProviderActivity?.();
                     if (delta.reasoning) {
                         reasoning += delta.reasoning;
                         await callbacks?.onReasoningDelta?.(delta.reasoning);
@@ -1380,8 +1427,7 @@ export async function sendLLMToolStreamRequest(
                         const cleanDelta = contentStripper.push(reply.push(delta.content));
                         if (cleanDelta) {
                             content += cleanDelta;
-                            currentLetters()?.stream({ chunk: cleanDelta, sessionId: options?.debugSessionId, purpose: pluginPurpose });
-                            emitChatPluginEvent("llm.streamChunk", { chunk: cleanDelta, sessionId: options?.debugSessionId, purpose: pluginPurpose });
+                            emitChatStreamDelta(cleanDelta, pluginPurpose, options);
                             await callbacks?.onDelta?.(cleanDelta);
                         }
                     }
@@ -1432,21 +1478,24 @@ export async function sendLLMToolStreamRequest(
         if (finalContent) {
             content += finalContent;
             if (reply.original) {
-                currentLetters()?.stream({ chunk: finalContent, sessionId: options?.debugSessionId, purpose: pluginPurpose });
-                emitChatPluginEvent("llm.streamChunk", { chunk: finalContent, sessionId: options?.debugSessionId, purpose: pluginPurpose });
+                emitChatStreamDelta(finalContent, pluginPurpose, options);
             }
             await callbacks?.onDelta?.(finalContent);
         }
-        checkChatReply(reply.original, content, config.defaultModel, meta?.characterName, options);
-        content = await applyChatPluginLlmResponse(content, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)content=applyPhoneControl(phoneOwner,content);
+        const { calls: toolCalls, truncatedNames } = finalizeStreamToolCalls(toolDrafts);
+        finishDebugTokenRound(tokenSnapshot.id, streamUsage, (reply.original ?? content) + reasoning + (toolCalls.length ? JSON.stringify(toolCalls) : ""));
+        if (reply.unresolvedDraft && (!toolCalls.length || options?.lettersRequestId)) {
+            checkUnresolvedChatDraft(reply, config, meta?.characterName, options, reasoning);
+        }
+        if (!reply.unresolvedDraft) {
+            content = await applyChatPluginLlmResponse(content, pluginPurpose, options?.debugSessionId);
+            if(phoneOwner&&!options?.lettersRequestId)content=applyPhoneControl(phoneOwner,content);
+        }
 
         const sanitizedMessages = request.messagesForLog.map(m => ({
             ...m,
             content: typeof m.content === "string" ? m.content : "[vision: 含图片的多模态消息]",
         }));
-        const { calls: toolCalls, truncatedNames } = finalizeStreamToolCalls(toolDrafts);
-        finishDebugTokenRound(tokenSnapshot.id, streamUsage, (reply.original ?? content) + reasoning + (toolCalls.length ? JSON.stringify(toolCalls) : ""));
         const logEntryRaw = JSON.stringify({ content: reply.original ?? content, reasoning, toolCalls, raw: rawResponse });
         pushApiLog({
             characterName: meta?.characterName,
@@ -1507,7 +1556,7 @@ export async function sendLLMToolRequest(
     },
 ): Promise<LLMToolRequestResult> {
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = createChatReplyFilter(pluginPurpose === "chat" && !options?.appTags?.includes("offline"));
+    const reply = makeChatReplyFilter(pluginPurpose, options);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -1534,12 +1583,16 @@ export async function sendLLMToolRequest(
         const parsed = parseProviderResponse(request.providerKind, data);
         finishDebugTokenRound(tokenSnapshot.id, parsed.usage, (parsed.content || "") + (parsed.reasoning || "") + (parsed.toolCalls.length ? JSON.stringify(parsed.toolCalls) : ""));
         let rawOutput = reply.push(parsed.content || "") + reply.flush();
-        checkChatReply(reply.original, rawOutput, config.defaultModel, meta?.characterName, options);
-        if (options?.includeReasoning && parsed.reasoning) {
-            rawOutput = `<think>\n${parsed.reasoning}\n</think>\n\n${rawOutput}`;
+        if (reply.unresolvedDraft && (!parsed.toolCalls.length || options?.lettersRequestId)) {
+            checkUnresolvedChatDraft(reply, config, meta?.characterName, options, parsed.reasoning);
         }
-        rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        if (!reply.unresolvedDraft) {
+            if (options?.includeReasoning && parsed.reasoning) {
+                rawOutput = `<think>\n${parsed.reasoning}\n</think>\n\n${rawOutput}`;
+            }
+            rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
+            if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        }
 
         if (!rawOutput && parsed.toolCalls.length === 0) {
             const emptyDetails = emptyResponseDetails(parsed.raw);
@@ -2616,7 +2669,7 @@ async function generateNativeChatCompletion(
                 );
             }
         } catch (err) {
-            if (err instanceof TimeLettersReplyRejectedError) throw err;
+            if (err instanceof TimeLettersReplyRejectedError || err instanceof UnresolvedChatDraftError) throw err;
             const errMsg = `⚠️ 回复生成失败: ${err instanceof Error ? err.message : String(err)}`;
             if (parts.length > 0) {
                 throwIfAborted(options?.signal);
@@ -2952,6 +3005,12 @@ export async function generateChatCompletion(
         return result;
     } catch (err) {
         if (options?.signal?.aborted) bailoutRef.shortcutCancelled = true;
+        else if (err instanceof UnresolvedChatDraftError) {
+            // The provider already answered: do not pay for a fallback/reroll
+            // or classify the quarantined draft as a delivered assistant turn.
+            bailoutRef.shortcutCancelled = true;
+            if (options?.lettersRequestId) currentLetters()?.replyBlocked?.({ sessionId: session.id, requestId: options.lettersRequestId });
+        }
         else if (!bailoutRef.progressed && !bailoutRef.superseded && err instanceof Error) {
             bailoutRef.recover = /failed to fetch|load failed|network|fetch failed|断网|网络连接中断/i.test(err.message);
         }
@@ -3085,7 +3144,7 @@ async function generateChatCompletionCore(
                 });
             }
         } catch (err) {
-            if (err instanceof TimeLettersReplyRejectedError) throw err;
+            if (err instanceof TimeLettersReplyRejectedError || err instanceof UnresolvedChatDraftError) throw err;
             const errMsg = `⚠️ 回复生成失败: ${err instanceof Error ? err.message : String(err)}`;
             if (parts.length > 0) {
                 throwIfAborted(options?.signal);
@@ -3334,7 +3393,7 @@ async function generateChatCompletionCore(
                     parts.push({ text: finalOutput });
                     if (bailoutRef.shortcutHandles.length > 0) bailoutRef.shortcutCompleted = true;
                 } catch (err) {
-                    if (err instanceof TimeLettersReplyRejectedError) throw err;
+                    if (err instanceof TimeLettersReplyRejectedError || err instanceof UnresolvedChatDraftError) throw err;
                     throwIfAborted(options?.signal);
                     const errMsg = `⚠️ 回复生成失败: ${err instanceof Error ? err.message : String(err)}`;
                     callbacks?.onToolNotice?.(errMsg);
