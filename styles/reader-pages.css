@@ -53,8 +53,6 @@
 .tutuma-reader .law h2 { color:#906331 }
 .tutuma-reader .tech h1 { letter-spacing:-1px;font-size:26px }
 .tutuma-reader .tech .meta { font-family:monospace }
-.tutuma-reader .finance header { border-top:4px solid #193952 }
-.tutuma-reader .finance h1 { font-family:serif }
 .tutuma-reader .map figure, .tutuma-reader .travel figure { position:relative;margin:0 }
 .tutuma-reader .map figure b, .tutuma-reader .travel figure b { position:absolute;top:0;left:0;padding:17px 20px;font-size:20px;background:linear-gradient(105deg,#fff9 72%,transparent);padding-right:62px }
 .tutuma-reader .map figure small { position:absolute;bottom:24px;right:14px;color:#56595b;font-size:10px }
@@ -116,8 +114,26 @@
 .tutuma-reader .tech header small, .tutuma-reader .edu header small { margin-left:12px }
 .tutuma-reader .law header { justify-content:center;padding:22px 0 16px;border-bottom:3px double #a58e66;font:700 21px 'Songti SC',serif;letter-spacing:4px }
 .tutuma-reader .law header svg { color:#aa7836 }
-.tutuma-reader .finance header { display:block;background:#faf5eb;font:800 23px 'Songti SC',serif }
-.tutuma-reader .finance header small { display:block;margin-top:5px;font-size:11px }
+.tutuma-reader .finance { --finance-cream:#f5f1e9;color:#26343b }
+.tutuma-reader .finance-masthead { min-height:59px;justify-content:flex-start;flex-wrap:nowrap;gap:10px;padding:12px max(23px,calc((100% - 620px)/2));background:#143448;color:#f6f1e6;border:0;font-size:1em;font-weight:700;letter-spacing:.08em }
+.tutuma-reader .finance-masthead > span { min-width:0 }
+.tutuma-reader .finance-masthead .finance-emblem { width:23px;height:23px;flex:none;display:grid;place-items:center;border:1px solid #bda77f;color:#ddcbaa }
+.tutuma-reader .finance-hero { position:relative;overflow:hidden;padding:27px 24px 30px;background:var(--finance-cream);border-bottom:1px solid #e6e0d7 }
+.tutuma-reader .finance-hero::after { content:"";position:absolute;pointer-events:none;right:-36px;top:-32px;width:150px;height:150px;border:1px solid #2248571f;border-radius:50%;box-shadow:0 0 0 17px var(--finance-cream),0 0 0 18px #22485717,0 0 0 35px var(--finance-cream),0 0 0 36px #22485712 }
+.tutuma-reader .finance-lead { position:relative;z-index:1;max-width:620px;margin-inline:auto }
+.tutuma-reader .finance-category { font-size:.75em;font-weight:650;letter-spacing:.12em;color:#817158 }
+.tutuma-reader .finance-lead h1 { margin:14px 0 0;max-width:85%;color:#1a3542;font-size:clamp(22px,6.4vw,25px);line-height:1.42;letter-spacing:.015em;text-wrap:pretty }
+.tutuma-reader .finance-lead p { margin:10px 0 0;color:#53636a }
+.tutuma-reader .finance-body { max-width:668px;margin-inline:auto;padding:26px 24px 48px }
+.tutuma-reader .finance-body p { margin:20px 0 0;color:#304048;line-height:1.95;letter-spacing:.01em }
+.tutuma-reader .finance-body > p:first-child { margin-top:0 }
+.tutuma-reader .finance-details { display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 0 20px;padding:13px 0;border-top:2px solid #274a58;border-bottom:1px solid #e6ebeb;font-size:.8125em;line-height:1.6 }
+.tutuma-reader .finance-details > div { display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px }
+.tutuma-reader .finance-details dt,.tutuma-reader .finance-details dd { padding:0;margin:0;border:0;text-align:left }
+.tutuma-reader .finance-details dt { color:#68787b }
+.tutuma-reader .finance-details dd { color:#344b54 }
+.tutuma-reader .finance-trend { border-top:1px solid #d8e2e4;margin:22px 0 0;padding:13px 0 0;color:#274a58;font-variant-numeric:tabular-nums }
+@media (max-width:340px) { .tutuma-reader .finance-lead h1 { max-width:100% } }
 .tutuma-reader .edu header { justify-content:flex-start;background:transparent;border:0;padding-bottom:0 }
 .tutuma-reader .edu header small { border-left:1px solid;padding-left:12px }
 .tutuma-reader .sports header { justify-content:center;font-size:14px;letter-spacing:2px;border:0;padding-bottom:0 }
@@ -177,37 +193,61 @@
 .rf-page[data-kind=civic] .rf-brand { justify-content:center }
 .rf-page[data-kind=jobs] .rf-cover { background:#154e4f;color:white }
 .rf-page[data-kind=jobs] .rf-pair:first-child { color:var(--c);font-size:1.08em;font-weight:600 }
-.rf-page[data-kind=events] .rf-cover { background:#ffe5c4;color:#802d1b }
-.rf-page .rf-perf { margin:20px -22px;border-bottom:2px dashed #a4472d70;position:relative }
-.rf-page .rf-perf::before,.rf-page .rf-perf::after { content:"";position:absolute;top:-9px;width:20px;height:20px;border-radius:50%;background:white;left:-10px }
-.rf-page .rf-perf::after { left:auto;right:-10px }
+.rf-page[data-kind=events] .rf-cover { background:#f1e7d3;color:#654437 }
+.rf-page .rf-perf { margin:20px -22px;height:2px;position:relative;background:repeating-linear-gradient(to right,#af9175 0 3px,transparent 3px 8px) left center/100% 1px no-repeat }
+.rf-page .rf-perf::before,.rf-page .rf-perf::after { content:"";position:absolute;top:calc(50% - 6px);width:12px;height:12px;border-radius:50%;background:white;left:-6px }
+.rf-page .rf-perf::after { left:auto;right:-6px }
 .rf-page:is([data-kind=books],[data-kind=dictionary],[data-kind=research],[data-kind=civic]) h1 { font-family:"Songti SC",serif;letter-spacing:.03em }
 .rf-page[data-kind=books] .rf-cover { padding-bottom:0;background:#f7f0e3 }
 .rf-page .rf-books { display:flex;align-items:end;margin:28px auto 0;gap:3px;justify-content:center;border-bottom:5px solid #97795a }
 .rf-page .rf-books i { width:5%;background:#776047;border-block:5px double #fff7 }
 .rf-page .rf-books i:nth-child(3n) { background:#b06141 }
 .rf-page .rf-books i:nth-child(2n) { background:#576b60 }
-.rf-page[data-kind=audio] .rf-cover { background:#302339;color:#f9e9ff;padding-right:34%;min-height:190px }
-.rf-page .rf-disc { position:absolute;width:186px;height:186px;right:-94px;bottom:-19px;border-radius:50%;background:radial-gradient(circle,#131119 3%,#e39d83 3% 29%,transparent 30%),repeating-radial-gradient(#141019 0 3px,#38313e 4px 5px);box-shadow:-8px 0 25px #130a24 }
-.rf-page[data-kind=games] .rf-cover { background:#312960;color:#eeedff;padding-bottom:54px }
-.rf-page .rf-pixels { position:absolute;bottom:0;left:0;width:100%;height:32px;background:repeating-conic-gradient(#aba0ff 0 25%,transparent 0 50%) 0 0/32px 32px }
+.rf-page[data-kind=audio] .rf-cover { background:#443746;color:#f7f0ec;padding-right:34%;min-height:190px }
+.rf-page .rf-disc { position:absolute;width:154px;height:154px;right:-66px;bottom:-10px;border-radius:50%;background:radial-gradient(circle,#26242b 0 2.4%,#c4a097 2.8% 24%,transparent 24.6%),linear-gradient(130deg,transparent 35%,#ffffff09 49%,transparent 62%),repeating-radial-gradient(#2b252e 0 2.5px,#45404a 3.2px 4px);box-shadow:-4px 1px 11px #271e2e38 }
+.rf-page[data-kind=games] .rf-cover { background:#29364c;color:#eff2fa;padding-bottom:54px }
+.rf-page .rf-pixels { position:absolute;bottom:0;left:0;width:100%;height:20px;background:repeating-conic-gradient(#52607c 0 25%,transparent 0 50%) 0 0/20px 20px }
 .rf-page[data-kind=dictionary] h1 { font-size:30px }
 .rf-page[data-kind=dictionary] .rf-copy { padding-left:16px;border-left:3px solid var(--c) }
 .rf-page[data-kind=research] .rf-cover { background:white;border-bottom:1px solid }
 .rf-page[data-kind=research] .rf-brand { padding-bottom:12px;border-bottom:4px solid }
-.rf-page[data-kind=pets] .rf-cover { background:#ffeddb;border-radius:0 0 48% 0 }
+.rf-page[data-kind=pets] .rf-cover { background:#f5eadd;border-radius:0 0 78px 0 }
 .rf-page[data-kind=calendar] .rf-cover { text-align:center;background:#fffaf4;padding-top:40px;border-top:10px solid }
 .rf-page[data-kind=calendar] .rf-brand { justify-content:center }
 .rf-page[data-kind=calendar] .rf-cover::before { content:"";position:absolute;inset:8px 14px auto;height:12px;background:radial-gradient(circle,#d9c7b7 4px,transparent 5px) center/26px 12px }
-.rf-page[data-kind=social] .rf-copy { border-radius:16px 16px 16px 0;background:#f5f3f8;padding:1px 15px;margin-bottom:12px }
-.rf-page[data-kind=neutral] { color:#171717;background:#fff }
-.tutuma-reader .rf-neutral-masthead { padding:15px 22px;justify-content:flex-start;gap:8px 10px;color:#171717;font-size:16px;border-bottom:1px solid #242424 }
-.tutuma-reader .rf-neutral-mark { width:24px;height:24px;display:grid;place-items:center;flex:none;background:#181818;color:white;font-size:13px;font-weight:650 }
-.tutuma-reader .rf-neutral-masthead small { color:#616161;margin-inline-start:auto;overflow-wrap:anywhere;font-size:11px }
-.rf-page .rf-neutral-lead { padding:26px 22px 20px;border-bottom:1px solid #e3e3e3 }
-.rf-neutral-lead .rf-index { margin:0 0 10px;color:#515151;letter-spacing:.1em }
-.tutuma-reader .rf-neutral-lead h1 { margin:0;color:#151515;font-size:clamp(23px,6.6vw,28px);letter-spacing:-.035em }
-.rf-page[data-kind=neutral] section { padding-top:14px }
-.rf-page[data-kind=neutral] .rf-pair { padding:12px 0;border-bottom:1px solid #e5e5e5;grid-template-columns:minmax(4em,25%) 1fr;gap:14px }
-.rf-page[data-kind=neutral] .rf-pair strong { color:#464646 }
-.rf-page[data-kind=neutral] h2 { color:#171717;margin-top:26px }
+.tutuma-reader:has(> .rf-page[data-kind=social]) { --reader-paper:#f8f7f9 }
+.rf-page[data-kind=social] { background:#f8f7f9;color:#3c3740;min-height:100%;overflow-wrap:anywhere }
+.rf-forum-brand { min-height:58px;background:#6f607d;color:#fff;display:flex;align-items:center;gap:9px;padding:10px 22px;font-size:15px;font-weight:650;letter-spacing:.04em }
+.rf-forum-brand svg { width:19px;height:19px;flex:none }
+.rf-forum-main { max-width:620px;margin:auto;padding:24px 19px 38px }
+.rf-thread { background:#fff;border:1px solid #ece8ee;border-radius:8px;overflow:hidden }
+.rf-thread-head { padding:22px 20px 16px;border-bottom:1px solid #f0ecf1 }
+.rf-thread-head .rf-topic,.rf-thread-head .rf-index { font-size:12px;color:#74617f;margin:0 0 10px;letter-spacing:0;font-weight:400 }
+.tutuma-reader .rf-thread-head h1 { font-size:23px;line-height:1.42;margin:0;color:#463c4c;font-weight:700;letter-spacing:normal }
+.rf-post { padding:22px 20px 24px;font-size:15px;line-height:1.9;color:#474049 }
+.rf-post p { margin:0;line-height:inherit }
+.rf-post > * + *,.rf-post .rf-copy p + p { margin-top:12px }
+.rf-replies { padding:14px 20px;border-top:1px solid #f0ecf1;color:#74617f;font-size:13px;display:flex;align-items:center;gap:7px }
+.rf-replies svg { width:15px;height:15px;flex:none }
+.rf-forum-main .rf-source,.rf-paper-body .rf-source { padding:18px 3px 0;margin:0;border:0;color:#79757c;font-size:12px }
+.rf-forum-main .rf-source { color:#706c74 }
+
+.rf-page[data-kind=neutral] { --g:22px;max-width:680px;margin:auto;overflow-wrap:anywhere;color:#252629;background:#fff;font-size:16px }
+.rf-paper-head { background:#efefee;position:relative;isolation:isolate;overflow:hidden;border-bottom:1px solid #e3e3e1 }
+.rf-paper-name { padding:15px var(--g) 12px;max-width:calc(75% + var(--g));font-size:18px;font-weight:670;line-height:1.44;letter-spacing:.04em }
+.rf-paper-art { position:absolute;pointer-events:none;top:-6px;right:-16px;width:179px;height:183px;z-index:-1 }
+.rf-paper-lead { padding:13px var(--g) 23px;position:relative }
+.rf-paper-meta { display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 8px;margin-bottom:8px;color:#606169;font-size:12px;font-weight:450;line-height:1.5 }
+.rf-paper-meta > span+span::before { content:"·";display:inline-block;padding-inline-end:8px }
+.tutuma-reader .rf-paper-lead h1 { font-size:24px;line-height:1.38;font-weight:650;letter-spacing:-.026em;margin:0;text-wrap:pretty;max-width:min(13em,88%) }
+.tutuma-reader .rf-paper-lead .rf-intro { margin:10px 0 0;font-size:15px;line-height:1.69;color:#3c3d43;max-width:min(27em,91%) }
+.rf-paper-body { padding:16px var(--g) 32px }
+.rf-paper-body .rf-pair { display:flex;gap:0 7px;flex-wrap:wrap;align-items:baseline;font-size:14px;line-height:1.55;padding:0;border:0 }
+.rf-paper-body .rf-pair+.rf-pair { margin-top:4px }
+.rf-paper-body .rf-pair strong { font-weight:400;color:#606169 }
+.rf-paper-body .rf-pair strong::after { content:"：" }
+.rf-paper-body > .rf-copy:first-child:has(> .rf-pair):not(:has(> p)) { border-bottom:1px solid #e8e8eb;padding-bottom:15px;margin-bottom:19px }
+.rf-paper-body p { color:#3c3d43;line-height:1.74;margin:0 }
+.rf-paper-body .rf-copy+.rf-copy,.rf-paper-body .rf-copy p+p { margin-top:12px }
+.rf-paper-body h2 { font-size:16px;font-weight:620;line-height:1.5;margin:16px 0 5px;color:#252629 }
+@media(max-width:340px){.rf-page[data-kind=neutral]{--g:18px}.tutuma-reader .rf-paper-lead h1{font-size:22px}.rf-paper-art{width:150px}}

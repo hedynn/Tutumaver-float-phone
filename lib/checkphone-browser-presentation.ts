@@ -13,29 +13,68 @@ const healthTopic = /生理期|月经|经前(?:综合征|期)|经期|痛经|内�
 const mapQuestion = /(?:周边|附近|最近).{0,5}(?:停车场|停车点|出入口)|停车(?:入口|指引|位置|地址|路线)|(?:车站|剧院|大楼|商场|公园|医院|机场|小区|校区|入口).{0,12}(?:怎么走|如何到达)|路线规划|导航位置|通行指引|(?:from\s+.+\s+to\s+.+\s+)?\b(?:parking\s+(?:entrance|directions)|driving\s+directions)\b/i;
 const belongsTo = (host: string, domain: string) => host === domain || host.endsWith("." + domain);
 
-export function chooseCheckPhoneBrowserTheme<T>(
+// Classify the page as a whole: unambiguous source identity, then topic and
+// category, then weaker URL/body context. A generic word such as 社区 must
+// not beat a page full of concrete service/device evidence.
+export function chooseCheckPhoneBrowserTheme<T extends string>(
   { title, category, publisher = "", hostname = "", path = "", content }: BrowserThemeSignals,
-  classify: (label: string) => T | undefined,
+  classify: (label: string) => T | readonly T[] | undefined,
 ): T | "map" | "health" | "neutral" {
   const host = hostname.toLowerCase().replace(/\.$/, "");
-  // A restaurant on a map and a dietary question on a health site use the
-  // publishing site's presentation. Match DNS boundaries, not URL keywords.
   const trustedMap = ["amap.com", "map.baidu.com", "map.qq.com", "maps.apple.com", "openstreetmap.org"].some(domain => belongsTo(host, domain))
     || /^(?:(?:maps|www)\.)?google\.(?:com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/.test(host) && /^\/maps(?:\/|$)/i.test(path);
-  if (trustedMap || mapPublisher.test(publisher)) return "map";
-
-  // A topic-specific headline beats broad style words such as 饮食 or 火锅.
-  // An explicit navigation question on a general site is still a route page.
-  if (mapQuestion.test(title)) return "map";
   const trustedHealth = ["dxy.cn", "dxy.com", "chunyuyisheng.com", "youlai.cn", "msdmanuals.com", "mayoclinic.org"].some(domain => belongsTo(host, domain));
-  if (trustedHealth || healthPublisher.test(publisher) || healthTopic.test(title)) return "health";
+  if (trustedMap || mapPublisher.test(publisher)) return "map";
+  if (trustedHealth || healthPublisher.test(publisher)) return "health";
 
-  for (const label of [title, category, publisher, host, path, content?.slice(0, 300)]) {
-    if (!label) continue;
-    const theme = classify(label);
-    if (theme) return theme;
+  const scores = new Map<string, number>();
+  const add = (theme: string, weight: number) => scores.set(theme, (scores.get(theme) || 0) + weight);
+  const matches = (value: string): readonly string[] => {
+    const found = classify(value);
+    return Array.isArray(found) ? found : found == null ? [] : [found as string];
+  };
+  const signals: Array<[string, number]> = [
+    [title, 40], [category || "", 25], [publisher, 18],
+    [host, 14], [path, 8], [(content || "").slice(0, 600), 6],
+  ];
+  const weakScores = new Map<string, number>();
+  for (const [text, base] of signals) {
+    if (!text) continue;
+    for (const theme of new Set(matches(text))) {
+      const weight = base;
+      // Generic 社区 is ambiguous, but the exact publisher label 社区广场 is a known forum masthead.
+      // Do not grant the same weight to a bare title/body mention or property portal.
+      const weak = theme === "social" && /社区/.test(text) && !(base === 18 && text.trim() === "社区广场") && !/论坛|帖子|社交|微博|小红书|抖音|bilibili|youtube|reddit|community|forum|social/i.test(text)
+        || theme === "guide" && /冬季保养/.test(text) && !/汽车|车主|车型|用车|胎压|防冻液|\b(?:car|auto|vehicle)\b/i.test(text);
+      if (weak) weakScores.set(theme, Math.max(weakScores.get(theme) || 0, Math.min(weight, 4)));
+      else add(theme, weight);
+    }
   }
-  return "neutral";
+  // The same generic label repeated across fields is still one weak clue.
+  for (const [theme, weight] of weakScores) add(theme, weight);
+
+  // Structural evidence uses independent signals rather than a single broad
+  // keyword. Keep site/subject evidence distinct from background mentions.
+  const heading = [title, category || ""].join(" ");
+  const context = [publisher, (content || "").slice(0, 600)].join(" ");
+  if (healthTopic.test(title)) add("health", 75);
+  if (mapQuestion.test(title)) add("map", 70);
+  if (/军网|军事|国防|军队|军训|部队|作战训练|\b(?:military|defense|army)\b/i.test(heading)) add("military", 28);
+  if (/智能家居|智能家电|家用空调|地暖温控|智能门锁|设备配网|全屋智能|\b(?:smarthome|homekit|homeassistant|mijia)\b/i.test(heading)) add("home", 55);
+  if (/论坛|帖子|社交|微博|小红书|抖音|bilibili|youtube|reddit|\b(?:forum|social)\b/i.test(heading)) add("social", 55);
+  const propertySignals = [
+    /物业服务|物业管家|业主门户|智慧社区|住宅物业/,
+    /温控|地暖|供暖|新风|空调/,
+    /门禁|门锁|地锁|车位管理/,
+    /报修|工单|维修|物业缴费/,
+  ];
+  const propertyCount = propertySignals.filter(pattern => pattern.test(heading + " " + context)).length;
+  if (propertyCount >= 2 || (/^smart\./i.test(host) && /家居|家电|温控|门锁|新风/.test(heading + " " + context))) add("home", 55);
+
+  // A lone generic cue (社区 / 冬季保养) is not enough to identify a site.
+  let best = "neutral", bestScore = 4;
+  for (const [theme, score] of scores) if (score > bestScore) { best = theme; bestScore = score; }
+  return best as T | "map" | "health" | "neutral";
 }
 
 /** Recover a display heading only when the saved title is the site's own name

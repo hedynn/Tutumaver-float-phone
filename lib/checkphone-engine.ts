@@ -4592,11 +4592,21 @@ function normalizeBrowserPayload(payload: unknown): CheckPhoneBrowserPayload | n
     }
     return "";
   };
+  const identity = (entry: Record<string, unknown>) => {
+    const siteTitle = value(entry, "siteTitle", "siteName", "masthead", "headerTitle", ...BROWSER_SITE_TITLE_LABELS);
+    const title = value(entry, "title", "标题");
+    const pageTitle = value(entry, "pageTitle", "网页标题");
+    return {
+      title: pageTitle && (!title || (title === siteTitle && pageTitle !== siteTitle))
+        ? pageTitle : title || value(entry, "name"),
+      siteTitle: siteTitle || undefined,
+    };
+  };
   const history = firstArray("history", "historyRecords", "browsingHistory", "浏览记录", "历史记录")
     .map((item, index) => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return null;
       const entry = item as Record<string, unknown>;
-      const title = value(entry, "title", "name", "pageTitle", "标题", "网页标题");
+      const { title, siteTitle } = identity(entry);
       const urlLabel = value(entry, "urlLabel", "url", "link", "website", "网址", "链接", "网站");
       const content = value(entry, "content", "description", "summary", "snippet", "内容", "简介", "摘要");
       // A title is the only indispensable identity. Never invent a website URL.
@@ -4606,7 +4616,7 @@ function normalizeBrowserPayload(payload: unknown): CheckPhoneBrowserPayload | n
       return {
         id: value(entry, "id", "记录ID") || `history${index + 1}`,
         title,
-        siteTitle: value(entry, "siteTitle", "siteName", "masthead", "headerTitle", ...BROWSER_SITE_TITLE_LABELS) || undefined,
+        siteTitle,
         urlLabel: urlLabel || "未记录网址",
         createdAt,
         content: content || title,
@@ -4618,12 +4628,12 @@ function normalizeBrowserPayload(payload: unknown): CheckPhoneBrowserPayload | n
     .map((item, index) => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return null;
       const entry = item as Record<string, unknown>;
-      const title = value(entry, "title", "name", "pageTitle", "标题", "网页标题");
+      const { title, siteTitle } = identity(entry);
       if (!title) return null;
       return {
         id: value(entry, "id", "收藏ID") || `bookmark${index + 1}`,
         title,
-        siteTitle: value(entry, "siteTitle", "siteName", "masthead", "headerTitle", ...BROWSER_SITE_TITLE_LABELS) || undefined,
+        siteTitle,
         urlLabel: value(entry, "urlLabel", "url", "link", "website", "网址", "链接", "网站") || "未记录网址",
         categoryLabel: value(entry, "categoryLabel", "category", "分类", "类别") || "收藏",
         content: value(entry, "content", "description", "summary", "内容", "简介"),
@@ -4639,88 +4649,222 @@ function normalizeBrowserPayload(payload: unknown): CheckPhoneBrowserPayload | n
   };
 }
 
-function parseBrowserLooseFields(block: string): Record<string, string> {
-  // First keep the legacy [标题]... format; additionally accept 标题: ...,
-  // - 标题：..., **标题**: ... and multi-line fields.
-  const fields: Record<string, string> = {};
-  let current = "";
-  for (const raw of block.replace(/\r/g, "").split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
-    const match = line.match(/^(?:[-*•]\s*)?(?:\[([^\]]+)\]|\*\*([^*]+)\*\*|([^：:]{1,16}))\s*[：:]?\s*(.*?)\s*$/);
-    const name = (match?.[1] || match?.[2] || match?.[3] || "").trim();
-    if (match && (BROWSER_SITE_TITLE_LABELS.some(label => label === name) || /^(标题|网页标题|名称|网址|网站|链接|URL|时间|访问时间|内容|简介|摘要|情境|当时情境|内心|想法|分类|类别|收藏原因|原因)$/i.test(name))) {
-      current = name; fields[current] = match[4] || "";
-    } else if (current) fields[current] = `${fields[current]}\n${line}`.trim();
+type BrowserRecordKind = "history" | "bookmarks";
+const browserFieldAliases = {
+  title: ["标题", "网页标题", "名称"], siteTitle: BROWSER_SITE_TITLE_LABELS,
+  urlLabel: ["网址", "网站", "链接", "url"], createdAt: ["时间", "访问时间"],
+  content: ["内容", "简介", "摘要"], context: ["情境", "当时情境"],
+  innerThought: ["内心", "想法"], categoryLabel: ["分类", "类别"], reason: ["收藏原因", "原因"],
+} as const;
+type BrowserField = keyof typeof browserFieldAliases;
+const browserFieldNames = new Map<string, BrowserField>(
+  (Object.keys(browserFieldAliases) as BrowserField[]).flatMap(field => browserFieldAliases[field].map(label => [label, field] as const)),
+);
+
+function readBrowserOuterField(line: string) {
+  const match = line.trim().match(/^(?:[-•]\s*|\*(?!\*)\s*)?(?:\[([^\]]+)\]\s*[：:]?\s*|\*\*([^*]+)\*\*\s*[：:]?\s*|([^：:]{1,16})[：:]\s*)(.*)$/);
+  if (!match) return;
+  const name = (match[1] || match[2] || match[3]).trim().replace(/[：:]$/, "").trim();
+  const field = browserFieldNames.get(name.toLowerCase());
+  return field ? { field, name, tagged: Boolean(match[1]), text: match[4] } : undefined;
+}
+
+type BrowserTextLine = { text: string; literal: boolean };
+const browserFence = (line: string) => line.match(/^ {0,3}(\x60{3,}|~{3,})(.*)$/);
+const closesBrowserFence = (line: string, opening: string) => {
+  const marker = browserFence(line);
+  return !!marker && marker[1][0] === opening[0] && marker[1].length >= opening.length && !marker[2].trim();
+};
+
+function browserTextLines(source: string): BrowserTextLine[] {
+  const lines = source.split("\n");
+  const wrapper = browserFence(lines[0]);
+  if (wrapper && lines.findIndex((line, i) => i > 0 && closesBrowserFence(line, wrapper[1])) === lines.length - 1) {
+    lines.shift();
+    lines.pop();
   }
-  return fields;
+  let opening = "";
+  return lines.map(text => {
+    if (opening) {
+      if (closesBrowserFence(text, opening)) opening = "";
+      return { text, literal: true };
+    }
+    const fence = browserFence(text);
+    if (fence) {
+      opening = fence[1];
+      return { text, literal: true };
+    }
+    const outer = readBrowserOuterField(text);
+    if (outer?.field === "content") opening = browserFence(outer.text)?.[1] || "";
+    return { text, literal: false };
+  });
+}
+
+function parseBrowserEntryFields(lines: BrowserTextLine[], kind?: BrowserRecordKind) {
+  const values: Partial<Record<BrowserField, string>> = {};
+  let current: ReturnType<typeof readBrowserOuterField>;
+  let buffer: string[] = [];
+  let titleAlias = "";
+  let inBody = false;
+  let taggedEntry = false;
+  let footerEnd = -1;
+  const isTrailer = (outer: NonNullable<ReturnType<typeof readBrowserOuterField>>) =>
+    kind !== "bookmarks" && (outer.field === "context" || outer.field === "innerThought")
+    || kind !== "history" && outer.field === "reason" && (outer.tagged || outer.name === "收藏原因");
+  const isFooterField = (field: BrowserField) =>
+    field === "siteTitle" || field === "urlLabel" || field === "createdAt" || field === "categoryLabel";
+  const taggedFooterEnd = (index: number) => {
+    let evidence = false;
+    const fields = new Set<BrowserField>();
+    let i = index;
+    for (; i < lines.length; i++) {
+      if (lines[i].literal) return -1;
+      if (!lines[i].text.trim()) continue;
+      const field = readBrowserOuterField(lines[i].text);
+      if (field && isTrailer(field)) break;
+      if (!field?.tagged || !isFooterField(field.field) || values[field.field] || fields.has(field.field) || !field.text) return -1;
+      fields.add(field.field);
+      if (field.field === "urlLabel" && /^(?:https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(?:[/:?#]\S*)?$/i.test(field.text)
+        || field.field === "createdAt" && /^\d{4}[-/]/.test(field.text) && Number.isFinite(Date.parse(field.text))) evidence = true;
+    }
+    return evidence && fields.size >= 2 ? i : -1;
+  };
+  const nextNonblank = (index: number) => {
+    let i = index + 1;
+    while (i < lines.length && !lines[i].text.trim()) i++;
+    return i;
+  };
+  const isRecordTrailer = (outer: NonNullable<ReturnType<typeof readBrowserOuterField>>, index: number) => {
+    if (!isTrailer(outer)) return false;
+    if (outer.tagged || !taggedEntry || (current && isTrailer(current)) || index === footerEnd) return true;
+    // Mixed records sometimes omit brackets specifically on trailing notes.
+    // Only accept the precise bookmark footer or the history pair at the end.
+    const next = nextNonblank(index);
+    if (outer.field === "reason") return outer.name === "收藏原因" && next === lines.length;
+    const last = next < lines.length && !lines[next].literal ? readBrowserOuterField(lines[next].text) : undefined;
+    return outer.field === "context" && last?.field === "innerThought" && nextNonblank(next) === lines.length;
+  };
+  const commit = () => {
+    if (!current) return;
+    const { field, name } = current;
+    const value = buffer.join("\n").trim();
+    if (value && (!values[field] || (field === "title" && titleAlias === "名称" && name !== "名称"))) {
+      values[field] = value;
+      if (field === "title") titleAlias = name;
+    }
+  };
+  for (const [index, { text, literal }] of lines.entries()) {
+    const outer = literal ? undefined : readBrowserOuterField(text);
+    // Once [内容] opens, plain "标题：", "时间：", "分类：" etc. are page facts.
+    // Some tagged legacy entries put omitted metadata after the body; require a
+    // contiguous tagged footer with a recognizable URL or timestamp.
+    const footerCandidate = outer && inBody && outer.tagged && isFooterField(outer.field)
+      && !values[outer.field] && current?.field !== outer.field;
+    if (footerCandidate && index >= footerEnd) footerEnd = taggedFooterEnd(index);
+    if (outer && (!inBody || (footerCandidate && index < footerEnd) || isRecordTrailer(outer, index))) {
+      commit();
+      current = outer;
+      buffer = [outer.text];
+      taggedEntry ||= outer.tagged;
+      inBody ||= outer.field === "content";
+    } else if (current) buffer.push(text);
+  }
+  commit();
+  return values;
+}
+
+function collectBrowserTextEntries(lines: BrowserTextLine[]) {
+  const sections: Record<BrowserRecordKind, ReturnType<typeof parseBrowserEntryFields>[]> = { history: [], bookmarks: [] };
+  const sectionMark = /^\s{0,3}(#{1,3})[ \t]*(历史记录|浏览记录|浏览历史|历史|收藏夹|书签|收藏记录|收藏)[ \t]*[：:]*[ \t]*$/;
+  const entryMark = /^\s{0,3}(?:(#{2,5})[ \t]*)?(记录|历史记录|浏览记录|浏览|history|收藏|书签|bookmark)[ \t]*[#：:.-]?[ \t]*(\d+)?(?:[.、：:][ \t]*[^\n]*)?[ \t]*$/i;
+  const kindOf = (label: string): BrowserRecordKind => /收藏|书签|bookmark/i.test(label) ? "bookmarks" : "history";
+  const firstNonblank = (start: number) => {
+    while (start < lines.length && !lines[start].text.trim()) start++;
+    return start;
+  };
+  const startsEntry = (start: number, needsEvidence = false) => {
+    // Inside a body, a same-level heading and bare "标题：" can both be
+    // ordinary webpage text. Look for a tagged title or record fields too.
+    let hasTitle = false;
+    let hasEvidence = false;
+    for (let i = firstNonblank(start), count = 0; i < lines.length && count < 8; i = firstNonblank(i + 1), count++) {
+      if (lines[i].literal) break;
+      const field = readBrowserOuterField(lines[i].text);
+      if (!field) break;
+      if (field.field === "content") return hasTitle;
+      if (field.field === "title") {
+        hasTitle = true;
+        if (!needsEvidence || field.tagged || hasEvidence) return true;
+      } else if (field.tagged || field.field === "urlLabel" && /^(?:https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(?:[/:?#]\S*)?$/i.test(field.text)
+        || field.field === "createdAt" && /^\d{4}[-/]/.test(field.text) && Number.isFinite(Date.parse(field.text))) {
+        hasEvidence = true;
+        if (hasTitle) return true;
+      }
+    }
+    return false;
+  };
+  let kind: BrowserRecordKind | undefined;
+  let start = 0;
+  let sectionDepth = 0;
+  let entryDepth: number | undefined;
+  let bodyStarted = false;
+  const save = (end: number) => {
+    if (start >= end) return;
+    const fields = parseBrowserEntryFields(lines.slice(start, end), kind);
+    if (fields.title) sections[kind ?? (fields.categoryLabel || fields.reason ? "bookmarks" : "history")].push(fields);
+  };
+  for (const [index, { text, literal }] of lines.entries()) {
+    if (literal) continue;
+    const section = text.match(sectionMark);
+    const entry = text.match(entryMark);
+    if (!section && !entry) {
+      if (!bodyStarted && readBrowserOuterField(text)?.field === "content") bodyStarted = true;
+      continue;
+    }
+    const next = firstNonblank(index + 1);
+    if (section && (!sectionDepth || section[1].length <= sectionDepth)) {
+      const nextEntry = !lines[next]?.literal ? lines[next]?.text.match(entryMark) : undefined;
+      const needsEvidence = bodyStarted && !sectionDepth && section[1].length > 1;
+      const opensEntries = nextEntry && kindOf(nextEntry[2]) === kindOf(section[2]) && startsEntry(next + 1, needsEvidence);
+      if (opensEntries || startsEntry(next, needsEvidence)) {
+        save(index);
+        kind = kindOf(section[2]);
+        sectionDepth = section[1].length;
+        entryDepth = nextEntry?.[1]?.length;
+        start = index + 1;
+        bodyStarted = false;
+        continue;
+      }
+    }
+    if (entry && (entry[1]?.length ?? 0) <= (entryDepth ?? (kind && !entry[3] ? 2 : 5)) && startsEntry(next, bodyStarted)) {
+      save(index);
+      kind = kindOf(entry[2]);
+      entryDepth = entry[1]?.length ?? entryDepth;
+      start = index + 1;
+      bodyStarted = false;
+    }
+  }
+  save(lines.length);
+  return sections;
 }
 
 function parseBrowserBlockPayload(text: string): PhoneBlockParseResult {
-  const source = stripJsonWrapperNoise(text).replace(/\r/g, "").trim();
+  // JSON repair may unwrap arbitrary code fences. Do not apply it to tagged
+  // webpage content, where literal examples belong to the article itself.
+  const source = text.replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, "").replace(/\r/g, "").trim();
   if (!source) return { parsed: null, sanitizedCandidate: "", parseMode: "failed", parseError: "LLM 返回为空" };
-  // Models sometimes return a perfectly usable JSON object instead of tagged blocks.
-  const json = parseCheckPhoneJson(source);
-  if (normalizeBrowserPayload(json.parsed)) {
-    return { parsed: json.parsed, sanitizedCandidate: json.sanitizedCandidate, parseMode: json.parseMode === "raw" ? "sanitized" : json.parseMode };
-  }
-  const headings = [...source.matchAll(/^\s{0,3}#{1,3}\s*(历史记录|浏览记录|浏览历史|历史|收藏夹|书签|收藏记录|收藏)\s*[：:]*\s*$/gm)];
-  const sections: Record<string, string[]> = { history: [], bookmarks: [] };
-  const isHistory = (name: string) => /历史|浏览/.test(name);
-  if (headings.length) {
-    for (let i = 0; i < headings.length; i++) {
-      const current = headings[i];
-      const start = (current.index ?? 0) + current[0].length;
-      const end = headings[i + 1]?.index ?? source.length;
-      sections[isHistory(current[1]) ? "history" : "bookmarks"].push(source.slice(start, end));
+  const lines = browserTextLines(source);
+  const sections = collectBrowserTextEntries(lines);
+  const history = sections.history.map((fields, index) => ({ ...fields, id: `history${index + 1}` }));
+  const bookmarks = sections.bookmarks.map((fields, index) => ({ ...fields, id: `bookmark${index + 1}` }));
+  // Accept JSON-shaped legacy responses only when there are no tagged rows.
+  // A valid JSON snippet embedded in a tagged article is not a new payload.
+  if (!history.length && !bookmarks.length) {
+    const json = parseCheckPhoneJson(source);
+    if (normalizeBrowserPayload(json.parsed)) {
+      return { parsed: json.parsed, sanitizedCandidate: json.sanitizedCandidate, parseMode: json.parseMode === "raw" ? "sanitized" : json.parseMode };
     }
-  } else {
-    // Some models omit the section headings but still output ##记录1 / ##收藏1.
-    sections.history.push(source);
-    sections.bookmarks.push(source);
   }
-  const collect = (parts: string[], kind: "history" | "bookmarks") => {
-    const result: Record<string, string>[] = [];
-    const entryPattern = kind === "history"
-      ? /^\s{0,3}(?:#{2,5}\s*)?(?:记录|历史记录|浏览记录|浏览|history)\s*[#：:.-]?\s*(\d+)?(?:[.、：:]\s*[^\n]*)?\s*$/gim
-      : /^\s{0,3}(?:#{2,5}\s*)?(?:收藏|书签|bookmark)\s*[#：:.-]?\s*(\d+)?(?:[.、：:]\s*[^\n]*)?\s*$/gim;
-    for (const part of parts) {
-      const matches = [...part.matchAll(entryPattern)];
-      if (!matches.length) {
-        // Without a section heading, the opposite kind of entry must not leak
-        // into this list (e.g. ##记录1 is not a bookmark).
-        const opposite = kind === "history" ? /(?:#{2,5}\s*)?(?:收藏|书签|bookmark)\s*\d+/i
-          : /(?:#{2,5}\s*)?(?:记录|历史记录|浏览记录|history)\s*\d+/i;
-        if (opposite.test(part)) continue;
-        const fields = parseBrowserLooseFields(part);
-        if (fields["标题"] || fields["网页标题"] || fields["名称"]) result.push(fields);
-        continue;
-      }
-      for (let i = 0; i < matches.length; i++) {
-        const start = (matches[i].index ?? 0) + matches[i][0].length;
-        const end = matches[i + 1]?.index ?? part.length;
-        const fields = parseBrowserLooseFields(part.slice(start, end));
-        if (fields["标题"] || fields["网页标题"] || fields["名称"]) result.push(fields);
-      }
-    }
-    return result;
-  };
-  const history = collect(sections.history, "history").map((fields, index) => ({
-    id: `history${index + 1}`, title: fields["标题"] || fields["网页标题"] || fields["名称"] || "",
-    siteTitle: BROWSER_SITE_TITLE_LABELS.map(label => fields[label]).find(value => value?.trim()),
-    urlLabel: fields["网址"] || fields["URL"] || fields["网站"] || fields["链接"] || "",
-    createdAt: fields["时间"] || fields["访问时间"] || "",
-    content: fields["内容"] || fields["简介"] || fields["摘要"] || "",
-    context: fields["情境"] || fields["当时情境"] || "", innerThought: fields["内心"] || fields["想法"] || "",
-  }));
-  const bookmarks = collect(sections.bookmarks, "bookmarks").map((fields, index) => ({
-    id: `bookmark${index + 1}`, title: fields["标题"] || fields["网页标题"] || fields["名称"] || "",
-    siteTitle: BROWSER_SITE_TITLE_LABELS.map(label => fields[label]).find(value => value?.trim()),
-    urlLabel: fields["网址"] || fields["URL"] || fields["网站"] || fields["链接"] || "",
-    categoryLabel: fields["分类"] || fields["类别"] || "收藏",
-    content: fields["内容"] || fields["简介"] || "",
-    reason: fields["收藏原因"] || fields["原因"] || "",
-  }));
   const parsed = { headerTitle: "浏览器", headerSubtitle: "历史记录与收藏夹", history, bookmarks };
   return { parsed, sanitizedCandidate: source, parseMode: "sanitized",
     ...(!history.length && !bookmarks.length ? { parseError: "未识别到有效的浏览记录或收藏条目" } : {}),

@@ -19885,7 +19885,7 @@
 
 /* Messages: restore the title's original vertical placement and add the requested inset. */
 .cp-messages-module .cp-app-searchbar { width:auto !important; margin:0 24px 12px !important; box-sizing:border-box !important; }
-.cp-messages-module .cp-messages-thread-list { padding:0 24px 20px !important; }
+.cp-messages-module .cp-messages-thread-list { padding:0 8px 20px !important; }
 .cp-messages-module .cp-message-thread-card { padding:12px 8px !important; }
 .cp-messages-module .cp-message-thread-sender { font-size:15px !important; }
 .cp-messages-module .cp-message-thread-preview { font-size:12px !important; line-height:1.4 !important; -webkit-line-clamp:2 !important; line-clamp:2 !important; }

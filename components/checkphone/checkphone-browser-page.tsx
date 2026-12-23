@@ -35,13 +35,13 @@ const extensions = {
   civic: { name:"政务服务", section:"办事指南", layout:"compact", icon:Landmark, color:"#813536", match:/\b(?:gov|government|civic)\b|政务|公安局|办事指南|社保|公积金|居住证|出入境|户籍|办事大厅|税务局/i },
   housing: { name:"城市居所", section:"房屋信息", layout:"compact", icon:Building2, color:"#386455", match:/\b(?:housing|realty|lianjia|rentals?|anjuke|property)\b|租房|二手房|房源|楼盘|户型图|整租|合租|房产|物业通知/i },
   jobs: { name:"职位广场", section:"招聘信息", layout:"compact", icon:BriefcaseBusiness, color:"#175958", match:/\b(?:jobs?|career[s]?|zhipin|recruit|linkedin|indeed)\b|招聘|求职|简历|面试经验|岗位职责|实习岗位|校招|招考/i },
-  events: { name:"城市现场", section:"展演日历", layout:"compact", icon:Ticket, color:"#9f3826", match:/\b(?:tickets?|events?|damai|exhibition|museum)\b|演唱会|音乐节|音乐会|剧院|展览|展讯|博物馆|美术馆|演出|票务|舞剧|芭蕾舞团/i },
+  events: { name:"城市现场", section:"展演日历", layout:"compact", icon:Ticket, color:"#825743", match:/\b(?:tickets?|events?|damai|exhibition|museum)\b|演唱会|音乐节|音乐会|剧院|展览|展讯|博物馆|美术馆|演出|票务|舞剧|芭蕾舞团/i },
   books: { name:"书页", section:"阅读与书目", layout:"compact", icon:BookOpen, color:"#725337", match:/\b(?:books?|library|novels?|qidian|weread)\b|图书馆|书评|书单|读书笔记|小说|出版社|书摘|文学|诗集|连载/i },
-  audio: { name:"声音档案", section:"音乐与播客", layout:"compact", icon:Headphones, color:"#644377", match:/\b(?:music|podcasts?|spotify|audio|soundcloud)\b|歌单|唱片|专辑|播客|乐评|歌词|有声书|作曲家|古典音乐/i },
-  games: { name:"游戏手册", section:"游戏与攻略", layout:"compact", icon:Gamepad2, color:"#5147a4", match:/\b(?:games?|gaming|steam|playstation|nintendo|ign)\b|游戏|电竞|主机攻略|通关|副本攻略|版本前瞻/i },
+  audio: { name:"声音档案", section:"音乐与播客", layout:"compact", icon:Headphones, color:"#6e536b", match:/\b(?:music|podcasts?|spotify|audio|soundcloud)\b|歌单|唱片|专辑|播客|乐评|歌词|有声书|作曲家|古典音乐/i },
+  games: { name:"游戏手册", section:"游戏与攻略", layout:"compact", icon:Gamepad2, color:"#4c607b", match:/\b(?:games?|gaming|steam|playstation|nintendo|ign)\b|游戏|电竞|主机攻略|通关|副本攻略|版本前瞻/i },
   dictionary: { name:"词典", section:"词义与用法", layout:"compact", icon:Languages, color:"#315d84", match:/\b(?:dictionary|dict|translate|youdao|deepl|wiktionary)\b|词典|字典|词条|释义|翻译|例句|近义词|单词查询/i },
   research: { name:"学术文库", section:"研究资料", layout:"compact", icon:Microscope, color:"#344564", match:/\b(?:scholar|arxiv|cnki|pubmed|doi|researchgate|journalpapers)\b|论文|文献|研究摘要|期刊|知网|学术研究|研究报告/i },
-  pets: { name:"伴侣动物", section:"宠物照护", layout:"compact", icon:PawPrint, color:"#884836", match:/\b(?:pets?|cats?|dogs?|veterinary)\b|宠物|猫咪|犬猫|猫粮|狗粮|兽医|幼犬|养猫|养狗/i },
+  pets: { name:"伴侣动物", section:"宠物照护", layout:"compact", icon:PawPrint, color:"#86634f", match:/\b(?:pets?|cats?|dogs?|veterinary)\b|宠物|猫咪|犬猫|猫粮|狗粮|兽医|幼犬|养猫|养狗/i },
   calendar: { name:"日历", section:"节气与假日", layout:"compact", icon:CalendarDays, color:"#953930", match:/\b(?:calendar|almanac|holidays?)\b|日历|万年历|黄历|节气|放假安排|调休安排|农历/i },
 } as const;
 
@@ -57,7 +57,7 @@ const sites = {
   education: { name: "自习室", section: "学习资料", layout: "paper", icon: GraduationCap, color: "#325a99", match: /\b(?:edu|education|school|course|study)\b|教育|学习资料|学校|大学|课程|高考|考研|教材/i },
   sports: { name: "终场哨", section: "体育赛事", layout: "compact", icon: Trophy, color: "#175847", match: /\b(?:sports?|nba|football|soccer)\b|体育|运动会|联赛|篮球|足球|赛事|网球/i },
   guide: { name: "Auto Guide", section: "用车指南", layout: "compact", icon: SpeedMark, color: "#191b20", match: /\b(?:auto|autos?|cars?|vehicle|automotive|audi)\b|汽车|防冻液|胎压|车主|车型|用车|冬季保养/i },
-  social: { name: "社区广场", section: "社区", layout: "center", icon: MessageCircle, color: "#62577a", match: /\b(?:youtube|bilibili|tiktok|instagram|weibo|reddit|forum|community|social|video)\b|论坛|社交|视频|帖子|社区/i },
+  social: { name: "社区广场", section: "社区", layout: "center", icon: MessageCircle, color: "#6f607d", match: /\b(?:youtube|bilibili|tiktok|instagram|weibo|reddit|forum|community|social|video)\b|论坛|社交|视频|帖子|社区/i },
   commerce: { name: "FORME", section: "购物指南", layout: "paper", icon: ShoppingBag, color: "#302823", match: /\b(?:commerce|shopping|shop|store|mall|market|amazon|taobao|tmall|jd)\b|淘宝|天猫|京东|购物|旗舰店|商品|优惠/i },
   travel: { name: "山野志", section: "旅行指南", layout: "center", icon: Mountain, color: "#2a5952", match: /\b(?:travel|trip|hotel|flight|booking)\b|旅游|旅行|出游|景区|酒店|机票|景点|民宿/i },
   technology: { name: "折点", section: "技术资料", layout: "compact", icon: Box, color: "#5044cc", match: /\b(?:github|developer|docs|software|technology|tech)\b|科技|数码|软件|代码|编程|开发文档|技术资料/i },
@@ -74,9 +74,33 @@ function readBrowserText(value: string) {
   return { title: split?.original ?? normalized, translation: split?.translated };
 }
 
-function classifySiteLabel(label: string) {
-  return themes.find(key => sites[key].name === label && key !== "neutral") ?? themes.find(key => sites[key].match?.test(label));
+function classifySiteLabels(label: string) {
+  const exact = themes.find(key => key !== "neutral" && sites[key].name === label);
+  return exact ? [exact] : themes.filter(key => sites[key].match?.test(label));
 }
+
+const sameHeading = (a: string, b: string) => !!a && a.normalize("NFKC").trim().toLowerCase() === b.normalize("NFKC").trim().toLowerCase();
+const subjectKey = /^(?:文章标题|网页标题|文章题目|标题|主题)$/;
+const publisherKey = /^(?:网站名称|站点名称|发布网站|站点)$/;
+// Read the opening metadata only, never chapter headings, quotations, or private browsing notes.
+function readerMetadata(content: string) {
+  const fields: {key:string; value:string}[] = [];
+  for (const raw of content.split("\n", 16)) {
+    const line = raw.trim();
+    if (!line) { if (fields.length) break; else continue; }
+    const match = line.match(/^(?:\*\*)?([^：:*#\n]{1,12}?)(?:\*\*)?[：:]\s*(.+)$/);
+    if (!match) break;
+    fields.push({key:match[1],value:match[2].trim()});
+  }
+  return fields;
+}
+function soleField(fields: ReturnType<typeof readerMetadata>, key: RegExp, limit = 120) {
+  const values = [...new Set(fields.filter(f => key.test(f.key)).map(f => f.value))];
+  return values.length === 1 && values[0].length <= limit ? values[0] : "";
+}
+const brandLike = (value: string) => !!value && value.length <= 40 &&
+  !/指南|如何|为什么|建议|怎么办|须知|公告|推荐|报道|评测|[？?：:；;]/.test(value) &&
+  /(?:网(?:站)?|气象台|气象局|日报|晚报|周刊|杂志|出版社|通讯社|服务中心|医疗中心|健康中心|医院|书店|图书馆|门户|平台|频道|地图|导航)$/.test(value);
 
 function identifySite(item: SafariPageItem) {
   let host = "", path = "";
@@ -88,48 +112,108 @@ function identifySite(item: SafariPageItem) {
       path = url.pathname;
     } catch { /* Old records may only contain a display label. */ }
   }
-  const candidate = readBrowserText(item.siteTitle || "").title.trim();
   const title = readBrowserText(item.title).title.trim();
-  const name = /https?:|www\.|[a-z0-9-]+\.[a-z]{2,}\b|^未记录网址$/i.test(candidate)
+  const content = normalizeBilingualTextInput(item.content || "");
+  const fields = readerMetadata(content);
+  const savedName = readBrowserText(item.siteTitle || "").title.trim();
+  const cleanName = (candidate:string) => /https?:|www\.|[a-z0-9-]+\.[a-z]{2,}\b|^未记录网址$/i.test(candidate)
     || candidate.toLowerCase() === host.split(".")[0]
     || /^(?:网站名称|网页|未知|首页|weather|smart|www|index|home|example|portal|mobile|web|site)$/i.test(candidate) ? "" : candidate;
+  const explicitName = cleanName(soleField(fields,publisherKey,64));
+  const saved = cleanName(savedName);
+  // Old generators sometimes cloned the title into siteTitle. Do not propagate
+  // that copy to unrelated pages on the same host as a publisher.
+  const independent = sameHeading(saved,title) ? "" : saved;
+  const confirmedName = independent || explicitName;
+  const name = confirmedName || (brandLike(saved) ? saved : "");
   const category = "categoryLabel" in item ? item.categoryLabel : "";
-  if (/^smart\./i.test(host) && /家居|家电|温控|门锁|新风/.test([title, category, name, item.content?.slice(0, 300)].join(" "))) {
-    return { host, path, name: name === title ? "" : name, theme: "home" as const };
-  }
-  const independentName = name === title ? "" : name;
   const theme = chooseCheckPhoneBrowserTheme({
-    title, category, publisher: independentName, hostname: host, path, content: item.content,
-  }, classifySiteLabel);
-  // A duplicate saved site name is useful only with explicit page subject evidence.
-  const recovered = name === title && readReaderTitle(item, { name, theme, path }).title !== title;
-  return { host, path, name: recovered ? name : independentName, theme };
+    title, category, publisher: name, hostname: host, path, content,
+  }, classifySiteLabels);
+  return {host,path,name,confirmedName,theme};
 }
 
 type Identity = ReturnType<typeof identifySite>;
 
 function indexSites(items: SafariPageItem[]) {
-  const brands = new Map<string,string>();
+  const brands = new Map<string,Set<string>>();
   const records = new Map<SafariPageItem, Identity>();
   for (const item of items) {
     const site = identifySite(item);
     records.set(item,site);
-    if (site.name && site.host && !/^example\.(com|org|net)$/.test(site.host)) {
-      brands.set(site.host+"|"+site.theme,site.name);
+    if (site.confirmedName && site.host && !/^example\.(com|org|net)$/.test(site.host)) {
+      const key = site.host+"|"+site.theme;
+      const names = brands.get(key) ?? new Set<string>();
+      names.add(site.confirmedName);
+      brands.set(key,names);
     }
   }
   for (const site of records.values()) {
-    if (!site.name) site.name=brands.get(site.host+"|"+site.theme) || "";
+    const names = brands.get(site.host+"|"+site.theme);
+    if (!site.name && names?.size === 1) site.name = [...names][0];
   }
   return records;
 }
 
-function readReaderTitle(item: SafariPageItem, site: { name: string; theme: SafariTheme; path: string }) {
-  const title = readBrowserText(item.title);
-  if (title.translation || (site.theme !== "map" && site.theme !== "health")) return title;
-  const content = normalizeBilingualTextInput(item.content || "");
-  const recovered = recoverCheckPhoneBrowserHeadline(title.title, site.name, site.theme, content, site.path);
-  return recovered === title.title || splitBilingualText(content) ? title : { ...title, title: recovered };
+// One title decision for list, sharing, and both reader layouts. No saved record is rewritten.
+function readReaderTitle(item: SafariPageItem, site: Identity) {
+  const saved = readBrowserText(item.title);
+  const raw = saved.title.trim();
+  const body = normalizeBilingualTextInput(item.content || "").trim();
+  const fields = readerMetadata(body);
+  const explicitTitle = soleField(fields, subjectKey);
+  let brand = site.name || (site.theme === "neutral" ? site.host && !/example/.test(site.host) ? site.host : "网页摘录" : sites[site.theme].name);
+  let title = raw;
+  if (!saved.translation) {
+    // Legacy weather records used a composite title. Only remove a whole station/brand,
+    // not an article title which merely mentions it. Keep the existing smart-home prefix.
+    const chunks = raw.split(/\s+[-–—|｜]\s+|[｜丨]/).map(v=>v.trim()).filter(Boolean);
+    const source = chunks.length > 1 ? chunks.find(v=>sameHeading(v,site.name) ||
+      (site.theme === "weather" && /(?:气象台|气象局|气象中心|天气网)$/.test(v) && brandLike(v))) : undefined;
+    const place = site.theme === "home" ? raw.match(/^(.{2,18}(?:公馆|公寓|花园|小区|家园|府邸|住宅|社区))\s+/)?.[1] : undefined;
+    if (source) { brand = source; title = chunks.filter(v=>!sameHeading(v,source)).join(" · ") || raw; }
+    else if (place) { brand = site.name || place; title = brand === place ? raw.slice(place.length).trim() : raw; }
+    else if (!splitBilingualText(body)) {
+      const known = recoverCheckPhoneBrowserHeadline(raw, site.name, site.theme, body, site.path);
+      const pageLike = !site.path || /^\/(?:index(?:\.[a-z0-9]+)?|home|faq|help)?\/?$/i.test(site.path);
+      const clonedTitle = sameHeading(raw,readBrowserText(item.siteTitle || "").title);
+      const namedArticle = soleField(fields,/^(?:文章标题|网页标题|文章题目)$/);
+      const publisherTitle = (clonedTitle && !!namedArticle && namedArticle === explicitTitle) || sameHeading(raw,site.name) || sameHeading(raw,sites[site.theme].name)
+        || (!site.name && brandLike(raw) && (site.theme === "weather" || site.theme === "military"));
+      // Some portal roots save a long-form name as the tab title, rather than the
+      // current channel. Require both an exact listed alias and an explicit named channel.
+      const station = soleField(fields,publisherKey,64);
+      const samePortal = sameHeading(raw,site.name) || (/信息网$/.test(raw) && sameHeading(raw.replace(/信息网$/, "网"),site.name));
+      const channel = samePortal && station.startsWith(raw) ? station.slice(raw.length).trim() : "";
+      if (/^[^：:；;。！？?\n]{1,24}(?:专栏|频道|栏目|专区)$/.test(channel)) title = channel;
+      else if (known !== raw) title = known;
+      else if (publisherTitle && !pageLike && explicitTitle && !sameHeading(explicitTitle,raw)) title = explicitTitle;
+      else if (publisherTitle && !pageLike && site.theme === "weather") {
+        const region = soleField(fields,/^(?:地点|预报地点|预报地区|预报区域)$/,48);
+        const period = soleField(fields,/^(?:预报时段|预报时效|预报日期)$/,56);
+        if (region && period) title = region+"天气预报 · "+period;
+      }
+      if (!site.name && title !== raw && (known !== raw || brandLike(raw) || clonedTitle)) brand = raw;
+    }
+  }
+  // When there is no separate article title, the saved name stays the H1; don't echo it above.
+  return {title, translation:saved.translation, masthead:sameHeading(brand,title) ? "" : brand};
+}
+
+function readerBody(item: SafariPageItem, headings: ReturnType<typeof readReaderTitle>) {
+  const body = normalizeBilingualTextInput(item.content || "").trim();
+  if (body === normalizeBilingualTextInput(item.title).trim()) return "";
+  if (headings.translation || splitBilingualText(body)) return body;
+  const lines = body.split("\n");
+  const fields = readerMetadata(body);
+  let lead = true;
+  return lines.filter((line,i)=>{
+    if (i === 0 && /^#{1,6}\s+/.test(line) && sameHeading(line.replace(/^#{1,6}\s+/, ""),headings.title)) return false;
+    if (!lead) return true;
+    if (i >= fields.length) { lead = false; return true; }
+    const f = fields[i];
+    return !(subjectKey.test(f.key) && sameHeading(f.value,headings.title) || publisherKey.test(f.key) && sameHeading(f.value,headings.masthead || headings.title));
+  }).join("\n").trim();
 }
 
 function SiteIcon({ theme }: { theme: SafariTheme }) {
@@ -138,7 +222,7 @@ function SiteIcon({ theme }: { theme: SafariTheme }) {
 }
 
 const svg=(h:number,s:string)=>'<svg class="scene" viewBox="0 0 393 '+h+'" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>',rep=(n:number,f:(i:number)=>string)=>Array.from({length:n},(_,i)=>f(i)).join('')
-const map=svg(194,`<rect width="393" height="194" fill="#edebe5"/><path fill="#d7e4c9" d="M31 77l59-21 11 33-59 22ZM206 0h60l-17 25-45-7ZM306 129l35-16 22 46-35 17Z"/><path stroke="#b4d5e8" stroke-width="30" fill="none" d="M347 -19C254 60 341 93 210 128Q139 145 111 200"/><g stroke="white" fill="none"><path stroke-width="5" d="M0 67L198 0M38 0l66 182M110 0l65 182M173 0l70 183M244 -5l-41 116M356 -4l-49 186M0 143L254 54 400 95M0 181L232 97M215 185L400 114M-2 76L21 118 37 179M311 -4L397 47"/><path stroke-width="9" d="M0 99L249 19 400 62M68 -5l71 194M255 0l19 184M-5 157l403 14"/><path stroke-width="2" fill="#347e78" d="M196 102Q171 80 196 73Q221 80 196 102Z"/><circle cx="196" cy="84" r="4.4"/></g>`)
+const map=svg(194,`<rect width="393" height="194" fill="#edebe5"/><path fill="#d7e4c9" d="M31 77l59-21 11 33-59 22ZM206 0h60l-17 25-45-7ZM306 129l35-16 22 46-35 17Z"/><path stroke="#b4d5e8" stroke-width="30" fill="none" d="M347 -19C254 60 341 93 210 128Q139 145 111 200"/><g stroke="white" fill="none"><path stroke-width="5" d="M0 67L198 0M38 0l66 182M110 0l65 182M173 0l70 183M244 -5l-41 116M356 -4l-49 186M0 143L254 54 400 95M0 181L232 97M215 185L400 114M-2 76L21 118 37 179M311 -4L397 47"/><path stroke-width="9" d="M0 99L249 19 400 62M68 -5l71 194M255 0l19 184M-5 157l403 14"/><g transform="translate(196 88)"><ellipse cx="0" cy="15" rx="6.5" ry="2.1" fill="#233f39" opacity=".18" stroke="none"/><path d="M0 14.5C-3.5 10.8-11.5 2.8-11.5-4.3a11.5 11.5 0 0 1 23 0C11.5 2.8 3.5 10.8 0 14.5Z" fill="#347e78" stroke-width="1.7" stroke-linejoin="round"/><circle cx="0" cy="-4.3" r="4" fill="white" stroke="none"/></g></g>`)
 const car=svg(102,`<g fill="none" stroke="#505052" stroke-width="1.3"><path d="M98 6v87M290 6v87M48 21h296M33 81h327M42 26v51m-4-4 4 4 4-4M38 30l4-4 4 4"/><g stroke="#f4f4f4" stroke-linejoin="round"><path d="M76.5 68L57 65 55 54 60 49 60 36 95 34Q155 5 215 19L256 37Q303 40 328 50L336 66 331 70H312M120 71H269M76.5 69a21.5 21.5 0 0 1 43 0M268.5 69a21.5 21.5 0 0 1 43 0M110 36Q156 11 212 23L239 37Z M168 20L164 36 168 59M234 37l4 22 M121 62l144-3 M128 38h12 M215 38h13 M60 50l20 1 M303 46l20 8h-12Z"/>${[98,290].map(x=>'<g transform="translate('+x+' 64)"><circle r="16.5"/><circle r="9.5"/><path d="M-5 0H5M0-5V5"/></g>').join('')}</g></g>`)
 const mountain=svg(189,`<rect width="393" height="189" fill="#e1eee7"/><circle cx="291" cy="63" r="32" fill="#ed9263"/><path d="M0 94L69 42l67 71 63-52 98 66 96-61v128H0" fill="#8eb3a6"/><path d="M0 143L101 74l115 78 78-48 99 19v80H0" fill="#486e62"/><path d="M0 122Q133 211 265 146T393 108v90H0" fill="#184d46"/>${rep(18,i=>'<path fill="none" stroke="#fff" opacity=".32" d="M-10 '+(i*6-30)+'q69 74 104 18t110 6"/>')}`)
 const scarf=svg(225,`<rect width="393" height="225" fill="#edeae5"/><g transform="rotate(-19 196 110)">${rep(2,i=>'<g transform="translate('+(120+i*49)+' '+(25+i*6)+')"><rect width="110" height="159" rx="5" fill="'+(i?'#965a44':'#5d3d33')+'"/>'+rep(29,j=>'<path d="M'+j*3.8+' 150v31" stroke="#814535" stroke-width="2"/>')+rep(15,j=>'<path d="M0 '+(10*j+6)+'h109" stroke="#edb996" stroke-width="3" opacity=".45"/>')+'</g>')}<rect x="229" y="124" width="39" height="21" fill="#fff8ed"/></g>`)
@@ -213,23 +297,76 @@ function FeatureArt({theme}:{theme:SafariTheme}) {
   return null;
 }
 
-function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
+const featureDetail=(line:string)=>line.match(/^([^：:\n]{1,10})[：:]\s*(.+)$/);
+const featureText=(value:string)=><CheckPhoneBilingualText text={value} tone="browser"/>;
+
+function FeatureCopy({blocks}:{blocks:PageBlock[]}) {
+  return <>{blocks.map((b,i)=>{
+    if (b.type==="heading") return <h2 key={i}>{featureText(b.text)}</h2>;
+    if (b.type==="list") return <ul key={i}>{b.items.map((v,j)=><li key={j}>{featureText(v)}</li>)}</ul>;
+    if (splitBilingualText(b.text)) return <p key={i}>{featureText(b.text)}</p>;
+    const lines=b.text.split("\n");
+    return <div key={i} className="rf-copy">{lines.map((v,j)=>{
+      const pair=featureDetail(v);
+      if (!pair || /^https?$/i.test(pair[1]) || /^\d+$/.test(pair[1])) return <p key={j}>{featureText(v)}</p>;
+      return <div className="rf-pair" key={j}><strong>{pair[1]}</strong><div>{featureText(pair[2])}</div></div>;
+    })}</div>;
+  })}</>;
+}
+
+// Only promote unique, explicit opening fields. Leave ambiguous fields and
+// translated passages intact in the original body; never infer publication or reply data.
+function FeatureArticle({item,site,title,body,label}:{item:SafariPageItem;site:Identity;title:ReturnType<typeof readReaderTitle>;body:string;label:string}) {
+  const social=site.theme==="social";
+  const fields=splitBilingualText(body) ? [] : readerMetadata(body);
+  const used=new Set<number>();
+  function take(key:RegExp,accept=(value:string)=>!!value) {
+    const matches=fields.map((field,i)=>({field,i})).filter(({field})=>key.test(field.key));
+    if(matches.length!==1 || !accept(matches[0].field.value)) return "";
+    used.add(matches[0].i);
+    return matches[0].field.value;
+  }
+  const topic=social ? take(/^(?:话题|社区话题|讨论话题)$/) : "";
+  const replies=social ? take(/^(?:回复|回复数|回复数量)$/,v=>/^\d+(?:[,.]\d+)*(?:万|千|[kK])?\s*(?:条|个)?$/.test(v)) : "";
+  const date=social ? "" : take(/^(?:发布日期|发表日期|发布时间|发表时间)$/);
+  const intro=social ? "" : take(/^(?:导语|摘要|内容简介)$/);
+  const category=[title.title,title.masthead,title.translation||"",social ? sites.social.section : "",topic].some(v=>sameHeading(v,label))?"":label;
+  const rest=body.split("\n").filter((_,i)=>!used.has(i)).join("\n").trim();
+  const blocks=rest?browserPageBlocks(rest):[];
+  const missing=!item.content?.trim() && <p>这条记录没有保存网页正文。</p>;
+  const sub=title.translation && <div className="rf-sub">{title.translation}</div>;
+  const source=site.host && !sameHeading(site.host,title.masthead) && <div className="rf-source">{site.host}</div>;
+  const icon=<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M20 10.5c0 4.2-3.6 7.6-8 7.6-1 0-2-.2-2.9-.5L5 19l.8-3.4A7.2 7.2 0 0 1 4 10.5c0-4.2 3.6-7.5 8-7.5s8 3.3 8 7.5Z"/></svg>;
+  return <div className="tutuma-reader" style={{"--c":sites[site.theme].color} as CSSProperties}><article className="rf-page" data-kind={site.theme}>
+    {social ? <>
+      {title.masthead && <div className="rf-forum-brand">{icon}{title.masthead}</div>}
+      <div className="rf-forum-main"><div className="rf-thread"><div className="rf-thread-head">
+        {category && <div className="rf-index">{category}</div>}
+        {topic && ![title.title,title.masthead].some(v=>sameHeading(v,topic)) && <div className="rf-topic">{featureText(topic)}</div>}
+        <h1>{title.title}</h1>{sub}
+      </div>{(blocks.length>0 || missing) && <div className="rf-post">{missing}<FeatureCopy blocks={blocks}/></div>}
+      {replies && <div className="rf-replies">{icon}回复 {replies}</div>}</div>{source}</div>
+    </> : <>
+      <div className="rf-paper-head">
+        {title.masthead && <div className="rf-paper-name">{title.masthead}</div>}
+        <svg className="rf-paper-art" aria-hidden="true" viewBox="0 0 180 183" fill="none"><path d="M180 0H98L45 56l50 52 85-89z" fill="#e4e4e2"/><path d="m180 0-73 76 14 15 59-60" fill="#d8d9d7"/><path d="m180 42-57 59 39 42 18-20" fill="#e2e3e0"/><path d="M180 47 82 147m98-69-82 84m82-50-61 63" stroke="#d1d2cf"/><path d="m130 0-65 67m77-67-54 56m68-56-50 52" stroke="#f6f6f4" strokeWidth=".8"/></svg>
+        <div className="rf-paper-lead">{(category||date) && <div className="rf-paper-meta">{category && <span>{category}</span>}{date && <span>{featureText(date)}</span>}</div>}
+        <h1>{title.title}</h1>{sub}{intro && <p className="rf-intro">{featureText(intro)}</p>}</div>
+      </div><div className="rf-paper-body">{missing}<FeatureCopy blocks={blocks}/>{source}</div>
+    </>}
+  </article></div>;
+}
+
+function ReaderFeature({item,site,title,body}:{item:SafariPageItem;site:Identity;title:ReturnType<typeof readReaderTitle>;body:string}) {
   const {theme,host}=site;
-  const {icon:Icon,name,section,color}=sites[theme];
-  const title=readBrowserText(item.title);
-  const body=item.content?.trim() || "";
-  const blocks=body && body!==item.title.trim()?browserPageBlocks(body):[];
-  const parts=title.title.split(/\s+[-–—|｜]\s+|[｜丨]/).filter(Boolean);
-  const neutral=theme==="neutral";
+  const {icon:Icon,section,color}=sites[theme];
   const weather=theme==="weather";
   const smart=theme==="home";
-  const source=weather?parts.find(v=>/气象台|气象局|气象中心|天气网/.test(v)):undefined;
-  const place=smart?title.title.match(/^(.{2,18}(?:公馆|公寓|花园|小区|家园|府邸|住宅|社区))\s+/)?.[1]:undefined;
-  const brand=source || place || site.name || (theme==="neutral" ? host && !/example/.test(host) ? host : "网页摘录" : name);
-  const headline=weather && source && parts.length>1 ? parts.filter(v=>v!==source).join(" · ") :
-    place ? title.title.slice(place.length).trim() : title.title;
-  const label="categoryLabel" in item && !/^(?:收藏|资料|其他|未分类)$/.test(item.categoryLabel)?item.categoryLabel:"";
-  const text=(value:string)=><CheckPhoneBilingualText text={value} tone="browser"/>;
+  const {title:headline,masthead:brand}=title;
+  const label=("categoryLabel" in item ? item.categoryLabel?.trim() : "") || "";
+  const category=/^(?:收藏|资料|其他|未分类)$/.test(label) ? "" : label;
+  if (theme==="social" || theme==="neutral") return <FeatureArticle item={item} site={site} title={title} body={body} label={category}/>;
+  const blocks=body?browserPageBlocks(body):[];
   // Reflow list-like legacy descriptions only when all their information can be retained.
   const compact=weather || smart;
   const summary=compact && !splitBilingualText(body) && !body.includes("\n") && body.length<=120 ? body : "";
@@ -249,24 +386,12 @@ function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
     if (/能见度/.test(value)) return CloudSun;
     return Thermometer;
   };
-  const detail=(line:string)=>line.match(/^([^：:\n]{1,10})[：:]\s*(.+)$/);
   const route=(theme==="transit"||theme==="aviation") && !title.translation && headline.match(/^(.{1,18}?)\s*(?:→|至|—)\s*(.{1,18})$/);
   return <div className="tutuma-reader" style={{"--c":color} as CSSProperties}>
     <article className="rf-page" data-kind={theme}>
-      {neutral ? <>
-        <header className="rf-neutral-masthead">
-          <span className="rf-neutral-mark" aria-hidden="true">{site.name ? Array.from(site.name)[0] : <Globe size={15}/>}</span>
-          <span>{brand}</span>
-          {site.name && host && <small>{host}</small>}
-        </header>
-        <div className="rf-neutral-lead">
-          {label && <div className="rf-index">{label}</div>}
-          <h1>{headline}</h1>
-          {title.translation && <div className="rf-sub">{title.translation}</div>}
-        </div>
-      </> : compact ? <header><span><Icon size={22}/>{brand}</span></header> : (
+      {compact ? brand && <header><span><Icon size={22}/>{brand}</span></header> : (
         <div className="rf-cover">
-          <div className="rf-brand"><Icon size={18} aria-hidden/>{brand}</div>
+          {brand && <div className="rf-brand"><Icon size={18} aria-hidden/>{brand}</div>}
           {theme==="events" && <div className="rf-perf" aria-hidden="true"/>}
           <h1>{route ? <>{route[1]}<span> → </span>{route[2]}</> : headline}</h1>
           {title.translation && <div className="rf-sub">{title.translation}</div>}
@@ -291,20 +416,10 @@ function ReaderFeature({item,site}:{item:SafariPageItem;site:Identity}) {
             })}</ol>
           </>}
         </>}
-        {!neutral && theme!=="weather" && theme!=="home" && (label||section) && <div className="rf-index">{label||section}</div>}
-        {!blocks.length && <p>这条记录没有保存网页正文。</p>}
-        {!structured && blocks.map((b,i)=>{
-          if (b.type==="heading") return <h2 key={i}>{text(b.text)}</h2>;
-          if (b.type==="list") return <ul key={i}>{b.items.map((v,j)=><li key={j}>{text(v)}</li>)}</ul>;
-          if (splitBilingualText(b.text)) return <p key={i}>{text(b.text)}</p>;
-          const lines=b.text.split("\n");
-          return <div key={i} className="rf-copy">{lines.map((v,j)=>{
-            const pair=detail(v);
-            if (!pair || /^https?$/i.test(pair[1]) || /^\d+$/.test(pair[1])) return <p key={j}>{text(v)}</p>;
-            return <div className="rf-pair" key={j}><strong>{pair[1]}</strong><div>{text(pair[2])}</div></div>;
-          })}</div>;
-        })}
-        {!neutral && !compact && host && <div className="rf-source">{host}</div>}
+        {!compact && (category||section) && <div className="rf-index">{category||section}</div>}
+        {!blocks.length && !item.content?.trim() && <p>这条记录没有保存网页正文。</p>}
+        {!structured && <FeatureCopy blocks={blocks}/>}
+        {!compact && host && <div className="rf-source">{host}</div>}
       </section>
     </article>
   </div>;
@@ -326,6 +441,7 @@ type EditorialFact = {label: string;value: string};
 const movieField = /^\s*(片名|原名|类型|导演|编剧|主演|上映(?:日期|时间)?|片长|制片地区|语言)[：:]\s*(\S.*)$/;
 const restaurantField = /^\s*(地址|营业时间|人均(?:消费)?|菜系|适合|预订方式)[：:]\s*(\S.*)$/;
 const recipeField = /^\s*(份量|用时|准备时间|烹饪时间|难度)[：:]\s*(\S.*)$/;
+const financeField = /^\s*(主题|资料范围|数据来源|统计口径|统计区间|统计对象|统计时间|截至(?:日期|时间)|发布日期|更新(?:日期|时间)|市场|币种|单位)[：:]\s*(\S.*)$/;
 function extractEditorialFacts(blocks: PageBlock[], pattern: RegExp) {
   const facts: EditorialFact[] = [];
   let consumed = 0;
@@ -413,24 +529,45 @@ function EditorialCover({ kind, cover }: { kind: "food" | "film"; cover: Editori
 
 function FoodMasthead({ name, section, heading, facts, cover }: { name: string; section: string; heading: ReactNode; facts: EditorialFact[]; cover: EditorialCoverAsset }) {
   return <header className="food-masthead">
-    <div className="food-brand">{name}</div>
+    {name && <div className="food-brand">{name}</div>}
     <EditorialCover kind="food" cover={cover}/>
     <div className="food-lead"><div className="meta">{section}</div>{heading}<EditorialFacts facts={facts} kind="food"/></div>
   </header>;
 }
 
+function FinanceMasthead({ name, category, heading }: { name: string; category: string; heading: ReactNode }) {
+  return <>
+    <header className="finance-masthead" aria-hidden={!name || undefined}>
+      <span className="finance-emblem" aria-hidden="true">
+        <svg width={13} height={14} viewBox="0 0 13 14" fill="none" stroke="currentColor" strokeWidth={1.5}>
+          <path d="M2 11V7M6.5 11V4M11 11V1" />
+        </svg>
+      </span>
+      {name && <span>{name}</span>}
+    </header>
+    <div className="finance-hero">
+      <div className="finance-lead">
+        {category && <div className="finance-category">{category}</div>}
+        {heading}
+      </div>
+    </div>
+  </>;
+}
+
 function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity }) {
   const title = readReaderTitle(item, site);
-  const { theme, name } = site;
+  const { theme } = site;
+  // Film intentionally has no visible masthead/H1. Do not remove source rows on
+  // the assumption that a heading already displayed their information.
+  const body = theme === "film" ? normalizeBilingualTextInput(item.content || "").trim() : readerBody(item,title);
   if (Object.prototype.hasOwnProperty.call(extensions,theme) || theme==="neutral" || theme==="social") {
-    return <ReaderFeature key={item.id} item={item} site={site}/>;
+    return <ReaderFeature key={item.id} item={item} site={site} title={title} body={body}/>;
   }
-  const masthead = name || sites[theme].name;
+  const masthead = title.masthead;
   const { icon: Icon, section, color } = sites[theme];
   const scene = scenes[theme];
   const figure = theme === "map" || theme === "travel";
-  const body = item.content?.trim();
-  const blocks = body && body !== item.title.trim() ? browserPageBlocks(body) : [];
+  const blocks = body ? browserPageBlocks(body) : [];
   const checks = theme === "guide" ? [...new Set(body?.match(/冷车胎压|防冻液(?:冰点)?|(?:雨刮)?玻璃水|蓄电池|刹车片|机油|轮胎|制动液|空调滤芯/g) || [])] : [];
   const parts = title.title.match(/^(.{2,24}[一-鿿])\s+([一-鿿].{3,})$/);
   const health = theme === "health";
@@ -443,6 +580,9 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
     {title.translation && <p>{title.translation}</p>}</>;
   const isFilm = theme === "film";
   const isFood = theme === "food";
+  const isFinance = theme === "finance";
+  const savedFinanceCategory = isFinance && "categoryLabel" in item ? item.categoryLabel?.trim() || "" : "";
+  const financeCategory = savedFinanceCategory && !/^(?:收藏|资料|其他|未分类)$/.test(savedFinanceCategory) ? savedFinanceCategory : section;
   const recipe = isFood && blocks.some(block=>block.type==="heading" && /^(?:食材|用料|材料(?:清单)?)$/.test(block.text.trim())) &&
     blocks.some(block=>block.type==="heading" && /做法|步骤/.test(block.text));
   const editorial = isFilm || isFood ? extractEditorialFacts(blocks,isFilm ? movieField : recipe ? recipeField : restaurantField) : {facts:[],rest:blocks};
@@ -468,11 +608,11 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const showTable = score && quarters.length===2 && quarters.every((row,i)=>row[1]===score[i===0?1:3].trim() && row.slice(2).reduce((sum,v)=>sum+Number(v),0)===scores[i]);
   return <div className="tutuma-reader" style={{"--c":color} as CSSProperties}>
     <div className={layouts[theme] || "plain"} data-format={isFood ? recipe ? "recipe" : "dining" : undefined}>
-      {isFilm ? <EditorialCover kind="film" cover={filmEditorialCover}/> : figure ? <figure>{picture}<b>{masthead}</b>{theme==="map" && <small>示意图</small>}</figure> : <>
-        {theme==="food" ? <FoodMasthead name={masthead} section={recipe ? "食谱" : section} heading={heading} facts={editorial.facts} cover={getFoodEditorialCover(item)} /> : <header><span>
-          {!["military","editorial","commerce","finance"].includes(theme) && <Icon size={theme==="sports"?17:22}/>}
+      {isFinance ? <FinanceMasthead name={masthead} category={financeCategory} heading={heading} /> : isFilm ? <EditorialCover kind="film" cover={filmEditorialCover}/> : figure ? <figure>{picture}{masthead && <b>{masthead}</b>}{theme==="map" && <small>示意图</small>}</figure> : <>
+        {theme==="food" ? <FoodMasthead name={masthead} section={recipe ? "食谱" : section} heading={heading} facts={editorial.facts} cover={getFoodEditorialCover(item)} /> : masthead && <header><span>
+          {!["military","editorial","commerce"].includes(theme) && <Icon size={theme==="sports"?17:22}/>}
           {masthead}</span>
-          {["technology","finance","education"].includes(theme) && <small>{section}</small>}
+          {["technology","education"].includes(theme) && <small>{section}</small>}
         </header>}
         {theme==="military" && <div className="path">资料首页　 /　 军事资料</div>}
         {theme!=="education" && picture}
@@ -480,9 +620,9 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
       </>}
       {score && <div className="line">{score[1]}<b>{score[2]}</b>{score[3]}</div>}
       {health && <div className="q">{question?"读者提问":"健康科普"}{heading}</div>}
-      <section aria-label={isFilm ? title.title : undefined}>
+      <section aria-label={isFilm ? title.title : undefined} className={isFinance ? "finance-body" : undefined}>
         {isFilm && <><EditorialFacts kind="movie" facts={movieFacts}/>{reviewLead && <p className="movie-lede">{text(reviewLead)}</p>}</>}
-        {!health && !isFilm && theme!=="food" && <>
+        {!health && !isFilm && !isFood && !isFinance && <>
           {!(["military","guide"] as string[]).includes(theme) && <div className="meta">{mapHeading?.section ?? section}</div>}
           {heading}
         </>}
@@ -490,20 +630,20 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
         {checks.length>=2 && <div className="checks" key={item.id}><strong>检查清单</strong>{checks.map(c=><label key={c}><input type="checkbox"/>{c}</label>)}</div>}
         {theme==="education" && picture}
         {showTable && <dl>{["节次","一","二","三","四",...quarters.flatMap(row=>row.slice(1))].map((v,i)=>i%5?<dd key={i}>{v}</dd>:<dt key={i}>{v}</dt>)}</dl>}
-        {!blocks.length && <p>这条记录没有保存网页正文。</p>}
+        {!blocks.length && !item.content?.trim() && <p>这条记录没有保存网页正文。</p>}
         {theme==="food" || isFilm ? <EditorialBody theme={theme==="food"?"food":"film"} blocks={editorialBody}/> : blocks.map((block,i)=>{
           if (score && i===0) return null;
           if (block.type==="heading") return <h2 key={i}>{text(block.text)}</h2>;
           if (block.type==="list") return <ul key={i}>{block.items.map((v,j)=><li key={j}>{text(v)}</li>)}</ul>;
-          if (theme==="sports" && !splitBilingualText(block.text) && /^节次\s/.test(block.text)) {
-            const rest=block.text.split("\n").filter(line=>!/^节次\s/.test(line)).join("\n");
+          if (showTable && quarters.some(row=>block.text.split("\n").includes(row[0]))) {
+            const rest=block.text.split("\n").filter(line=>!quarters.some(row=>row[0]===line)).join("\n");
             return rest ? <p key={i}>{text(rest)}</p> : null;
           }
-          const trend=theme==="finance" && block.text.match(/^趋势\s+(\S+)\s+(\S+)\s+(\d+(?:\.\d+)?(?: +\d+(?:\.\d+)?){1,11})$/);
+          const trend=isFinance && block.text.match(/^趋势\s+(\S+)\s+(\S+)\s+(\d+(?:\.\d+)?(?: +\d+(?:\.\d+)?){1,11})$/);
           if (trend) {
             const values=trend[3].split(/ +/).map(Number);
             const max=Math.max(1,...values);
-            if (Number.isFinite(max)) return <figure key={i}><b>{trend[1]}</b>　<small>{trend[2]}</small>
+            if (Number.isFinite(max)) return <figure className="finance-trend" key={i}><b>{trend[1]}</b>　<small>{trend[2]}</small>
               <svg className="scene" viewBox="0 0 393 146" role="img" aria-label={trend[3]}>
                 {values.map((v,j)=>{
                   const step=393/values.length, h=v/max*102;
@@ -511,6 +651,15 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
                     <text x={step*(j+.5)} y="137" textAnchor="middle" fontSize="12">{v}</text></g>;
                 })}
               </svg></figure>;
+          }
+          if (isFinance) {
+            const { facts, rest } = extractEditorialFacts([block], financeField);
+            if (facts.length) return <div key={i}>
+              <dl className="finance-details">
+                {facts.map((fact, j) => <div key={j}><dt>{fact.label}：</dt><dd>{text(fact.value)}</dd></div>)}
+              </dl>
+              {rest.map((entry, j) => entry.type === "paragraph" && <p key={j}>{text(entry.text)}</p>)}
+            </div>;
           }
           if (theme==="law" && /^争议焦点/.test(block.text)) return <aside key={i}>{text(block.text)}</aside>;
           if (theme==="commerce" && /^[¥￥$₩€]/.test(block.text)) return <strong key={i}>{text(block.text)}</strong>;
