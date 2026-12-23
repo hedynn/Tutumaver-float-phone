@@ -820,6 +820,7 @@ export type ChatCompletionStreamResult = {
 
 export type ChatCompletionStreamCallbacks = {
     onDelta?: (text: string) => void | Promise<void>;
+    onPreviewReset?: () => void;
     onReasoningDelta?: (text: string) => void | Promise<void>;
     onToolCallStart?: (info: { id: string; name: string; index: number }) => void | Promise<void>;
 };
@@ -865,6 +866,51 @@ function createStreamingTimestampStripper() {
             const emit = stripHallucinatedTimestamps(pending);
             pending = "";
             return emit;
+        },
+    };
+}
+
+function cleanPreservedProviderText(text: string, providerKind: LlmProviderKind): string {
+    return stripHallucinatedTimestamps(providerKind === "openai-compatible" ? text.trim() : text);
+}
+
+function readCompleteReplyText(reply: ReturnType<typeof createChatReplyFilter>, text: string, preservedSourceKind?: LlmProviderKind): string {
+    const start = reply.push(text);
+    const tail = reply.flush();
+    const accepted = reply.replacement ?? (start + tail);
+    // The filter sees exact provider text. Only the accepted chat is subject
+    // to the same timestamp cleanup, not the local draft or its raw API log.
+    return preservedSourceKind ? cleanPreservedProviderText(accepted, preservedSourceKind) : accepted;
+}
+
+function createStreamingReplyText(
+    reply: ReturnType<typeof createChatReplyFilter>,
+    onDelta: (text: string, final: boolean) => void | Promise<void>,
+    stripTimestamps = true,
+    onPreviewReset?: () => void,
+) {
+    const stripper = stripTimestamps ? createStreamingTimestampStripper() : { push: (text: string) => text, flush: () => "" };
+    let content = "";
+    async function append(text: string, final: boolean) {
+        if (!text) return;
+        content += text;
+        await onDelta(text, final);
+    }
+    return {
+        push: (text: string) => append(stripper.push(reply.push(text)), false),
+        async finish() {
+            const tail = reply.flush();
+            if (reply.replacement !== undefined) {
+                // Provider deltas are only a provisional preview. If the complete
+                // turn supplies a trustworthy boundary, replace the accumulator
+                // before any plugin transform, action parser or message saving.
+                if (content) {
+                    try { onPreviewReset?.(); } catch { /* Display cleanup must not affect delivery. */ }
+                }
+                return stripTimestamps ? stripHallucinatedTimestamps(reply.replacement) : reply.replacement;
+            }
+            await append(stripper.push(tail) + stripper.flush(), true);
+            return content;
         },
     };
 }
@@ -920,14 +966,11 @@ async function readSseStream(
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    let content = "";
     let rawResponse = "";
     // 时间戳剥离器会一直扣住流尾巴的 64 个字符等括号闭合，流结束才吐出来。
     // 要求“所见即模型所写”的调用方可把它整个关掉：增量来一个字出一个字，
     // 否则模型在末尾写机括标记行（〔记〕这类）时，整行都压在扣留窗里，看起来像卡死。
-    const contentStripper = stripTimestamps
-        ? createStreamingTimestampStripper()
-        : { push: (text: string) => text, flush: () => "" };
+    const replyText = createStreamingReplyText(reply, cleanDelta => callbacks?.onDelta?.(cleanDelta), stripTimestamps, callbacks?.onPreviewReset);
 
     // 容错解析：中转把长 JSON 行切开时做碎片重组，不再静默丢增量（见 sse-json.ts）
     const sseParser = createSseJsonParser();
@@ -938,13 +981,7 @@ async function readSseStream(
         if (parts.reasoning) {
             await callbacks?.onReasoningDelta?.(parts.reasoning);
         }
-        if (parts.content) {
-            const cleanDelta = contentStripper.push(reply.push(parts.content));
-            if (cleanDelta) {
-                content += cleanDelta;
-                await callbacks?.onDelta?.(cleanDelta);
-            }
-        }
+        if (parts.content) await replyText.push(parts.content);
     };
     const handleEvent = async (eventText: string) => {
         // 原始流只为调试快照保留头部：长输出整条累积会把低内存设备的 WebView 顶爆
@@ -971,12 +1008,7 @@ async function readSseStream(
     for (const parsed of sseParser.flush()) {
         await handleParsed(parsed);
     }
-    const finalContent = contentStripper.push(reply.flush()) + contentStripper.flush();
-    if (finalContent) {
-        content += finalContent;
-        await callbacks?.onDelta?.(finalContent);
-    }
-    return { content, rawResponse };
+    return { content: await replyText.finish(), rawResponse };
 }
 
 export async function sendLLMStreamRequest(
@@ -1204,7 +1236,8 @@ export async function sendLLMRequest(
             diagnosticFailureRecorded = true;
             throw new ChatEngineError("API 返回格式不正确：无法解析 JSON");
         }
-        const parsed = parseProviderResponse(request.providerKind, data);
+        const preserveSource = options?.recoverLocalDraft === true;
+        const parsed = parseProviderResponse(request.providerKind, data, { preserveSourceText: preserveSource });
         finishDebugTokenRound(tokenSnapshot.id, parsed.usage, (parsed.content || "") + (parsed.reasoning || "") + (parsed.toolCalls.length ? JSON.stringify(parsed.toolCalls) : ""));
         if (options?.onResponseMeta) {
             const detail = emptyResponseDetails(parsed.raw);
@@ -1216,7 +1249,7 @@ export async function sendLLMRequest(
                 options.onResponseMeta({ finishReason: detail.finishReason, blockReason: detail.blockReason, refusal: Boolean(message.refusal) });
             } catch { /* Diagnostics must not interrupt generation. */ }
         }
-        let rawOutput = reply.push(parsed.content || "") + reply.flush();
+        let rawOutput = readCompleteReplyText(reply, parsed.content || "", preserveSource ? request.providerKind : undefined);
         checkUnresolvedChatDraft(reply, config, meta?.characterName, options, parsed.reasoning);
 
         if (parsed.reasoning) {
@@ -1410,9 +1443,11 @@ export async function sendLLMToolStreamRequest(
     const llmTimeout = setTimeout(() => llmAbort.abort(), 500_000);
     const detachExternalAbort = attachExternalAbort(llmAbort, options?.signal);
     let rawResponse = "";
-    let content = "";
     let reasoning = "";
-    const contentStripper = createStreamingTimestampStripper();
+    const replyText = createStreamingReplyText(reply, async (cleanDelta, final) => {
+        if (!final || reply.original) emitChatStreamDelta(cleanDelta, pluginPurpose, options);
+        await callbacks?.onDelta?.(cleanDelta);
+    }, true, callbacks?.onPreviewReset);
     const toolDrafts = new Map<number, StreamToolCallDraft>();
     const firedToolCallStarts = new Set<number>();
     let streamUsage: DebugTokenUsage = {};
@@ -1442,14 +1477,7 @@ export async function sendLLMToolStreamRequest(
                         reasoning += delta.reasoning;
                         await callbacks?.onReasoningDelta?.(delta.reasoning);
                     }
-                    if (delta.content) {
-                        const cleanDelta = contentStripper.push(reply.push(delta.content));
-                        if (cleanDelta) {
-                            content += cleanDelta;
-                            emitChatStreamDelta(cleanDelta, pluginPurpose, options);
-                            await callbacks?.onDelta?.(cleanDelta);
-                        }
-                    }
+                    if (delta.content) await replyText.push(delta.content);
                     for (const toolDelta of delta.toolCallDeltas || []) {
                         mergeToolCallDelta(toolDrafts, toolDelta);
                         if (!firedToolCallStarts.has(toolDelta.index)) {
@@ -1493,14 +1521,7 @@ export async function sendLLMToolStreamRequest(
         for (const data of sseParser.flush()) {
             await handleParsedDelta(data);
         }
-        const finalContent = contentStripper.push(reply.flush()) + contentStripper.flush();
-        if (finalContent) {
-            content += finalContent;
-            if (reply.original) {
-                emitChatStreamDelta(finalContent, pluginPurpose, options);
-            }
-            await callbacks?.onDelta?.(finalContent);
-        }
+        let content = await replyText.finish();
         const { calls: toolCalls, truncatedNames } = finalizeStreamToolCalls(toolDrafts);
         finishDebugTokenRound(tokenSnapshot.id, streamUsage, (reply.original ?? content) + reasoning + (toolCalls.length ? JSON.stringify(toolCalls) : ""));
         if (reply.unresolvedDraft && (!toolCalls.length || options?.lettersRequestId)) {
@@ -1602,9 +1623,10 @@ export async function sendLLMToolRequest(
         }
 
         const data = await response.json();
-        const parsed = parseProviderResponse(request.providerKind, data);
+        const preserveSource = options?.recoverLocalDraft === true;
+        const parsed = parseProviderResponse(request.providerKind, data, { preserveSourceText: preserveSource });
         finishDebugTokenRound(tokenSnapshot.id, parsed.usage, (parsed.content || "") + (parsed.reasoning || "") + (parsed.toolCalls.length ? JSON.stringify(parsed.toolCalls) : ""));
-        let rawOutput = reply.push(parsed.content || "") + reply.flush();
+        let rawOutput = readCompleteReplyText(reply, parsed.content || "", preserveSource ? request.providerKind : undefined);
         if (reply.unresolvedDraft && (!parsed.toolCalls.length || options?.lettersRequestId)) {
             checkUnresolvedChatDraft(reply, config, meta?.characterName, options, parsed.reasoning);
         }
@@ -1634,7 +1656,7 @@ export async function sendLLMToolRequest(
             content: typeof m.content === "string" ? m.content : "[vision: 含图片的多模态消息]",
         }));
         const rawResponse = JSON.stringify({
-            content: parsed.content,
+            content: reply.original ?? (preserveSource ? cleanPreservedProviderText(parsed.content, request.providerKind) : parsed.content),
             reasoning: parsed.reasoning,
             openRouterReasoningDetails: parsed.openRouterReasoningDetails,
             toolCalls: parsed.toolCalls,
@@ -2474,6 +2496,8 @@ export type ChatCompletionCallbacks = {
     /** 流式生成增量回调（仅在开启流式生成时触发）：每到达一段原文增量就调用一次，
      *  由 UI 层累积后做预览净化显示。delta 为原始增量（可能含未闭合的富媒体/工具标签）。 */
     onStreamDelta?: (delta: string) => void | Promise<void>;
+    /** 收齐原文后更正临时预览；最终正文走既有 onTextPart 落库。 */
+    onStreamPreviewReset?: () => void;
     onToolNotice?: (notice: string) => void;
     onToolResult?: (content: string, options?: { toolExecutionId?: string }) => void;
     /** 每轮 LLM 调用解析出思维链（reasoning）时触发，先于该轮 onTextPart */
@@ -2675,6 +2699,7 @@ async function generateNativeChatCompletion(
                         // 保证下游拿到的是完整思维链（与整段请求的 onReasoning 语义一致）。
                         // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                         onReasoningDelta: onlineThinkingEnabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                        onPreviewReset: callbacks?.onStreamPreviewReset,
                     },
                 );
             } else {
@@ -3162,6 +3187,7 @@ async function generateChatCompletionCore(
                     // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
                     // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                     onReasoningDelta: onlineThinking.enabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                    onPreviewReset: callbacks?.onStreamPreviewReset,
                 });
                 filteredOutput = streamResult.content;
                 recoveredDraft = streamResult.recoveredDraft;
@@ -3405,6 +3431,7 @@ async function generateChatCompletionCore(
                             // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）。
                             // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                             onReasoningDelta: onlineThinking.enabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                            onPreviewReset: callbacks?.onStreamPreviewReset,
                         });
                         finalOutput = streamFinal.content;
                         finalRecoveredDraft = streamFinal.recoveredDraft;

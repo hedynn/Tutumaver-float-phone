@@ -1,3 +1,4 @@
+import { historicalPhoneSections, checkPhoneHistoricalBounds, interpretCheckPhoneHistoricalMemory, supportsCheckPhoneHistoricalRun, validateCheckPhoneHistoricalPeriod, type CheckPhoneHistoricalPeriod } from "./checkphone-historical-run";
 import { readerPrompt, readerHeadlinePrompt } from "./browser-page-prompt";
 import { createBuiltinPreset } from "./builtin-preset";
 import {attachYoutubeNativeRefs} from './ytb-checkphone-videos';
@@ -32,6 +33,7 @@ import {
   type CheckPhoneEmailPayload,
   type CheckPhoneInstagramPayload,
   type CheckPhoneRedditPayload,
+  type CheckPhoneRedditProfile,
   type CheckPhoneSteamPayload,
   type CheckPhoneTakeoutCategory,
   type CheckPhoneTakeoutPayload,
@@ -66,6 +68,7 @@ import {
 } from "./checkphone-json-repair";
 import type { LLMMessage } from "./llm-prompt-assembler";
 import { assemblePromptPayload } from "./llm-prompt-assembler";
+import type { MemoryEntry } from "./memory-types";
 import { formatCoreMemories, formatLongTermMemories } from "./memory-injector";
 import { loadMemoryConfig } from "./memory-storage";
 import { retrieveCoreMemoriesForPrompt, retrieveMemoriesForPrompt } from "./memory-service";
@@ -1143,7 +1146,7 @@ async function buildCheckPhoneAppMessages(
   preset: PresetConfig | null,
   worldBooks: WorldBookConfig[],
   regexes: RegexConfig[],
-  options?: { snapshotSummary?: string; lastRefreshAt?: string; batchAppIds?: CheckPhoneAppId[]; batchInstructions?: Partial<Record<CheckPhoneAppId, string>> },
+  options?: { snapshotSummary?: string; lastRefreshAt?: string; batchAppIds?: CheckPhoneAppId[]; batchInstructions?: Partial<Record<CheckPhoneAppId, string>>; historicalPeriod?: CheckPhoneHistoricalPeriod },
 ): Promise<LLMMessage[]> {
   const character = loadCharacters().find((item) => item.id === characterId);
   if (!character) throw new Error("角色不存在");
@@ -1158,18 +1161,38 @@ async function buildCheckPhoneAppMessages(
   const settings = loadCheckPhoneSettings();
   const memorySettings = loadMemoryConfig();
   const memConfig = options?.batchAppIds ? { ...memorySettings, vectorRecallEnabled: false } : memorySettings;
+  const historical = options?.historicalPeriod;
+  const bounds = historical && checkPhoneHistoricalBounds(historical);
   const { recentBlocks, wbActivationContext, unifiedRecentItems } = prepareShortTermContext(characterId, "checkphone", {
     userName: userIdentity?.name ?? "用户",
     history: [],
+    ...(bounds ? { ...bounds, timeAware:true, excludeTransient:true } : {}),
   });
 
+  const memoryQuery = historical
+    ? `本轮用户问题：模拟 ${historical.start} 至 ${historical.end} 的虚拟手机
+${wbActivationContext}`
+    : wbActivationContext;
+  const memoryKind = historical && bounds
+    ? (entry:MemoryEntry) => interpretCheckPhoneHistoricalMemory(entry,historical,bounds.beforeTimestamp) : undefined;
+  const scope = memoryKind ? {includeEntry:(entry:MemoryEntry)=>!!memoryKind(entry)} : undefined;
   const [memories, coreMemories] = await Promise.all([
-    retrieveMemoriesForPrompt(characterId, wbActivationContext, memConfig).catch(() => null),
-    retrieveCoreMemoriesForPrompt(characterId, memConfig).catch(() => null),
+    (scope ? retrieveMemoriesForPrompt(characterId, memoryQuery, memConfig, scope)
+      : retrieveMemoriesForPrompt(characterId, memoryQuery, memConfig)).catch(() => null),
+    (scope ? retrieveCoreMemoriesForPrompt(characterId, memConfig, scope)
+      : retrieveCoreMemoriesForPrompt(characterId, memConfig)).catch(() => null),
   ]);
+  const formatMemory = (entries:MemoryEntry[] | null, format:(rows:MemoryEntry[])=>string) => {
+    if(!entries) return "";
+    if(!memoryKind) return format(entries);
+    return [
+      format(entries.filter(e=>memoryKind(e)==="dated")),
+      format(entries.filter(e=>memoryKind(e)==="background").map(e=>({...e,content:"[当时已保存、仅作背景；不能据此确定事件日期] "+e.content}))),
+    ].filter(Boolean).join("\n");
+  };
 
   const batchAppIds = options?.batchAppIds?.length ? options.batchAppIds : [appId];
-  const snapshotSummary = options?.snapshotSummary ?? "";
+  const snapshotSummary = historical ? "" : options?.snapshotSummary ?? "";
   const sharedSnapshotSummary = batchAppIds.length > 1 ? snapshotSummary : "";
   const appTags = [
     "checkphone",
@@ -1185,9 +1208,9 @@ async function buildCheckPhoneAppMessages(
     userIdentity,
     appId: "checkphone",
     appTags,
-    scheduleSummary: buildCalendarScheduleMarker("character", characterId, getWeekStartIso(new Date())),
-    coreMemories: coreMemories ? formatCoreMemories(coreMemories) : "",
-    longTermMemories: memories ? formatLongTermMemories(memories) : "",
+    scheduleSummary: historical ? "" : buildCalendarScheduleMarker("character", characterId, getWeekStartIso(new Date())),
+    coreMemories: formatMemory(coreMemories,formatCoreMemories),
+    longTermMemories: formatMemory(memories,formatLongTermMemories),
     memoryRecallEntries: memories || [],
     worldBookActivationContext: wbActivationContext,
     recentBlocks,
@@ -1197,13 +1220,13 @@ async function buildCheckPhoneAppMessages(
     phoneSnapshotSummary: sharedSnapshotSummary
       ? "见本次请求的「批量旧快照」中本应用的条目。如无对应条目，视为本应用没有旧快照。"
       : snapshotSummary,
-    phoneLastRefreshAt: options?.lastRefreshAt ?? "",
+    phoneLastRefreshAt: historical ? "" : options?.lastRefreshAt ?? "",
     checkPhoneBilingualInstruction: buildCheckPhoneBilingualInstruction(
       settings.bilingualTranslationEnabled,
       settings.bilingualTranslationPrompt,
     ),
   });
-  if (settings.accumulate && snapshotSummary) {
+  if (!historical && settings.accumulate && snapshotSummary) {
     const hints = relevantPhoneHistory(wbActivationContext, batchAppIds
       .filter(id => id !== "assets" && id !== "x")
       .map(id => ({ label: CHECKPHONE_APP_SPECS[id].label, payload: readPhoneSnapshotCache(characterId, id)?.payload })));
@@ -1222,7 +1245,7 @@ async function buildCheckPhoneAppMessages(
     ].filter(Boolean);
     if (missingReaderRules.length) messages.push({ role: "system", content: missingReaderRules.join("\n") });
   }
-  if(batchAppIds.includes("youtube"))messages.push({role:"system",content:ytbCheckPhonePrompt(characterId)});
+  if(!historical && batchAppIds.includes("youtube"))messages.push({role:"system",content:ytbCheckPhonePrompt(characterId)});
   if (options?.batchAppIds) {
     messages.push({
       role: "system",
@@ -1233,7 +1256,9 @@ async function buildCheckPhoneAppMessages(
           "【批量旧快照】每个应用只使用标有自己名称的旧快照。没有对应条目的应用按首次生成处理。",
           sharedSnapshotSummary,
         ] : []),
-        "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。应用较多时优先保证全部分区完整，各区只写少量新内容，避免截断：",
+        options.historicalPeriod
+          ? "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。按历史内容的相关性取材，优先保证所有分区完整，避免截断："
+          : "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。应用较多时优先保证全部分区完整，各区只写少量新内容，避免截断：",
         ...batchAppIds.flatMap((id) => [
           `<<<APP:${id}>>>`,
           options.batchInstructions?.[id] ?? "（这里放该应用原契约要求的完整输出）",
@@ -1242,13 +1267,22 @@ async function buildCheckPhoneAppMessages(
       ].join("\n"),
     });
   }
+  if (options?.historicalPeriod) {
+    messages.push({ role:"system",content:[
+      `【仅本次模拟历史】仅模拟 ${options.historicalPeriod.start} 至 ${options.historicalPeriod.end}（含起止日）。在这段时间的短期或长期记忆里找自然相关的生活背景，从当时的视角模拟那个时期的手机记录，不写成今天回忆旧事，不还原原条目，不让后来才知道的事倒灌。`,
+      "沿用所选应用格式。有时间字段的记录必须填写能保留的当时日期（YYYY-MM-DD；需要 ISO 时仅用当日零点作为日期占位），不得填写本次生成日或编造准确时分。没有足够依据可留空，不凑条数、不重复当前快照；不补造真实通讯、消费、网页来源、实际对外操作或已证实的个人事件。",
+      `仅输出所选应用允许的本地内容：${batchAppIds.filter(supportsCheckPhoneHistoricalRun).map(id=>`${CHECKPHONE_APP_SPECS[id].label}：${historicalPhoneSections[id]}`).join("；")}。不改个人资料和既有记录，不向任何外部服务发布。`,
+      "有日期字段的观看、收藏、游玩或互动，填写当时在手机中的记录日期，不是作品发布日期；帖子评论也要在选定时段内。没有日期字段的内容只使用当时的主题，不造播放或发帖时间。阅读笔记同时填写对应书目及该笔记的[书名][作者]，避免同名书认错。",
+      "本次不采用普通刷新里的预设条数；按时间跨度、应用特点和记忆里的素材决定内容丰富度。一件事自然延续到不同天时，可以写不同阶段、不同用途的记录，不要复制同一条，也不为凑数造事。保留应用字段与自定义预设明确要求；所选应用多时优先各区完整，只选一个应用可写得更丰富。",
+    ].join("\n") });
+  }
   if (batchAppIds.some(id => ["chat", "messages", "phone"].includes(id))) messages.push({role:"system",content:
     "通信约束：不得生成任何与用户的虚构私聊、短信、电话、语音留言；涉及用户的记录由系统从真实数据源投射，不需要生成。可以在其他角色的谈话中提到用户，但不得把用户写成参与通信的人。正式角色间新增私人通信仅限已确认互为Chat好友的角色；未加好友不得生成其联系人、短信、电话或私人Chat。共享通信记录是已经发生的唯一事实：不得改写既有消息、时间、通话方向与时长；已有会话如果继续聊天，只输出新追加消息，不重复输出旧消息；没有新交流就省略该会话。\n" + sharedCommunicationsPrompt(characterId)
   });
   return messages;
 }
 
-function normalizeNotesPayload(payload: unknown): CheckPhoneNotesPayload | null {
+function normalizeNotesPayload(payload: unknown, historical = false): CheckPhoneNotesPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const notesRaw = Array.isArray(record.notes) ? record.notes : [];
@@ -1272,7 +1306,7 @@ function normalizeNotesPayload(payload: unknown): CheckPhoneNotesPayload | null 
   return {
     headerTitle: "备忘录",
     headerSubtitle: "最近写下的碎片",
-    notes: notes.slice(0, 9),
+    notes: historical ? notes : notes.slice(0, 9),
   };
 }
 
@@ -1326,7 +1360,7 @@ function parseBlockBoolean(value: string | undefined): boolean {
   return normalized === "是" || normalized === "true" || normalized === "yes";
 }
 
-function normalizeEmailPayload(payload: unknown): CheckPhoneEmailPayload | null {
+function normalizeEmailPayload(payload: unknown, historical = false): CheckPhoneEmailPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const emailsRaw = Array.isArray(record.emails) ? record.emails : Array.isArray(record.mails) ? record.mails : [];
@@ -1345,7 +1379,7 @@ function normalizeEmailPayload(payload: unknown): CheckPhoneEmailPayload | null 
         typeof email.attachmentLabel === "string" && email.attachmentLabel.trim() ? email.attachmentLabel.trim() : undefined;
       const unread = email.unread === true;
       const starred = email.starred === true;
-      if (!id || !senderName || !senderAddress || !subject || !timeLabel || !body || !recipientLabel) return null;
+      if (!id || !senderName || (!historical && !senderAddress) || !subject || !timeLabel || !body || (!historical && !recipientLabel)) return null;
       return {
         id,
         senderName,
@@ -1365,7 +1399,7 @@ function normalizeEmailPayload(payload: unknown): CheckPhoneEmailPayload | null 
   return {
     headerTitle: "邮箱",
     headerSubtitle: "最近的收件箱",
-    emails: emails.slice(0, 18),
+    emails: emails.slice(0, historical ? undefined : 18),
   };
 }
 
@@ -1855,19 +1889,19 @@ function parseSteamBlockPayload(text: string): {
   };
 }
 
-function normalizeSteamPayload(payload: unknown): CheckPhoneSteamPayload | null {
+function normalizeSteamPayload(payload: unknown, historical = false): CheckPhoneSteamPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const profileRecord = record.profile && typeof record.profile === "object" ? (record.profile as Record<string, unknown>) : null;
   const isIsoTimestamp = (value: string) => !Number.isNaN(Date.parse(value));
-  if (!profileRecord) return null;
+  if (!profileRecord && !historical) return null;
 
   const profile = {
-    name: typeof profileRecord.name === "string" ? normalizeRedditMultilineText(profileRecord.name) : "",
-    handle: typeof profileRecord.handle === "string" ? normalizeRedditMultilineText(profileRecord.handle) : "",
-    bio: typeof profileRecord.bio === "string" ? normalizeRedditMultilineText(profileRecord.bio) : "",
+    name: typeof profileRecord?.name === "string" ? normalizeRedditMultilineText(profileRecord?.name) : "",
+    handle: typeof profileRecord?.handle === "string" ? normalizeRedditMultilineText(profileRecord?.handle) : "",
+    bio: typeof profileRecord?.bio === "string" ? normalizeRedditMultilineText(profileRecord?.bio) : "",
   };
-  if (!profile.name || !profile.handle || !profile.bio) return null;
+  if (!historical && (!profile.name || !profile.handle || !profile.bio)) return null;
 
   const recentlyPlayed = (Array.isArray(record.recentlyPlayed) ? record.recentlyPlayed : [])
     .map((entry) => {
@@ -1955,8 +1989,8 @@ function normalizeSteamPayload(payload: unknown): CheckPhoneSteamPayload | null 
         : "游戏库",
     profile,
     recentlyPlayed: recentlyPlayed.sort((a, b) => Date.parse(b.lastPlayedAt) - Date.parse(a.lastPlayedAt)),
-    wishlist: wishlist.slice(0, 12),
-    library: library.sort((a, b) => Date.parse(b.lastPlayedAt) - Date.parse(a.lastPlayedAt)).slice(0, 16),
+    wishlist: wishlist.slice(0, historical ? undefined : 12),
+    library: library.sort((a, b) => Date.parse(b.lastPlayedAt) - Date.parse(a.lastPlayedAt)).slice(0, historical ? undefined : 16),
   };
 }
 
@@ -2081,7 +2115,7 @@ function parseBilibiliBlockPayload(text: string): {
   };
 }
 
-function normalizeBilibiliPayload(payload: unknown): CheckPhoneBilibiliPayload | null {
+function normalizeBilibiliPayload(payload: unknown, historical = false): CheckPhoneBilibiliPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const isIsoTimestamp = (value: string) => !Number.isNaN(Date.parse(value));
@@ -2262,23 +2296,25 @@ function parseRedditBlockPayload(text: string): RedditBlockParseResult {
   };
 }
 
-function normalizeRedditPayload(payload: unknown): CheckPhoneRedditPayload | null {
+function normalizeRedditPayload(payload: unknown, historical?: { profile?: CheckPhoneRedditProfile; name: string }): CheckPhoneRedditPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const profileRecord = record.profile && typeof record.profile === "object" ? (record.profile as Record<string, unknown>) : null;
   const isIsoTimestamp = (value: string) => !Number.isNaN(Date.parse(value));
-  if (!profileRecord) return null;
+  if (!profileRecord && !historical) return null;
 
-  const profile = {
-    name: typeof profileRecord.name === "string" ? profileRecord.name.trim() : "",
-    handle: typeof profileRecord.handle === "string" ? profileRecord.handle.trim() : "",
-    bio: typeof profileRecord.bio === "string" ? profileRecord.bio.trim() : "",
-    followers: parseCheckPhoneMetricValue(profileRecord.followers),
-    postKarma: parseCheckPhoneMetricValue(profileRecord.postKarma),
-    commentKarma: parseCheckPhoneMetricValue(profileRecord.commentKarma),
-    cakeDay: typeof profileRecord.cakeDay === "string" ? profileRecord.cakeDay.trim() : "",
+  const profile = historical ? historical.profile ?? {
+    name:historical.name || "Reddit",handle:"",bio:"",followers:0,postKarma:0,commentKarma:0,cakeDay:"",
+  } : {
+    name: typeof profileRecord!.name === "string" ? profileRecord!.name.trim() : "",
+    handle: typeof profileRecord!.handle === "string" ? profileRecord!.handle.trim() : "",
+    bio: typeof profileRecord!.bio === "string" ? profileRecord!.bio.trim() : "",
+    followers: parseCheckPhoneMetricValue(profileRecord!.followers),
+    postKarma: parseCheckPhoneMetricValue(profileRecord!.postKarma),
+    commentKarma: parseCheckPhoneMetricValue(profileRecord!.commentKarma),
+    cakeDay: typeof profileRecord!.cakeDay === "string" ? profileRecord!.cakeDay.trim() : "",
   };
-  if (!profile.name || !profile.handle || !profile.bio || !Number.isFinite(profile.followers) || !Number.isFinite(profile.postKarma) || !Number.isFinite(profile.commentKarma) || !profile.cakeDay || !isIsoTimestamp(profile.cakeDay)) return null;
+  if (!historical && (!profile.name || !profile.handle || !profile.bio || !Number.isFinite(profile.followers) || !Number.isFinite(profile.postKarma) || !Number.isFinite(profile.commentKarma) || !profile.cakeDay || !isIsoTimestamp(profile.cakeDay))) return null;
 
   const posts = (Array.isArray(record.posts) ? record.posts : [])
     .map((entry, index) => {
@@ -2334,7 +2370,7 @@ function normalizeRedditPayload(payload: unknown): CheckPhoneRedditPayload | nul
     })
     .filter(Boolean) as CheckPhoneRedditPayload["comments"];
 
-  if (posts.length === 0 || comments.length === 0) return null;
+  if (historical ? posts.length + comments.length === 0 : posts.length === 0 || comments.length === 0) return null;
 
   const seen = new Set<string>();
   for (const item of [...posts, ...comments]) {
@@ -2766,8 +2802,8 @@ function parseYoutubeSectionEntries(sectionBody: string) {
   });
 }
 
-function parseYoutubeBlockPayload(text: string): YoutubeBlockParseResult {
-  const liveFeelings=parseLiveFeelings(text);
+function parseYoutubeBlockPayload(text: string, historical = false): YoutubeBlockParseResult {
+  const liveFeelings=historical ? undefined : parseLiveFeelings(text);
   const source = stripJsonWrapperNoise(text).replace(/\r/g, "").split(/^#\s*(?:直播感想|关联作品)\s*$/m)[0].trim();
   if (!source) return { parsed: null, sanitizedCandidate: "", parseMode: "failed", parseError: "LLM 返回为空" };
 
@@ -2844,7 +2880,7 @@ function parseYoutubeBlockPayload(text: string): YoutubeBlockParseResult {
   };
 }
 
-function normalizeYoutubePayload(payload: unknown): CheckPhoneYoutubePayload | null {
+function normalizeYoutubePayload(payload: unknown, historical = false): CheckPhoneYoutubePayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const isIsoTimestamp = (value: string) => !Number.isNaN(Date.parse(value));
@@ -2903,7 +2939,7 @@ function normalizeYoutubePayload(payload: unknown): CheckPhoneYoutubePayload | n
     .map((entry, index) => normalizeVideo(entry, `youtube_liked_${index + 1}`))
     .filter(Boolean) as CheckPhoneYoutubePayload["likedVideos"];
 
-  if (watchHistory.length === 0 || watchLater.length === 0 || likedVideos.length === 0) return null;
+  if (historical ? !watchHistory.length : !watchHistory.length || !watchLater.length || !likedVideos.length) return null;
 
   const seen = new Set<string>();
   for (const item of [...watchHistory, ...watchLater, ...likedVideos]) {
@@ -3115,21 +3151,21 @@ function parseInstagramBlockPayload(text: string): InstagramBlockParseResult {
   };
 }
 
-function normalizeInstagramPayload(payload: unknown): CheckPhoneInstagramPayload | null {
+function normalizeInstagramPayload(payload: unknown, historical = false): CheckPhoneInstagramPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const profileRecord = record.profile && typeof record.profile === "object" ? (record.profile as Record<string, unknown>) : null;
   const isIsoTimestamp = (value: string) => !Number.isNaN(Date.parse(value));
-  if (!profileRecord) return null;
+  if (!profileRecord && !historical) return null;
 
   const profile = {
-    name: typeof profileRecord.name === "string" ? profileRecord.name.trim() : "",
-    username: typeof profileRecord.username === "string" ? profileRecord.username.trim() : "",
-    bio: typeof profileRecord.bio === "string" ? profileRecord.bio.trim() : "",
-    followingCount: parseCheckPhoneMetricValue(profileRecord.followingCount),
-    followerCount: parseCheckPhoneMetricValue(profileRecord.followerCount),
+    name: typeof profileRecord?.name === "string" ? profileRecord?.name.trim() : "",
+    username: typeof profileRecord?.username === "string" ? profileRecord?.username.trim() : "",
+    bio: typeof profileRecord?.bio === "string" ? profileRecord?.bio.trim() : "",
+    followingCount: parseCheckPhoneMetricValue(profileRecord?.followingCount),
+    followerCount: parseCheckPhoneMetricValue(profileRecord?.followerCount),
   };
-  if (!profile.name || !profile.username || !profile.bio || !Number.isFinite(profile.followingCount) || !Number.isFinite(profile.followerCount)) return null;
+  if (!historical && (!profile.name || !profile.username || !profile.bio || !Number.isFinite(profile.followingCount) || !Number.isFinite(profile.followerCount))) return null;
 
   const posts = (Array.isArray(record.posts) ? record.posts : [])
     .map((entry) => {
@@ -3263,20 +3299,20 @@ function buildEmailPreview(body: string): string {
   return preview.length > 120 ? `${preview.slice(0, 117).trimEnd()}...` : preview;
 }
 
-function normalizeDouyinPayload(payload: unknown, characterName = ""): CheckPhoneDouyinPayload | null {
+function normalizeDouyinPayload(payload: unknown, characterName = "", historical = false): CheckPhoneDouyinPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const profileRaw = record.profile && typeof record.profile === "object" ? record.profile as Record<string, unknown> : null;
-  if (!profileRaw) return null;
+  if (!profileRaw && !historical) return null;
 
-  const profileName = typeof profileRaw.name === "string" ? profileRaw.name.trim() : "";
-  const handle = typeof profileRaw.handle === "string" ? profileRaw.handle.trim() : "";
-  const bio = typeof profileRaw.bio === "string" ? profileRaw.bio.trim() : "";
-  const likesTotal = normalizeOptionalDouyinCount(profileRaw.likesTotal);
-  const mutualFollowCount = normalizeOptionalDouyinCount(profileRaw.mutualFollowCount);
-  const followingCount = normalizeOptionalDouyinCount(profileRaw.followingCount);
-  const followerCount = normalizeOptionalDouyinCount(profileRaw.followerCount);
-  if (!profileName) {
+  const profileName = typeof profileRaw?.name === "string" ? profileRaw?.name.trim() : "";
+  const handle = typeof profileRaw?.handle === "string" ? profileRaw?.handle.trim() : "";
+  const bio = typeof profileRaw?.bio === "string" ? profileRaw?.bio.trim() : "";
+  const likesTotal = normalizeOptionalDouyinCount(profileRaw?.likesTotal);
+  const mutualFollowCount = normalizeOptionalDouyinCount(profileRaw?.mutualFollowCount);
+  const followingCount = normalizeOptionalDouyinCount(profileRaw?.followingCount);
+  const followerCount = normalizeOptionalDouyinCount(profileRaw?.followerCount);
+  if (!profileName && !historical) {
     return null;
   }
 
@@ -3364,7 +3400,7 @@ function normalizeDouyinPayload(payload: unknown, characterName = ""): CheckPhon
       ...(likeCount === undefined ? {} : { likeCount }),
       commentCount: commentCount ?? uniqueComments.length,
       ...(saveCount === undefined ? {} : { saveCount }),
-      comments: uniqueComments.slice(0, 16),
+      comments: uniqueComments.slice(0, historical ? undefined : 16),
     };
   };
 
@@ -3409,15 +3445,15 @@ function normalizeDouyinPayload(payload: unknown, characterName = ""): CheckPhon
     works: uniqueWorks
       .slice()
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 12),
+      .slice(0, historical ? undefined : 12),
     savedVideos: uniqueSavedVideos
       .slice()
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 12),
+      .slice(0, historical ? undefined : 12),
     likedVideos: uniqueLikedVideos
       .slice()
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 12),
+      .slice(0, historical ? undefined : 12),
   };
 }
 
@@ -4577,7 +4613,7 @@ export async function generateCheckPhoneMessages(
 /** Ordinary reverse-phone browser only. The independent special-site browser is untouched. */
 const BROWSER_SITE_TITLE_LABELS = ["网站名称", "网站名", "站点名称", "网页页眉", "页眉标题", "网站页眉"] as const;
 
-function normalizeBrowserPayload(payload: unknown): CheckPhoneBrowserPayload | null {
+function normalizeBrowserPayload(payload: unknown, historical = false): CheckPhoneBrowserPayload | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
   const record = payload as Record<string, unknown>;
   const firstArray = (...names: string[]): unknown[] => {
@@ -4612,7 +4648,9 @@ function normalizeBrowserPayload(payload: unknown): CheckPhoneBrowserPayload | n
       // A title is the only indispensable identity. Never invent a website URL.
       if (!title) return null;
       const rawDate = value(entry, "createdAt", "visitedAt", "visitTime", "time", "时间", "访问时间");
-      const createdAt = rawDate && Number.isFinite(Date.parse(rawDate)) ? rawDate : new Date().toISOString();
+      const hasDate = !!rawDate && Number.isFinite(Date.parse(rawDate));
+      if (historical && !hasDate) return null;
+      const createdAt = hasDate ? rawDate : new Date().toISOString();
       return {
         id: value(entry, "id", "记录ID") || `history${index + 1}`,
         title,
@@ -5063,7 +5101,7 @@ function parsePhotosBlockPayload(text: string): PhoneBlockParseResult {
   };
 }
 
-function normalizePhotosPayload(payload: unknown): CheckPhonePhotosPayload | null {
+function normalizePhotosPayload(payload: unknown, historical = false): CheckPhonePhotosPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const albumsRaw = Array.isArray(record.albums) ? record.albums : [];
@@ -5129,8 +5167,8 @@ function normalizePhotosPayload(payload: unknown): CheckPhonePhotosPayload | nul
     headerTitle: "相册",
     headerSubtitle: "最近的碎片",
     featuredPhotoId: featuredPhotoId || undefined,
-    albums: albums.slice(0, 6),
-    photos: photos.slice(0, 24),
+    albums: historical ? albums : albums.slice(0, 6),
+    photos: historical ? photos : photos.slice(0, 24),
   };
 }
 
@@ -6251,7 +6289,7 @@ export function parseShoppingBlockPayload(text: string): PhoneBlockParseResult {
   };
 }
 
-export function normalizeShoppingPayload(payload: unknown): CheckPhoneShoppingPayload | null {
+export function normalizeShoppingPayload(payload: unknown, historical = false): CheckPhoneShoppingPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const statsRaw = record.stats && typeof record.stats === "object" ? record.stats as Record<string, unknown> : null;
@@ -6325,7 +6363,7 @@ export function normalizeShoppingPayload(payload: unknown): CheckPhoneShoppingPa
         merchantLabel,
         summary,
         note: note || summary,
-        items: items.slice(0, 4),
+        items: items.slice(0, historical ? undefined : 4),
       };
     })
     .filter(Boolean) as CheckPhoneShoppingPayload["orders"];
@@ -6339,7 +6377,7 @@ export function normalizeShoppingPayload(payload: unknown): CheckPhoneShoppingPa
     return true;
   };
 
-  const effectiveOrders = orders.slice(0, 8);
+  const effectiveOrders = orders.slice(0, historical ? undefined : 8);
   if (
     !uniqueSectionIds(recentlyViewed) ||
     !uniqueSectionIds(recommendations) ||
@@ -6378,10 +6416,10 @@ export function normalizeShoppingPayload(payload: unknown): CheckPhoneShoppingPa
       cartCount,
       savedCount,
     },
-    recentlyViewed: recentlyViewed.slice(0, 12),
-    recommendations: recommendations.slice(0, 10),
-    savedItems: savedItems.slice(0, 10),
-    cartItems: cartItems.slice(0, 6),
+    recentlyViewed: recentlyViewed.slice(0, historical ? undefined : 12),
+    recommendations: recommendations.slice(0, historical ? undefined : 10),
+    savedItems: savedItems.slice(0, historical ? undefined : 10),
+    cartItems: cartItems.slice(0, historical ? undefined : 6),
     orders: effectiveOrders,
   };
 }
@@ -6519,7 +6557,7 @@ function parseMusicBlockPayload(text: string): PhoneBlockParseResult {
   };
 }
 
-function normalizeMusicPayload(payload: unknown): CheckPhoneMusicPayload | null {
+function normalizeMusicPayload(payload: unknown, historical = false): CheckPhoneMusicPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
 
@@ -6576,7 +6614,7 @@ function normalizeMusicPayload(payload: unknown): CheckPhoneMusicPayload | null 
     const trackIds = (Array.isArray(item.trackIds) ? item.trackIds : [])
       .map((value) => String(value).trim())
       .filter(Boolean)
-      .slice(0, 24);
+      .slice(0, historical ? undefined : 24);
     if (!id || !title || !subtitle || !coverIcon || !curatorNote) return null;
     return {
       id,
@@ -6638,9 +6676,9 @@ function normalizeMusicPayload(payload: unknown): CheckPhoneMusicPayload | null 
       topArtistLabel,
     },
     nowPlayingTrackId: validTrackIds.has(nowPlayingTrackId) ? nowPlayingTrackId : undefined,
-    recentTracks: recentTracks.slice(0, 16),
-    likedTracks: likedTracks.slice(0, 14),
-    playlists: normalizedPlaylists.slice(0, 10),
+    recentTracks: recentTracks.slice(0, historical ? undefined : 16),
+    likedTracks: likedTracks.slice(0, historical ? undefined : 14),
+    playlists: normalizedPlaylists.slice(0, historical ? undefined : 10),
   };
 }
 
@@ -6837,7 +6875,7 @@ function parseDoubanBlockPayload(text: string): PhoneBlockParseResult {
   };
 }
 
-function normalizeDoubanPayload(payload: unknown): CheckPhoneDoubanPayload | null {
+function normalizeDoubanPayload(payload: unknown, historical = false): CheckPhoneDoubanPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
 
@@ -6970,6 +7008,8 @@ function normalizeDoubanPayload(payload: unknown): CheckPhoneDoubanPayload | nul
     .map((entry) => normalizeTopic(entry))
     .filter(Boolean) as NonNullable<CheckPhoneDoubanPayload["publishedTopics"]>;
 
+  if(historical && (myGroups.length || repliedTopics.length || publishedTopics.length)) return null;
+
   const legacyActivities = [
     ...publishedTopics.map((item) => ({
       id: `legacy_${item.id}`,
@@ -7015,9 +7055,9 @@ function normalizeDoubanPayload(payload: unknown): CheckPhoneDoubanPayload | nul
     .map((entry, index) => normalizeActivity(entry, index))
     .filter(Boolean) as CheckPhoneDoubanPayload["activities"];
 
-  const normalizedActivities = (activities.length ? activities : legacyActivities)
+  const normalizedActivities = (activities.length || historical ? activities : legacyActivities)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-    .slice(0, 16);
+    .slice(0, historical ? undefined : 16);
 
   const profileRecord = record.profile && typeof record.profile === "object" ? record.profile as Record<string, unknown> : null;
   const profileName = profileRecord && typeof profileRecord.name === "string" ? profileRecord.name.trim() : "";
@@ -7028,7 +7068,7 @@ function normalizeDoubanPayload(payload: unknown): CheckPhoneDoubanPayload | nul
   const wantWatchCount = parseCheckPhoneMetricValue(profileRecord?.wantWatchCount);
   const wantReadCount = parseCheckPhoneMetricValue(profileRecord?.wantReadCount);
 
-  const profile = {
+  const profile = historical ? {name:"豆友",bio:"",followingCount:0,followerCount:0,wantWatchCount:0,wantReadCount:0} : {
     name: profileName || "豆友",
     bio: profileBio || "生活、电影和书籍。",
     location: profileRecord && typeof profileRecord.location === "string" && profileRecord.location.trim() ? profileRecord.location.trim() : undefined,
@@ -7449,7 +7489,7 @@ function repairXiaohongshuProfileCounts(counts: {
   return { followingCount, followerCount, likedAndSavedCount };
 }
 
-function normalizeXiaohongshuPayload(payload: unknown, characterName = ""): CheckPhoneXiaohongshuPayload | null {
+function normalizeXiaohongshuPayload(payload: unknown, characterName = "", historical = false): CheckPhoneXiaohongshuPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
 
@@ -7487,7 +7527,7 @@ function normalizeXiaohongshuPayload(payload: unknown, characterName = ""): Chec
     const tags = (Array.isArray(note.tags) ? note.tags : [])
       .map((entry) => String(entry).trim())
       .filter(Boolean)
-      .slice(0, 4);
+      .slice(0, historical ? undefined : 4);
     const comments = (Array.isArray(note.comments) ? note.comments : [])
       .map((entry) => normalizeComment(entry))
       .filter(Boolean) as CheckPhoneXiaohongshuPayload["homeNotes"][number]["comments"];
@@ -7564,13 +7604,13 @@ function normalizeXiaohongshuPayload(payload: unknown, characterName = ""): Chec
   const followerCount = profileRaw ? parseXiaohongshuMetric(profileRaw.followerCount) : NaN;
   const likedAndSavedCount =
     profileRaw ? parseXiaohongshuMetric(profileRaw.likedAndSavedCount) : NaN;
-  if (
+  if (!historical && (
     !profileName ||
     !bio ||
     !Number.isFinite(followingCount) ||
     !Number.isFinite(followerCount) ||
     !Number.isFinite(likedAndSavedCount)
-  ) {
+  )) {
     return null;
   }
 
@@ -7614,10 +7654,10 @@ function normalizeXiaohongshuPayload(payload: unknown, characterName = ""): Chec
   const uniqueVideoNotes = dedupeById(videoNotes);
   const uniqueMyNotes = dedupeById(myNotes);
   const uniqueMessageThreads = dedupeById(messageThreads);
-  const profileCounts = repairXiaohongshuProfileCounts({ followingCount, followerCount, likedAndSavedCount });
+  const profileCounts = historical ? {followingCount:0,followerCount:0,likedAndSavedCount:0} : repairXiaohongshuProfileCounts({ followingCount, followerCount, likedAndSavedCount });
   const replaceCharacterName = (name: string) => {
     const trimmed = name.trim();
-    return characterName.trim() && trimmed === characterName.trim() ? profileName : name;
+    return profileName && characterName.trim() && trimmed === characterName.trim() ? profileName : name;
   };
   const replaceNoteAuthors = (notes: CheckPhoneXiaohongshuPayload["homeNotes"]): CheckPhoneXiaohongshuPayload["homeNotes"] =>
     notes.map((note) => ({
@@ -7649,15 +7689,15 @@ function normalizeXiaohongshuPayload(payload: unknown, characterName = ""): Chec
       followerCount: profileCounts.followerCount,
       likedAndSavedCount: profileCounts.likedAndSavedCount,
     },
-    homeNotes: replaceNoteAuthors(uniqueHomeNotes.slice(0, 14)),
-    videoNotes: replaceNoteAuthors(uniqueVideoNotes.slice(0, 12)),
-    myNotes: replaceNoteAuthors(uniqueMyNotes.slice(0, 12)),
+    homeNotes: replaceNoteAuthors(uniqueHomeNotes.slice(0, historical ? undefined : 14)),
+    videoNotes: replaceNoteAuthors(uniqueVideoNotes.slice(0, historical ? undefined : 12)),
+    myNotes: replaceNoteAuthors(uniqueMyNotes.slice(0, historical ? undefined : 12)),
     messageOverview: {
       likesAndSavesCount: Number.isFinite(likesAndSavesCount) ? Math.max(0, Math.round(likesAndSavesCount)) : 0,
       newFollowersCount: Number.isFinite(newFollowersCount) ? Math.max(0, Math.round(newFollowersCount)) : 0,
       commentsAndMentionsCount: Number.isFinite(commentsAndMentionsCount) ? Math.max(0, Math.round(commentsAndMentionsCount)) : 0,
     },
-    messageThreads: replaceThreadAuthors(uniqueMessageThreads.slice(0, 8)),
+    messageThreads: replaceThreadAuthors(uniqueMessageThreads.slice(0, historical ? undefined : 8)),
   };
 }
 
@@ -7749,7 +7789,7 @@ function parseWeiboBlockPayload(text: string): PhoneBlockParseResult {
   };
 }
 
-function normalizeWeiboPayload(payload: unknown, characterName?: string): CheckPhoneWeiboPayload | null {
+function normalizeWeiboPayload(payload: unknown, characterName?: string, historical = false): CheckPhoneWeiboPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const characterDisplayName = characterName?.trim() ?? "";
@@ -7826,7 +7866,7 @@ function normalizeWeiboPayload(payload: unknown, characterName?: string): CheckP
     const relatedPostIds = (Array.isArray(item.relatedPostIds) ? item.relatedPostIds : [])
       .map((value) => String(value).trim())
       .filter(Boolean)
-      .slice(0, 6);
+      .slice(0, historical ? undefined : 6);
     if (!id || !title || !heatLabel || !summary) return null;
     return {
       id,
@@ -7871,14 +7911,14 @@ function normalizeWeiboPayload(payload: unknown, characterName?: string): CheckP
   };
 
   const profileRaw = record.profile && typeof record.profile === "object" ? record.profile as Record<string, unknown> : null;
-  if (!profileRaw) return null;
-  const name = typeof profileRaw.name === "string" ? profileRaw.name.trim() : "";
-  const handle = typeof profileRaw.handle === "string" ? profileRaw.handle.trim() : "";
-  const bio = typeof profileRaw.bio === "string" ? profileRaw.bio.trim() : "";
-  const followingCount = parseCheckPhoneMetricValue(profileRaw.followingCount);
-  const followerCount = parseCheckPhoneMetricValue(profileRaw.followerCount);
-  const likedTotal = parseCheckPhoneMetricValue(profileRaw.likedTotal);
-  if (!name || !handle || !bio || !Number.isFinite(followingCount) || !Number.isFinite(followerCount) || !Number.isFinite(likedTotal)) return null;
+  if (!profileRaw && !historical) return null;
+  const name = typeof profileRaw?.name === "string" ? profileRaw?.name.trim() : "";
+  const handle = typeof profileRaw?.handle === "string" ? profileRaw?.handle.trim() : "";
+  const bio = typeof profileRaw?.bio === "string" ? profileRaw?.bio.trim() : "";
+  const followingCount = parseCheckPhoneMetricValue(profileRaw?.followingCount);
+  const followerCount = parseCheckPhoneMetricValue(profileRaw?.followerCount);
+  const likedTotal = parseCheckPhoneMetricValue(profileRaw?.likedTotal);
+  if (!historical && (!name || !handle || !bio || !Number.isFinite(followingCount) || !Number.isFinite(followerCount) || !Number.isFinite(likedTotal))) return null;
   weiboProfileName = name;
 
   const homePosts = (Array.isArray(record.homePosts) ? record.homePosts : Array.isArray(record.feedPosts) ? record.feedPosts : [])
@@ -7926,7 +7966,7 @@ function normalizeWeiboPayload(payload: unknown, characterName?: string): CheckP
   }
 
   const normalizedTrendingTopics = trendingTopics
-    .slice(0, 12)
+    .slice(0, historical ? undefined : 12)
     .map((topic, index) => ({
       ...topic,
       rank: index + 1,
@@ -7943,15 +7983,15 @@ function normalizeWeiboPayload(payload: unknown, characterName?: string): CheckP
       followerCount: Math.max(0, Math.round(followerCount)),
       likedTotal: Math.max(0, Math.round(likedTotal)),
     },
-    homePosts: homePosts.slice(0, 14),
+    homePosts: homePosts.slice(0, historical ? undefined : 14),
     trendingTopics: normalizedTrendingTopics,
     messageOverview: {
       mentionsCount: Number.isFinite(mentionsCount) ? Math.max(0, Math.round(mentionsCount)) : 0,
       commentsCount: Number.isFinite(commentsCount) ? Math.max(0, Math.round(commentsCount)) : 0,
       likesCount: Number.isFinite(likesCount) ? Math.max(0, Math.round(likesCount)) : 0,
     },
-    messageThreads: messageThreads.slice(0, 8),
-    myPosts: myPosts.slice(0, 10),
+    messageThreads: messageThreads.slice(0, historical ? undefined : 8),
+    myPosts: myPosts.slice(0, historical ? undefined : 10),
   };
 }
 
@@ -7981,7 +8021,7 @@ function parseReadingBookFields(
   };
 }
 
-function parseReadingBlockPayload(text: string): PhoneBlockParseResult {
+function parseReadingBlockPayload(text: string, historical = false): PhoneBlockParseResult {
   const source = stripJsonWrapperNoise(text).replace(/\r/g, "").trim();
   if (!source) return { parsed: null, sanitizedCandidate: "", parseMode: "failed", parseError: "LLM 返回为空" };
 
@@ -8006,9 +8046,22 @@ function parseReadingBlockPayload(text: string): PhoneBlockParseResult {
     chapterLabel: entry.fields["章节"] || "",
     note: entry.fields["注记"] || "",
   }));
+  function noteBookId(fields: Record<string,string>) {
+    if(!historical) return bookTitleToId.get(fields["书名"] || "") || "";
+    const title=fields["书名"]?.normalize("NFKC").trim();
+    const author=fields["作者"]?.normalize("NFKC").trim();
+    const id=fields["书目ID"]?.trim();
+    const candidates=[...currentBooks,...libraryBooks].filter(book=>
+      (!id || book.id===id) &&
+      (!title || book.title.normalize("NFKC").trim()===title) &&
+      (!author || book.author.normalize("NFKC").trim()===author));
+    if((!id && !title) || candidates.length!==1)return "";
+    return candidates[0].id;
+  }
+
   const notes = extractTopLevelTaggedBlocks(source, "笔记").map((entry) => ({
     id: `reading_note_${entry.order}`,
-    bookId: bookTitleToId.get(entry.fields["书名"] || "") || "",
+    bookId: noteBookId(entry.fields),
     title: entry.fields["标题"] || "",
     body: entry.fields["正文"] || "",
     updatedLabel: entry.fields["时间"] || "",
@@ -8034,7 +8087,7 @@ function parseReadingBlockPayload(text: string): PhoneBlockParseResult {
   };
 }
 
-function normalizeReadingPayload(payload: unknown): CheckPhoneReadingPayload | null {
+function normalizeReadingPayload(payload: unknown, historical = false): CheckPhoneReadingPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
 
@@ -8061,7 +8114,7 @@ function normalizeReadingPayload(payload: unknown): CheckPhoneReadingPayload | n
     const status = typeof item.status === "string" && ["reading", "finished", "wishlist", "paused"].includes(item.status) ? item.status as "reading" | "finished" | "wishlist" | "paused" : null;
     const progressLabel = typeof item.progressLabel === "string" ? item.progressLabel.trim() : "";
     const summary = typeof item.summary === "string" ? item.summary.trim() : "";
-    const tags = Array.isArray(item.tags) ? item.tags.map((tag) => String(tag).trim()).filter(Boolean).slice(0, 4) : [];
+    const tags = Array.isArray(item.tags) ? item.tags.map((tag) => String(tag).trim()).filter(Boolean).slice(0, historical ? undefined : 4) : [];
     if (!id || !title || !author || !coverIcon || !tone || !status || !progressLabel || !summary || tags.length === 0) return null;
     return { id, title, author, coverIcon, tone, status, progressLabel, summary, tags };
   };
@@ -8132,10 +8185,10 @@ function normalizeReadingPayload(payload: unknown): CheckPhoneReadingPayload | n
       status: profileStatus,
       updatedLabel: profileUpdatedLabel,
     },
-    currentBooks: currentBooks.slice(0, 4),
-    highlights: linkedHighlights.slice(0, 14),
-    libraryBooks: libraryBooks.slice(0, 16),
-    notes: linkedNotes.slice(0, 10),
+    currentBooks: currentBooks.slice(0, historical ? undefined : 4),
+    highlights: linkedHighlights.slice(0, historical ? undefined : 14),
+    libraryBooks: libraryBooks.slice(0, historical ? undefined : 16),
+    notes: linkedNotes.slice(0, historical ? undefined : 10),
   };
 }
 
@@ -8339,6 +8392,7 @@ function parseCheckPhoneBatchAppOutput(
   rawOutput: string,
   characterId: string,
   characterName: string,
+  historical?: {source: CheckPhoneSnapshot | null},
 ): CheckPhoneBatchItem {
   let parsed: unknown = null;
   let payload: unknown | null = null;
@@ -8346,11 +8400,11 @@ function parseCheckPhoneBatchAppOutput(
   switch (appId) {
     case "notes":
       parsed = parseNotesBlockPayload(rawOutput).parsed;
-      payload = normalizeNotesPayload(parsed);
+      payload = normalizeNotesPayload(parsed, !!historical);
       break;
     case "email":
       parsed = parseEmailBlockPayload(rawOutput).parsed;
-      payload = normalizeEmailPayload(parsed);
+      payload = normalizeEmailPayload(parsed, !!historical);
       break;
     case "takeout":
       parsed = parseTakeoutBlockPayload(rawOutput).parsed;
@@ -8362,31 +8416,33 @@ function parseCheckPhoneBatchAppOutput(
       break;
     case "steam":
       parsed = parseSteamBlockPayload(rawOutput).parsed;
-      payload = normalizeSteamPayload(parsed);
+      payload = normalizeSteamPayload(parsed, !!historical);
       break;
     case "reddit":
       parsed = parseRedditBlockPayload(rawOutput).parsed;
-      payload = normalizeRedditPayload(parsed);
+      payload = normalizeRedditPayload(parsed, historical && {
+        profile:(historical.source?.payload as CheckPhoneRedditPayload | undefined)?.profile,name:characterName,
+      });
       break;
     case "x":
       parsed = parseXBlockPayload(rawOutput).parsed;
       payload = normalizeXPayload(parsed, characterName);
       break;
     case "youtube":
-      parsed = parseYoutubeBlockPayload(rawOutput).parsed;
-      {const base=normalizeYoutubePayload(parsed);payload=base?attachYoutubeNativeRefs(rawOutput,characterId,base):null;}
+      parsed = parseYoutubeBlockPayload(historical ? rawOutput.split(/^#\s*关联作品\s*$/m,1)[0] : rawOutput, !!historical).parsed;
+      {const base=normalizeYoutubePayload(parsed, !!historical);payload=base && !historical ? attachYoutubeNativeRefs(rawOutput,characterId,base) : base;}
       break;
     case "bilibili":
       parsed = parseBilibiliBlockPayload(rawOutput).parsed;
-      payload = normalizeBilibiliPayload(parsed);
+      payload = normalizeBilibiliPayload(parsed, !!historical);
       break;
     case "douyin":
       parsed = parseDouyinBlockPayload(rawOutput).parsed;
-      payload = normalizeDouyinPayload(parsed, characterName);
+      payload = normalizeDouyinPayload(parsed, characterName, !!historical);
       break;
     case "instagram":
       parsed = parseInstagramBlockPayload(rawOutput).parsed;
-      payload = normalizeInstagramPayload(parsed);
+      payload = normalizeInstagramPayload(parsed, !!historical);
       break;
     case "messages":
       parsed = parseMessagesBlockPayload(rawOutput).parsed;
@@ -8395,11 +8451,11 @@ function parseCheckPhoneBatchAppOutput(
       break;
     case "browser":
       parsed = parseBrowserBlockPayload(rawOutput).parsed;
-      payload = normalizeBrowserPayload(parsed);
+      payload = normalizeBrowserPayload(parsed, !!historical);
       break;
     case "photos":
       parsed = parsePhotosBlockPayload(rawOutput).parsed;
-      payload = normalizePhotosPayload(parsed);
+      payload = normalizePhotosPayload(parsed, !!historical);
       break;
     case "chat": {
       parsed = parseChatBlockPayload(rawOutput).parsed;
@@ -8420,27 +8476,27 @@ function parseCheckPhoneBatchAppOutput(
       break;
     case "shopping":
       parsed = parseShoppingBlockPayload(rawOutput).parsed;
-      payload = normalizeShoppingPayload(parsed);
+      payload = normalizeShoppingPayload(parsed, !!historical);
       break;
     case "music":
       parsed = parseMusicBlockPayload(rawOutput).parsed;
-      payload = normalizeMusicPayload(parsed);
+      payload = normalizeMusicPayload(parsed, !!historical);
       break;
     case "douban":
       parsed = parseDoubanBlockPayload(rawOutput).parsed;
-      payload = normalizeDoubanPayload(parsed);
+      payload = normalizeDoubanPayload(parsed, !!historical);
       break;
     case "xiaohongshu":
       parsed = parseXiaohongshuBlockPayload(rawOutput).parsed;
-      payload = normalizeXiaohongshuPayload(parsed, characterName);
+      payload = normalizeXiaohongshuPayload(parsed, characterName, !!historical);
       break;
     case "weibo":
       parsed = parseWeiboBlockPayload(rawOutput).parsed;
-      payload = normalizeWeiboPayload(parsed, characterName);
+      payload = normalizeWeiboPayload(parsed, characterName, !!historical);
       break;
     case "reading":
-      parsed = parseReadingBlockPayload(rawOutput).parsed;
-      payload = normalizeReadingPayload(parsed);
+      parsed = parseReadingBlockPayload(rawOutput, !!historical).parsed;
+      payload = normalizeReadingPayload(parsed, !!historical);
       break;
   }
 
@@ -8454,6 +8510,7 @@ export async function generateCheckPhoneAppBatch(
   characterId: string,
   requestedAppIds: CheckPhoneAppId[],
   batchInstructions: Partial<Record<CheckPhoneAppId, string>> = {},
+  historicalPeriod?: CheckPhoneHistoricalPeriod,
 ): Promise<{
   items: (CheckPhoneBatchItem & { source: CheckPhoneSnapshot | null })[];
   error?: string;
@@ -8461,13 +8518,17 @@ export async function generateCheckPhoneAppBatch(
 }> {
   const appIds = uniqueAppIds(requestedAppIds);
   if (appIds.length === 0) return { items: [], error: "请至少选择一个应用" };
+  if (historicalPeriod) {
+    validateCheckPhoneHistoricalPeriod(historicalPeriod);
+    if (appIds.some(id => !supportsCheckPhoneHistoricalRun(id))) return { items: [], error: "所选应用不支持历史模拟" };
+  }
 
   const { apiConfig, preset, worldBooks, regexes } = resolveCheckPhoneConfigs(characterId);
   if (!apiConfig) return { items: [], error: "未找到可用的 API 配置" };
 
   try {
     const snapshots = await Promise.all(appIds.map((appId) => loadPhoneSnapshot(characterId, appId)));
-    const snapshotSummary = snapshots
+    const snapshotSummary = historicalPeriod ? "" : snapshots
       .map((snapshot, index) => snapshot?.payload
         ? `[${CHECKPHONE_APP_SPECS[appIds[index]].label}上次快照]\n${formatSnapshotSummary(snapshot.payload)}`
         : "")
@@ -8476,9 +8537,10 @@ export async function generateCheckPhoneAppBatch(
     const promptAppId = appIds.find((id) => id !== "browser") ?? appIds[0];
     const messages = await buildCheckPhoneAppMessages(characterId, promptAppId, preset, worldBooks, regexes, {
       snapshotSummary,
-      lastRefreshAt: snapshots.map((snapshot) => snapshot?.updatedAt || "").filter(Boolean).sort().at(-1) || "",
+      lastRefreshAt: historicalPeriod ? "" : snapshots.map((snapshot) => snapshot?.updatedAt || "").filter(Boolean).sort().at(-1) || "",
       batchAppIds: appIds,
       batchInstructions,
+      historicalPeriod,
     });
     const characterName = loadCharacters().find((item) => item.id === characterId)?.name ?? "";
     const rawOutput = await sendLLMRequest(
@@ -8505,7 +8567,7 @@ export async function generateCheckPhoneAppBatch(
       try {
         return batchInstructions[appId]
           ? { appId, payload: section, summary: "" }
-          : parseCheckPhoneBatchAppOutput(appId, section, characterId, characterName);
+          : parseCheckPhoneBatchAppOutput(appId, section, characterId, characterName, historicalPeriod ? {source:snapshots[appIds.indexOf(appId)]} : undefined);
       } catch {
         return { appId, payload: null, summary: "", error: `无法解析${CHECKPHONE_APP_SPECS[appId].label}内容` };
       }

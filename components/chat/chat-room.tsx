@@ -1,4 +1,5 @@
 "use client";
+import { mountReplyEditorViewport } from "./reply-editor-viewport";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { trackAnchorImages } from "./track-anchor-images";
 import { useOnlineChatKeyboardInset } from "./use-online-chat-keyboard-inset";
@@ -1280,6 +1281,12 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const offlineStreamAccumRef = useRef("");
     // 群聊/单聊流式预览解析的 rAF 合并帧（限频：一帧最多解析一次全文）
     const streamParseFrameRef = useRef(0);
+    const clearOnlineStreamPreview = useCallback(() => {
+        if (streamParseFrameRef.current) cancelAnimationFrame(streamParseFrameRef.current);
+        streamParseFrameRef.current = 0;
+        streamAccumRef.current = "";
+        setStreamPreview(null);
+    }, []);
     // 线下模式流式预览解析的 rAF 合并帧（独立于线上，避免互相干扰）
     const offlineStreamFrameRef = useRef(0);
     const [activeOfflineTarget, setActiveOfflineTarget] = useState<OfflineActionTarget | null>(null);
@@ -1518,6 +1525,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const editingMessage = editingMessageId ? messages.find(m => m.id === editingMessageId) : null;
     const editingUserMessage = editingMessage?.role === "user";
     const editorId = activeDraftRecovery ? "draft-recovery" : editingMessageId || editingResponseBatchId || editingResponseRoundId;
+    const replyEditorOpen = isActive && !activeDraftRecovery && !editingMessageId && !!(editingResponseBatchId || editingResponseRoundId);
     const editorViewport = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
         const layer = editorViewport.current;
@@ -1525,6 +1533,9 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         const card = layer.firstElementChild as HTMLElement | null;
         const field = card?.querySelector("textarea");
         if (!card || !field) return;
+        if (layer.classList.contains("chat-reply-editor")) {
+            return replyEditorOpen ? mountReplyEditorViewport(layer, field) : undefined;
+        }
         const viewport = window.visualViewport;
         // iOS can pan the visual viewport and resize the room in separate frames.
         // Position within their intersection so keyboard space is never deducted twice.
@@ -1585,7 +1596,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             window.removeEventListener("resize", scheduleFit);
             window.removeEventListener("scroll", scheduleFit);
         };
-    }, [editorId, editingMessageId, editingUserMessage]);
+    }, [editorId, editingMessageId, editingUserMessage, replyEditorOpen]);
     const [editingResponseContent, setEditingResponseContent] = useState("");
     const [savingEditedResponse, setSavingEditedResponse] = useState(false);
     const savingEditedResponseRef = useRef(false);
@@ -3607,6 +3618,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     history,
                     {
                         onReasoning: (t) => { roundReasoning = t; },
+                        onStreamPreviewReset: () => { if (isCurrentGeneration()) clearOnlineStreamPreview(); },
                         onStreamDelta: (delta) => {
                             if (!isCurrentGeneration() || (session.faceToFaceEnabled && session.faceToFaceActions && !session.isSpectator)) return;
                             streamAccumRef.current += delta;
@@ -3627,14 +3639,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 setStreamPreview({ parts });
                             });
                         },
-                        onTextPart: () => {
-                            if (streamParseFrameRef.current) {
-                                cancelAnimationFrame(streamParseFrameRef.current);
-                                streamParseFrameRef.current = 0;
-                            }
-                            streamAccumRef.current = "";
-                            setStreamPreview(null);
-                        },
+                        onTextPart: clearOnlineStreamPreview,
                     },
                     {
                         signal: generationRun.controller.signal,
@@ -3659,6 +3664,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     },
                     {
                         onReasoning: (t) => { capturedReasoning = t; },
+                        onStreamPreviewReset: () => { if (isCurrentGeneration()) clearOnlineStreamPreview(); },
                         onStreamDelta: (delta) => {
                             if (!isCurrentGeneration() || (session.faceToFaceEnabled && session.faceToFaceActions && !session.isSpectator)) return;
                             streamAccumRef.current += delta;
@@ -3675,12 +3681,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         },
                         onTextPart: (text, _sender, metadata) => {
                             if (text.trim()) capturedDraft ??= metadata?.recoveredDraft;
-                            if (streamParseFrameRef.current) {
-                                cancelAnimationFrame(streamParseFrameRef.current);
-                                streamParseFrameRef.current = 0;
-                            }
-                            streamAccumRef.current = "";
-                            setStreamPreview(null);
+                            clearOnlineStreamPreview();
                         },
                     },
                 );
@@ -4070,6 +4071,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 const savedGroupDrafts = new Set<string>();
                 const results = await generateGroupChatCompletion(session, latestMessages, {
                     onReasoning: (t) => { pendingGroupReasoning = t; },
+                    onStreamPreviewReset: () => { if (isCurrentGeneration()) clearOnlineStreamPreview(); },
                     onStreamDelta: (delta) => {
                         if (!isCurrentGeneration()||session.faceToFaceEnabled) return;
                         streamAccumRef.current += delta;
@@ -4093,12 +4095,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     onTextPart: async (text, senderInfo, options) => {
                         if (!isCurrentGeneration()) return;
                         // 本轮群聊内容经 onTextPart 落库后重置，供下一轮（工具轮）重新预览
-                        if (streamParseFrameRef.current) {
-                            cancelAnimationFrame(streamParseFrameRef.current);
-                            streamParseFrameRef.current = 0;
-                        }
-                        streamAccumRef.current = "";
-                        setStreamPreview(null);
+                        clearOnlineStreamPreview();
                         if (!text.trim() || !senderInfo) return;
                         if(senderInfo.characterId===FACE_SCENE_ID){if(session.faceToFaceEnabled&&session.faceToFaceActions){const msg=pushChatMessage({sessionId:session.id,role:"assistant",content:text,faceToFaceMode:true,faceToFaceKind:"action",responseBatchId:options?.responseBatchId||createResponseBatchId(),responseRoundId:senderInfo.responseRoundId,editableResponseText:senderInfo.editableResponseText,rawResponseText:text});setMessages(prev=>[...prev,msg]);}return;}
                         const cleanedEditableText = cleanEditableAssistantText(text);
@@ -4268,6 +4265,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     signal: generationRun.controller.signal,
                 }, {
                     onReasoning: (t) => { pendingReasoning = t; },
+                    onStreamPreviewReset: () => { if (isCurrentGeneration()) clearOnlineStreamPreview(); },
                     onStreamDelta: (delta) => {
                         if (!isCurrentGeneration() || (session.faceToFaceEnabled && session.faceToFaceActions && !session.isSpectator)) return;
                         streamAccumRef.current += delta;
@@ -4283,12 +4281,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         if (!isCurrentGeneration()) return;
                         // 本轮流式已结束且内容经 splitAndSaveAIMessages 落库：清掉预览、重置累积，
                         // 供下一轮（工具轮）重新累积预览
-                        if (streamParseFrameRef.current) {
-                            cancelAnimationFrame(streamParseFrameRef.current);
-                            streamParseFrameRef.current = 0;
-                        }
-                        streamAccumRef.current = "";
-                        setStreamPreview(null);
+                        clearOnlineStreamPreview();
                         if (text.trim()) {
                             const reasoningText = pendingReasoning;
                             pendingReasoning = undefined;
@@ -6197,7 +6190,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     } : undefined;
 
     return (
-        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} data-offline-mode={offlineMode ? "true" : "false"} data-offline-notes={offlineMode ? "true" : undefined} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
+        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} data-reply-editor-open={replyEditorOpen ? "" : undefined} data-offline-mode={offlineMode ? "true" : "false"} data-offline-notes={offlineMode ? "true" : undefined} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             {/* CSS priority: session > global chat info > homepage appearance CSS. */}
             {globalChatCSS && (
                 <SessionCustomCSS css={globalChatCSS} scope={`.session-${session.id}`} />
@@ -7605,9 +7598,10 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             )}
 
             {!activeDraftRecovery && (editingResponseBatchId || editingResponseRoundId) && (
-                <div ref={editorViewport} className="chat-html-overlay" onClick={closeReplyEditor}>
+                <div ref={editorViewport} className="chat-html-overlay chat-reply-editor" onClick={closeReplyEditor}>
                     <div
-                        className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"
+                        role="dialog" aria-modal="true" aria-label="编辑本次回复"
+                        className="g-card w-[min(84vw,420px)] p-4 gap-3"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between gap-3">
@@ -7626,7 +7620,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                             value={editingResponseContent}
                             readOnly={savingEditedResponse}
                             onChange={(e) => setEditingResponseContent(e.target.value)}
-                            className="w-full min-h-[220px] max-h-[52vh] resize-none rounded-2xl border border-[var(--c-border)] bg-[var(--c-input)] px-4 py-3 ts-14 text-[var(--c-text)] outline-none"
+                            className="w-full min-h-0 resize-none rounded-2xl border border-[var(--c-border)] bg-[var(--c-input)] px-4 py-3 ts-14 text-[var(--c-text)] outline-none"
                         />
                         <div className="flex justify-end gap-2">
                             <button

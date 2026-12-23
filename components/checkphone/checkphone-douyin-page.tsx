@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {
@@ -1357,7 +1358,7 @@ export function CheckPhoneDouyinPage({
                             </strong>
                             <p><CheckPhoneBilingualText text={comment.text} tone="douyin" variant="inline" /></p>
                             <div>
-                              <span>{formatVideoTime(comment.createdAt)}</span>
+                              <span>{checkPhoneHistoricalDayFromId(comment.id) || formatVideoTime(comment.createdAt)}</span>
                               <button type="button">回复</button>
                             </div>
                           </div>

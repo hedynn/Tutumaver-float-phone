@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { usePhoneHistory } from "./checkphone-history";
 import "@/styles/reader-pages.css";
 import { BrowserApp } from "@/components/browser/browser-app";
@@ -840,7 +841,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                       <span className="cp-safari-row-title truncate">{readReaderTitle(item, siteOf(item)).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
                       {item.content?.trim() ? <span className="cp-safari-row-snippet">{readBrowserText(item.content).title}</span> : null}
-                      <time className="cp-safari-row-time">{formatVisitedAt(item.createdAt)}</time>
+                      <time className="cp-safari-row-time">{checkPhoneHistoricalDayFromId(item.id) || formatVisitedAt(item.createdAt)}</time>
                     </span>
                     <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
                   </button>

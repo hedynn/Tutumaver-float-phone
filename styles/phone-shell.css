@@ -1415,9 +1415,10 @@ html[data-force-mobile] .splash-shell-wrap .phone-frame {
   background: var(--c-page-body-bg);
 }
 
-/* Keep the mobile app in document flow on iOS, as in Float's shell. */
+/* Normal online typing stays in iOS document flow. A full reply editor owns
+   its viewport and scroll boundaries, so leave the background shell fixed. */
 @supports (-webkit-touch-callout: none) {
-  .app-root:has(> [data-main-shell]):not(:has(.chat-app .chat-room-wrapper[data-offline-mode="true"] > .chat-input-bar:focus-within)) {
+  .app-root:has(> [data-main-shell]):not(:has(.chat-app .chat-room-wrapper[data-offline-mode="true"] > .chat-input-bar:focus-within, .chat-room-wrapper[data-reply-editor-open])) {
     position: static;
     width: 100%;
     height: 100lvh;

@@ -1,3 +1,4 @@
+import { protectChatLiterals } from "./chat-literal-regions";
 // lib/action-parser.ts
 // Global action tag parser + dispatcher.
 // Extracts structured action tags from LLM output and dispatches them
@@ -231,8 +232,9 @@ function collectActionBlocks(text: string): { actions: ActionTag[]; ranges: Acti
 
 /** Hide complete relationship review metadata without altering other action tags. */
 export function stripRelationshipReviewTags(text: string): string {
-    const { ranges } = collectActionBlocks(text);
-    return removeActionRanges(text, ranges.filter(range => range.type === "关系建议")).trim();
+    const literal = protectChatLiterals(text);
+    const { ranges } = collectActionBlocks(literal.text);
+    return literal.restore(removeActionRanges(literal.text, ranges.filter(range => range.type === "关系建议" && !literal.containsUnsafe(literal.text.slice(range.start, range.end))))).trim();
 }
 
 /** Extract flat, paired action blocks and keep the remaining conversation. */
@@ -240,10 +242,19 @@ export function parseActionTags(text: string): {
     cleanText: string;
     actions: ActionTag[];
 } {
-    const { ranges, actions } = collectActionBlocks(text);
+    const literal = protectChatLiterals(text);
+    const { ranges, actions } = collectActionBlocks(literal.text);
+    // Do not pair an opening and a close across a literal example.
+    const safeRanges = ranges.filter(range => !literal.containsUnsafe(literal.text.slice(range.start, range.end)));
+    const safeActions = actions.filter(action => !literal.containsUnsafe(action.rawText || ""));
     return {
-        cleanText: stripEmptyActionShells(removeActionRanges(text, ranges)),
-        actions,
+        cleanText: literal.restore(stripEmptyActionShells(removeActionRanges(literal.text, safeRanges), literal.contains)),
+        actions: safeActions.map(action => ({ ...action,
+            actor: action.actor === undefined ? undefined : literal.restore(action.actor),
+            target: action.target === undefined ? undefined : literal.restore(action.target),
+            content: literal.restore(action.content),
+            rawText: action.rawText === undefined ? undefined : literal.restore(action.rawText),
+        })),
     };
 }
 
@@ -275,17 +286,20 @@ const KNOWN_ACTION_TAGS = [
  * - Empty bracket shells: [tag][/tag] or ["actor"tag][/tag]
  * - XML shells: <tag>...</tag> — stripped entirely (AI hallucination cleanup)
  */
-export { stripEmptyActionShells as stripActionShells };
+export function stripActionShells(text: string): string {
+    const literal = protectChatLiterals(text);
+    return literal.restore(stripEmptyActionShells(literal.text, literal.contains));
+}
 
-function stripEmptyActionShells(text: string): string {
+function stripEmptyActionShells(text: string, hasLiteral: (value: string) => boolean = () => false): string {
     const names = KNOWN_ACTION_TAGS.join("|");
     // [tag][/tag] or ["actor"tag][/tag] — empty bracket shells
     const bracketPattern = new RegExp(`\\[(?:"[^"]*")?(${names})(?:\\s+"[^"]*")?\\]\\s*\\[\\/\\1\\]`, "g");
     // <tag>...</tag> — strip XML shells regardless of content (AI hallucination cleanup)
     const xmlPattern = new RegExp(`<(${names})>[\\s\\S]*?<\\/\\1>`, "g");
     return text
-        .replace(bracketPattern, "")
-        .replace(xmlPattern, "")
+        .replace(bracketPattern, match => hasLiteral(match) ? match : "")
+        .replace(xmlPattern, match => hasLiteral(match) ? match : "")
         .replace(/\n{3,}/g, "\n\n")
         .trim();
 }

@@ -518,18 +518,18 @@ export function loadNativeTimeline(
     // ── Moments posts & comments (grouped by post) ──
     // Each post + its comments become ONE timeline entry.
     const posts = loadMomentPosts();
+    const after = options?.afterTimestamp;
+    const before = options?.beforeTimestamp;
+    const interactionInRange = (date: string) => (!after || date > after) && (!before || date <= before);
     for (const post of posts) {
+        if (before && post.createdAt > before) continue;
         if (!canCharacterSeeMomentPost(post, characterId)) continue;
         const isCharPost = post.authorId === characterId;
         const isUserPost = post.authorType === "user";
         const comments = getVisibleMomentCommentsForCharacter(post, characterId, loadMomentComments(post.id));
         const likes = getVisibleMomentLikesForCharacter(post, characterId, post.likes);
-        const filteredComments = options?.afterTimestamp
-            ? comments.filter(c => c.createdAt > options.afterTimestamp!)
-            : comments;
-        const filteredLikes = options?.afterTimestamp
-            ? likes.filter(like => like.createdAt > options.afterTimestamp!)
-            : likes;
+        const filteredComments = after || before ? comments.filter(c => interactionInRange(c.createdAt)) : comments;
+        const filteredLikes = after || before ? likes.filter(like => interactionInRange(like.createdAt)) : likes;
         const didCharacterLike = filteredLikes.some(like => like.authorType === "character" && like.authorId === characterId);
         const didCharacterComment = filteredComments.some(comment => comment.authorType === "character" && comment.authorId === characterId);
         const wasCharacterRepliedTo = filteredComments.some(comment => comment.replyToAuthorType === "character" && comment.replyToAuthorId === characterId);
@@ -1108,6 +1108,8 @@ export function prepareShortTermContext(
         beforeTimestamp?: string;
         /** 只读取该时间之后的跨应用最近事件；剧情分线用它隔离创建前的短期记忆。 */
         afterTimestamp?: string;
+        /** Historical views must not read live activity state. */
+        excludeTransient?: boolean;
         timeAware?: boolean;
         promptTimestampOptions?: PromptTimestampOptions;
         /** Optional per-call cap. SMS uses this to keep short-message history lean even when global memory budgets are very large. */
@@ -1135,13 +1137,14 @@ export function prepareShortTermContext(
     });
 
     const memConfig = loadMemoryConfig();
-    const paused=appId!=='netflix'?netflixPausedContext(characterId):null;
+    const paused=appId!=='netflix' && !options?.excludeTransient ? netflixPausedContext(characterId):null;
     if(paused?.id)timeline.push({...paused,sourceApp:'netflix',sourceDetail:'netflix',transient:true});
     if (options?.additionalTimelineEntries?.length) {
         timeline.push(...options.additionalTimelineEntries);
         timeline.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
     }
     timeline = filterTimelineByAllowedSources(timeline, memConfig.shortTermAllowedSources);
+    if (options?.excludeTransient) timeline = timeline.filter(entry => !entry.transient && (!options.afterTimestamp || entry.timestamp > options.afterTimestamp));
     if (options?.beforeTimestamp) timeline = timeline.filter(entry => (entry.recordedAt || entry.timestamp) <= options.beforeTimestamp!);
 
     // Activation context: full timeline for keyword matching (not truncated)

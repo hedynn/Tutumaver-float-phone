@@ -674,6 +674,7 @@ async function runNativeGroupToolLoop(params: {
                     signal,
                 }, {
                     onDelta: (text) => callbacks?.onStreamDelta?.(text),
+                    onPreviewReset: callbacks?.onStreamPreviewReset,
                     // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
                     // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                     onReasoningDelta: onlineThinkingEnabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
@@ -961,6 +962,7 @@ export async function generateGroupChatCompletion(
                     signal: options?.signal,
                 }, {
                     onDelta: (text) => callbacks?.onStreamDelta?.(text),
+                    onPreviewReset: callbacks?.onStreamPreviewReset,
                     // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
                     // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                     onReasoningDelta: onlineThinkingEnabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
@@ -1143,6 +1145,7 @@ export async function generateGroupChatCompletion(
                             signal: options?.signal,
                         }, {
                             onDelta: (text) => callbacks?.onStreamDelta?.(text),
+                            onPreviewReset: callbacks?.onStreamPreviewReset,
                             // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
                             // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                             onReasoningDelta: onlineThinkingEnabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },

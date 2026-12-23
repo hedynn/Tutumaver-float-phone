@@ -40,7 +40,8 @@ const key = "character-time-state-v2", id = "session", characterId = "character"
 const text = "我到家了。", panel = "[状态栏]\n心情=平静\n[/状态栏]";
 const first = "考虑当前上下文和角色状态：";
 const rest = "\n检查规则：\n不使用卡片。\n\n组织聊天消息正文：\n草稿。\n\n最终回复：\n" + panel + "\n" + text;
-const richDraft = first + "\n检查规则：\n草稿不得进入聊天。\n\n组织聊天消息正文：\n仅草稿：[照片:样张][邀请见面]。\n\n";
+const richFirst = "知悉当前系统时间：2030年1月2日18:05，星期三。";
+const richDraft = richFirst + "\n对方最后几条消息时间：\n- 17:58 对方到站。\n- 18:00 对方问到了吗。\n- 检查【聊天输出格式】：\n只用短句。\n先构思状态栏内容：\n```text\n仅草稿：[照片:样张][邀请见面]。\n```\n核对字符数：\n这行是草稿。\n";
 const richBody = panel + "\n[引用:到家了吗？]" + text + "\n\n[表情包:微笑]";
 const genuine = "供应商单独返回的思考。";
 const request = [{role:"user",content:"到家了吗？"}];
@@ -110,7 +111,7 @@ function pausedProvider() {
   const options = lettersRequestId => ({appId:"chat",debugSessionId:id,lettersRequestId});
   const activity = () => [pending().requestId,pending().streamChunkCount,pending().lastStreamAt];
   const plainRequest = (requestId,callbacks={}) => a.sendLLMStreamRequest(
-    config,null,request,[],{characterName:"样本"},options(requestId),callbacks,
+    config,null,request,[],{characterName:"样本"},{...options(requestId),recoverLocalDraft:true},callbacks,
   );
   const toolRequest = (requestId,callbacks={}) => a.sendLLMToolStreamRequest(
     config,null,request,[],[],{characterName:"样本"},options(requestId),callbacks,
@@ -122,11 +123,11 @@ function pausedProvider() {
     queue("background-current");
     const provider=pausedProvider(), result=a.requestBackgroundChatReply(id,"background-current");
     await provider.opened;
-    provider.push({content:first});
+    provider.push({content:richFirst});
     await waitFor(()=>pending().streamChunkCount===1);
     assert.equal(a.loadChatMessages(id).some(item=>item.lettersRequestId==="background-current"),false);
     provider.push({reasoning_content:genuine});
-    provider.push({content:richDraft.slice(first.length) + "最终回复：\n" + richBody});provider.close();
+    provider.push({content:richDraft.slice(richFirst.length) + "开始调用 `append_chunk`。\n" + richBody});provider.close();
     assert.deepEqual(await result,{ok:true});
     const written=a.loadChatMessages(id).filter(item=>item.lettersRequestId==="background-current");
     assert.deepEqual(written.map(item=>item.mediaType),["quote","sticker"]);
@@ -176,10 +177,14 @@ function pausedProvider() {
   {
     queue("ordinary-neighbor",true);
     const before=activity();
-    const provider=pausedProvider(), result=plainRequest(undefined);
+    let preview="";
+    const provider=pausedProvider(), result=plainRequest(undefined,{onDelta:delta=>{preview+=delta;}});
     await provider.opened;
-    provider.push({content:text.repeat(30)});provider.close();
+    provider.push({content:text.repeat(30)});
+    await waitFor(()=>preview.startsWith(text));
+    provider.close();
     assert.equal((await result).content,text.repeat(30));
+    assert.equal(preview,text.repeat(30));
     assert.deepEqual(activity(),before);
   }
 

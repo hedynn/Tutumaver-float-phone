@@ -1,14 +1,19 @@
+import {
+  appendCheckPhoneHistoricalRun, supportsCheckPhoneHistoricalRun, validateCheckPhoneHistoricalPeriod,
+  type CheckPhoneHistoricalPeriod,
+} from "./checkphone-historical-run";
 import type { Character } from "./character-types";
 import { CHECKPHONE_APP_SPECS, type CheckPhoneAppId } from "./checkphone-config";
 import { generateCheckPhoneAppBatch } from "./checkphone-engine";
-import { runCheckPhoneBatch } from "./checkphone-refresh-tracker";
+import { isCheckPhoneRefreshing, runCheckPhoneBatch } from "./checkphone-refresh-tracker";
 import {
-  readPhoneSnapshotCache, savePhoneSnapshot, loadCheckPhoneUnreadAppIds, saveCheckPhoneUnreadAppIds,
+  readPhoneSnapshotCache, savePhoneHistoricalSimulation, savePhoneSnapshot, loadCheckPhoneUnreadAppIds, saveCheckPhoneUnreadAppIds,
 } from "./checkphone-storage";
 import { prepareCheckPhoneTwitterBatch } from "./twitter-checkphone-bridge";
 import { prepareCheckPhoneWalletBatch } from "./wallet-life-generation";
 
-export function generateCheckPhoneSelection(activeCharacter: Character, selectedBatchAppIds: CheckPhoneAppId[]) {
+export function generateCheckPhoneSelection(activeCharacter: Character, selectedBatchAppIds: CheckPhoneAppId[], historicalPeriod?: CheckPhoneHistoricalPeriod) {
+  if (historicalPeriod) return generateHistoricalRun(activeCharacter.id,selectedBatchAppIds,historicalPeriod);
   return runCheckPhoneBatch(activeCharacter.id, selectedBatchAppIds, async (owns) => {
     const characterId = activeCharacter.id;
     const updated: CheckPhoneAppId[] = [];
@@ -82,5 +87,46 @@ export function generateCheckPhoneSelection(activeCharacter: Character, selected
       success: errors.length === 0,
       message: [`已更新 ${updated.length}/${selectedBatchAppIds.length} 个应用。`, ...errors].join(" "),
     };
+  });
+}
+
+async function generateHistoricalRun(characterId: string, selected: CheckPhoneAppId[], period: CheckPhoneHistoricalPeriod) {
+  validateCheckPhoneHistoricalPeriod(period);
+  const ids = [...new Set(selected)];
+  if (!ids.length || ids.some(id=>!supportsCheckPhoneHistoricalRun(id))) {
+    return { success:false,message:"所选应用不支持历史模拟，未发送请求。" };
+  }
+  if (ids.some(id=>isCheckPhoneRefreshing(`${characterId}:${id}`))) {
+    return { success:false,message:"所选应用正在生成，请稍后重试。" };
+  }
+  return runCheckPhoneBatch(characterId,ids,async owns=>{
+    const result = await generateCheckPhoneAppBatch(characterId,ids,{},period);
+    const errors: string[] = result.error ? [result.error] : [];
+    const updated: CheckPhoneAppId[]=[];
+    let added=0,rejected=0;
+    for(const item of result.items){
+      const id=item.appId;
+      if(!supportsCheckPhoneHistoricalRun(id)) continue;
+      const label=CHECKPHONE_APP_SPECS[id].label;
+      if(!item.payload){errors.push(`${label}没有可补的模拟记录`);continue;}
+      if(!owns(id) || readPhoneSnapshotCache(characterId,id)!==item.source){
+        errors.push(`${label}已有更新，未写入旧结果`);continue;
+      }
+      try {
+        const patch=appendCheckPhoneHistoricalRun(id,item.source,item.payload,period);
+        rejected+=patch.rejected;
+        if(!patch.added) { errors.push(`${label}没有新的合规日期记录`); continue; }
+        const now=new Date().toISOString();
+        const saved=await savePhoneHistoricalSimulation({
+          id:`${characterId}:${id}`,characterId,appId:id,payload:patch.payload,
+          generatedAt:item.source?.generatedAt ?? now,updatedAt:item.source?.updatedAt ?? now,summary:item.source?.summary,
+        },item.source);
+        if(!saved) throw new Error("保存失败，未覆盖现有内容");
+        updated.push(id);added+=patch.added;
+      } catch(error){errors.push(`${label}：${error instanceof Error ? error.message : "写入失败"}`);}
+    }
+    if(updated.length) saveCheckPhoneUnreadAppIds(characterId,[...loadCheckPhoneUnreadAppIds(characterId),...updated]);
+    const summary=added ? `已追加 ${added} 条历史模拟记录，未覆盖现有内容。` : "未追加新的历史模拟记录。";
+    return {success:added>0 && errors.length===0,message:[summary,rejected ? `已忽略 ${rejected} 条不合规或重复内容。` : "",...errors].filter(Boolean).join(" ")};
   });
 }

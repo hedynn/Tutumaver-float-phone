@@ -1,3 +1,4 @@
+import { protectChatLiterals } from "./chat-literal-regions";
 import { splitFaceToFaceText } from "./chat-face-to-face";
 import { parseMusicShareFields } from "./music-share-format";
 /**
@@ -715,13 +716,14 @@ function parseSegment(segment: string, parts: ParsedMessagePart[]) {
 // ── Main parser ──────────────────────────────────────────
 
 export function parseAIResponse(rawText: string, previousState: StateValue[], face?:{actions:boolean;streaming?:boolean}): ParsedAIResponse {
-    const acceptedAvatarRecommendation = /[\[【]\s*接受头像推荐\s*[\]】]/.test(rawText);
-    const declinedAvatarRecommendation = /[\[【]\s*拒绝头像推荐\s*[\]】]/.test(rawText);
-    const characterRemarkMatch = rawText.match(/[\[【]\s*(?:给用户备注|给你备注|用户备注)\s*[：:]\s*([^\]】\n]{1,40})\s*[\]】]/);
+    const literal = protectChatLiterals(rawText);
+    const acceptedAvatarRecommendation = /[\[【]\s*接受头像推荐\s*[\]】]/.test(literal.text);
+    const declinedAvatarRecommendation = /[\[【]\s*拒绝头像推荐\s*[\]】]/.test(literal.text);
+    const characterRemarkMatch = literal.text.match(/[\[【]\s*(?:给用户备注|给你备注|用户备注)\s*[：:]\s*([^\]】\n]{1,40})\s*[\]】]/);
     const characterRemarkForUser = characterRemarkMatch?.[1]?.trim();
     // 0. FIRST: extract ```html blocks and <style>+HTML before any processing
     const htmlBlockPlaceholders: { placeholder: string; original: string }[] = [];
-    let protected_ = rawText;
+    let protected_ = literal.text;
     // Protect ```html...``` blocks
     protected_ = protected_.replace(/```html\s*\n[\s\S]*?```/g, (match) => {
         const placeholder = `\x00HTML_BLOCK_${htmlBlockPlaceholders.length}\x00`;
@@ -746,7 +748,7 @@ export function parseAIResponse(rawText: string, previousState: StateValue[], fa
         for (const { placeholder, original } of htmlBlockPlaceholders) {
             r = r.split(placeholder).join(original);
         }
-        return r;
+        return literal.restore(r);
     };
 
     // 1. Parse state values
@@ -812,9 +814,17 @@ export function parseAIResponse(rawText: string, previousState: StateValue[], fa
     //    as an empty bubble after the display layer strips it, and capture the inner
     //    monologue (which then has nowhere to attach). Stripping here makes such a
     //    part empty → filtered out → inner monologue lands on the first real reply.
+    // A legitimate outer media marker can contain inline code in its label or
+    // quote. Restore those values too, not just ordinary text bubbles.
+    const restoreValue = (value: unknown): unknown => {
+        if (typeof value === "string") return restore(value);
+        if (Array.isArray(value)) return value.map(restoreValue);
+        if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, restoreValue(item)]));
+        return value;
+    };
     const cleaned = parts.map(p => {
-        if (p.mediaType) return p;
-        const display = stripTextToolDirectives(restore(p.content));
+        if (p.mediaType) return { ...p, content: restore(p.content), mediaData: p.mediaData ? restoreValue(p.mediaData) as ParsedMessagePart["mediaData"] : p.mediaData };
+        const display = restore(stripTextToolDirectives(p.content));
         return { ...p, content: display };
     }).filter(p => p.mediaType || !isInvisibleOrWhitespaceOnly(p.content));
 
@@ -824,6 +834,6 @@ export function parseAIResponse(rawText: string, previousState: StateValue[], fa
         freshStateValues: parsedSV.stateValues,
         statusPanel: restore(status.content),
         innerMonologue: restore(mono.content),
-        characterRemarkForUser,
+        characterRemarkForUser: characterRemarkForUser ? restore(characterRemarkForUser) : characterRemarkForUser,
     };
 }

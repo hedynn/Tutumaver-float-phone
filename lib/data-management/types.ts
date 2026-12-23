@@ -171,6 +171,8 @@ export type ImportResult = {
   added: number;
   skipped: number;
   overwritten: number;
+  /** Existing records enriched without treating the incoming record as a replacement. */
+  merged: number;
   errors: string[];
 };
 

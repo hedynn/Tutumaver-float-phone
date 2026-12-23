@@ -56,6 +56,8 @@ export type ContentDialogProps = {
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  onCancelButton?: () => void;
+  cancelButtonDisabled?: boolean;
   children: ReactNode;
 };
 
@@ -67,6 +69,8 @@ export function ContentDialog({
   cancelLabel = "\u53D6\u6D88",
   onConfirm,
   onCancel,
+  onCancelButton,
+  cancelButtonDisabled,
   children,
 }: ContentDialogProps) {
   return (
@@ -79,7 +83,7 @@ export function ContentDialog({
           {children}
         </div>
         <div className="modal-footer" data-ui="modal-footer">
-          {cancelLabel && <button className="ui-btn ui-btn-outline" onClick={onCancel}>{cancelLabel}</button>}
+          {cancelLabel && <button className="ui-btn ui-btn-outline" onClick={onCancelButton ?? onCancel} disabled={cancelButtonDisabled}>{cancelLabel}</button>}
           {confirmLabel && <button className="ui-btn ui-btn-primary" disabled={confirmDisabled} onClick={onConfirm}>{confirmLabel}</button>}
         </div>
       </div>

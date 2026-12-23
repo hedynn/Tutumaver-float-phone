@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useSyncExternalStore, useRef, type Dispatch, type SetStateAction } from "react";
 
 import type { CheckPhoneAppId, CheckPhoneSnapshot } from "./checkphone-config";
-import { loadPhoneSnapshot } from "./checkphone-storage";
+import { loadPhoneSnapshot, yieldCheckPhoneImportToLocal } from "./checkphone-storage";
 
 type Listener = () => void;
 
@@ -26,6 +26,7 @@ export function isCheckPhoneRefreshing(key: string): boolean {
 }
 
 export function beginCheckPhoneRefresh(key: string): void {
+  yieldCheckPhoneImportToLocal(key);
   inFlight.set(key, singleRefresh);
   emit();
 }
@@ -57,7 +58,10 @@ export function runCheckPhoneBatch(
 
   const owner = Symbol();
   const owns = (id: CheckPhoneAppId) => inFlight.get(key(id)) === owner;
-  for (const id of appIds) inFlight.set(key(id), owner);
+  for (const id of appIds) {
+    yieldCheckPhoneImportToLocal(key(id));
+    inFlight.set(key(id), owner);
+  }
   const task = Promise.resolve().then(() => execute(owns)).finally(() => {
     batches.delete(batchKey);
     for (const id of appIds) if (owns(id)) inFlight.delete(key(id));

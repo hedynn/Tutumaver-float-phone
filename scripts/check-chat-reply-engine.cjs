@@ -2,11 +2,20 @@
 // An in-memory fetch and log sink prevent network and persistent writes.
 const assert = require("node:assert/strict");
 const { build } = require("esbuild");
+const { JSDOM } = require("jsdom");
+require("fake-indexeddb/auto");
 
 async function main() {
     const fixtureLogs = [];
     const built = await build({
-        stdin: { contents: 'export { sendLLMRequest, sendLLMStreamRequest, sendLLMToolRequest, sendLLMToolStreamRequest, UnresolvedChatDraftError } from "./lib/chat-engine";', resolveDir: process.cwd() },
+        stdin: { contents: [
+            'export { sendLLMRequest, sendLLMStreamRequest, sendLLMToolRequest, sendLLMToolStreamRequest, UnresolvedChatDraftError } from "./lib/chat-engine";',
+            'export { getChatPluginHookBus } from "./lib/chat-plugin-hooks";',
+            'export { parseActionTags } from "./lib/action-parser";',
+            'export { parseAIResponse } from "./lib/rich-message-parser";',
+            'export { getStatusRegionConfig, saveStatusRegionConfig } from "./lib/chat-status-region";',
+            'export { hydrateKvDb } from "./lib/kv-db";',
+        ].join("\n"), resolveDir: process.cwd() },
         bundle: true, platform: "node", format: "cjs", write: false, jsx: "automatic",
         plugins: [{
             name: "in-memory-api-log",
@@ -26,32 +35,79 @@ async function main() {
     const draft = "Thinking process:\n先写草稿：[照片:样张]、[邀请见面]、[资料更新]。";
     const final = "我到了。\n[邀请见面]";
     const genuineReasoning = "  上游单独返回的思考。\n";
+    const freshStart = [
+        "知悉当前系统时间：2030年1月2日18:05，星期三。", "对方最后几条消息时间：",
+        "- 17:51 对方问路。", "- 17:55 角色说在附近。", "- 17:58 对方到站。", "- 18:00 对方问到了吗。", "",
+    ].join("\n");
+    const neutralStart = "我们把几个可选方案整理完了。这句看起来像普通聊天，而且很长，后几段才知道这一段不是发给对方的文字。目前先把这一句写在这里，不要让一次传输碰巧吞掉整句开头。\n";
+    const differentStart = neutralStart + "当前系统时间：18:05。\n对方最后一条消息时间：18:00。\n";
+    const structuralDraft = [
+        "- 检查【聊天输出格式】：", "示例只用于自己检查。", "先构思状态栏内容：",
+        "```text", "[状态栏]天气=雨[/状态栏]", "[引用:样例引用]草稿正文。[表情包:样例表情]",
+        "开始调用 append_chunk。", "[照片:样例] [邀请见面]", "```",
+        "核对字符数：", "第一段共十二个字符。", "[朋友圈]不应发布的本地样本。[/朋友圈]", "",
+    ].join("\n");
+    const handoff = "开始调用 `append_chunk`。\n";
+    const formalReply = "[状态栏]天气=晴[/状态栏]\n[引用:到家了吗]我到了。\n[表情包:早点睡]";
+    const stampedReply = "(2030-06-01 18:12)\n" + formalReply + " \n";
+    const stampedDraft = " \n" + freshStart + "(2030-06-01 18:05) 这行记录时间。\n" + structuralDraft;
+    const nativeReply = "[好感度:72][占有欲:25][焦虑值:15]\n[内心]希望没有淋到雨。[/内心]\n[引用:到家了吗]我到了。\n[表情包:早点睡]";
+    const malformedFirst = "[状态栏]\n" + freshStart;
+    const malformedNativeFirst = "[好感度:70]\n" + freshStart;
+    const validFirst = "[状态栏]天气=晴[/状态栏]\n这段是发给你看的实录。\n" + freshStart
+        + structuralDraft.replace("[朋友圈]不应发布的本地样本。[/朋友圈]", "仅记录排版。") + handoff + formalReply;
+    const ordinaryLong = "我在附近找了一间安静的小咖啡馆，先等雨停再出门。店里开着灯，窗边只有两桌客人，屋里很暖和，你不用着急来找我，忙完再回就好。\n\n[表情包:早点睡]";
     const clock = "软件显示当前时间：18:00。当前任务是【角色主动联系任务】。\n需要注意的规则：\n这里是样本。\n来构思具体聊天内容：\n[照片:示例]\n";
     const clockReply = "现在开始连续调用 append_chunk。\n[状态栏]心情=平静[/状态栏]\n[引用:今天晚点]\n我到了。\n[表情包:早点睡]";
     const tool = { id: "call_fixture", type: "function", function: { name: "fixture", arguments: '{"value":42}' } };
     const config = { provider: "OpenAI", baseUrl: "https://example.invalid", apiKey: "fixture", defaultModel: "fixture" };
     const messages = [{ role: "user", content: "测试" }];
     const tools = [{ name: "fixture", description: "测试", parameters: { type: "object" } }];
+    const dom = new JSDOM("", { url: "https://fixture.invalid" });
+    for (const key of ["window", "document", "localStorage", "CustomEvent", "StorageEvent", "Event"]) {
+        Object.defineProperty(globalThis, key, { configurable: true, value: key === "window" ? dom.window : dom.window[key] });
+    }
+    dom.window.indexedDB = globalThis.indexedDB;
+    dom.window.IDBKeyRange = globalThis.IDBKeyRange;
+    await engine.hydrateKvDb();
+    const debugSessionId = "fixture-reply-scope";
+    engine.saveStatusRegionConfig(debugSessionId, { mode: "custom", contract: "用[状态栏]天气=晴[/状态栏]填写天气。", renderHtml: "<p>{{天气}}</p>", previewRaw: "" });
+    assert.equal(engine.getStatusRegionConfig(debugSessionId).mode, "custom");
+    const pluginResponses = [];
+    const removePlugin = engine.getChatPluginHookBus().registerTransform("fixture-acceptance", "llm.response", p => { pluginResponses.push(p.text); });
     try {
         for (const native of [false, true]) for (const stream of [false, true]) {
-            for (const [name, text, calls, expected, recovery, wantedDraft] of [
+            for (const [name, text, calls, expected, recovery, wantedDraft, previewMode, region, expectedLog] of [
                 ["unresolved", draft, [], null],
                 ["confirmed", draft + "\nFinal answer:\n" + final, [], final, true, draft + "\n"],
                 ["clock", clock + clockReply, [], clockReply.split("\n").slice(1).join("\n"), true, clock],
                 ["clock out of scope", clock + clockReply, [], clock + clockReply, false],
                 ["clock ambiguous", clock + final, [], clock + final, true],
                 ["normal", final, [], final],
+                ["normal streaming long", ordinaryLong, [], ordinaryLong, true],
+                ["ordinary timestamp cleanup remains unchanged", stampedReply.trimEnd(), [], formalReply, true, undefined, undefined, undefined, formalReply],
+                ["valid first panel remains normal", validFirst, [], validFirst, true],
+                ["structural held", freshStart + structuralDraft + handoff + formalReply, [], formalReply, true, freshStart + structuralDraft, "held"],
+                ["exact time labels in recovered raw", stampedDraft + handoff + stampedReply, [], formalReply, true, stampedDraft, "held"],
+                ["structural late", differentStart + structuralDraft + handoff + formalReply, [], formalReply, true, differentStart + structuralDraft, "late"],
+                ["malformed first panel cannot conceal the draft", malformedFirst + structuralDraft + handoff + formalReply, [], formalReply, true, malformedFirst + structuralDraft, "late"],
+                ["incomplete native fields cannot conceal the draft", malformedNativeFirst + structuralDraft + handoff + nativeReply, [], nativeReply, true, malformedNativeFirst + structuralDraft, "late", "native"],
+                ["structural without turn provenance", neutralStart + structuralDraft + handoff + formalReply, [], neutralStart + structuralDraft + handoff + formalReply, true],
+                ["structural ambiguous handoff", freshStart + structuralDraft + handoff + handoff + formalReply, [], freshStart + structuralDraft + handoff + handoff + formalReply, true],
                 ...(native ? [
                     ["independent native call", draft, [tool], ""],
                     ["confirmed with native call", draft + "\nFinal answer:\n" + final, [tool], final, true, draft + "\n"],
+                    ["structural late with real native call", differentStart + structuralDraft + handoff + formalReply, [tool], formalReply, true, differentStart + structuralDraft, "late"],
                 ] : []),
             ]) {
                 let requests = 0;
                 const preview = [];
                 const reasoningDeltas = [];
+                let resets = 0;
                 let recoveredDraft, rawReasoning;
                 const exact = name === "normal" ? final : text;
                 fixtureLogs.length = 0;
+                pluginResponses.length = 0;
                 globalThis.fetch = async url => {
                     assert.equal(String(url), "https://example.invalid/chat/completions");
                     requests++;
@@ -68,8 +124,15 @@ async function main() {
                         },
                     }));
                 };
-                const callbacks = { onDelta: delta => preview.push(delta), onReasoningDelta: delta => reasoningDeltas.push(delta) };
-                const options = { recoverLocalDraft: recovery === true, onRecoveredDraft: draft => { recoveredDraft = draft; }, onReasoning: text => { rawReasoning = text; } };
+                const callbacks = {
+                    onDelta: delta => preview.push(delta), onReasoningDelta: delta => reasoningDeltas.push(delta),
+                    onPreviewReset: () => {
+                        assert.ok(preview.join("").startsWith(text.slice(0, 45)), name);
+                        resets++;
+                        preview.length = 0;
+                    },
+                };
+                const options = { debugSessionId: region === "native" ? "fixture-native-status" : debugSessionId, recoverLocalDraft: recovery === true, onRecoveredDraft: draft => { recoveredDraft = draft; }, onReasoning: text => { rawReasoning = text; } };
                 const pending = native
                     ? stream ? engine.sendLLMToolStreamRequest(config, null, messages, tools, [], undefined, options, callbacks)
                         : engine.sendLLMToolRequest(config, null, messages, tools, [], undefined, options)
@@ -84,7 +147,7 @@ async function main() {
                     assert.equal(typeof result === "string" ? recoveredDraft : result.recoveredDraft, wantedDraft);
                     if (native) assert.deepEqual(result.toolCalls.map(call => call.args), calls.map(() => ({ value: 42 })));
                     const logged = native ? JSON.parse(fixtureLogs[0].rawResponse) : { content: fixtureLogs[0].rawResponse, reasoning: fixtureLogs[0].reasoning };
-                    assert.equal(logged.content, text);
+                    assert.equal(logged.content, expectedLog ?? text);
                     assert.equal(logged.reasoning, genuineReasoning);
                     if (native) {
                         assert.equal(result.reasoning, genuineReasoning);
@@ -92,13 +155,27 @@ async function main() {
                     }
                     if (stream) assert.equal(reasoningDeltas.join(""), genuineReasoning);
                     if (!stream && !native) assert.equal(rawReasoning, genuineReasoning);
+                    if (previewMode) {
+                        assert.deepEqual(pluginResponses, [expected], name);
+                        const actions = engine.parseActionTags(pluginResponses[0]);
+                        assert.deepEqual(actions.actions, []);
+                        const rich = engine.parseAIResponse(actions.cleanText, []);
+                        if (region === "native") assert.equal(rich.innerMonologue, "希望没有淋到雨。");
+                        else assert.equal(rich.statusPanel, "天气=晴");
+                        assert.doesNotMatch(JSON.stringify(rich.parts), /草稿|样例|meeting_invite|image/);
+                        assert.match(JSON.stringify(rich.parts), /到家了吗/);
+                        assert.match(JSON.stringify(rich.parts), /早点睡/);
+                    }
                 }
-                assert.equal(preview.join("").trim(), stream ? expected ?? "" : "");
+                assert.equal(resets, stream && previewMode === "late" ? 1 : 0, name);
+                assert.equal(preview.join("").trim(), stream && previewMode !== "late" ? expected ?? "" : "", name);
                 assert.equal(requests, 1);
                 assert.equal(fixtureLogs.length, 1);
             }
         }
     } finally {
+        removePlugin();
+        dom.window.close();
         globalThis.fetch = originalFetch;
     }
     console.log("PASS four chat transports: confirmed drafts are separate display metadata; exact raw content/reasoning/tools, opt-in scope and original quarantine preserved.");

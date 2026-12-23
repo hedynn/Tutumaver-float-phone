@@ -64,7 +64,7 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
                 wrapper.style.removeProperty(CHAT_BOTTOM_RESERVE_CSS_VAR);
             }
 
-            if (wasNearBottom && el) {
+            if (wasNearBottom && el && !wrapper.hasAttribute("data-reply-editor-open")) {
                 // Apply a genuine resize and its scroll-anchor correction in
                 // the same paint; don't chase the native keyboard's panning.
                 if (useNativeGeometry) el.scrollTop = el.scrollHeight;

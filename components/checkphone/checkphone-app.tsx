@@ -46,6 +46,7 @@ import { CheckPhoneTakeoutPage } from "@/components/checkphone/checkphone-takeou
 import { CheckPhoneWeiboPage } from "@/components/checkphone/checkphone-weibo-page";
 import { CheckPhoneXiaohongshuPage } from "@/components/checkphone/checkphone-xiaohongshu-page";
 import { CheckPhoneYoutubePage } from "@/components/checkphone/checkphone-youtube-page";
+import { supportsCheckPhoneHistoricalRun, validateCheckPhoneHistoricalPeriod, type CheckPhoneHistoricalPeriod } from "@/lib/checkphone-historical-run";
 import { generateCheckPhoneSelection } from "@/lib/checkphone-batch";
 import { isAnyCheckPhoneRefreshing, subscribeCheckPhoneRefresh, type CheckPhoneBatchStatus } from "@/lib/checkphone-refresh-tracker";
 import { CheckPhoneXPage } from "@/components/checkphone/checkphone-x-page";
@@ -370,6 +371,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchAppIds, setBatchAppIds] = useState<CheckPhoneAppId[]>([]);
   const [batchLoading, setBatchLoading] = useState(false);
+  const [historicalPeriod, setHistoricalPeriod] = useState<CheckPhoneHistoricalPeriod | null>(null);
   const [batchStatus, setBatchStatus] = useState<CheckPhoneBatchStatus | null>(null);
   const [unreadAppIds, setUnreadAppIds] = useState<CheckPhoneAppId[]>([]);
   const [promptEditorOpen, setPromptEditorOpen] = useState(false);
@@ -591,7 +593,9 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   const topApps = sanitizeCheckPhoneAppIds(manifest?.topAppIds).slice(0, CHECKPHONE_TOP_APP_COUNT);
   const dockApps = sanitizeCheckPhoneAppIds(manifest?.dockAppIds);
   const desktopAppIds = [...new Set([...topApps, ...dockApps])];
-  const selectedBatchAppIds = desktopAppIds.filter((id) => batchAppIds.includes(id));
+  const availableForBatch = historicalPeriod ? desktopAppIds.filter(supportsCheckPhoneHistoricalRun) : desktopAppIds;
+  const selectedBatchAppIds = availableForBatch.filter((id) => batchAppIds.includes(id));
+  const batchDatesReady = !historicalPeriod || !!(historicalPeriod.start && historicalPeriod.end);
 
   function toggleBatchApp(appId: CheckPhoneAppId) {
     setBatchStatus(null);
@@ -600,15 +604,29 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
       : [...current, appId]);
   }
 
+  function toggleHistoricalBatchMode() {
+    if (batchLoading) return;
+    setHistoricalPeriod(historicalPeriod ? null : {start:"",end:""});
+    if (!historicalPeriod) setBatchAppIds(current => current.filter(supportsCheckPhoneHistoricalRun));
+    setBatchStatus(null);
+  }
+
   async function handleBatchGenerate() {
-    if (!activeCharacter || batchLoading || selectedBatchAppIds.length === 0) return;
+    if (!activeCharacter || batchLoading || selectedBatchAppIds.length === 0 || !batchDatesReady) return;
+    if (historicalPeriod) {
+      try { validateCheckPhoneHistoricalPeriod(historicalPeriod); }
+      catch (error) { setBatchStatus({success:false,message:error instanceof Error ? error.message : "日期有误"}); return; }
+    }
     setBatchLoading(true);
     setBatchStatus(null);
     try {
-      setBatchStatus(await generateCheckPhoneSelection(activeCharacter, selectedBatchAppIds));
+      setBatchStatus(historicalPeriod
+        ? await generateCheckPhoneSelection(activeCharacter, selectedBatchAppIds, historicalPeriod)
+        : await generateCheckPhoneSelection(activeCharacter, selectedBatchAppIds));
     } catch (error) {
       setBatchStatus({ success: false, message: error instanceof Error ? error.message : "批量生成失败" });
     } finally {
+      if (historicalPeriod) { setHistoricalPeriod(null); setBatchAppIds([]); }
       setBatchLoading(false);
     }
   }
@@ -725,6 +743,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
                     className="cp-float-refresh"
                     onClick={() => {
                       setBatchAppIds([]);
+                      setHistoricalPeriod(null);
                       setBatchStatus(null);
                       setBatchOpen(true);
                     }}
@@ -1007,16 +1026,34 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
             <ContentDialog
               title="批量生成手机内容"
               className="cp-batch-dialog"
-              confirmDisabled={batchLoading || selectedBatchAppIds.length === 0}
-              confirmLabel={batchLoading ? "生成中…" : `生成所选（${selectedBatchAppIds.length}）`}
-              cancelLabel="取消"
+              confirmDisabled={batchLoading || selectedBatchAppIds.length === 0 || !batchDatesReady}
+              confirmLabel={batchLoading ? "生成中…" : `${historicalPeriod ? "回忆所选" : "生成所选"}（${selectedBatchAppIds.length}）`}
+              cancelLabel={historicalPeriod ? "普通生成" : "回忆"}
+              cancelButtonDisabled={batchLoading}
+              onCancelButton={toggleHistoricalBatchMode}
               onCancel={() => { if (!batchLoading) setBatchOpen(false); }}
               onConfirm={handleBatchGenerate}
             >
               <div className="flex flex-col gap-3">
-                <p className="menu-desc">可任选当前角色桌面上的应用。所选应用共用一次生成请求，资产写入角色账本，X 通过已启用的角色账号发布一条文字动态。</p>
+                {historicalPeriod ? <>
+                  <p className="menu-desc">按所选日期和角色记忆生成旧内容，只追加，不覆盖。一次请求，下次照常生成。购物只补浏览与收藏，不改变真实通讯、账本或订单。</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["start","end"] as const).map(key => (
+                      <label key={key} className="min-w-0 text-xs">
+                        {key === "start" ? "开始日期" : "结束日期"}
+                        <input type="date" className="cp-batch-date mt-1 block w-full min-w-0 rounded-lg border border-black/10 px-1 py-2 text-sm"
+                          value={historicalPeriod[key]} disabled={batchLoading} onChange={event=>{
+                            const value=event.target.value;
+                            setHistoricalPeriod(current=>current ? {...current,[key]:value} : current);
+                            setBatchStatus(null);
+                          }} />
+                      </label>
+                    ))}
+                  </div>
+                  {!availableForBatch.length && <p className="menu-desc">当前桌面没有支持历史模拟的应用。</p>}
+                </> : <p className="menu-desc">可任选当前角色桌面上的应用。所选应用共用一次生成请求，资产写入角色账本，X 通过已启用的角色账号发布一条文字动态。</p>}
                 <div className="grid max-h-[48vh] grid-cols-2 gap-2 overflow-y-auto pr-1">
-                  {desktopAppIds.map((appId) => {
+                  {availableForBatch.map((appId) => {
                     const selected = batchAppIds.includes(appId);
                     return (
                       <button

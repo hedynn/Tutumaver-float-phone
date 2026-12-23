@@ -1,4 +1,5 @@
 "use client";
+import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {YtbVideoShelf,YtbVideoHub,useYtbVideos} from '@/components/ytb/ytb-videos';
@@ -147,7 +148,7 @@ function getYoutubeVideos(payload: CheckPhoneYoutubePayload | null) {
 function groupVideosByDate(videos: YoutubeVideo[]) {
   const groups: Array<{ label: string; videos: YoutubeVideo[] }> = [];
   for (const video of videos) {
-    const label = formatYoutubeDateHeading(video.createdAt);
+    const label = checkPhoneHistoricalDayFromId(video.id) || formatYoutubeDateHeading(video.createdAt);
     const last = groups[groups.length - 1];
     if (last && last.label === label) {
       last.videos.push(video);
@@ -217,7 +218,7 @@ function VideoCard({
             <MoreVertical size={17} strokeWidth={2.3} />
           </div>
           <p>{video.channelName} · {formatYoutubePlayCount(video.playCount)}</p>
-          <time>{formatYoutubeTime(video.createdAt)}</time>
+          <time>{checkPhoneHistoricalDayFromId(video.id) || formatYoutubeTime(video.createdAt)}</time>
           {"liveTag" in video&&video.liveTag?<span>{video.liveTag}</span>:null}
           {"progressLabel" in video ? <span>{video.progressLabel}</span> : null}
         </div>

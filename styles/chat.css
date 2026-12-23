@@ -2766,6 +2766,32 @@
   align-items: center;
   animation: chat-html-overlay-in 0.2s ease;
 }
+/* Keep the full mask as the gesture boundary. The room and keyboard determine
+   the first grid row; scrolling or editing text cannot resize that row. */
+.chat-html-overlay.chat-reply-editor {
+  display: grid;
+  --reply-editor-safe-top: max(8px, env(safe-area-inset-top, 0px));
+  grid-template: minmax(0, calc(var(--reply-editor-space, 100%) - var(--reply-editor-safe-top) - 8px)) / minmax(0, 1fr);
+  place-items: center;
+  align-content: start;
+  padding-top: calc(var(--reply-editor-start, 0px) + var(--reply-editor-safe-top));
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.chat-reply-editor > .g-card {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  min-height: 0;
+  height: min(78vh, 100%);
+}
+.chat-reply-editor textarea {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+.chat-room-wrapper[data-reply-editor-open] > .chat-room-main-pane.page-body {
+  overflow-y: hidden;
+}
 @keyframes chat-html-overlay-in {
   from { opacity: 0; }
   to { opacity: 1; }

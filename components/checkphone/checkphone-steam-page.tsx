@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { usePhoneHistory } from "./checkphone-history";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
@@ -95,7 +96,7 @@ function getEntrySideMetric(entry: SteamEntry): string {
 function getEntrySubMetric(entry: SteamEntry): string | null {
   if (entry.section === "wishlist") return null;
   if (entry.section === "recent") return `总计 ${formatCompactHours(entry.totalHours)}`;
-  return formatSteamDaysAgo(entry.lastPlayedAt);
+  return checkPhoneHistoricalDayFromId(entry.id) || formatSteamDaysAgo(entry.lastPlayedAt);
 }
 
 export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPageProps) {
@@ -398,7 +399,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
                     <span>
                       {activeEntry.section === "wishlist"
                         ? formatPrice(activeEntry.price)
-                        : formatCheckPhoneRelativeTime(activeEntry.lastPlayedAt)}
+                        : checkPhoneHistoricalDayFromId(activeEntry.id) || formatCheckPhoneRelativeTime(activeEntry.lastPlayedAt)}
                     </span>
                   </div>
                 </div>

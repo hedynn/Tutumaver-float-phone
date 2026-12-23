@@ -147,6 +147,137 @@ for (const normal of [groupBody, "[小林]: 软件显示当前时间。\n\n[阿�
     "Thinking process:\n没有转场。", "软件显示当前时间：六点。\n" + transition + "\n" + groupBody]) {
     assert.deepEqual(readGroup(normal, 1), [normal, undefined, undefined]);
 }
+// Unknown openings: whole-response evidence, never a clock phrase as the decision.
+const newOutline = [
+    "- 检查【聊天输出格式】：", "只用短句。", "先构思状态栏内容：", "```text", panel, "草稿里不要发[邀请见面]。", "```",
+    "检查状态栏字符数：合计十二个字符。", "1. 六个字", "",
+].join("\n");
+const freshStart = "知悉当前系统时间：2030年1月6日18:00。\n对方最后几条消息时间：下午。\n";
+const listedTimes = "知悉当前系统时间：2030年1月6日18:00。\n对方最后几条消息时间：\n- 17:53 问天气。\n- 17:54 看书。\n- 17:56 说下雨了。\n- 17:57 借雨伞。\n";
+for (const size of [1, 11, 99999]) {
+    const raw = listedTimes + newOutline + "开始调用 `append_chunk`。\n" + inline;
+    const checked = structural(raw, size);
+    assert.equal(checked.answer, inline);
+    assert.equal(checked.provisional, "");
+    assert.equal(checked.draft, listedTimes + newOutline);
+}
+// An empty history label, one time, or numbers inside quoted examples do not prove chronology.
+for (const invalidList of ["", "- 17:53 一条。\n", "> 17:53 样本\n> 17:55 样本\n",
+    "```text\n- 17:53 举例\n- 17:55 举例\n```\n"]) {
+    const raw = "知悉当前系统时间：18:00。\n对方最后几条消息时间：\n" + invalidList + newOutline + "开始调用 `append_chunk`。\n" + inline;
+    assert.equal(structural(raw, 1).answer, raw);
+}
+const differentStart = "我们已经把几个可选方案整理完了。这一长句用来模拟普通文字已经发给流式预览，真正的编排证据要到后面才出现。暂时无法判断这句话是什么。\n";
+function structural(raw, size, mode = "custom", roster) {
+    const f = createChatReplyFilter(true, mode, true, roster);
+    let provisional = "";
+    for (let i = 0; i < raw.length; i += size) provisional += f.push(raw.slice(i, i + size));
+    const last = f.flush();
+    return { answer: f.replacement ?? (provisional + last), last, provisional, replacement: f.replacement,
+        original: f.original, draft: f.recoveredDraft, unresolved: f.unresolvedDraft };
+}
+for (const start of [freshStart, differentStart, "另外有件事。\n"]) {
+    for (const [mode, answer, roster] of [["custom", inline], ["native", native], ["off", plain], ["native", groupBody, groupRoster]]) {
+        const intro = start + (start !== freshStart ? "本轮时间：18:05。\n对方最后一条消息时间：18:00。\n" : "") + newOutline;
+        const raw = intro + "开始调用 append_chunk。\n" + answer;
+        for (const size of [1, 11, raw.length]) {
+            const r = structural(raw, size, mode, roster);
+            assert.equal(r.answer, answer);
+            assert.equal(r.draft, intro);
+            assert.equal(r.original, raw);
+            assert.equal(r.unresolved, undefined);
+            if (start === freshStart) assert.equal(r.provisional, "");
+            if (start === differentStart) {
+                assert.ok(r.provisional.startsWith("我们已经"));
+                assert.equal(r.replacement, answer);
+                assert.equal(r.last, ""); // Don't append the official answer twice.
+            }
+            assert.deepEqual(parseActionTags(r.answer).actions, []);
+        }
+    }
+}
+// A generic output heading can be prose about writing, even alongside real
+// status and dialogue. Require actual runtime context and prior rehearsal.
+const reference = "你刚才问我怎么写角色聊天提示，这是一套参考。\n" + newOutline + "最终回复：\n" + inline;
+assert.equal(structural(reference, 1).draft, undefined);
+assert.equal(structural(reference, 1).answer, reference);
+const technicalReference = reference.replace("最终回复：", "开始调用 append_chunk。");
+assert.equal(structural(technicalReference, 1).answer, technicalReference);
+assert.equal(structural(technicalReference, 1).draft, undefined);
+for (const referenceWithTime of [
+    technicalReference.replace("一套参考。", "一套参考。当前系统时间：18:00。"),
+    technicalReference.replace("一套参考。", "一套参考。\n当前系统时间：18:00。"),
+]) assert.equal(structural(referenceWithTime, 1).answer, referenceWithTime);
+const loneClock = "我们开始吧。\n当前系统时间：18:00。\n" + newOutline + "开始调用 append_chunk。\n" + inline;
+assert.equal(structural(loneClock, 1).answer, loneClock);
+const sameDraft = newOutline.replace(panel + "\n草稿里不要发[邀请见面]。", inline);
+const rehearsed = freshStart + sameDraft + "最终回复：\n" + inline;
+assert.equal(structural(rehearsed, 1).answer, inline);
+assert.equal(structural(rehearsed, 1).draft, freshStart + sameDraft);
+assert.equal(structural(freshStart + newOutline + "最终回复：\n" + inline, 1).draft, undefined);
+const ordinaryWithExample = inline + "\n" + newOutline + "开始调用 append_chunk。\n" + inline;
+const suspicious = differentStart + newOutline;
+for (const raw of [
+    ordinaryWithExample, // Already formatted real speech: don't carve up its quoted tutorial.
+    "我准备好了。\n这里是输出格式的文档。\n" + newOutline + "开始调用 append_chunk。\n" + inline,
+    suspicious + "开始调用 append_chunk。\n" + panel + "\n" + panel,
+    "下面是教程：\n" + newOutline + "开始调用 append_chunk。\n" + inline,
+    freshStart + "```markdown\n" + newOutline.replaceAll("```", "~".repeat(3)) + "开始调用 append_chunk。\n" + inline + "\n```",
+    suspicious + "> 开始调用 append_chunk。\n" + inline,
+    suspicious + "    开始调用 append_chunk。\n" + inline,
+    suspicious + "开始调用 append_chunk。\n" + panel, // No dialogue.
+    suspicious + "开始调用 append_chunk。\n" + inline + "\n最终回复：\n" + inline,
+    suspicious + inline, // An arbitrary late status isn't a handoff.
+    "晚点见。\n我正在看 append_chunk 的教学。", "小林说：\n> 检查聊天输出格式：\n> 先构思状态栏内容：\n> 开始调用 append_chunk。",
+]) {
+    const r = structural(raw, 1);
+    assert.equal(r.answer, raw);
+    assert.equal(r.replacement, undefined);
+    assert.equal(r.draft, undefined);
+    assert.equal(r.unresolved, undefined);
+}
+assert.equal(structural(suspicious + "开始调用 append_chunk。\n[陌生人]: 你好", 1, "native", groupRoster).draft, undefined);
+// Cross-parser boundaries: only top-level text can prove a transition. A
+// four-space fence is code, not the end of the outer Markdown example.
+const nonmutating = "[资料更新 \"chat\"]{\"displayName\":\"图书馆\"}[/资料更新]";
+const mixedIntro = listedTimes + newOutline;
+const timestampedBody = "(2030-01-06 18:00)\n" + inline;
+assert.equal(structural(mixedIntro + transition + "\n" + timestampedBody, 1).answer, timestampedBody);
+const trickyBody = panel + "\n明天见。\n" + nonmutating;
+for (const literal of [
+    "```text\n    ```\n" + transition + "\n" + trickyBody + "\n```",
+    "<PRE class='sample'><code>\n" + transition + "\n" + trickyBody + "\n</code></PRE>",
+    "<blockquote>\n" + transition + "\n" + trickyBody + "\n</blockquote>",
+    "这里记录一个 `多行字段\n" + transition + "\n" + trickyBody + "\n结束`",
+]) {
+    const raw = mixedIntro + literal, r = structural(raw, 1);
+    assert.equal(r.answer, raw);
+    assert.equal(r.draft, undefined);
+}
+for (const first of ["[状态栏]\n", "[好感度:70]\n", "[小林]: [状态栏]\n"]) {
+    const isGroup = first.startsWith("[小林]");
+    const mode = first.includes("好感度") ? "native" : "custom";
+    const tail = isGroup ? groupBody : mode === "native" ? native : inline;
+    for (const size of [1, 17, 99999]) {
+        const raw = first + mixedIntro + transition + "\n" + tail;
+        const r = structural(raw, size, mode, isGroup ? groupRoster : undefined);
+        assert.equal(r.answer, tail);
+        assert.equal(r.draft, first + mixedIntro);
+    }
+}
+for (const real of [inline, native, groupBody, groupPanel]) {
+    const group = real.startsWith("[小林]");
+    const r = structural(real + "\n" + mixedIntro + transition + "\n" + real, 1,
+        real === native ? "native" : "custom", group ? groupRoster : undefined);
+    assert.equal(r.draft, undefined);
+}
+for (const notSpeech of [nonmutating, "```text\n一个代码示例\n```", "    缩进示例", "<pre>样例</pre>"]) {
+    const raw = mixedIntro + transition + "\n" + panel + "\n" + notSpeech;
+    assert.equal(structural(raw, 1).draft, undefined);
+}
+assert.deepEqual(structural(nonmutating, 1).answer, nonmutating); // Normal action-only output unchanged.
+const ordinaryExplanation = "你刚刚问我的工作流程，这里拿今天的对话作为参照。\n" + listedTimes + newOutline + transition + "\n" + inline;
+assert.equal(structural(ordinaryExplanation, 1).answer, ordinaryExplanation);
 const yamlLookingChat = "查一下当前时间和上下文。\n这是我的小说开头。\n" + inline;
 assert.equal(filter(yamlLookingChat, 1, true, "custom").output, yamlLookingChat);
 const malformed = "草稿举例：\x60[资料更新]\x60。\n\n真正的聊天正文。";
@@ -175,3 +306,53 @@ if (process.argv.includes("--replay-stdin")) {
     }
 }
 console.log("Chat reply boundary and action parser regressions passed.");
+
+// Literal content must remain visible and inert, without hiding real adjacent actions.
+for (const raw of [
+    '<pre>[朋友圈]这是字面内容[/朋友圈]</pre>',
+    '<CODE class="sample">[资料更新 "chat"]{"displayName":"示例"}[/资料更新]</CODE>',
+    '<pre><code>[照片:示例] [邀请见面]一起见面[/邀请见面]</code></pre>',
+    '```text\n[照片:示例] [邀请见面]一起见面[/邀请见面]\n```',
+    '`[照片:示例]`',
+    '<code>[接受头像推荐] [给用户备注:示例] [好感度:99]</code>',
+    '<pre>未闭合的[朋友圈]示例[/朋友圈]',
+    '```text\n[朋友圈]示例[/朋友圈]\n    ```\n[照片:示例]',
+]) {
+    const parsedAction = parseActionTags(raw);
+    assert.equal(parsedAction.cleanText, raw);
+    assert.deepEqual(parsedAction.actions, []);
+    const parsed = parseAIResponse(parsedAction.cleanText, []);
+    assert.deepEqual(parsed.parts.map(part => part.mediaType), [undefined]);
+    assert.equal(parsed.parts[0].content, raw);
+    assert.equal(parsed.characterRemarkForUser, undefined);
+    assert.deepEqual(parsed.freshStateValues, []);
+}
+const adjacentLiteral='<code>[朋友圈]演示[/朋友圈]</code>\n\n[朋友圈]真实动态[/朋友圈]\n\n[照片:真实照片]';
+const adjacentAction=parseActionTags(adjacentLiteral);
+assert.deepEqual(adjacentAction.actions.map(action=>action.content),['真实动态']);
+const adjacentRich=parseAIResponse(adjacentAction.cleanText,[]);
+assert.equal(adjacentRich.parts[0].content,'<code>[朋友圈]演示[/朋友圈]</code>');
+assert.equal(adjacentRich.parts[1].mediaType,'image');
+const embeddedPanel='[状态栏]心情=平静\n<code>[照片:示例]</code>[/状态栏]\n\n我到了。';
+const embeddedParsed=parseAIResponse(embeddedPanel,[]);
+assert.equal(embeddedParsed.statusPanel,'心情=平静\n<code>[照片:示例]</code>');
+assert.equal(embeddedParsed.parts[0].content,'我到了。');
+const crossing='[朋友圈]前<code>示例</code>后[/朋友圈]';
+assert.deepEqual(parseActionTags(crossing),{cleanText:crossing,actions:[]});
+console.log('PASS literal HTML/Markdown inert, real adjacent protocols retained, custom status and crossing boundary preserved.');
+const inlineHtml='`<pre>` 是字面文字。\n\n[朋友圈]独立的真实动态[/朋友圈]';
+assert.equal(parseActionTags(inlineHtml).actions[0]?.content,'独立的真实动态');
+assert.equal(parseActionTags(inlineHtml).cleanText,'`<pre>` 是字面文字。');
+const describedPhoto=parseAIResponse('[照片:书页上写着`hello`]',[]);
+assert.equal(describedPhoto.parts[0].mediaData.label,'书页上写着`hello`');
+const describedQuote=parseAIResponse('[引用:代码是`a`]回复',[]);
+assert.equal(describedQuote.parts[0].mediaData.quotePreview,'代码是`a`');
+assert.equal(parseAIResponse('[给用户备注:朋友`甲`]',[]).characterRemarkForUser,'朋友`甲`');
+const threeParagraphs=parseAIResponse('开头\n\n```text\n示例\n```\n\n后面',[]);
+assert.deepEqual(threeParagraphs.parts.map(p=>p.content),['开头','```text\n示例\n```','后面']);
+const ordinaryInlineAction='[朋友圈]今天读了 `readme`。[/朋友圈]';
+assert.equal(parseActionTags(ordinaryInlineAction).actions[0]?.content,'今天读了 `readme`。');
+const inlineJson='[资料更新 "chat"]{"displayName":"笔名 `A`"}[/资料更新]';
+assert.equal(parseActionTags(inlineJson).actions[0]?.content,'{"displayName":"笔名 `A`"}');
+const inlineProtocol='[朋友圈]这是 `[邀请见面]` 的例子[/朋友圈]';
+assert.deepEqual(parseActionTags(inlineProtocol),{cleanText:inlineProtocol,actions:[]});

@@ -126,7 +126,7 @@ export async function hydrateCheckPhoneStorage(): Promise<void> {
       db.snapshots.toArray(),
     ]);
     for (const row of rows) {
-      manifestCache.set(row.characterId, row);
+      if (!manifestCache.has(row.characterId)) manifestCache.set(row.characterId, row);
     }
     for (const row of snapshots) {
       if (!snapshotCache.has(row.id)) snapshotCache.set(row.id, row);
@@ -145,10 +145,8 @@ export async function loadPhoneManifest(characterId: string): Promise<CheckPhone
   if (cached) return cached;
   try {
     const row = await db.manifests.get(characterId);
-    if (row) {
-      manifestCache.set(characterId, row);
-      return row;
-    }
+    if (row && !manifestCache.has(characterId)) manifestCache.set(characterId, row);
+    return readPhoneManifestCache(characterId);
   } catch (error) {
     console.warn("[CheckPhoneStorage] load manifest error:", error);
   }
@@ -205,6 +203,50 @@ export async function loadPhoneSnapshot<AppPayload = unknown>(
 
 const failedSnapshots = new Map<string, { snapshot: CheckPhoneSnapshot; batch: boolean }>();
 
+// Restore must not replace a snapshot whose only current copy is an unsaved
+// generation. Check before the import transaction writes; accept only on commit.
+const activeSnapshotWrites = new Map<string, number>();
+const importingSnapshots = new Map<string, () => void>();
+export function assertCheckPhoneImportReady(storeName: string, key: unknown): void {
+  if (storeName === "snapshots" && typeof key === "string"
+      && (failedSnapshots.has(key) || activeSnapshotWrites.has(key) || importingSnapshots.has(key))) {
+    throw new Error("此查手机快照正在保存或上次保存失败。请先保存当前内容，再重新导入。");
+  }
+}
+
+export function reserveCheckPhoneImport(storeName: string, key: unknown, abort: () => void): () => void {
+  assertCheckPhoneImportReady(storeName, key);
+  if (storeName !== "snapshots" || typeof key !== "string") return () => {};
+  importingSnapshots.set(key, abort);
+  return () => { if (importingSnapshots.get(key) === abort) importingSnapshots.delete(key); };
+}
+
+// Local work wins: cancel the conflicting import transaction instead of
+// dropping a generated result that an open or unmounted page still owns.
+export function yieldCheckPhoneImportToLocal(key: string): void {
+  const abort = importingSnapshots.get(key);
+  if (!abort) return;
+  try { abort(); } catch (error) {
+    if ((error as { name?: string })?.name !== "InvalidStateError") throw error;
+    // Already committed: the new local transaction is ordered after it.
+  }
+}
+
+export function acceptImportedCheckPhoneRecord(storeName: string, value: unknown): void {
+  if (!value || typeof value !== "object") return;
+  if (storeName === "snapshots") {
+    const row = value as CheckPhoneSnapshot;
+    if (typeof row.characterId !== "string" || !(row.appId in CHECKPHONE_APP_SPECS)
+        || row.id !== snapshotKey(row.characterId, row.appId)) return;
+    // A newer in-flight generation owns its cache and its eventual retry.
+    if (activeSnapshotWrites.has(row.id) || failedSnapshots.has(row.id)) return;
+    snapshotCache.set(row.id, row);
+  } else if (storeName === "manifests") {
+    const row = value as CheckPhoneManifest;
+    if (typeof row.characterId === "string") manifestCache.set(row.characterId, row);
+  }
+}
+
 export async function savePhoneSnapshot<AppPayload = unknown>(
   snapshot: CheckPhoneSnapshot<AppPayload>,
   batch = false,
@@ -217,6 +259,13 @@ export async function savePhoneSnapshot<AppPayload = unknown>(
   return persistSnapshot(snapshot, batch);
 }
 
+export function savePhoneHistoricalSimulation(snapshot: CheckPhoneSnapshot, expected: CheckPhoneSnapshot | null) {
+  if (readPhoneSnapshotCache(snapshot.characterId,snapshot.appId) !== expected) return Promise.resolve(false);
+  // Already appended, irrespective of the normal accumulation switch. Never
+  // queue a failed historical request for automatic retry.
+  return persistSnapshot(snapshot,true,true);
+}
+
 export async function deleteGeneratedItem<T>(snapshot: CheckPhoneSnapshot<T>, target: HistoryTarget) {
   if (snapshotCache.get(snapshot.id) !== snapshot) return null;
   const payload = deletePhoneItem(snapshot.appId, snapshot.payload, target);
@@ -226,10 +275,12 @@ export async function deleteGeneratedItem<T>(snapshot: CheckPhoneSnapshot<T>, ta
 }
 
 async function persistSnapshot(snapshot: CheckPhoneSnapshot, batch: boolean, editing = false) {
+  yieldCheckPhoneImportToLocal(snapshot.id);
   const previous = snapshotCache.get(snapshot.id);
   const pending = failedSnapshots.get(snapshot.id);
   failedSnapshots.delete(snapshot.id);
   snapshotCache.set(snapshot.id, snapshot);
+  activeSnapshotWrites.set(snapshot.id, (activeSnapshotWrites.get(snapshot.id) ?? 0) + 1);
   try {
     await db.snapshots.put(snapshot);
     return snapshotCache.get(snapshot.id) === snapshot;
@@ -249,6 +300,10 @@ async function persistSnapshot(snapshot: CheckPhoneSnapshot, batch: boolean, edi
     }
     console.warn("[CheckPhoneStorage] save snapshot error:", error);
     return false;
+  } finally {
+    const remaining = (activeSnapshotWrites.get(snapshot.id) ?? 1) - 1;
+    if (remaining) activeSnapshotWrites.set(snapshot.id, remaining);
+    else activeSnapshotWrites.delete(snapshot.id);
   }
 }
 
@@ -267,6 +322,7 @@ export async function flushPhoneSnapshots(): Promise<void> {
 
 export async function clearPhoneSnapshot(characterId: string, appId: CheckPhoneAppId): Promise<void> {
   const key = snapshotKey(characterId, appId);
+  yieldCheckPhoneImportToLocal(key);
   failedSnapshots.delete(key);
   snapshotCache.delete(key);
   try {

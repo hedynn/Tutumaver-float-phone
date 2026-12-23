@@ -17,7 +17,8 @@ export {loadBindingConfig,saveBindingConfig,saveApiConfigs} from "./lib/settings
 export {loadMemoryConfig,saveMemoryConfig} from "./lib/memory-storage";
 export {hydrateMomentsStorage,saveMomentPosts,loadMomentPosts,addMomentComment,updateMomentComment,loadPendingReactions} from "./lib/moments-storage";
 export {buildProviderRequest,toLlmRequestMessages} from "./lib/llm-provider-adapter";
-export {resolveAssemblerInput,buildPostMessages,buildReplyMessages,buildCommentMessages,triggerAIPost} from "./lib/moments-engine";`},plugins:[{name:"private-test-entry",setup(b){b.onLoad({filter:/[/\\]moments-engine\.ts$/},a=>({contents:fs.readFileSync(a.path,"utf8")+"\nexport {resolveAssemblerInput,buildPostMessages,buildReplyMessages,buildCommentMessages,triggerAIPost};",loader:"ts"}))}}],bundle:true,platform:"node",jsx:"automatic",write:false});
+export {loadNativeTimeline,prepareShortTermContext} from "./lib/short-term-assembler";
+export {resolveAssemblerInput,buildPostMessages,buildReplyMessages,buildCommentMessages,triggerAIPost} from "./lib/moments-engine";`},plugins:[{name:"private-test-entry",setup(b){b.onLoad({filter:/[/\\]moments-engine\.ts$/},a=>({contents:fs.readFileSync(a.path,"utf8")+"\nexport {resolveAssemblerInput,buildPostMessages,buildReplyMessages,buildCommentMessages,triggerAIPost};",loader:"ts"}));b.onLoad({filter:/netflix-storage\.ts$/},a=>({contents:fs.readFileSync(a.path,"utf8").replace(/(function netflixPausedContext\([^)]*\)[^{}]*\{)/,(m)=>m+"if((globalThis as any).__fixtureNetflixTransient)return (globalThis as any).__fixtureNetflixTransient;"),loader:"ts"}))}}],bundle:true,platform:"node",jsx:"automatic",write:false});
  const mod={exports:{}};new Function("module","require",result.outputFiles[0].text)(mod,require);const a=mod.exports;
  await a.hydrateKvDb();await a.hydrateSettingsDb();await a.hydrateMomentsStorage();
  const date=i=>new Date(Date.UTC(2025,1,1,0,0,i)).toISOString();
@@ -67,6 +68,36 @@ export {resolveAssemblerInput,buildPostMessages,buildReplyMessages,buildCommentM
    assert(multi.includes("访客")&&multi.includes("读者乙")&&multi.includes('编号":2')&&!multi.includes(data[4].content));
   }
  }
+ const historicalPost={...p,id:"historical-window",createdAt:date(385),content:"期限内可关联的旧动态",likes:[
+  {authorType:"npc",authorId:"old-like",authorName:"期内点赞",createdAt:date(410)},
+  {authorType:"npc",authorId:"future-like",authorName:"期限以后点赞",createdAt:date(452)}
+ ]};
+ const futurePost={...p,id:"future-window",createdAt:date(460),content:"期限后才发的动态"};
+ a.saveMomentPosts([...data,historicalPost,futurePost]);
+ const inside=a.addMomentComment({postId:historicalPost.id,authorType:"user",authorId:"user",createdAt:date(420),content:"期限内评论"});
+ const future=a.addMomentComment({postId:historicalPost.id,authorType:"user",authorId:"user",createdAt:date(450),content:"期限以后评论"});
+ const timebox={afterTimestamp:date(400),beforeTimestamp:date(430),timeAware:true};
+ const packed=a.loadNativeTimeline(char.id,timebox).find(x=>x.id===historicalPost.id);
+ assert.equal(packed.timestamp,inside.createdAt);
+ assert.match(packed.content,/期限内可关联的旧动态/);
+ assert.match(packed.content,/期限内评论/);
+ assert.match(packed.content,/期内点赞/);
+ assert.doesNotMatch(packed.content,/期限以后评论|期限以后点赞/);
+ assert(!a.loadNativeTimeline(char.id,timebox).some(x=>x.id===futurePost.id));
+ const unbounded=a.loadNativeTimeline(char.id).find(x=>x.id===historicalPost.id);
+ assert(unbounded.content.includes(future.content));
+ assert.match(unbounded.content,/期限以后点赞/);
+ assert(a.loadNativeTimeline(char.id).some(x=>x.id===futurePost.id));
+ global.__fixtureNetflixTransient={id:"paused-test",timestamp:date(395),content:"暂时看了剧集，当前暂停的剧"};
+ const ordinary=a.prepareShortTermContext(char.id,"checkphone",{...timebox});
+ assert(ordinary.unifiedRecentItems.some(x=>x.kind==="event"&&x.text.includes("当前暂停的剧")));
+ const historical=a.prepareShortTermContext(char.id,"checkphone",{...timebox,excludeTransient:true});
+ assert(!historical.wbActivationContext.includes("当前暂停的剧"));
+ assert(!historical.unifiedRecentItems.some(x=>x.kind==="event"&&x.text.includes("当前暂停的剧")));
+ assert(historical.unifiedRecentItems.some(x=>x.kind==="event"&&x.text.includes("期限内评论")));
+ delete global.__fixtureNetflixTransient;
+ a.saveMomentPosts(data);
+ console.log("PASS grouped Moments bounded by post/comment/like occurrence; historical context excludes live paused transient, normal path intact.");
  // A custom input filter could rely on the complete event: don't change its input.
  const regexes=[{rules:[{placement:[1],findRegex:"/NO_FIXTURE_MATCH/g",replaceString:"x"}]}];assert.equal(wire(a.buildPostMessages({...r.input,regexes})),wire(a.buildPostMessages({...stripSpans(r.input),regexes})));
  if(r.input.preset){const preset={...r.input.preset,prompt_order:r.input.preset.prompt_order.map(x=>["shortTermMemory","chatHistory"].includes(x.identifier)?{...x,enabled:false}:x)};

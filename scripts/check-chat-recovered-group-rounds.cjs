@@ -17,6 +17,7 @@ const toolArg='tool_value',plainReason='genuine upstream reasoning ';
 // Includes apparent complete richer media, and a fellow group member in the sketch.
 // Neither may become an actual rendered message or action.
 const intro=n=>'考虑当前上下文和角色状态：\n检查规则：\nDRAFT_SENTINEL '+n+'\n组织聊天消息正文：\n[甲]: 草稿：[照片:样例] [邀请见面]。\n\n';
+const lateIntro=n=>'这里暂时只是一段长文字，第一句看不出用途，不应因为它比较长就停止确认其余文本。只有后续出现不同种类明确的证据时，才可以确认怎样分开。\n当前系统时间：18:05。\n对方最后一条消息时间：18:00。\n- 检查【聊天输出格式】：\n只用短句。\n先构思状态栏内容：\n[甲]: 草稿：[照片:样例] [邀请见面]。\n检查状态栏字符数：十二个字符。\nDRAFT_SENTINEL '+n+'\n';
 const transition='最终回复：\n';
 const body=(n)=>'[甲]: [状态栏]心情=平静[/状态栏]\n甲的正式正文'+n+'。\n\n[乙]: [状态栏]心情=轻快[/状态栏]\n乙的正式正文'+n+'。';
 const restTool='Fixture native safe local tool';
@@ -42,16 +43,19 @@ let executed=[];
  const middleEnd=roomSource.indexOf('                    onToolNotice:',middleStart);
  const middleFn='let pendingGroupReasoning; const savedGroupDrafts=new Set(); const callbacks={'+roomSource.slice(middleStart,middleEnd)+'};\nreturn {...callbacks,setReason:t=>{pendingGroupReasoning=t;}}';
  assert.ok(groupStart>=0&&groupEnd>groupStart&&middleStart>=0&&middleEnd>middleStart);
- for(const stream of [false,true]) for(const mode of ['plain','native','text-tools','unchanged']){
+ for(const stream of [false,true]) for(const mode of ['plain','native','text-tools','unchanged','late','malformed']){
   const group={id:'group-'+mode+String(stream),contactId:'unused',isGroup:true,groupName:'样本群',participantIds:['a','b'],streamOnline:stream,createdAt:stamp,updatedAt:stamp};
   a.saveChatSessions([group]);
   const cfg={id:'test-api',provider:'OpenAI',baseUrl:'https://fixture.invalid/v1',apiKey:'dummy',defaultModel:'deepseek-reasoner',enableNativeTools:mode==='native'};
   a.saveApiConfigs([cfg]);a.saveBindingConfig({...a.loadBindingConfig(),globalDefaults:{apiConfigId:cfg.id,presetId:preset.id}},false);
   const requestList=[], previews=[], toolTurns=[], textRounds=[], failures=[];
+  let previewResets=0;
+  const draftFor=mode==='malformed'?n=>'[甲]: [状态栏]\n'+lateIntro(n):mode==='late'?lateIntro:intro;
+  const needsReset=mode==='late'||mode==='malformed';
   const scope={...a,session:group,throwIfGenerationStopped:()=>{},FACE_SCENE_ID:'face-fake',isGroupMuted:()=>false,
    applyGroupSelfNicknameTag:(_r,_p,t)=>t,statusRegionCfg:{mode:'custom'},customStatusActive:true,stripInvalidStickerParts:p=>p,canCarryFoldedPanel:()=>true,
    buildAssistantMessageDraft:(_p,d)=>d,dispatchChatMessageNotice:()=>{},isPendingChatGeneratedImageMessage:()=>false,resolveGroupQuoteMetadata:()=>({}),
-   isCurrentGeneration:()=>true,streamParseFrameRef:{current:0},streamAccumRef:{current:''},setStreamPreview:()=>{},
+   isCurrentGeneration:()=>true,clearOnlineStreamPreview:()=>{},
    cleanEditableAssistantText:t=>t, generationGuard:{},setMessages:()=>{},
   };
   const roomGroup=new Function(...Object.keys(scope),transformSync(processFn,{loader:'ts'}).code+'\nreturn processGroupParts;')(...Object.values(scope));
@@ -72,7 +76,7 @@ let executed=[];
    }
    const directive='[甲执行动作:'+restTool+'('+JSON.stringify({value:toolArg})+')]';
    const finalBody=body(n)+(n===1&&mode==='text-tools'?'\n'+directive:'');
-   const text=mode==='unchanged'?'[甲]: 考虑当前上下文和角色状态：这本书很有趣。\n[乙]: 我知道。':intro(n)+transition+finalBody;
+   const text=mode==='unchanged'?'[甲]: 考虑当前上下文和角色状态：这本书很有趣。\n[乙]: 我知道。':draftFor(n)+(needsReset?'开始调用 append_chunk。\n':transition)+finalBody;
    const tools=n===1&&mode==='native'?[{id:'group-tool',type:'function',function:{name:req.tools[0].function.name,arguments:JSON.stringify({actorName:'甲',args:{value:toolArg}})}}]:null;
    const packet={content:text,reasoning_content:plainReason+n,...(tools?{tool_calls:tools}:{})};
    if(!stream)return Response.json({choices:[{message:packet,finish_reason:'stop'}]});
@@ -82,6 +86,7 @@ let executed=[];
   };
   const result=await a.generateGroupChatCompletion(group,[],{
    onStreamDelta:t=>previews.push(t),
+   onStreamPreviewReset:()=>{ assert.ok(previews.length);previews.length=0;previewResets++; },
    onReasoning:t=>{reason=t;middle.setReason(t);},
    onToolNotice:t=>{if(t.startsWith('⚠️'))failures.push(t);},
    onTextPart:async (...args)=>{textRounds.push(args);await middle.onTextPart(...args);},
@@ -89,9 +94,10 @@ let executed=[];
      toolTurns.push(turn);
      await roomGroup(a.parseGroupChatResponse(turn.content,actorNames),nextState,undefined,turn.reasoning,{instantReveal:true,recoveredDraft:turn.recoveredDraft});
    },
-  },{recoverOnlineDraft:true,disableTools:mode==='plain'||mode==='unchanged'});
+  },{recoverOnlineDraft:true,disableTools:mode==='plain'||mode==='unchanged'||needsReset});
   assert.deepEqual(failures,[]);
   assert.equal(requestList.length,mode==='native'||mode==='text-tools'?2:1);
+  assert.equal(previewResets,needsReset&&stream?1:0);
   if(mode==='unchanged'){
     assert.deepEqual(result.map(x=>x.responseText),['考虑当前上下文和角色状态：这本书很有趣。','我知道。']);
     assert.equal(result.some(x=>x.recoveredDraft),false);
@@ -100,14 +106,14 @@ let executed=[];
   if(stream)assert.doesNotMatch(previews.join(''),/DRAFT_SENTINEL|照片:样例/);
   const expectedFinal=mode==='native'||mode==='text-tools'?2:1;
   assert.deepEqual(result.map(x=>x.characterId),['a','b']);
-  assert.deepEqual(result.map(x=>x.recoveredDraft),[intro(expectedFinal),undefined]);
+  assert.deepEqual(result.map(x=>x.recoveredDraft),[draftFor(expectedFinal),undefined]);
   await roomGroup(result,nextState,undefined,reason,{instantReveal:true});
   const stored=a.loadChatMessages(group.id);
   assert.equal(stored.filter(x=>x.recoveredDraftText).length,expectedFinal);
   assert.ok(stored.every(x=>!/DRAFT_SENTINEL|照片:样例/.test(x.content+x.rawResponseText)));
   const last=stored.slice(-2);
   assert.deepEqual(last.map(x=>[x.senderCharacterId,x.statusPanel,x.recoveredDraftText]),[
-    ['a','心情=平静',intro(expectedFinal)],['b','心情=轻快',undefined],
+    ['a','心情=平静',draftFor(expectedFinal)],['b','心情=轻快',undefined],
   ]);
   if(mode==='native'){
     assert.equal(toolTurns.length,1);

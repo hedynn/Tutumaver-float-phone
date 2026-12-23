@@ -20948,6 +20948,9 @@
   white-space: nowrap;
 }
 .modal-dialog.cp-batch-dialog .modal-footer { justify-content: center; }
+.modal-dialog.cp-batch-dialog .modal-footer .ui-btn-outline { background: #f3f3f5; }
+.modal-dialog.cp-batch-dialog .cp-batch-date { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.modal-dialog.cp-batch-dialog .cp-batch-date::-webkit-date-and-time-value { text-align: left; }
 .cp-chat-module .cp-chat-ios-header.is-home-header {
   display: flex;
   align-items: center;

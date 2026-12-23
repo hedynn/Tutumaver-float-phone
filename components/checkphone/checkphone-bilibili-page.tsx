@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { usePhoneHistory } from "./checkphone-history";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { useEffect, useMemo, useState } from "react";
@@ -283,7 +284,7 @@ export function CheckPhoneBilibiliPage({ character, onBack }: CheckPhoneBilibili
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                         {selectedTab === "history" ?
-                          <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", whiteSpace: "nowrap" }}>{formatBilibiliListTime(entry.createdAt)}</span> :
+                          <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", whiteSpace: "nowrap" }}>{checkPhoneHistoricalDayFromId(entry.id) || formatBilibiliListTime(entry.createdAt)}</span> :
                           <span>{formatBilibiliPlayCount(entry.playCount)}</span>
                         }
                       </div>
@@ -342,7 +343,7 @@ export function CheckPhoneBilibiliPage({ character, onBack }: CheckPhoneBilibili
 
               <div style={{ display: "flex", alignItems: "center", gap: "12px", color: "#999", fontSize: "calc(12px*var(--app-text-scale,1))", marginBottom: "20px" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: "4px" }}><PlaySquare size={14} /> {formatBilibiliPlayCount(activeEntry.playCount)}</span>
-                <span>{formatCheckPhoneRelativeTime(activeEntry.createdAt)}</span>
+                <span>{checkPhoneHistoricalDayFromId(activeEntry.id) || formatCheckPhoneRelativeTime(activeEntry.createdAt)}</span>
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "16px", padding: "16px 0", borderTop: "1px solid #f0f0f0" }}>

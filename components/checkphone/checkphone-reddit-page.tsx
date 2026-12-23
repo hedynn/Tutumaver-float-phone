@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState, type UIEvent } from "react";
@@ -131,7 +132,7 @@ function RedditPostCard({ post }: { post: CheckPhoneRedditPost }) {
         <span className="cp-reddit-source-icon">r/</span>
         <div>
           <strong>{post.communityName}</strong>
-          <time>{formatRedditTime(post.createdAt)}</time>
+          <time>{checkPhoneHistoricalDayFromId(post.id) || formatRedditTime(post.createdAt)}</time>
         </div>
         <MoreHorizontal size={18} strokeWidth={2.2} aria-hidden="true" />
       </div>
@@ -175,7 +176,7 @@ function RedditCommentCard({ comment }: { comment: CheckPhoneRedditComment }) {
         <span className="cp-reddit-source-icon cp-reddit-source-icon--comment">u/</span>
         <div>
           <strong>{comment.communityName}</strong>
-          <time>{formatRedditTime(comment.createdAt)}</time>
+          <time>{checkPhoneHistoricalDayFromId(comment.id) || formatRedditTime(comment.createdAt)}</time>
         </div>
         <MoreHorizontal size={18} strokeWidth={2.2} aria-hidden="true" />
       </div>

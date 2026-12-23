@@ -43,15 +43,17 @@ imports["./bilingual-prompt-defaults"] = {};
 imports["./checkphone-settings"] = compile(read("lib/checkphone-settings.ts"));
 const storage = imports["./checkphone-storage"] = compile(read("lib/checkphone-storage.ts"));
 const tracker = imports["./checkphone-refresh-tracker"] = compile(read("lib/checkphone-refresh-tracker.ts"));
+const historical = imports["./checkphone-historical-run"] = compile(read("lib/checkphone-historical-run.ts"));
+let historicalBound;
 const source = read("lib/checkphone-engine.ts");
 imports["./checkphone-engine"] = compile(
   section(source, "function uniqueAppIds(", "function normalizeManifest(") +
   section(source, "export async function generateCheckPhoneAppBatch(", "export function projectCheckPhoneChat("),
   {
-    ...storage, ...config,
+    ...storage, ...config, ...historical,
     resolveCheckPhoneConfigs: () => ({ apiConfig: {} }), loadCharacters: () => [],
-    buildCheckPhoneAppMessages: async (id, app, preset, worlds, regex, options) => options.batchAppIds,
-    parseCheckPhoneBatchAppOutput: (appId, payload) => ({ appId, payload, summary: payload }),
+    buildCheckPhoneAppMessages: async (id, app, preset, worlds, regex, options) => { historicalBound = options.historicalPeriod; return options.batchAppIds; },
+    parseCheckPhoneBatchAppOutput: (appId, payload) => ({ appId, payload: payload.startsWith("JSON:") ? JSON.parse(payload.slice(5))[appId] : payload, summary: payload }),
     formatSnapshotSummary: String,
     sendLLMRequest: (api, preset, ids) => new Promise((resolve, reject) => {
       requests.push({ ids, reject, finish: value => resolve(ids.map(id =>
@@ -63,15 +65,16 @@ const prepare = app => () => ({ prompt: app, apply: section => { native.push([ap
 imports["./wallet-life-generation"] = { prepareCheckPhoneWalletBatch: prepare("assets") };
 imports["./twitter-checkphone-bridge"] = { prepareCheckPhoneTwitterBatch: prepare("x") };
 const batch = compile(read("lib/checkphone-batch.ts"));
-const handler = section(read("components/checkphone/checkphone-app.tsx"), "async function handleBatchGenerate(", "const handleBack");
+const handler = section(read("components/checkphone/checkphone-app.tsx"), "function toggleHistoricalBatchMode(", "const handleBack");
 // Each mount gets fresh React state and shares only production modules.
-function mount(id, selectedBatchAppIds) {
+function mount(id, selectedBatchAppIds, historicalPeriod=null, batchLoading=false) {
   const state = {};
-  const { submit } = compile(handler + "\nexport const submit = handleBatchGenerate;", {
-    ...batch, activeCharacter: { id }, selectedBatchAppIds, batchLoading: false,
+  const { submit,toggle } = compile(handler + "\nexport const submit = handleBatchGenerate; export const toggle = toggleHistoricalBatchMode;", {
+    ...batch, ...historical, activeCharacter: { id }, selectedBatchAppIds, batchLoading, historicalPeriod, batchDatesReady:true,
+    setHistoricalPeriod: value=>{state.period=value;},setBatchAppIds:value=>{state.selected=typeof value==="function"?value(selectedBatchAppIds):value;},
     setBatchLoading: value => { state.loading = value; }, setBatchStatus: value => { state.status = value; },
   });
-  return { submit, state };
+  return { submit, toggle, state };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
@@ -235,4 +238,110 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   assert.equal(get("d","chat").contacts[0].name,"丙");
   console.log("PASS accumulating, overwrite, ID reuse, threaded replies, stale edit, child delete, native protection, linked albums");
   console.log("PASS Check Phone: remount dedup, single completion + native writes, role isolation, reverse-order overlap, external update/clear, explicit retry");
+
+  const options={start:"2020-11-01",end:"2020-12-22"};
+  const footerNormal=mount("history-fixture",["phone","notes","youtube"]);
+  footerNormal.toggle();
+  assert.equal(footerNormal.state.period.start,"");
+  assert.equal(footerNormal.state.selected.join(),"notes,youtube");
+  const footerBack=mount("history-fixture",["notes"],options);
+  footerBack.toggle();
+  assert.equal(footerBack.state.period,null);
+  assert.equal(footerBack.state.selected,undefined);
+  const footerDuringRun=mount("history-fixture",["notes"],options,true);
+  footerDuringRun.toggle();
+  assert.equal(footerDuringRun.state.period,undefined);
+
+  const oldPeriod={...options};
+  const dt="2020-12-21", outside="2020-12-24";
+  const role="history-fixture";
+  const previousNativeCount = native.length, note={id:"n0",title:"已有备忘录",updatedLabel:"2021-01-01",body:"保留正文",pinned:true};
+  const bookmarkExisting={id:"b0",title:"旧收藏",urlLabel:"existing-only"};
+  const photo={id:"p0",albumId:"a0",title:"旧图",shotAtLabel:"2021-01-01",description:"原有图"};
+  const album={id:"a0",coverPhotoId:"p0",count:1,title:"原相册"};
+  const profile={name:"既有资料"};
+  const existingHistory={
+    notes:{notes:[note],headerTitle:"原始"},
+    browser:{history:[{id:"h0",title:"原网页",createdAt:"2021-01-01",content:"旧记录"}],bookmarks:[bookmarkExisting]},
+    photos:{photos:[photo],albums:[album],featuredPhotoId:"p0"},
+    reddit:{profile,posts:[],comments:[]},
+    douban:{profile,activities:[],myGroups:[{id:"existingHistory-group"}],publishedTopics:[{id:"existingHistory-topic"}]},
+  };
+  for(const [id,payload] of Object.entries(existingHistory)) await storage.savePhoneSnapshot({id:role+":"+id,characterId:role,appId:id,payload});
+  const oldRequestCount=requests.length;
+  await mount(role,["notes"],{start:"2020-02-30",end:dt}).submit();
+  await mount(role,["notes","assets"],options).submit();
+  assert.equal(requests.length,oldRequestCount,"invalid dates or unsupported apps must not call a model");
+  const historicalRun=mount(role,Object.keys(existingHistory),options);
+  const historyTask=historicalRun.submit();
+  await tick();
+  assert.equal(requests.length,oldRequestCount+1);
+  assert.equal(requests.at(-1).ids.join(),Object.keys(existingHistory).join());
+  assert.deepEqual(historicalBound,oldPeriod);
+  const draftRows={
+    notes:{notes:[{id:"n0",title:"整理纸张",body:"把不同纹理的纸分开。",updatedLabel:dt,pinned:true},{id:"different",title:"未来",body:"不可保存",updatedLabel:outside}]},
+    browser:{history:[{id:"h0",title:"如何装订纸页",createdAt:dt,content:"折页和穿线的顺序。",urlLabel:"https://not-a-source.example",siteTitle:"假来源"},{id:"bad",title:"不明日期",content:"不保存",createdAt:"昨天"}],bookmarks:[{id:"invented-bookmark"}]},
+    photos:{photos:[{id:"p0",albumId:"model-album",title:"窗边的笔记",shotAtLabel:dt,description:"有一本摊开的手账"},{id:"bad",title:"未来",shotAtLabel:outside,description:"不保存"}],albums:[{id:"model-album",title:"纸上小事"}]},
+    reddit:{profile:{name:"不要覆盖"},posts:[{id:"r",title:"旧票根怎么收纳",body:"可以按展览分别装袋。",createdAt:dt}],comments:[{id:"r",postTitle:"分类方法",body:"纸袋适合长期收纳。",createdAt:dt}]},
+    douban:{profile:{name:"不要覆盖"},activities:[{id:"d",title:"整理读书摘记",body:"给条目留出纸质索引。",createdAt:dt}],myGroups:[{id:"model-group"}]},
+  };
+  requests.at(-1).finish("JSON:"+JSON.stringify(draftRows));
+  await historyTask;
+  assert.match(historicalRun.state.status.message,/追加 6 条/);assert.equal(historicalRun.state.period,null);
+  assert.equal(historicalRun.state.selected.length,0);
+  assert.equal(get(role,"notes").notes[0],note);
+  assert.equal(get(role,"notes").notes[1].pinned,false);
+  assert.equal(get(role,"browser").bookmarks[0],bookmarkExisting);
+  assert.equal(get(role,"browser").history[1].urlLabel,"未记录网址");
+  assert.equal(get(role,"browser").history[1].siteTitle,undefined);
+  assert.equal(historical.checkPhoneHistoricalDayFromId(get(role,"browser").history[1].id),dt);
+  assert.equal(get(role,"photos").albums[0],album);
+  assert.equal(get(role,"photos").photos[0],photo);
+  assert.equal(get(role,"photos").featuredPhotoId,"p0");
+  assert.equal(get(role,"photos").photos[1].albumId,get(role,"photos").albums[1].id);
+  assert.equal(get(role,"photos").albums[1].coverPhotoId,get(role,"photos").photos[1].id);
+  assert.equal(get(role,"photos").albums[1].title,"纸上小事");
+  assert.equal(get(role,"notes").notes[1].title,"整理纸张");
+  assert.equal(get(role,"reddit").profile,profile);
+  assert.notEqual(get(role,"reddit").posts[0].id,get(role,"reddit").comments[0].id);
+  assert.equal(get(role,"douban").myGroups.length,1);
+  assert.equal(get(role,"douban").profile,profile);
+  assert.equal(native.length,previousNativeCount);
+  const retained=get(role,"notes");
+  const invalidRepeat=mount(role,Object.keys(existingHistory),options);
+  const repeatTask=invalidRepeat.submit();await tick();requests.at(-1).finish("JSON:"+JSON.stringify(draftRows));await repeatTask;
+  assert.equal(get(role,"notes"),retained);
+  const changedDate={...draftRows,notes:{notes:[{...draftRows.notes.notes[0],updatedLabel:"2020-12-20"}]}};
+  const changedSimulation=mount(role,["notes"],options);
+  const changedTask=changedSimulation.submit();await tick();requests.at(-1).finish("JSON:"+JSON.stringify(changedDate));await changedTask;
+  assert.equal(get(role,"notes"),retained,"same title and body are not added merely under a different day");
+  const regular=mount(role,["notes"]);const regularTask=regular.submit();await tick();
+  assert.equal(historicalBound,undefined);
+  assert.equal(requests.length,oldRequestCount+4,"three explicit simulations plus one normal request; no automatic repeat");
+  requests.at(-1).finish("普通生成");await regularTask;
+  assert.equal(get(role,"notes"),"普通生成","normal overwrite remains governed by existing switch");
+  const many="all-historical", date="2020-12-21";
+  const histPost={id:"p",title:"虚构记事",authorName:"角色",body:"整理旧物的虚拟内容。",caption:"整理旧物",createdAt:date,comments:[]};
+  const inAll={...draftRows,
+    bilibili:{watchHistory:[{...histPost,upName:"本地",visualDescription:"手作"}],favorites:[]},
+    youtube:{watchHistory:[{...histPost,channelName:"本地"}],watchLater:[],likedVideos:[]},
+    steam:{recentlyPlayed:[{...histPost,note:"独立记录",lastPlayedAt:date}],wishlist:[],library:[]},
+    reading:{notes:[{...histPost,bookId:"b",updatedLabel:date}],libraryBooks:[{id:"b",title:"旧书",author:"某作者"}],currentBooks:[]},
+    music:{recentTracks:[{...histPost,artist:"某音乐人"}],likedTracks:[],playlists:[]},
+    douyin:{works:[histPost],savedVideos:[],likedVideos:[]},instagram:{posts:[histPost]},
+    xiaohongshu:{homeNotes:[histPost],videoNotes:[],myNotes:[]},weibo:{homePosts:[histPost],myPosts:[]},
+    email:{emails:[{...histPost,subject:"通用通知",timeLabel:date}]},
+    shopping:{recentlyViewed:[{...histPost,merchantLabel:"文具铺"}],savedItems:[],cartItems:[],orders:[]},
+  };
+  const verifiedAll=mount(many,Object.keys(inAll),options);
+  const beforeAll=requests.length,allTask=verifiedAll.submit();await tick();
+  assert.equal(requests.length,beforeAll+1);
+  assert.equal(requests.at(-1).ids.length,16);
+  requests.at(-1).finish("JSON:"+JSON.stringify(inAll));await allTask;
+  assert.equal(verifiedAll.state.status.success,true);
+  assert.equal(Object.keys(inAll).filter(id=>!!get(many,id)).length,16);
+  assert.equal(get(many,"shopping").orders.length,0);
+  assert.equal(get(many,"xiaohongshu").messageThreads.length,0);
+  console.log("PASS 16 eligible apps through actual UI submit, one mocked model response and local snapshot pipeline");
+  console.log("PASS Check Phone historical batch: UI validation and reset, 5 apps, one request, append-only with accumulation off, dates/assets/profile protection, dedup, normal generation unchanged");
 })().catch(error => { console.error(error); process.exitCode = 1; });

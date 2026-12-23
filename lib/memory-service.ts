@@ -21,9 +21,9 @@ export async function retrieveMemoriesForPrompt(
     characterId: string,
     currentContext: string,
     config: MemoryConfig,
-    options?: { beforeTimestamp?: string },
+    options?: { beforeTimestamp?: string; includeEntry?: (entry: MemoryEntry) => boolean },
 ): Promise<MemoryEntry[]> {
-    const longTermEntries = (await loadMemoryEntriesByType(characterId, "long_term")).flatMap(splitMemoryEntry).filter(e => memoryAvailableAt(e, options?.beforeTimestamp));
+    const longTermEntries = (await loadMemoryEntriesByType(characterId, "long_term")).flatMap(splitMemoryEntry).filter(e => memoryAvailableAt(e, options?.beforeTimestamp) && (!options?.includeEntry || options.includeEntry(e)));
     if (longTermEntries.length === 0 || !currentContext.trim()) return [];
 
     const budget = config.longTermTokenBudget;
@@ -71,9 +71,9 @@ export async function retrieveMemoriesForPrompt(
 export async function retrieveCoreMemoriesForPrompt(
     characterId: string,
     config: MemoryConfig,
-    options?: { beforeTimestamp?: string },
+    options?: { beforeTimestamp?: string; includeEntry?: (entry: MemoryEntry) => boolean },
 ): Promise<MemoryEntry[]> {
-    const coreEntries = (await loadMemoryEntriesByType(characterId, "core")).flatMap(splitMemoryEntry).filter(e => memoryAvailableAt(e, options?.beforeTimestamp));
+    const coreEntries = (await loadMemoryEntriesByType(characterId, "core")).flatMap(splitMemoryEntry).filter(e => memoryAvailableAt(e, options?.beforeTimestamp) && (!options?.includeEntry || options.includeEntry(e)));
     if (coreEntries.length === 0) return [];
 
     const sorted = [...coreEntries].sort((a, b) => {

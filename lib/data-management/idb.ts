@@ -21,6 +21,12 @@ import {
   type MediaResolver,
 } from "./serializers";
 import { kvEntries, kvGet, kvRemove, kvSetAsync } from "../kv-db";
+import { acceptImportedCheckPhoneRecord, reserveCheckPhoneImport } from "../checkphone-storage";
+import { isCheckPhoneRefreshing } from "../checkphone-refresh-tracker";
+import {
+  CHECKPHONE_DB, CHECKPHONE_SNAPSHOTS, keepCheckPhoneControlOnMerge,
+  mergeCheckPhoneSnapshot, prepareCheckPhoneOrigins, validateCheckPhoneSnapshot,
+} from "./checkphone-merge";
 
 type SourceStats = {
   records: number;
@@ -63,6 +69,44 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function keyPathValue(value: unknown, path: string): unknown {
+  if (path === "") return value;
+  return path.split(".").reduce<unknown>((item, component) => {
+    if (component === "length" && (Array.isArray(item) || typeof item === "string")) return item.length;
+    if (item instanceof Blob && (component === "size" || component === "type")) return item[component];
+    if (typeof File !== "undefined" && item instanceof File && (component === "name" || component === "lastModified")) {
+      return item[component];
+    }
+    return item && typeof item === "object" && Object.hasOwn(item, component)
+      ? (item as Record<string, unknown>)[component] : undefined;
+  }, value);
+}
+
+function checkedImportKey(store: IDBObjectStore, archiveKey: unknown, value: unknown): IDBValidKey | undefined {
+  // Older serialized records used null for an omitted outer key too.
+  const explicit = archiveKey !== undefined && archiveKey !== null;
+  const keyPath = store.keyPath;
+  // An inline store resolves its own destination when put(value) runs.
+  // Look up that exact destination even when a legacy ZIP omits record.key.
+  const actual = Array.isArray(keyPath) ? keyPath.map(path => keyPathValue(value, path))
+    : keyPath === null ? (explicit ? archiveKey : undefined) : keyPathValue(value, keyPath);
+  if (actual === undefined) {
+    if (!explicit && store.autoIncrement) return undefined;
+    throw new Error("存档记录缺少可匹配的主键，未导入该记录");
+  }
+  try {
+    indexedDB.cmp(actual as IDBValidKey, actual as IDBValidKey);
+  } catch {
+    throw new Error("存档记录的主键无效，未导入该记录");
+  }
+  if (explicit && keyPath !== null) {
+    let matches = false;
+    try { matches = indexedDB.cmp(archiveKey as IDBValidKey, actual as IDBValidKey) === 0; } catch { /* Reject invalid explicit keys too. */ }
+    if (!matches) throw new Error("存档记录主键与内容中的主键不一致，未导入该记录");
+  }
+  return actual as IDBValidKey;
+}
+
 function getArrayMergeKey(value: unknown): string | null {
   if (!isRecord(value)) return null;
   for (const field of ["id", "key", "characterId", "bookId"]) {
@@ -73,7 +117,7 @@ function getArrayMergeKey(value: unknown): string | null {
   return null;
 }
 
-function tryMergeJsonArrayByKey(existingRaw: string, incomingRaw: string): string | null {
+function tryMergeJsonArrayByKey(existingRaw: string, incomingRaw: string, keepExisting = false): string | null {
   let existing: unknown;
   let incoming: unknown;
   try {
@@ -104,6 +148,7 @@ function tryMergeJsonArrayByKey(existingRaw: string, incomingRaw: string): strin
       changed = true;
       continue;
     }
+    if (keepExisting) continue;
     const before = JSON.stringify(merged[existingIndex]);
     const after = JSON.stringify(item);
     if (before !== after) {
@@ -616,8 +661,8 @@ export async function importSource(
   overwrite = false,
   resolver?: MediaResolver,
   onProgress?: (done: number, total: number) => void,
-): Promise<{ added: number; skipped: number; overwritten: number; errors: string[] }> {
-  const result = { added: 0, skipped: 0, overwritten: 0, errors: [] as string[] };
+): Promise<{ added: number; merged: number; skipped: number; overwritten: number; errors: string[] }> {
+  const result = { added: 0, merged: 0, skipped: 0, overwritten: 0, errors: [] as string[] };
   const totalRecords = payload.type === "indexeddb"
     ? payload.stores.reduce((sum, store) => sum + store.records.length, 0)
     : payload.records.length;
@@ -654,8 +699,12 @@ export async function importSource(
       // 逐条兜底：以前整个循环包在一个 try 里，第一条出错后剩余记录全部
       // 静默丢弃——正是「恢复内容不全」的来源之一。
       try {
-        const incoming = await deserializeStorageString(record.value, resolver);
         const existing = kvGet(record.key);
+        if (!overwrite && keepCheckPhoneControlOnMerge(record.key, existing)) {
+          result.skipped += 1;
+          continue;
+        }
+        const incoming = await deserializeStorageString(record.value, resolver);
         const exists = existing !== null;
         if (!exists) {
           await kvSetAsync(record.key, incoming);
@@ -667,14 +716,16 @@ export async function importSource(
           result.overwritten += 1;
           continue;
         }
-        const merged = tryMergeJsonArrayByKey(existing, incoming)
-          ?? tryReplaceEmptyJsonValue(existing, incoming);
+        const checkPhoneHistory = record.key.startsWith("ai_phone_checkphone_events_");
+        const merged = tryMergeJsonArrayByKey(existing, incoming, checkPhoneHistory)
+          ?? (checkPhoneHistory ? null : tryReplaceEmptyJsonValue(existing, incoming));
         if (!merged) {
           result.skipped += 1;
           continue;
         }
         await kvSetAsync(record.key, merged);
-        result.overwritten += 1;
+        if (checkPhoneHistory) result.merged += 1;
+        else result.overwritten += 1;
       } catch (error) {
         result.errors.push(`kv.${record.key}: ${formatImportError(error)}`);
       } finally {
@@ -705,32 +756,75 @@ export async function importSource(
       }
       for (let recordIndex = 0; recordIndex < storePayload.records.length; recordIndex += 1) {
         let done: Promise<void> | null = null;
+        let releasePhoneImport: (() => void) | undefined;
+        let yieldedToPhoneEdit = false;
         try {
           const record = storePayload.records[recordIndex];
-          const key = await deserializeValue(record.key);
-          const value = await deserializeValue(record.value, resolver);
-          const hasKey = key !== undefined && key !== null;
+          const archiveKey = await deserializeValue(record.key);
+          let value = await deserializeValue(record.value, resolver);
+          const checkPhoneSnapshot = payload.dbName === CHECKPHONE_DB && storePayload.name === CHECKPHONE_SNAPSHOTS;
+          let archiveOrigins: Awaited<ReturnType<typeof prepareCheckPhoneOrigins>> | undefined;
+          if (checkPhoneSnapshot) {
+            validateCheckPhoneSnapshot(archiveKey == null && isRecord(value) ? value.id : archiveKey, value);
+            // Derive deterministic collision aliases outside the transaction.
+            // No permanent "already imported" marker: a missing row can be
+            // imported from this exact archive again.
+            if (!overwrite) archiveOrigins = await prepareCheckPhoneOrigins(value);
+          }
           const transaction = db.transaction(storePayload.name, "readwrite");
+          let publishPhoneCommit = false;
+          if (payload.dbName === CHECKPHONE_DB) transaction.addEventListener("complete", () => {
+            if (!publishPhoneCommit) return;
+            try { acceptImportedCheckPhoneRecord(storePayload.name, value); }
+            finally {
+              releasePhoneImport?.();
+              releasePhoneImport = undefined;
+            }
+          }, { once: true });
           done = transactionDone(transaction);
           const store = transaction.objectStore(storePayload.name);
-          const existing = hasKey ? await runRequest(store.get(key as IDBValidKey)) : undefined;
+          const key = checkedImportKey(store, archiveKey, value);
+          if (checkPhoneSnapshot) validateCheckPhoneSnapshot(key, value);
+          if (payload.dbName === CHECKPHONE_DB && storePayload.name === "manifests"
+            && (!isRecord(value) || key !== value.characterId || typeof key !== "string" || !key)) {
+            throw new Error("查手机桌面与角色 ID 不一致，未导入该记录");
+          }
+          const existing = key !== undefined ? await runRequest(store.get(key)) : undefined;
+          let mergedSnapshot = false;
           if (existing !== undefined && !overwrite) {
-            await done;
-            result.skipped += 1;
-            continue;
+            const merged = checkPhoneSnapshot ? mergeCheckPhoneSnapshot(key, existing, value, archiveOrigins) : undefined;
+            if (!merged) {
+              await done;
+              result.skipped += 1;
+              continue;
+            }
+            value = merged;
+            mergedSnapshot = true;
           }
-          if (store.keyPath === null && hasKey) {
-            await runRequest(store.put(value, key as IDBValidKey));
-          } else {
-            await runRequest(store.put(value));
+          if (checkPhoneSnapshot) {
+            if (typeof key === "string" && isCheckPhoneRefreshing(key)) {
+              throw new Error("这项查手机内容正在生成，请等生成结束后再导入。");
+            }
+            releasePhoneImport = reserveCheckPhoneImport(storePayload.name, key, () => {
+              transaction.abort();
+              yieldedToPhoneEdit = true;
+            });
           }
+          const request = store.keyPath === null && key !== undefined ? store.put(value, key) : store.put(value);
+          publishPhoneCommit = true;
+          await runRequest(request);
           await done;
-          if (existing !== undefined) result.overwritten += 1;
+          if (mergedSnapshot) result.merged += 1;
+          else if (existing !== undefined) result.overwritten += 1;
           else result.added += 1;
         } catch (error) {
           await done?.catch(() => undefined);
-          result.errors.push(`${payload.dbName}.${storePayload.name}#${recordIndex + 1}: ${formatImportError(error)}`);
+          const detail = yieldedToPhoneEdit
+            ? "本机查手机内容正在修改，保留本机修改；请保存后再导入"
+            : formatImportError(error);
+          result.errors.push(`${payload.dbName}.${storePayload.name}#${recordIndex + 1}: ${detail}`);
         } finally {
+          releasePhoneImport?.();
           tick();
         }
       }

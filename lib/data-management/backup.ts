@@ -511,7 +511,7 @@ export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], o
   if (!manifestFile) throw new Error("备份文件缺少 manifest.json");
   const manifest = await parseManifestFile(manifestFile);
   const selected = new Set(moduleIds?.length ? moduleIds : manifest.modules.map(m => m.id));
-  const total: ImportResult = { added: 0, skipped: 0, overwritten: 0, errors: [] };
+  const total: ImportResult = { added: 0, skipped: 0, overwritten: 0, merged: 0, errors: [] };
 
   // Check the full selection before the first write. Keep only filenames and
   // counts between passes, including for v1 and split-source v2 archives.
@@ -563,6 +563,7 @@ export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], o
       total.added += result.added;
       total.skipped += result.skipped;
       total.overwritten += result.overwritten;
+      total.merged += result.merged ?? 0;
       total.errors.push(...result.errors.map(error => `[${modulePayload.moduleId}] ${error}`));
     }
   }
