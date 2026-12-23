@@ -62,7 +62,7 @@ import {
 import {faceToFaceInstruction} from "./chat-face-to-face";
 import { assemblePromptPayload, applyOutputRegex, type LLMMessage, type LLMContentPart } from "./llm-prompt-assembler";
 import { MacroEngine, postProcessTrim } from "./macro-engine";
-import { getStatusRegionConfig, isCustomStatusRegionActive, addOnlineStatusFormat, ONLINE_STATUS_MARKER, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
+import { getStatusRegionConfig, isCustomStatusRegionActive, addOnlineTurnReminder, ONLINE_STATUS_MARKER, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
 import {
     buildProviderDebugMessages,
     buildProviderRequest,
@@ -2432,13 +2432,7 @@ export async function buildChatPromptMessages(
         const localTime = resolvePromptTimeAware()
             ? promptTimeContext.characterTime || promptTimeContext.systemTime
             : "";
-        const turnRule = (localTime ? `角色当前当地时间为${localTime}。` : "")
-            + "只写此刻发出的这一轮消息，可以连续发多条气泡。不要补写过去的回复，不要自行跳到稍后再追问，也不要假定用户已执行刚提出的建议。";
-        if (statusRegionCfg.mode === "off") {
-            llmMessages.push({ role: "system", content: turnRule + "不输出时间戳。", systemPlacement: "top-level" });
-        } else {
-            addOnlineStatusFormat(llmMessages, statusRegionCfg, Boolean(stickerTurn), turnRule);
-        }
+        addOnlineTurnReminder(llmMessages, statusRegionCfg, Boolean(stickerTurn), localTime);
     }
     return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
 }

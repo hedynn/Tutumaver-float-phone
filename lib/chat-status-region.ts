@@ -208,36 +208,34 @@ function customStatusExample(contract: string): string {
     return "";
 }
 
-/** 仅在系统指令中说明格式，不向历史回复写入可被模仿的占位内容。 */
-export function addOnlineStatusFormat(messages: LLMMessage[], config: StatusRegionConfig, endsWithSticker = false, turnRule = ""): void {
-    if (config.mode === "off") return;
+/** 普通单人线上聊天的补充规则；不修改预设或历史消息。 */
+export function addOnlineTurnReminder(messages: LLMMessage[], config: StatusRegionConfig, endsWithSticker: boolean, localTime: string): void {
+    const time = localTime ? `角色当前当地时间为${localTime}。` : "";
     const custom = isCustomStatusRegionActive(config);
-    const contract = custom ? config.contract.trim() : "";
-    const hasSystemText = (text: string) => messages.some(message =>
-        message.role === "system" && typeof message.content === "string" && message.content.includes(text));
-    const missing = contract && !hasSystemText(contract);
-    const example = contract && customStatusExample(contract);
-    // Long histories separate the original contract from the current turn.
-    // Skip only a template in this reminder or the immediately adjacent system message.
-    const previous = messages.at(-1);
-    const adjacent = previous?.role === "system" && typeof previous.content === "string" ? previous.content : "";
-    const needsExample = example && !(missing && contract.includes(example)) && !adjacent.includes(example);
-    const format = custom
-        ? "正式回复第一行写 [状态栏]，按自定义契约的顺序逐项填写本轮真实内容，确认每个必填项都有值后再写 [/状态栏]。不另写原生心声。"
-        : "正式回复先按预设输出状态数值，再写 [内心] 和 [/内心] 包裹的本轮真实想法。";
-    messages.push({
-        role: "system",
-        systemPlacement: "top-level",
-        _debugMeta: { marker: ONLINE_STATUS_MARKER },
-        content: [
-            missing ? resolveStatusRegionSection(config) : "",
+    let content: string;
+    if (custom) {
+        const contract = config.contract.trim();
+        const hasContract = messages.some(message =>
+            message.role === "system" && typeof message.content === "string" && message.content.includes(contract));
+        content = [
+            hasContract ? "" : resolveStatusRegionSection(config),
+            "先按当前自定义状态栏契约完整输出本轮状态栏，再自然回复聊天正文。仅调用工具的中间步骤除外。",
+            time + "只回复当前这一轮，不补写过去、不跳到稍后，也不假定用户已行动。",
+        ].filter(Boolean).join("\n");
+    } else {
+        // 原生（也包括未配完整的自定义）与关闭模式沿用原有规则。
+        const turnRule = time + "只写此刻发出的这一轮消息，可以连续发多条气泡。不要补写过去的回复，不要自行跳到稍后再追问，也不要假定用户已执行刚提出的建议。";
+        content = config.mode === "off" ? turnRule + "不输出时间戳。" : [
             endsWithSticker ? "用户最后发的是表情包。结合本轮前文理解它，仍须先完整填写本轮状态区，再回应表情包。" : "",
-            "【本轮私聊格式】" + format,
-            needsExample ? "本轮字段顺序如下，按契约填写实际值，不照抄空行或示例值。\n" + example : "",
+            "【本轮私聊格式】正式回复先按预设输出状态数值，再写 [内心] 和 [/内心] 包裹的本轮真实想法。",
             "完成后再写聊天正文。短句或表情包也不能省略心声，多条气泡共用一份。仅调用工具的中间步骤除外。",
             turnRule,
             "历史记录中的时间戳只用于理解时间，旧回复中的状态区可能已被移除。不要模仿历史排版。只回复当前这一轮，不重演之前的对话，不输出时间戳、示例说明或占位符。",
-        ].filter(Boolean).join("\n"),
+        ].filter(Boolean).join("\n");
+    }
+    messages.push({
+        role: "system", systemPlacement: "top-level", content,
+        ...(config.mode !== "off" ? { _debugMeta: { marker: ONLINE_STATUS_MARKER } } : {}),
     });
 }
 
