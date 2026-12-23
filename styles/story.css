@@ -1378,6 +1378,10 @@
           line-height: 1.75;
           font-size: calc(12px*var(--app-text-scale,1));
         }
+        /* Use the paper's side space for custom theater canvases only. Text retains its margins. */
+        .story-stage .story-richtext[data-custom-theater] { margin-inline: -14px; padding-inline: 14px; }
+        .story-stage .story-richtext[data-custom-theater] > .story-fold-block[data-fold-tag="小剧场"] > .story-fold-block__content { margin-inline: -14px; padding-inline: 0; }
+        .story-theater-data-note { display: block; margin: 6px 0; color: var(--c-story-sub,#64748b); font: 12px/1.6 var(--story-font, sans-serif); white-space: pre-wrap; }
         .story-fold-block[data-fold-tag="状态栏"],
         .story-fold-block[data-fold-tag="小剧场"] { margin: 1.35em 0; }
         .story-fold-block[data-fold-tag="状态栏"] > summary,

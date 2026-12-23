@@ -6,6 +6,7 @@ import { LanguageIcon } from "@heroicons/react/24/solid";
 import { foldStorySummary } from "@/lib/story-fold-tags";
 import { marked } from "marked";
 import { translateReasoningText } from "@/lib/reasoning-translate";
+import { StoryTheaterFrame } from "@/components/story/story-theater-frame";
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 
 export type StoryVoiceSegment = {
@@ -669,7 +670,7 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
     const voicePrefix = (suffix: string) => onVoicePlay ? `${messageId}:${suffix}` : undefined;
 
     return (
-        <div className="story-richtext" ref={containerRef}>
+        <div className="story-richtext" data-custom-theater={theaterRenderHtml && segments.some(s => s.type === "fold" && s.label.toLowerCase() === "story_theater") ? "" : undefined} ref={containerRef}>
             {segments.map((seg, i) => {
                 if (seg.type === "html-page") {
                     return <HtmlPageSegment key={`hp-${i}`} html={seg.content} onOptionSelect={onOptionSelect} htmlPageMode={htmlPageMode} iframeFontFallback={iframeFontFallback} />;
@@ -683,12 +684,12 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
                     const tailRenderHtml = tailKind === "status" ? statusRenderHtml : tailKind === "theater" ? theaterRenderHtml : "";
                     return (
                         <StoryFoldBlock key={`fold-${i}`} label={tailKind === "status" ? "状态栏" : tailKind === "theater" ? "小剧场" : seg.label} content={seg.content} scopeClass={scopeClass}>
-                            {tailKind && tailRenderHtml ? (
+                            {tailKind === "theater" && tailRenderHtml ? <StoryTheaterFrame html={tailRenderHtml} raw={seg.content} /> : tailKind === "status" && tailRenderHtml ? (
                                 <CustomStatusFrame
                                     html={tailRenderHtml}
                                     raw={seg.content}
                                     kind={tailKind}
-                                    title={tailKind === "status" ? "剧情状态栏" : "剧情小剧场"}
+                                    title="剧情状态栏"
                                 />
                             ) : splitContent(seg.content).map((innerSeg, innerIndex) => {
                                 if (innerSeg.type === "html-page") {

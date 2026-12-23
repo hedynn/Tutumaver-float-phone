@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, PhotoIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { Maximize2, Play, Download, Upload } from "lucide-react";
 import { TextExpandModal } from "@/components/ui/modal";
+import { StoryTheaterFrame } from "@/components/story/story-theater-frame";
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 import { StoryPaginationManager, type StoryBranchCreateInput } from "@/components/story/story-pagination-manager";
 import { downloadFile } from "@/lib/download-utils";
@@ -247,19 +248,19 @@ function SchemeEditor({
   };
 
   // ── 方案导入导出 ──────────────────────────────────────────
-  // 导出：当前类型的全部方案打包成一个 JSON 文件（去掉本机 id，导入时重新生成）；
+  // 导出：只保存编辑器当前选中的方案，沿用旧文件结构（导入时重新生成本机 id）；
   // 导入：识别导出文件 / 方案数组 / 单个方案对象，合并进编辑列表，重名自动加序号。
   const kind = tag === "story_theater" ? "theater" : "status";
   const kindLabel = tag === "story_theater" ? "小剧场" : "状态栏";
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const exportSchemes = async () => {
+  const exportDraft = async () => {
     try {
       const payload = {
         type: "ai-phone-story-scheme",
         version: 1,
         kind,
-        schemes: draftSchemes.map((item) => ({ name: item.name, prompt: item.prompt, renderHtml: item.renderHtml || "", preview: item.preview || "" })),
+        schemes: [{ name: draft.name, prompt: draft.prompt, renderHtml: draft.renderHtml || "", preview: draft.preview || "" }],
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       await downloadFile(blob, `剧情${kindLabel}方案.json`);
@@ -353,7 +354,7 @@ function SchemeEditor({
                   setDraftId(next[0].id);
                   setPreviewHtml(next[0].renderHtml || "");
                 }}><TrashIcon width={15} /></button>
-                <button type="button" aria-label={`导出${label}`} title={`导出全部${label}为文件`} onClick={() => void exportSchemes()}><Download size={15} /></button>
+                <button type="button" aria-label={`导出当前${kindLabel}方案`} title={`导出当前${kindLabel}方案`} onClick={() => void exportDraft()}><Download size={15} /></button>
                 <button type="button" aria-label={`导入${label}`} title={`从文件导入${label}`} onClick={() => fileRef.current?.click()}><Upload size={15} /></button>
               </div>
               <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => {
@@ -361,7 +362,7 @@ function SchemeEditor({
                 if (file) void importSchemes(file);
                 event.target.value = "";
               }} />
-              <p className="story-tail-io-note">导出会把全部{kindLabel}方案存成一个 JSON 文件；导入会把文件里的方案追加进列表（重名自动加序号），点「保存并启用」生效。</p>
+              <p className="story-tail-io-note">只导出当前选中的{kindLabel}方案；导入会把文件里的方案追加进列表（重名自动加序号），点「保存并启用」生效。</p>
               <input className="story-tail-name-input" value={draft.name} onChange={(event) => updateDraft({ name: event.target.value })} placeholder="方案名称" />
 
               <div className="story-tail-field-head"><strong>输出契约</strong><small>整节写进提示词</small></div>
@@ -370,6 +371,7 @@ function SchemeEditor({
                 <button type="button" className="story-prompt-expand" onClick={() => setExpandedField("prompt")} aria-label="放大编辑输出契约"><Maximize2 size={14} /></button>
               </div>
 
+              {tag === "story_theater" && !/<story_theater\s*>/i.test(draft.prompt) && <small className="story-theater-data-note">如需在正文后显示，请在契约中要求用 &lt;story_theater&gt;…&lt;/story_theater&gt; 包住小剧场内容。</small>}
               <div className="story-tail-field-head"><strong>输出渲染</strong><small>HTML · 沙盒运行</small></div>
               <div className="story-prompt-textarea-wrap">
                 <textarea className="story-render-textarea" value={draft.renderHtml || ""} onChange={(event) => updateDraft({ renderHtml: event.target.value })} placeholder="填写 HTML/CSS/JS；可用 {{RAW}} 或 window.STORY_RAW 读取输出原文" spellCheck={false} />
@@ -379,7 +381,7 @@ function SchemeEditor({
               <div className="story-settings-preview">
                 <div className="story-tail-preview-head"><span><strong>预览</strong><small>示例数据可改</small></span><button type="button" onClick={() => setPreviewHtml(draft.renderHtml || "")} aria-label="运行预览" title="运行预览"><Play size={15} /></button></div>
                 <textarea value={draft.preview} onChange={(event) => updateDraft({ preview: event.target.value })} placeholder="在这里编辑预览内容" />
-                {previewHtml.trim() ? <div className="story-tail-preview-frame"><CustomStatusFrame key={`${draft.id}:${previewHtml}:${draft.preview}`} html={previewHtml} raw={draft.preview} kind={tag === "story_theater" ? "theater" : "status"} title={`${label}预览`} /></div> : <div className="story-tail-preview-empty">填写输出渲染后点击播放预览</div>}
+                {previewHtml.trim() ? <div className="story-tail-preview-frame">{tag === "story_theater" ? <StoryTheaterFrame key={draft.id} html={previewHtml} raw={draft.preview} preview /> : <CustomStatusFrame key={`${draft.id}:${previewHtml}:${draft.preview}`} html={previewHtml} raw={draft.preview} kind="status" title={`${label}预览`} />}</div> : <div className="story-tail-preview-empty">填写输出渲染后点击播放预览</div>}
               </div>
             </div>
 

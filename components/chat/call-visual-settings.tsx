@@ -30,6 +30,18 @@ export function CallVisualSettings({kind}:{kind:CallVisualKind}){
   function persist(next:CallVisualGroup){setGroup(next);const current=loadChatAppSettings();saveChatAppSettings({...current,callVisualAppearance:{...current.callVisualAppearance,[kind]:next}});}
   const update=(patch:Partial<CallVisualConfig>)=>persist({...group,config:normalizeCallVisual(kind,{...group.config,...patch})});
   const selectedPreset=group.presets.find(p=>p.id===selected);
+  function exportPresets(){
+    const presets=selectedPreset?[selectedPreset]:group.presets;
+    if(!presets.length)return;
+    const payload={format:"tutuma-call-visual-preset",version:1,kind,presets};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=`tutuma-${kind}-call-${selectedPreset?"preset":"presets"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
   const c=group.config;
   return <div className="call-visual-settings">
     <button type="button" className="menu-item w-full" aria-expanded={open} onClick={()=>{if(!open)setGroup(readCallVisual(kind));setOpen(v=>!v);}}>{kind==="video"?<Video size={20} className="text-[var(--c-icon)] shrink-0"/>:<Phone size={20} className="text-[var(--c-icon)] shrink-0"/>}<div className="menu-label-group"><span className="menu-label">{title}</span><span className="menu-desc">{group.enabled?"已启用":"原生样式"}</span></div><div className="menu-right">{open?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</div></button>
@@ -57,7 +69,11 @@ export function CallVisualSettings({kind}:{kind:CallVisualKind}){
             <button className="ui-btn ui-btn-outline" type="button" disabled={!name.trim()} onClick={()=>{const id="call-visual-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);persist({...group,presets:[...group.presets,{id,name:name.trim(),config:c}]});setSelected(id);}}>另存为</button>
           </div>
           {selectedPreset&&<div className="menu-item call-visual-preset-manage"><button type="button" className="ui-btn ui-btn-outline" disabled={!name.trim()} onClick={()=>persist({...group,presets:group.presets.map(p=>p.id===selected?{...p,name:name.trim()}:p)})}>重命名</button><button type="button" className="ui-btn ui-btn-outline" onClick={()=>persist({...group,presets:group.presets.map(p=>p.id===selected?{...p,config:c}:p)})}>保存修改</button><button type="button" className="ui-btn ui-btn-outline danger" onClick={()=>{if(!window.confirm("删除这个美化预设？"))return;persist({...group,presets:group.presets.filter(p=>p.id!==selected)});setSelected("");setName("");}}>删除</button></div>}
-          <div className="menu-item call-visual-preset-io"><button type="button" className="ui-btn ui-btn-outline" onClick={()=>{const payload={format:"tutuma-call-visual-preset",version:1,kind,presets:group.presets};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`tutuma-${kind}-call-presets.json`;a.click();URL.revokeObjectURL(url);}}>导出预设</button><button type="button" className="ui-btn ui-btn-outline" onClick={()=>importRef.current?.click()}>导入预设</button><input ref={importRef} type="file" accept="application/json,.json" hidden onChange={async e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;try{const parsed=JSON.parse(await file.text());if(parsed?.format!=="tutuma-call-visual-preset"||!Array.isArray(parsed.presets))throw new Error("文件格式不正确");if(parsed.kind!==kind)throw new Error("这是另一种通话类型的预设文件，请在对应的美化设置中导入");const incoming=parsed.presets.filter((p:any)=>p&&typeof p.name==="string"&&p.config&&typeof p.config==="object").slice(0,50).map((p:any)=>({id:"call-visual-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name:p.name,config:normalizeCallVisual(kind,p.config)}));if(!incoming.length)throw new Error("文件中没有可导入的预设");persist({...group,presets:[...group.presets,...incoming].slice(0,50)});window.alert(`已导入 ${incoming.length} 个${kind==="video"?"视频":"语音"}通话预设`);}catch(err){window.alert(err instanceof Error?err.message:"导入失败");}}}/></div>
+          <div className="menu-item call-visual-preset-io">
+            <button type="button" className="ui-btn ui-btn-outline" disabled={!group.presets.length} title={selectedPreset?"导出已保存的预设；如有修改，请先点「保存修改」":undefined} onClick={exportPresets}>{selectedPreset?"导出所选预设":"导出全部预设"}</button>
+            <button type="button" className="ui-btn ui-btn-outline" onClick={()=>importRef.current?.click()}>导入预设</button>
+            <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={async e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;try{const parsed=JSON.parse(await file.text());if(parsed?.format!=="tutuma-call-visual-preset"||!Array.isArray(parsed.presets))throw new Error("文件格式不正确");if(parsed.kind!==kind)throw new Error("这是另一种通话类型的预设文件，请在对应的美化设置中导入");const incoming=parsed.presets.filter((p:any)=>p&&typeof p.name==="string"&&p.config&&typeof p.config==="object").slice(0,50).map((p:any)=>({id:"call-visual-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name:p.name,config:normalizeCallVisual(kind,p.config)}));if(!incoming.length)throw new Error("文件中没有可导入的预设");persist({...group,presets:[...group.presets,...incoming].slice(0,50)});window.alert(`已导入 ${incoming.length} 个${kind==="video"?"视频":"语音"}通话预设`);}catch(err){window.alert(err instanceof Error?err.message:"导入失败");}}}/>
+          </div>
           <div className="menu-item call-visual-preset-reset-row"><button type="button" className="ui-btn ui-btn-outline call-visual-preset-reset" onClick={()=>{update(defaultCallVisual(kind));setSelected("");setName("");}}>恢复默认参数</button></div>
           </div>}
         </>

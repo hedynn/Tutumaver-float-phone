@@ -23,9 +23,9 @@ function buildSrcDoc(html: string, raw: string, frameId: string, kind: "status" 
         ? withRaw
         : `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head><body>${withRaw}</body></html>`;
     const serializedRaw = serializeForInlineScript(raw);
-    const inject = `<script>window.STATUS_RAW=${serializedRaw};window.STORY_RAW=${serializedRaw};window.STORY_TAIL_KIND=${JSON.stringify(kind)};${kind === "theater" ? `window.THEATER_RAW=${serializedRaw};` : ""}</` + `script>`;
+    const inject = `${kind === "theater" ? "<style>:where(body){margin:0}</style>" : ""}<script>window.STATUS_RAW=${serializedRaw};window.STORY_RAW=${serializedRaw};window.STORY_TAIL_KIND=${JSON.stringify(kind)};${kind === "theater" ? `window.THEATER_RAW=${serializedRaw};` : ""}</` + `script>`;
     return /<head[\s>]/i.test(base)
-        ? base.replace(/<head([^>]*)>/i, `<head$1>${inject}`)
+        ? base.replace(/<head([^>]*)>/i, (head) => head + inject)
         : inject + base;
 }
 
