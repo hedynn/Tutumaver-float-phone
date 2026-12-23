@@ -1037,16 +1037,20 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
               <div className="flex flex-col gap-3">
                 {historicalPeriod ? <>
                   <p className="menu-desc">按所选日期和角色记忆生成旧内容，只追加，不覆盖。一次请求，下次照常生成。购物只补浏览与收藏，不改变真实通讯、账本或订单。</p>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="cp-batch-dates">
                     {(["start","end"] as const).map(key => (
-                      <label key={key} className="min-w-0 text-xs">
-                        {key === "start" ? "开始日期" : "结束日期"}
-                        <input type="date" className="cp-batch-date mt-1 block w-full min-w-0 rounded-lg border border-black/10 px-1 py-2 text-sm"
-                          value={historicalPeriod[key]} disabled={batchLoading} onChange={event=>{
-                            const value=event.target.value;
-                            setHistoricalPeriod(current=>current ? {...current,[key]:value} : current);
-                            setBatchStatus(null);
-                          }} />
+                      <label key={key} className="cp-batch-date-row">
+                        <span>{key === "start" ? "开始日期" : "结束日期"}</span>
+                        <span className="cp-batch-date-field" data-empty={!historicalPeriod[key]}>
+                          <input type="date" className="cp-batch-date"
+                            aria-label={key === "start" ? "开始日期" : "结束日期"}
+                            value={historicalPeriod[key]} disabled={batchLoading} onChange={event=>{
+                              const value=event.target.value;
+                              setHistoricalPeriod(current=>current ? {...current,[key]:value} : current);
+                              setBatchStatus(null);
+                            }} />
+                          {!historicalPeriod[key] && <span className="cp-batch-date-placeholder" aria-hidden="true">选择日期</span>}
+                        </span>
                       </label>
                     ))}
                   </div>

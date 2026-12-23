@@ -20949,8 +20949,83 @@
 }
 .modal-dialog.cp-batch-dialog .modal-footer { justify-content: center; }
 .modal-dialog.cp-batch-dialog .modal-footer .ui-btn-outline { background: #f3f3f5; }
-.modal-dialog.cp-batch-dialog .cp-batch-date { box-sizing: border-box; min-width: 0; max-width: 100%; }
-.modal-dialog.cp-batch-dialog .cp-batch-date::-webkit-date-and-time-value { text-align: left; }
+/* Keep native date picking, but give iOS date fields a constrained full row. */
+.modal-dialog.cp-batch-dialog .cp-batch-dates {
+  min-width: 0;
+  border-radius: 12px;
+  background: #f5f5f7;
+  padding: 0 12px;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  min-width: 0;
+  font-size: calc(12.6px * var(--app-text-scale, 1));
+  color: #30343b;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date-row + .cp-batch-date-row {
+  border-top: 1px solid rgba(0,0,0,.08);
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date-row > span:first-child {
+  white-space: nowrap;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-inline-size: 0;
+  max-width: 100%;
+  height: 42px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: #30343b;
+  font: inherit;
+  font-size: max(16px, calc(12.6px * var(--app-text-scale, 1)));
+  text-align: right;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: right;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date-field[data-empty="true"] .cp-batch-date:not(:focus) {
+  color: transparent;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date-field[data-empty="true"] .cp-batch-date:not(:focus)::-webkit-datetime-edit {
+  color: transparent;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date-placeholder {
+  position: absolute;
+  inset: 0 2px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 22px;
+  color: #777a80;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date:focus + .cp-batch-date-placeholder {
+  visibility: hidden;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date:focus-visible {
+  outline: 2px solid #8e8e93;
+  outline-offset: -2px;
+  border-radius: 6px;
+}
 .cp-chat-module .cp-chat-ios-header.is-home-header {
   display: flex;
   align-items: center;

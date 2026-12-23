@@ -1540,6 +1540,39 @@ function runDueReactions() {
     scheduleReactionWake();
 }
 
+// Cosmetic copy edits should not invalidate work already generated for the post.
+// Do not erase words, digits, internal punctuation, flags or numbered keycaps.
+// New/replaced emoji and emoji-only posts are not safe to assume equivalent.
+function preparedPostComparableText(content: string): { text: string; emoji: string[] } {
+    const emoji: string[] = [];
+    const text = content.normalize("NFC")
+        .replace(/\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?(?:[\u{E0020}-\u{E007E}]+\u{E007F})?(?:\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?)*/gu,
+            cluster => {
+                if (!/\p{Emoji_Presentation}|\uFE0F|[❤☺☹]/u.test(cluster)) return cluster;
+                // Keep text-presentation symbols and country/subdivision flags significant.
+                if (cluster.includes("\uFE0E") || /[\u{E0020}-\u{E007F}]/u.test(cluster)) return cluster;
+                emoji.push(cluster);
+                return "";
+            })
+        .replace(/\s+/g, " ").trim()
+        .replace(/(\p{Script=Han}) +(?=\p{Script=Han})/gu, "$1")
+        .replace(/ *([，。！？；：]) */g, "$1")
+        .replace(/[。.!！…]+$/u, "").trim();
+    return { text, emoji };
+}
+
+function isPreparedPostContentCurrent(original: string, current: string): boolean {
+    if (typeof original !== "string" || typeof current !== "string") return false;
+    if (original === current) return true;
+    const old = preparedPostComparableText(original);
+    const next = preparedPostComparableText(current);
+    if (!/[\p{L}\p{N}]/u.test(old.text) || old.text !== next.text) return false;
+    // Remaining emoji must be a subsequence of the original: deletion, not substitution.
+    let index = 0;
+    for (const cluster of old.emoji) if (next.emoji[index] === cluster) index++;
+    return index === next.emoji.length;
+}
+
 async function executeReactionTask(task: PendingReaction) {
     const chars = loadCharacters();
     const posts = loadMomentPosts();
@@ -1550,7 +1583,8 @@ async function executeReactionTask(task: PendingReaction) {
 
     if (task.type === "prepared_npc" || task.type === "prepared_reply") {
         if (isUserPost || post.authorId !== task.characterId || !task.originalPost ||
-            post.content !== task.originalPost.content || post.photoDescription !== task.originalPost.photoDescription) return;
+            !isPreparedPostContentCurrent(task.originalPost.content, post.content) ||
+            post.photoDescription !== task.originalPost.photoDescription) return;
     }
     switch (task.type) {
         case "prepared_npc": {
