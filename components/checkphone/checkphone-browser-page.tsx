@@ -14,7 +14,7 @@ import type { Character } from "@/lib/character-types";
 import type { CheckPhoneBrowserPayload, CheckPhoneSnapshot } from "@/lib/checkphone-config";
 import { generateCheckPhoneBrowser } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { chooseCheckPhoneBrowserTheme, getCheckPhoneMapHeadline, splitCheckPhoneMapParagraph } from "@/lib/checkphone-browser-presentation";
+import { chooseCheckPhoneBrowserTheme, getCheckPhoneMapHeadline, recoverCheckPhoneBrowserHeadline, splitCheckPhoneMapParagraph } from "@/lib/checkphone-browser-presentation";
 
 type CheckPhoneBrowserPageProps = { character: Character; onBack: () => void };
 
@@ -91,15 +91,19 @@ function identifySite(item: SafariPageItem) {
   const candidate = readBrowserText(item.siteTitle || "").title.trim();
   const title = readBrowserText(item.title).title.trim();
   const name = /https?:|www\.|[a-z0-9-]+\.[a-z]{2,}\b|^未记录网址$/i.test(candidate)
-    || candidate === title || candidate.toLowerCase() === host.split(".")[0]
+    || candidate.toLowerCase() === host.split(".")[0]
     || /^(?:网站名称|网页|未知|首页|weather|smart|www|index|home|example|portal|mobile|web|site)$/i.test(candidate) ? "" : candidate;
   const category = "categoryLabel" in item ? item.categoryLabel : "";
   if (/^smart\./i.test(host) && /家居|家电|温控|门锁|新风/.test([title, category, name, item.content?.slice(0, 300)].join(" "))) {
-    return { host, name, theme: "home" as const };
+    return { host, path, name: name === title ? "" : name, theme: "home" as const };
   }
-  return { host, name, theme: chooseCheckPhoneBrowserTheme({
-    title, category, publisher: name, hostname: host, path, content: item.content,
-  }, classifySiteLabel) };
+  const independentName = name === title ? "" : name;
+  const theme = chooseCheckPhoneBrowserTheme({
+    title, category, publisher: independentName, hostname: host, path, content: item.content,
+  }, classifySiteLabel);
+  // A duplicate saved site name is useful only with explicit page subject evidence.
+  const recovered = name === title && readReaderTitle(item, { name, theme, path }).title !== title;
+  return { host, path, name: recovered ? name : independentName, theme };
 }
 
 type Identity = ReturnType<typeof identifySite>;
@@ -118,6 +122,14 @@ function indexSites(items: SafariPageItem[]) {
     if (!site.name) site.name=brands.get(site.host+"|"+site.theme) || "";
   }
   return records;
+}
+
+function readReaderTitle(item: SafariPageItem, site: { name: string; theme: SafariTheme; path: string }) {
+  const title = readBrowserText(item.title);
+  if (title.translation || (site.theme !== "map" && site.theme !== "health")) return title;
+  const content = normalizeBilingualTextInput(item.content || "");
+  const recovered = recoverCheckPhoneBrowserHeadline(title.title, site.name, site.theme, content, site.path);
+  return recovered === title.title || splitBilingualText(content) ? title : { ...title, title: recovered };
 }
 
 function SiteIcon({ theme }: { theme: SafariTheme }) {
@@ -408,7 +420,7 @@ function FoodMasthead({ name, section, heading, facts, cover }: { name: string; 
 }
 
 function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity }) {
-  const title = readBrowserText(item.title);
+  const title = readReaderTitle(item, site);
   const { theme, name } = site;
   if (Object.prototype.hasOwnProperty.call(extensions,theme) || theme==="neutral" || theme==="social") {
     return <ReaderFeature key={item.id} item={item} site={site}/>;
@@ -423,6 +435,7 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const parts = title.title.match(/^(.{2,24}[一-鿿])\s+([一-鿿].{3,})$/);
   const health = theme === "health";
   const mapHeading = theme === "map" ? getCheckPhoneMapHeadline(title.title) : undefined;
+  if (mapHeading && title.title !== readBrowserText(item.title).title) mapHeading.section = "地点详情";
   const question = health && /[?？]|[吗呢么]$|能否|是否|怎么办|如何|为什么|怎么/.test(title.title);
   const heading = <><h1>{parts && (theme==="guide" || theme==="military")
     ? <>{parts[1]}{theme==="military" && <br/>}<span>{parts[2]}</span></> : mapHeading?.title ?? title.title}</h1>
@@ -609,8 +622,8 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   const history = payload?.history ?? [];
   const bookmarks = payload?.bookmarks ?? [];
   const query = searchText.trim().toLocaleLowerCase();
-  const visibleHistory = history.filter((item) => !query || `${item.title} ${item.urlLabel}`.toLocaleLowerCase().includes(query));
-  const visibleBookmarks = bookmarks.filter((item) => !query || `${item.title} ${item.urlLabel} ${item.categoryLabel}`.toLocaleLowerCase().includes(query));
+  const visibleHistory = history.filter((item) => !query || `${item.title} ${readReaderTitle(item, siteOf(item)).title} ${item.urlLabel}`.toLocaleLowerCase().includes(query));
+  const visibleBookmarks = bookmarks.filter((item) => !query || `${item.title} ${readReaderTitle(item, siteOf(item)).title} ${item.urlLabel} ${item.categoryLabel}`.toLocaleLowerCase().includes(query));
   const visibleItems = activeTab === "history" ? visibleHistory : visibleBookmarks;
   const formatVisitedAt = (value: string) => {
     const date = new Date(value);
@@ -620,7 +633,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   const restoreList = useCallback((node: HTMLDivElement | null) => {
     if (node && !selectedItem) node.scrollTop = offsets.current[activeTab];
   }, [activeTab, selectedItem]);
-  const articleTitle = selectedItem ? readBrowserText(selectedItem.title) : null;
+  const articleTitle = selectedItem ? readReaderTitle(selectedItem, siteOf(selectedItem)) : null;
   const ordinary = (
     <div className={`cp-browser-module cp-safari-module${selectedItem ? " is-reading" : ""}`}>
       <div key={selectedItem ? `detail:${selectedItem.id}` : "list"} className="cp-safari-content" ref={restoreList}
@@ -675,7 +688,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
-                      <span className="cp-safari-row-title truncate">{readBrowserText(item.title).title}</span>
+                      <span className="cp-safari-row-title truncate">{readReaderTitle(item, siteOf(item)).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
                       {item.content?.trim() ? <span className="cp-safari-row-snippet">{readBrowserText(item.content).title}</span> : null}
                       <time className="cp-safari-row-time">{formatVisitedAt(item.createdAt)}</time>
@@ -691,7 +704,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                   <button type="button" className="cp-safari-row-main" onClick={() => { setSelectedItem(item); setForwardItem(null); }}>
                     <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
-                      <span className="cp-safari-row-title truncate">{readBrowserText(item.title).title}</span>
+                      <span className="cp-safari-row-title truncate">{readReaderTitle(item, siteOf(item)).title}</span>
                       <span className="cp-safari-row-url">{item.urlLabel}</span>
                       {item.content?.trim() && item.content.trim()!==item.title.trim() && <span className="cp-safari-row-snippet">{readBrowserText(item.content).title.replace(/^(?:#{2,6}|[-•])\s+/gm,"").replace(/\s+/g," ")}</span>}
                     </span>

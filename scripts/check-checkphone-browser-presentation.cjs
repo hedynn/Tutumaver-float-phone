@@ -24,7 +24,7 @@ function transpile(path, extra = "", extraImports = {}) {
 
 const bilingual = transpile("lib/bilingual-text.ts");
 const presentation = transpile("lib/checkphone-browser-presentation.ts");
-const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite, SafariWebpage };", {
+const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite, SafariWebpage, readReaderTitle };", {
   "./checkphone-history": {},
   "@/lib/bilingual-text": bilingual,
   "@/lib/checkphone-browser-presentation": presentation,
@@ -85,6 +85,43 @@ assert.equal(presentation.getCheckPhoneMapHeadline("从老街到音乐厅的换�
 assert.equal(presentation.getCheckPhoneMapHeadline("江城 老城区历史与交通变迁").title, "江城 老城区历史与交通变迁");
 assert.equal(presentation.splitCheckPhoneMapParagraph("地点：老街；停车场：B1").length, 2);
 assert.equal(presentation.splitCheckPhoneMapParagraph("地点：").map(part => part.text).join(""), "地点：");
+// New-vs-old screenshot shapes: both classify correctly, but the new record
+// put the publisher in its title while the body still has its real subject.
+const wrongMap = item("高德地图", "amap.com/place/school", "高德地图",
+  "地点：新城图书馆（东门）\n营业与开放：周一至周五 08:00 - 18:00\n入口信息：从东门进入。\n停车信息：地下一层。");
+const wrongHealth = item("丁香医生", "dxy.com/article/question", "丁香医生",
+  "常见问题：换季时为什么容易打喷嚏？\n护理建议：此处为示例正文。");
+const otherHealth = item("示例健康中心", "health.example/article/question", "示例健康中心",
+  "常见问题：换季时如何保持良好睡眠？\n护理建议：此处为示例正文。");
+for (const [page, brand, expected] of [
+  [wrongMap, "高德地图", "新城图书馆（东门）"],
+  [wrongHealth, "丁香医生", "换季时为什么容易打喷嚏？"],
+  [otherHealth, "示例健康中心", "换季时如何保持良好睡眠？"],
+]) {
+  const html = markup(page);
+  assert.match(html, new RegExp("<h1>" + expected.replace(/[？?]/g, "[？?]") + "</h1>"));
+  assert.ok(html.includes(brand));
+  assert.equal(page.title, brand, "saved record is not rewritten");
+}
+assert.equal((markup(wrongMap).match(/class="cp-place-detail"/g) || []).length, 4);
+assert.match(markup(wrongHealth), /读者提问/);
+assert.match(markup(wrongHealth), /健康解答/);
+for (const text of ["地点：东门；营业与开放：周一", "地点：东门\\n营业与开放：周一", "地点: 东门\n营业与开放: 周一"]) {
+  assert.match(markup({...wrongMap, content:text}), /<h1>东门<\/h1>/);
+}
+for (const content of ["地点：Library | 图书馆", "地点：第一处\n地点：第二处"]) {
+  const page={...wrongMap,content};
+  assert.equal(reader.readReaderTitle(page,reader.identifySite(page)).title,"高德地图");
+}
+const bilingualHeading={...wrongMap,title:"A map | 高德地图"};
+assert.equal(reader.readReaderTitle(bilingualHeading,reader.identifySite(bilingualHeading)).translation,"高德地图");
+
+const duplicatedRealTitle = item("换季健康护理指南", "dxy.com/article/guide", "换季健康护理指南", "常见问题：如何保持舒适？");
+assert.match(markup(duplicatedRealTitle), /<h1>换季健康护理指南<\/h1>/);
+const homepage = item("丁香医生", "dxy.com", "丁香医生", "常见问题：如何联系我们？");
+assert.match(markup(homepage), /<h1>丁香医生<\/h1>/);
+assert.equal(presentation.recoverCheckPhoneBrowserHeadline("已有真实标题", "丁香医生", "health", wrongHealth.content, "/article/question"), "已有真实标题");
+assert.equal(presentation.recoverCheckPhoneBrowserHeadline("高德地图停车指南", "高德地图", "map", wrongMap.content, "/place/school"), "高德地图停车指南");
 console.log("PASS saved Check Phone map and medical reader, collision classification, place details and content retention");
 
 const foodMenu = markup(item("老街火锅店菜单", "food.example/menu", "食记",

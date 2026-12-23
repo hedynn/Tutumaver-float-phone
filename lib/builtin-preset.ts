@@ -1,4 +1,4 @@
-import { readerPrompt } from "./browser-page-prompt";
+import { readerPrompt, readerHeadlinePrompt } from "./browser-page-prompt";
 import { CALENDAR_SCHEDULE_CONTRACT } from "./calendar-generation-prompt";
 // lib/builtin-preset.ts
 // Factory function for the built-in default preset.
@@ -2097,7 +2097,7 @@ export function createBuiltinPreset(): PresetConfig {
                     "- 不要每次都完全重置成陌生的浏览习惯",
                     "",
                     readerPrompt,
-                    "- 历史和收藏尽量填写短而自然的[网站名称]，同一域名沿用相同站名。站名、域名、标题、正文要相符，避免把网址、搜索词或文章标题当站名。不确定可留空。",
+                    readerHeadlinePrompt,
                     "输出格式：",
                     "#历史记录",
                     "",

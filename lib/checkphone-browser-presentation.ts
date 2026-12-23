@@ -38,6 +38,39 @@ export function chooseCheckPhoneBrowserTheme<T>(
   return "neutral";
 }
 
+/** Recover a display heading only when the saved title is the site's own name
+ * and the body contains an explicit subject. Never rewrite saved text. */
+export function recoverCheckPhoneBrowserHeadline(title: string, publisher: string, theme: string, content: string, path: string): string {
+  if (theme !== "map" && theme !== "health") return title;
+  // A home page or a general FAQ can legitimately use the site name as its title.
+  if (!path || /^\/(?:index(?:\.[a-z0-9]+)?|home|faq|help)?\/?$/i.test(path)) return title;
+  const samePublisher = !!publisher && title.trim() === publisher.trim();
+  const knownPublisher = theme === "map" ? mapPublisher : healthPublisher;
+  // The publisher patterns also accept suffixes for classification. Recovery
+  // needs the entire publisher name, not a real headline beginning with it.
+  const matched = title.trim().match(knownPublisher);
+  const exactKnownBrand = matched?.[0].trim() === title.trim();
+  // A cloned siteTitle may itself be the correct article title. For unfamiliar
+  // names require an explicit institution/source-like name, not a topic label.
+  const sourceName = theme === "health"
+    ? /^(?:[^？?：:；;]{2,24})(?:医院|健康中心|医疗中心|医学中心|健康网|诊所|健康科普网|健康频道)$/
+    : /^(?:[^？?：:；;]{2,18})(?:地图|导航)$/;
+  const titleLooksLikeTopic = /指南|建议|护理|注意事项|攻略|问答|怎么|如何|为什么|是否|能否|[？?]/.test(title);
+  if (!exactKnownBrand && !(samePublisher && sourceName.test(title.trim()) && !titleLooksLikeTopic)) return title;
+  const lines = content.split(/\r?\n/).slice(0, 6);
+  const candidates = theme === "map"
+    ? lines.flatMap(line => splitCheckPhoneMapParagraph(line).flatMap(part =>
+        part.type === "detail" && part.kind === "address" && /^(?:地点名称|地点|目的地)$/.test(part.label)
+          ? [part.text.replace(/[；;。]$/, "").trim()] : []))
+        .filter(value => value.length >= 2 && value.length <= 80 && !/[；;。\n]/.test(value))
+    : lines.flatMap(line => {
+        const value = line.trim().match(/^(?:常见问题|读者提问|问题)[：:]\s*(.{4,150}[？?])$/)?.[1]?.trim();
+        return value ? [value] : [];
+      });
+  const distinct = [...new Set(candidates)].filter(value => value !== title.trim() && value !== publisher.trim());
+  return distinct.length === 1 ? distinct[0] : title;
+}
+
 const mapTitleQualifier = /(?:营业时间|开放时间|周边停车场(?:位置)?|附近停车场(?:位置)?|停车场位置|停车(?:入口|指引|信息|位置)|入口信息|入场方式|到达方式|地点详情|地址(?:与路线)?|交通(?:与限行提示|指南|提示|信息)|导航攻略|路线(?:指南|指引|详情)?)\s*[:：]?/;
 const titleDivider = /\s*[｜|·：:，、；;]\s*|\s+/;
 const startQualifier = new RegExp("^(?:" + mapTitleQualifier.source + ")");
@@ -65,8 +98,8 @@ export type CheckPhoneMapParagraphPart =
   | { type: "detail"; kind: CheckPhoneMapDetailKind; label: string; text: string };
 
 const mapLabels: Record<CheckPhoneMapDetailKind, RegExp> = {
-  address: /^(?:地点|详细地址|地址|所在位置|导航地址|目的地)$/,
-  hours: /^(?:营业时间|对外开放时间|开放时间|营业时段|开放时段|营业时刻)$/,
+  address: /^(?:地点|地点名称|详细地址|地址|所在位置|导航地址|目的地)$/,
+  hours: /^(?:营业时间|营业与开放|营业及开放|对外开放时间|开放时间|营业时段|开放时段|营业时刻)$/,
   entrance: /^(?:入口信息|出入口|入口|入场方式|步行入口|进场路线|主入口|入口指引)$/,
   parking: /^(?:停车信息|周边停车场|附近停车场|停车场位置|停车场|停车入口|停车费用|停车方式|停车指引|停车)$/,
   route: /^(?:驾车路线|步行路线|交通方式|到达方式|交通提示|交通信息|限行提示|限行信息|线路|路线|公共交通|导航路线|交通)$/,
