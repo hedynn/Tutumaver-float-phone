@@ -20,7 +20,7 @@ import {
   type MediaCollector,
   type MediaResolver,
 } from "./serializers";
-import { kvEntries, kvGet, kvRemove, kvSetAsync } from "../kv-db";
+import { kvEntries, kvGet, kvClearMatching, kvSetAsync } from "../kv-db";
 import { acceptImportedCheckPhoneRecord, reserveCheckPhoneImport } from "../checkphone-storage";
 import { isCheckPhoneRefreshing } from "../checkphone-refresh-tracker";
 import {
@@ -735,6 +735,11 @@ export async function importSource(
     return result;
   }
 
+  if (payload.dbName === "AiPhoneKvDB") {
+    result.errors.push("键值数据库必须通过键值存档格式导入，不能直接覆盖底层数据库。");
+    return result;
+  }
+
   // Create every store the payload needs in ONE version bump, then write each.
   const db = await ensureStores(
     payload.dbName,
@@ -853,30 +858,18 @@ export async function clearSource(source: DataSource): Promise<ClearResult> {
   }
 
   if (source.type === "kv") {
-    const records = await readKvRecords(source);
-    const db = await openDb("AiPhoneKvDB");
-    if (!db || !Array.from(db.objectStoreNames).includes("entries")) return result;
-    const removedKeys: string[] = [];
     try {
-      const transaction = db.transaction("entries", "readwrite");
-      const store = transaction.objectStore("entries");
-      for (const record of records) {
-        store.delete(record.key);
-        removedKeys.push(record.key);
-        result.removed += 1;
-      }
-      await transactionDone(transaction);
-      for (const key of removedKeys) {
-        kvRemove(key);
-      }
+      result.removed = await kvClearMatching(key => matchesKey(key, source));
     } catch (error) {
       result.errors.push(String(error));
-    } finally {
-      db.close();
     }
     return result;
   }
 
+  if (source.dbName === "AiPhoneKvDB") {
+    result.errors.push("键值数据库必须通过键值数据源清除。");
+    return result;
+  }
   const db = await openDb(source.dbName);
   if (!db) return result;
   try {

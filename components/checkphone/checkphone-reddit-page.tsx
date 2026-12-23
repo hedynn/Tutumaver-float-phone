@@ -1,6 +1,7 @@
 "use client";
 
 import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState, type UIEvent } from "react";
@@ -314,6 +315,14 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
   }
 
   const payload = isRedditPayload(snapshot?.payload ?? null) ? snapshot?.payload ?? null : null;
+  const { posts, comments } = useMemo(() => {
+    const order = (item: { id: string; createdAt: string }) =>
+      checkPhoneRecordDate(checkPhoneHistoricalDayFromId(item.id) || item.createdAt).order;
+    return {
+      posts: sortCheckPhoneRecords(payload?.posts ?? [], order),
+      comments: sortCheckPhoneRecords(payload?.comments ?? [], order),
+    };
+  }, [payload]);
   const displayName = payload?.profile.name || character.name || "Redditor";
   const displayHandle = normalizeRedditHandle(payload?.profile.handle ?? "", displayName);
   const avatarInitial = getProfileInitial(displayName, displayHandle);
@@ -431,7 +440,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
 
             {selectedTab === "posts" && (
               <section className="cp-reddit-feed">
-                {payload.posts.map((post) => (
+                {posts.map((post) => (
                   historyTools.row("posts", post, <RedditPostCard key={post.id} post={post} />)
                 ))}
               </section>
@@ -439,7 +448,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
 
             {selectedTab === "comments" && (
               <section className="cp-reddit-feed">
-                {payload.comments.map((comment) => (
+                {comments.map((comment) => (
                   historyTools.row("comments", comment, <RedditCommentCard key={comment.id} comment={comment} />)
                 ))}
               </section>

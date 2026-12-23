@@ -19,7 +19,7 @@ const functions=[
  "parseEmailBlockPayload","parseBlockBoolean","normalizeEmailPayload","buildEmailPreview",
  "DOUBAN_ACTIVITY_LABELS","DOUBAN_ACTIVITY_TYPE_MAP","normalizeDoubanActivityType","normalizeDoubanPayload",
 ];
-const extraRoots=["Music","Douyin","Instagram","Xiaohongshu","Weibo","Shopping"]
+const extraRoots=["Music","Douyin","Instagram","Xiaohongshu","Weibo","Shopping","Chat","Messages","Phone","Telegram","Takeout"]
  .flatMap(name=>["parse"+name+"BlockPayload","normalize"+name+"Payload"]);
 const declarations=new Map(src.statements.flatMap(node=>ts.isFunctionDeclaration(node)&&node.name ? [[node.name.text,node]] :
  ts.isVariableStatement(node) ? node.declarationList.declarations.map(d=>[d.name.getText(src),node]) : []));
@@ -33,7 +33,7 @@ class MidnightInShanghai extends Date {
   constructor(...args){super(...(args.length ? args : ["2026-12-22T00:15:00+08:00"]));}
 }
 const read=new Function("stripJsonWrapperNoise","parseCheckPhoneMetricValue","BROWSER_SITE_TITLE_LABELS","Date","attachYoutubeNativeRefs","formatSnapshotSummary","CHECKPHONE_APP_SPECS","splitBilingualText","normalizeBilingualTextInput",code+";return {"+functions.join(",")+"}")(
- x=>x,x=>x===""||x==null?NaN:Number(x),[],MidnightInShanghai,()=>{throw new Error("should never attach native references in history");},()=>"",Object.fromEntries(["youtube","bilibili","steam","email","music","douyin","instagram","xiaohongshu","weibo","shopping"].map(id=>[id,{label:id}])),()=>null,x=>x);
+ x=>x,x=>x===""||x==null?NaN:Number(x),[],MidnightInShanghai,()=>{throw new Error("should never attach native references in history");},()=>"",Object.fromEntries(["youtube","bilibili","steam","email","music","douyin","instagram","xiaohongshu","weibo","shopping","chat","messages","phone","telegram","takeout"].map(id=>[id,{label:id}])),()=>null,x=>x);
 const notes=Array.from({length:15},(_,i)=>`#备忘录${i+1}\n[标题]纸张记录 ${i+1}\n[时间]2026-11-10\n[正文]一段完整正文。`).join("\n");
 const noteDraft=read.parseNotesBlockPayload(notes).parsed;
 assert.equal(read.normalizeNotesPayload(noteDraft).notes.length,9);
@@ -57,17 +57,20 @@ assert.equal(read.normalizeBrowserPayload({history:[{title:"手作记录",create
 const legacyDouban={myGroups:[{id:"fake",name:"不补小组",coverIcon:"杯",memberCount:20,latestUpdate:"组内新活动",updatedAt:"2026-11-10"}]};
 assert.equal(read.normalizeDoubanPayload(legacyDouban).activities.length,1);
 assert.equal(read.normalizeDoubanPayload(legacyDouban,true),null,"historical groups must not be converted into an activity");
+assert.equal(read.normalizeDoubanPayload({...douban,...legacyDouban},true).activities.length,20,"unsupported legacy groups do not discard valid historical activities");
 const poison={...douban,profile:{name:"虚构资料",bio:"不许写入",followerCount:999}};
 assert.equal(read.normalizeDoubanPayload(poison,true).profile.followerCount,0);
 assert.notEqual(read.normalizeDoubanPayload(poison,true).profile.name,"虚构资料");
 const shelf=(n,author)=>`#书架${n}\n[书名]同名书\n[作者]${author}\n[图标]📚\n[状态]reading\n[进度]少量\n[简介]一册虚构书目。\n[标签]笔记`;
 const readText=[shelf(1,"作者甲"),shelf(2,"作者乙"),
+ "#书摘1\n[书名]同名书\n[作者]作者乙\n[摘录]旧书摘\n[章节]第一章\n[注记]旧的读后感",
+ "#书摘2\n[书名]同名书\n[摘录]不误关联\n[章节]第一章\n[注记]未知作者",
  "#笔记1\n[书名]同名书\n[作者]作者乙\n[标题]作者明确\n[正文]独立的笔记。\n[时间]2026-11-10",
  "#笔记2\n[书名]同名书\n[标题]作者不明\n[正文]不应误连。\n[时间]2026-11-10"
 ].join("\n");
 const reading=read.normalizeReadingPayload(read.parseReadingBlockPayload(readText,true).parsed,true);
 assert.equal(reading.notes.length,1);
-assert.equal(reading.notes[0].bookId,reading.libraryBooks[1].id);
+assert.equal(reading.notes[0].bookId,reading.libraryBooks[1].id);assert.equal(reading.highlights.length,1);assert.equal(reading.highlights[0].bookId,reading.libraryBooks[1].id);
 assert.equal(read.normalizeReadingPayload(read.parseReadingBlockPayload(readText).parsed).notes.length,2,"normal reading parsing unchanged");
 const youtube="#观看记录\n##视频1\n[标题]纸艺教程\n[频道]手作频道\n[时间]2026-11-10\n[时长]03:22\n[播放量]0\n[看到哪了]01:20 / 03:22\n[当时状态]试着跟着做。\n[感受]和笔记很搭。\n#关联作品\n##视频1\n[作品ID]video:real";
 const parsedYoutube=read.parseCheckPhoneBatchAppOutput("youtube",youtube,"role","角色",{source:null});
@@ -76,6 +79,11 @@ assert.equal(parsedYoutube.payload.watchHistory[0].createdAt,"2026-11-10");
 assert.doesNotMatch(parsedYoutube.payload.watchHistory[0].feeling,/作品ID/);
 assert.equal(parsedYoutube.payload.nativeRefs,undefined);
 assert.equal(parsedYoutube.payload.watchLater.length,0);
+const laterOnly="#稍后观看\n##视频1\n[标题]还没看过\n[频道]手作频道\n[时间]2026-11-10\n[时长]03:22\n[播放量]0\n[稍后原因]以后看\n[感受]感兴趣";
+assert.equal(read.parseCheckPhoneBatchAppOutput("youtube",laterOnly,"role","角色",{source:null}).payload.watchLater.length,1);
+assert.equal(read.parseCheckPhoneBatchAppOutput("youtube",laterOnly.replace("稍后观看","赞过的视频").replace("稍后原因","喜欢原因"),"role","角色",{source:null}).payload.likedVideos.length,1);
+const highlightsOnly="#精选动态\n"+Array.from({length:7},(_,i)=>`##精选动态${i+1}\n[标题]旧精选${i+1}\n[图标]纸\n[内容]曾经整理的小册子${i+1}`).join("\n");
+assert.equal(read.parseCheckPhoneBatchAppOutput("instagram",highlightsOnly,"role","角色",{source:null}).payload.highlights.length,7);
 const bili="#观看记录\n##视频1\n[标题]纸艺\n[UP主]手作号\n[图标]纸\n[画面描述]桌上有折纸。\n[时间]2026-11-10\n[时长]03:22\n[播放量]0\n[看到哪了]01:20 / 03:22\n[当时状态]边看边折。\n[感受]容易跟上。";
 assert.equal(read.parseCheckPhoneBatchAppOutput("bilibili",bili,"role","角色",{source:null}).payload.watchHistory[0].createdAt,"2026-11-10");
 const play="#最近在玩\n##游戏1\n[游戏名]纸页之谜\n[图标]纸\n[类型]解谜\n[总时长]8\n[近两周时长]3\n[进度]32\n[上次游玩]2026-11-10\n[状态]在玩\n[感想]关卡不赶时间。";
@@ -104,3 +112,30 @@ for(const [app,raw,field] of extraCases){
 }
 console.log("PASS 9 expanded tagged parser formats: B站, Steam, email, music, Douyin, Instagram, Xiaohongshu, Weibo, shopping.");
 console.log("PASS actual history-mode tagged records: Notes 15, Photos 28/7 albums, Reddit post-only, Douban 20; ordinary caps/requirements unchanged");
+
+const histChat="#补充会话1\n[名称]纸艺好友\n[标签]同学\n[消息1方向]incoming\n[消息1时间]2026-11-10\n[消息1正文]旧纸票根\n[消息2时间]2026-11-11\n[消息2正文]方向不明";
+const chatResult=read.parseCheckPhoneBatchAppOutput("chat",histChat,"role","角色",{source:null}).payload;
+assert.equal(chatResult.conversations.length,1);
+assert.equal(chatResult.conversations[0].messages.length,1);
+assert.equal(chatResult.conversations[0].messages[0].timeLabel,"2026-11-10");
+const histSms="#线程\n##线程1\n[发送人]纸艺好友\n[类型]personal\n[时间]2026-11-10\n[消息1正文]历史短信\n[消息1时间]2026-11-10\n[消息1方向]incoming\n[消息2正文]不知哪天\n[消息2方向]incoming\n[消息3正文]不知方向\n[消息3时间]2026-11-10";
+const smsResult=read.parseCheckPhoneBatchAppOutput("messages",histSms,"role","角色",{source:null}).payload;
+assert.equal(smsResult.threads[0].messages.length,1);
+assert.equal(smsResult.threads[0].messages[0].timeLabel,"2026-11-10");
+const histPhone="#最近通话\n"+Array.from({length:15},(_,i)=>`##通话${i+1}\n[姓名]纸艺好友\n[时间]2026-11-10\n[方向]来电\n[内容]以前聊纸张 ${i}`).join("\n");
+const phoneResult=read.parseCheckPhoneBatchAppOutput("phone",histPhone,"role","角色",{source:null}).payload;
+assert.equal(phoneResult.recents.length,15);
+assert.equal(phoneResult.recents[0].createdAt,"2026-11-10");
+console.log("PASS actual NPC historical chat, SMS, phone tagged parsers: no native merge, missing dates/directions not synthesized, 15 call entries");
+
+const tg=(i)=>`#会话${i}\n[标题]纸艺社${i}\n[类型]direct\n[消息1作者]纸艺社${i}\n[消息1类型]text\n[消息1方向]incoming\n[消息1时间]2026-11-10\n[消息1正文]折纸笔记\n[消息2作者]纸艺社${i}\n[消息2时间]2026-11-10\n[消息2正文]无方向`;
+const tgRaw=Array.from({length:15},(_,i)=>tg(i+1)).join("\n");
+const tgHist=read.parseCheckPhoneBatchAppOutput("telegram",tgRaw,"role","角色",{source:null}).payload;
+assert.equal(tgHist.threads.length,15);assert.equal(tgHist.threads[0].messages.length,1);
+assert.equal(read.parseCheckPhoneBatchAppOutput("telegram",tgRaw,"role","角色").payload.threads.length,12);
+const order=i=>`##订单${i}\n[店铺]咖啡店${i}\n[时间]2026-11-10\n[图标]茶\n[状态]已完成\n[金额]18\n[商品1]咖啡\n[商品1图标]茶\n[情境]休息\n[心声]想喝咖啡`;
+const takeoutRaw="#饮品\n"+Array.from({length:26},(_,i)=>order(i+1)).join("\n");
+const takeHist=read.parseCheckPhoneBatchAppOutput("takeout",takeoutRaw,"role","角色",{source:null}).payload;
+assert.equal(takeHist.orders.length,26);assert.equal(read.parseCheckPhoneBatchAppOutput("takeout",takeoutRaw,"role","角色").payload.orders.length,24);
+assert.equal(read.parseCheckPhoneBatchAppOutput("takeout","#饮品\n"+order(1).replace("[金额]18",""),"role","角色",{source:null}).payload?.orders.length??0,0);
+console.log("PASS Telegram explicit direction and history cap removal, Takeout numeric amount and cap removal");

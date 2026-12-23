@@ -2,7 +2,8 @@ import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { loadCharacters } from "./character-storage";
 import { characterChatFriends, loadCharacterWorldGroups } from "./character-world-storage";
 import { loadUserIdentities, resolveUserIdentity } from "./settings-storage";
-import { loadChatSessions } from "./chat-storage";
+import { loadChatContacts, loadChatSessions } from "./chat-storage";
+import { resolveChatCharacterDisplayName } from "./chat-profile-storage";
 import { loadSms } from "./sms-storage";
 import type { CheckPhoneChatConversation, CheckPhoneMessageThread, CheckPhoneCallLog } from "./checkphone-config";
 const KEY="ai_phone_shared_communications_v1";
@@ -19,6 +20,46 @@ export function isUserCommunicationName(owner:string,name:string):boolean {
  const label=norm(name);
  return labels.some(value=>label===value || (value.length>=2 && label.startsWith(value) && /^[（(【\[]/.test(name.slice(value.length).trim())));
 }
+/** Historical simulations are local NPC content only, never shared/native communication.
+ * Capture before and after the response so a changed alias or real group cannot be bypassed.
+ * No current communication bodies are loaded or disclosed to the model here.
+ */
+export function buildCheckPhoneHistoricalCommunicationPolicy(owner:string) {
+ const chars=loadCharacters();
+ const sessions=loadChatSessions();
+ const contacts=loadChatContacts();
+ const sms=loadSms();
+ const userIdentities=loadUserIdentities();
+ const identityKey=(s:string)=>s.normalize("NFKC").replace(/[\p{P}\p{Z}\s]/gu,"").toLowerCase();
+ const keys=(values:Array<string|undefined|null>)=>new Set(values.filter((v):v is string=>!!v?.trim()).map(identityKey).filter(Boolean));
+ const blockedUsers=keys(["用户","user","{{user}}","我","你","您","本人",
+  ...userIdentities.flatMap(i=>[i.name,i.id]),
+  sms.realNumber,...sms.identities.map(i=>i.number),...sms.threads.flatMap(t=>[t.number,t.alias,t.characterNumber]),
+  ...Object.values(sms.contactAliases??{}),...Object.values(sms.characterNumbers??{}),
+  ...sessions.flatMap(s=>[s.characterRemarkForUser])]);
+ const characterLabels=(id:string)=>[
+  ...chars.filter(c=>c.id===id).flatMap(c=>[c.id,c.name,c.wechatID,resolveChatCharacterDisplayName(c)]),
+  ...contacts.filter(c=>c.characterId===id).map(c=>c.nickname),
+  ...sessions.filter(s=>!s.isGroup&&s.contactId===id).map(s=>s.alias),
+ ];
+ const blockedCharacters=keys(chars.flatMap(c=>characterLabels(c.id)));
+ const ownerLabels=keys(characterLabels(owner));
+ const groupNames=keys(sessions.filter(s=>s.isGroup).flatMap(s=>[s.groupName||"群聊",s.id]));
+ const groupTextBlocked=keys(["用户",...userIdentities.map(i=>i.name)]);
+ // Recognise aliases followed by bracketed qualifiers, or embedded as bracketed names.
+ const matches=(set:Set<string>,name:string)=>[name,...name.split(/[（()）【】\[\]{}:：/|]/)].some(v=>set.has(identityKey(v)));
+ const safeName=(name:string)=>!!identityKey(name)&&!/^\+?[\d（）() -]{5,}$/.test(name.trim());
+ const allowNpcName=(name:string)=>safeName(name)&&!matches(blockedUsers,name)&&!matches(blockedCharacters,name);
+ return {
+  allowNpcName,
+  allowGroupName:(name:string)=>allowNpcName(name)&&!matches(groupNames,name),
+  // The existing group projection does not show groups containing the user name
+  // in a preview or message. Reject those at append time rather than saving invisible records.
+  allowGroupText:(text:string)=>![...groupTextBlocked].some(name=>identityKey(text).includes(name)),
+  isOwnerName:(name:string)=>matches(ownerLabels,name)&&!matches(blockedUsers,name),
+ };
+}
+
 function counterpart(owner:string,name:string){
  const chars=loadCharacters(); const group=loadCharacterWorldGroups().find(g=>g.memberIds.includes(owner));
  const matches=chars.filter(c=>group?.memberIds.includes(c.id)&&norm(c.name)===norm(name));

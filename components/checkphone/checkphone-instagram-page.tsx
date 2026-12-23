@@ -1,6 +1,7 @@
 "use client";
 
 import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
@@ -176,10 +177,13 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
   }
 
   const payload = snapshot?.payload ?? null;
-  const posts = payload?.posts ?? [];
+  const posts = useMemo(
+    () => sortCheckPhoneRecords(payload?.posts ?? [], post => checkPhoneRecordDate(checkPhoneHistoricalDayFromId(post.id) || post.createdAt).order),
+    [payload?.posts],
+  );
   const highlights = payload?.highlights?.length
     ? payload.highlights
-    : posts.slice(0, 5).map((post, index) => ({
+    : (payload?.posts ?? []).slice(0, 5).map((post, index) => ({
       id: `ig_highlight_fallback_${index + 1}`,
       title: post.imageDescription?.split(/\s+/)[0] || post.location || "post",
       coverIcon: post.coverIcon,

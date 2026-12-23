@@ -1,6 +1,7 @@
 "use client";
 
 import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
@@ -65,7 +66,10 @@ function formatCompactHours(value: number): string {
 
 function getTabEntries(payload: CheckPhoneSteamPayload | null, tab: SteamTabId): SteamEntry[] {
   if (!payload) return [];
-  if (tab === "recent") return payload.recentlyPlayed.map((item) => ({ ...item, section: "recent" }));
+  if (tab === "recent") {
+    return sortCheckPhoneRecords(payload.recentlyPlayed, item => checkPhoneRecordDate(checkPhoneHistoricalDayFromId(item.id) || item.lastPlayedAt).order)
+      .map((item) => ({ ...item, section: "recent" }));
+  }
   if (tab === "wishlist") return payload.wishlist.map((item) => ({ ...item, section: "wishlist" }));
   return payload.library.map((item) => ({ ...item, section: "library" }));
 }
@@ -219,7 +223,9 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
     ? [...payload.recentlyPlayed, ...payload.library].reduce((sum, item) => sum + item.totalHours, 0)
     : 0;
   const recentHours = payload
-    ? payload.recentlyPlayed.reduce((sum, item) => sum + item.recentHours, 0)
+    // Recalled entries keep the hours from their historical period for the
+    // detail card, but never count as activity in TODAY's rolling two weeks.
+    ? payload.recentlyPlayed.reduce((sum, item) => sum + (checkPhoneHistoricalDayFromId(item.id) ? 0 : item.recentHours), 0)
     : 0;
 
   return (

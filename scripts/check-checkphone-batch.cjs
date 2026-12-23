@@ -13,7 +13,7 @@ function compile(source, globals = {}) {
   });
   vm.runInNewContext(outputText, {
     exports, require: (id) => { assert.ok(id in imports, id); return imports[id]; },
-    window: {}, console, Error, ...globals,
+    window: {}, console, Error, URL, ...globals,
   });
   return exports;
 }
@@ -24,7 +24,7 @@ function section(source, start, end) {
 }
 
 let rejectNotes = false;
-const kv = new Map(), writes = [], requests = [], native = [];
+const kv = new Map(), writes = [], requests = [], native = [], historicalWalletNative=[];
 imports.dexie = { default: class {
   version() { return { stores() {} }; }
   get snapshots() { return { get: async () => null, put: async row => {
@@ -43,8 +43,9 @@ imports["./bilingual-prompt-defaults"] = {};
 imports["./checkphone-settings"] = compile(read("lib/checkphone-settings.ts"));
 const storage = imports["./checkphone-storage"] = compile(read("lib/checkphone-storage.ts"));
 const tracker = imports["./checkphone-refresh-tracker"] = compile(read("lib/checkphone-refresh-tracker.ts"));
+imports["./checkphone-record-date"]=compile(read("lib/checkphone-record-date.ts"));
 const historical = imports["./checkphone-historical-run"] = compile(read("lib/checkphone-historical-run.ts"));
-let historicalBound;
+let historicalBound, historicalContinuity;
 const source = read("lib/checkphone-engine.ts");
 imports["./checkphone-engine"] = compile(
   section(source, "function uniqueAppIds(", "function normalizeManifest(") +
@@ -52,7 +53,7 @@ imports["./checkphone-engine"] = compile(
   {
     ...storage, ...config, ...historical,
     resolveCheckPhoneConfigs: () => ({ apiConfig: {} }), loadCharacters: () => [],
-    buildCheckPhoneAppMessages: async (id, app, preset, worlds, regex, options) => { historicalBound = options.historicalPeriod; return options.batchAppIds; },
+    buildCheckPhoneAppMessages: async (id, app, preset, worlds, regex, options) => { historicalBound = options.historicalPeriod; historicalContinuity=options.historicalContinuity; return options.batchAppIds; },
     parseCheckPhoneBatchAppOutput: (appId, payload) => ({ appId, payload: payload.startsWith("JSON:") ? JSON.parse(payload.slice(5))[appId] : payload, summary: payload }),
     formatSnapshotSummary: String,
     sendLLMRequest: (api, preset, ids) => new Promise((resolve, reject) => {
@@ -62,7 +63,20 @@ imports["./checkphone-engine"] = compile(
   },
 );
 const prepare = app => () => ({ prompt: app, apply: section => { native.push([app, section]); } });
-imports["./wallet-life-generation"] = { prepareCheckPhoneWalletBatch: prepare("assets") };
+let historicalWalletCommitGate;
+imports["./wallet-life-generation"] = {
+  prepareCheckPhoneWalletBatch: prepare("assets"),
+  prepareCheckPhoneWalletHistoricalBatch:(owner,period)=>({prompt:"historical-wallet-contract",apply:async section=>{
+    assert(section.startsWith("JSON:"));historicalWalletNative.push({owner,period,section});
+    if(historicalWalletCommitGate)await historicalWalletCommitGate(owner);
+    return {count:1,skipped:0};
+  }}),
+};
+let blockedHistoricalNames=["用户","角色"];
+imports["./checkphone-communications"]={buildCheckPhoneHistoricalCommunicationPolicy:()=>{
+  const names=[...blockedHistoricalNames];
+  return {allowNpcName:n=>!names.includes(n),allowGroupName:n=>n!=="真实群聊",allowGroupText:()=>true,isOwnerName:n=>n==="角色"};
+}};
 imports["./twitter-checkphone-bridge"] = { prepareCheckPhoneTwitterBatch: prepare("x") };
 const batch = compile(read("lib/checkphone-batch.ts"));
 const handler = section(read("components/checkphone/checkphone-app.tsx"), "function toggleHistoricalBatchMode(", "const handleBack");
@@ -240,10 +254,10 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   console.log("PASS Check Phone: remount dedup, single completion + native writes, role isolation, reverse-order overlap, external update/clear, explicit retry");
 
   const options={start:"2020-11-01",end:"2020-12-22"};
-  const footerNormal=mount("history-fixture",["phone","notes","youtube"]);
+  const footerNormal=mount("history-fixture",["x","phone","notes","youtube"]);
   footerNormal.toggle();
   assert.equal(footerNormal.state.period.start,"");
-  assert.equal(footerNormal.state.selected.join(),"notes,youtube");
+  assert.equal(footerNormal.state.selected.join(),"phone,notes,youtube");
   const footerBack=mount("history-fixture",["notes"],options);
   footerBack.toggle();
   assert.equal(footerBack.state.period,null);
@@ -270,7 +284,7 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   for(const [id,payload] of Object.entries(existingHistory)) await storage.savePhoneSnapshot({id:role+":"+id,characterId:role,appId:id,payload});
   const oldRequestCount=requests.length;
   await mount(role,["notes"],{start:"2020-02-30",end:dt}).submit();
-  await mount(role,["notes","assets"],options).submit();
+  await mount(role,["notes","x"],options).submit();
   assert.equal(requests.length,oldRequestCount,"invalid dates or unsupported apps must not call a model");
   const historicalRun=mount(role,Object.keys(existingHistory),options);
   const historyTask=historicalRun.submit();
@@ -292,8 +306,8 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   assert.equal(get(role,"notes").notes[0],note);
   assert.equal(get(role,"notes").notes[1].pinned,false);
   assert.equal(get(role,"browser").bookmarks[0],bookmarkExisting);
-  assert.equal(get(role,"browser").history[1].urlLabel,"未记录网址");
-  assert.equal(get(role,"browser").history[1].siteTitle,undefined);
+  assert.equal(get(role,"browser").history[1].urlLabel,"https://not-a-source.example");
+  assert.equal(get(role,"browser").history[1].siteTitle,"假来源");
   assert.equal(historical.checkPhoneHistoricalDayFromId(get(role,"browser").history[1].id),dt);
   assert.equal(get(role,"photos").albums[0],album);
   assert.equal(get(role,"photos").photos[0],photo);
@@ -332,16 +346,98 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
     xiaohongshu:{homeNotes:[histPost],videoNotes:[],myNotes:[]},weibo:{homePosts:[histPost],myPosts:[]},
     email:{emails:[{...histPost,subject:"通用通知",timeLabel:date}]},
     shopping:{recentlyViewed:[{...histPost,merchantLabel:"文具铺"}],savedItems:[],cartItems:[],orders:[]},
+    chat:{conversations:[{id:"conv",name:"纸艺社同学",tagLabel:"补充会话",messages:[bubble("以前一起做手账",date)]}],groups:[],momentsFeed:[],contacts:[]},
+    messages:{threads:[{id:"sms",sender:"纸艺社同学",kind:"personal",messages:[bubble("以前参加纸艺活动",date)]}]},
+    phone:{recents:[{id:"call",name:"纸艺社同学",createdAt:date,direction:"incoming",summary:"聊折页技巧"}],contacts:[],voicemails:[]},
+    telegram:{threads:[{id:"tg",title:"纸艺社同学",kind:"direct",messages:[{id:"msg",authorName:"纸艺社同学",text:"一起折页",createdAt:date,direction:"incoming"}]}]},
+    takeout:{orders:[{id:"food",shopName:"纸艺咖啡",category:"饮品",amount:18,items:[{name:"咖啡"}],status:"已完成",createdAt:date}]},
+    assets:{fixture:"native section"},
+
   };
   const verifiedAll=mount(many,Object.keys(inAll),options);
   const beforeAll=requests.length,allTask=verifiedAll.submit();await tick();
   assert.equal(requests.length,beforeAll+1);
-  assert.equal(requests.at(-1).ids.length,16);
+  assert.equal(requests.at(-1).ids.length,22);
   requests.at(-1).finish("JSON:"+JSON.stringify(inAll));await allTask;
   assert.equal(verifiedAll.state.status.success,true);
-  assert.equal(Object.keys(inAll).filter(id=>!!get(many,id)).length,16);
+  assert.equal(Object.keys(inAll).filter(id=>!!get(many,id)).length,21);
+  assert.equal(get(many,"assets"),undefined,"wallet history is not written as a phone snapshot");
+  assert.equal(historicalWalletNative.length,1);
+  assert.equal(historicalWalletNative[0].owner,many);
+  // Historical wallet commits are asynchronous: the batch must not claim a
+  // settlement or unread marker before the actual write confirms.
+  let signalWallet,failWallet;
+  const enteredWallet=new Promise(resolve=>{signalWallet=resolve});
+  historicalWalletCommitGate=()=>{signalWallet();return new Promise((_,reject)=>{failWallet=reject;});};
+  const failingWallet=mount("wallet-persistence-failure",["assets"],options);
+  const failWalletTask=failingWallet.submit();await tick();
+  requests.at(-1).finish("JSON:"+JSON.stringify({assets:{fixture:"native section"}}));
+  await enteredWallet;
+  assert.equal(failingWallet.state.loading,true);
+  assert.equal(storage.loadCheckPhoneUnreadAppIds("wallet-persistence-failure").length,0);
+  failWallet(new Error("事务保存失败"));await failWalletTask;
+  assert.equal(failingWallet.state.status.success,false);
+  assert.match(failingWallet.state.status.message,/事务保存失败/);
+  assert.equal(storage.loadCheckPhoneUnreadAppIds("wallet-persistence-failure").length,0);
+  historicalWalletCommitGate=undefined;
+  assert.equal(get(many,"chat").conversations[0].messages[0].timeLabel,date);
+  assert.equal(get(many,"messages").threads[0].messages[0].timeLabel,date);
+  assert.equal(historical.checkPhoneHistoricalDayFromId(get(many,"phone").recents[0].id),date);
   assert.equal(get(many,"shopping").orders.length,0);
   assert.equal(get(many,"xiaohongshu").messageThreads.length,0);
-  console.log("PASS 16 eligible apps through actual UI submit, one mocked model response and local snapshot pipeline");
+  blockedHistoricalNames=["过去用户"];
+  const race=mount("identity-race",["chat"],options);
+  const raceTask=race.submit();await tick();
+  blockedHistoricalNames=["现在用户"];
+  requests.at(-1).finish("JSON:"+JSON.stringify({chat:{conversations:[
+    {id:"oldalias",name:"过去用户",tagLabel:"补充会话",messages:[bubble("冒充旧身份",date)]},
+    {id:"newalias",name:"现在用户",tagLabel:"补充会话",messages:[bubble("冒充新身份",date)]},
+    {id:"npc",name:"纸艺好友",tagLabel:"补充会话",messages:[bubble("本地模拟",date)]},
+  ],groups:[],contacts:[],momentsFeed:[]}}));await raceTask;
+  assert.equal(get("identity-race","chat").conversations.length,1);
+  assert.equal(get("identity-race","chat").conversations[0].name,"纸艺好友");
+  // Two consecutive recall requests: the first committed period becomes
+  // context of the second, while newer/future/ordinary native data stays out.
+  const continuationRole="continuation-fixture";
+  const firstPeriod={start:"2020-11-19",end:"2020-11-23"};
+  const secondPeriod={start:"2020-11-24",end:"2020-11-30"};
+  const firstRecall=mount(continuationRole,["notes"],firstPeriod);
+  const beforeContinuation=requests.length, firstRecallTask=firstRecall.submit();await tick();
+  assert.equal(historicalContinuity,"");
+  requests.at(-1).finish("JSON:"+JSON.stringify({notes:{notes:[{id:"old",title:"找纸张",body:"先买了描图纸",updatedLabel:"2020-11-22"}]}}));await firstRecallTask;
+  const captured=get(continuationRole,"notes");
+  const secondRecall=mount(continuationRole,["notes"],secondPeriod);
+  const secondRecallTask=secondRecall.submit();await tick();
+  assert.match(historicalContinuity,/此前 2020-11-22.*找纸张.*先买了描图纸/);
+  requests.at(-1).finish("JSON:"+JSON.stringify({notes:{notes:[{id:"old",title:"试装订",body:"用之前买的描图纸试折页",updatedLabel:"2020-11-26"}]}}));await secondRecallTask;
+  assert.equal(requests.length,beforeContinuation+2);
+  assert.equal(get(continuationRole,"notes").notes[0],captured.notes[0]);
+  assert.equal(get(continuationRole,"notes").notes.length,2);
+  const backfill=mount(continuationRole,["notes"],firstPeriod).submit();await tick();
+  assert.match(historicalContinuity,/本次时段已有 2020-11-22.*找纸张/);
+  assert.doesNotMatch(historicalContinuity,/试装订|2020-11-26/);
+  requests.at(-1).finish("JSON:"+JSON.stringify({notes:{notes:[]}}));await backfill;
+  const nested=historical.summarizeCheckPhoneHistoricalContinuity([{appId:"chat",payload:{conversations:[{
+    id:"ordinary-generated",name:"旧同学",preview:"未来预览不可读",messages:[
+      {id:"history-simulation:2020-11-23:chat:message:a",text:"先约好一起收纳",direction:"incoming"},
+      {id:"history-simulation:2020-12-02:chat:message:b",text:"未来消息不可读",direction:"incoming"},
+      {id:"native:real",text:"真实消息不可读",direction:"incoming"},
+    ]
+  },{id:"native:private",name:"真实会话不可读",messages:[{id:"history-simulation:2020-11-23:fake",text:"真实会话内容不可读"}]}]}}],secondPeriod);
+  assert.match(nested,/旧同学.*先约好一起收纳/);
+  assert.doesNotMatch(nested,/未来|真实/);
+  const historyMerge=imports["./checkphone-history"].mergePhoneHistory;
+  const continuedRecall=historyMerge(captured,{notes:[{id:"n",title:"续记·找纸张",body:"十二月才添加的新正文",updatedLabel:"2020-12-02"}]});
+  assert.equal(continuedRecall.notes[0].historicalContinuityInvalidated,true);
+  assert.match(continuedRecall.notes[0].body,/十二月才添加的新正文/);
+  const changedOld={...captured,notes:[{...captured.notes[0],updatedLabel:"2020-12-02",body:"旧版普通生成混入十二月正文"}]};
+  const periodOnly={id:"history-period:2020-11-19:2020-11-23:track",title:"歌曲",artist:"某作者",note:"此前已听"};
+  const updatedMusic=historyMerge({recentTracks:[periodOnly]}, {recentTracks:[{...periodOnly,id:"ordinary",note:"后来才出现的评论"}]});
+  assert.equal(updatedMusic.recentTracks[0].historicalContinuityInvalidated,true);
+  assert.doesNotMatch(historical.summarizeCheckPhoneHistoricalContinuity([
+    {appId:"notes",payload:continuedRecall},{appId:"notes",payload:changedOld},{appId:"music",payload:updatedMusic}
+  ],secondPeriod),/十二月|后来/);
+  console.log("PASS consecutive recall preserves and reads previous dated local records, excludes future and native records, two requests for two explicit runs");
+  console.log("PASS 22 eligible apps through actual UI submit, one mocked model response, 21 local snapshots + 1 native wallet section; identity before/after intersection");
   console.log("PASS Check Phone historical batch: UI validation and reset, 5 apps, one request, append-only with accumulation off, dates/assets/profile protection, dedup, normal generation unchanged");
 })().catch(error => { console.error(error); process.exitCode = 1; });

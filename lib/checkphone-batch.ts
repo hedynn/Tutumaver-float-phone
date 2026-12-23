@@ -1,5 +1,5 @@
 import {
-  appendCheckPhoneHistoricalRun, supportsCheckPhoneHistoricalRun, validateCheckPhoneHistoricalPeriod,
+  appendCheckPhoneHistoricalRun, supportsCheckPhoneHistoricalRun, validateCheckPhoneHistoricalPeriod, isHistoricalCommunicationApp,
   type CheckPhoneHistoricalPeriod,
 } from "./checkphone-historical-run";
 import type { Character } from "./character-types";
@@ -10,7 +10,8 @@ import {
   readPhoneSnapshotCache, savePhoneHistoricalSimulation, savePhoneSnapshot, loadCheckPhoneUnreadAppIds, saveCheckPhoneUnreadAppIds,
 } from "./checkphone-storage";
 import { prepareCheckPhoneTwitterBatch } from "./twitter-checkphone-bridge";
-import { prepareCheckPhoneWalletBatch } from "./wallet-life-generation";
+import { prepareCheckPhoneWalletBatch, prepareCheckPhoneWalletHistoricalBatch } from "./wallet-life-generation";
+import { buildCheckPhoneHistoricalCommunicationPolicy } from "./checkphone-communications";
 
 export function generateCheckPhoneSelection(activeCharacter: Character, selectedBatchAppIds: CheckPhoneAppId[], historicalPeriod?: CheckPhoneHistoricalPeriod) {
   if (historicalPeriod) return generateHistoricalRun(activeCharacter.id,selectedBatchAppIds,historicalPeriod);
@@ -100,8 +101,33 @@ async function generateHistoricalRun(characterId: string, selected: CheckPhoneAp
     return { success:false,message:"所选应用正在生成，请稍后重试。" };
   }
   return runCheckPhoneBatch(characterId,ids,async owns=>{
-    const result = await generateCheckPhoneAppBatch(characterId,ids,{},period);
-    const errors: string[] = result.error ? [result.error] : [];
+    const errors:string[]=[];
+    let wallet:ReturnType<typeof prepareCheckPhoneWalletHistoricalBatch>|undefined;
+    if(ids.includes("assets")){
+      try {wallet=prepareCheckPhoneWalletHistoricalBatch(characterId,period);}
+      catch(error){errors.push("资产："+(error instanceof Error ? error.message : "无法补充历史账单"));}
+    }
+    let runnable=ids.filter(id=>id!=="assets"||wallet);
+    let beforePolicy:ReturnType<typeof buildCheckPhoneHistoricalCommunicationPolicy>|undefined;
+    if(runnable.some(isHistoricalCommunicationApp)){
+      try {beforePolicy=buildCheckPhoneHistoricalCommunicationPolicy(characterId);}
+      catch{errors.push("无法核对通信身份，已跳过历史通信。");runnable=runnable.filter(id=>!isHistoricalCommunicationApp(id));}
+    }
+    if(!runnable.length)return {success:false,message:errors.join(" ")||"没有可补的应用"};
+    const result = await generateCheckPhoneAppBatch(characterId,runnable,wallet?{assets:wallet.prompt}:{},period);
+    if(result.error)errors.push(result.error);
+    let communicationPolicy:ReturnType<typeof buildCheckPhoneHistoricalCommunicationPolicy>|undefined;
+    if(beforePolicy){
+      try {
+        const previous=beforePolicy,current=buildCheckPhoneHistoricalCommunicationPolicy(characterId);
+        communicationPolicy={
+          allowNpcName:name=>previous.allowNpcName(name)&&current.allowNpcName(name),
+          allowGroupName:name=>previous.allowGroupName(name)&&current.allowGroupName(name),
+          allowGroupText:text=>previous.allowGroupText(text)&&current.allowGroupText(text),
+          isOwnerName:name=>previous.isOwnerName(name)&&current.isOwnerName(name),
+        };
+      }catch{errors.push("身份核对失败，未写入历史通信。");}
+    }
     const updated: CheckPhoneAppId[]=[];
     let added=0,rejected=0;
     for(const item of result.items){
@@ -109,11 +135,20 @@ async function generateHistoricalRun(characterId: string, selected: CheckPhoneAp
       if(!supportsCheckPhoneHistoricalRun(id)) continue;
       const label=CHECKPHONE_APP_SPECS[id].label;
       if(!item.payload){errors.push(`${label}没有可补的模拟记录`);continue;}
+      if(id==="assets"){
+        if(!owns(id)||!wallet||typeof item.payload!=="string"){errors.push("资产结果已过期或格式有误，未结算");continue;}
+        try {
+          const patch=await wallet.apply(item.payload);
+          added+=patch.count;rejected+=patch.skipped;
+          if(patch.count)updated.push(id);else errors.push("资产没有新的合规历史账单");
+        } catch(error){errors.push("资产："+(error instanceof Error?error.message:"历史结算失败"));}
+        continue;
+      }
       if(!owns(id) || readPhoneSnapshotCache(characterId,id)!==item.source){
         errors.push(`${label}已有更新，未写入旧结果`);continue;
       }
       try {
-        const patch=appendCheckPhoneHistoricalRun(id,item.source,item.payload,period);
+        const patch=appendCheckPhoneHistoricalRun(id,item.source,item.payload,period,communicationPolicy);
         rejected+=patch.rejected;
         if(!patch.added) { errors.push(`${label}没有新的合规日期记录`); continue; }
         const now=new Date().toISOString();

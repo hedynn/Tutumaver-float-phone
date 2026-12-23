@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneRecordDate } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
@@ -55,6 +56,7 @@ const TELEGRAM_FILTERS: Array<{ id: TelegramFilter; label: string }> = [
 const TELEGRAM_BUBBLE_TAIL_PATH = "M2.3 25.1L23.1 0l0.5 17.1c0 0-0.3 0.3 0.1 2.5s0.5 4 2.1 6.6 1.5 3.1 4 5.9 3.6 4.1 5.3 5.6 1.6 1.5 1.6 1.5-4.5 0.8-9.6 0.5-8.6-0.8-12.5-2.1-6-2.3-9-4.5S0 28 0 28";
 
 function formatTelegramTime(iso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return checkPhoneRecordDate(iso).label;
   const value = new Date(iso);
   if (Number.isNaN(value.getTime())) return iso;
   const now = new Date();
@@ -72,6 +74,7 @@ function formatTelegramTime(iso: string): string {
 }
 
 function formatTelegramClockTime(iso: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return checkPhoneRecordDate(iso).label;
   const value = new Date(iso);
   if (Number.isNaN(value.getTime())) return iso;
   return value.toLocaleTimeString("zh-CN", {
@@ -83,7 +86,7 @@ function formatTelegramClockTime(iso: string): string {
 
 function getLastMessage(thread: CheckPhoneTelegramThread): CheckPhoneTelegramMessage | null {
   if (!thread.messages.length) return null;
-  return [...thread.messages].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
+  return sortThreadMessages(thread.messages).at(-1) ?? null;
 }
 
 function buildThreadPreview(thread: CheckPhoneTelegramThread): string {
@@ -105,7 +108,10 @@ function getTelegramMessageText(message: CheckPhoneTelegramMessage): string {
 }
 
 function sortThreadMessages(messages: CheckPhoneTelegramMessage[]): CheckPhoneTelegramMessage[] {
-  return [...messages].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  return [...messages].sort((a,b)=>{
+    const x=checkPhoneRecordDate(a.createdAt).order,y=checkPhoneRecordDate(b.createdAt).order;
+    return x===null?(y===null?0:1):y===null?-1:x-y||Number(/\d{1,2}:\d{2}/.test(a.createdAt))-Number(/\d{1,2}:\d{2}/.test(b.createdAt));
+  });
 }
 
 function sortThreads(threads: CheckPhoneTelegramThread[]): CheckPhoneTelegramThread[] {
@@ -113,9 +119,10 @@ function sortThreads(threads: CheckPhoneTelegramThread[]): CheckPhoneTelegramThr
     if ((a.pinned ?? false) !== (b.pinned ?? false)) return a.pinned ? -1 : 1;
     const aLast = getLastMessage(a);
     const bLast = getLastMessage(b);
-    const aTime = aLast ? Date.parse(aLast.createdAt) : Number.NEGATIVE_INFINITY;
-    const bTime = bLast ? Date.parse(bLast.createdAt) : Number.NEGATIVE_INFINITY;
-    return bTime - aTime;
+    const aTime = aLast ? checkPhoneRecordDate(aLast.createdAt).order : null;
+    const bTime = bLast ? checkPhoneRecordDate(bLast.createdAt).order : null;
+    return aTime===null?(bTime===null?0:1):bTime===null?-1:bTime-aTime||
+      Number(/\d{1,2}:\d{2}/.test(bLast!.createdAt))-Number(/\d{1,2}:\d{2}/.test(aLast!.createdAt));
   });
 }
 
@@ -344,7 +351,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
                           {thread.muted ? <VolumeX size={14} strokeWidth={2.4} /> : null}
                         </strong>
                         <time>
-                          {last && last.direction === "outgoing" ? <ReadStatus status={thread.lastStatus} /> : null}
+                          {last && last.direction === "outgoing" && !last.id.startsWith("history-simulation:") ? <ReadStatus status={thread.lastStatus} /> : null}
                           {last ? formatTelegramTime(last.createdAt) : ""}
                         </time>
                       </div>
@@ -400,14 +407,14 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
                           <CheckPhoneBilingualText text={messageText} tone="light" variant="inline" />
                           <time className="cp-telegram-message-time">
                             {formatTelegramClockTime(message.createdAt)}
-                            {isOutgoing ? <CheckCheck size={16} strokeWidth={2.4} /> : null}
+                            {isOutgoing && !message.id.startsWith("history-simulation:") ? <CheckCheck size={16} strokeWidth={2.4} /> : null}
                           </time>
                         </p>
                       ) : null}
                       {!messageText ? (
                         <time className="cp-telegram-message-time cp-telegram-message-time--block">
                           {formatTelegramClockTime(message.createdAt)}
-                          {isOutgoing ? <CheckCheck size={16} strokeWidth={2.4} /> : null}
+                          {isOutgoing && !message.id.startsWith("history-simulation:") ? <CheckCheck size={16} strokeWidth={2.4} /> : null}
                         </time>
                       ) : null}
                     </div>

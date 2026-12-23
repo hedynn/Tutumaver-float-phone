@@ -10783,9 +10783,13 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  min-width: 0;
+  gap: 8px;
 }
 
 .cp-email-item-sender {
+  flex: 1 1 0;
+  min-width: 0;
   font-size: calc(16px*var(--app-text-scale,1));
   font-weight: 400;
   color: #1f1f1f;
@@ -10797,14 +10801,25 @@
   gap: 4px;
 }
 
+.cp-email-item-sender-name {
+  display: block;
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .cp-email-check-icon {
+  flex-shrink: 0;
   font-size: calc(14px*var(--app-text-scale,1));
 }
 
 .cp-email-item-time {
   font-size: calc(12px*var(--app-text-scale,1));
   color: #444746;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .cp-email-item-subject,
@@ -11005,6 +11020,8 @@
 }
 
 .cp-email-sender-name-line strong {
+  flex: 1 1 0;
+  min-width: 0;
   font-size: calc(15px*var(--app-text-scale,1));
   font-weight: 500;
   color: #1f1f1f;
@@ -19018,12 +19035,15 @@
 .cp-notes-native[data-view="detail"] .cp-notes-native-toolbar { background: #fff; }
 .cp-notes-native-detail { padding: 13px 22px 48px; background: #fff; }
 .cp-notes-detail-date {
-  margin: 0 0 13px;
-  color: #8e8e93;
-  text-align: center;
+  margin: -3px 0 22px;
+  color: #aeaeb2;
+  text-align: left;
   font-size: calc(12px * var(--app-text-scale, 1));
-  line-height: 1.35;
+  line-height: 1.4;
   font-weight: 400;
+  font-family: inherit;
+  font-variant-numeric: normal;
+  letter-spacing: normal;
 }
 .cp-notes-native-detail h1 {
   margin: 0 0 12px; color: #1c1c1e;
@@ -19084,28 +19104,10 @@
 
 
 
-/* The note's modified time belongs after its contents, like a quiet footer. */
-.cp-notes-detail-date {
-  margin: 25px 0 0;
-  color: #aeaeb2;
-  text-align: right;
-  font-size: calc(12px * var(--app-text-scale, 1));
-  line-height: 1.4;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
 
 
-/* Focused corrections from the latest device review. */
-.cp-notes-detail-date {
-  margin: -3px 0 22px;
-  color: #aeaeb2;
-  text-align: left;
-  font-size: calc(12px * var(--app-text-scale, 1));
-  line-height: 1.4;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
+
+
 
 
 
@@ -20949,7 +20951,9 @@
 }
 .modal-dialog.cp-batch-dialog .modal-footer { justify-content: center; }
 .modal-dialog.cp-batch-dialog .modal-footer .ui-btn-outline { background: #f3f3f5; }
-/* Keep native date picking, but give iOS date fields a constrained full row. */
+/* Render both labels and values as aligned text, independently of the
+   native iOS date input's intrinsic width and internal date segment baseline.
+   The transparent native input covers the row (as in the routine time field). */
 .modal-dialog.cp-batch-dialog .cp-batch-dates {
   min-width: 0;
   border-radius: 12px;
@@ -20957,6 +20961,7 @@
   padding: 0 12px;
 }
 .modal-dialog.cp-batch-dialog .cp-batch-date-row {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -20964,67 +20969,60 @@
   min-height: 42px;
   min-width: 0;
   font-size: calc(12.6px * var(--app-text-scale, 1));
+  line-height: 1.4;
+  font-weight: 400;
   color: #30343b;
 }
 .modal-dialog.cp-batch-dialog .cp-batch-date-row + .cp-batch-date-row {
   border-top: 1px solid rgba(0,0,0,.08);
 }
-.modal-dialog.cp-batch-dialog .cp-batch-date-row > span:first-child {
+.modal-dialog.cp-batch-dialog .cp-batch-date-label {
   white-space: nowrap;
 }
-.modal-dialog.cp-batch-dialog .cp-batch-date-field {
-  position: relative;
-  display: block;
+.modal-dialog.cp-batch-dialog .cp-batch-date-value {
   min-width: 0;
-  overflow: hidden;
+  font: inherit;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.modal-dialog.cp-batch-dialog .cp-batch-date-value[data-empty="true"] {
+  color: #777a80;
 }
 .modal-dialog.cp-batch-dialog .cp-batch-date {
-  -webkit-appearance: none;
-  appearance: none;
+  position: absolute;
+  z-index: 1;
+  inset: 0;
   display: block;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   min-inline-size: 0;
   max-width: 100%;
-  height: 42px;
+  height: 100%;
   margin: 0;
-  padding: 0 2px;
+  padding: 0;
   border: 0;
-  background: transparent;
-  color: #30343b;
-  font: inherit;
-  font-size: max(16px, calc(12.6px * var(--app-text-scale, 1)));
-  text-align: right;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
 }
-.modal-dialog.cp-batch-dialog .cp-batch-date::-webkit-date-and-time-value {
-  min-width: 0;
-  text-align: right;
-}
-.modal-dialog.cp-batch-dialog .cp-batch-date-field[data-empty="true"] .cp-batch-date:not(:focus) {
-  color: transparent;
-}
-.modal-dialog.cp-batch-dialog .cp-batch-date-field[data-empty="true"] .cp-batch-date:not(:focus)::-webkit-datetime-edit {
-  color: transparent;
-}
-.modal-dialog.cp-batch-dialog .cp-batch-date-placeholder {
+.modal-dialog.cp-batch-dialog .cp-batch-date::-webkit-calendar-picker-indicator {
   position: absolute;
-  inset: 0 2px 0 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-right: 22px;
-  color: #777a80;
-  pointer-events: none;
-  white-space: nowrap;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
 }
-.modal-dialog.cp-batch-dialog .cp-batch-date:focus + .cp-batch-date-placeholder {
-  visibility: hidden;
+.modal-dialog.cp-batch-dialog .cp-batch-date-row:has(.cp-batch-date:disabled) .cp-batch-date-value {
+  opacity: .5;
 }
-.modal-dialog.cp-batch-dialog .cp-batch-date:focus-visible {
-  outline: 2px solid #8e8e93;
-  outline-offset: -2px;
-  border-radius: 6px;
+@media (hover: hover) and (pointer: fine) {
+  .modal-dialog.cp-batch-dialog .cp-batch-date-row:has(.cp-batch-date:focus-visible) {
+    outline: 2px solid #8e8e93;
+    outline-offset: -2px;
+    border-radius: 5px;
+  }
 }
 .cp-chat-module .cp-chat-ios-header.is-home-header {
   display: flex;

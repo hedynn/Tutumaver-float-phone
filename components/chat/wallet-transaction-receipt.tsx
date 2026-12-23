@@ -100,7 +100,7 @@ function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,a
     {adjustNote ? <span>记录说明</span> : <em>记录说明</em>}<CheckPhoneBilingualText text={t.detail} tone="assets"/>
   </div>;
   const footer=<div className={bank?"ref":"slipfoot"}>
-    {/^\d+$/.test(number) && <TransactionBarcode number={number}/>}交易单号 {number}
+    {t.historicalDay ? "回忆补记 · 已结算" : <>{/^\d+$/.test(number) && <TransactionBarcode number={number}/>}交易单号 {number}</>}
   </div>;
   if (type==="fuel") {
     const { heading, issuer } = resolveFuelReceiptHeading(slip,t.title);
@@ -218,7 +218,7 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
   }, []);
 
   const date = new Date(transaction.createdAt);
-  const number = transactionNumber(transaction.id, date);
+  const number = transaction.historicalDay ? transaction.id : transactionNumber(transaction.id, date);
   const currency = transaction.currency || defaultCurrency;
   const exchange = transaction.kind === "currency_exchange";
   const exchangeTotal = transaction.exchangeToCurrency && transaction.exchangeToAmount !== undefined
@@ -257,7 +257,7 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
           }
         }}
       >
-        <PrintedSlip {...{slip, transaction, currency, number, accountName, headingId, amount}} time={Number.isNaN(date.getTime())?"—":date.toLocaleString("zh-CN",{hour12:false})}/>
+        <PrintedSlip {...{slip, transaction, currency, number, accountName, headingId, amount}} time={transaction.historicalDay || (Number.isNaN(date.getTime())?"—":date.toLocaleString("zh-CN",{hour12:false}))}/>
       </section>
     </div>
   );

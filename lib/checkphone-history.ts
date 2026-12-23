@@ -70,6 +70,17 @@ function remap(row: Data, links: Links) {
   if (Array.isArray(row.relatedPostIds)) row.relatedPostIds = row.relatedPostIds.map(id => ref(id, "homePosts", "myPosts"));
 }
 
+// A regular refresh may merge new content into a historical row while
+// retaining its stable ID. Keep the record and display date, but never use the
+// now mixed-time content as evidence when simulating earlier history.
+function continuityAfterOrdinaryMerge(prior: Row, next: Row): Row {
+  if (!/^history-(?:simulation|period):/.test(prior.id)) return next;
+  const changed = Object.keys(next).some(field =>
+    !["id","messages","comments","commentCount","commentCountLabel","likeCount","likeCountLabel","pinned","unread","muted"].includes(field) &&
+    JSON.stringify(prior[field]) !== JSON.stringify(next[field]));
+  return prior.historicalContinuityInvalidated || changed ? {...next,historicalContinuityInvalidated:true} : next;
+}
+
 function mergeRows(key: string, old: Row[], incoming: Row[], links: Links, reserved?: Set<string>) {
   const ids = reserved ?? new Set(old.map(r => r.id));
   const nested = key === "messages" || key === "comments";
@@ -100,7 +111,7 @@ function mergeRows(key: string, old: Row[], incoming: Row[], links: Links, reser
         const body = String(base.body ?? "");
         const addition = (row.body.startsWith(body) ? row.body.slice(body.length) : row.body).trim();
         if (addition && !body.endsWith(addition)) {
-          fresh.set(base.id, { ...base, body: body + "\n\n" + addition, updatedLabel: row.updatedLabel || base.updatedLabel });
+          fresh.set(base.id, continuityAfterOrdinaryMerge(base,{ ...base, body: body + "\n\n" + addition, updatedLabel: row.updatedLabel || base.updatedLabel }));
         }
         continue;
       }
@@ -135,7 +146,7 @@ function mergeRows(key: string, old: Row[], incoming: Row[], links: Links, reser
     }
     // Order item IDs restart on refresh. Keep product details and payment links.
     if (prior && key === "orders" && prior.items) row.items = prior.items;
-    const next = prior ? {...prior,...row} : row;
+    const next = prior ? continuityAfterOrdinaryMerge(prior,{...prior,...row}) : row;
     if (!nested) index.set(k,next);
     fresh.set(key === "nativeRefs" ? k : id,next);
   }

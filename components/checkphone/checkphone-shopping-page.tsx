@@ -1,6 +1,8 @@
 "use client";
 
 import { usePhoneHistory } from "./checkphone-history";
+import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, Heart, RefreshCw, Search, Trash2, Truck, ShoppingCart, Home, Star, Plus, type LucideIcon } from "lucide-react";
@@ -194,8 +196,17 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
   }
 
   const payload = snapshot?.payload ?? null;
+  const dateOf = (order: CheckPhoneShoppingPayload["orders"][number]) =>
+    checkPhoneRecordDate(checkPhoneHistoricalDayFromId(order.id) || order.timeLabel, snapshot?.updatedAt || snapshot?.generatedAt);
+  const orders = sortCheckPhoneRecords(payload?.orders ?? [], order => dateOf(order).order);
+  const homeSections = payload ? [
+    { key:"recommendations", title:"Recommended For You", items:payload.recommendations ?? [] },
+    ...((payload.recentlyViewed ?? []).some(item=>item.id?.startsWith("history-period:")) ? [
+      { key:"recentlyViewed", title:"Recently Viewed", items:payload.recentlyViewed },
+    ] : []),
+  ] : [];
   const activeOrder = useMemo(
-    () => payload?.orders.find((order) => order.id === selectedOrderId) ?? null,
+    () => payload?.orders?.find((order) => order.id === selectedOrderId) ?? null,
     [payload, selectedOrderId],
   );
   const cartTotals = useMemo(() => {
@@ -329,15 +340,16 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
             <div className="cp-shopping-scroll" style={{ padding: "0 24px 120px", display: "flex", flexDirection: "column", gap: "32px", marginTop: selectedTab === "home" ? 0 : "8px" }}>
               {selectedTab === "home" && (
                 <>
-                  <section>
+                  {homeSections.map(section=><section key={section.key}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
-                      <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 0 4px" }}>Recommended For You</h2>
+                      <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 0 4px" }}>{section.title}</h2>
                       <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#f46200", fontWeight: 500 }}>See All</span>
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}>
-                      {payload.recommendations.map((item) => (
-                        historyTools.card("recommendations", item, <button
+                      {section.items.map((item) => (
+                        historyTools.card(section.key, item, <button
                           key={item.id}
+                          data-list-item={section.key + ":" + item.id}
                           type="button"
                           onClick={() => {
                             setTranslationPreview(null);
@@ -359,7 +371,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                         </button>)
                       ))}
                     </div>
-                  </section>
+                  </section>)}
                 </>
               )}
               {selectedTab === "cart" && (
@@ -368,6 +380,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                   {payload.cartItems.map((item) => (
                     historyTools.row("cartItems", item, <button
                       key={item.id}
+                      data-list-item={"cart:" + item.id}
                       type="button"
                       onClick={() => {
                         setTranslationPreview(null);
@@ -418,9 +431,10 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
               {selectedTab === "orders" && (
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 8px 4px" }}>Orders</h2>
-                  {payload.orders.map((order) => (
+                  {orders.map((order) => (
                     historyTools.row("orders", order, <button
                       key={order.id}
+                      data-list-item={"order:" + order.id}
                       type="button"
                       onClick={() => {
                         setTranslationPreview(null);
@@ -442,7 +456,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                               <span style={{ flex: 1, minWidth: 0, fontSize: "calc(13px*var(--app-text-scale,1))", color: "#333" }}>{renderShoppingCardText(order.summary)}</span>
                               <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#999", whiteSpace: "nowrap" }}>{order.items.length} items</span>
                             </div>
-                            <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#888", marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{order.timeLabel}</span>
+                            <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#888", marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{dateOf(order).label}</span>
                           </div>
                           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "baseline", lineHeight: 1 }}>
                             <strong style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "#222", lineHeight: 1 }}>{order.totalLabel}</strong>
@@ -461,6 +475,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                     {payload.savedItems.map((item) => (
                       historyTools.card("savedItems", item, <button
                         key={item.id}
+                        data-list-item={"favorite:" + item.id}
                         type="button"
                         onClick={() => {
                           setTranslationPreview(null);
@@ -561,7 +576,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
           </div>
         )}
 
-        {payload && activeOrder && (
+        {payload && activeOrder && !selectedProduct && (
           <div style={{ position: "absolute", inset: 0, zIndex: 20, background: "#f8f9fa", display: "flex", flexDirection: "column", overflow: "hidden" }}>
             <header style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "var(--cp-appbar-safe-top) 24px 16px", background: "#fff", borderBottom: "1px solid #f0f0f0", zIndex: 1 }}>
                <button type="button" onClick={() => {
@@ -574,7 +589,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                <div style={{ width: "40px" }} />
             </header>
 
-            <div className="cp-scroll-guard" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div className="cp-shopping-order-scroll cp-scroll-guard" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
                <div style={{ background: "#fff", borderRadius: "20px", padding: "20px", boxShadow: "0 4px 20px rgba(0,0,0,0.02)" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "16px" }}>
                     <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#999" }}>Order Status</span>
@@ -586,7 +601,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#999" }}>Order Date</span>
-                    <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#222", fontWeight: 500 }}>{activeOrder.timeLabel}</span>
+                    <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#222", fontWeight: 500 }}>{dateOf(activeOrder).label}</span>
                   </div>
                </div>
 
@@ -595,6 +610,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                 {activeOrder.items.map((item) => (
                   <button
                     key={item.id}
+                    data-list-item={"order-item:" + activeOrder.id + ":" + item.id}
                     type="button"
                     onClick={() => {
                       setTranslationPreview(null);

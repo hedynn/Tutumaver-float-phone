@@ -204,6 +204,14 @@ export function kvGet(key: string): string | null {
 // ── Write: update cache + fire-and-forget to IDB ──
 type PendingWrite = { key: string; value: string };
 const dirtyWrites = new Map<string, PendingWrite>();
+// Used only for operations which require compare-and-commit durability. A
+// normal KV writer must not stage a replacement while the same key is locked.
+const durableCommitKeys = new Set<string>();
+let clearingKvKeys: ((key: string) => boolean) | undefined;
+function assertKvKeyWritable(key: string): void {
+    if (durableCommitKeys.has(key)) throw new Error("该账本正在确认保存，请稍后重试。");
+    if (clearingKvKeys?.(key)) throw new Error("该数据正在清除，请稍后重试。");
+}
 
 function stageWrite(key: string, value: string): PendingWrite {
     const write = { key, value };
@@ -237,21 +245,99 @@ async function persistWrite(write: PendingWrite): Promise<void> {
 export function kvSet(key: string, value: string): void {
     if (_hydrateError) throw new Error("本地数据尚未成功读取，已阻止覆盖保存，请重试启动。");
     if (!_hydrated) { console.warn("[KvDB] blocked pre-hydration write", key); return; }
+    assertKvKeyWritable(key);
     void persistWrite(stageWrite(key, value)).catch(() => { /* retained for retry */ });
 }
 
 export async function kvSetAsync(key: string, value: string): Promise<void> {
     if (!_hydrated || _hydrateError) throw new Error("本地数据读取尚未完成，不能保存");
+    assertKvKeyWritable(key);
     await persistWrite(stageWrite(key, value));
 }
 
+/** A durable compare-and-set for a single key. In contrast to ordinary KV
+ * writes, never publish new bytes to cache or fallback storage before the
+ * IndexedDB transaction commits. Failed/aborted writes are not queued for
+ * retry. Used for historical wallet settlement, not ordinary UI updates.
+ */
+export async function kvCommitIfUnchanged(key: string, expected: string, value: string): Promise<void> {
+    if (!_hydrated || _hydrateError) throw new Error("本地数据读取尚未完成，不能保存");
+    assertKvKeyWritable(key);
+    if (kvGet(key) !== expected) throw new Error("本地账本已变更，旧流水未结算。");
+    durableCommitKeys.add(key);
+    try {
+        // If an ordinary wallet write is in flight, confirm its existing
+        // bytes before comparing the durable version. Never stage new money.
+        const pending = dirtyWrites.get(key);
+        if (pending) await persistWrite(pending);
+        if (dirtyWrites.has(key) || kvGet(key) !== expected) {
+            throw new Error("本地账本尚未完成保存，旧流水未结算。");
+        }
+        let diskConflict = false;
+        try {
+            await kvDb.transaction("rw", kvDb.entries, async () => {
+                const stored = await kvDb.entries.get(key);
+                if (stored?.value !== expected) {
+                    diskConflict = true;
+                    throw new Error("账本在其他页面已变更，请重新打开应用后重试。");
+                }
+                await kvDb.entries.put({ key, value });
+            });
+        } catch (err) {
+            if (!diskConflict) reportStorageFailure(err);
+            throw err;
+        }
+        // There has been no same-page writer since acquiring the lock.
+        // A process terminated after commit will hydrate these same bytes.
+        _cache.set(key, value);
+        if (isManagedLegacyKey(key)) removeLegacyLocalStorageKeyIfValue(key, expected);
+    } finally {
+        durableCommitKeys.delete(key);
+    }
+}
+
+/** Data-management clear uses the same lock as historical settlement, held
+ * before any async storage access. One committed delete updates the cache
+ * afterwards, rather than deleting disk first and invoking kvRemove again. */
+export async function kvClearMatching(matches: (key: string) => boolean): Promise<number> {
+    if (!_hydrated || _hydrateError) throw new Error("本地数据读取尚未完成，不能删除");
+    if (clearingKvKeys) throw new Error("已有数据正在清除，请稍后重试。");
+    for (const key of durableCommitKeys) {
+        if (matches(key)) throw new Error("该账本正在确认保存，请稍后重试。");
+    }
+    clearingKvKeys = matches;
+    try {
+        const removed = await kvDb.transaction("rw", kvDb.entries, async () => {
+            // Include pending cache-only keys, as the old clear path did.
+            const keys = [...new Set([
+                ...(await kvDb.entries.toCollection().primaryKeys()),
+                ..._cache.keys(),
+            ])].filter(matches);
+            await kvDb.entries.bulkDelete(keys);
+            return keys;
+        });
+        for (const key of removed) {
+            dirtyWrites.delete(key);
+            _cache.delete(key);
+            if (isManagedLegacyKey(key)) removeLegacyLocalStorageKey(key);
+        }
+        return removed.length;
+    } finally {
+        clearingKvKeys = undefined;
+    }
+}
+
 export async function flushKvWrites(): Promise<void> {
-    for (const write of [...dirtyWrites.values()]) await persistWrite(write);
+    for (const write of [...dirtyWrites.values()]) {
+        if (clearingKvKeys?.(write.key)) throw new Error("该数据正在清除，请稍后重试保存。");
+        await persistWrite(write);
+    }
 }
 
 // ── Delete ──
 export function kvRemove(key: string): void {
     if(!_hydrated)throw new Error("本地数据读取尚未完成，不能删除");
+    assertKvKeyWritable(key);
     dirtyWrites.delete(key);
     _cache.delete(key);
     if (isManagedLegacyKey(key)) removeLegacyLocalStorageKey(key);
@@ -295,6 +381,7 @@ async function saveKvRecoveryCheckpoint(entries: Array<{ key: string; value: str
 // must never replace an already migrated store with its stale copy.
 export async function kvInitializeGroup(entries: { key: string; value: string }[]) {
     if (!_hydrated || _hydrateError) throw new Error("本地数据未就绪");
+    for (const { key } of entries) assertKvKeyWritable(key);
     const rows = await kvDb.transaction("rw", kvDb.entries, async () => {
         const existing = await kvDb.entries.bulkGet(entries.map(row => row.key));
         if (existing.every(Boolean)) return existing;

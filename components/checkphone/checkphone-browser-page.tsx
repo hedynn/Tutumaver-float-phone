@@ -1,6 +1,7 @@
 "use client";
 
 import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import "@/styles/reader-pages.css";
 import { BrowserApp } from "@/components/browser/browser-app";
@@ -135,6 +136,18 @@ function identifySite(item: SafariPageItem) {
 }
 
 type Identity = ReturnType<typeof identifySite>;
+
+// Legacy recall versions removed the model's address. Show a reserved local
+// simulation domain for those missing labels only; never write it to the store
+// or treat it as the original website.
+function displayBrowserAddress(item: SafariPageItem, site: Identity) {
+  if ((item.id?.startsWith("history-simulation:") || item.id?.startsWith("history-period:")) &&
+      (!item.urlLabel?.trim() || item.urlLabel === "未记录网址")) {
+    return `${site.theme === "neutral" ? "reader" : site.theme}.example`;
+  }
+  return item.urlLabel;
+}
+
 
 function indexSites(items: SafariPageItem[]) {
   const brands = new Map<string,Set<string>>();
@@ -769,17 +782,14 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   const payload = snapshot?.payload ?? null;
   const siteIndex = useMemo(() => indexSites([...(payload?.history ?? []), ...(payload?.bookmarks ?? [])]), [payload]);
   const siteOf = (item: SafariPageItem) => siteIndex.get(item) ?? identifySite(item);
-  const history = payload?.history ?? [];
+  const dateOf = (item: CheckPhoneBrowserPayload["history"][number]) =>
+    checkPhoneRecordDate(checkPhoneHistoricalDayFromId(item.id) || item.createdAt, snapshot?.updatedAt || snapshot?.generatedAt);
+  const history = sortCheckPhoneRecords(payload?.history ?? [], item => dateOf(item).order);
   const bookmarks = payload?.bookmarks ?? [];
   const query = searchText.trim().toLocaleLowerCase();
-  const visibleHistory = history.filter((item) => !query || `${item.title} ${readReaderTitle(item, siteOf(item)).title} ${item.urlLabel}`.toLocaleLowerCase().includes(query));
-  const visibleBookmarks = bookmarks.filter((item) => !query || `${item.title} ${readReaderTitle(item, siteOf(item)).title} ${item.urlLabel} ${item.categoryLabel}`.toLocaleLowerCase().includes(query));
+  const visibleHistory = history.filter((item) => !query || `${item.title} ${readReaderTitle(item, siteOf(item)).title} ${displayBrowserAddress(item, siteOf(item))}`.toLocaleLowerCase().includes(query));
+  const visibleBookmarks = bookmarks.filter((item) => !query || `${item.title} ${readReaderTitle(item, siteOf(item)).title} ${displayBrowserAddress(item, siteOf(item))} ${item.categoryLabel}`.toLocaleLowerCase().includes(query));
   const visibleItems = activeTab === "history" ? visibleHistory : visibleBookmarks;
-  const formatVisitedAt = (value: string) => {
-    const date = new Date(value);
-    if (!Number.isFinite(date.getTime())) return "";
-    return new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
-  };
   const restoreList = useCallback((node: HTMLDivElement | null) => {
     if (node && !selectedItem) node.scrollTop = offsets.current[activeTab];
   }, [activeTab, selectedItem]);
@@ -839,9 +849,9 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                     <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title truncate">{readReaderTitle(item, siteOf(item)).title}</span>
-                      <span className="cp-safari-row-url">{item.urlLabel}</span>
+                      <span className="cp-safari-row-url">{displayBrowserAddress(item, siteOf(item))}</span>
                       {item.content?.trim() ? <span className="cp-safari-row-snippet">{readBrowserText(item.content).title}</span> : null}
-                      <time className="cp-safari-row-time">{checkPhoneHistoricalDayFromId(item.id) || formatVisitedAt(item.createdAt)}</time>
+                      <time className="cp-safari-row-time">{dateOf(item).label}</time>
                     </span>
                     <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
                   </button>
@@ -855,7 +865,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
                     <SiteIcon theme={siteOf(item).theme} />
                     <span className="cp-safari-row-copy">
                       <span className="cp-safari-row-title truncate">{readReaderTitle(item, siteOf(item)).title}</span>
-                      <span className="cp-safari-row-url">{item.urlLabel}</span>
+                      <span className="cp-safari-row-url">{displayBrowserAddress(item, siteOf(item))}</span>
                       {item.content?.trim() && item.content.trim()!==item.title.trim() && <span className="cp-safari-row-snippet">{readBrowserText(item.content).title.replace(/^(?:#{2,6}|[-•])\s+/gm,"").replace(/\s+/g," ")}</span>}
                     </span>
                     <span className="cp-safari-row-meta" aria-hidden="true"><ChevronRight size={16} /></span>
@@ -878,13 +888,13 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
       onClose={onBack}
       ordinary={ordinary}
       ordinaryToolbar={{
-        address: selectedItem?.urlLabel,
+        address: selectedItem ? displayBrowserAddress(selectedItem, siteOf(selectedItem)) : undefined,
         reading: !!selectedItem,
         theme: selectedItem ? siteOf(selectedItem).theme : undefined,
         notes: selectedItem ? getReaderNotes(selectedItem) : undefined,
         onBack: selectedItem ? () => { setForwardItem(selectedItem); setSelectedItem(null); } : onBack,
         onForward: !selectedItem && forwardItem && [...history, ...bookmarks].includes(forwardItem) ? () => { setSelectedItem(forwardItem); setForwardItem(null); } : undefined,
-        share: selectedItem && articleTitle ? { title: articleTitle.title, text: selectedItem.urlLabel } : undefined,
+        share: selectedItem && articleTitle ? { title: articleTitle.title, text: selectedItem.urlLabel === "未记录网址" || !selectedItem.urlLabel ? articleTitle.title : selectedItem.urlLabel } : undefined,
         onRefresh: handleRefresh,
         refreshDisabled: loading,
         onBookmarks: () => { setSelectedItem(null); setForwardItem(null); setActiveTab("bookmarks"); },

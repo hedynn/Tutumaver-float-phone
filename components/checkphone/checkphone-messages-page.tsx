@@ -17,6 +17,7 @@ import type {
 import { generateCheckPhoneMessages } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
 import { formatChatUiTime } from "@/lib/chat-time";
+import { checkPhoneRecordDate } from "@/lib/checkphone-record-date";
 import { checkPhoneSmsDisplay, mergeSmsIntoCheckPhone } from "@/lib/sms-checkphone";
 import { SMS_EVENT } from "@/lib/sms-storage";
 import { CheckPhoneDebugErrorCard } from "./checkphone-debug-error-card";
@@ -27,6 +28,13 @@ type CheckPhoneMessagesPageProps = {
   onBack: () => void;
 };
 
+function formatMessageTime(label: string, referenceIso?:string) {
+  const date=checkPhoneRecordDate(label,referenceIso);
+  // Keep date-only values date-only; a yearless legacy date must not be interpreted
+  // by Date.parse as 2001 or shifted from UTC midnight into yesterday.
+  if (!/\d{1,2}:\d{2}/.test(label) || /^\d{1,2}[-/.月]\d{1,2}/.test(label.trim())) return date.label;
+  return formatChatUiTime(label) || date.label;
+}
 function getThreadKindLabel(kind: CheckPhoneMessageThread["kind"]): string {
   switch (kind) {
     case "verification":
@@ -162,7 +170,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
         t.messages.some((m) => m.text.toLowerCase().includes(q)),
     );
   }, [allThreads, searchQuery]);
-  const display = useMemo(() => checkPhoneSmsDisplay(threads), [threads]);
+  const display = useMemo(() => checkPhoneSmsDisplay(threads,snapshot?.updatedAt), [threads,snapshot?.updatedAt]);
   const selectedThread = useMemo(
     () => threads.find((thread) => thread.id === selectedThreadId) ?? null,
     [threads, selectedThreadId],
@@ -279,7 +287,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
                 <div className="cp-message-thread-main">
                   <div className="cp-message-thread-topline">
                     <span className="cp-message-thread-sender">{getMessagesListPlainText(thread.sender)}</span>
-                    <span className="cp-message-thread-time">{formatChatUiTime(thread.timeLabel) || thread.timeLabel}</span>
+                    <span className="cp-message-thread-time">{formatMessageTime(thread.timeLabel,snapshot?.updatedAt)}</span>
                   </div>
                   <div className="cp-message-thread-meta">
                     <span className="cp-message-thread-kind">{getThreadKindLabel(thread.kind)}</span>
@@ -310,7 +318,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
               <div className={`cp-message-detail-pill cp-message-detail-pill--${selectedThread.kind}`}>
                 {getThreadKindLabel(selectedThread.kind)}
               </div>
-              <div className="cp-message-detail-stamp">{formatChatUiTime(selectedThread.timeLabel) || selectedThread.timeLabel}</div>
+              <div className="cp-message-detail-stamp">{formatMessageTime(selectedThread.timeLabel,snapshot?.updatedAt)}</div>
             </div>
 
             <div className="cp-message-bubbles">
@@ -324,7 +332,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
                     <p><CheckPhoneBilingualText text={message.text} translated={message.translated} tone="messages" variant="inline" /></p>
                   </div>
                   <span className={`cp-message-time cp-message-time--${message.direction}`}>
-                    {formatChatUiTime(message.timeLabel) || message.timeLabel}
+                    {formatMessageTime(message.timeLabel,snapshot?.updatedAt)}
                   </span>
                 </div>
               ))}

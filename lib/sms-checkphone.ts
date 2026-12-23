@@ -2,6 +2,7 @@ import { isUserCommunicationName, sharedCommunicationRows } from "./checkphone-c
 import type { CheckPhoneMessagesPayload, CheckPhoneMessageThread } from "./checkphone-config";
 import { loadSms } from "./sms-storage";
 import { resolveUserIdentity } from "./settings-storage";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "./checkphone-record-date";
 
 export function mergeSmsIntoCheckPhone(characterId: string, payload: CheckPhoneMessagesPayload, commit = false): CheckPhoneMessagesPayload {
   const state = loadSms();
@@ -20,7 +21,7 @@ export function mergeSmsIntoCheckPhone(characterId: string, payload: CheckPhoneM
 }
 
 /** Display limits apply at read time, after the full snapshot has been saved. */
-export function checkPhoneSmsDisplay(threads: CheckPhoneMessageThread[]) {
+export function checkPhoneSmsDisplay(threads: CheckPhoneMessageThread[], referenceIso?:string) {
   const native = new Map(loadSms().threads.map(thread => [`sms:${thread.id}`, thread]));
   const seen = new Set<string>();
   const normal: CheckPhoneMessageThread[] = [];
@@ -30,17 +31,14 @@ export function checkPhoneSmsDisplay(threads: CheckPhoneMessageThread[]) {
   const activeVirtualLimit = 25 - Math.min(15, generatedCount);
   function timestamp(thread: CheckPhoneMessageThread) {
     const original = native.get(thread.id);
-    if (original) return original.updatedAt;
-    const label = thread.timeLabel.trim();
-    const time = label.match(/^(\d{1,2}):(\d{2})$/);
-    if (time) {
-      const date = new Date();
-      date.setHours(Number(time[1]), Number(time[2]), 0, 0);
-      return date.getTime();
+    if (original) {
+      const date=new Date(original.updatedAt);
+      return Number.isFinite(date.getTime()) ? Date.UTC(date.getFullYear(),date.getMonth(),date.getDate(),date.getHours(),date.getMinutes(),date.getSeconds(),date.getMilliseconds()) : null;
     }
-    return Date.parse(label) || 0;
+    // Rank by the actual latest label, never a recalled thread's first-day ID.
+    return checkPhoneRecordDate(thread.timeLabel,referenceIso).order;
   }
-  for (const thread of [...threads].sort((left, right) => timestamp(right) - timestamp(left))) {
+  for (const thread of sortCheckPhoneRecords(threads,timestamp)) {
     const source = native.get(thread.id);
     const key = source?.identityId !== "real" && source?.number ? `virtual:${source.number}` : thread.id;
     if (seen.has(key)) continue;

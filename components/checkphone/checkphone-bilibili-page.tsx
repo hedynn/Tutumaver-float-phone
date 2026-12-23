@@ -1,6 +1,7 @@
 "use client";
 
 import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { useEffect, useMemo, useState } from "react";
@@ -46,7 +47,10 @@ function formatBilibiliPlayCount(value: number): string {
 
 function getEntries(payload: CheckPhoneBilibiliPayload | null, tab: BilibiliTabId): BilibiliEntry[] {
   if (!payload) return [];
-  if (tab === "history") return payload.watchHistory.map((item) => ({ ...item, section: "history" }));
+  if (tab === "history") {
+    return sortCheckPhoneRecords(payload.watchHistory, item => checkPhoneRecordDate(checkPhoneHistoricalDayFromId(item.id) || item.createdAt).order)
+      .map((item) => ({ ...item, section: "history" }));
+  }
   return payload.favorites.map((item) => ({ ...item, section: "favorites" }));
 }
 

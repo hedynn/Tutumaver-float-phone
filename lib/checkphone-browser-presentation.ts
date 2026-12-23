@@ -58,6 +58,12 @@ export function chooseCheckPhoneBrowserTheme<T extends string>(
   const heading = [title, category || ""].join(" ");
   const context = [publisher, (content || "").slice(0, 600)].join(" ");
   if (healthTopic.test(title)) add("health", 75);
+  // Differentiate health/recovery guides from event listings, and vocabulary
+  // explanations from articles which merely mention an event. These are
+  // subject signals, independent of whether the simulated URL survived.
+  if (/(?:肌肉|肌群|关节|足踝|小腿|足底|膝盖|肌腱|筋膜|韧带|拉伤|扭伤|运动损伤).{0,20}(?:护理|康复|恢复|热敷|冷敷|拉伸|浸泡|按摩|理疗|疼痛)/.test(title)) add("health", 75);
+  if (/(?:术语|词条|词义|词源|释义|含义|用法|规范区分|区别)/.test(title) &&
+      /核心词条|术语释义|词源|词义|释义|常见误区/.test(context)) add("dictionary", 85);
   if (mapQuestion.test(title)) add("map", 70);
   if (/军网|军事|国防|军队|军训|部队|作战训练|\b(?:military|defense|army)\b/i.test(heading)) add("military", 28);
   if (/智能家居|智能家电|家用空调|地暖温控|智能门锁|设备配网|全屋智能|\b(?:smarthome|homekit|homeassistant|mijia)\b/i.test(heading)) add("home", 55);

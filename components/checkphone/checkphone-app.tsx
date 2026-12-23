@@ -77,6 +77,7 @@ import {
   type CheckPhoneProjectionEntry,
 } from "@/lib/checkphone-storage";
 import { ContentDialog } from "@/components/ui/modal";
+import { CheckPhoneRecallDateField } from "./checkphone-recall-date-field";
 import {
   loadCheckPhoneSettings,
   saveCheckPhoneSettings,
@@ -1036,22 +1037,15 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
             >
               <div className="flex flex-col gap-3">
                 {historicalPeriod ? <>
-                  <p className="menu-desc">按所选日期和角色记忆生成旧内容，只追加，不覆盖。一次请求，下次照常生成。购物只补浏览与收藏，不改变真实通讯、账本或订单。</p>
+                  <p className="menu-desc">按所选日期和角色记忆补充旧内容，只追加。一次请求，下次照常生成。真实通讯与订单不变；资产只结算角色自身收支，不补相互转账。</p>
                   <div className="cp-batch-dates">
                     {(["start","end"] as const).map(key => (
-                      <label key={key} className="cp-batch-date-row">
-                        <span>{key === "start" ? "开始日期" : "结束日期"}</span>
-                        <span className="cp-batch-date-field" data-empty={!historicalPeriod[key]}>
-                          <input type="date" className="cp-batch-date"
-                            aria-label={key === "start" ? "开始日期" : "结束日期"}
-                            value={historicalPeriod[key]} disabled={batchLoading} onChange={event=>{
-                              const value=event.target.value;
-                              setHistoricalPeriod(current=>current ? {...current,[key]:value} : current);
-                              setBatchStatus(null);
-                            }} />
-                          {!historicalPeriod[key] && <span className="cp-batch-date-placeholder" aria-hidden="true">选择日期</span>}
-                        </span>
-                      </label>
+                      <CheckPhoneRecallDateField key={key}
+                        label={key === "start" ? "开始日期" : "结束日期"}
+                        value={historicalPeriod[key]} disabled={batchLoading} onChange={value=>{
+                          setHistoricalPeriod(current=>current ? {...current,[key]:value} : current);
+                          setBatchStatus(null);
+                        }} />
                     ))}
                   </div>
                   {!availableForBatch.length && <p className="menu-desc">当前桌面没有支持历史模拟的应用。</p>}

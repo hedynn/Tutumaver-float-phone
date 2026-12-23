@@ -1,5 +1,6 @@
 "use client";
 import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {YtbVideoShelf,YtbVideoHub,useYtbVideos} from '@/components/ytb/ytb-videos';
@@ -68,10 +69,14 @@ function formatYoutubeTime(iso: string): string {
   return value.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function formatYoutubeDateHeading(iso: string): string {
-  const value = new Date(iso);
-  if (Number.isNaN(value.getTime())) return "";
-  return value.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+function youtubeDateOrder(video: Pick<YoutubeVideo, "id" | "createdAt">) {
+  return checkPhoneRecordDate(checkPhoneHistoricalDayFromId(video.id) || video.createdAt).order;
+}
+
+function formatYoutubeDateHeading(day: number | null): string {
+  if (day === null) return "";
+  // The key is a calendar date, not a real UTC timestamp.
+  return new Date(day).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 function formatYoutubePlayCount(value: number): string {
@@ -139,21 +144,23 @@ function getThumbnailLabel(video: YoutubeVideo): string {
 }
 
 function getYoutubeVideos(payload: CheckPhoneYoutubePayload | null) {
-  const watchHistory = (payload?.watchHistory ?? []).map((item) => ({ ...item, section: "history" as const }));
+  const watchHistory = sortCheckPhoneRecords(payload?.watchHistory ?? [], youtubeDateOrder)
+    .map((item) => ({ ...item, section: "history" as const }));
   const watchLater = (payload?.watchLater ?? []).map((item) => ({ ...item, section: "watchLater" as const }));
   const likedVideos = (payload?.likedVideos ?? []).map((item) => ({ ...item, section: "likedVideos" as const }));
   return { watchHistory, watchLater, likedVideos };
 }
 
 function groupVideosByDate(videos: YoutubeVideo[]) {
-  const groups: Array<{ label: string; videos: YoutubeVideo[] }> = [];
+  const groups: Array<{ day: number | null; label: string; videos: YoutubeVideo[] }> = [];
   for (const video of videos) {
-    const label = checkPhoneHistoricalDayFromId(video.id) || formatYoutubeDateHeading(video.createdAt);
+    const order = youtubeDateOrder(video);
+    const day = order === null ? null : Math.floor(order / 86_400_000) * 86_400_000;
     const last = groups[groups.length - 1];
-    if (last && last.label === label) {
+    if (last && last.day === day) {
       last.videos.push(video);
     } else {
-      groups.push({ label, videos: [video] });
+      groups.push({ day, label: formatYoutubeDateHeading(day), videos: [video] });
     }
   }
   return groups;
@@ -524,7 +531,7 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
           <section className="cp-youtube-video-list">
             {view === "history"
               ? groupedHistory.map((group) => (
-                  <div key={group.label || "unknown"} className="cp-youtube-date-group">
+                  <div key={group.day ?? "unknown"} className="cp-youtube-date-group">
                     {group.label ? <h1>{group.label}</h1> : null}
                     {group.videos.map((video) => {
                       const videoKey = getVideoKey(video);

@@ -41,7 +41,7 @@ type BillFilter = keyof typeof billFilters;
 function groupBills(transactions: WalletTransaction[]) {
   const groups = new Map<string, { date: Date; entries: WalletTransaction[] }>();
   for (const transaction of transactions) {
-    const date = new Date(transaction.createdAt);
+    const date = new Date(transaction.historicalDay ? transaction.historicalDay + "T00:00:00" : transaction.createdAt);
     const key = date.toDateString();
     const group = groups.get(key);
     if (group) group.entries.push(transaction);
@@ -327,7 +327,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
               const value = formatCurrencyAmount(Math.abs(tx.amount), tx.currency || "CNY");
               const sign = tx.amount === 0 ? "" : tx.amount > 0 ? "+" : "−";
               const time = new Date(tx.createdAt);
-              const hour = Number.isNaN(time.getTime()) ? "" : time.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+              const hour = tx.historicalDay ? "回忆入账" : Number.isNaN(time.getTime()) ? "" : time.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
               return (
                 <button type="button" className={styles.billRow} key={tx.id} onClick={() => setSelected(tx)}>
                   <span className={styles.billIcon}><Icon size={15} strokeWidth={1.8} aria-hidden="true" /></span>

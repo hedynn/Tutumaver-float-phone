@@ -2,14 +2,14 @@ import { parseSlip, slipPrompt } from "./wallet-slip";
 import {withdrawYtbIncome} from "./ytb-runtime";
 import {sendLLMRequest} from "./chat-engine";
 import {loadCharacters} from "./character-storage";
-import {loadChatMessages,loadChatSessions,getChatMessagePreview} from "./chat-storage";
+import {loadChatMessages,loadChatSessions,loadChatContacts,getChatMessagePreview} from "./chat-storage";
 import {loadCalendarWeekPlan} from "./calendar-storage";
 import {getWeekStartIso} from "./calendar-utils";
 import {loadApiConfigs,loadBindingConfig,loadPresets,resolveBinding,resolveUserIdentity,loadUserIdentities} from "./settings-storage";
-import {WALLET_CURRENCIES,getWalletCurrencyBalance,getWalletAccountBalance,loadWalletState,saveWalletState,getActiveUserWalletIdentityId,roundWalletMoney,exchangeWalletAmount,walletResetReceipts} from "./wallet-storage";
+import {WALLET_CURRENCIES,getWalletCurrencyBalance,getWalletAccountBalance,loadWalletState,saveWalletState,loadHistoricalWalletRevision,saveHistoricalWalletState,getActiveUserWalletIdentityId,roundWalletMoney,exchangeWalletAmount,walletResetReceipts} from "./wallet-storage";
 import {settleFixedWalletDraft} from "./wallet-fixed-rules";
 import type {WalletCard,WalletCurrency,WalletState,WalletTransaction} from "./wallet-types";
-type Entry = { receipt?: WalletTransaction["receipt"]; direction: "income" | "expense"; currency: WalletCurrency; amount: number; title: string; detail: string; category: string; createdAt: string; credit?: boolean; accountId?: string };
+type Entry = { receipt?: WalletTransaction["receipt"]; direction: "income" | "expense"; currency: WalletCurrency; amount: number; title: string; detail: string; category: string; createdAt: string; credit?: boolean; accountId?: string; historicalDay?: string };
 function isSafeWalletAmount(amount: number): boolean {
   return amount >= 0 && Number.isSafeInteger(Math.round(amount * 100));
 }
@@ -109,8 +109,9 @@ function roleAccountPrompt(w: WalletState, start: number, now: number, fresh: bo
         after: new Date(accountStarts?.get(card.id) ?? start).toISOString(),
       };
     });
-  const recent = w.transactions.filter(tx => tx.id.startsWith("living_")).slice(0, 12)
-    .map(tx => ({ accountId: tx.cardId, title: tx.title }));
+  const recent = w.transactions.filter(tx => tx.id.startsWith("living_") || tx.historicalDay).slice(0, 12)
+    .map(tx => ({ accountId: tx.cardId, title: tx.title, ...(tx.historicalDay ? {historicalDay:tx.historicalDay, amount:tx.amount, currency:tx.currency} : {}) }));
+  const recalledDays = [...new Set(w.transactions.flatMap(tx=>tx.historicalDay && tx.historicalDay >= walletLocalDay(start) ? [tx.historicalDay] : []))].sort();
   const accountExamples = [
     { kind: "cash", income: "可信的外部收入", expense: "日常采购、交通或物业" },
     { kind: "savings", income: "有依据的存款利息", expense: "适用的银行费用" },
@@ -122,6 +123,7 @@ function roleAccountPrompt(w: WalletState, start: number, now: number, fresh: bo
     `单条流水格式示例字段为 accountId、direction、currency、amount、title、detail、category、createdAt。分类参考：${JSON.stringify(accountExamples)}。`,
     "逐个考虑账户。储蓄和投资有合适记录时，各优先写一条，再补日常账户。只在确实没有相符事件时省略该账户，禁止为了凑数把日用品放进投资账户，或生成未配对的账户间划转。",
     recent.length ? `最近已入账的生成流水：${JSON.stringify(recent)}。不要重复这些交易。` : "",
+    recalledDays.length ? `以下历史日期已经回忆并结算过，不再生成这些过去日期的普通流水：${recalledDays.join("、")}；其他未回忆日期可照常续写。` : "",
     missing.length
       ? `新增账户 ID：${missing.map(account => account.id).join("、")}。可在 accounts 数组为这些 ID 提供 title、bankLabel、lastFour、note。程序会按现有余额分配初始资金，不能在 accounts 生成新余额，也不要把分配写成收入。`
       : "沿用当前账户及其 ID，不修改账户资料。",
@@ -238,6 +240,13 @@ function applyLiving(w:WalletState,entries:Entry[],now:number){
    currency = s.primaryCurrency;
    amount = exchangeWalletAmount(amount, entry.currency, currency);
   }
+  // Once an old day has been recalled, ordinary refreshes must not recreate it
+  // by changing titles or amounts. New dates remain ordinary generation.
+  const entryDay=entry.historicalDay||walletLocalDay(entry.createdAt);
+  if (!entry.historicalDay && entryDay<walletLocalDay(now) &&
+      s.transactions.some(tx=>tx.historicalDay===entryDay)) { skipped++; continue; }
+  // A recall must not duplicate existing real or generated ledger rows.
+  if (entry.historicalDay && s.transactions.some(tx=>likelySameWalletBill(tx,entry,currency,amount))) { skipped++; continue; }
   const change = entry.direction === "income" || credit ? amount : -amount;
   const total = getWalletCurrencyBalance(s, currency);
   const before = credit ? s.creditDebts[currency] || 0 : getWalletAccountBalance(s, cardId, currency);
@@ -250,7 +259,9 @@ function applyLiving(w:WalletState,entries:Entry[],now:number){
    else s.currencyBalances[currency] = totalAfter;
    if (cardId !== s.defaultCardId) s.cards = s.cards.map(item => item.id === cardId ? { ...item, balance: after } : item);
   }
-  const tx: WalletTransaction = { id: `living_${now}_${index}_${Math.random().toString(36).slice(2, 7)}`, cardId, accountType: "card", title: entry.title, detail: entry.detail, receipt: entry.receipt, category: entry.category, amount: change, currency, credit: credit || undefined, kind: entry.direction === "income" ? "transfer_in" : "payment", createdAt: entry.createdAt, source: "generated", balanceAfter: after };
+  const tx: WalletTransaction = { id: `${entry.historicalDay ? "history_wallet" : "living"}_${now}_${index}_${Math.random().toString(36).slice(2, 7)}`, cardId, accountType: "card", title: entry.title, detail: entry.detail, receipt: entry.receipt, category: entry.category, amount: change, currency, credit: credit || undefined, kind: entry.direction === "income" ? "transfer_in" : "payment", createdAt: entry.createdAt, source: "generated", balanceAfter: after,
+    ...(entry.historicalDay ? { historicalDay:entry.historicalDay,
+      ...(currency !== entry.currency ? {originalCurrency:entry.currency,originalAmount:roundWalletMoney(entry.amount,entry.currency),exchangeRate:amount/entry.amount} : {}) } : {}) };
   s.transactions.unshift(tx);
   count++;
  }
@@ -333,6 +344,158 @@ export function prepareCheckPhoneWalletBatch(ownerId: string) {
       return applied.skipped ? `资产：${applied.skipped} 条流水的账户、币种或余额不符合要求` : undefined;
     },
   };
+}
+
+
+// Historical generation settles a virtual role's own living expenses once,
+// using the same ledger arithmetic as normal generation. No native transfer,
+// opening balance, new card, fixed rule, or ordinary refresh is triggered.
+type WalletHistoricalPeriod={start:string;end:string};
+function walletLocalDay(value: string | number | Date): string {
+  if (typeof value === "string" && validWalletHistoricalDay(value)) return value;
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return [String(date.getFullYear()).padStart(4,"0"),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+}
+function validWalletHistoricalDay(value: unknown): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+}
+const walletRecallText=(value:string)=>value.normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}\p{Cf}]/gu,"");
+function likelySameWalletBill(tx:WalletTransaction,entry:Entry,settledCurrency:WalletCurrency,settledAmount:number):boolean {
+  const day=entry.historicalDay||walletLocalDay(entry.createdAt);
+  if (!day || !tx.amount || (tx.historicalDay||walletLocalDay(tx.createdAt))!==day) return false;
+  const txDirection=tx.credit ? tx.amount>0 ? "expense" : "income" : tx.amount<0 ? "expense" : "income";
+  if (txDirection!==entry.direction) return false;
+  const moneyMatch=(tx.currency||"CNY")===settledCurrency && Math.abs(tx.amount)===settledAmount ||
+    tx.originalCurrency===entry.currency && tx.originalAmount===roundWalletMoney(entry.amount,entry.currency) ||
+    (tx.currency||"CNY")===entry.currency && Math.abs(tx.amount)===roundWalletMoney(entry.amount,entry.currency);
+  const title=walletRecallText(entry.title),oldTitle=walletRecallText(tx.title);
+  // Deliberately conservative: same-day amount or very similar description
+  // may be the same existing bill under a paraphrase or a different card.
+  const titleMatch=title===oldTitle || (title.length>=4 && oldTitle.length>=4 &&
+    (title.includes(oldTitle)||oldTitle.includes(title)));
+  return moneyMatch || (!!title && titleMatch);
+}
+function historicalCounterpartyNames():string[] {
+  return [...new Set([
+    ...loadCharacters().map(c=>c.name),...loadUserIdentities().map(u=>u.name),
+    ...(loadChatContacts?.()||[]).map(c=>c.nickname||""),
+    ...loadChatSessions().flatMap(s=>[s.characterRemarkForUser||"",s.alias||""]),
+  ].filter((value):value is string=>typeof value==="string").map(walletRecallText).filter(Boolean))];
+}
+function parseHistoricalWalletEntries(raw:string,period:WalletHistoricalPeriod,w:WalletState,ownerId:string,originalNames:readonly string[]) {
+  const body=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"");
+  let data:unknown;
+  try { data=JSON.parse(body); } catch { throw Error("回忆账单格式有误，原账本已保留。"); }
+  if(!data || typeof data!=="object" || Array.isArray(data) || Object.keys(data).some(k=>k!=="entries"))
+    throw Error("回忆资产只能追加独立流水，不允许改账户或余额。");
+  const rows=(data as {entries?:unknown}).entries;
+  if(!Array.isArray(rows))throw Error("回忆流水格式有误，原账本已保留。");
+  const names=[...new Set([...originalNames,...historicalCounterpartyNames()])];
+  const claimedDays=new Set(w.transactions.map(tx=>tx.historicalDay).filter(Boolean));
+  const allowedKeys=new Set(["direction","accountId","currency","amount","title","detail","category","day","counterparty","counterpartyType"]);
+  // Positive counterparty classification is mandatory; also independently reject
+  // common social transfer, debt, refund, platform and order-settlement language.
+  const forbidden=/转账|转帐|红包|汇款|打款|打赏|转入|转出|划转|互转|代付|垫付|借款|还款|贷款|月供|催款|借钱|还钱|提现|充值|退款|返还|分摊|报销|收红包|人情|礼金|零花钱|压岁钱|赠与|(?:^|[^a-z])(?:transfer|wire|remittance|p2p|gift|loan|repayment|refund|reimburse|top.up|withdrawal|cashback|red.packet|venmo|paypal|zelle)(?:[^a-z]|$)|(?:youtube|ytb|直播收益|平台收益|订单结算|购物订单|取现|兑换|固定收入|固定支出)/i;
+  const accepted:Entry[]=[];
+  let skipped=0;
+  for(const value of rows){
+    if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(k=>!allowedKeys.has(k))){skipped++;continue;}
+    const r=value as Record<string,unknown>;
+    const direction=r.direction==="income"||r.direction==="expense"?r.direction:null;
+    const day=validWalletHistoricalDay(r.day)?r.day:"";
+    const currency=r.currency as WalletCurrency;
+    const amount=parseGeneratedAmount(r.amount);
+    const accountId=typeof r.accountId==="string"?r.accountId.trim():"";
+    const credit=accountId==="wallet_credit_card";
+    const card=w.cards.find(c=>c.id===accountId);
+    const title=typeof r.title==="string"?r.title.trim():"";
+    const detail=typeof r.detail==="string"?r.detail.trim():"";
+    const category=typeof r.category==="string"?r.category.trim():"";
+    const counterparty=typeof r.counterparty==="string"?r.counterparty.trim():"";
+    const counterpartyType=r.counterpartyType;
+    const text=[title,detail,category,counterparty].join(" ");
+    const normalizedParty=walletRecallText(counterparty);
+    const namedPayment=walletRecallText([title,category].join(" "));
+    const socialParty=/^(?:我|你|您|本人|自己|用户|个人|角色)$|亲友|家人|父母|兄弟|姐妹|朋友|同事|同学|同伴|恋人|伴侣|熟人|亲戚|(?:^|[^a-z])(?:friend|family|relative|colleague|partner|person|user)(?:[^a-z]|$)/i;
+    const involvesKnownName=names.some(name=>name===normalizedParty ||
+      (name.length>=2 && /\p{Script=Han}/u.test(name) && (normalizedParty.includes(name)||namedPayment.includes(name))));
+    const [y,m,d]=day.split("-").map(Number);
+    const date=new Date(0);date.setFullYear(y,m-1,d);date.setHours(0,0,0,0);
+    const reset=w.resetAt?walletLocalDay(w.resetAt):"";
+    const ownName=loadCharacters().find(c=>c.id===ownerId)?.name;
+    if(!direction || !day || day<period.start || day>period.end || claimedDays.has(day) || (!!reset&&day<=reset) ||
+      !WALLET_CURRENCIES.includes(currency) || amount===null||amount<=0 ||
+      (!credit&&!card)||(credit&&(!w.creditEnabled||direction!=="expense")) ||
+      (!credit&&card?.id!==w.defaultCardId&&card?.currency!==currency) ||
+      !title||!detail||!category||!normalizedParty||!["merchant","employer","bank","institution"].includes(String(counterpartyType)) ||
+      (direction==="income"&&counterpartyType==="merchant") ||
+      forbidden.test(text)||forbidden.test(walletRecallText(text))||socialParty.test(counterparty)||socialParty.test(normalizedParty)||involvesKnownName ||
+      (ownName&&walletRecallText(ownName)===normalizedParty)) {skipped++;continue;}
+    const entry:Entry={direction,currency,amount,title:title.slice(0,100),detail:detail.slice(0,350),category:category.slice(0,50),
+      createdAt:date.toISOString(),accountId,credit,historicalDay:day};
+    if(matchesFixedEntry(entry,w)){skipped++;continue;}
+    accepted.push(entry);
+  }
+  return {entries:accepted.sort((a,b)=>a.historicalDay!.localeCompare(b.historicalDay!)),skipped};
+}
+
+/** One section of an already-authorized shared historical completion.
+ * Prepare is a strictly hydrated read; apply awaits one durable
+ * compare-and-commit write. No API, fixed schedule or refresh.
+ */
+export function prepareCheckPhoneWalletHistoricalBatch(ownerId:string,period:WalletHistoricalPeriod){
+  const target=captureWalletTarget(ownerId);
+  if(running.has(targetKey(target)))throw Error("该账户正在生成，请稍后重试。");
+  if(!validWalletHistoricalDay(period.start)||!validWalletHistoricalDay(period.end)||
+    period.start>period.end||period.end>=walletLocalDay(Date.now()))throw Error("回忆资产日期无效，只能选择今天以前。");
+  const {state:original,revision}=loadHistoricalWalletRevision(ownerId),persona=person(target).text;
+  const originalNames=historicalCounterpartyNames();
+  if(!original.roleAssetsInitialized&&!walletHasMeaningfulHistory(original))throw Error("请先初始化角色资产，再回忆旧账单。");
+  const reset=original.resetAt?walletLocalDay(original.resetAt):"";
+  if(reset&&period.start<=reset)throw Error("不能回忆钱包重置当日或之前的资产；请选择新账本日期。");
+  const existing=original.transactions.filter(tx=>{
+    const day=tx.historicalDay||walletLocalDay(tx.createdAt);
+    return day>=period.start&&day<=period.end;
+  });
+  const previousRecall=original.transactions
+    .filter(tx=>tx.historicalDay&&validWalletHistoricalDay(tx.historicalDay)&&tx.historicalDay<period.start)
+    .sort((a,b)=>b.historicalDay!.localeCompare(a.historicalDay!)).slice(0,12)
+    .map(tx=>({day:tx.historicalDay,title:tx.title,category:tx.category,detail:tx.detail?.slice(0,120)}));
+  const claimedDays=[...new Set(existing.flatMap(tx=>tx.historicalDay?[tx.historicalDay]:[]))].sort();
+  const days=(Date.parse(period.end)-Date.parse(period.start))/86400000+1;
+  if(claimedDays.length>=days)throw Error("该日期范围已回忆资产，避免重复结算，不再追加。");
+  const accounts=original.cards.map(card=>({id:card.id,title:card.title,kind:card.accountKind||"cash",currency:card.currency||original.primaryCurrency,
+    balances:card.id===original.defaultCardId?Object.fromEntries(WALLET_CURRENCIES.map(c=>[c,getWalletAccountBalance(original,card.id,c)])):{[card.currency||original.primaryCurrency]:getWalletAccountBalance(original,card.id,card.currency||original.primaryCurrency)}}));
+  const prompt=[
+    "只回忆这部虚构手机角色本人的独立消费与外部收入。已有余额会按本次新流水实际结算，所以不得复刻已有账单、补生成真实转账、红包、人情、代付、借贷、还款、固定收支、平台或购物订单账务。",
+    "不允许用户与角色、角色与其他人之间的资金往来，也不允许同一角色账户间划转、货币兑换、开卡或改余额。个人商家消费和真实外部机构收入可正常结算，不动任何其他账户。",
+    "只使用现有账户ID与当前人设；不得凭空初始化资产、增设账户或改变账本属性。收入必须有时间段内可靠的生活或职业依据。",
+    `日期范围（当地日期，含起止日）：${period.start} 至 ${period.end}。只能填写 day=YYYY-MM-DD，不知道日期就不生成，不编具体时分。`,
+    `现有账户及当前可用余额：${JSON.stringify(accounts)}。支出不能超过可用余额。`,
+    original.creditEnabled?"已开通信用卡，信用消费仅可 expense，accountId=wallet_credit_card，不生成还款。":"未开通信用卡，不生成信用消费。",
+    `这些日期已成功回忆过，不再结算：${claimedDays.join("、")||"无"}。`,
+    previousRecall.length ? "此前已补记并结算的旧账单，仅作生活连续性参考，不能再为同一消费结算。可记录确实在本次日期范围内新发生的独立收支："+JSON.stringify(previousRecall) : "",
+
+    `这些是同期间已有账单，不可重复：${JSON.stringify(existing.slice(0,80).map(tx=>({day:tx.historicalDay||walletLocalDay(tx.createdAt),title:tx.title,currency:tx.currency,amount:tx.amount,credit:tx.credit,category:tx.category})))}。`,
+    `固定规则由程序独立维护（不在本次结算）：${JSON.stringify((original.fixedRules||[]).filter(r=>r.enabled).map(r=>({title:r.title,kind:r.kind,currency:r.currency,amount:r.amount})))}。`,
+    `当前人设：${persona}；经济情况：${original.wealthLevel||"按人设"}；收入来源：${original.incomeSources||"无明确收入来源时不虚构"}。`,
+    "只输出一个JSON对象 {\"entries\":[{\"direction\":\"expense或income\",\"accountId\":\"现有账户ID\",\"currency\":\"ISO币种\",\"amount\":正数,\"title\":\"简短中文标题\",\"detail\":\"事项详情\",\"category\":\"分类\",\"day\":\"YYYY-MM-DD\",\"counterparty\":\"商家或外部机构类型的名称（不写任何个人名）\",\"counterpartyType\":\"merchant/employer/bank/institution\"}]}。收入方类型限 employer/bank/institution，消费方限商家或机构，不把用户、其他角色、个人姓名或朋友称谓写成交易对方。若是与朋友用餐且直接向商家付款，可正常写独立消费。没有合规内容返回 entries: []。"
+  ].join("\n");
+  return {prompt,async apply(section:string):Promise<{count:number;skipped:number}>{
+    const key=targetKey(target);
+    if(running.has(key))throw Error("该账户正在生成，请稍后重试。");
+    running.add(key);
+    try {
+      const live=loadHistoricalWalletRevision(ownerId);
+      if(live.revision!==revision||person(target).text!==persona)throw Error("生成期间账户、设定或交易已变化，未覆盖已有钱包，请重试。");
+      const result=parseHistoricalWalletEntries(section,period,live.state,ownerId,originalNames);
+      const applied=applyLiving(live.state,result.entries,Date.now());
+      if(applied.count)await saveHistoricalWalletState(applied.state,ownerId,revision);
+      return {count:applied.count,skipped:applied.skipped+result.skipped};
+    } finally { running.delete(key); }
+  }};
 }
 
 export async function resetWalletAccount(t:WalletTarget):Promise<WalletState>{

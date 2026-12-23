@@ -31,6 +31,8 @@ export type WalletTransaction = {
   kind: WalletTransactionKind;
   category: string;
   createdAt: string;
+  /** Recall records know a local calendar date, not a fabricated clock time. */
+  historicalDay?: string;
   detail: string;
   balanceAfter: number;
   relatedOrderId?: string;

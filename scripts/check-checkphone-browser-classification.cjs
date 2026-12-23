@@ -12,7 +12,7 @@ function transpile(path, extra = "", imports = {}) {
   return exports;
 }
 const bilingual = transpile("lib/bilingual-text.ts"), presentation = transpile("lib/checkphone-browser-presentation.ts");
-const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite };", {
+const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite, displayBrowserAddress };", {
   "./checkphone-history": {}, "@/lib/bilingual-text": bilingual, "@/lib/checkphone-browser-presentation": presentation,
 });
 const item = (title, urlLabel, siteTitle, content, categoryLabel = "") => ({ id:"test", title, urlLabel, siteTitle, content, categoryLabel });
@@ -29,6 +29,8 @@ const positive = [
 ];
 for (const [title,want] of positive) assert.equal(reader.identifySite(item(title,"sample.example/article","","普通内容")).theme, want, title);
 const conflicts = [
+ [item("高强度跳跃后小腿肌群与踝关节热敷浸泡护理指南","未记录网址","","适用人群：舞蹈训练者\n建议方式：温水浸泡与按摩"),"health"],
+ [item("舞台演出节目单中“压轴”与“大轴”的规范区分","未记录网址","","核心词条：压轴、大轴\n常见误区：将末场节目统称为压轴"),"dictionary"],
  [item("远望智慧社区","www.yuanwangwy.com","", "站点：物业服务中心业主门户\n服务项目：供暖温控、门禁管理、报修工单及车位地锁控制。"),"home"],
  [item("远望社区论坛","forum.example/posts","论坛","讨论物业、地暖与门禁"),"social"],
  [item("家用空调冬季保养","sample.example/article","","设备指南"),"home"],
@@ -52,4 +54,11 @@ const conflicts = [
  [item("冬季保养","sample.example/article","","","冬季保养"),"neutral"],
 ];
 for (const [page,want] of conflicts) assert.equal(reader.identifySite(page).theme,want,JSON.stringify(page));
+const legacyRecall={id:"history-simulation:2026-11-20:h1",title:"肌群热敷护理指南",urlLabel:"未记录网址",content:""};
+assert.equal(reader.displayBrowserAddress(legacyRecall,reader.identifySite(legacyRecall)),"health.example");
+assert.equal(legacyRecall.urlLabel,"未记录网址","display must not mutate old stored data");
+const normal = {...legacyRecall,id:"ordinary-history"};
+assert.equal(reader.displayBrowserAddress(normal,reader.identifySite(normal)),"未记录网址");
+const restored={...legacyRecall,urlLabel:"sportsclinic.example/recovery"};
+assert.equal(reader.displayBrowserAddress(restored,reader.identifySite(restored)),restored.urlLabel);
 console.log(`PASS browser classification: ${positive.length} independent themes and ${conflicts.length} source/context conflicts`);

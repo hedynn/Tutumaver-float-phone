@@ -1,6 +1,7 @@
 "use client";
 
 import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {
@@ -115,7 +116,7 @@ function getTabVideos(
       return payload.likedVideos;
     case "works":
     default:
-      return payload.works;
+      return sortCheckPhoneRecords(payload.works, item => checkPhoneRecordDate(checkPhoneHistoricalDayFromId(item.id) || item.createdAt).order);
   }
 }
 

@@ -1,7 +1,7 @@
 import { parseSlip } from "./wallet-slip";
 import { DEFAULT_WALLET_BANKS, localWalletBankName } from "./wallet-bank-labels";
 import {normalizeWalletFixedRules, walletAllocatedBalance} from "./wallet-fixed-rules";
-import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration } from "./kv-db";
+import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration, isKvHydrated, kvCommitIfUnchanged } from "./kv-db";
 import { loadBindingConfig, loadUserIdentities, resolveUserIdentity } from "./settings-storage";
 import type { WalletAccountType, WalletCard, WalletCurrency, WalletPaymentInput, WalletPaymentResult, WalletState, WalletTransaction } from "./wallet-types";
 
@@ -244,6 +244,9 @@ function normalizeTransaction(value: unknown): WalletTransaction | null {
     kind,
     category: cleanText(record.category, 80) || "余额",
     createdAt: cleanText(record.createdAt, 80) || new Date().toISOString(),
+    ...(typeof record.historicalDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(record.historicalDay) &&
+      Number.isFinite(Date.parse(record.historicalDay)) && new Date(record.historicalDay).toISOString().slice(0, 10) === record.historicalDay
+      ? { historicalDay: record.historicalDay } : {}),
     detail: cleanText(record.detail, 400),
     receipt: parseSlip(record.receipt),
     balanceAfter: normalizeMoney(record.balanceAfter),
@@ -394,6 +397,35 @@ export function loadWalletState(ownerId?: string, userIdentityId?: string): Wall
     if (ownerId) { next.balance = 0; next.transactions = []; next.primaryCurrency = "KRW"; next.displayCurrency = "KRW"; next.cards[0].bankLabel = DEFAULT_WALLET_BANKS.KRW; }
     return saveWalletState(next, ownerId, userIdentityId);
   }
+}
+
+/** Read the exact local wallet revision without creating a fallback ledger or
+ * silently replacing invalid data. Historical settlement requires hydration.
+ */
+export function loadHistoricalWalletRevision(ownerId: string): {state:WalletState;revision:string} {
+  if (!isKvHydrated()) throw new Error("本地资产数据尚未完成读取，请稍后重试。");
+  const revision=kvGet(walletKey(ownerId));
+  if (!revision) throw new Error("请先初始化角色资产，再回忆旧账单。");
+  try {
+    const parsed=JSON.parse(revision);
+    if (!parsed || typeof parsed!=="object" || Array.isArray(parsed) || !Array.isArray(parsed.cards) ||
+      !parsed.cards.length || !parsed.cards.every(normalizeCard) || !Array.isArray(parsed.transactions) ||
+      !parsed.transactions.every(normalizeTransaction)) throw new Error("无效账本");
+    return {state:migrateLegacyParsedState(parsed,true),revision};
+  } catch { throw new Error("资产账本格式异常，为保护原数据，未执行回忆结算。"); }
+}
+
+/** No optimistic wallet/cache change: the historical settlement is published
+ * and subscribers notified only after the compare-and-write transaction commits.
+ */
+export async function saveHistoricalWalletState(state:WalletState,ownerId:string,expectedRevision:string):Promise<WalletState> {
+  const next=normalizeWalletState({...state,updatedAt:new Date().toISOString()},true);
+  await kvCommitIfUnchanged(walletKey(ownerId),expectedRevision,JSON.stringify(next));
+  if (typeof window !== "undefined") {
+    try { window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT,{detail:{ownerId,state:next}})); }
+    catch (error) { console.warn("[Wallet] historical commit notification failed",error); }
+  }
+  return next;
 }
 
 export function saveWalletState(state: WalletState, ownerId?: string, userIdentityId?: string, replaceEpoch = false): WalletState {
