@@ -1903,8 +1903,10 @@ export const QuoteReference = memo(function QuoteReference({ msg, characterId, q
                 {sourceSticker ? <StickerBubble compact key={sourceSticker.id} msg={sourceSticker}
                     characterId={sourceSticker.senderCharacterId || characterId} /> :
                     photo ? <QuotePhoto key={photo} src={photo} fallback={originalPreview}/> :
-                    <span style={{display:"-webkit-box", WebkitBoxOrient:"vertical", WebkitLineClamp:2, overflow:"hidden",
-                        overflowWrap:"anywhere", whiteSpace:"normal", border:"1px solid #9995", borderRadius:11, padding:"5px 9px"}}>{originalPreview}</span>}
+                    <span style={{display:"block", border:"1px solid #9995", borderRadius:11, padding:"5px 9px"}}>
+                        <span style={{display:"-webkit-box", WebkitBoxOrient:"vertical", WebkitLineClamp:2, overflow:"hidden",
+                            maxBlockSize:"2lh", overflowWrap:"anywhere", whiteSpace:"normal"}}>{originalPreview}</span>
+                    </span>}
             </div>
         </div>
     );
