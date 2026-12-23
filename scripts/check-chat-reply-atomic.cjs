@@ -63,7 +63,7 @@ function createReplyEditor(session, {customStatusActive = false, bodyOnly = fals
     await sessions.put(session);
     await messages.bulkPut([
       row("user", 0, {role:"user",content:"用户消息"}),
-      row("original", 1, {content:"旧正文",statusPanel:"心情=等候",statusRegionMode:"custom"}),
+      row("original", 1, {content:"旧正文",statusPanel:"心情=等候",statusRegionMode:"custom",recoveredDraftText:"只在思考弹窗保留的本轮草稿。"}),
       row("photo", 2, {content:"照片原描述",mediaType:"media_file",mediaData:{fileType:"image",label:"原照片"},mediaUrl:"asset://photo"}),
       row("sticker", 3, {content:"",mediaType:"sticker",mediaData:{label:"抱",stickerUrl:"asset://sticker"},mediaUrl:"asset://sticker"}),
       row("old-tail", 4, {content:"旧结尾"}),
@@ -135,6 +135,8 @@ function createReplyEditor(session, {customStatusActive = false, bodyOnly = fals
     assert.equal(rows[0].id,session.id+"-user");
     assert(!rows.some(row => row.id===session.id+"-original"));
     assert.equal(rows[1].content,"新的正文");
+    assert.deepEqual(rows.filter(row=>row.recoveredDraftText).map(row=>row.id),[rows[1].id]);
+    assert.equal(rows[1].recoveredDraftText,"只在思考弹窗保留的本轮草稿。");
     assert.equal(rows[1].statusRegionMode,"custom","editing should preserve historical mode");
     assert.equal(rows[2].id,session.id+"-photo");
     assert.equal(rows[2].mediaData.label,"原照片");

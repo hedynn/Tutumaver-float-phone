@@ -1,4 +1,9 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const React = require("react");
+const {createRoot} = require("react-dom/client");
+const {renderToStaticMarkup} = require("react-dom/server");
+const {Clock,ChevronRight,Languages,Loader2,X} = require("lucide-react");
 const {JSDOM} = require("jsdom");
 const esbuild = require("esbuild");
 require("fake-indexeddb/auto");
@@ -16,8 +21,9 @@ export {saveStatusRegionConfig} from "./lib/chat-status-region";
 export {hydrateKvDb} from "./lib/kv-db";
 export {saveBindingConfig,loadBindingConfig,saveApiConfigs} from "./lib/settings-storage";
 export {saveCharacters} from "./lib/character-storage";
-export {saveChatSessions,loadChatMessages,pushChatMessage} from "./lib/chat-storage";
-export {sendLLMStreamRequest,sendLLMToolStreamRequest} from "./lib/chat-engine";
+export {saveChatSessions,loadChatMessages,pushChatMessage,replaceResponseBatchWithParts,hydrateChatStorage} from "./lib/chat-storage";
+export {chatDb} from "./lib/chat-db";
+export {buildChatPromptMessages,sendLLMStreamRequest,sendLLMToolStreamRequest} from "./lib/chat-engine";
 export {requestBackgroundChatReply} from "./lib/follow-up-service";
 `;
 const out = esbuild.buildSync({
@@ -34,6 +40,9 @@ const key = "character-time-state-v2", id = "session", characterId = "character"
 const text = "我到家了。", panel = "[状态栏]\n心情=平静\n[/状态栏]";
 const first = "考虑当前上下文和角色状态：";
 const rest = "\n检查规则：\n不使用卡片。\n\n组织聊天消息正文：\n草稿。\n\n最终回复：\n" + panel + "\n" + text;
+const richDraft = first + "\n检查规则：\n草稿不得进入聊天。\n\n组织聊天消息正文：\n仅草稿：[照片:样张][邀请见面]。\n\n";
+const richBody = panel + "\n[引用:到家了吗？]" + text + "\n\n[表情包:微笑]";
+const genuine = "供应商单独返回的思考。";
 const request = [{role:"user",content:"到家了吗？"}];
 const waitFor = async predicate => {
   const end = Date.now()+2000;
@@ -44,6 +53,7 @@ const waitFor = async predicate => {
 };
 
 let mockFetchCalls = 0;
+let delivered;
 function pausedProvider() {
   let markOpened, controller;
   const opened = new Promise(resolve => {markOpened=resolve;});
@@ -71,6 +81,7 @@ function pausedProvider() {
 (async()=>{
   const stamp = new Date(Date.now()-60_000).toISOString();
   await a.hydrateKvDb();
+  await a.hydrateChatStorage();
   a.saveCharacters([{id:characterId,name:"样本",persona:"自然聊天。",avatar:null,createdAt:stamp,updatedAt:stamp}]);
   a.saveApiConfigs([config]);
   a.saveBindingConfig({...a.loadBindingConfig(),globalDefaults:{apiConfigId:config.id}},false);
@@ -114,10 +125,24 @@ function pausedProvider() {
     provider.push({content:first});
     await waitFor(()=>pending().streamChunkCount===1);
     assert.equal(a.loadChatMessages(id).some(item=>item.lettersRequestId==="background-current"),false);
-    provider.push({content:rest});provider.close();
+    provider.push({reasoning_content:genuine});
+    provider.push({content:richDraft.slice(first.length) + "最终回复：\n" + richBody});provider.close();
     assert.deepEqual(await result,{ok:true});
     const written=a.loadChatMessages(id).filter(item=>item.lettersRequestId==="background-current");
-    assert.deepEqual(written.map(item=>item.content),[text]);
+    assert.deepEqual(written.map(item=>item.mediaType),["quote","sticker"]);
+    const [quote, sticker]=written;
+    assert.equal(quote.content,text);
+    assert.equal(quote.mediaData.quotePreview,"到家了吗？");
+    assert.equal(quote.statusPanel,"心情=平静");
+    assert.equal(quote.reasoningText,genuine);
+    assert.equal(quote.recoveredDraftText,richDraft);
+    assert.equal(quote.rawResponseText,richBody);
+    assert.equal(sticker.mediaData.label,"微笑");
+    assert.equal(sticker.recoveredDraftText,undefined);
+    const disk = await a.chatDb.messages.get(quote.id);
+    assert.equal(disk.recoveredDraftText,richDraft);
+    assert.equal(disk.reasoningText,genuine);
+    delivered=written;
   }
 
   // Pausing the real transport and starting the replacement through the
@@ -177,6 +202,52 @@ function pausedProvider() {
     assert.equal(response.toolCalls[0]?.name,"mock_tool");
   }
   assert.equal(mockFetchCalls,5);
+
+  // Render the actual room's trigger and drawer JSX against the delivered rows.
+  const source = fs.readFileSync("components/chat/chat-room.tsx","utf8");
+  const triggerStart=source.indexOf("{(renderMsg.reasoningText && msg.role");
+  const normalBubble=source.indexOf('data-spaced-turn=',triggerStart);
+  assert.ok(triggerStart>=0 && normalBubble>triggerStart);
+  const trigger=source.slice(triggerStart,source.lastIndexOf("<div",normalBubble));
+  const drawerStart=source.indexOf("{reasoningSheet && (");
+  const drawerEnd=source.indexOf("{/* Red Packet / Transfer Detail Modal */}",drawerStart);
+  assert.ok(drawerStart>=0 && drawerEnd>drawerStart);
+  const drawer=source.slice(drawerStart,drawerEnd);
+  const element = (fragment,names) => {
+    const wrapped="function element("+names.join(",")+"){return <>"+fragment+"</>;}\nreturn element";
+    return new Function("React",esbuild.transformSync(wrapped,{loader:"tsx",jsx:"transform"}).code)(React);
+  };
+  const view=element(trigger,["Clock","ChevronRight","msg","renderMsg","uiRole","setReasoningSheet","reasoningPreviewLine","session"]);
+  const drawerView=element(drawer,["Languages","Loader2","X","reasoningSheet","setReasoningSheet","handleTranslateReasoning",
+    "reasoningTranslation","reasoningTranslating","reasoningTranslateError","reasoningViewMode","setReasoningViewMode","BilingualTextBlock","session"]);
+  global.IS_REACT_ACT_ENVIRONMENT=true;
+  const root=createRoot(document.querySelector("main"));
+  let selected;
+  await React.act(async()=>root.render(delivered.map(row=>React.createElement(React.Fragment,{key:row.id},
+    view(Clock,ChevronRight,row,row,()=>row.role,entry=>{selected=entry;},value=>value,session)))));
+  const thought=document.querySelectorAll(".chat-reasoning-trigger");
+  assert.equal(thought.length,1);
+  assert.equal(thought[0].textContent,genuine);
+  await React.act(async()=>thought[0].click());
+  assert.deepEqual(selected,{reasoningText:genuine,recoveredDraftText:richDraft});
+  const drawerHtml=renderToStaticMarkup(drawerView(Languages,Loader2,X,selected,()=>{},()=>{},null,false,null,"both",()=>{},
+    ({text})=>React.createElement("div",null,text),session));
+  assert.match(drawerHtml,/从正文分离的草稿/);
+  assert.ok(drawerHtml.includes(genuine) && drawerHtml.includes("[照片:样张][邀请见面]"));
+  assert.doesNotMatch(drawerHtml,/<img|<script/);
+  await React.act(async()=>root.unmount());
+
+  const beforeEdit=await a.buildChatPromptMessages(session,a.loadChatMessages(id),{appTags:["chat","text"]});
+  assert.doesNotMatch(JSON.stringify(beforeEdit.llmMessages),/草稿不得进入聊天|仅草稿/);
+  const edited=await a.replaceResponseBatchWithParts(id,delivered[0].responseBatchId,"手动改好的正文。",[{content:"手动改好的正文。"}],{
+    reasoningText:genuine,statusPanel:"心情=平静",statusRegionMode:"custom",
+  });
+  assert.equal(edited.length,1);
+  assert.equal(edited[0].recoveredDraftText,richDraft);
+  assert.equal(edited[0].content,"手动改好的正文。");
+  assert.equal((await a.chatDb.messages.get(edited[0].id)).recoveredDraftText,richDraft);
+  assert.equal(mockFetchCalls,5);
+  console.log("PASS: background draft survives disk and edit, real room renders one thought trigger, rich messages preserved and next prompt excludes the draft");
   console.log("PASS: request-scoped Letters heartbeat before EOF, stale background/native EOF isolation, ordinary chat isolation, tool-only activity");
   dom.window.close();
   process.exit(0);

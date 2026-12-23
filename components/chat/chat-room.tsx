@@ -1478,8 +1478,9 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     },[forwardDraft,forwardSending]);
 
     const [showConfirmMultiDelete, setShowConfirmMultiDelete] = useState(false);
-    // 思维链底部弹窗：存当前查看的 reasoning 文本，null = 关闭
-    const [reasoningSheetText, setReasoningSheetText] = useState<string | null>(null);
+    // 本地草稿与供应商思维链分开显示。仅按用户明确点击翻译当前主文。
+    const [reasoningSheet, setReasoningSheet] = useState<{ reasoningText?: string; recoveredDraftText?: string } | null>(null);
+    const reasoningSheetText = reasoningSheet?.reasoningText || reasoningSheet?.recoveredDraftText;
     // 思维链翻译（弹窗内点击翻译按钮生成，切换弹窗内容时重置）
     const [reasoningTranslation, setReasoningTranslation] = useState<string | null>(null);
     const [reasoningTranslating, setReasoningTranslating] = useState(false);
@@ -1491,7 +1492,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         setReasoningTranslating(false);
         setReasoningTranslateError(null);
         setReasoningViewMode("both");
-    }, [reasoningSheetText]);
+    }, [reasoningSheet]);
     const handleTranslateReasoning = async () => {
         if (!reasoningSheetText || reasoningTranslating) return;
         if (reasoningTranslation) { setReasoningTranslation(null); setReasoningViewMode("both"); return; }
@@ -2700,13 +2701,13 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
     // Helper: process group chat AI response parts with media filtering
     const processGroupParts = async (
-        results: { characterId: string; characterName: string; responseText: string }[],
+        results: { characterId: string; characterName: string; responseText: string; recoveredDraft?: string }[],
         msgsSetter: typeof setMessages,
         guard?: GenerationRunGuard,
         roundReasoning?: string,
         // 流式生成已让用户看着内容长出来了：落库改为立即放出，跳过 800ms 模拟打字节奏，
         // 否则预览流完一遍后消息又逐条「重播」一遍，观感像两次流式
-        revealOptions?: { instantReveal?: boolean },
+        revealOptions?: { instantReveal?: boolean; recoveredDraft?: string },
     ) => {
         throwIfGenerationStopped(guard);
         const responseRoundId = createResponseRoundId();
@@ -2717,6 +2718,12 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             if (reasoningAttached) return undefined;
             reasoningAttached = true;
             return roundReasoning;
+        };
+        let pendingDraft = revealOptions?.recoveredDraft || results.find(part => part.recoveredDraft)?.recoveredDraft;
+        const takeRoundDraft = () => {
+            const draft = pendingDraft;
+            pendingDraft = undefined;
+            return draft;
         };
         const imageReplacementTasks: Promise<unknown>[] = [];
         let photoResolutionQueue: Promise<unknown> = Promise.resolve();
@@ -2804,6 +2811,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         rawResponseText: r.responseText,
                         responseRoundId,
                         editableResponseText,
+                        recoveredDraftText: takeRoundDraft(),
                         // 系统小字样式不显示面板，不在这里挂载（见 canCarryFoldedPanel）
                         senderCharacterId: r.characterId,
                         senderName: applied.senderName,
@@ -2827,6 +2835,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         rawResponseText: r.responseText,
                         responseRoundId,
                         editableResponseText,
+                        recoveredDraftText: takeRoundDraft(),
                         // 系统小字样式不显示面板，不在这里挂载（见 canCarryFoldedPanel）
                         senderCharacterId: r.characterId,
                         senderName: pokeSender,
@@ -2866,6 +2875,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     statusRegionMode: customStatusActive && attachHere && statusPanel ? "custom" as const : undefined,
                     innerMonologue: attachHere && innerMonologue ? innerMonologue : undefined,
                     reasoningText: takeRoundReasoning(),
+                    recoveredDraftText: takeRoundDraft(),
                     stateValues: attachHere && stateValues.length > 0 ? stateValues : undefined,
                     freshStateValues: attachHere ? freshStateValues : undefined,
                     senderCharacterId: r.characterId,
@@ -2905,6 +2915,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     statusRegionMode: customStatusActive && statusPanel ? "custom" as const : undefined,
                     innerMonologue,
                     reasoningText: takeRoundReasoning(),
+                    recoveredDraftText: takeRoundDraft(),
                     stateValues: stateValues.length > 0 ? stateValues : undefined,
                     freshStateValues,
                     senderCharacterId: r.characterId,
@@ -3121,6 +3132,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             responseBatchId?: string;
             rawResponseText?: string;
             reasoningText?: string;
+            recoveredDraftText?: string;
             /** 流式生成场景：用户已看过内容逐段长出，落库立即放出、跳过模拟打字节奏 */
             instantReveal?: boolean;
         } & GenerationRunGuard,
@@ -3239,6 +3251,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     statusRegionMode: customStatusActive && statusPanel ? "custom" as const : undefined,
                     innerMonologue,
                     reasoningText: options?.reasoningText,
+                    recoveredDraftText: options?.recoveredDraftText,
                     stateValues: stateValues.length > 0 ? stateValues : undefined,
                     freshStateValues,
                 });
@@ -3275,6 +3288,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 statusRegionMode: customStatusActive && idx === metaIdx && statusPanel ? "custom" as const : undefined,
                 innerMonologue: idx === metaIdx && innerMonologue ? innerMonologue : undefined,
                 reasoningText: idx === metaIdx ? options?.reasoningText : undefined,
+                recoveredDraftText: idx === Math.max(0, metaIdx) ? options?.recoveredDraftText : undefined,
                 stateValues: idx === metaIdx && stateValues.length > 0 ? stateValues : undefined,
                 freshStateValues: idx === metaIdx ? freshStateValues : undefined,
             }, options);
@@ -3626,18 +3640,21 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         signal: generationRun.controller.signal,
                         appTags: theaterMode ? ["group_chat"] : undefined,
                         directorInstruction,
+                        recoverOnlineDraft: true,
                     },
                 );
                 if (!isCurrentGeneration()) return;
                 await processGroupParts(results, setMessages, generationGuard, roundReasoning, { instantReveal: isSessionStreamingEnabled(session, true) });
             } else {
                 let capturedReasoning: string | undefined;
+                let capturedDraft: string | undefined;
                 const cr = await generateChatCompletion(
                     session,
                     history,
                     {
                         appTags: theaterMode ? ["chat"] : ["chat", "text"],
                         onlineStatusReminder: !theaterMode,
+                        recoverOnlineDraft: true,
                         signal: generationRun.controller.signal,
                     },
                     {
@@ -3653,7 +3670,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 setStreamPreview({ texts: splitStreamPreviewSegments(cleanStreamText(streamAccumRef.current, { stripXmlTags: streamPreviewTagConfig.online, stripLiterals: streamPreviewTagConfig.stripTexts })) });
                             });
                         },
-                        onTextPart: () => {
+                        onNativeToolAssistantTurn: ({ content, recoveredDraft }) => {
+                            if (content.trim()) capturedDraft ??= recoveredDraft;
+                        },
+                        onTextPart: (text, _sender, metadata) => {
+                            if (text.trim()) capturedDraft ??= metadata?.recoveredDraft;
                             if (streamParseFrameRef.current) {
                                 cancelAnimationFrame(streamParseFrameRef.current);
                                 streamParseFrameRef.current = 0;
@@ -3664,7 +3685,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     },
                 );
                 if (!isCurrentGeneration()) return;
-                const result = await splitAndSaveAIMessages(flattenCompletionResult(cr), { ...generationGuard, reasoningText: capturedReasoning, instantReveal: isSessionStreamingEnabled(session, true) });
+                const result = await splitAndSaveAIMessages(flattenCompletionResult(cr), { ...generationGuard, reasoningText: capturedReasoning, recoveredDraftText: capturedDraft, instantReveal: isSessionStreamingEnabled(session, true) });
                 if (!isCurrentGeneration()) return;
                 scheduleFollowUp(session.id, 0, result.stateValues);
                 handleCallTrigger(result.triggerCall);
@@ -4046,6 +4067,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 let streamedPhotoQueue: Promise<unknown> = Promise.resolve();
                 // 每轮 LLM 调用的思维链：中间轮挂到该轮首条气泡，最终轮传给 processGroupParts
                 let pendingGroupReasoning: string | undefined;
+                const savedGroupDrafts = new Set<string>();
                 const results = await generateGroupChatCompletion(session, latestMessages, {
                     onReasoning: (t) => { pendingGroupReasoning = t; },
                     onStreamDelta: (delta) => {
@@ -4086,6 +4108,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         const responseBatchId = options?.responseBatchId || createResponseBatchId();
                         const rawResponseText = options?.rawResponseText ?? text;
                         const responseRoundId = senderInfo.responseRoundId || createResponseRoundId();
+                        const takeRoundDraft = () => {
+                            if (!options?.recoveredDraft || savedGroupDrafts.has(responseRoundId)) return undefined;
+                            savedGroupDrafts.add(responseRoundId);
+                            return options.recoveredDraft;
+                        };
                         const editableResponseText = senderInfo.editableResponseText || `[${senderInfo.characterName}]: ${cleanedEditableText}`;
                         const previousState = getLatestCharacterStateValues(senderInfo.characterId);
                         const groupText = applyGroupSelfNicknameTag(session, senderInfo.characterId, text);
@@ -4114,6 +4141,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 statusRegionMode: customStatusActive && !attachedState && statusPanel ? "custom" as const : undefined,
                                 innerMonologue: !attachedState && innerMonologue ? innerMonologue : undefined,
                                 reasoningText: !attachedState ? roundReasoning : undefined,
+                                recoveredDraftText: takeRoundDraft(),
                                 stateValues: !attachedState && stateValues.length > 0 ? stateValues : undefined,
                                 freshStateValues: !attachedState ? freshStateValues : undefined,
                                 senderCharacterId: senderInfo.characterId,
@@ -4144,6 +4172,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 statusRegionMode: customStatusActive && statusPanel ? "custom" as const : undefined,
                                 innerMonologue,
                                 reasoningText: roundReasoning,
+                                recoveredDraftText: takeRoundDraft(),
                                 stateValues: stateValues.length > 0 ? stateValues : undefined,
                                 freshStateValues,
                                 senderCharacterId: senderInfo.characterId,
@@ -4174,13 +4203,14 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         if (!isCurrentGeneration()) return;
                         handleToolExecution(results, generationGuard, options?.toolExecutionId);
                     },
-                    onNativeToolAssistantTurn: async ({ content, rawContent, reasoning, openRouterReasoningDetails, toolCalls }) => {
+                    onNativeToolAssistantTurn: async ({ content, rawContent, reasoning, recoveredDraft, openRouterReasoningDetails, toolCalls }) => {
                         if (!isCurrentGeneration()) return;
+                        pendingGroupReasoning = undefined;
                         const nameToId = new Map(groupCharacters.map(item => [item.name, item.id]));
                         const visibleResults = parseGroupChatResponse(content, nameToId,session.faceToFaceEnabled&&!session.isSpectator?{actions:!!session.faceToFaceActions}:undefined)
                             .filter(item => item.responseText.trim());
                         if (visibleResults.length > 0) {
-                            await processGroupParts(visibleResults, setMessages, generationGuard, reasoning, { instantReveal: isSessionStreamingEnabled(session, true) });
+                            await processGroupParts(visibleResults, setMessages, generationGuard, reasoning, { instantReveal: isSessionStreamingEnabled(session, true), recoveredDraft });
                         }
 
                         throwIfGenerationStopped(generationGuard);
@@ -4216,6 +4246,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 }, {
                     signal: generationRun.controller.signal,
                     appTags: theaterMode ? ["group_chat"] : undefined,
+                    recoverOnlineDraft: true,
                 });
                 if (!isCurrentGeneration()) return;
                 if (streamedImageReplacementTasks.length > 0) {
@@ -4232,6 +4263,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     // 时间来信始终按普通文字聊天生成，不继承用户手动的番外指令模式。
                     appTags: theaterMode && !lettersRequestId ? ["chat"] : ["chat", "text"],
                     onlineStatusReminder: !theaterMode && !lettersRequestId,
+                    recoverOnlineDraft: true,
                     lettersRequestId,
                     signal: generationRun.controller.signal,
                 }, {
@@ -4260,7 +4292,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         if (text.trim()) {
                             const reasoningText = pendingReasoning;
                             pendingReasoning = undefined;
-                            lastSendResult = await splitAndSaveAIMessages(text, { ...options, ...generationGuard, lettersRequestId, reasoningText, instantReveal: isSessionStreamingEnabled(session, true) });
+                            lastSendResult = await splitAndSaveAIMessages(text, {
+                                responseBatchId: options?.responseBatchId, rawResponseText: options?.rawResponseText,
+                                ...generationGuard, lettersRequestId, reasoningText, recoveredDraftText: options?.recoveredDraft,
+                                instantReveal: isSessionStreamingEnabled(session, true),
+                            });
                         }
                     },
                     onToolNotice: (notice) => {
@@ -4276,7 +4312,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         if (!isCurrentGeneration()) return;
                         persistHiddenAssistantToolCall(content, options);
                     },
-                    onNativeToolAssistantTurn: async ({ content, rawContent, reasoning, openRouterReasoningDetails, toolCalls }) => {
+                    onNativeToolAssistantTurn: async ({ content, rawContent, reasoning, recoveredDraft, openRouterReasoningDetails, toolCalls }) => {
                         if (!isCurrentGeneration()) return;
                         // Publish the visible turn (text + stickers / images / red packets /
                         // etc.) through the same splitter as normal replies, so rich media
@@ -4284,7 +4320,10 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                         // bubbles. The native tool-call metadata then rides on a separate
                         // empty carrier message — mirroring the group-chat path above.
                         if (content.trim()) {
-                            await splitAndSaveAIMessages(content, { ...generationGuard, lettersRequestId, reasoningText: reasoning, instantReveal: isSessionStreamingEnabled(session, true) });
+                            await splitAndSaveAIMessages(content, {
+                                ...generationGuard, lettersRequestId, reasoningText: reasoning, recoveredDraftText: recoveredDraft,
+                                instantReveal: isSessionStreamingEnabled(session, true),
+                            });
                         }
                         if (!isCurrentGeneration()) return;
                         const carrier = pushChatMessage({
@@ -5707,7 +5746,9 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             const parts = normalizeDisplayParts(parsed.parts);
             // 面板投影到第一条能显示它的消息上（拍一拍/通话留痕是系统小字，没有面板入口）
             const displayMetaIdx = parts.findIndex(canCarryFoldedPanel);
-            const storedMeta = batch.find(m => m.statusPanel || m.innerMonologue || m.reasoningText || (m.stateValues && m.stateValues.length > 0));
+            const hasFoldedMetadata = (m: ChatMessage) => m.statusPanel || m.innerMonologue || m.reasoningText || m.stateValues?.length;
+            const storedMeta = batch.find(hasFoldedMetadata);
+            const storedDraftText = batch.find(m => m.recoveredDraftText)?.recoveredDraftText;
             let metaProjected = false;
             parts.forEach((part, index) => {
                 const base = batch[Math.min(index, batch.length - 1)] || batch[0];
@@ -5723,9 +5764,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     : undefined;
                 const innerMonologueHere = isMetaSlot ? (parsed.innerMonologue || storedMeta?.innerMonologue) : undefined;
                 const reasoningTextHere = isMetaSlot ? storedMeta?.reasoningText : undefined;
+                const isDraftSlot = isMetaSlot || (displayMetaIdx === -1 && !storedMeta && index === 0);
+                const recoveredDraftTextHere = isDraftSlot ? storedDraftText : undefined;
                 const stateValuesHere = isMetaSlot ? storedMeta?.stateValues : undefined;
                 const freshStateValuesHere = isMetaSlot ? storedMeta?.freshStateValues : undefined;
-                if (isMetaSlot && (statusPanelHere || innerMonologueHere || reasoningTextHere || (stateValuesHere && stateValuesHere.length > 0))) {
+                if (isMetaSlot && (statusPanelHere || innerMonologueHere || reasoningTextHere || recoveredDraftTextHere || stateValuesHere?.length)) {
                     metaProjected = true;
                 }
                 // 语音条的 mediaData 里存着播放必需的状态（synthesizedFromText/voiceDuration），
@@ -5744,6 +5787,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     statusRegionMode: statusRegionModeHere,
                     innerMonologue: innerMonologueHere,
                     reasoningText: reasoningTextHere,
+                    recoveredDraftText: recoveredDraftTextHere,
                     stateValues: stateValuesHere,
                     freshStateValues: freshStateValuesHere,
                     displayProjected: true,
@@ -5758,6 +5802,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     content: "",
                     mediaType: undefined,
                     mediaData: undefined,
+                    recoveredDraftText: storedDraftText,
                     displayProjected: true,
                     displaySourceId: storedMeta.id,
                 });
@@ -6296,7 +6341,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                         <button
                                             type="button"
                                             className="chat-reasoning-trigger"
-                                            onClick={(e) => { e.stopPropagation(); setReasoningSheetText(turn.thinkingText || turn.reasoningText || null); }}
+                                            onClick={(e) => { e.stopPropagation(); setReasoningSheet({ reasoningText: turn.thinkingText || turn.reasoningText }); }}
                                             aria-label="查看思考过程"
                                         >
                                             <Clock size={13} strokeWidth={1.8} className="chat-reasoning-trigger-icon" />
@@ -6620,20 +6665,20 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     } : {};
 
                     return (
-                        <div key={msg.id} data-chat-message-batch="" data-assistant-turn={displayGroups.assistantTurns.has(msg.id) || undefined} className="flex flex-col gap-4" {...(hiddenEmpty ? { style: { display: "none" } } : {})} {...(isEmptyBubble && renderMsg.reasoningText && !showTime ? { "data-reasoning-only": "" } : {})}>
+                        <div key={msg.id} data-chat-message-batch="" data-assistant-turn={displayGroups.assistantTurns.has(msg.id) || undefined} className="flex flex-col gap-4" {...(hiddenEmpty ? { style: { display: "none" } } : {})} {...(isEmptyBubble && (renderMsg.reasoningText || renderMsg.recoveredDraftText) && !showTime ? { "data-reasoning-only": "" } : {})}>
                             {showTime && <KktDateDivider dateTime={msg.createdAt} />}
                             {/* 思维链触发条（Claude app 风格）：点击打开底部弹窗 */}
-                            {renderMsg.reasoningText && msg.role !== "user" && uiRole(msg) !== "system" && (
-                                <div className="chat-msg-wrapper" data-role={uiRole(msg)} data-reasoning-row="" style={{ marginBottom: -8 }}>
+                            {(renderMsg.reasoningText && msg.role !== "user" && uiRole(msg) !== "system" || renderMsg.recoveredDraftText && msg.role === "assistant") && (
+                                <div className="chat-msg-wrapper" data-role={msg.role} data-reasoning-row="" style={{ marginBottom: -8 }}>
                                     <div className="w-[40px] shrink-0" />
                                     <button
                                         type="button"
                                         className="chat-reasoning-trigger"
-                                        onClick={(e) => { e.stopPropagation(); setReasoningSheetText(renderMsg.reasoningText || null); }}
+                                        onClick={(e) => { e.stopPropagation(); setReasoningSheet({ reasoningText: renderMsg.reasoningText, recoveredDraftText: renderMsg.recoveredDraftText }); }}
                                         aria-label="查看思考过程"
                                     >
                                         <Clock size={13} strokeWidth={1.8} className="chat-reasoning-trigger-icon" />
-                                        <span className="chat-reasoning-trigger-text">{reasoningPreviewLine(renderMsg.reasoningText)}</span>
+                                        <span className="chat-reasoning-trigger-text">{renderMsg.reasoningText ? reasoningPreviewLine(renderMsg.reasoningText) : session.isGroup ? "本轮群聊草稿" : "从正文分离的草稿"}</span>
                                         <ChevronRight size={14} strokeWidth={1.8} className="chat-reasoning-trigger-icon" />
                                     </button>
                                 </div>
@@ -6642,7 +6687,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 id={`message-${msg.id}`}
                                 className="chat-msg-wrapper"
                                 data-role={uiRole(msg)}
-                                {...(isEmptyBubble && renderMsg.reasoningText ? { "data-reasoning-empty": "" } : {})}
+                                {...(isEmptyBubble && (renderMsg.reasoningText || renderMsg.recoveredDraftText) ? { "data-reasoning-empty": "" } : {})}
                                 data-spaced-turn={displayGroups.spaced.has(msg.id) || undefined}
                                 {...(isConsecutive ? { "data-consecutive": "" } : {})}
                                 {...(activeMessageId === msg.id ? { "data-context-menu-open": "" } : {})}
@@ -7350,14 +7395,14 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             )}
 
             {/* 思维链底部弹窗（Claude app 风格） */}
-            {reasoningSheetText !== null && (
+            {reasoningSheet && (
                 <div
                     className="modal-overlay modal-overlay-bottom"
                     data-ui="modal"
                     role="dialog"
                     aria-modal="true"
                     aria-label="思考过程"
-                    onClick={() => setReasoningSheetText(null)}
+                    onClick={() => setReasoningSheet(null)}
                 >
                     <div className="modal-sheet chat-reasoning-sheet" onClick={(e) => e.stopPropagation()}>
                         <div className="chat-reasoning-sheet-handle" />
@@ -7366,8 +7411,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 type="button"
                                 className="chat-reasoning-sheet-close"
                                 onClick={handleTranslateReasoning}
-                                aria-label={reasoningTranslation ? "隐藏译文" : "翻译思考过程"}
-                                title={reasoningTranslation ? "隐藏译文" : "翻译思考过程"}
+                                aria-label={reasoningTranslation ? "隐藏译文" : reasoningSheet.reasoningText ? "翻译思考过程" : "翻译草稿"}
+                                title={reasoningTranslation ? "隐藏译文" : reasoningSheet.reasoningText ? "翻译思考过程" : "翻译草稿"}
                             >
                                 {reasoningTranslating
                                     ? <Loader2 size={18} strokeWidth={2} className="animate-spin" />
@@ -7377,7 +7422,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                             <button
                                 type="button"
                                 className="chat-reasoning-sheet-close"
-                                onClick={() => setReasoningSheetText(null)}
+                                onClick={() => setReasoningSheet(null)}
                                 aria-label="关闭"
                             >
                                 <X size={18} strokeWidth={2} />
@@ -7405,8 +7450,16 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                     <BilingualTextBlock text={reasoningTranslation} mode="markdown" defaultExpanded />
                                 </div>
                             )}
-                            {(reasoningViewMode !== "zh" || !reasoningTranslation) && (
-                                <BilingualTextBlock text={reasoningSheetText} mode="markdown" defaultExpanded />
+                            {reasoningSheet.reasoningText && (reasoningViewMode !== "zh" || !reasoningTranslation) && (
+                                <BilingualTextBlock text={reasoningSheet.reasoningText} mode="markdown" defaultExpanded />
+                            )}
+                            {reasoningSheet.recoveredDraftText && (
+                                <div className={reasoningSheet.reasoningText ? "mt-3 border-t border-dashed border-[var(--c-border)] pt-3" : undefined}>
+                                    <div className="mb-2 text-xs opacity-60">{session.isGroup ? "从正文分离的本轮群聊草稿" : "从正文分离的草稿"}</div>
+                                    {(reasoningSheet.reasoningText || reasoningViewMode !== "zh" || !reasoningTranslation) && (
+                                        <div className="whitespace-pre-wrap break-words">{reasoningSheet.recoveredDraftText}</div>
+                                    )}
+                                </div>
                             )}
                         </div>
                     </div>

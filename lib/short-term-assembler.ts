@@ -85,6 +85,10 @@ export function fitContextText(text: string, budget: number): string {
     return low ? text.slice(0, Math.ceil(low / 2)) + notice + text.slice(text.length - Math.floor(low / 2)) : "[内容超出本轮预算]";
 }
 
+// Coordinates in the exact rendered event. Ephemeral, only requested by Moments;
+// no item contents are copied into provenance or saved in the memory store.
+type MomentBodySpan = {start:number; end:number; commentId?:string};
+
 export type NativeTimelineEntry = {
     transient?: boolean;
     memoryEventGroup?: string;
@@ -104,6 +108,7 @@ export type NativeTimelineEntry = {
     timestamp: string; // ISO date
     content: string;   // formatted content for display / summarization
     momentsMeta?: NativeMomentMeta;
+    momentBodySpans?: MomentBodySpan[];
     shared?: boolean;
     sourceKeys?: string[];
     knownByCharacterIds?: string[];
@@ -160,6 +165,7 @@ export type UnifiedRecentItem =
         sourceApp: NativeTimelineEntry["sourceApp"];
         sourceTag: string;
         text: string;
+        momentBodySpans?: MomentBodySpan[];
     }
     | {
         kind: "history";
@@ -226,6 +232,7 @@ export function loadNativeTimeline(
     options?: {
         afterTimestamp?: string;
         summaryWatermark?: boolean;
+        trackMomentBodySpans?: boolean;
         beforeTimestamp?: string;
         userName?: string;
         appId?: import("./settings-types").ContentAppId;
@@ -546,9 +553,15 @@ export function loadNativeTimeline(
         const locationPart = post.location ? ` 📍${post.location}` : "";
         const photoMode = post.photoUseReferenceImage === true ? "使用参考图" : "不使用参考图";
         const photoPart = post.photoDescription ? `，[照片:${photoMode}:${post.photoDescription}]` : "";
-        const lines: string[] = [
-            `${postLabel} ${authorName}发了一条动态："${post.content}"${photoPart}${locationPart}`,
-        ];
+        const lines: string[] = [];
+        const spans: MomentBodySpan[] | undefined = options?.trackMomentBodySpans ? [] : undefined;
+        let offset=0;
+        const line=(prefix:string,body?:string,suffix="",commentId?:string)=>{
+            if (spans && body) spans.push({ start:offset+prefix.length,end:offset+prefix.length+body.length,commentId });
+            const value=prefix+(body??"")+suffix;
+            lines.push(value); offset+=value.length+1;
+        };
+        line(`${postLabel} ${authorName}发了一条动态："`,post.content,`"${photoPart}${locationPart}`);
         const structuredComments: NativeMomentComment[] = [];
 
         const resolveLikeName = (like: typeof filteredLikes[number]): string => {
@@ -560,7 +573,7 @@ export function loadNativeTimeline(
 
         const likeNames = filteredLikes.map(resolveLikeName).filter(Boolean);
         if (likeNames.length > 0) {
-            lines.push(`♡ 点赞：${likeNames.join("，")}`);
+            line(`♡ 点赞：${likeNames.join("，")}`);
         }
 
         // Resolve comment author name
@@ -589,12 +602,12 @@ export function loadNativeTimeline(
         for (const thread of threads) {
             const rootName = resolveCommentName(thread.root);
             const rootTs = timeAware ? formatPromptTimestamp(thread.root.createdAt, timestampOptions) : "";
-            lines.push(`💬 ${rootTs ? `${rootTs} ` : ""}${rootName}评论："${thread.root.content}"`);
+            line(`💬 ${rootTs ? `${rootTs} ` : ""}${rootName}评论："`,thread.root.content,'"',thread.root.id);
             for (const reply of thread.replies) {
                 const replyName = resolveCommentName(reply);
                 const replyTarget = resolveReplyTarget(reply);
                 const replyTs = timeAware ? formatPromptTimestamp(reply.createdAt, timestampOptions) : "";
-                lines.push(`  ↳ ${replyTs ? `${replyTs} ` : ""}${replyName}→${replyTarget || rootName}："${reply.content}"`);
+                line(`  ↳ ${replyTs ? `${replyTs} ` : ""}${replyName}→${replyTarget || rootName}："`,reply.content,'"',reply.id);
             }
         }
 
@@ -622,6 +635,7 @@ export function loadNativeTimeline(
             postAuthorType,
             timestamp: eventTimestamp,
             content: lines.join("\n"),
+            ...(spans && {momentBodySpans:spans}),
             momentsMeta: {
                 author: authorName,
                 content: post.content,
@@ -1111,6 +1125,7 @@ export function prepareShortTermContext(
     let timeline = loadNativeTimeline(characterId, {
         userName: options?.userName,
         appId: appId as import("./settings-types").ContentAppId,
+        trackMomentBodySpans: appId === "moments",
         excludeOfflineSessionId: options?.excludeOfflineSessionId,
         excludeSmsThreadId: options?.excludeSmsThreadId,
         afterTimestamp: options?.afterTimestamp,
@@ -1230,7 +1245,10 @@ export function prepareShortTermContext(
         | { kind: "entry"; timestamp: string; tokens: number; entryId: string; sourceTag: string }
         | { kind: "history"; timestamp: string; tokens: number; msgIdx: number };
 
-    for (const block of raw) block.entries = block.entries.map(e => ({...e, rawVersion: memoryEventVersion(e), content: fitContextText(e.content, budget > 0 ? Math.max(1,budget - 4) : 0)}));
+    for (const block of raw) block.entries = block.entries.map(e => {
+        const content=fitContextText(e.content, budget > 0 ? Math.max(1,budget - 4) : 0);
+        return {...e, rawVersion:memoryEventVersion(e),content,...(e.momentBodySpans && content!==e.content && {momentBodySpans:undefined})};
+    });
     const pool: PoolItem[] = [];
     const entryMeta = new Map<string, { entry: NativeTimelineEntry; sourceTag: string }>();
     for (const r of raw) {
@@ -1307,6 +1325,7 @@ export function prepareShortTermContext(
                 sourceApp: meta.entry.sourceApp,
                 sourceTag: meta.sourceTag,
                 text: meta.entry.content,
+                ...(meta.entry.momentBodySpans && {momentBodySpans:meta.entry.momentBodySpans}),
                 entryId: meta.entry.id,
                 rawKey: timelineEntryKey(meta.entry), rawVersion: memoryEventVersion(meta.entry), daily: isAutomaticMemoryEvent(meta.entry),
                 memoryEventGroup:meta.entry.memoryEventGroup,memoryCountGroup:meta.entry.memoryCountGroup,memoryStream: meta.entry.memoryStream, memorySide: meta.entry.memorySide, memoryUnits: meta.entry.memoryUnits,

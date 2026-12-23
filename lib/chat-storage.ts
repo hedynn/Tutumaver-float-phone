@@ -373,6 +373,7 @@ export type ChatMessage = {
     statusRegionMode?: "custom"; // 该消息生成时会话处于自定义状态栏模式（缺省=原生渲染）
     innerMonologue?: string; // AI inner monologue content from [内心] tags
     reasoningText?: string; // 模型思维链（reasoning/CoT）内容，挂在回复批次的第一条气泡上
+    recoveredDraftText?: string; // 已从正文分离的草稿，只在本地思考弹窗展示，不用于提示词或工具协议
     stateValues?: StateValue[]; // parsed character state values from inner monologue
     // 本轮回复实际输出的状态值（未合并历史）。undefined = 旧数据（渲染时回退到 stateValues）；
     // [] = 本轮明确没输出（内心卡片不显示状态面板）。stateValues 仍存合并快照供状态链读取。
@@ -2598,6 +2599,7 @@ export function replaceMessageWithParts(
             statusPanel: i === 0 ? original.statusPanel : undefined,
             innerMonologue: i === 0 ? original.innerMonologue : undefined,
             reasoningText: i === 0 ? original.reasoningText : undefined,
+            recoveredDraftText: i === 0 ? original.recoveredDraftText : undefined,
             stateValues: i === 0 ? original.stateValues : undefined,
             freshStateValues: i === 0 ? original.freshStateValues : undefined,
             followUpIndex: original.followUpIndex,
@@ -2777,6 +2779,7 @@ export async function replaceResponseBatchWithParts(
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(batchMessages);
     const reuseEditedSticker = makeEditedStickerReuse(batchMessages);
+    const recoveredDraftText = batchMessages.find(message => message.recoveredDraftText)?.recoveredDraftText;
     const visibleMessages: ChatMessage[] = parts.map((part, index) => ({
         id: createMessageId(),
         sessionId,
@@ -2803,6 +2806,7 @@ export async function replaceResponseBatchWithParts(
         statusRegionMode: index === (options?.metaPartIndex ?? 0) && options?.statusPanel ? options?.statusRegionMode : undefined,
         innerMonologue: index === (options?.metaPartIndex ?? 0) ? options?.innerMonologue : undefined,
         reasoningText: index === (options?.metaPartIndex ?? 0) ? options?.reasoningText : undefined,
+        recoveredDraftText: index === (options?.metaPartIndex ?? 0) ? recoveredDraftText : undefined,
         stateValues: index === (options?.metaPartIndex ?? 0) ? options?.stateValues : undefined,
         freshStateValues: index === (options?.metaPartIndex ?? 0) ? options?.freshStateValues : undefined,
         followUpIndex: firstMessage.followUpIndex,
@@ -2892,6 +2896,9 @@ export async function replaceGroupResponseRound(
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(roundMessages);
     const reuseEditedSticker = makeEditedStickerReuse(roundMessages);
+    const recoveredDraftText = roundMessages.find(message => message.recoveredDraftText)?.recoveredDraftText;
+    const draftIndex = Math.max(0, messages.findIndex(message => message.faceToFaceKind !== "action"
+        && message.mediaType !== "poke" && message.mediaType !== "group_admin_notice"));
     const textMessages: ChatMessage[] = messages.map((msg, index) => ({
         id: createMessageId(),
         sessionId,
@@ -2916,6 +2923,7 @@ export async function replaceGroupResponseRound(
         statusRegionMode: msg.statusRegionMode,
         innerMonologue: msg.innerMonologue,
         reasoningText: msg.reasoningText,
+        recoveredDraftText: index === draftIndex ? recoveredDraftText : undefined,
         stateValues: msg.stateValues,
         freshStateValues: msg.freshStateValues,
         followUpIndex: firstMessage.followUpIndex,

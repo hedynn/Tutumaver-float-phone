@@ -344,6 +344,7 @@ type BackgroundCompletionRound = {
     responseBatchId?: string;
     rawResponseText?: string;
     reasoningText?: string;
+    recoveredDraftText?: string;
 };
 
 async function generateBackgroundCompletionRounds(
@@ -360,8 +361,12 @@ async function generateBackgroundCompletionRounds(
         ? { actions: !!session.faceToFaceActions } : undefined;
     // 每轮 LLM 调用的思维链：onReasoning 先于该轮 onTextPart 触发，挂到该轮文本上
     let pendingReasoning: string | undefined;
-    const result = await generateChatCompletion(session, messages, options, {
+    let nativeFallbackDraft: string | undefined;
+    const result = await generateChatCompletion(session, messages, { ...options, recoverOnlineDraft: true }, {
         onReasoning: (t) => { pendingReasoning = t; },
+        onNativeToolAssistantTurn: ({ content, recoveredDraft }) => {
+            if (content.trim()) nativeFallbackDraft ??= recoveredDraft;
+        },
         onTextPart: (text, _senderInfo, meta) => {
             if (!text.trim()) return;
             const reasoningText = pendingReasoning;
@@ -372,12 +377,13 @@ async function generateBackgroundCompletionRounds(
                 responseBatchId: meta?.responseBatchId,
                 rawResponseText: meta?.rawResponseText ?? text,
                 reasoningText,
+                recoveredDraftText: meta?.recoveredDraft,
             });
         },
     });
     if (rounds.length === 0) {
         const fallback = flattenCompletionResult(result);
-        if (fallback.trim()) rounds.push({ faceToFace, text: fallback, rawResponseText: fallback, reasoningText: pendingReasoning });
+        if (fallback.trim()) rounds.push({ faceToFace, text: fallback, rawResponseText: fallback, reasoningText: pendingReasoning, recoveredDraftText: nativeFallbackDraft });
     }
     return rounds;
 }
@@ -406,6 +412,7 @@ async function saveBackgroundCompletionRounds(
                 responseBatchId: round.responseBatchId,
                 rawResponseText: round.rawResponseText,
                 reasoningText: round.reasoningText,
+                recoveredDraftText: round.recoveredDraftText,
             },
         );
         if (result.hasVisible) {
@@ -1015,6 +1022,7 @@ export async function parseAndSaveResponse(
         createdAt?: string;
         rawResponseText?: string;
         reasoningText?: string;
+        recoveredDraftText?: string;
         /** 这轮回复实际触发过的快捷动作标记：按 insertAt 在原始位置落一对
          *  tool_call（标记原文，组装器原样进上下文、气泡隐藏）+ tool_notice
          *  （可见灰条），与小手机内直接调用快捷动作的显示一致 */
@@ -1134,6 +1142,7 @@ export async function parseAndSaveResponse(
                 statusRegionMode,
                 innerMonologue,
                 reasoningText,
+                recoveredDraftText: options?.recoveredDraftText,
                 stateValues: stateValues.length > 0 ? stateValues : undefined,
                 freshStateValues,
                 ...(followUpIndex ? { followUpIndex } : {}),
@@ -1222,6 +1231,7 @@ export async function parseAndSaveResponse(
             statusRegionMode: i === metaIdx && statusPanel ? statusRegionMode : undefined,
             innerMonologue: i === metaIdx && innerMonologue ? innerMonologue : undefined,
             reasoningText: i === metaIdx ? reasoningText : undefined,
+            recoveredDraftText: i === Math.max(0, metaIdx) ? options?.recoveredDraftText : undefined,
             stateValues: i === metaIdx && stateValues.length > 0 ? stateValues : undefined,
             freshStateValues: i === metaIdx ? freshStateValues : undefined,
             senderCharacterId: options?.senderCharacterId,

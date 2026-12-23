@@ -22,8 +22,8 @@ const samples = [
     ["查一下当前时间和上下文。", "- Let's call \x60append_chunk\x60 twice sequentially in this response without waiting."],
 ];
 
-function filter(input, size, enabled = true, mode) {
-    const state = createChatReplyFilter(enabled, mode);
+function filter(input, size, enabled = true, mode, recover = false) {
+    const state = createChatReplyFilter(enabled, mode, recover);
     let output = "";
     for (let i = 0; i < input.length; i += size) output += state.push(input.slice(i, i + size));
     output += state.flush();
@@ -84,6 +84,68 @@ for (const raw of [
         assert.deepEqual(parseActionTags(filter(raw, size, true, "native").output).actions, []);
         assert.deepEqual(parseAIResponse(filter(raw, size, true, "native").output, []).parts, []);
     }
+}
+// A clock announcement is ordinary dialogue unless corroborated by task + independent planning.
+const clock = "软件显示当前时间：18:00。当前任务是【角色主动联系任务】。";
+const transition = "现在开始连续调用 append_chunk。";
+const pref = [clock, "需要注意的规则：", "例子用于排版。", "来构思具体聊天内容：",
+    "```text", transition, panel, "[朋友圈]这是示例。", "```",
+    "> " + transition, "    " + transition, "数一下上面 Chunk 1 的字数。", "1. 十二个字。", ""].join("\r\n");
+for (const [mode, answer] of [["custom", inline], ["native", native], ["off", plain]]) {
+    const raw = pref + transition + "\r\n" + answer;
+    assert.deepEqual(filter(raw, 1, true, mode), { output: raw, original: undefined });
+    for (const size of [1, 3, 19, raw.length]) {
+        const f = createChatReplyFilter(true, mode, true);
+        for (let i = 0; i < raw.length; i += size) assert.equal(f.push(raw.slice(i, i + size)), "");
+        const clean = f.flush();
+        assert.equal(clean, answer);
+        assert.equal(f.recoveredDraft, pref);
+        assert.equal(f.original, raw);
+        assert.equal(f.unresolvedDraft, undefined);
+        assert.deepEqual(parseActionTags(clean).actions, []);
+    }
+    for (const raw of [pref + answer, pref + transition + "\n" + answer + "\n" + transition + "\n" + answer]) {
+        const f = createChatReplyFilter(true, mode, true);
+        assert.equal(f.push(raw) + f.flush(), raw);
+        assert.equal(f.unresolvedDraft, undefined);
+        assert.equal(f.recoveredDraft, undefined);
+    }
+}
+// An audited, numbered chunk is independent planning evidence even without a composition heading.
+const counted = pref.replace("来构思具体聊天内容：", "消息提纲") + transition + "\n" + inline;
+assert.equal(filter(counted, 1, true, "custom", true).output, inline);
+const unknownShell = pref + transition + "\n<weather>晴</weather>\n今天晴。";
+assert.equal(filter(unknownShell, 7, true, "custom", true).output, unknownShell);
+for (const message of [
+    "软件显示当前时间又慢了一分钟。你看看表？",
+    "软件显示当前时间：六点。\n> 当前任务是【角色主动联系任务】\n需要注意的规则：\n来构思具体聊天内容：\n" + transition + "\n" + inline,
+    clock + "\n你看到软件的那句话了吗？",
+]) assert.equal(filter(message, 1, true, "custom", true).output, message);
+// Production group dialogue is roster-bound. Keep each speaker and panel in its original block.
+const groupRoster = ["小林", "阿岚"];
+const groupIntro = pref.replace(clock, "软件显示当前时间：六点。"); // No invented group task header.
+const groupBody = "[小林]:\n我带了水。\n\n[阿岚]: 我拿杯子。";
+const groupPanel = "[小林]:\n" + panel + "\n我带了水。\n\n[阿岚]: " + native;
+function readGroup(raw, size) {
+    const f = createChatReplyFilter(true, "native", true, groupRoster);
+    let out = "";
+    for (let i = 0; i < raw.length; i += size) out += f.push(raw.slice(i, i + size));
+    return [out + f.flush(), f.recoveredDraft, f.unresolvedDraft];
+}
+for (const [draft, handoff] of [[groupIntro, transition], ["Thinking process:\nDraft.\n", "Final answer:"]]) {
+    for (const body of [groupBody, groupPanel, "[阿岚]: 还有茶。"]) {
+        const raw = draft + handoff + "\n" + body;
+        for (const size of [1, 13, raw.length]) assert.deepEqual(readGroup(raw, size), [body, draft, undefined]);
+    }
+    for (const body of ["没有署名。", "[新人]: 这是谁？", groupBody + "\n[新人]: 你好。", "[小林]: " + panel,
+        groupBody + "\n" + handoff + "\n" + groupBody]) {
+        const raw = draft + handoff + "\n" + body;
+        assert.deepEqual(readGroup(raw, 3), [raw, undefined, undefined]);
+    }
+}
+for (const normal of [groupBody, "[小林]: 软件显示当前时间。\n\n[阿岚]: 我看到了。",
+    "Thinking process:\n没有转场。", "软件显示当前时间：六点。\n" + transition + "\n" + groupBody]) {
+    assert.deepEqual(readGroup(normal, 1), [normal, undefined, undefined]);
 }
 const yamlLookingChat = "查一下当前时间和上下文。\n这是我的小说开头。\n" + inline;
 assert.equal(filter(yamlLookingChat, 1, true, "custom").output, yamlLookingChat);
