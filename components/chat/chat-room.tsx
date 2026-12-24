@@ -1,4 +1,5 @@
 "use client";
+import { ChatTextEditor } from "./chat-text-editor";
 import { mountReplyEditorViewport, resolveReplyEditorHost, captureReplyEditorSelection, restoreReplyEditorSelection, type ReplyEditorSelection } from "./reply-editor-viewport";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { trackAnchorImages } from "./track-anchor-images";
@@ -1533,8 +1534,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const replyEditorOpen = isActive && !activeDraftRecovery && !editingMessageId && !!(editingResponseBatchId || editingResponseRoundId);
     const editorViewport = useRef<HTMLDivElement>(null);
     const replyEditorSelection = useRef<ReplyEditorSelection | null>(null);
-    // The whole-reply editor is a native tool, not a bubble/composer element.
-    // Kakao's possibly older saved room CSS must never style this dialog.
+    // Editing tools are native surfaces, not bubble/composer elements.
+    // Kakao's possibly older saved room CSS must never style these dialogs.
     // Keep the portal inside its own kept-alive layer (unlike a body portal),
     // outside the styled .session-* wrapper and beneath the same .chat-app theme.
     const replyEditorHost = resolveReplyEditorHost(wrapperRef.current, kakaoQuoteSkin, offlineMode);
@@ -1592,6 +1593,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         field.style.overflowY = "auto";
         fit();
         field.focus({ preventScroll: true });
+        restoreReplyEditorSelection(field, editorId, replyEditorSelection.current);
         let frame = 0;
         let settled = 0;
         const scheduleFit = () => {
@@ -1612,6 +1614,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         window.addEventListener("resize", scheduleFit);
         window.addEventListener("scroll", scheduleFit);
         return () => {
+            replyEditorSelection.current = captureReplyEditorSelection(field, editorId);
             observer.disconnect();
             window.clearTimeout(settled);
             cancelAnimationFrame(frame);
@@ -7555,114 +7558,41 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 </div>
             )}
 
-            {activeDraftRecovery && (
-                <div ref={editorViewport} className="chat-html-overlay" onClick={() => setDraftRecovery(null)}>
-                    <div role="dialog" aria-modal="true" aria-label="恢复回复原文"
-                        className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"
-                        onKeyDown={event => { if (event.key === "Escape") setDraftRecovery(null); }}
-                        onClick={event => event.stopPropagation()}>
-                        <div className="flex flex-col gap-1">
-                            <span className="menu-label">恢复回复原文</span>
-                            <span className="menu-desc !mt-0">未识别到可靠的正式回复。可编辑、复制；不会写入聊天，也不会触发动作。原文仍可在 API 日志查看。</span>
-                        </div>
-                        <textarea
-                            aria-label="模型原文"
-                            value={activeDraftRecovery.text}
-                            onChange={event => setDraftRecovery({ sessionId: session.id, text: event.target.value })}
-                            className="w-full min-h-[180px] max-h-[52vh] resize-none rounded-2xl border border-[var(--c-border)] bg-[var(--c-input)] px-4 py-3 ts-14 text-[var(--c-text)] outline-none"
-                        />
-                        <div className="flex justify-end gap-2">
-                            <button type="button" className="ui-btn ui-btn-outline" onClick={() => setDraftRecovery(null)}>关闭</button>
-                            <button type="button" className="ui-btn ui-btn-primary" onClick={() => copyTextToClipboard(activeDraftRecovery.text)}>复制</button>
-                        </div>
-                    </div>
-                </div>
+            {activeDraftRecovery && mountReplyEditor(
+                <ChatTextEditor layerRef={editorViewport} mode="recovery" nativeSurface={!!replyEditorHost}
+                    title="恢复回复原文"
+                    description="未识别到可靠的正式回复。可编辑、复制；不会写入聊天，也不会触发动作。原文仍可在 API 日志查看。"
+                    value={activeDraftRecovery.text}
+                    onChange={text => setDraftRecovery({ sessionId: session.id, text })}
+                    onClose={() => setDraftRecovery(null)}
+                    textareaLabel="模型原文"
+                    onKeyDown={event => { if (event.key === "Escape") setDraftRecovery(null); }}>
+                    <button type="button" className="ui-btn ui-btn-outline" onClick={() => setDraftRecovery(null)}>关闭</button>
+                    <button type="button" className="ui-btn ui-btn-primary" onClick={() => copyTextToClipboard(activeDraftRecovery.text)}>复制</button>
+                </ChatTextEditor>
             )}
 
-            {!activeDraftRecovery && editingMessageId && (
-                <div ref={editorViewport} className="chat-html-overlay" onClick={() => { setEditingMessageId(null); setEditingContent(""); }}>
-                    <div
-                        className="g-card w-[min(84vw,420px)] max-h-[78vh] p-4 flex flex-col gap-3"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between gap-3">
-                            <div className="flex flex-col gap-1">
-                                <span className="menu-label">{editingSystemInstruction ? "编辑系统指令" : editingPhotoDescription ? "编辑照片描述" : editingMessage?.mediaType === "audio" ? "编辑语音文字" : "编辑消息"}</span>
-                                <span className="menu-desc !mt-0">{editingSystemInstruction ? "保存后会按当前位置更新后续上下文" : "保存后会同步更新聊天记录和后续上下文"}</span>
-                            </div>
-                            <button
-                                onClick={() => { setEditingMessageId(null); setEditingContent(""); }}
-                                className="ui-bare-btn text-[var(--c-icon)] ts-18 leading-none"
-                                type="button"
-                            >✕</button>
-                        </div>
-                        <textarea
-                            value={editingContent}
-                            onChange={(e) => setEditingContent(e.target.value)}
-                            className="w-full min-h-[180px] max-h-[52vh] resize-none rounded-2xl border border-[var(--c-border)] bg-[var(--c-input)] px-4 py-3 ts-14 text-[var(--c-text)] outline-none"
-                        />
-                        <div className="flex justify-end gap-2">
-                            <button
-                                onClick={() => { setEditingMessageId(null); setEditingContent(""); }}
-                                className="ui-btn ui-btn-outline"
-                                type="button"
-                            >取消</button>
-                            <button
-                                onClick={() => handleEditMessageSave(false)}
-                                disabled={!editingContent.trim()}
-                                className="ui-btn ui-btn-primary"
-                                type="button"
-                            >{editingPhotoDescription ? "保存描述" : "保存"}</button>
-                            {editingPhotoDescription && <button onClick={() => handleEditMessageSave(true)} disabled={!editingContent.trim()} className="ui-btn ui-btn-primary" type="button">开始生图</button>}
-                        </div>
-                    </div>
-                </div>
+            {!activeDraftRecovery && editingMessageId && mountReplyEditor(
+                <ChatTextEditor layerRef={editorViewport} mode="message" nativeSurface={!!replyEditorHost}
+                    title={editingSystemInstruction ? "编辑系统指令" : editingPhotoDescription ? "编辑照片描述" : editingMessage?.mediaType === "audio" ? "编辑语音文字" : "编辑消息"}
+                    description={editingSystemInstruction ? "保存后会按当前位置更新后续上下文" : "保存后会同步更新聊天记录和后续上下文"}
+                    value={editingContent} onChange={setEditingContent}
+                    onClose={() => { setEditingMessageId(null); setEditingContent(""); }}>
+                    <button onClick={() => { setEditingMessageId(null); setEditingContent(""); }} className="ui-btn ui-btn-outline" type="button">取消</button>
+                    <button onClick={() => handleEditMessageSave(false)} disabled={!editingContent.trim()} className="ui-btn ui-btn-primary" type="button">{editingPhotoDescription ? "保存描述" : "保存"}</button>
+                    {editingPhotoDescription && <button onClick={() => handleEditMessageSave(true)} disabled={!editingContent.trim()} className="ui-btn ui-btn-primary" type="button">开始生图</button>}
+                </ChatTextEditor>
             )}
 
             {!activeDraftRecovery && (editingResponseBatchId || editingResponseRoundId) && mountReplyEditor(
-                <div ref={editorViewport} className="chat-html-overlay chat-reply-editor" onClick={closeReplyEditor}>
-                    <div
-                        role="dialog" aria-modal="true" aria-label="编辑本次回复"
-                        className="g-card w-[min(84vw,420px)] p-4 gap-3"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between gap-3">
-                            <div className="flex flex-col gap-1">
-                                <span className="menu-label">编辑本次回复</span>
-                                <span className="menu-desc !mt-0">保存只更新回复文字，照片保留</span>
-                            </div>
-                            <button
-                                onClick={closeReplyEditor}
-                                disabled={savingEditedResponse}
-                                className="ui-bare-btn text-[var(--c-icon)] ts-18 leading-none"
-                                type="button"
-                            >✕</button>
-                        </div>
-                        <textarea
-                            value={editingResponseContent}
-                            readOnly={savingEditedResponse}
-                            onChange={(e) => setEditingResponseContent(e.target.value)}
-                            className="w-full min-h-0 resize-none rounded-2xl border border-[var(--c-border)] bg-[var(--c-input)] px-4 py-3 ts-14 text-[var(--c-text)] outline-none"
-                        />
-                        <div className="flex justify-end gap-2">
-                            <button
-                                onClick={closeReplyEditor}
-                                disabled={savingEditedResponse}
-                                className="ui-btn ui-btn-outline"
-                                type="button"
-                            >取消</button>
-                            <button
-                                onClick={handleEditResponseSave}
-                                disabled={savingEditedResponse || !editingResponseContent.trim()}
-                                className="ui-btn ui-btn-primary"
-                                type="button"
-                            >{savingEditedResponse ? "保存中…" : "保存"}</button>
-                        </div>
-                    </div>
-                </div>
+                <ChatTextEditor layerRef={editorViewport} mode="reply" nativeSurface={!!replyEditorHost}
+                    title="编辑本次回复" description="保存只更新回复文字，照片保留"
+                    value={editingResponseContent} readOnly={savingEditedResponse} closeDisabled={savingEditedResponse}
+                    onChange={setEditingResponseContent} onClose={closeReplyEditor}>
+                    <button onClick={closeReplyEditor} disabled={savingEditedResponse} className="ui-btn ui-btn-outline" type="button">取消</button>
+                    <button onClick={handleEditResponseSave} disabled={savingEditedResponse || !editingResponseContent.trim()} className="ui-btn ui-btn-primary" type="button">{savingEditedResponse ? "保存中…" : "保存"}</button>
+                </ChatTextEditor>
             )}
-
-            
 
             {imageGenerationFailure && (
                 <GeneratedImageErrorDialog

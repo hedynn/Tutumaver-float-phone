@@ -60,7 +60,7 @@ require("fake-indexeddb/auto");
       sentAt: due + 100, sentMessageId: "p2", followUpStatus: "sent", followUpSentAt: later + 100,
       followUpRequestId: "F", replyDeliveries: deliveries(), ...options
     };
-    state.events.push(event, { ...event, id: "eventB", sessionId: b, status: "sent", followUpStatus: "sent" });
+    state.events.push(event, { ...event, id: "eventB", sessionId: b, status: "sent", followUpStatus: "sent", deletedReplyReplays: undefined });
     const source = make("source", due - 1_800_000);
     const primary = [make("p1", due, "P", "PB"), make("p2", due, "P", "PB")];
     const followup = [make("f1", later, "F", "FB"), make("f2", later, "F", "FB")];
@@ -96,7 +96,7 @@ require("fake-indexeddb/auto");
       for (const t of timers.slice()) if (t.active && t.ms === ms) { t.active = false; t.callback(); }
     }
     function signal(m, suppressReplay = false) { engine.deleted({
-      id: m.id, sessionId: m.sessionId, role: m.role, responseBatchId: m.responseBatchId, lettersRequestId: m.lettersRequestId, suppressReplay
+      id: m.id, sessionId: m.sessionId, role: m.role, createdAt: m.createdAt, responseBatchId: m.responseBatchId, lettersRequestId: m.lettersRequestId, suppressReplay
     }); }
     function eraseWithOptions(ids, suppressReplay = false) {
       const deleted = messages.filter(m => ids.includes(m.id));
@@ -107,10 +107,12 @@ require("fake-indexeddb/auto");
     const erase = (...ids) => eraseWithOptions(ids);
     const retryRemoves = (...ids) => eraseWithOptions(ids, true);
     const drain = () => engine.drainUnifiedTaskQueue("delete test");
-    const finish = () => {
+    const finish = (usePersistHook = false) => {
       const p = read().pendingNativeReplies[a];
       assert(p);
-      const m = make("restored-" + handles.length, p.scheduledAt, p.requestId, "restored-batch-" + handles.length);
+      const proposed = make("restored-" + handles.length, usePersistHook ? clock : p.scheduledAt, p.requestId, "restored-batch-" + handles.length);
+      const m = usePersistHook ? engine.beforePersist({message:proposed}).message : proposed;
+      if (usePersistHook) assert.equal(Date.parse(m.createdAt), p.scheduledAt, "timestamp override must match prompt plan");
       messages.push(m);
       assert(engine.completeNativeReply(m));
       engine.hostChatGenerationSessions.delete(a);
@@ -170,6 +172,108 @@ require("fake-indexeddb/auto");
     assert.deepEqual(x.handles.map(h => h.phase), ["primary","followup"]);
     assert(x.handles[0].scheduledAt < x.handles[1].scheduledAt);
     assert.equal(x.row().followUpStatus, "sent");
+  });
+  // A first deletion can be reconciled before the next manual deletion from
+  // the same suffix. Temporary tail alignment must never erase the original.
+  await scenario("sequentialSuffixDeletion", {}, async x => {
+    x.messages.pop(); // no unrelated later bubble
+    x.erase("p1","p2"); await x.drain();
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt), [later+1]);
+    const restored=x.finish(true);
+    assert.equal(x.row().replyDeliveries.primary.scheduledAt,later+1);
+    assert.equal(x.row().replyDeliveries.primary.originalScheduledAt,due);
+    x.erase(restored.id,"f1","f2");
+    assert.equal(x.row().deletedReplyReplays.primary.originalScheduledAt,due);
+    assert.equal(x.row().deletedReplyReplays.followup.originalScheduledAt,later);
+    await x.drain(); x.finish(true); await x.drain(); x.finish(true); await x.drain();
+    assert.deepEqual(x.handles.map(h=>[h.phase,h.scheduledAt]),
+      [["primary",later+1],["primary",due],["followup",later]]);
+    assert.deepEqual(x.messages.map(m=>Date.parse(m.createdAt)),[due-1_800_000,due,later]);
+    assert.equal(x.row().replyDeliveries.primary.originalScheduledAt,due);
+    assert.equal(x.row().replyDeliveries.followup.originalScheduledAt,later);
+    assert.equal(x.row().dueAt,due);
+    assert(x.seen[1].messages.some(m=>String(m.content).includes("当前系统时间：2026年12月15日10:00")));
+    assert(x.seen[2].messages.some(m=>String(m.content).includes("当前系统时间：2026年12月15日10:30")));
+    x.signal(restored);x.signal(x.followup[0]);x.flush(350);await x.drain();
+    assert.equal(x.handles.length,3,"old deleted-delivery notifications must not cause extra request");
+  });
+  await scenario("sequentialSuffixBeforeDispatch", {}, async x=>{
+    x.messages.pop();
+    x.erase("p1","p2");
+    assert.equal(x.row().deletedReplyReplays.primary.scheduledAt,later+1);
+    x.erase("f1","f2");await x.drain();
+    assert.equal(x.handles.length,0,"recalculate the now-cleared suffix before making a model request");
+    await x.drain();x.finish(true);await x.drain();x.finish(true);await x.drain();
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[due,later]);
+  });
+  await scenario("knownLegacyShiftedPrimary", {
+    replyDeliveries:{
+      primary:{requestId:"P",batchId:"PB",messageIds:["p1","p2"],scheduledAt:later+1},
+      followup:{requestId:"F",batchId:"FB",messageIds:["f1","f2"],scheduledAt:later}
+    }
+  }, async x=>{
+    x.messages.pop();
+    x.primary.forEach(m=>m.createdAt=new Date(later+1).toISOString());
+    x.erase("p1","p2","f1","f2");await x.drain();x.finish(true);await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[due,later]);
+  });
+  await scenario("ambiguousMergedLegacyPrimary", {
+    mergedEventIds:["other"],
+    replyDeliveries:{
+      primary:{requestId:"P",batchId:"PB",messageIds:["p1","p2"],scheduledAt:later+1},
+      followup:{requestId:"F",batchId:"FB",messageIds:["f1","f2"],scheduledAt:later}
+    }
+  }, async x=>{
+    x.messages.pop();x.primary.forEach(m=>m.createdAt=new Date(later+1).toISOString());
+    x.erase("p1","p2","f1","f2");await x.drain();x.finish(true);await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[later+1,later+2],"do not invent primary slot for merged legacy event");
+  });
+  await scenario("legacyFollowupRecordedTime", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();
+    x.read().roleSettings["character:"+x.a+"char"].followUpThresholdMinutes=90;
+    x.erase("f1","f2");await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[later],"legacy exact deleted-bubble time beats today's threshold");
+    assert.equal(x.row().replyDeliveries.followup.originalScheduledAt,later);
+  });
+  await scenario("legacyFollowupAmbiguousTime", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();x.followup[1].createdAt=new Date(later+1).toISOString();
+    x.erase("f1","f2");await x.drain();
+    assert.equal(x.handles.length,0,"conflicting deleted timestamps must not be replaced by a guessed threshold");
+  });
+  await scenario("legacyFollowupPartialThenComplete", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();x.erase("f1");await x.drain();
+    assert.equal(x.handles.length,0);
+    assert.equal(x.row().replyDeliveries.followup.originalScheduledAt,later);
+    x.erase("f2");await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[later]);
+  });
+  await scenario("legacyFollowupPartialAmbiguousTime", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();x.followup[1].createdAt=new Date(later+1).toISOString();
+    x.erase("f1");await x.drain();assert.equal(x.handles.length,0);
+    assert(x.row().replyDeliveries.followup.legacyTimeUnverified);
+    x.erase("f2");await x.drain();
+    assert.equal(x.handles.length,0,"do not forget earlier timestamp conflict when the remaining part is deleted");
+  });
+  await scenario("legacyFollowupUnknownTime", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();x.followup.forEach(m=>delete m.createdAt);
+    x.erase("f1","f2");await x.drain();
+    assert.equal(x.handles.length,0,"no proven old timestamp means no automatic replay");
+  });
+  await scenario("legacyAlreadyQueuedShiftedPrimary", {
+    replyDeliveries:{
+      primary:{requestId:"P",batchId:"PB",messageIds:["p1","p2"],scheduledAt:later+1},
+      followup:{requestId:"F",batchId:"FB",messageIds:["f1","f2"],scheduledAt:later}
+    },
+    deletedReplyReplays:{
+      primary:{status:"queued",scheduledAt:later+1,originalScheduledAt:later+1},
+      followup:{status:"queued",scheduledAt:later,originalScheduledAt:later}
+    }
+  }, async x=>{
+    x.messages.splice(1);
+    await x.drain();assert.equal(x.handles.length,0,"recompute old shifted queued plan before dispatch");
+    assert.equal(x.row().deletedReplyReplays.primary.originalScheduledAt,due);
+    await x.drain();x.finish(true);await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[due,later]);
   });
   await scenario("legacy", { replyDeliveries: undefined }, async x => {
     x.erase("p2");

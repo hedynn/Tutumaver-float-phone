@@ -2227,6 +2227,7 @@ function dispatchDeletedMessages(messages: ChatMessage[], suppressLettersReplay 
     for (const message of messages) {
         currentLetters()?.deleted({
             id: message.id, sessionId: message.sessionId, role: message.role,
+            createdAt: message.createdAt,
             responseBatchId: message.responseBatchId,
             lettersRequestId: message.lettersRequestId ?? message.pluginRequestId,
             suppressReplay: suppressLettersReplay,

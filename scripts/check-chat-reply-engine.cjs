@@ -7,6 +7,7 @@ require("fake-indexeddb/auto");
 
 async function main() {
     const fixtureLogs = [];
+    const {plannedPanel,plannedAnswer,positiveHandoff,plannedFencedDraft,plannedCountedDraft}=require("./chat-planned-rehearsal-fixtures.cjs");
     const built = await build({
         stdin: { contents: [
             'export { sendLLMRequest, sendLLMStreamRequest, sendLLMToolRequest, sendLLMToolStreamRequest, UnresolvedChatDraftError } from "./lib/chat-engine";',
@@ -15,6 +16,7 @@ async function main() {
             'export { parseAIResponse } from "./lib/rich-message-parser";',
             'export { getStatusRegionConfig, saveStatusRegionConfig } from "./lib/chat-status-region";',
             'export { hydrateKvDb } from "./lib/kv-db";',
+            'export { connectLetters } from "./lib/time-letters-events";',
         ].join("\n"), resolveDir: process.cwd() },
         bundle: true, platform: "node", format: "cjs", write: false, jsx: "automatic",
         plugins: [{
@@ -94,6 +96,9 @@ async function main() {
     dom.window.indexedDB = globalThis.indexedDB;
     dom.window.IDBKeyRange = globalThis.IDBKeyRange;
     await engine.hydrateKvDb();
+    // Synthetic correlated request only; delivery/time scheduler is exercised
+    // by the separate real Time Letters integration fixture.
+    engine.connectLetters({beforeRequest:payload=>payload,canGenerateReply:()=>true,stream:()=>{}});
     const debugSessionId = "fixture-reply-scope";
     engine.saveStatusRegionConfig(debugSessionId, { mode: "custom", contract: "用[状态栏]天气=晴[/状态栏]填写天气。", renderHtml: "<p>{{天气}}</p>", previewRaw: "" });
     assert.equal(engine.getStatusRegionConfig(debugSessionId).mode, "custom");
@@ -104,6 +109,7 @@ async function main() {
             for (const [name, text, calls, expected, recovery, wantedDraft, previewMode, region, expectedLog] of [
                 ["unresolved", draft, [], null],
                 ["confirmed", draft + "\nFinal answer:\n" + final, [], final, true, draft + "\n"],
+                ...[plannedFencedDraft,plannedCountedDraft].map((draft,i)=>["planned rehearsal "+i,draft+positiveHandoff+plannedAnswer,[],plannedAnswer,true,draft+positiveHandoff,"held"]),
                 ["mixed draft 06:17", splitMorning + splitHandoff1 + splitFormal, [], splitFormal, true, splitMorning, "late"],
                 ["mixed draft 08:01", splitLater + splitHandoff2 + splitFormal, [], splitFormal, true, splitLater, "late"],
                 ["mixed draft 14:42", afternoonDraft + afternoonHandoff + splitFormal, [], splitFormal, true, afternoonDraft, "held"],
@@ -128,7 +134,7 @@ async function main() {
                 ] : []),
             ]) {
                 let requests = 0;
-                const providerReasoning = name === "mixed draft 14:42" ? "" : genuineReasoning;
+                const providerReasoning = name === "mixed draft 14:42" || name.startsWith("planned rehearsal") ? "" : genuineReasoning;
                 const preview = [];
                 const reasoningDeltas = [];
                 let resets = 0;
@@ -160,7 +166,7 @@ async function main() {
                         preview.length = 0;
                     },
                 };
-                const options = { debugSessionId: region === "native" ? "fixture-native-status" : debugSessionId, recoverLocalDraft: recovery === true, onRecoveredDraft: draft => { recoveredDraft = draft; }, onReasoning: text => { rawReasoning = text; } };
+                const options = { debugSessionId: region === "native" ? "fixture-native-status" : debugSessionId, recoverLocalDraft: recovery === true, ...(name.startsWith("planned rehearsal")?{lettersRequestId:"event-fixture"}:{}), onRecoveredDraft: draft => { recoveredDraft = draft; }, onReasoning: text => { rawReasoning = text; } };
                 const pending = native
                     ? stream ? engine.sendLLMToolStreamRequest(config, null, messages, tools, [], undefined, options, callbacks)
                         : engine.sendLLMToolRequest(config, null, messages, tools, [], undefined, options)
@@ -189,9 +195,10 @@ async function main() {
                         assert.deepEqual(actions.actions, []);
                         const rich = engine.parseAIResponse(actions.cleanText, []);
                         if (region === "native") assert.equal(rich.innerMonologue, "希望没有淋到雨。");
+                        else if(name.startsWith("planned rehearsal")) assert.equal(rich.statusPanel,plannedPanel.split("\n").slice(1,-1).join("\n"));
                         else assert.equal(rich.statusPanel, name.startsWith("mixed draft") ? "天气=晴\n心情=平静(´-ω-`)" : "天气=晴");
                         assert.doesNotMatch(JSON.stringify(rich.parts), /草稿|样例|meeting_invite|image/);
-                        assert.match(JSON.stringify(rich.parts), /到家了吗/);
+                        assert.match(JSON.stringify(rich.parts), name.startsWith("planned rehearsal")?/我已经到站了/:/到家了吗/);
                         assert.match(JSON.stringify(rich.parts), /早点睡/);
                     }
                 }

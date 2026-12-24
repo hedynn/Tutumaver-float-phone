@@ -168,8 +168,8 @@ for (const invalidList of ["", "- 17:53 一条。\n", "> 17:53 样本\n> 17:55 �
     assert.equal(structural(raw, 1).answer, raw);
 }
 const differentStart = "我们已经把几个可选方案整理完了。这一长句用来模拟普通文字已经发给流式预览，真正的编排证据要到后面才出现。暂时无法判断这句话是什么。\n";
-function structural(raw, size, mode = "custom", roster) {
-    const f = createChatReplyFilter(true, mode, true, roster);
+function structural(raw, size, mode = "custom", roster, correlated=false) {
+    const f = createChatReplyFilter(true, mode, true, roster, correlated);
     let provisional = "";
     for (let i = 0; i < raw.length; i += size) provisional += f.push(raw.slice(i, i + size));
     const last = f.flush();
@@ -401,3 +401,67 @@ for (const raw of [
     assert.equal(checked.draft, undefined);
 }
 console.log("PASS exact separate rehearsals and ambiguous/teaching negative cases.");
+
+const {plannedAnswer,plannedPanel,plannedBody,officialPlan,primaryPlan,positiveHandoff,plannedFencedDraft,plannedCountedDraft,quotedRow}=require("./chat-planned-rehearsal-fixtures.cjs");
+for(const draft of [plannedFencedDraft,plannedCountedDraft]){
+    const prefix=draft+positiveHandoff,raw=prefix+plannedAnswer;
+    for(const size of [1,7,raw.length]){
+        const f=createChatReplyFilter(true,"custom",true,undefined,true);
+        let preview="";for(let i=0;i<raw.length;i+=size)preview+=f.push(raw.slice(i,i+size));
+        assert.equal(preview,"");
+        assert.equal(f.flush(),plannedAnswer);
+        assert.equal(f.recoveredDraft,prefix);assert.equal(f.original,raw);
+        const a=parseAIResponse(plannedAnswer,[]);
+        assert.deepEqual(a.parts.map(p=>p.mediaType||p.content),["我已经到站了。","sticker","记得带伞。"]);
+    }
+}
+// Correlated planned provenance must not accidentally bypass an earlier
+// legacy tutorial rejection through the old proof/dispatch branch.
+const legacyTeachingWithPlan=[
+    "请看下面的格式。","下面给你演示这个教程。",primaryPlan,
+    "当前系统时间：2030年01月02日18:05。","对方消息时间：18:01。",
+    "检查输出格式：","来构思聊天正文：","核对字符数：",
+    "Chunk 1:","```",plannedPanel,"```",
+    "Chunk 2:","```",plannedBody,"```",
+    "开始调用 `append_chunk`。",plannedAnswer,
+].join("\n");
+for(const raw of [
+    legacyTeachingWithPlan,
+    legacyTeachingWithPlan.replace("下面给你演示这个教程。","这段是教程示例。"),
+    "这段是我在检查插件日志，不是角色的回复。\n以下原始内容请你逐段核对：\n"+plannedFencedDraft+positiveHandoff+plannedAnswer,
+]){
+    for(const correlated of [false,true])for(const size of [1,7,raw.length]){
+        const checked=structural(raw,size,"custom",undefined,correlated);
+        assert.equal(checked.answer,raw);assert.equal(checked.draft,undefined);
+    }
+}
+for(const raw of [
+    "下面给你演示一个调用教程。\n"+plannedFencedDraft+positiveHandoff+plannedAnswer,
+    plannedFencedDraft.replace(officialPlan,"\x60\x60\x60text\n"+officialPlan+"\n\x60\x60\x60")+positiveHandoff+plannedAnswer,
+    plannedFencedDraft.replace(officialPlan,"当前时间：18:05。")+positiveHandoff+plannedAnswer,
+    plannedFencedDraft.replace("计算字符数：","计算字符数：\n接下来给你演示这个教程。")+positiveHandoff+plannedAnswer,
+    plannedFencedDraft+"不要调用 `append_chunk`。\n"+plannedAnswer,
+    plannedFencedDraft+"如何调用 `append_chunk`？\n"+plannedAnswer,
+    ...["请勿调用 append_chunk。","不必调用 append_chunk。","可以不调用 append_chunk。","调用 append_chunk 仅是示例，不要实际执行。","No need to call append_chunk.","调用 append_chunk 这几个字只是一段格式说明。","准备调用 append_chunk 仅是示例，不要实际执行。","准备调用 append_chunk。只是演示。","现在可以调用 append_chunk 吗？"].map(line=>plannedFencedDraft+line+"\n"+plannedAnswer),
+    "你可以把以下完整格式保存起来，再照着写。\n"+plannedFencedDraft+positiveHandoff+plannedAnswer,
+    "这是我写给你的可运行格式例子。\n"+plannedFencedDraft+positiveHandoff+plannedAnswer,
+    plannedFencedDraft+"> "+positiveHandoff+plannedAnswer,
+    plannedFencedDraft+positiveHandoff+plannedAnswer.replace("小雨","大雨"),
+    plannedFencedDraft+positiveHandoff+plannedAnswer.replace("记得带伞。","不用带伞。"),
+    plannedCountedDraft.replace(quotedRow("地点=车站"),quotedRow("地点=书店"))+positiveHandoff+plannedAnswer,
+    plannedCountedDraft.replace("3. "+quotedRow("记得带伞。"),"4. "+quotedRow("记得带伞。"))+positiveHandoff+plannedAnswer,
+    plannedCountedDraft.replace(quotedRow("[状态栏]")+"\n"+quotedRow("天气=小雨"),quotedRow("[状态栏]")+"\n"+quotedRow("心情=平静"))+positiveHandoff+plannedAnswer,
+    plannedAnswer+"\n"+plannedFencedDraft+positiveHandoff+plannedAnswer,
+    plannedFencedDraft+positiveHandoff+plannedAnswer+"\n"+positiveHandoff+plannedAnswer,
+]){
+    for(const correlated of [false,true]){
+        const checked=structural(raw,3,"custom",undefined,correlated);
+        assert.equal(checked.answer,raw);assert.equal(checked.draft,undefined);
+    }
+}
+for(const draft of [plannedFencedDraft,plannedCountedDraft]){
+    const raw=draft+positiveHandoff+plannedAnswer;
+    const ordinary=structural(raw,3);
+    assert.equal(ordinary.answer,raw,"an uncorrelated online tutorial must not be treated as a scheduled review");assert.equal(ordinary.draft,undefined);
+}
+console.log("PASS scheduled plan proof, exact fenced/count rehearsals, privacy-safe fixture and teaching/negation/conflict controls.");

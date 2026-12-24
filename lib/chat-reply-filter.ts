@@ -110,6 +110,19 @@ const observedTime = /^(?:.{0,12})?(?:系统|当前|本轮|当地).{0,5}时间\s
 // discovery timestamp. Known legacy context cues keep their existing grammar.
 const leadingClock = /^(?:现(?:在)?|当前(?:系统)?|本轮(?:系统)?|系统|当地|软件显示当前)时间\s*[:：为是]\s*\d/;
 const datedClock = /\d{4}(?:年\d{1,2}月\d{1,2}日|[-/]\d{1,2}[-/]\d{1,2})\s*\d{1,2}[:：]\d{2}/;
+// Time Letters supplies both a narrative/display clock and an earlier
+// commitment clock. A model may repeat these exact protocol fields inside
+// its own review, regardless of how that review opens or phrases the handoff.
+// Both dated rows are required; a mere clock or an ordinary chat about a
+// promise is not evidence. This is used ONLY with a fully rehearsed reply.
+function hasPlannedTaskProvenance(text:string):boolean {
+    const firstPanel=text.search(/^\[状态栏\]\s*$/m);
+    const prefix=firstPanel<0?text:text.slice(0,firstPanel);
+    const literals=chatLiteralRegions(maskFaceBackticks(prefix));
+    const rows=[...prefix.matchAll(/[^\n]+/g)].filter(m=>!literals.some(r=>r.start<=m.index!&&m.index!<r.end)).map(m=>planningHeading(m[0]));
+    return rows.some(row=>/叙事时间.{0,10}显示时间|显示时间.{0,10}叙事时间/.test(row)) && rows.some(row=>/^["“]?(?:本次|本轮).{0,32}(?:叙事时间|显示时间).{0,16}[:：]/.test(row)&&datedClock.test(row)) &&
+        rows.some(row=>/^(?:原定|此前).{0,34}(?:约定|时间).{0,36}[:：]/.test(row)&&datedClock.test(row));
+}
 const priorTurnHeading = /^(?:上一(?:轮|条(?:消息)?)|(?:对方|用户|角色)(?:最后|最近|刚才|本轮)?(?:几条)?(?:消息|回复|发言)).{0,120}[:：]$/;
 const messageTime = /^(?:.{0,8})?(?:对方|用户|角色|上[一条轮]|最后).{0,10}消息时间\s*[:：为是]\s*(?:\d|[零〇一二三四五六七八九十]+[年月点时]|(?:今[天晚晨]|昨[天晚]|[早晚]上|[上中下]午|凌晨))/;
 const messageTimeList = /^(?:对方|用户|角色|上[一条轮]|最后).{0,10}消息时间\s*[:：]$/;
@@ -123,6 +136,30 @@ function rehearsalDispatch(line: string): boolean {
     const clause = line.trim().replace(/[。.!！:：]$/, "").split(/[。！？!?]/).pop()?.trim() || "";
     return /^(?:(?:立即|马上|现在|接下来|开始|连续)\s*)*(?:调用|执行)\s*[`'"]?append_chunk[`'"]?(?:\s*工具)?$/i.test(clause)
         || sequencedAppend.test(line);
+}
+
+/** A rehearsal proves the body, not a tool-name mention. The adjacent
+ * transition must be an affirmative dispatch clause, followed only by an
+ * optional independent instruction about where the draft itself belongs.
+ * Questions, examples and negative calls cannot match this grammar. */
+function positiveRehearsalDispatch(line:string):boolean {
+    const clause=/^(?:好(?:的)?[，,]\s*)?(?:(?:现在|接下来|准备|开始|立即|马上|直接|连续)\s*)+(?:调用|执行)\s*(?:`append_chunk`|append_chunk)(?:\s*工具)?(?:\s*[一二两三四五六七八九十\d]+次(?:连续)?(?:发完|发送完毕|执行|调用)?)?/i.exec(line);
+    if(!clause)return false;
+    const rest=line.slice(clause[0].length).trim();
+    if(!rest||/^[。.!！]$/.test(rest))return true;
+    return /^[，,；;。.!！]\s*(?:(?:绝不|不)(?:再)?把(?:草稿|思考过程|排版检查)(?:放进|写入|混入)\s*(?:`content`|content|正文|输出)|把(?:草稿|思考过程|排版检查)(?:留在|保留在)\s*(?:草稿|思考|推理))(?:[。.!！])?$/i.test(rest);
+}
+
+/** Additional user-addressed instructional wrappers in a planned review.
+ * They are ordinary text, not the model preparing its own dispatch. */
+function userInstructionalWrapper(heading:string):boolean {
+    return /^你(?:可以|只需|需要|应该|应当|先).{0,60}(?:格式|模板|示例|例子|接口|代码|步骤).{0,35}(?:保存|复制|照着|照做|使用|填写|执行|尝试)/.test(heading)
+        || /^(?:这是|以下|下面).{0,30}(?:给你|供你).{0,35}(?:格式|模板|示例|例子|样例|教程)/.test(heading)
+        // Explicitly identifying the passage AS a demonstration or source
+        // record is different from merely referring to teaching/logs in
+        // a character's dialogue or a model's review of the current turn.
+        || /^(?:这(?:一)?段|以下(?:内容)?|下面(?:内容)?)(?:(?:仅|只)(?:是|作)|是|为|属于).{0,20}(?:教程|教学|演示|示例|插件日志|原始日志|引用原文)(?=[。，,；;：:！？!?\s]|$)/.test(heading)
+        || /^(?:以下|下面)(?:的)?(?:原始内容|原文|日志|原始回复)(?:请你|供你)(?:逐段|逐条)?(?:核对|检查|阅读|参考)/.test(heading);
 }
 
 const roleTask = /^(?:本轮|当前)(?:的)?任务\s*(?:是|为|[:：])\s*角色主动联系任务/;
@@ -204,13 +241,61 @@ function echoesNumberedChunks(suffix: string, text: string, starts: readonly { i
         j > i && d.id > c.id && normalize(content(j)).includes(chat)));
 }
 
-function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKind>> | "structural", statusMode?: StatusRegionMode, groupSpeakers?: readonly string[]): { suffix?: string; prefix?: string; sawDraftStructure: boolean } {
+/** A counted rehearsal may list each exact row separately instead of a
+ * fenced block. Retain source ordering and explicit delimiters. One prose
+ * field can be polished after the count, but every field name and all
+ * dialogue rows must still correspond. Numeric fields are never inferred. */
+function echoesCountedRehearsal(suffix:string,prefix:string):boolean {
+    const panel=/^\[状态栏\]((?:(?!\[\/?状态栏\])[\s\S])+?)\[\/状态栏\]/.exec(suffix);
+    if(!panel)return false;
+    const fields=panel[1].trim().split(/\r?\n/).map(row=>row.trim()).filter(Boolean);
+    const fieldName=(row:string)=>/^([^=：:\n]+?)\s*[=：:]\s*\S/.exec(row)?.[1].trim();
+    const names=fields.map(fieldName);
+    if(fields.length<4||names.some(name=>!name)||new Set(names).size!==fields.length)return false;
+    const body=suffix.slice(panel[0].length).trim().split(/\r?\n/).map(row=>row.trim()).filter(Boolean);
+    if(body.length<2||!hasVisibleLead(body.join("\n")))return false;
+    const literal=chatLiteralRegions(maskFaceBackticks(prefix)).filter(r=>r.kind==="fence"||r.kind==="html");
+    const rows=[...prefix.matchAll(/[^\n]*\n|[^\n]+$/g)].map(m=>literal.some(r=>r.start<=m.index!&&m.index!<r.end)?"":m[0].replace(/\r?\n$/,""));
+    const quoted=(line:string)=>{
+        const match=/^\s*(?:(\d+)[.、)]\s*)?`(.+)`(?:\s*[（(]\s*(?:约)?\d+\s*(?:个)?(?:字|字符)?\s*[）)])?\s*$/.exec(line);
+        return match?{number:match[1]?Number(match[1]):null,value:match[2],count:/[（(]\s*(?:约)?\d+\s*(?:个)?(?:字|字符)\s*[）)]\s*$/.test(line)}:null;
+    };
+    // Bounded edit distance for exactly one revised longer prose row.
+    // No substitutions of an entirely different short field or number.
+    const smallRevision=(a:string,b:string)=>{
+        if(Math.min(a.length,b.length)<24||Math.max(a.length,b.length)>2048)return false;
+        const allowed=Math.min(24,Math.floor(Math.max(a.length,b.length)*0.15));
+        if(Math.abs(a.length-b.length)>allowed)return false;
+        let prev=Array.from({length:b.length+1},(_,i)=>i);
+        for(let i=1;i<=a.length;i++){
+            const next=[i];let min=i;
+            for(let j=1;j<=b.length;j++){next[j]=Math.min(prev[j]+1,next[j-1]+1,prev[j-1]+Number(a[i-1]!==b[j-1]));min=Math.min(min,next[j]);}
+            if(min>allowed)return false;prev=next;
+        }
+        return prev[b.length]<=allowed;
+    };
+    for(let i=0;i<rows.length;i++){
+        if(quoted(rows[i])?.value!=="[状态栏]")continue;
+        const audited=rows.slice(i+1,i+1+fields.length).map(quoted);
+        if(quoted(rows[i+1+fields.length]||"")?.value!=="[/状态栏]"||audited.length!==fields.length)continue;
+        let changed=0;
+        if(!audited.every((row,j)=>row&&row.number===null&&fieldName(row.value)===names[j]&&
+            (row.value===fields[j]||(++changed===1&&smallRevision(row.value,fields[j])))))continue;
+        for(let k=i+fields.length+2;k<=rows.length-body.length;k++){
+            const list=rows.slice(k,k+body.length).map(quoted);
+            if(list.every((row,j)=>row?.number===j+1&&row.value===body[j])&&list.filter(row=>row?.count).length>=Math.ceil(body.length/2))return true;
+        }
+    }
+    return false;
+}
+
+function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKind>> | "structural", statusMode?: StatusRegionMode, groupSpeakers?: readonly string[], correlatedLettersRequest=false): { suffix?: string; prefix?: string; sawDraftStructure: boolean } {
     const transcript = kind === "transcript" || kind === "clock" || kind === "structural";
     const expandedGrammar = kind === "clock" || kind === "structural" || !!groupSpeakers;
     const lines = text.match(/[^\n]*\n|[^\n]+$/g) || []; // Keep original offsets, including CRLF.
     let offset = 0;
     let sawTask = kind !== "clock" || !!groupSpeakers;
-    const candidates: Array<{ start: number; end: number; drafted: boolean; needsEcho: boolean; numberedEcho: boolean; exactEcho: boolean }> = [];
+    const candidates: Array<{ start: number; end: number; drafted: boolean; needsEcho: boolean; numberedEcho: boolean; exactEcho: boolean; taskRehearsal: boolean }> = [];
     const fencedDrafts: Array<{ start: number; end: number }> = [];
     const structural = kind === "structural";
     const firstHeading = text.trimStart().split(/\r?\n/, 1)[0];
@@ -218,11 +303,12 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         (metaReviewOpening.test(firstHeading) || openingKind(normalizedPrefix(firstHeading), true) !== null);
     const canUseExactRehearsal = structural && !groupSpeakers && statusMode === "custom" &&
         leadingClock.test(firstHeading) && datedClock.test(firstHeading);
-    const literals = chatLiteralRegions((canUseNumbered || canUseExactRehearsal) &&
+    const canUseTaskRehearsal = correlatedLettersRequest && structural && !groupSpeakers && statusMode === "custom" && hasPlannedTaskProvenance(text);
+    const literals = chatLiteralRegions((canUseNumbered || canUseExactRehearsal || canUseTaskRehearsal) &&
         text.split(/\r?\n/).some(line => numberedChunk.test(line.trim())) ? maskFaceBackticks(text) : text);
     const rehearsals: Array<{ id: number; content: string; end: number }> = [];
     let rehearsalLabel: { id: number; end: number } | undefined;
-    let recapRows: number | null = null, sawRecap = false, sawTeachingIntro = false;
+    let recapRows: number | null = null, sawRecap = false, sawTeachingIntro = false, sawDirectTeaching = false, legacyTeachingBlocked = false;
     const normalizeRehearsal = (s: string) => s.replace(/\r\n/g, "\n").trim();
     const exactRehearsal = (suffix: string, before: number) => {
         const panel = /^\[状态栏\]((?:(?!\[\/?状态栏\])[\s\S])+?)\[\/状态栏\]/.exec(suffix);
@@ -265,7 +351,7 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
                     sawDraftFence = true;
                     if (structural) fencedDrafts.push(literal);
                 }
-                if ((canUseNumbered || canUseExactRehearsal) && rehearsalLabel &&
+                if ((canUseNumbered || canUseExactRehearsal || canUseTaskRehearsal) && rehearsalLabel &&
                     !text.slice(rehearsalLabel.end, start).trim()) {
                     const fenceLines = text.slice(literal.start, literal.end).split(/\r?\n/);
                     rehearsals.push({ id: rehearsalLabel.id, content: normalizeRehearsal(fenceLines.slice(1, -1).join("\n")), end: literal.end });
@@ -289,8 +375,13 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         if (structural) {
             if (!sawChecklist && !sawComposition && !contextCues &&
                 !(canUseNumbered && sawCurrentClock && (sawRoleTask || sawElapsedClock)) && teachingOpening.test(heading.slice(0, 160))) {
-                return { sawDraftStructure: false };
+                if (!canUseTaskRehearsal) return { sawDraftStructure: false };
+                // The legacy classifier would have stopped here. Continue
+                // solely to check the independently verified planned reply;
+                // never revive an otherwise rejected legacy proof.
+                legacyTeachingBlocked = true;
             }
+            if(canUseTaskRehearsal&&(directTeaching.test(heading)||userInstructionalWrapper(heading)))sawDirectTeaching=true;
             contextCues |= turnCues(heading);
             if (messageTimeList.test(heading)) timedRows = 0;
             else if (timedRows !== null && trimmed) {
@@ -309,7 +400,7 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
                     else if (++recapRows >= 2) { sawRecap = true; recapRows = null; }
                 }
             }
-            if ((canUseNumbered || canUseExactRehearsal) && trimmed) {
+            if ((canUseNumbered || canUseExactRehearsal || canUseTaskRehearsal) && trimmed) {
                 const label = numberedChunk.exec(heading);
                 rehearsalLabel = label ? { id: Number(label[1]), end: offset } : undefined;
             }
@@ -327,7 +418,12 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         const dispatch = (expandedGrammar && clockAppend.test(trimmed)) || beginAppend.test(trimmed) || executeAppend.test(trimmed) || describeAppend.test(trimmed.replace(/^[-*] +/, ""));
         const sequenced = canUseNumbered && sequencedAppend.test(trimmed);
         const rehearsalBoundary = canUseExactRehearsal && rehearsalDispatch(trimmed);
-        if (sequenced || dispatch || rehearsalBoundary || replyLabel.test(trimmed)) {
+        // For a verified time-plan review, the terminal panel's immediate
+        // dispatch mention is a candidate, not proof by wording. The complete
+        // preceding rehearsal must independently establish the actual boundary.
+        const taskRehearsal = canUseTaskRehearsal && sawAudit && !sawDirectTeaching && positiveRehearsalDispatch(trimmed)
+            && /^\[状态栏\]/.test(text.slice(offset).trimStart());
+        if (sequenced || dispatch || rehearsalBoundary || taskRehearsal || replyLabel.test(trimmed)) {
             const weak = structural && replyLabel.test(trimmed);
             // A lone clock is easily copied into an example. Without two kinds of
             // turn-specific provenance, require exact rehearsal of panel + dialogue.
@@ -340,7 +436,7 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
             const exactEcho = rehearsals.length >= 2 && ((rehearsalBoundary && !!(contextCues & 1) && !sawTeachingIntro
                 && (sawRecap || twoCues) && sawAudit) || numberedEcho);
             const drafted = oldProof || numberedEcho;
-            candidates.push({ start, end: offset, needsEcho: !numberedEcho && needsEcho, numberedEcho, exactEcho, drafted });
+            candidates.push({ start, end: offset, needsEcho: !numberedEcho && needsEcho, numberedEcho, exactEcho, drafted, taskRehearsal });
         }
         sawChecklist ||= (structural && ruleHeading.test(heading)) || checklistHeading.test(outside) || (expandedGrammar && clockChecklist.test(outside.trim()));
         sawComposition ||= (structural && composeHeading.test(heading)) || compositionHeading.test(outside) || (expandedGrammar && (clockComposition.test(outside.trim()) || chunkCount.test(outside.trim())));
@@ -350,11 +446,11 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
     // complete draft status and draft dialogue. Require an explicit transition.
     // For descriptive openings, also require a preceding checklist and draft,
     // and a following, standalone, complete status block plus dialogue.
-    const sawDraftStructure = sawTask && sawChecklist && sawComposition;
+    const sawDraftStructure = !legacyTeachingBlocked && sawTask && sawChecklist && sawComposition;
     // A second top-level hand-off makes the first suffix unsafe, even if the second has no body.
     if (((structural || groupSpeakers) && candidates.length !== 1) || (kind === "clock" && candidates.filter(c => c.drafted).length !== 1)) return { sawDraftStructure };
-    const valid = candidates.flatMap(({ start, end, drafted, needsEcho, numberedEcho, exactEcho }) => {
-        if (transcript && !drafted && !exactEcho) return [];
+    const valid = candidates.flatMap(({ start, end, drafted, needsEcho, numberedEcho, exactEcho, taskRehearsal }) => {
+        if (transcript && !drafted && !exactEcho && !taskRehearsal) return [];
         const rawBody = text.slice(end);
         const body = expandedGrammar ? rawBody : rawBody.replace(/\r\n/g, "\n"); // Legacy paths normalized line endings.
         const firstLine = body.split(/\r?\n/).find(line => line.trim());
@@ -370,18 +466,20 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         }
         const proveVisible = structural || kind === "clock";
         if (groupSpeakers ? !matchesGroupReply(check, groupSpeakers, proveVisible) : transcript && !matchesStatusContract(check, statusMode, proveVisible)) return [];
+        const taskMatch = taskRehearsal && (exactRehearsal(check,start)||echoesCountedRehearsal(check,text.slice(0,start)));
+        if(legacyTeachingBlocked&&!taskMatch)return [];
         const exactMatch = exactEcho && exactRehearsal(check, start);
-        if (!exactMatch) {
+        if (!exactMatch && !taskMatch) {
             if (transcript && !drafted) return [];
             if (needsEcho && !echoesDraftedAnswer(check, fencedDrafts.filter(d => d.end <= start).map(d => text.slice(d.start, d.end)))) return [];
             if (numberedEcho && !echoesNumberedChunks(check, text, chunkStarts, start)) return [];
         }
-        return [{ suffix, prefix: text.slice(0, start) }];
+        return [{ suffix, prefix: text.slice(0, taskMatch ? end : start) }];
     });
     return { ...(valid.length === 1 && valid[0]), sawDraftStructure };
 }
 
-export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegionMode, recoverLocalDraft = false, groupSpeakers?: readonly string[], holdUnframedCustomPreview = false) {
+export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegionMode, recoverLocalDraft = false, groupSpeakers?: readonly string[], correlatedLettersRequest = false) {
     let checking = enabled;
     let inspectWhole = enabled && recoverLocalDraft;
     // When the calling path explicitly opts in (correlated background tasks)
@@ -389,7 +487,7 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
     // text is ambiguous until completion. Hold it so a recovered draft
     // cannot briefly appear as chat bubbles. A missing status at completion
     // still follows the ordinary fallback and is delivered unchanged.
-    const gateCustomPreview = holdUnframedCustomPreview && inspectWhole && statusMode === "custom" && !groupSpeakers;
+    const gateCustomPreview = correlatedLettersRequest && inspectWhole && statusMode === "custom" && !groupSpeakers;
     let source = "";
     let staged = false;
     let emitted = false;
@@ -468,7 +566,7 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
         flush() {
             if (inspectWhole && checking) source = pending;
             if (inspectWhole && /append_chunk|最终|正式|final\s+(?:answer|response)/i.test(source) && !intactFormalLead(source)) {
-                const found = finalReply(source, "structural", statusMode, groupSpeakers);
+                const found = finalReply(source, "structural", statusMode, groupSpeakers, correlatedLettersRequest);
                 if (found.suffix && found.prefix) {
                     original = source; recoveredDraft = found.prefix;
                     if (emitted) { replacement = found.suffix; return ""; }

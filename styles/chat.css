@@ -2778,7 +2778,7 @@
   overflow: hidden;
   overscroll-behavior: none;
 }
-.chat-reply-editor > .g-card {
+.chat-reply-editor > :is(.g-card,.chat-text-editor-panel) {
   display: grid;
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   min-height: 0;
@@ -8699,4 +8699,140 @@
 .chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
   > [data-chat-message-batch][data-assistant-turn] > .chat-msg-wrapper[id^="message-"][data-role="assistant"]:not([data-reasoning-empty]):not([data-reasoning-row]) {
   margin-top: var(--assistant-turn-gap, 8px) !important;
+}
+
+/* Kakao's native text-editor tool. The old generic glass card was solid white
+   in .chat-app and its undefined day --c-border inherited gray currentColor.
+   The overlay itself (not the card) must blur the entire active room.
+   Only the actual CSS-selected online Kakao editor portal opts into this
+   palette. Other room styles, the composer, payments and HTML previews keep
+   their existing CSS. */
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] {
+  --editor-panel: rgba(255,255,255,.96);
+  --editor-field: #f7f7f8;
+  --editor-line: #e5e5e9;
+  --editor-title: #29292d;
+  --editor-ink: #48484f;
+  --editor-muted: #999;
+  --editor-quiet: #f5f5f7;
+  --editor-quiet-ink: #555;
+  --editor-primary: #29292c;
+  --editor-primary-ink: #fff;
+  --editor-mask: rgba(247,247,249,.38);
+  --editor-shadow: 0 14px 35px rgba(35,35,42,.09);
+  background: var(--editor-mask) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(105%) !important;
+  backdrop-filter: blur(6px) saturate(105%) !important;
+}
+.chat-app[data-chat-theme="dark"] .chat-room-layer > .chat-html-overlay[data-native-text-editor] {
+  --editor-panel: rgba(37,37,41,.96);
+  --editor-field: #303034;
+  --editor-line: #414146;
+  --editor-title: #ededf0;
+  --editor-ink: #d8d8dc;
+  --editor-muted: #a3a3a8;
+  --editor-quiet: #343438;
+  --editor-quiet-ink: #d5d5da;
+  --editor-primary: #e0e0e4;
+  --editor-primary-ink: #28282b;
+  --editor-mask: rgba(25,25,27,.44);
+  --editor-shadow: 0 14px 35px rgba(0,0,0,.24);
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] > .chat-text-editor-panel {
+  box-sizing: border-box;
+  width: min(calc(100% - 32px),420px);
+  padding: 18px;
+  gap: 14px;
+  border: 1px solid var(--editor-line);
+  border-radius: 22px;
+  background: var(--editor-panel);
+  color: var(--editor-title);
+  box-shadow: var(--editor-shadow);
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor]:not(.chat-reply-editor) > .chat-text-editor-panel {
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+}
+.chat-app .chat-room-layer > .chat-reply-editor[data-native-text-editor] > .chat-text-editor-panel {
+  height: min(74vh,100%);
+  /* Center in the unobscured full room at rest; avoid moving the card upward
+     when keyboard space is tight. The original grid and gesture bounds stay. */
+  margin-block-start: calc(-1 * min(max(0px, var(--reply-editor-safe-top) - 8px),
+    max(0px, var(--reply-editor-space,100vh) - var(--reply-editor-safe-top) - 8px - 74vh)));
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-title {
+  display: block;
+  font-size: calc(15px * var(--app-text-scale,1));
+  font-weight: 650;
+  color: var(--editor-title);
+  line-height: 1.4;
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-description {
+  display: block;
+  font-size: calc(11px * var(--app-text-scale,1));
+  font-weight: 500;
+  color: var(--editor-muted);
+  line-height: 1.4;
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--editor-quiet);
+  color: var(--editor-muted);
+  font-size: calc(13px * var(--app-text-scale,1));
+  line-height: 1;
+  box-shadow: none;
+  cursor: pointer;
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-close:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  resize: none;
+  background: var(--editor-field) !important;
+  color: var(--editor-ink) !important;
+  -webkit-text-fill-color: var(--editor-ink) !important;
+  border: 1px solid var(--editor-line) !important;
+  border-radius: 13px;
+  padding: 14px;
+  font-size: calc(14px * var(--app-text-scale,1));
+  line-height: 1.5;
+  outline: none;
+  box-shadow: none;
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-actions > .ui-btn {
+  min-width: 70px;
+  min-height: 38px;
+  padding: 8px 16px !important;
+  border-radius: 12px !important;
+  font-size: calc(12px * var(--app-text-scale,1)) !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  box-shadow: none !important;
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-actions > .ui-btn-outline {
+  background: var(--editor-quiet) !important;
+  border: 1px solid var(--editor-line) !important;
+  color: var(--editor-quiet-ink) !important;
+}
+.chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-actions > .ui-btn-primary {
+  background: var(--editor-primary) !important;
+  border: 1px solid var(--editor-primary) !important;
+  color: var(--editor-primary-ink) !important;
 }

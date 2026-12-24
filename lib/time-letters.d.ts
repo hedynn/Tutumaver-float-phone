@@ -13,7 +13,7 @@ export interface LettersEngine {
     replyFailed(payload: {sessionId: string; requestId: string; errorMessageId: string}): void;
     replyBlocked(payload: {sessionId: string; requestId: string}): void;
     persisted(payload: {message: ChatMessage}): void;
-    deleted(payload: Pick<ChatMessage, "sessionId" | "id"> & Partial<Pick<ChatMessage, "role" | "responseBatchId" | "lettersRequestId">> & { suppressReplay?: boolean }): void;
+    deleted(payload: Pick<ChatMessage, "sessionId" | "id"> & Partial<Pick<ChatMessage, "role" | "responseBatchId" | "lettersRequestId" | "createdAt">> & { suppressReplay?: boolean }): void;
     updated(payload: {id: string; patch: unknown}): void;
     stream(payload: {sessionId?: string; purpose: string; requestId?: string}): void;
     mount(el: HTMLElement): () => void;
