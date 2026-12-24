@@ -1139,7 +1139,34 @@
 .ctx-menu .ctx-menu-btn-danger { color: #ff3b30; }
 .ctx-menu .ctx-menu-btn:active {
   background: var(--ctx-menu-pressed, #00000012);
-  border-radius: 8px;
+  border-radius: 0;
+}
+/* The highlight follows the cell, not a rounded inner pill. Clip only the
+   edge rows (or a menu without an arrow) to the outer menu's real corners;
+   the floating triangle is a sibling and must be allowed to extend outside. */
+.ctx-menu > .flex:where(:first-child, :last-child, :has(+ .ctx-menu-triangle:last-child)) {
+  overflow: hidden;
+}
+.ctx-menu > .flex:where(:first-child) {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+.ctx-menu > .flex:where(:last-child, :has(+ .ctx-menu-triangle:last-child)) {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+.ctx-menu:where(:not(:has(> .ctx-menu-triangle)):has(> .ctx-menu-btn)) {
+  overflow: hidden;
+}
+/* Older single-row arrow menus have buttons directly in the shell. Round
+   only the actual outside corners, never the joins between buttons. */
+.ctx-menu:where(:has(> .ctx-menu-triangle)) > .ctx-menu-btn:where(:first-child):active {
+  border-top-left-radius: inherit;
+  border-bottom-left-radius: inherit;
+}
+.ctx-menu:where(:has(> .ctx-menu-triangle)) > .ctx-menu-btn:where(:has(+ .ctx-menu-triangle:last-child)):active {
+  border-top-right-radius: inherit;
+  border-bottom-right-radius: inherit;
 }
 .ctx-menu .ctx-menu-triangle {
   position: absolute;

@@ -1,5 +1,7 @@
 import { readPalettes, type ReadingColors, type ReadingPalette } from "./story-reading-colors";
 import { storyFoldTags } from "./story-fold-tags";
+import { STORY_DEFAULT_THEATER_RENDER } from "./story-theater-default-render";
+export { STORY_DEFAULT_THEATER_RENDER } from "./story-theater-default-render";
 import Dexie from "dexie";
 import { formatChatTimestamp } from "./llm-prompt-assembler";
 import { hydrateKvDb, kvGet, kvSet, kvCommitIfUnchanged, registerKvMigration } from "./kv-db";
@@ -98,14 +100,7 @@ const STORY_LEGACY_THEATER_RENDER = `<style>
 <section class="theater"><div class="title">小剧场</div><div id="text" class="text"></div></section>
 <script>document.getElementById('text').textContent=window.STORY_RAW||''</script>`;
 
-export const STORY_DEFAULT_THEATER_RENDER = `<style>
-:root{--text:#3e3934}
-@media(prefers-color-scheme:dark){:root{--text:#e7e1d8}}
-*{box-sizing:border-box}body{margin:0;background:transparent;color:var(--text);font:13px/1.8 Georgia,"Songti SC",serif}
-.theater{padding:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-</style>
-<div id="text" class="theater"></div>
-<script>document.getElementById('text').textContent=window.STORY_RAW||''</script>`;
+
 
 export const STORY_DEFAULT_STATUS_SCHEME: StoryTailScheme = {
   id: "status-default",
