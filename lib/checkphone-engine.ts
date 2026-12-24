@@ -1,3 +1,4 @@
+import { projectCheckPhoneChatContacts } from "./checkphone-chat-contacts";
 import { historicalPhoneSections, summarizeCheckPhoneHistoricalContinuity, checkPhoneHistoricalBounds, interpretCheckPhoneHistoricalMemory, supportsCheckPhoneHistoricalRun, validateCheckPhoneHistoricalPeriod, type CheckPhoneHistoricalPeriod } from "./checkphone-historical-run";
 import { readerPrompt, readerHeadlinePrompt } from "./browser-page-prompt";
 import { createBuiltinPreset } from "./builtin-preset";
@@ -1246,19 +1247,25 @@ ${wbActivationContext}`
     if (missingReaderRules.length) messages.push({ role: "system", content: missingReaderRules.join("\n") });
   }
   if(!historical && batchAppIds.includes("youtube"))messages.push({role:"system",content:ytbCheckPhonePrompt(characterId)});
-  if (options?.batchAppIds) {
+  const multiOrdinaryBatch = !!options?.batchAppIds && batchAppIds.length > 1 && !historical;
+  const appendBatchContract = () => {
+    if (!options?.batchAppIds) return;
     messages.push({
       role: "system",
       content: [
         `这次请求只生成以下 ${batchAppIds.length} 个查手机应用：${batchAppIds.map((id) => `${id}（${CHECKPHONE_APP_SPECS[id].label}）`).join("、")}。`,
-        "按上面的顺序为每个应用输出一个完整分区。遵守各应用的字段、格式和必填要求。各分区沿用同一角色与时间线，内容仅写入对应应用。",
+        multiOrdinaryBatch
+          ? "按上面的顺序为每个应用输出完整分区。各应用的字段、格式、内容丰富度和条数要求仅作用于自己的分区；此前各应用的「只输出」规则不代表整个批次只有该应用。各分区沿用同一角色与时间线，内容仅写入对应应用。"
+          : "按上面的顺序为每个应用输出一个完整分区。遵守各应用的字段、格式和必填要求。各分区沿用同一角色与时间线，内容仅写入对应应用。",
         ...(sharedSnapshotSummary ? [
           "【批量旧快照】每个应用只使用标有自己名称的旧快照。没有对应条目的应用按首次生成处理。",
           sharedSnapshotSummary,
         ] : []),
         options.historicalPeriod
           ? "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。按历史内容的相关性取材，优先保证所有分区完整，避免截断："
-          : "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。应用较多时优先保证全部分区完整，各区只写少量新内容，避免截断：",
+          : multiOrdinaryBatch
+            ? "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。正常遵守各应用的内容丰富度和条数要求；若输出预算不足，才适当精简重复细节，优先完成所有分区。每个 END_APP 只结束当前应用，必须继续输出下一项，直至最后一个所选应用结束才结束本次回复："
+            : "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。应用较多时优先保证全部分区完整，各区只写少量新内容，避免截断：",
         ...batchAppIds.flatMap((id) => [
           `<<<APP:${id}>>>`,
           options.batchInstructions?.[id] ?? "（这里放该应用原契约要求的完整输出）",
@@ -1266,7 +1273,8 @@ ${wbActivationContext}`
         ]),
       ].join("\n"),
     });
-  }
+  };
+  if (!multiOrdinaryBatch) appendBatchContract();
   if (options?.historicalPeriod) {
     messages.push({ role:"system",content:[
       `【仅本次模拟历史】仅模拟 ${options.historicalPeriod.start} 至 ${options.historicalPeriod.end}（含起止日）。在这段时间的短期或长期记忆里找自然相关的生活背景，从当时的视角模拟那个时期的手机记录，不写成今天回忆旧事，不还原原条目，不让后来才知道的事倒灌。`,
@@ -1287,6 +1295,7 @@ ${wbActivationContext}`
   if (!historical && batchAppIds.some(id => ["chat", "messages", "phone"].includes(id))) messages.push({role:"system",content:
     "通信约束：不得生成任何与用户的虚构私聊、短信、电话、语音留言；涉及用户的记录由系统从真实数据源投射，不需要生成。可以在其他角色的谈话中提到用户，但不得把用户写成参与通信的人。正式角色间新增私人通信仅限已确认互为Chat好友的角色；未加好友不得生成其联系人、短信、电话或私人Chat。共享通信记录是已经发生的唯一事实：不得改写既有消息、时间、通话方向与时长；已有会话如果继续聊天，只输出新追加消息，不重复输出旧消息；没有新交流就省略该会话。\n" + sharedCommunicationsPrompt(characterId)
   });
+  if (multiOrdinaryBatch) appendBatchContract();
   return messages;
 }
 
@@ -8599,7 +8608,8 @@ export async function generateCheckPhoneAppBatch(
 export function projectCheckPhoneChat(characterId: string, cached: CheckPhoneChatPayload, includeMoments = true, openThread?: string | null): CheckPhoneChatPayload {
   const realPayload = buildRealCheckPhoneChatPayload(characterId, includeMoments, openThread);
   const supplemental = includeMoments ? cached : { ...cached, momentsFeed: [] };
-  return projectReconciliations(characterId, projectPlayChats(characterId, mergeChatPayload(realPayload, supplemental, characterId)));
+  const projected = projectReconciliations(characterId, projectPlayChats(characterId, mergeChatPayload(realPayload, supplemental, characterId)));
+  return { ...projected, contacts: projectCheckPhoneChatContacts(characterId, projected) };
 }
 
 /** Interactive phone replies read the recipient character's full prompt context. */

@@ -205,6 +205,8 @@ export type CheckPhoneChatMomentItem = {
 
 export type CheckPhoneChatContact = {
   id: string;
+  /** Present only on projected identity-backed directory rows. */
+  personId?: string;
   name: string;
   tagLabel: string;
   relationLabel: string;

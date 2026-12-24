@@ -573,6 +573,9 @@ export function CheckPhoneChatPage({
       "chat-messages-deleted",
       "chat-messages-updated",
       "chat-sessions-updated",
+      "chat-contacts-updated",
+      "chat-character-remark-updated",
+      "chat-character-profiles-updated",
       "phone-reconcile-updated",
     ];
     const sharedEvents = ["characters-updated", "character-worlds-updated", "user-identities-updated", "settings-bindings-updated"];
@@ -680,8 +683,7 @@ export function CheckPhoneChatPage({
   const payload = useMemo(() => {
     if (!loaded) return null;
     const cached = snapshot?.payload;
-    if (!cached && !hasPlayChats(character.id)) return null;
-    return projectCheckPhoneChat(character.id, cached ?? {
+    const projected = projectCheckPhoneChat(character.id, cached ?? {
       headerTitle: "聊天",
       headerSubtitle: "",
       conversations: [],
@@ -689,6 +691,7 @@ export function CheckPhoneChatPage({
       momentsFeed: [],
       contacts: [],
     }, false, selectedConversationId ?? selectedGroupId);
+    return cached || hasPlayChats(character.id) || projected.contacts.length > 0 ? projected : null;
   }, [character.id, dataRevision, loaded, snapshot?.payload, selectedConversationId, selectedGroupId]);
   const { findAvatar, phoneOwnerAvatar, userAvatar, checkPhoneUserDisplayName } = useCheckPhoneAvatars(character);
   const avatarByName = (name: string) => findAvatar(name);
@@ -906,6 +909,9 @@ export function CheckPhoneChatPage({
                       padding: "0 18px",
                     }}
                   >
+                  {!snapshot && sortedConversations.length === 0 && !loading && (
+                    <div className="cp-chat-status cp-empty-copy"><p>暂无聊天内容</p><span className="cp-chat-hint">点刷新同步会话群聊朋友圈与联系人</span></div>
+                  )}
                   {sortedConversations.filter((item) => matchesSearch(getConversationDisplayName(item))).map((item) => {
                     const conversationName = getConversationDisplayName(item);
                     return (
@@ -1287,7 +1293,7 @@ export function CheckPhoneChatPage({
                         }}
                         className="cp-kakao-contact-avatar"
                       >
-                        <CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={avatarByName(item.name)} label={item.name} />
+                        <CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={avatarForIdentity(item.personId, item.name)} label={item.name} />
                       </div>
                       <div
                         style={{

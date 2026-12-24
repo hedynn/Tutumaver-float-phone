@@ -20555,9 +20555,10 @@
   padding-inline: 14px !important;
 }
 .cp-chat-module .cp-kakao-moment-card {
+  --cp-moment-card-inset: 12px;
   display: grid !important;
   gap: 10px !important;
-  padding: 12px !important;
+  padding: var(--cp-moment-card-inset) !important;
   margin: 0 !important;
   border: 1px solid #ececef !important;
 }
@@ -20589,26 +20590,36 @@
   color: #686870;
   font-size: calc(10px * var(--app-text-scale, 1));
 }
-.cp-kakao-moment-media { margin: 0; }
-.cp-chat-module .cp-kakao-moments-list .cp-kakao-moment-media img {
+/* Only the media extends past the normal inset; the byline, caption and
+   comments stay aligned with the text in the existing post card. */
+.cp-kakao-moment-media {
+  min-width: 0;
+  margin: 0 calc(-1 * var(--cp-moment-card-inset, 12px));
+}
+.cp-chat-module .cp-kakao-moments-list .cp-kakao-moment-media > img {
+  display: block;
   width: 100%;
-  max-height: 52dvh;
+  height: auto !important;
+  max-height: none;
   object-fit: contain !important;
+  border-radius: 0 !important;
   background: #f7f7f8;
 }
 .cp-kakao-moment-media figcaption {
   margin-top: 6px;
+  padding-inline: var(--cp-moment-card-inset, 12px);
+  overflow-wrap: anywhere;
   font-size: calc(11px * var(--app-text-scale, 1));
   color: #62626a;
 }
 .cp-kakao-moment-text-photo {
   display: grid;
   align-content: center;
-  min-height: clamp(112px, 36vw, 170px);
-  padding: 16px;
-  border: 1px solid #e9e9ed;
-  border-radius: 9px;
-  background: white;
+  min-width: 0;
+  box-sizing: border-box;
+  aspect-ratio: 3 / 4;
+  padding: 20px;
+  background: #f7f7f8;
   color: #252529;
   text-align: center;
   white-space: pre-wrap;
