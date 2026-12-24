@@ -8345,22 +8345,13 @@
 .chat-state-dialog>.chat-status-bare,.chat-state-dialog>.chat-thought-card{margin:0;max-width:100%;width:auto;box-sizing:border-box;animation:none}
 .chat-state-dialog>.chat-status-bare+.chat-thought-card{margin-top:12px}
 .chat-state-dialog>.chat-thought-card{margin-top:6px}
-/* Only the actual Kakao floating glass room uses a full-room dim and bare
-   scroll wrapper. Do not repaint the user's custom HTML/status or thought card. */
+/* Actual online Kakao glass: keep the original centered status frame and
+   inter-bar dimensions. Only dim the entire room behind it, exactly once. */
 .chat-room-wrapper[data-chat-kakao-skin="glass"][data-offline-mode="false"] > .chat-state-dialog-backdrop {
   background:rgba(0,0,0,.24);animation:chatStateMaskIn .16s ease-out;
 }
 .chat-room-wrapper[data-chat-kakao-skin="glass"][data-offline-mode="false"] > .chat-state-dialog-mask {
-  background:transparent;padding-inline:12px;
-  padding-block-start:max(12px,var(--safe-area-top,env(safe-area-inset-top,0px)));
-  padding-block-end:max(12px,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)));
-}
-.chat-room-wrapper[data-chat-kakao-skin="glass"][data-offline-mode="false"] > .chat-state-dialog-mask > .chat-state-dialog {
-  padding:8px;min-width:0;max-width:100%;background:transparent;border-radius:0;box-shadow:none;
-  overflow-x:hidden;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;
-}
-.chat-room-wrapper[data-chat-kakao-skin="glass"][data-offline-mode="false"] > .chat-state-dialog-mask > .chat-state-dialog > .chat-status-bare[data-chat-status-surface="plain"] {
-  padding:14px;background:var(--c-panel,#fff);border-radius:12px;box-shadow:0 2px 8px #0001;overflow-wrap:anywhere;
+  background:transparent;
 }
 @media(prefers-reduced-motion:reduce){
   .chat-room-wrapper[data-chat-kakao-skin="glass"][data-offline-mode="false"] > .chat-state-dialog-backdrop {animation:none}

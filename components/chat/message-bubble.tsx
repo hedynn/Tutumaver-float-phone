@@ -345,18 +345,6 @@ export function isStandaloneHtmlPreviewContent(content: string): boolean {
     return segments.length === 1 && segments[0].type === "html";
 }
 
-/** A folded status can be plain markdown or a self-styled HTML card. Reuse
- * the actual bubble parser for both standalone and mixed HTML fences. Inline
- * structural HTML / explicit styling also owns its appearance. Ordinary text
- * markup (for example <br> or <em>) still benefits from a readable paper surface. */
-export function chatStatusHasOwnSurface(content: string): boolean {
-    const cleaned = normalizeTextBubbleContent(content);
-    if (splitChatContent(cleaned).some(segment => segment.type === "html")) return true;
-    const outsideCode = cleaned.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
-    return /<(?:!doctype\b|(?:html|body|style|script|div|section|article|main|aside|header|footer|details|table|iframe|figure|svg|img)\b)/i.test(outsideCode)
-        || /<[a-z][\w:-]*\b[^<>]*\b(?:style|class|id)\s*=/i.test(outsideCode);
-}
-
 /** Full-screen iframe modal for interactive HTML content */
 function HtmlFullscreenModal({ html, onClose, onActionSelect }: { html: string; onClose: () => void; onActionSelect?: (text: string) => void }) {
     const iframeRef = useRef<HTMLIFrameElement>(null);

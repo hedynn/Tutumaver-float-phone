@@ -2,6 +2,13 @@
 // mock presentation shells (no actual phone/browser data touched).
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),ts=require("typescript");
 const React=require("react"),{JSDOM}=require("jsdom"),{buildSync}=require("esbuild");
+const postcss=require("postcss");
+const css=postcss.parse(fs.readFileSync(path.join(process.cwd(),"styles/checkphone.css"),"utf8"));
+let selectedRule;css.walkRules(rule=>{if(rule.selector==='.cp-history-management-row[data-selected="true"]')selectedRule=rule;});
+assert(selectedRule,"gray row styling");
+const selectedDeclarations=Object.fromEntries(selectedRule.nodes.filter(n=>n.type==="decl").map(n=>[n.prop,n.value]));
+assert.deepEqual(selectedDeclarations,{background:"rgba(128,128,128,.12)","border-radius":"0"},"flat continuous gray selection, unchanged color");
+
 require("fake-indexeddb/auto");
 const dom=new JSDOM('<div id="app"></div>',{url:"https://fixture.invalid",pretendToBeVisual:true});
 const win=dom.window,doc=win.document;win.indexedDB=globalThis.indexedDB;

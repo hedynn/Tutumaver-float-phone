@@ -21338,7 +21338,7 @@
 .cp-history-selection-toolbar > button { padding:6px 2px;color:var(--c-icon-active,#242424);font-size:13px; }
 .cp-history-selection-toolbar > span { color:var(--c-text-muted,#888);font-size:12px;white-space:nowrap; }
 .cp-history-management-row { display:flex;align-items:stretch;gap:8px;min-height:48px;border-bottom:1px solid #8882; }
-.cp-history-management-row[data-selected="true"] { background:rgba(128,128,128,.12);border-radius:8px; }
+.cp-history-management-row[data-selected="true"] { background:rgba(128,128,128,.12);border-radius:0; }
 .cp-history-panel .cp-history-select-row { display:flex;align-items:center;text-align:left;flex:1;min-width:0;min-height:48px;padding:8px 4px; }
 .cp-history-panel .cp-history-select-row:disabled,.cp-history-selection-toolbar button:disabled { opacity:.4; }
 .cp-history-select-label { min-width:0;flex:1;line-height:1.5;overflow-wrap:anywhere; }
