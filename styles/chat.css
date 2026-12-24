@@ -8707,24 +8707,43 @@
 .log-source-group .memory-source-chip { white-space:normal; overflow-wrap:anywhere; border-radius:14px; }
 .log-source-label { font-size:calc(11px * var(--app-text-scale,1)); font-weight:600; background:var(--c-icon-active); color:white; border-radius:4px; padding:1px 6px; overflow-wrap:anywhere; }
 
-/* Separate non-consecutive online bubbles, even with a skin's row margin reset. */
-.chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
-  > [data-chat-message-batch] > .chat-msg-wrapper[id^="message-"]:is([data-role="user"], [data-role="assistant"]):not([data-consecutive]):not([data-reasoning-empty]):not([data-spaced-turn]) {
+/* Only adjacent speaking bubbles in the default online room use the compact
+   gap. Keep the list's 16px gap for turn boundaries, date/system rows and
+   the end anchor; do not move or resize content within a message batch. */
+.chat-room-wrapper[data-chat-default-spacing][data-offline-mode="false"]:not([data-chat-kakao-skin]) > .chat-room-main-pane.chat-scroll-anchored
+  > [data-chat-message-batch][data-default-adjacent="continuous"] {
+  margin-block-start: -8px;
+}
+
+/* Preserve prior default-room geometry outside adjacent speaking turns.
+   Custom styles own their spacing and must not inherit these row resets. */
+.chat-room-wrapper[data-chat-default-spacing][data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
+  > [data-chat-message-batch]:not(:where([data-default-adjacent])) > .chat-msg-wrapper[id^="message-"]:is([data-role="user"], [data-role="assistant"]):not([data-consecutive]):not([data-reasoning-empty]):not([data-spaced-turn]) {
   margin-top: 5px !important;
 }
-.chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
-  > [data-chat-message-batch] > .chat-msg-wrapper[id^="message-"]:is([data-role="user"], [data-role="assistant"])[data-spaced-turn]:not([data-reasoning-empty]) {
+.chat-room-wrapper[data-chat-default-spacing][data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
+  > [data-chat-message-batch]:not(:where([data-default-adjacent])) > .chat-msg-wrapper[id^="message-"]:is([data-role="user"], [data-role="assistant"])[data-spaced-turn]:not([data-reasoning-empty]) {
   /* Preserve the list gap and leave extra space after the preceding clock. */
   margin-top: 8px !important;
 }
 
-/* Keep the same 24px separation as a speaker change, including the list gap. */
-.chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
+/* Both Kakao skins (including saved copies) zero batch and row margins in a
+   priority layer. Space the whole incoming batch, before any reasoning trigger,
+   without overriding those resets or adding another gap between its children. */
+.chat-room-wrapper[data-chat-kakao-skin][data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
+  > [data-chat-message-batch]:is([data-speaker-change], [data-reply-change])::before {
+  content: "";
+  display: block;
+  flex: 0 0 var(--assistant-turn-gap, max(0px, calc(16px - var(--ii-message-gap, 4px))));
+}
+
+/* Legacy non-adjacent assistant boundaries keep their default spacing. */
+.chat-room-wrapper[data-chat-default-spacing][data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
   > [data-chat-message-batch][data-assistant-turn] {
   margin-top: 0 !important;
 }
-.chat-room-wrapper[data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
-  > [data-chat-message-batch][data-assistant-turn] > .chat-msg-wrapper[id^="message-"][data-role="assistant"]:not([data-reasoning-empty]):not([data-reasoning-row]) {
+.chat-room-wrapper[data-chat-default-spacing][data-offline-mode="false"] > .chat-room-main-pane.chat-scroll-anchored
+  > [data-chat-message-batch][data-assistant-turn]:not(:where([data-default-adjacent])) > .chat-msg-wrapper[id^="message-"][data-role="assistant"]:not([data-reasoning-empty]):not([data-reasoning-row]) {
   margin-top: var(--assistant-turn-gap, 8px) !important;
 }
 
@@ -8790,14 +8809,14 @@
 }
 .chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-title {
   display: block;
-  font-size: calc(15px * var(--app-text-scale,1));
+  font-size: calc(14.4px * var(--app-text-scale,1));
   font-weight: 650;
   color: var(--editor-title);
   line-height: 1.4;
 }
 .chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor] .chat-text-editor-description {
   display: block;
-  font-size: calc(11px * var(--app-text-scale,1));
+  font-size: calc(10.8px * var(--app-text-scale,1));
   font-weight: 500;
   color: var(--editor-muted);
   line-height: 1.4;
@@ -8834,8 +8853,8 @@
   border: 1px solid var(--editor-line) !important;
   border-radius: 13px;
   padding: 14px;
-  font-size: calc(14px * var(--app-text-scale,1));
-  line-height: 1.5;
+  font-size: calc(12.6px * var(--app-text-scale,1));
+  line-height: calc(21px * var(--app-text-scale,1));
   outline: none;
   box-shadow: none;
 }
@@ -8848,7 +8867,7 @@
   min-height: 38px;
   padding: 8px 16px !important;
   border-radius: 12px !important;
-  font-size: calc(12px * var(--app-text-scale,1)) !important;
+  font-size: calc(11.7px * var(--app-text-scale,1)) !important;
   font-weight: 500 !important;
   line-height: 1.4 !important;
   box-shadow: none !important;

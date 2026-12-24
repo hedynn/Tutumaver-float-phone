@@ -526,14 +526,23 @@ function buildKktDisplayGroups(items: ChatMessage[], isGroup: boolean) {
     const byId = new Map<string, KktMessageGroup>();
     const groups = new Map<string, KktMessageGroup>();
     const dateStarts = new Set<string>();
+    const speakerChanges = new Set<string>();
+    const replyChanges = new Set<string>();
+    const continuousMessages = new Set<string>();
+    let previousSpeaker: string | null = null;
+    let previousReply: string | null = null;
     let previousDay: string | null = null;
     let previousUser: { minute: string; key: string } | null = null;
     for (const message of items) {
         const day = kktCalendarDay(message.createdAt);
-        if (day !== previousDay) dateStarts.add(message.id);
+        if (day !== previousDay) {
+            dateStarts.add(message.id);
+            previousSpeaker = null;
+        }
         previousDay = day;
         const role = uiRole(message);
         if (role !== "user" && role !== "assistant") {
+            previousSpeaker = null;
             previousUser = null;
             continue; // Centered state/receipt notices have no side clock or unread mark.
         }
@@ -541,8 +550,26 @@ function buildKktDisplayGroups(items: ChatMessage[], isGroup: boolean) {
         if (message.isRetracted || (!message.mediaType &&
             !getChatFlowVisibleContent(message) &&
             (message.statusPanel || message.innerMonologue || message.reasoningText))) {
+            previousSpeaker = null;
             previousUser = null;
             continue;
+        }
+        // Speaker changes are distinct from minute/response-batch clock boundaries.
+        // Centered actions and draft-only entries are not visible speaking turns.
+        if (message.faceToFaceKind === "action" || (!message.mediaType && message.recoveredDraftText && !getChatFlowVisibleContent(message))) {
+            previousSpeaker = null;
+        } else {
+            const speaker = role === "assistant" && isGroup
+                ? `assistant:${message.senderCharacterId || message.senderName || "assistant"}`
+                : role;
+            const reply = role === "assistant" ? message.responseBatchId || message.responseRoundId || message.id : kktCalendarMinute(message.createdAt);
+            if (previousSpeaker !== null) {
+                if (speaker !== previousSpeaker) speakerChanges.add(message.id);
+                else if (reply !== previousReply) replyChanges.add(message.id);
+                else continuousMessages.add(message.id);
+            }
+            previousSpeaker = speaker;
+            previousReply = reply;
         }
         let key: string;
         if (role === "user") {
@@ -559,7 +586,7 @@ function buildKktDisplayGroups(items: ChatMessage[], isGroup: boolean) {
         groups.set(key, group);
         byId.set(message.id, group);
     }
-    return { byId, dateStarts };
+    return { byId, dateStarts, speakerChanges, replyChanges, continuousMessages };
 }
 
 type ChatRoomProps = {
@@ -1423,6 +1450,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const effectiveBackgroundImage = resolveChatBackgroundImage(session, undefined, chatSettings);
     const effectiveUserAvatar = resolveChatUserAvatar(session, userIdentity?.avatarUrl, chatSettings);
     const effectiveChatCSS = resolveChatRoomCustomCSS(liveCSS, chatSettings.globalChatCustomCSS);
+    const defaultChatSpacing = !offlineMode && !effectiveChatCSS.trim();
     const [bgImageResolved, setBgImageResolved] = useState<string | null>(null);
     const [bgLoading, setBgLoading] = useState(!!effectiveBackgroundImage);
 
@@ -1643,11 +1671,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     // Skins can change the list gap. Measure it once per style change, not per bubble.
     useLayoutEffect(() => {
         const list = scrollRef.current;
-        if (!list || session.isGroup || offlineMode) return;
+        if (!list || (!defaultChatSpacing && !kakaoQuoteSkin) || (session.isGroup && !kakaoQuoteSkin) || offlineMode) return;
         const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
-        list.style.setProperty("--assistant-turn-gap", Math.max(0, 24 - gap) + "px");
+        list.style.setProperty("--assistant-turn-gap", Math.max(0, (kakaoQuoteSkin ? 16 : 24) - gap) + "px");
         return () => { list.style.removeProperty("--assistant-turn-gap"); };
-    }, [session.id, session.isGroup, offlineMode, kakao, effectiveChatCSS]);
+    }, [session.id, session.isGroup, offlineMode, kakao, kakaoQuoteSkin, defaultChatSpacing, effectiveChatCSS]);
     const mountedRef = useRef(true);
     const isGeneratingRef = useRef(false);
     const visibleMessagesRef = useRef<ChatMessage[]>([]);
@@ -6218,7 +6246,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     } : undefined;
 
     return (
-        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} data-chat-kakao-skin={kakaoQuoteSkin || undefined} style={chatRoomBackgroundStyle} data-reply-editor-open={replyEditorOpen ? "" : undefined} data-offline-mode={offlineMode ? "true" : "false"} data-offline-notes={offlineMode ? "true" : undefined} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
+        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} data-chat-kakao-skin={kakaoQuoteSkin || undefined} data-chat-default-spacing={defaultChatSpacing && !kakaoQuoteSkin || undefined} style={chatRoomBackgroundStyle} data-reply-editor-open={replyEditorOpen ? "" : undefined} data-offline-mode={offlineMode ? "true" : "false"} data-offline-notes={offlineMode ? "true" : undefined} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             {/* Use exactly one room stylesheet. Homepage appearance remains separate. */}
             {effectiveChatCSS && (
                 <SessionCustomCSS css={effectiveChatCSS} scope={`.session-${session.id}`} transientImports importsEnabled={isActive} />
@@ -6683,7 +6711,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     } : {};
 
                     return (
-                        <div key={msg.id} data-chat-message-batch="" data-assistant-turn={displayGroups.assistantTurns.has(msg.id) || undefined} className="flex flex-col gap-4" {...(hiddenEmpty ? { style: { display: "none" } } : {})} {...(isEmptyBubble && (renderMsg.reasoningText || renderMsg.recoveredDraftText) && !showTime ? { "data-reasoning-only": "" } : {})}>
+                        <div key={msg.id} data-chat-message-batch="" data-assistant-turn={displayGroups.assistantTurns.has(msg.id) || undefined} data-speaker-change={displayGroups.speakerChanges.has(msg.id) || undefined} data-reply-change={displayGroups.replyChanges.has(msg.id) || undefined} data-default-adjacent={defaultChatSpacing && !kakaoQuoteSkin ? displayGroups.continuousMessages.has(msg.id) ? "continuous" : displayGroups.speakerChanges.has(msg.id) || displayGroups.replyChanges.has(msg.id) ? "boundary" : undefined : undefined} className="flex flex-col gap-4" {...(hiddenEmpty ? { style: { display: "none" } } : {})} {...(isEmptyBubble && (renderMsg.reasoningText || renderMsg.recoveredDraftText) && !showTime ? { "data-reasoning-only": "" } : {})}>
                             {showTime && <KktDateDivider dateTime={msg.createdAt} />}
                             {/* 思维链触发条（Claude app 风格）：点击打开底部弹窗 */}
                             {(renderMsg.reasoningText && msg.role !== "user" && uiRole(msg) !== "system" || renderMsg.recoveredDraftText && msg.role === "assistant") && (

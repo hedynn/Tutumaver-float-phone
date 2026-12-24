@@ -28,6 +28,25 @@ const parse=p=>postcss.parse(read(p));
 const nativeRules=[];
 parse("styles/chat.css").walkRules(rule=>{if(rule.selector.includes("[data-native-text-editor]"))nativeRules.push(rule);});
 assert(nativeRules.length>=10);
+// Match the app's established scaled-text steps rather than using the unscaled
+// nominal sizes (e.g. ts-14 is actually 12.6px). Keep the original line pitch.
+const editorFontSteps = [
+  [".chat-text-editor-title", ".ts-16"],
+  [".chat-text-editor-description", ".ts-12"],
+  [".chat-text-editor-field", ".ts-14"],
+  [".chat-text-editor-actions > .ui-btn", ".ts-13"],
+];
+const decl = (rule, property) => rule.nodes.find(d=>d.type==="decl"&&d.prop===property)?.value;
+const normalized = css=>css.replace(/\s/g,"");
+const baseSheet = parse("styles/base.css");
+for(const [scope,utility] of editorFontSteps) {
+  const expected = baseSheet.nodes.find(r=>r.type==="rule"&&r.selector===utility);
+  const actual = nativeRules.find(r=>r.selector.endsWith(scope));
+  assert(expected&&actual,scope);
+  assert.equal(normalized(decl(actual,"font-size")),normalized(decl(expected,"font-size")),scope);
+}
+assert.equal(normalized(decl(nativeRules.find(r=>r.selector.endsWith(".chat-text-editor-field")),"line-height")),"calc(21px*var(--app-text-scale,1))");
+
 const surfaceRule=nativeRules.find(r=>r.selector===" .chat-app .chat-room-layer > .chat-html-overlay[data-native-text-editor]".trim());
 assert(surfaceRule);
 const nightRule=nativeRules.find(r=>r.selector.includes('[data-chat-theme="dark"]')&&r.selector.endsWith("[data-native-text-editor]"));
