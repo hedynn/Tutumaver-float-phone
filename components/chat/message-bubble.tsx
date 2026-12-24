@@ -221,6 +221,10 @@ export const MessageBubble = memo(function MessageBubble({ floatLayout, separate
         if (prev.msg.mediaData?.meetingInviteStatus !== next.msg.mediaData?.meetingInviteStatus) return false;
         if (prev.msg.mediaUrl !== next.msg.mediaUrl) return false;
     }
+    // A skin change moves the quote between the room and the bubble. Keep the
+    // mounted bubble in sync even when the message itself hasn't changed.
+    if (prev.separateQuote !== next.separateQuote || prev.kakaoQuoteSkin !== next.kakaoQuoteSkin) return false;
+    if (prev.quoteCharacterName !== next.quoteCharacterName || prev.quoteUserName !== next.quoteUserName) return false;
     if (prev.charName !== next.charName) return false;
     if (prev.userName !== next.userName) return false;
     if (prev.groupSize !== next.groupSize) return false;

@@ -77,7 +77,55 @@ function validateSkin(css,kind){
  assert(rules.some(r=>r.selector.split(",").some(s=>{try{return [...previews].some(p=>p.matches(s.trim()))}catch{return false}})));
  if(kind==="flat")assert(rules.some(r=>r.selector.includes("data-ii-kkt-reply-name")&&r.toString().includes("Reply to ")));
 }
+// Preserve actual mounted keyed components, as ChatRoom does while changing skins.
+// Static HTML alone bypasses the React.memo comparator and cannot detect lost quotes.
+async function validateLiveQuoteTransitions(){
+ const {createRoot}=require("react-dom/client");
+ const {act}=React;
+ global.IS_REACT_ACT_ENVIRONMENT=true;
+ const mount=doc.createElement("div");doc.body.appendChild(mount);
+ const root=createRoot(mount);
+ const rows=[];
+ for(const role of ["user","assistant"])for(const group of [false,true]){
+  const mediaData={quoteRole:role==="user"?"assistant":"user",quotePreview:"Saved quote text",...(group?{quoteSenderName:"Group source"}:{})};
+  rows.push({...props,isGroup:group,msg:{...props.msg,id:role+"-"+group,role,mediaData}});
+ }
+ const saved=JSON.stringify(rows);
+ function Room({skin,renamed=false}){
+  return rows.map(row=>{
+   const item=renamed?{...row,quoteCharacterName:"Renamed character",quoteUserName:"Renamed user"}:row;
+   return React.createElement("div",{key:row.msg.id,"data-role":row.msg.role},
+   !skin&&React.createElement(QuoteReference,item),
+   React.createElement("div",{"data-ui":"bubble-"+row.msg.role},
+    React.createElement(MessageBubble,{...item,separateQuote:!skin,kakaoQuoteSkin:skin})));
+  });
+ }
+ try{
+  for(const skin of [null,"glass","flat",null,"flat","glass",null]){
+   await act(async()=>root.render(React.createElement(Room,{skin})));
+   assert.equal(mount.querySelectorAll(".chat-source-reference").length,skin?0:4,"native references "+skin);
+   const inner=mount.querySelectorAll(".chat-quote-message > .chat-quote-preview");
+   assert.equal(inner.length,skin?4:0,"mounted quote references "+skin);
+   for(const node of inner){
+    assert.match(node.textContent,/Saved quote text/);
+    assert.match(node.nextElementSibling.textContent,/回复正文/);
+    assert.equal(!!node.querySelector(":scope > span"),skin==="glass","skin structure "+skin);
+   }
+   assert.equal(JSON.stringify(rows),saved,"no stored messages changed");
+  }
+  // A nickname update changes only quote display props, not the saved message.
+  await act(async()=>root.render(React.createElement(Room,{skin:"flat"})));
+  await act(async()=>root.render(React.createElement(Room,{skin:"flat",renamed:true})));
+  assert.deepEqual([...mount.querySelectorAll(".chat-quote-preview strong")].map(n=>n.textContent),
+   ["Renamed character:","Group source:","Renamed user:","Group source:"]);
+  assert.equal(JSON.stringify(rows),saved);
+ }finally{
+  await act(async()=>root.unmount());mount.remove();
+  delete global.IS_REACT_ACT_ENVIRONMENT;
+ }
+}
 (async()=>{
+ await validateLiveQuoteTransitions();
  const before=JSON.stringify(props.msg);
  mountQuotes(native,null);validateNative(native);
  for(const theme of ["light","dark"])for(const scheme of skins){
