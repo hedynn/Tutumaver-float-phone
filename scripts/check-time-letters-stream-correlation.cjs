@@ -172,6 +172,54 @@ function pausedProvider() {
     assert.deepEqual(activity(),before,transport+" stale EOF must not change replacement activity");
   }
 
+
+  // Dec 24 report: prose orchestration, escaped partial status, one real
+  // handoff. Keep provisional content out of the correlated Letters stream.
+  {
+    const req = "numbered-background";
+    queue(req,true);
+    const provider=pausedProvider();
+    const status = "[状态栏]\n心情=平静(´･_･`)\n天气=晴\n[/状态栏]";
+    const body = "已经吃过早餐。\n\n今天也记得带伞。\n\n[表情包:微笑]";
+    const fence = value => "```\n" + value + "\n```";
+    const escaped = value => "`" + value.replaceAll("\n", "\\n") + "`";
+    const draft = ["I see! Look closely at the history:", "Let's carefully verify all constraints for THIS turn", "1. Current time: **2030年01月02日 08:01**.", "2. Time since baseline message (06:17): **1小时43分钟**.", "Let's double check the `[状态栏]` contract:", fence("[状态栏]\n心情=\n天气=\n[/状态栏]"), "Let's check all rules:", "Let's measure chunk lengths precisely!", "[表情包:样例表情]", "Chunk 1:", escaped("[状态栏]\n心情=平静(´･_･`)"), "Count characters of Chunk 1:", "Let's add the remaining status fields:", escaped("天气=晴"), escaped("[/状态栏]"), "Chunk 2:", escaped(body), ""].join("\n");
+    const handoff = "Let's call `append_chunk` for Chunk 1 and Chunk 2 right now.\n";
+    let preview="";
+    const result=plainRequest(req,{onDelta:delta=>{preview+=delta;}});
+    await provider.opened;
+    provider.push({content:draft});
+    await waitFor(()=>pending().streamChunkCount===1);
+    assert.equal(preview,"","correlated draft must not appear before EOF");
+    provider.push({content:handoff+status+"\n\n"+body});
+    provider.close();
+    const complete=await result;
+    assert.equal(complete.content,status+"\n\n"+body);
+    assert.equal(complete.recoveredDraft,draft);
+    assert.equal(preview,complete.content);
+    assert.doesNotMatch(preview,/样例表情|Count characters/);
+
+    const writeReq="numbered-background-write";
+    queue(writeReq);
+    const writeProvider=pausedProvider(), writeResult=a.requestBackgroundChatReply(id,writeReq);
+    await writeProvider.opened;
+    writeProvider.push({content:draft});
+    await waitFor(()=>pending().streamChunkCount===1);
+    assert.equal(a.loadChatMessages(id).some(item=>item.lettersRequestId===writeReq),false);
+    writeProvider.push({content:handoff+status+"\n\n"+body});
+    writeProvider.close();
+    assert.deepEqual(await writeResult,{ok:true});
+    const rows=a.loadChatMessages(id).filter(item=>item.lettersRequestId===writeReq);
+    assert.equal(rows.length,3);
+    assert.equal(rows[0].recoveredDraftText,draft);
+    assert.equal(rows[0].statusPanel,"心情=平静(´･_･`)\n天气=晴");
+    assert.deepEqual(rows.map(row=>row.mediaType==="sticker"?row.mediaData.label:row.content),["已经吃过早餐。","今天也记得带伞。","微笑"]);
+    assert.equal((await a.chatDb.messages.get(rows[0].id)).recoveredDraftText,draft);
+    const assembled=await a.buildChatPromptMessages(session,a.loadChatMessages(id),{appTags:["chat","text"]});
+    assert.doesNotMatch(JSON.stringify(assembled),/Count characters|样例表情/);
+
+  }
+
   // Neither ordinary chat nor any untagged stream may keep a pending Letters
   // request alive, even when it has enough visible output to bypass buffering.
   {
@@ -206,7 +254,7 @@ function pausedProvider() {
     assert.equal(response.content,"");
     assert.equal(response.toolCalls[0]?.name,"mock_tool");
   }
-  assert.equal(mockFetchCalls,5);
+  assert.equal(mockFetchCalls,7);
 
   // Render the actual room's trigger and drawer JSX against the delivered rows.
   const source = fs.readFileSync("components/chat/chat-room.tsx","utf8");
@@ -251,7 +299,7 @@ function pausedProvider() {
   assert.equal(edited[0].recoveredDraftText,richDraft);
   assert.equal(edited[0].content,"手动改好的正文。");
   assert.equal((await a.chatDb.messages.get(edited[0].id)).recoveredDraftText,richDraft);
-  assert.equal(mockFetchCalls,5);
+  assert.equal(mockFetchCalls,7);
   console.log("PASS: background draft survives disk and edit, real room renders one thought trigger, rich messages preserved and next prompt excludes the draft");
   console.log("PASS: request-scoped Letters heartbeat before EOF, stale background/native EOF isolation, ordinary chat isolation, tool-only activity");
   dom.window.close();

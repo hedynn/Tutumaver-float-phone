@@ -136,7 +136,7 @@ export class UnresolvedChatDraftError extends ChatEngineError {
     }
 }
 
-type ChatReplyFilterScope = { appTags?: string[]; debugSessionId?: string; recoverLocalDraft?: boolean; groupMemberNames?: readonly string[] };
+type ChatReplyFilterScope = { appTags?: string[]; debugSessionId?: string; recoverLocalDraft?: boolean; groupMemberNames?: readonly string[]; lettersRequestId?: string };
 
 function makeChatReplyFilter(purpose: string, options?: ChatReplyFilterScope) {
     const groupNames = purpose === "group_chat" && options?.recoverLocalDraft && options.groupMemberNames?.length
@@ -144,7 +144,7 @@ function makeChatReplyFilter(purpose: string, options?: ChatReplyFilterScope) {
     const enabled = (purpose === "chat" || !!groupNames) && !options?.appTags?.includes("offline");
     const config = enabled && options?.debugSessionId ? getStatusRegionConfig(options.debugSessionId, !groupNames) : undefined;
     const mode = config ? (config.mode === "off" ? "off" : isCustomStatusRegionActive(config) ? "custom" : "native") : undefined;
-    return createChatReplyFilter(enabled, mode, enabled && options?.recoverLocalDraft === true, groupNames);
+    return createChatReplyFilter(enabled, mode, enabled && options?.recoverLocalDraft === true, groupNames, Boolean(options?.lettersRequestId));
 }
 
 function checkUnresolvedChatDraft(

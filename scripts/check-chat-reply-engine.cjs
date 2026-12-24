@@ -59,6 +59,16 @@ async function main() {
     const ordinaryLong = "我在附近找了一间安静的小咖啡馆，先等雨停再出门。店里开着灯，窗边只有两桌客人，屋里很暖和，你不用着急来找我，忙完再回就好。\n\n[表情包:早点睡]";
     const clock = "软件显示当前时间：18:00。当前任务是【角色主动联系任务】。\n需要注意的规则：\n这里是样本。\n来构思具体聊天内容：\n[照片:示例]\n";
     const clockReply = "现在开始连续调用 append_chunk。\n[状态栏]心情=平静[/状态栏]\n[引用:今天晚点]\n我到了。\n[表情包:早点睡]";
+    // Reduced, anonymized structural fixtures from the Dec 24 two-leak report.
+    const splitPanel = "[状态栏]\n天气=晴\n心情=平静(´-ω-` )\n[/状态栏]".replace("` )", "`)");
+    const splitBody = "[引用:到家了吗]我到了。\n\n今天早上很凉快。\n\n我带了伞。\n\n[表情包:早点睡]";
+    const splitFormal = splitPanel + "\n\n" + splitBody;
+    const fence = value => "```\n" + value + "\n```";
+    const escaped = value => "`" + value.replaceAll("\n", "\\n") + "`";
+    const splitMorning = ["重看当前指令和上下文：","1. 本轮任务：【角色主动联系任务】，没有新消息，主动发起一次普通聊天回复。","2. 时间：2030年01月02日06:17。","3. 硬规则：","检查状态栏要求：","检查正文分条：","让我仔细核对一下每块字数和格式：","Let's draft the full response carefully and check character counts for chunks.","Draft:","[表情包:样例表情]","[照片:样例]","[朋友圈]不应发布的本地样本。[/朋友圈]",splitFormal,"Let's check the chunk sizes:","Chunk 1:",fence(splitPanel),"Chunk 2:",fence(splitBody),""].join("\n");
+    const splitLater = ["I see! Look closely at the history:","Let's carefully verify all constraints for THIS turn","1. Current time: **2030年01月02日 08:01**.","2. Time since baseline message (06:17): **1小时43分钟**.","Let's double check the `[状态栏]` contract:",fence("[状态栏]\n天气=\n心情=\n[/状态栏]"),"Let's check the chat messages:","[表情包:样例表情]","[照片:样例]","Let's check all rules:","Let's measure chunk lengths precisely!","Chunk 1:",escaped(splitPanel.split("\n[/状态栏]")[0].split("\n心情=")[0]),"Count characters of Chunk 1:","Let's add the remaining status fields:",escaped("心情="+splitPanel.split("\n心情=")[1].split("\n[/状态栏]")[0]),escaped("[/状态栏]"),"Chunk 2:",escaped(splitBody),""].join("\n");
+    const splitHandoff1 = "Let's invoke `append_chunk` sequentially in this response.\n";
+    const splitHandoff2 = "Let's call `append_chunk` for Chunk 1 and Chunk 2 right now.\n";
     const tool = { id: "call_fixture", type: "function", function: { name: "fixture", arguments: '{"value":42}' } };
     const config = { provider: "OpenAI", baseUrl: "https://example.invalid", apiKey: "fixture", defaultModel: "fixture" };
     const messages = [{ role: "user", content: "测试" }];
@@ -80,6 +90,8 @@ async function main() {
             for (const [name, text, calls, expected, recovery, wantedDraft, previewMode, region, expectedLog] of [
                 ["unresolved", draft, [], null],
                 ["confirmed", draft + "\nFinal answer:\n" + final, [], final, true, draft + "\n"],
+                ["mixed draft 06:17", splitMorning + splitHandoff1 + splitFormal, [], splitFormal, true, splitMorning, "late"],
+                ["mixed draft 08:01", splitLater + splitHandoff2 + splitFormal, [], splitFormal, true, splitLater, "late"],
                 ["clock", clock + clockReply, [], clockReply.split("\n").slice(1).join("\n"), true, clock],
                 ["clock out of scope", clock + clockReply, [], clock + clockReply, false],
                 ["clock ambiguous", clock + final, [], clock + final, true],
@@ -161,7 +173,7 @@ async function main() {
                         assert.deepEqual(actions.actions, []);
                         const rich = engine.parseAIResponse(actions.cleanText, []);
                         if (region === "native") assert.equal(rich.innerMonologue, "希望没有淋到雨。");
-                        else assert.equal(rich.statusPanel, "天气=晴");
+                        else assert.equal(rich.statusPanel, name.startsWith("mixed draft") ? "天气=晴\n心情=平静(´-ω-`)" : "天气=晴");
                         assert.doesNotMatch(JSON.stringify(rich.parts), /草稿|样例|meeting_invite|image/);
                         assert.match(JSON.stringify(rich.parts), /到家了吗/);
                         assert.match(JSON.stringify(rich.parts), /早点睡/);

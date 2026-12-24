@@ -35,6 +35,10 @@ const clockAppend = /^(?:现在(?:开始)?|接下来(?:开始)?|开始)(?:连续
 const beginAppend = /^(?:开始|现在|接下来)(?:调用|执行)\s*[\x60'"]?append_chunk[\x60'"]?(?:\s*工具)?[。.!！:：]?$/i;
 const executeAppend = /^execute\s+[\x60'"]?append_chunk[\x60'"]?\s+calls?\s+now[.!:]?$/i;
 const describeAppend = /^(?:让我们\s*连续(?:发出|执行|调用)\s*[一二两三四五六七八九十\d]+(?:个|次)\s*[\x60'"]?append_chunk[\x60'"]?\s*(?:调用)?[。.!！]?|let['’]s\s+call\s+[\x60'"]?append_chunk[\x60'"]?\s+(?:once|twice|(?:\d+|three|four|five)\s+times)(?:\s+sequentially)?(?:\s+in this response)?(?:\s+without waiting)?[.!]?)$/i;
+// A sequenced dispatch, rather than a particular opening sentence. These less
+// explicit hand-offs need stronger proof: both numbered chunks must have
+// rehearsed the entire final status and dialogue, not merely mentioned them.
+const sequencedAppend = /^(?:let['’]s\s+(?:call|invoke|execute)\s+[\x60'"]?append_chunk[\x60'"]?\s+(?:sequentially(?:\s+in this response)?|for\s+chunk\s+\d+(?:\s+and\s+chunk\s+\d+)+)(?:\s+(?:right now|now|without waiting))?[.!]?)$/i;
 
 function openingKind(prefix: string, recover: boolean): "explicit" | "ambiguous" | "transcript" | "clock" | null {
     if (recover && prefix.startsWith(clockOpening)) return "clock";
@@ -106,6 +110,16 @@ const messageTime = /^(?:.{0,8})?(?:对方|用户|角色|上[一条轮]|最后).
 const messageTimeList = /^(?:对方|用户|角色|上[一条轮]|最后).{0,10}消息时间\s*[:：]$/;
 const timeEntry = /(?:^|[^\d])(?:[01]?\d|2[0-3])(?:[:：][0-5]\d(?!\d)|时[0-5]?\d分)/;
 const currentTask = /^(?:.{0,8})?(?:本轮|当前)(?:的)?(?:任务|目标)\s*(?:是|为|[:：])\s*.{0,24}(?:生成|回复|回应|主动联系|继续对话)/;
+const numberedChunk = /^chunk\s+(\d+)\s*[:：]$/i;
+const roleTask = /^(?:本轮|当前)(?:的)?任务\s*(?:是|为|[:：])\s*角色主动联系任务/;
+const currentClock = /^(?:时间|(?:本轮|当前|系统|当地)(?:系统)?时间|(?:current|local|system)\s+time)\s*[:：]\s*\d/i;
+const elapsedClock = /^(?:time\s+since\s+(?:the\s+)?(?:baseline|last)\s+message|距离(?:计时)?基准消息)[^:：\n]*(?:\([^\n]*?\))?\s*[:：]\s*\d/i;
+const splitRules = /^(?:硬规则|(?:检查|核对).{0,10}(?:状态栏要求|正文分条))\s*[:：]$|^(?:let['’]s\s+)?(?:carefully\s+|double\s+)?(?:check|verify|review)\s+(?:all\s+)?(?:constraints|rules|(?:the\s+)?contract)\b/i;
+const splitAudit = /\b(?:(?:check|measure|count|calculate|verify)\b.{0,30}\b(?:chunk\s+(?:sizes?|lengths?)|characters?|character\s+counts?))\b/i;
+// Require a dedicated self-review opening in the split-rehearsal grammar.
+// An otherwise identical schedule/example addressed to the user is not a
+// transcript solely because it contains a clock and repeated chunks.
+const metaReviewOpening = /^(?:(?:重新|先|再)?(?:重看|回看|检查|核对|审阅|梳理)(?:当前|本轮|之前的?)?(?:指令|上下文|历史(?:记录)?)(?:和|与|及)?(?:指令|上下文|历史(?:记录)?)?|(?:i see[.!]\s*)?(?:look(?:\s+closely)?(?:\s+at)?|review|check|reread)\s+(?:the\s+)?(?:history|context|instructions))\s*[:：.!。]?$/i;
 function turnCues(line: string): number {
     // Only an actual dedicated context statement, not a time appended to conversation.
     const lead = line.split(/[。！？!?;；]/, 1)[0];
@@ -128,21 +142,78 @@ function echoesDraftedAnswer(suffix: string, drafts: readonly string[]): boolean
         return readLines(draft).some(line => dialogue.has(line));
     });
 }
+
+/** Numbered rehearsals may contain raw multiline text, a fenced draft, or
+ * escaped strings interleaved with field-count calculations. Compare
+ * normalized copies in sequence, never rewrite the answer.
+ * Both independent chunks must match, so a blank template, casual discussion
+ * about append_chunk, or a merely duplicated status block cannot qualify. */
+function echoesNumberedChunks(suffix: string, text: string, starts: readonly { id: number; start: number; end: number }[], before: number): boolean {
+    const status = /^\[状态栏\]((?:(?!\[\/?状态栏\])[\s\S])+?)\[\/状态栏\]/.exec(suffix);
+    if (!status) return false;
+    const rows = status[1].trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const values = rows.filter(line => /^[^=：:\n]+\s*[=：:]\s*\S+/.test(line));
+    if (values.length < 2 || rows.some(line => /^[^=：:\n]+\s*[=：:]\s*$/.test(line))) return false;
+    const body = suffix.slice(status[0].length);
+    const dialogue = new Set(body.trim().split(/\r?\n/).map(s => s.trim()).filter(s => /^[^\[<>`~]/.test(s) && s.length >= 4));
+    if (dialogue.size < 2) return false;
+    const unfold = (s: string) => s.replace(/\\r\\n|\\n|\r\n/g, "\n");
+    const normalize = (s: string) => unfold(s).trim().replace(/\s+/g, " ");
+    const chunks = starts.filter(c => c.start < before);
+    const content = (i: number) => unfold(text.slice(chunks[i].end, chunks[i + 1]?.start ?? before));
+    const fields = ["[状态栏]", ...rows, "[/状态栏]"];
+    const panelMatches = (s: string) => {
+        let at = 0;
+        for (const field of fields) {
+            let matched = false;
+            for (let next = s.indexOf(field, at); next >= 0; next = s.indexOf(field, next + field.length)) {
+                const preceding = s.slice(Math.max(s.lastIndexOf("\n", next - 1) + 1, 0), next);
+                const following = s.slice(next + field.length);
+                // Match a complete row in a draft or a complete quoted row
+                // used to count characters, never a prefix of a longer value.
+                if (/^[ \t\x60"']*$/.test(preceding) && /^(?:[ \t]*(?:\n|$)|[\x60"']+(?=[ \t]*(?:\(|\n|$)))/.test(following)) {
+                    at = next + field.length;
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) return false;
+        }
+        return true;
+    };
+    const chat = normalize(body);
+    return chunks.some((c, i) => panelMatches(content(i)) && chunks.some((d, j) =>
+        j > i && d.id > c.id && normalize(content(j)).includes(chat)));
+}
+
+/** Kaomoji often contain a lone backtick before the closing parenthesis.
+ * Treat that glyph as punctuation only when gathering evidence, not as an
+ * inline-code delimiter linking unrelated lines. Retain identical offsets. */
+function maskFaceBackticks(text: string): string {
+    return text.replace(/\((?=[^()\r\n]{2,14}\x60\))(?=[^()\r\n]*[^\x00-\x7F])(?:[\p{P}\p{S}\p{M}ω∀Д]){2,14}\x60\)/gu,
+        face => face.slice(0, -2) + "\u02CB)");
+}
+
 function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKind>> | "structural", statusMode?: StatusRegionMode, groupSpeakers?: readonly string[]): { suffix?: string; prefix?: string; sawDraftStructure: boolean } {
     const transcript = kind === "transcript" || kind === "clock" || kind === "structural";
     const expandedGrammar = kind === "clock" || kind === "structural" || !!groupSpeakers;
     const lines = text.match(/[^\n]*\n|[^\n]+$/g) || []; // Keep original offsets, including CRLF.
     let offset = 0;
     let sawTask = kind !== "clock" || !!groupSpeakers;
-    const candidates: Array<{ start: number; end: number; drafted: boolean; needsEcho: boolean }> = [];
+    const candidates: Array<{ start: number; end: number; drafted: boolean; needsEcho: boolean; numberedEcho: boolean }> = [];
     const fencedDrafts: Array<{ start: number; end: number }> = [];
-    const literals = chatLiteralRegions(text);
+    const structural = kind === "structural";
+    const firstHeading = text.trimStart().split(/\r?\n/, 1)[0];
+    const canUseNumbered = structural && !groupSpeakers && statusMode === "custom" &&
+        (metaReviewOpening.test(firstHeading) || openingKind(normalizedPrefix(firstHeading), true) !== null);
+    const literals = chatLiteralRegions(canUseNumbered && /^chunk\s+\d+\s*:\s*$/im.test(text) ? maskFaceBackticks(text) : text);
+    const chunkStarts: Array<{ id: number; start: number; end: number }> = [];
+    let sawRoleTask = false, sawCurrentClock = false, sawElapsedClock = false, sawSplitRules = false, sawSplitAudit = false;
     let literalIndex = 0;
     let sawChecklist = false;
     let sawComposition = false;
     let timedRows: number | null = null;
     let contextCues = 0, sawAudit = false, sawDraftFence = false;
-    const structural = kind === "structural";
     const corroborated = () => {
         // Bare text has no independently verifiable envelope. Demand all three
         // planning signals in that mode; active-turn provenance is required in every mode.
@@ -180,7 +251,8 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         outside += text.slice(pos, offset);
         const heading = planningHeading(outside);
         if (structural) {
-            if (!sawChecklist && !sawComposition && !contextCues && teachingOpening.test(heading.slice(0, 160))) {
+            if (!sawChecklist && !sawComposition && !contextCues &&
+                !(canUseNumbered && sawCurrentClock && (sawRoleTask || sawElapsedClock)) && teachingOpening.test(heading.slice(0, 160))) {
                 return { sawDraftStructure: false };
             }
             contextCues |= turnCues(heading);
@@ -190,15 +262,31 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
                 else if (++timedRows >= 2) { contextCues |= 2; timedRows = null; }
             }
             sawAudit ||= auditLine.test(heading);
+            if (canUseNumbered) {
+                sawRoleTask ||= roleTask.test(heading);
+                sawCurrentClock ||= currentClock.test(heading);
+                sawElapsedClock ||= elapsedClock.test(heading);
+                sawSplitRules ||= splitRules.test(heading);
+                sawSplitAudit ||= splitAudit.test(heading);
+                const chunk = numberedChunk.exec(heading);
+                if (chunk) chunkStarts.push({ id: Number(chunk[1]), start, end: offset });
+            }
         }
         sawTask ||= taskDeclaration.test(outside);
-        if (replyLabel.test(trimmed) || (expandedGrammar && clockAppend.test(trimmed)) || beginAppend.test(trimmed) || executeAppend.test(trimmed) || describeAppend.test(trimmed.replace(/^[-*] +/, ""))) {
+        const dispatch = (expandedGrammar && clockAppend.test(trimmed)) || beginAppend.test(trimmed) || executeAppend.test(trimmed) || describeAppend.test(trimmed.replace(/^[-*] +/, ""));
+        const sequenced = canUseNumbered && sequencedAppend.test(trimmed);
+        if (sequenced || dispatch || replyLabel.test(trimmed)) {
             const weak = structural && replyLabel.test(trimmed);
             // A lone clock is easily copied into an example. Without two kinds of
             // turn-specific provenance, require exact rehearsal of panel + dialogue.
             const twoCues = (contextCues & (contextCues - 1)) !== 0;
             const needsEcho = weak || (structural && !twoCues);
-            candidates.push({ start, end: offset, needsEcho, drafted: (!weak || (contextCues !== 0 && sawAudit)) && sawTask && sawChecklist && sawComposition && (!structural || corroborated()) });
+            const oldProof = !sequenced && (!weak || (contextCues !== 0 && sawAudit)) && sawTask && sawChecklist && sawComposition && (!structural || corroborated());
+            const numberedEcho = !oldProof && canUseNumbered && (sequenced || dispatch) &&
+                sawCurrentClock && (sawRoleTask || sawElapsedClock) && (sawChecklist || sawSplitRules) &&
+                (sawAudit || sawSplitAudit) && chunkStarts.length >= 2;
+            const drafted = oldProof || numberedEcho;
+            candidates.push({ start, end: offset, needsEcho: !numberedEcho && needsEcho, numberedEcho, drafted });
         }
         sawChecklist ||= (structural && ruleHeading.test(heading)) || checklistHeading.test(outside) || (expandedGrammar && clockChecklist.test(outside.trim()));
         sawComposition ||= (structural && composeHeading.test(heading)) || compositionHeading.test(outside) || (expandedGrammar && (clockComposition.test(outside.trim()) || chunkCount.test(outside.trim())));
@@ -211,7 +299,7 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
     const sawDraftStructure = sawTask && sawChecklist && sawComposition;
     // A second top-level hand-off makes the first suffix unsafe, even if the second has no body.
     if (((structural || groupSpeakers) && candidates.length !== 1) || (kind === "clock" && candidates.filter(c => c.drafted).length !== 1)) return { sawDraftStructure };
-    const valid = candidates.flatMap(({ start, end, drafted, needsEcho }) => {
+    const valid = candidates.flatMap(({ start, end, drafted, needsEcho, numberedEcho }) => {
         if (transcript && !drafted) return [];
         const rawBody = text.slice(end);
         const body = expandedGrammar ? rawBody : rawBody.replace(/\r\n/g, "\n"); // Legacy paths normalized line endings.
@@ -229,14 +317,21 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         const proveVisible = structural || kind === "clock";
         if (groupSpeakers ? !matchesGroupReply(check, groupSpeakers, proveVisible) : transcript && !matchesStatusContract(check, statusMode, proveVisible)) return [];
         if (needsEcho && !echoesDraftedAnswer(check, fencedDrafts.filter(d => d.end <= start).map(d => text.slice(d.start, d.end)))) return [];
+        if (numberedEcho && !echoesNumberedChunks(check, text, chunkStarts, start)) return [];
         return [{ suffix, prefix: text.slice(0, start) }];
     });
     return { ...(valid.length === 1 && valid[0]), sawDraftStructure };
 }
 
-export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegionMode, recoverLocalDraft = false, groupSpeakers?: readonly string[]) {
+export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegionMode, recoverLocalDraft = false, groupSpeakers?: readonly string[], holdUnframedCustomPreview = false) {
     let checking = enabled;
     let inspectWhole = enabled && recoverLocalDraft;
+    // When the calling path explicitly opts in (correlated background tasks)
+    // and a custom status contract is active, unframed leading
+    // text is ambiguous until completion. Hold it so a recovered draft
+    // cannot briefly appear as chat bubbles. A missing status at completion
+    // still follows the ordinary fallback and is delivered unchanged.
+    const gateCustomPreview = holdUnframedCustomPreview && inspectWhole && statusMode === "custom" && !groupSpeakers;
     let source = "";
     let staged = false;
     let emitted = false;
@@ -287,7 +382,13 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
             if (inspectWhole) {
                 // Keep ordinary status-first and speaker-first responses truly streaming.
                 // A short first clause is a latency hint, never the final classifier.
-                if (expectedStart(pending)) {
+                if (gateCustomPreview) {
+                    const lead = pending.trimStart();
+                    if ("[状态栏]".startsWith(lead)) return "";
+                    if (!expectedStart(lead)) { staged = true; return ""; }
+                    if (!intactFormalLead(pending)) return "";
+                    inspectWhole = false; source = "";
+                } else if (expectedStart(pending)) {
                     if (intactFormalLead(pending)) { inspectWhole = false; source = ""; }
                 } else {
                     const firstClause = pending.trimStart();
