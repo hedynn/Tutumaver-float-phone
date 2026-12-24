@@ -27,7 +27,7 @@ import { loadManualCallGroups, saveManualCallGroup, removeManualCallGroup } from
 import { ManualCallDialog } from "./manual-call-dialog";
 import { VoiceFavoriteDialog, type FavoriteVoiceDraft } from "./voice-favorite-dialog";
 import { existingVoiceBlob } from "@/lib/voice-favorites";
-import { chatQuotePreview } from "@/lib/chat-quote-preview";
+import { chatQuotePreview, readKakaoQuoteSkin, type KakaoQuoteSkin } from "@/lib/chat-quote-preview";
 import { originalCallSpeech, displayCallAction } from "@/lib/call-transcript";
 
 import { createForwardedChatRecord, forwardedChatPrompt } from "@/lib/chat-forward";
@@ -108,6 +108,7 @@ import type { UserIdentity } from "@/components/settings/user-identity";
 import { AlertCircle, Blocks, CalendarDays, Share, List, Pencil, Check, Trash2, User, ChevronLeft, ChevronRight, Clapperboard, Clock, Gift, Languages, Loader2, MoreHorizontal, X, ImagePlus } from "lucide-react";
 import { setDebugChatState } from "@/lib/debug-store";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
+import { resolveChatRoomCustomCSS } from "@/lib/css-scoper";
 import { setChatActive } from "@/lib/music-action-queue";
 import { getMusicControlBridge } from "@/lib/music-control-bridge";
 import { findPlayableMatch, getNeteaseLyrics, getNeteaseSongDetail } from "@/lib/music-service";
@@ -1420,25 +1421,29 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const enterToSendEnabled = chatSettings.enterToSendEnabled === true;
     const effectiveBackgroundImage = resolveChatBackgroundImage(session, undefined, chatSettings);
     const effectiveUserAvatar = resolveChatUserAvatar(session, userIdentity?.avatarUrl, chatSettings);
-    const globalChatCSS = chatSettings.globalChatCustomCSS || "";
+    const effectiveChatCSS = resolveChatRoomCustomCSS(liveCSS, chatSettings.globalChatCustomCSS);
     const [bgImageResolved, setBgImageResolved] = useState<string | null>(null);
     const [bgLoading, setBgLoading] = useState(!!effectiveBackgroundImage);
 
     const wrapperRef = useRef<HTMLDivElement>(null);
     // The skin plugin attaches its marker after mount and can be toggled live.
     const [kakao, setKakao] = useState(false);
+    const [kakaoQuoteSkin, setKakaoQuoteSkin] = useState<KakaoQuoteSkin | null>(null);
     useLayoutEffect(() => {
         const room = wrapperRef.current;
         if (!room) return;
         const sync = () => {
             const style = room.getAttribute("data-ii-kkt-style");
             setKakao(style === "flat" || style === "glass");
+            setKakaoQuoteSkin(readKakaoQuoteSkin(room));
         };
         sync();
         const observer = new MutationObserver(sync);
-        observer.observe(room, { attributes: true, attributeFilter: ["data-ii-kkt-style"] });
+        observer.observe(room, { attributes: true, attributeFilter: ["data-ii-kkt-style", "data-offline-notes", "data-offline-mode"] });
+        const app = room.closest(".chat-app");
+        if (app) observer.observe(app, { attributes: true, attributeFilter: ["data-chat-theme"] });
         return () => observer.disconnect();
-    }, [session.id]);
+    }, [session.id, effectiveChatCSS, offlineMode]);
     const avatarImageClass = kakao
         ? "chat-msg-avatar-image bg-[var(--c-input)] overflow-hidden"
         : "w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden";
@@ -1620,7 +1625,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
         list.style.setProperty("--assistant-turn-gap", Math.max(0, 24 - gap) + "px");
         return () => { list.style.removeProperty("--assistant-turn-gap"); };
-    }, [session.id, session.isGroup, offlineMode, kakao, liveCSS, globalChatCSS]);
+    }, [session.id, session.isGroup, offlineMode, kakao, effectiveChatCSS]);
     const mountedRef = useRef(true);
     const isGeneratingRef = useRef(false);
     const visibleMessagesRef = useRef<ChatMessage[]>([]);
@@ -2364,6 +2369,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         scrollRef,
         `${session.id}:${offlineMode}:${isMultiSelectMode}:${showEmojiPanel}:${showStickerPanel}:${showPlusMenu}:${theaterMode}:${!!quotingMessage}`,
         nativeOnlineKeyboard,
+        kakaoQuoteSkin === "glass" ? effectiveChatCSS : undefined,
     );
 
     // Reopening a kept-alive room may leave the message count unchanged.
@@ -6190,13 +6196,10 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     } : undefined;
 
     return (
-        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} style={chatRoomBackgroundStyle} data-reply-editor-open={replyEditorOpen ? "" : undefined} data-offline-mode={offlineMode ? "true" : "false"} data-offline-notes={offlineMode ? "true" : undefined} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
-            {/* CSS priority: session > global chat info > homepage appearance CSS. */}
-            {globalChatCSS && (
-                <SessionCustomCSS css={globalChatCSS} scope={`.session-${session.id}`} />
-            )}
-            {liveCSS && (
-                <SessionCustomCSS css={liveCSS} scope={`.session-${session.id}`} />
+        <div ref={wrapperRef} className={`session-${session.id} chat-room-wrapper page-shell inset-0 flex flex-col z-20`} data-chat-kakao-skin={kakaoQuoteSkin || undefined} style={chatRoomBackgroundStyle} data-reply-editor-open={replyEditorOpen ? "" : undefined} data-offline-mode={offlineMode ? "true" : "false"} data-offline-notes={offlineMode ? "true" : undefined} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
+            {/* Use exactly one room stylesheet. Homepage appearance remains separate. */}
+            {effectiveChatCSS && (
+                <SessionCustomCSS css={effectiveChatCSS} scope={`.session-${session.id}`} transientImports importsEnabled={isActive} />
             )}
 
             {/* 全屏特效层（表情雨/礼花），不拦截任何触摸操作 */}
@@ -6848,7 +6851,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             {kakao && !session.isGroup && msg.role === "assistant" && !isConsecutive && (
                                                 <span className="chat-kkt-sender-name">{quoteCharacterName}</span>
                                             )}
-                                            {renderMsg.mediaType === "quote" && (
+                                            {renderMsg.mediaType === "quote" && !kakaoQuoteSkin && (
                                                 <QuoteReference msg={renderMsg} characterId={msg.senderCharacterId || session.contactId}
                                                     quoteCharacterName={quoteCharacterName} quoteUserName={quoteUserName}
                                                     charName={character?.name} userName={userIdentity?.name || "你"} isGroup={!!session.isGroup} />
@@ -6873,7 +6876,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                             {/* Message Actions Popup */}
                                             {activeMessageId === msg.id && renderBubbleContextMenu(msg)}
 
-                                            <MessageBubble separateQuote floatLayout={floatLayout}
+                                            <MessageBubble separateQuote={!kakaoQuoteSkin} kakaoQuoteSkin={kakaoQuoteSkin} floatLayout={floatLayout}
                                                 msg={renderMsg}
                                                 photoGroup={photoGroup.length > 1 ? photoGroup : undefined}
                                                 displayContent={msg.displayProjected ? undefined : bubbleDisplayContent}

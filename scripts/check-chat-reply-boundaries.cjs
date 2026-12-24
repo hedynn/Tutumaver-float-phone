@@ -356,3 +356,48 @@ const inlineJson='[资料更新 "chat"]{"displayName":"笔名 `A`"}[/资料更�
 assert.equal(parseActionTags(inlineJson).actions[0]?.content,'{"displayName":"笔名 `A`"}');
 const inlineProtocol='[朋友圈]这是 `[邀请见面]` 的例子[/朋友圈]';
 assert.deepEqual(parseActionTags(inlineProtocol),{cleanText:inlineProtocol,actions:[]});
+
+// Exact numbered, fenced rehearsals: validate both complete parts, not a
+// hand-written list of opening/checklist sentences or a single repeated tag.
+const repeatedStatus = "[状态栏]\n天气=晴\n心情=放松\n[/状态栏]";
+const repeatedBody = "[引用:到家了吗]我到了。\n\n[表情包:早点睡]";
+const exactClock = "现时间是2030年1月2日14:42，星期四。";
+const recap = "上一轮问了天气，现在对方回复：\n1. 对方到了。\n2. 对方带着伞。";
+const block = (label, value) => label + "\n```text\n" + value + "\n```";
+const exactDraft = [exactClock, recap, "检查字数：", block("Chunk 1 (状态栏):", repeatedStatus),
+    block("Chunk 2 (聊天正文):", repeatedBody), "审核字符数：", ""].join("\n");
+const exactDispatch = "规则均满足。立即调用 `append_chunk`。\n";
+const exactAnswer = repeatedStatus + "\n\n" + repeatedBody;
+for (const body of [repeatedBody, "[表情包:早点睡]", "我到了。"]) for (const size of [1, 7, 99999]) {
+    for (const connector of [exactDispatch, "马上执行 append_chunk。\n", "开始调用 append_chunk。\n"]) {
+        const intro = exactDraft.replace(repeatedBody, body);
+        const answer = repeatedStatus + "\n\n" + body;
+        const result = structural(intro + connector + answer, size);
+        assert.equal(result.answer, answer);
+        assert.equal(result.draft, intro);
+        assert.equal(result.provisional, "");
+    }
+}
+for (const raw of [
+    exactDraft.replace(exactClock, "文件发现时间：2030年1月2日14:42。") + exactDispatch + exactAnswer,
+    exactDraft.replace(recap, "你问如何调用接口，照这个教程演示，我写给你保存。") + exactDispatch + exactAnswer,
+    exactDraft.replace(recap, "下面给你展示接口教程。\n" + recap) + exactDispatch + exactAnswer,
+    exactDraft.replace(recap, "") + exactDispatch + exactAnswer,
+    exactDraft.replace(recap, recap + "\n你问如何调用接口，照这个教程演示，我写给你保存。") + exactDispatch + exactAnswer,
+    exactDraft.replace("检查字数：", "检查字数：\n下面给你演示如何使用 append_chunk 的教程。") + exactDispatch + exactAnswer,
+    exactDraft.replace("2. 对方带着伞。", "") + exactDispatch + exactAnswer,
+    exactDraft + "不要调用 append_chunk。\n" + exactAnswer,
+    exactDraft + exactDispatch + exactAnswer.replace("我到了", "我还没到"),
+    exactDraft + exactDispatch + exactAnswer.replace("心情=放松", "心情=疲倦"),
+    exactDraft + exactDispatch + exactAnswer.replace("\n\n[表情包", "\n[表情包"),
+    exactDraft + exactDispatch + "```\n" + exactAnswer + "\n```",
+    exactDraft + "> " + exactDispatch + exactAnswer,
+    exactDraft + exactDispatch + exactDispatch + exactAnswer,
+    exactAnswer + "\n" + exactDraft + exactDispatch + exactAnswer,
+    exactDraft.replace("Chunk 2 (聊天正文):", "Chunk 1 (聊天正文):") + exactDispatch + exactAnswer,
+]) {
+    const checked = structural(raw, 3);
+    assert.equal(checked.answer, raw);
+    assert.equal(checked.draft, undefined);
+}
+console.log("PASS exact separate rehearsals and ambiguous/teaching negative cases.");

@@ -283,7 +283,7 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
         return (
             <PageShell title="全局聊天室 CSS" onBack={() => setEditingCSS(false)} className="absolute inset-0 z-[110]">
                 <div className="theme-section-page">
-                    <p className="ts-13 text-[var(--c-text)] mb-3 leading-relaxed">作用于所有私聊和群聊；单独会话 CSS 会覆盖这里，主页“外观 CSS”优先级最低。</p>
+                    <p className="ts-13 text-[var(--c-text)] mb-3 leading-relaxed">仅用于未设置单独 CSS 的私聊和群聊；有单独 CSS 时只使用该会话的 CSS，主页“外观 CSS”仍是独立的基础样式。</p>
                     <textarea className="ui-textarea font-mono ts-13 leading-relaxed flex-1" style={{ minHeight: 320, resize: "none" }} value={draftCSS} onChange={event => setDraftCSS(event.target.value)} spellCheck={false} placeholder={CHAT_SESSION_CSS_EXAMPLE} />
                     <div className="flex gap-2 mt-3 items-center">
                         <CSSSchemeBar includeChatBuiltins target="chat_session" currentCSS={draftCSS} onLoad={setDraftCSS} />

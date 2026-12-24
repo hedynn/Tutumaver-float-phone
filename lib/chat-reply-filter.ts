@@ -106,11 +106,25 @@ const composeHeading = /^(?:(?:先|再|来|现在|开始)?(?:构思|组织|拟�
 const auditLine = /(?:数一下|计(?:算|数)|核对|统计|检查).{0,22}(?:字数|字符数|字符长度)|(?:字数|字符数|字符长度)\s*[:：=]\s*\d+|^\d+[.、)]\s*.{1,70}(?:\d+|[一二三四五六七八九十]+)\s*(?:个字|字符)/i;
 // Evidence must refer to this generation, not just state the name of a field.
 const observedTime = /^(?:.{0,12})?(?:系统|当前|本轮|当地).{0,5}时间\s*[:：为是]\s*(?:\d|[零〇一二三四五六七八九十]+[年月点时]|(?:今[天晚晨]|昨[天晚]|[早晚]上|[上中下]午|凌晨))/;
+// A short clock label at the beginning of a turn, not e.g. a document's
+// discovery timestamp. Known legacy context cues keep their existing grammar.
+const leadingClock = /^(?:现(?:在)?|当前(?:系统)?|本轮(?:系统)?|系统|当地|软件显示当前)时间\s*[:：为是]\s*\d/;
+const datedClock = /\d{4}(?:年\d{1,2}月\d{1,2}日|[-/]\d{1,2}[-/]\d{1,2})\s*\d{1,2}[:：]\d{2}/;
+const priorTurnHeading = /^(?:上一(?:轮|条(?:消息)?)|(?:对方|用户|角色)(?:最后|最近|刚才|本轮)?(?:几条)?(?:消息|回复|发言)).{0,120}[:：]$/;
 const messageTime = /^(?:.{0,8})?(?:对方|用户|角色|上[一条轮]|最后).{0,10}消息时间\s*[:：为是]\s*(?:\d|[零〇一二三四五六七八九十]+[年月点时]|(?:今[天晚晨]|昨[天晚]|[早晚]上|[上中下]午|凌晨))/;
 const messageTimeList = /^(?:对方|用户|角色|上[一条轮]|最后).{0,10}消息时间\s*[:：]$/;
 const timeEntry = /(?:^|[^\d])(?:[01]?\d|2[0-3])(?:[:：][0-5]\d(?!\d)|时[0-5]?\d分)/;
 const currentTask = /^(?:.{0,8})?(?:本轮|当前)(?:的)?(?:任务|目标)\s*(?:是|为|[:：])\s*.{0,24}(?:生成|回复|回应|主动联系|继续对话)/;
-const numberedChunk = /^chunk\s+(\d+)\s*[:：]$/i;
+const numberedChunk = /^chunk\s+(\d+)(?:\s*[（(][^）)\r\n]{1,32}[）)])?\s*[:：]$/i;
+// A dispatch can follow a review sentence on the same line. This more
+// permissive boundary is ONLY eligible with exact, independently fenced
+// rehearsals of the whole formal answer.
+function rehearsalDispatch(line: string): boolean {
+    const clause = line.trim().replace(/[。.!！:：]$/, "").split(/[。！？!?]/).pop()?.trim() || "";
+    return /^(?:(?:立即|马上|现在|接下来|开始|连续)\s*)*(?:调用|执行)\s*[`'"]?append_chunk[`'"]?(?:\s*工具)?$/i.test(clause)
+        || sequencedAppend.test(line);
+}
+
 const roleTask = /^(?:本轮|当前)(?:的)?任务\s*(?:是|为|[:：])\s*角色主动联系任务/;
 const currentClock = /^(?:时间|(?:本轮|当前|系统|当地)(?:系统)?时间|(?:current|local|system)\s+time)\s*[:：]\s*\d/i;
 const elapsedClock = /^(?:time\s+since\s+(?:the\s+)?(?:baseline|last)\s+message|距离(?:计时)?基准消息)[^:：\n]*(?:\([^\n]*?\))?\s*[:：]\s*\d/i;
@@ -123,10 +137,14 @@ const metaReviewOpening = /^(?:(?:重新|先|再)?(?:重看|回看|检查|核对
 function turnCues(line: string): number {
     // Only an actual dedicated context statement, not a time appended to conversation.
     const lead = line.split(/[。！？!?;；]/, 1)[0];
-    return (observedTime.test(lead) ? 1 : 0) | (messageTime.test(lead) ? 2 : 0) | (currentTask.test(lead) ? 4 : 0);
+    return ((observedTime.test(lead) || leadingClock.test(lead)) ? 1 : 0) | (messageTime.test(lead) ? 2 : 0) | (currentTask.test(lead) ? 4 : 0);
 }
 // A stated tutorial/example or a quoted document is content, not a hand-off.
 const teachingOpening = /教程|文档|教学|演示|示例|样例|范例|举个例|格式说明|接口说明|说明书|代码评审|写作练习|供.{0,5}参考|^你.{0,8}问.{0,22}(?:怎么|如何|怎样|流程|做法|步骤)|^(?:引用|[>「“])|\b(?:example|documentation|tutorial)\b/i;
+// Directly addressed explanations are ordinary content even if the text
+// also includes a clock and fully rehearsed chunks. Unlike teachingOpening,
+// this does not reject a planning transcript merely for mentioning examples.
+const directTeaching = /^(?:(?:下面|接下来|现在)?\s*(?:我)?(?:给你|为你|向你).{0,60}(?:教程|演示|接口说明|用法)|你(?:刚才|之前)?(?:问|想看|想要|想知道).{0,60}(?:怎么|如何|教程|演示|接口说明|用法))/;
 // A generic "final reply" heading is also common in real tutorials. Only
 // trust it for unknown openings if both the actual panel and a substantial
 // dialogue line were rehearsed together, inside a previous draft block.
@@ -200,13 +218,31 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
     const lines = text.match(/[^\n]*\n|[^\n]+$/g) || []; // Keep original offsets, including CRLF.
     let offset = 0;
     let sawTask = kind !== "clock" || !!groupSpeakers;
-    const candidates: Array<{ start: number; end: number; drafted: boolean; needsEcho: boolean; numberedEcho: boolean }> = [];
+    const candidates: Array<{ start: number; end: number; drafted: boolean; needsEcho: boolean; numberedEcho: boolean; exactEcho: boolean }> = [];
     const fencedDrafts: Array<{ start: number; end: number }> = [];
     const structural = kind === "structural";
     const firstHeading = text.trimStart().split(/\r?\n/, 1)[0];
     const canUseNumbered = structural && !groupSpeakers && statusMode === "custom" &&
         (metaReviewOpening.test(firstHeading) || openingKind(normalizedPrefix(firstHeading), true) !== null);
-    const literals = chatLiteralRegions(canUseNumbered && /^chunk\s+\d+\s*:\s*$/im.test(text) ? maskFaceBackticks(text) : text);
+    const canUseExactRehearsal = structural && !groupSpeakers && statusMode === "custom" &&
+        leadingClock.test(firstHeading) && datedClock.test(firstHeading);
+    const literals = chatLiteralRegions((canUseNumbered || canUseExactRehearsal) &&
+        text.split(/\r?\n/).some(line => numberedChunk.test(line.trim())) ? maskFaceBackticks(text) : text);
+    const rehearsals: Array<{ id: number; content: string; end: number }> = [];
+    let rehearsalLabel: { id: number; end: number } | undefined;
+    let recapRows: number | null = null, sawRecap = false, sawTeachingIntro = false;
+    const normalizeRehearsal = (s: string) => s.replace(/\r\n/g, "\n").trim();
+    const exactRehearsal = (suffix: string, before: number) => {
+        const panel = /^\[状态栏\]((?:(?!\[\/?状态栏\])[\s\S])+?)\[\/状态栏\]/.exec(suffix);
+        if (!panel) return false;
+        const fields = panel[1].trim().split(/\r?\n/).filter(row => row.trim());
+        if (fields.length < 2 || fields.some(row => !/^[^=：:\n]+[=：:]\s*\S/.test(row))) return false;
+        const body = suffix.slice(panel[0].length);
+        if (!hasVisibleLead(body)) return false;
+        const first = normalizeRehearsal(panel[0]), second = normalizeRehearsal(body);
+        return rehearsals.some((a, i) => a.end <= before && a.content === first &&
+            rehearsals.slice(i + 1).some(b => b.id > a.id && b.end <= before && b.content === second));
+    };
     const chunkStarts: Array<{ id: number; start: number; end: number }> = [];
     let sawRoleTask = false, sawCurrentClock = false, sawElapsedClock = false, sawSplitRules = false, sawSplitAudit = false;
     let literalIndex = 0;
@@ -231,10 +267,18 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         const literal = literals[literalIndex];
         if (literal && literal.start <= first && first < literal.end) {
             timedRows = null;
-            if (literal.kind === "fence" && literal.start === start && literal.closed && sawComposition
+            if (literal.kind === "fence" && literal.start === start && literal.closed
                 && /^(?:text|txt|plaintext|md|markdown)?$/i.test(literal.info || "")) {
-                sawDraftFence = true;
-                if (structural) fencedDrafts.push(literal);
+                if (sawComposition) {
+                    sawDraftFence = true;
+                    if (structural) fencedDrafts.push(literal);
+                }
+                if (canUseExactRehearsal && rehearsalLabel &&
+                    !text.slice(rehearsalLabel.end, start).trim()) {
+                    const fenceLines = text.slice(literal.start, literal.end).split(/\r?\n/);
+                    rehearsals.push({ id: rehearsalLabel.id, content: normalizeRehearsal(fenceLines.slice(1, -1).join("\n")), end: literal.end });
+                }
+                rehearsalLabel = undefined;
             }
             continue;
         }
@@ -262,6 +306,19 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
                 else if (++timedRows >= 2) { contextCues |= 2; timedRows = null; }
             }
             sawAudit ||= auditLine.test(heading);
+            if (canUseExactRehearsal && trimmed) {
+                // Clock alone could be a worked example. Require a separate
+                // recap of the current conversation or the existing task/time
+                // provenance. A teaching preface is never a draft boundary.
+                if (directTeaching.test(heading) || (!sawRecap && !sawAudit && teachingOpening.test(heading))) sawTeachingIntro = true;
+                if (priorTurnHeading.test(heading)) recapRows = 0;
+                else if (recapRows !== null) {
+                    if (!/^\s*\d+[.、)]\s*\S/.test(line)) recapRows = null;
+                    else if (++recapRows >= 2) { sawRecap = true; recapRows = null; }
+                }
+                const label = numberedChunk.exec(heading);
+                rehearsalLabel = label ? { id: Number(label[1]), end: offset } : undefined;
+            }
             if (canUseNumbered) {
                 sawRoleTask ||= roleTask.test(heading);
                 sawCurrentClock ||= currentClock.test(heading);
@@ -275,18 +332,21 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         sawTask ||= taskDeclaration.test(outside);
         const dispatch = (expandedGrammar && clockAppend.test(trimmed)) || beginAppend.test(trimmed) || executeAppend.test(trimmed) || describeAppend.test(trimmed.replace(/^[-*] +/, ""));
         const sequenced = canUseNumbered && sequencedAppend.test(trimmed);
-        if (sequenced || dispatch || replyLabel.test(trimmed)) {
+        const rehearsalBoundary = canUseExactRehearsal && rehearsalDispatch(trimmed);
+        if (sequenced || dispatch || rehearsalBoundary || replyLabel.test(trimmed)) {
             const weak = structural && replyLabel.test(trimmed);
             // A lone clock is easily copied into an example. Without two kinds of
             // turn-specific provenance, require exact rehearsal of panel + dialogue.
             const twoCues = (contextCues & (contextCues - 1)) !== 0;
             const needsEcho = weak || (structural && !twoCues);
-            const oldProof = !sequenced && (!weak || (contextCues !== 0 && sawAudit)) && sawTask && sawChecklist && sawComposition && (!structural || corroborated());
+            const oldProof = (dispatch || replyLabel.test(trimmed)) && !sequenced && (!weak || (contextCues !== 0 && sawAudit)) && sawTask && sawChecklist && sawComposition && (!structural || corroborated());
             const numberedEcho = !oldProof && canUseNumbered && (sequenced || dispatch) &&
                 sawCurrentClock && (sawRoleTask || sawElapsedClock) && (sawChecklist || sawSplitRules) &&
                 (sawAudit || sawSplitAudit) && chunkStarts.length >= 2;
+            const exactEcho = rehearsalBoundary && !!(contextCues & 1) && !sawTeachingIntro
+                && (sawRecap || twoCues) && sawAudit && rehearsals.length >= 2;
             const drafted = oldProof || numberedEcho;
-            candidates.push({ start, end: offset, needsEcho: !numberedEcho && needsEcho, numberedEcho, drafted });
+            candidates.push({ start, end: offset, needsEcho: !numberedEcho && needsEcho, numberedEcho, exactEcho, drafted });
         }
         sawChecklist ||= (structural && ruleHeading.test(heading)) || checklistHeading.test(outside) || (expandedGrammar && clockChecklist.test(outside.trim()));
         sawComposition ||= (structural && composeHeading.test(heading)) || compositionHeading.test(outside) || (expandedGrammar && (clockComposition.test(outside.trim()) || chunkCount.test(outside.trim())));
@@ -299,8 +359,8 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
     const sawDraftStructure = sawTask && sawChecklist && sawComposition;
     // A second top-level hand-off makes the first suffix unsafe, even if the second has no body.
     if (((structural || groupSpeakers) && candidates.length !== 1) || (kind === "clock" && candidates.filter(c => c.drafted).length !== 1)) return { sawDraftStructure };
-    const valid = candidates.flatMap(({ start, end, drafted, needsEcho, numberedEcho }) => {
-        if (transcript && !drafted) return [];
+    const valid = candidates.flatMap(({ start, end, drafted, needsEcho, numberedEcho, exactEcho }) => {
+        if (transcript && !drafted && !exactEcho) return [];
         const rawBody = text.slice(end);
         const body = expandedGrammar ? rawBody : rawBody.replace(/\r\n/g, "\n"); // Legacy paths normalized line endings.
         const firstLine = body.split(/\r?\n/).find(line => line.trim());
@@ -316,8 +376,12 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         }
         const proveVisible = structural || kind === "clock";
         if (groupSpeakers ? !matchesGroupReply(check, groupSpeakers, proveVisible) : transcript && !matchesStatusContract(check, statusMode, proveVisible)) return [];
-        if (needsEcho && !echoesDraftedAnswer(check, fencedDrafts.filter(d => d.end <= start).map(d => text.slice(d.start, d.end)))) return [];
-        if (numberedEcho && !echoesNumberedChunks(check, text, chunkStarts, start)) return [];
+        const exactMatch = exactEcho && exactRehearsal(check, start);
+        if (!exactMatch) {
+            if (transcript && !drafted) return [];
+            if (needsEcho && !echoesDraftedAnswer(check, fencedDrafts.filter(d => d.end <= start).map(d => text.slice(d.start, d.end)))) return [];
+            if (numberedEcho && !echoesNumberedChunks(check, text, chunkStarts, start)) return [];
+        }
         return [{ suffix, prefix: text.slice(0, start) }];
     });
     return { ...(valid.length === 1 && valid[0]), sawDraftStructure };

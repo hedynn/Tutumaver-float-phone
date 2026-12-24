@@ -67,6 +67,20 @@ async function main() {
     const escaped = value => "`" + value.replaceAll("\n", "\\n") + "`";
     const splitMorning = ["重看当前指令和上下文：","1. 本轮任务：【角色主动联系任务】，没有新消息，主动发起一次普通聊天回复。","2. 时间：2030年01月02日06:17。","3. 硬规则：","检查状态栏要求：","检查正文分条：","让我仔细核对一下每块字数和格式：","Let's draft the full response carefully and check character counts for chunks.","Draft:","[表情包:样例表情]","[照片:样例]","[朋友圈]不应发布的本地样本。[/朋友圈]",splitFormal,"Let's check the chunk sizes:","Chunk 1:",fence(splitPanel),"Chunk 2:",fence(splitBody),""].join("\n");
     const splitLater = ["I see! Look closely at the history:","Let's carefully verify all constraints for THIS turn","1. Current time: **2030年01月02日 08:01**.","2. Time since baseline message (06:17): **1小时43分钟**.","Let's double check the `[状态栏]` contract:",fence("[状态栏]\n天气=\n心情=\n[/状态栏]"),"Let's check the chat messages:","[表情包:样例表情]","[照片:样例]","Let's check all rules:","Let's measure chunk lengths precisely!","Chunk 1:",escaped(splitPanel.split("\n[/状态栏]")[0].split("\n心情=")[0]),"Count characters of Chunk 1:","Let's add the remaining status fields:",escaped("心情="+splitPanel.split("\n心情=")[1].split("\n[/状态栏]")[0]),escaped("[/状态栏]"),"Chunk 2:",escaped(splitBody),""].join("\n");
+    // Ordinary online reply: a current clock, prior-turn recap, two separately
+    // fenced numbered rehearsals and a dispatch after a review sentence.
+    const afternoonDraft = [
+        "现时间是2030年01月02日14:42，星期四。",
+        "上一轮刚问了天气，现在对方回复：", "1. `[引用:之前的天气]` -> 对方说下雨了。", "2. 对方提到带伞。",
+        "首先要注意格式要求：", fence("[状态栏]\n天气=\n心情=\n[/状态栏]"),
+        "先仔细构思状态栏内容，确保严格满足字数要求：",
+        "检查字数：", "拟定聊天正文：", "核对无违规：",
+        "[照片:示例] [邀请见面] [朋友圈]不应发布的本地样本。[/朋友圈]",
+        "算一下字符数：", "Chunk 1 (状态栏):", fence(splitPanel),
+        "Chunk 1 长度约100字符。", "Chunk 2 (聊天正文):", fence(splitBody),
+        "Chunk 2 长度约40字符。", "",
+    ].join("\n");
+    const afternoonHandoff = "完美符合所有规则。立即调用 `append_chunk`。\n";
     const splitHandoff1 = "Let's invoke `append_chunk` sequentially in this response.\n";
     const splitHandoff2 = "Let's call `append_chunk` for Chunk 1 and Chunk 2 right now.\n";
     const tool = { id: "call_fixture", type: "function", function: { name: "fixture", arguments: '{"value":42}' } };
@@ -92,6 +106,7 @@ async function main() {
                 ["confirmed", draft + "\nFinal answer:\n" + final, [], final, true, draft + "\n"],
                 ["mixed draft 06:17", splitMorning + splitHandoff1 + splitFormal, [], splitFormal, true, splitMorning, "late"],
                 ["mixed draft 08:01", splitLater + splitHandoff2 + splitFormal, [], splitFormal, true, splitLater, "late"],
+                ["mixed draft 14:42", afternoonDraft + afternoonHandoff + splitFormal, [], splitFormal, true, afternoonDraft, "held"],
                 ["clock", clock + clockReply, [], clockReply.split("\n").slice(1).join("\n"), true, clock],
                 ["clock out of scope", clock + clockReply, [], clock + clockReply, false],
                 ["clock ambiguous", clock + final, [], clock + final, true],
@@ -113,6 +128,7 @@ async function main() {
                 ] : []),
             ]) {
                 let requests = 0;
+                const providerReasoning = name === "mixed draft 14:42" ? "" : genuineReasoning;
                 const preview = [];
                 const reasoningDeltas = [];
                 let resets = 0;
@@ -123,8 +139,8 @@ async function main() {
                 globalThis.fetch = async url => {
                     assert.equal(String(url), "https://example.invalid/chat/completions");
                     requests++;
-                    if (!stream) return Response.json({ choices: [{ message: { content: text, reasoning_content: genuineReasoning, tool_calls: calls } }] });
-                    const frames = [{ reasoning_content: genuineReasoning }, ...Array.from(text, content => ({ content }))];
+                    if (!stream) return Response.json({ choices: [{ message: { content: text, reasoning_content: providerReasoning, tool_calls: calls } }] });
+                    const frames = [{ reasoning_content: providerReasoning }, ...Array.from(text, content => ({ content }))];
                     if (calls.length) frames.push({ tool_calls: calls.map((call, index) => ({ ...call, index })) });
                     const data = frames.map(delta => `data: ${JSON.stringify({choices:[{delta}]})}\n\n`).join("") + "data: [DONE]\n\n";
                     const bytes = new TextEncoder().encode(data);
@@ -160,13 +176,13 @@ async function main() {
                     if (native) assert.deepEqual(result.toolCalls.map(call => call.args), calls.map(() => ({ value: 42 })));
                     const logged = native ? JSON.parse(fixtureLogs[0].rawResponse) : { content: fixtureLogs[0].rawResponse, reasoning: fixtureLogs[0].reasoning };
                     assert.equal(logged.content, expectedLog ?? text);
-                    assert.equal(logged.reasoning, genuineReasoning);
+                    assert.equal(logged.reasoning || "", providerReasoning);
                     if (native) {
-                        assert.equal(result.reasoning, genuineReasoning);
+                        assert.equal(result.reasoning || "", providerReasoning);
                         assert.deepEqual(logged.toolCalls, result.toolCalls);
                     }
-                    if (stream) assert.equal(reasoningDeltas.join(""), genuineReasoning);
-                    if (!stream && !native) assert.equal(rawReasoning, genuineReasoning);
+                    if (stream) assert.equal(reasoningDeltas.join(""), providerReasoning);
+                    if (!stream && !native) assert.equal(rawReasoning || "", providerReasoning);
                     if (previewMode) {
                         assert.deepEqual(pluginResponses, [expected], name);
                         const actions = engine.parseActionTags(pluginResponses[0]);

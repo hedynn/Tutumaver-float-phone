@@ -1859,9 +1859,9 @@ export function ChatSettingsPanel({
                     <KeyboardAutoSendDebounceItem sessionId={session.id} />
                     <button className="menu-item" onClick={() => setEditingCSS(true)}>
                         <ChatInfoIcon icon={Code} color={BINDING_ACCENTS.embedding} />
-                        <div className="menu-label-group"><span className="menu-label">自定义 CSS 样式</span><span className="menu-desc">{customCSS ? "本会话覆盖全局" : "跟随全局聊天室 CSS"}</span></div>
+                        <div className="menu-label-group"><span className="menu-label">自定义 CSS 样式</span><span className="menu-desc">{customCSS.trim() ? "仅使用本会话 CSS" : "跟随全局聊天室 CSS"}</span></div>
                         <div className="menu-right">
-                            {customCSS && <span className="menu-desc mr-1">已设置</span>}
+                            {customCSS.trim() && <span className="menu-desc mr-1">已设置</span>}
                             <ChevronRight size={16} />
                         </div>
                     </button>
@@ -2254,7 +2254,7 @@ export function ChatSettingsPanel({
                     <PageShell title="自定义 CSS" onBack={() => setEditingCSS(false)}>
                         <div className="theme-section-page">
                             <p className="ts-13 text-[var(--c-text)] mb-3 leading-relaxed">
-                                支持 :root 变量和选择器，仅作用于本会话。
+                                支持 :root 变量和选择器，仅作用于本会话。填写后只使用本会话 CSS；清空后跟随全局聊天室 CSS。
                             </p>
                             <textarea
                                 className="ui-textarea font-mono ts-13 leading-relaxed flex-1"

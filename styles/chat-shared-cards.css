@@ -28,10 +28,10 @@
 .chat-msg-wrapper[data-role=assistant] .chat-music-share-vinyl{left:auto!important;right:63px!important}
 .chat-music-card-seek{display:block!important;position:absolute!important;z-index:6!important;left:139px!important;top:49px!important;width:calc(100% - 153px)!important;height:16px!important;margin:0!important;padding:0!important;accent-color:var(--ii-music-ink,#171717)!important;cursor:pointer!important}
 .chat-msg-wrapper[data-role=assistant] .chat-music-card-seek{left:14px!important}
-[data-payment-resolved=true]{--ii-money-header:#d3d3d5!important;--ii-money-header-ink:#727278!important}
-[data-payment-resolved=true]>:is(.chat-red-packet-body,.chat-transfer-body,.chat-payment-request-body){background:#d3d3d5!important;color:#727278!important}
-.chat-app[data-chat-theme=dark] [data-payment-resolved=true]{--ii-money-header:#3b3b3e!important;--ii-money-header-ink:#aaaab0!important}
-.chat-app[data-chat-theme=dark] [data-payment-resolved=true]>:is(.chat-red-packet-body,.chat-transfer-body,.chat-payment-request-body){background:#3b3b3e!important;color:#aaaab0!important}
+.chat-room-wrapper:is([data-chat-kakao-skin="flat"],[data-chat-kakao-skin="glass"]) [data-payment-resolved=true]{--ii-money-header:#d3d3d5!important;--ii-money-header-ink:#727278!important}
+.chat-room-wrapper:is([data-chat-kakao-skin="flat"],[data-chat-kakao-skin="glass"]) [data-payment-resolved=true]>:is(.chat-red-packet-body,.chat-transfer-body,.chat-payment-request-body){background:#d3d3d5!important;color:#727278!important}
+.chat-app[data-chat-theme=dark] .chat-room-wrapper:is([data-chat-kakao-skin="flat"],[data-chat-kakao-skin="glass"]) [data-payment-resolved=true]{--ii-money-header:#3b3b3e!important;--ii-money-header-ink:#aaaab0!important}
+.chat-app[data-chat-theme=dark] .chat-room-wrapper:is([data-chat-kakao-skin="flat"],[data-chat-kakao-skin="glass"]) [data-payment-resolved=true]>:is(.chat-red-packet-body,.chat-transfer-body,.chat-payment-request-body){background:#3b3b3e!important;color:#aaaab0!important}
 }
 @keyframes ii-native-vinyl-spin{to{transform:rotate(360deg)}}
 .chat-music-card-error{display:block;font-size:calc(10px * var(--app-text-scale,1));color:var(--c-text-secondary,#888);margin-top:3px}

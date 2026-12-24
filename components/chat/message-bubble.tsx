@@ -1,5 +1,5 @@
 "use client";
-import { chatQuotePreview } from "@/lib/chat-quote-preview";
+import { chatQuotePreview, type KakaoQuoteSkin } from "@/lib/chat-quote-preview";
 import {TextImage} from '@/components/media/text-image';
 import {updateChatMessage} from '@/lib/chat-storage';
 
@@ -65,6 +65,7 @@ interface MessageBubbleProps {
     userName?: string;
     quoteCharacterName?: string;
     separateQuote?: boolean;
+    kakaoQuoteSkin?: KakaoQuoteSkin | null;
     /** Only the regular chat room opts into Float's original bubble layout. */
     floatLayout?: boolean;
     quoteUserName?: string;
@@ -122,7 +123,7 @@ function PluginKindBubble({ msg, kind }: { msg: ChatMessage; kind: string }) {
  * Renders a message bubble based on its mediaType.
  * Falls back to ReactMarkdown for plain text messages.
  */
-export const MessageBubble = memo(function MessageBubble({ floatLayout, separateQuote, msg, photoGroup, onUpdate, charName, userName, quoteCharacterName, quoteUserName, isGroup = false, onSystemMessage, groupSize, onShowDetail, characterId, onMusicPlay, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false, inlineKktMeta }: MessageBubbleProps) {
+export const MessageBubble = memo(function MessageBubble({ floatLayout, separateQuote, kakaoQuoteSkin, msg, photoGroup, onUpdate, charName, userName, quoteCharacterName, quoteUserName, isGroup = false, onSystemMessage, groupSize, onShowDetail, characterId, onMusicPlay, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false, inlineKktMeta }: MessageBubbleProps) {
     if (msg.mediaData?.liveVideoId || msg.mediaData?.socialMedia) return <LivePhotoBubble msg={msg} />;
     if (photoGroup && photoGroup.length > 1) return <ChatPhotoDeck messages={photoGroup} onUpdate={onUpdate} characterId={characterId} />;
     switch (msg.mediaType) {
@@ -152,6 +153,13 @@ export const MessageBubble = memo(function MessageBubble({ floatLayout, separate
         case "dice":
             return <DiceBubble msg={msg} />;
         case "quote":
+            // Saved Kakao schemes expect the quote preview and reply to be siblings
+            // inside the same bubble (the upstream layout). Native quotes remain
+            // separate outside the bubble with their newer compact media previews.
+            if (kakaoQuoteSkin) return <div className="chat-quote-message max-w-full">
+                <QuoteReference {...{msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup}} kakaoQuoteSkin={kakaoQuoteSkin} />
+                {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} inlineKktMeta={inlineKktMeta} />}
+            </div>;
             return <>
                 {!separateQuote && <QuoteReference {...{msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup}} />}
                 {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} inlineKktMeta={inlineKktMeta} />}
@@ -1866,7 +1874,7 @@ function QuotePhoto({src, fallback}: {src:string; fallback:string}) {
     return url ? <img width={48} height={48} alt={fallback} src={url} style={{display:"block",objectFit:"cover",borderRadius:5,width:48,height:48}} onError={()=>setUrl("")}/> : <span>{fallback}</span>;
 }
 
-export const QuoteReference = memo(function QuoteReference({ msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup }: Pick<MessageBubbleProps, "msg" | "characterId" | "quoteUserName" | "quoteCharacterName" | "userName" | "charName" | "isGroup">) {
+export const QuoteReference = memo(function QuoteReference({ msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup, kakaoQuoteSkin }: Pick<MessageBubbleProps, "msg" | "characterId" | "quoteUserName" | "quoteCharacterName" | "userName" | "charName" | "isGroup" | "kakaoQuoteSkin">) {
     const explicitQuotedName = msg.mediaData?.quoteSenderName?.trim();
     const quotedSenderName = (isGroup ? explicitQuotedName : undefined)
         || (msg.mediaData?.quoteRole === "user"
@@ -1891,6 +1899,20 @@ export const QuoteReference = memo(function QuoteReference({ msg, characterId, q
         ? chatQuotePreview(quotedMessage)
         : splitBilingualText(saved)?.original || saved || "[原消息不可用]";
 
+    if (kakaoQuoteSkin) {
+        // Match the upstream selector contract, including the direct <strong>
+        // used by the flat skin plugin. Flat CSS adds "Reply to" even with the
+        // optional plugin disabled, and the original media preview is text.
+        const preview = <>{sender && <><strong>{sender}:</strong>{" "}</>}{originalPreview}</>;
+        return <div className="chat-quote-preview bg-black/[0.06] border-l-[3px] border-l-black/15 px-2.5 py-1.5 ts-12 text-[var(--c-icon)] mb-1.5 rounded-r-[6px] truncate max-w-full">
+            {kakaoQuoteSkin === "glass" ? (
+                // Keep the original gray padding/fade outside the actual text clip.
+                // Long voice transcripts and media descriptions must not show a third line.
+                <span style={{display:"-webkit-box", WebkitBoxOrient:"vertical", WebkitLineClamp:2,
+                    overflow:"hidden", maxBlockSize:"2lh", overflowWrap:"anywhere", whiteSpace:"normal"}}>{preview}</span>
+            ) : preview}
+        </div>;
+    }
     const right = msg.role === "user";
     return (
         <div className="chat-source-reference" style={{

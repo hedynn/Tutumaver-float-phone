@@ -8,7 +8,7 @@ const { JSDOM } = require('jsdom');
 
 const dom = new JSDOM('<div id="app"></div>', { pretendToBeVisual: true });
 const { window } = dom;
-for (const name of ['window', 'document', 'HTMLElement']) global[name] = window[name];
+for (const name of ['window', 'document', 'HTMLElement', 'MutationObserver']) global[name] = window[name];
 global.getComputedStyle = window.getComputedStyle.bind(window);
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -25,13 +25,14 @@ new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(
     compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText)(name => name === '@/lib/download-utils' ? { isIOSBrowser: () => native } : require(name), m, m.exports);
 
-let wrapper, scroll, outerHeight = 84, scrollTop = 0, scrollWrites = 0;
-function Fixture({ mode }) {
+let wrapper, scroll, overlay, outerHeight = 84, layoutBottom = 34, scrollTop = 0, scrollWrites = 0;
+function Fixture({ mode, effectiveGlassCSS }) {
     const wrapperRef = React.useRef(null);
     const scrollRef = React.useRef(null);
-    m.exports.useChatBottomReserve(wrapperRef, scrollRef, mode, mode === 'online');
+    m.exports.useChatBottomReserve(wrapperRef, scrollRef, mode, mode === 'online', effectiveGlassCSS);
     return React.createElement('div', {
-        ref: el => { wrapperRef.current = wrapper = el; },
+        'data-offline-mode': mode === 'online' ? 'false' : 'true',
+        ref: el => { wrapperRef.current = wrapper = el; if (el) Object.defineProperty(el, "clientHeight", { value: 800, configurable: true }); },
     }, React.createElement('div', {
         ref: el => {
             scrollRef.current = scroll = el;
@@ -43,7 +44,14 @@ function Fixture({ mode }) {
         },
     }), React.createElement('div', {
         'data-ui': 'input',
-        ref: el => { if (el) Object.defineProperty(el, 'offsetHeight', { get: () => outerHeight, configurable: true }); },
+        ref: el => {
+            overlay = el;
+            if (el) Object.defineProperties(el, {
+                offsetHeight: { get: () => outerHeight, configurable: true },
+                offsetTop: { get: () => 800 - outerHeight - layoutBottom, configurable: true },
+                offsetParent: { get: () => wrapper, configurable: true },
+            });
+        },
     }));
 }
 
@@ -51,7 +59,7 @@ function Fixture({ mode }) {
     const viewport = new window.EventTarget();
     window.visualViewport = viewport;
     const app = require('react-dom/client').createRoot(document.getElementById('app'));
-    const render = mode => React.act(() => app.render(React.createElement(Fixture, { mode })));
+    const render = (mode, effectiveGlassCSS) => React.act(() => app.render(React.createElement(Fixture, { mode, effectiveGlassCSS })));
     const resize = (next, paddingOnly) => {
         outerHeight = next;
         if (!paddingOnly || observedBox === 'border-box') notifyResize();
@@ -81,12 +89,113 @@ function Fixture({ mode }) {
         resize(95, false);
         assert.equal(scrollWrites, 0, 'a real composer resize does not drag readers out of history');
 
+        // The actual glass-only CSS uses bottom:max(10px, env(safe-area-inset-bottom)).
+        // A bottom-only movement does not resize the composer border box.
+        const settled = async () => {
+            await new Promise(r => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
+        };
+        const activate = kind => {
+            wrapper.style.setProperty("--ii-kkt-chat-header", "1");
+            wrapper.style.setProperty("--ii-kkt-flat-quote", kind === "flat" ? "1" : "0");
+            overlay.style.position = "absolute";
+            overlay.style.bottom = layoutBottom + "px";
+            wrapper.setAttribute("data-ii-kkt-style", kind);
+            overlay.setAttribute("data-ii-kkt-ready", "true");
+        };
+        // Native mode still uses height only; same bottom offset is irrelevant without actual skin + ready.
+        outerHeight = 44;
+        overlay.style.position = "absolute";
+        overlay.style.bottom = "34px";
+        notifyResize();
+        assert.equal(reserve(), "44px");
+        scroll.scrollTop = 470;
+        scrollWrites = 0;
+        activate("glass");
+        await settled();
+        assert.equal(reserve(), "78px", "resting glass clears the offset below the floating bar");
+        assert.equal(scrollWrites, 1);
+        // Keyboard attr changes bottom but not height: no resize signal.
+        scrollWrites = 0;
+        layoutBottom = 6;
+        overlay.style.bottom = "6px";
+        wrapper.setAttribute("data-online-keyboard-open", "");
+        await settled();
+        assert.equal(reserve(), "50px");
+        assert.equal(scrollWrites, 1);
+        resize(68, true);
+        assert.equal(reserve(), "74px", "multiline glass includes actual keyboard gap");
+        layoutBottom = 34;
+        overlay.style.bottom = "34px";
+        wrapper.removeAttribute("data-online-keyboard-open");
+        await settled();
+        assert.equal(reserve(), "102px", "closing restores glass home indicator gap");
+        // Unresolved WebKit max() is still measured in untransformed layout pixels.
+        layoutBottom = 29;
+        overlay.style.bottom = "auto";
+        window.dispatchEvent(new window.Event("chat-session-css-updated"));
+        await settled();
+        assert.equal(reserve(), "97px");
+        scroll.scrollTop = 200;
+        scrollWrites = 0;
+        layoutBottom = 34;
+        overlay.style.bottom = "34px";
+        window.dispatchEvent(new window.Event("chat-session-css-updated"));
+        await settled();
+        assert.equal(reserve(), "102px");
+        assert.equal(scrollWrites, 0, "moving glass does not pull a history reader to bottom");
+        viewport.dispatchEvent(new window.Event("resize"));
+        viewport.dispatchEvent(new window.Event("scroll"));
+        await settled();
+        assert.equal(scrollWrites, 0, "no repin while iOS viewport pans");
+        // Flat has no extra reserve even if actual computed bottom happens to match glass.
+        activate("flat");
+        await settled();
+        assert.equal(reserve(), "68px");
+        activate("glass");
+        await settled();
+        assert.equal(reserve(), "102px");
+        overlay.removeAttribute("data-ii-kkt-ready");
+        await settled();
+        assert.equal(reserve(), "68px", "plugin disabled/ready removed");
+        overlay.setAttribute("data-ii-kkt-ready", "true");
+        await settled();
+        assert.equal(reserve(), "102px");
+        overlay.setAttribute("data-ui", "multi-select");
+        // Main room changes its refresh key for multi-selection; a real resize suffices here.
+        notifyResize();
+        assert.equal(reserve(), "68px", "multi-select uses existing height even with glass CSS active");
+        overlay.setAttribute("data-ui","input");
+        // Same-marker CSS edits may change only bottom after React commits.
+        layoutBottom = 25;
+        overlay.style.bottom = "25px";
+        render("online","changed selected room CSS");
+        assert.equal(reserve(), "93px");
+        layoutBottom = 27;
+        overlay.style.bottom = "27px";
+        render("online","changed selected fallback CSS");
+        assert.equal(reserve(), "95px");
+        // Authoritative room mode disables the inset regardless of CSS variables,
+        // including a malformed offline or mascot custom style.
+        wrapper.setAttribute("data-offline-mode","true");
+        await settled();
+        assert.equal(reserve(), "68px");
+        wrapper.removeAttribute("data-offline-mode");
+        await settled();
+        assert.equal(reserve(), "68px");
+        wrapper.setAttribute("data-offline-mode","false");
+        await settled();
+        assert.equal(reserve(), "95px");
+        wrapper.style.setProperty("--ii-kkt-chat-header", "0");
+        wrapper.setAttribute("data-offline-notes","true");
+        await settled();
+        assert.equal(reserve(), "68px", "offline notes cannot add glass clearance");
+
         render('offline');
         assert.equal(observedBox, 'content-box', 'offline retains its existing geometry path');
         native = false;
         render('online');
         assert.equal(observedBox, 'content-box', 'other browsers retain their existing geometry path');
-        console.log('PASS native private-chat reserve observes padding, without repinning on viewport events or changing offline/other browsers');
+        console.log('PASS native/flat reserve unchanged; glass resting/keyboard/multiline/selection/ready/skin/offline and layout fallback; no viewport repin');
     } finally {
         React.act(() => app.unmount());
         window.close();

@@ -2644,20 +2644,9 @@
   }
 }
 
-/* ===== 088: top background gradient blur and folded call history ===== */
-/* Only the optional KKT conversation skins load this block. */
-:root.chat-room-wrapper[data-offline-mode="false"] > header.page-header.chat-room-main-pane[data-ui="header"]::before {
-  content: "" !important;
-  position: absolute !important;
-  inset: 0 0 -12px !important;
-  z-index: 0 !important;
-  pointer-events: none !important;
-  background: transparent !important;
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  mask-image: linear-gradient(to bottom,#000 0%,#000 24%,transparent 100%) !important;
-  -webkit-mask-image: linear-gradient(to bottom,#000 0%,#000 24%,transparent 100%) !important;
-}
+/* ===== 088: top header stacking and folded call history ===== */
+/* Both KKT skins keep their own header surfaces. The old full-width gradient
+   blur is unnecessary and made messages/text behind the navigation unreadable. */
 :root.chat-room-wrapper[data-offline-mode="false"] > header.page-header .page-header-content {
   position: relative !important;
   z-index: 1 !important;
