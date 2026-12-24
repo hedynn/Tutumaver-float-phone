@@ -4,7 +4,7 @@ const {JSDOM}=require(process.env.JSDOM_PATH||'jsdom');
 const root=path.resolve(__dirname,'..');
 function load(file){const m={exports:{}};new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(root,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports);return m.exports;}
 const {scopeSessionCSS}=load('lib/css-scoper.ts'),{BUILTIN_CHAT_CSS_SCHEMES:skins}=load('lib/builtin-chat-css.ts'),{BUILTIN_KAKAO_PLUGIN_CODE:plugin,BUILTIN_KAKAO_PLUGIN_MANIFEST:manifest}=load('lib/builtin-chat-plugin.ts');
-assert.equal(plugin,fs.readFileSync(path.join(root,'design/chat-kkt/common.js'),'utf8'),'embedded plugin matches editable source');assert.equal(manifest.version,'0.13.3');
+assert.equal(plugin,fs.readFileSync(path.join(root,'design/chat-kkt/common.js'),'utf8'),'embedded plugin matches editable source');assert.equal(manifest.version,'0.13.4');
 const native=fs.readFileSync(path.join(root,'styles/chat.css'),'utf8');
 const palette=plugin.match(/palette.textContent = `([\s\S]*?)`;/)[1];
 const yellow='#f3ca52';let checks=0;

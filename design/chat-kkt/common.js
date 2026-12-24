@@ -4,7 +4,7 @@ export default {
     id: "ii-kkt-chat-header-calls",
     name: "kakao经典键位插件",
     apiVersion: 1,
-    version: "0.13.3",
+    version: "0.13.4",
     description: "共通日夜图标、语音快捷入口、玻璃顶底栏与窄菜单；回车发送和翻译展开遵循原生设置。",
     permissions: ["ui"],
   },
@@ -35,6 +35,13 @@ export default {
   },
 };
 
+// Both skins declare this opt-in flag; an enabled key plugin alone is not a skin.
+function activeSkinKind(host) {
+  const style = getComputedStyle(host);
+  if (style.getPropertyValue("--ii-kkt-chat-header").trim() !== "1") return null;
+  return style.getPropertyValue("--ii-kkt-flat-quote").trim() === "1" ? "flat" : "glass";
+}
+
 function installHeader(ctx) {
     const doc = document;
     const phoneIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.4 2.7a2 2 0 0 1-.6 1.7L7.1 9.9a16 16 0 0 0 7 7l1.8-1.8a2 2 0 0 1 1.7-.6l2.7.4a2 2 0 0 1 1.7 2Z"/></svg>';
@@ -42,9 +49,10 @@ function installHeader(ctx) {
     const menuIcon = '<svg data-ii-kkt-menu="" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>';
     const originals = new Map();
     let queued = false;
+    let stopped = false;
 
     function isSkinned(host) {
-      return getComputedStyle(host).getPropertyValue("--ii-kkt-chat-header").trim() === "1";
+      return activeSkinKind(host) !== null;
     }
 
     function clear(host) {
@@ -66,7 +74,7 @@ function installHeader(ctx) {
       }
       if (!host.querySelector(".chat-plus-menu")) plus.click();
       const selectCall = (attempts) => {
-        if (!host.isConnected) return;
+        if (stopped || !host.isConnected || !activeSkinKind(host)) return;
         const item = [...host.querySelectorAll(".chat-plus-menu-item")]
           .find((node) => node.querySelector("span")?.textContent?.trim() === label);
         if (item) {
@@ -107,9 +115,9 @@ function installHeader(ctx) {
     }
 
     function queueSync() {
-      if (queued) return;
+      if (queued || stopped) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; sync(); });
+      requestAnimationFrame(() => { queued = false; if (!stopped) sync(); });
     }
 
     const observer = new MutationObserver(queueSync);
@@ -117,6 +125,7 @@ function installHeader(ctx) {
     window.addEventListener("chat-session-css-updated", queueSync);
     queueSync();
     return () => {
+      stopped = true;
       observer.disconnect();
       window.removeEventListener("chat-session-css-updated", queueSync);
       for (const host of doc.querySelectorAll(".chat-room-wrapper")) clear(host);
@@ -161,9 +170,10 @@ function installComposer(ctx) {
   }
 };
     let queued = false;
+    let stopped = false;
 
     function skinned(host) {
-      return getComputedStyle(host).getPropertyValue("--ii-kkt-chat-header").trim() === "1";
+      return activeSkinKind(host) !== null;
     }
     function setAttr(el, name, value) {
       if (el.getAttribute(name) !== value) el.setAttribute(name, value);
@@ -210,14 +220,14 @@ function installComposer(ctx) {
       const target = native?.[role];
       if (!target || target.disabled) return;
       if (host.querySelector(".chat-plus-menu")) native.plus.click();
-      requestAnimationFrame(() => { if (target.isConnected && !target.disabled) target.click(); });
+      requestAnimationFrame(() => { if (!stopped && activeSkinKind(host) && target.isConnected && !target.disabled) target.click(); });
     }
     function openVoice(host) {
       const native = nativeButtons(host);
       if (!native || native.plus.disabled) return;
       if (!host.querySelector(".chat-plus-menu")) native.plus.click();
       const choose = (remaining) => {
-        if (!host.isConnected) return;
+        if (stopped || !host.isConnected || !activeSkinKind(host)) return;
         const item = [...host.querySelectorAll(".chat-plus-menu-item")].find(node => [...node.querySelectorAll("span")].some(span => span.textContent.trim() === "语音条"));
         if (item) item.click();
         else if (remaining > 0) requestAnimationFrame(() => choose(remaining - 1));
@@ -256,9 +266,14 @@ function installComposer(ctx) {
       const bar = host.querySelector('.chat-input-bar[data-ui="input"]');
       if (!bar) return;
       bar.querySelectorAll("[data-ii-kkt-voice]").forEach(button => button.remove());
-      bar.querySelectorAll(".chat-input-textarea").forEach(restorePlaceholder);
+      bar.querySelectorAll(".chat-input-textarea").forEach(input => {
+        cleanups.get(input)?.();
+        cleanups.delete(input);
+        restorePlaceholder(input);
+      });
       bar.removeAttribute("data-ii-kkt-ready");
       bar.removeAttribute("data-ii-kkt-focus");
+      bar.removeAttribute("data-ii-kkt-generating");
       bar.querySelectorAll("[data-ii-kkt-panel]").forEach(p => p.removeAttribute("data-ii-kkt-panel"));
       bar.querySelectorAll("[data-ii-kkt-role]").forEach(b => b.removeAttribute("data-ii-kkt-role"));
       bar.querySelectorAll("[data-ii-kkt-extra]").forEach(b => b.remove());
@@ -307,9 +322,9 @@ function installComposer(ctx) {
       for (const [button] of originalIcons) if (!button.isConnected) originalIcons.delete(button);
     }
     function queueSync() {
-      if (queued) return;
+      if (queued || stopped) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; sync(); });
+      requestAnimationFrame(() => { queued = false; if (!stopped) sync(); });
     }
     // Keep the mobile keyboard/composer in place until the native click is delivered.
     // Blurring an empty input swaps the summon button for a sticker after 160ms.
@@ -331,6 +346,7 @@ function installComposer(ctx) {
     window.addEventListener("chat-session-css-updated", queueSync);
     queueSync();
     return () => {
+      stopped = true;
       observer.disconnect();
       doc.removeEventListener("pointerdown", preserveComposerFocus, true);
       doc.removeEventListener("mousedown", preserveComposerFocus, true);
@@ -352,23 +368,38 @@ function installQuoteLabels() {
   const sync = () => {
     queued = false;
     if (stopped) return;
+    const activeHosts = new Set();
+    const activeLabels = new Set();
     for (const host of document.querySelectorAll('.chat-room-wrapper:not(:has(.chat-room-wrapper))')) {
-      const flat = getComputedStyle(host).getPropertyValue('--ii-kkt-flat-quote').trim() === '1';
-      const kind = flat ? 'flat' : 'glass';
+      const kind = activeSkinKind(host);
+      if (!kind) {
+        // The previous implementation marked every room as glass even with no skin.
+        host.removeAttribute('data-ii-kkt-style');
+        continue;
+      }
+      activeHosts.add(host);
       if (host.getAttribute('data-ii-kkt-style') !== kind) host.setAttribute('data-ii-kkt-style', kind);
       markedHosts.add(host);
+      if (kind !== 'flat') continue;
       for (const label of host.querySelectorAll('.chat-quote-message > .chat-quote-preview > strong')) {
-        if (!flat) {
-          label.removeAttribute('data-ii-kkt-reply-name');
-          labelled.delete(label);
-          continue;
-        }
         const name = label.textContent.trim().replace(/[:：]\s*$/, '').trim();
         if (label.getAttribute('data-ii-kkt-reply-name') !== name) label.setAttribute('data-ii-kkt-reply-name', name);
+        activeLabels.add(label);
         labelled.add(label);
       }
     }
-    for (const label of labelled) if (!label.isConnected) labelled.delete(label);
+    for (const host of markedHosts) {
+      if (!activeHosts.has(host)) {
+        host.removeAttribute('data-ii-kkt-style');
+        markedHosts.delete(host);
+      }
+    }
+    for (const label of labelled) {
+      if (!activeLabels.has(label)) {
+        label.removeAttribute('data-ii-kkt-reply-name');
+        labelled.delete(label);
+      }
+    }
   };
   const queue = () => { if (queued || stopped) return; queued = true; requestAnimationFrame(sync); };
   const observer = new MutationObserver(queue);

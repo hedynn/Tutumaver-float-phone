@@ -366,6 +366,7 @@ export function formatCalendarScheduleForPrompt(
   ownerType: CalendarOwnerType,
   ownerId: string,
   weekStart: string,
+  referenceAt = Date.now(),
 ): string {
   const plan = loadCalendarWeekPlan(ownerType, ownerId, weekStart);
   if (!plan || plan.items.length === 0) {
@@ -386,7 +387,7 @@ export function formatCalendarScheduleForPrompt(
         return `${date} ${getWeekdayLabel(date)}：暂无明确安排`;
       }
       const summary = items
-        .map(item => `[${item.visibility === "public" ? "公开" : "私人/内部"}·${item.kind === "milestone" ? "公开节点，不占用时间" : "实际行程"}] ${item.startTime}-${item.endTime} @${item.location || "未定"} ${item.title}${item.visibility === "public" ? schedulePublicContentSuffix(item,Date.now(),loadCharacters().find(c=>c.id===ownerId)?.timeZone) : ""}`)
+        .map(item => `[${item.visibility === "public" ? "公开" : "私人/内部"}·${item.kind === "milestone" ? "公开节点，不占用时间" : "实际行程"}] ${item.startTime}-${item.endTime} @${item.location || "未定"} ${item.title}${item.visibility === "public" ? schedulePublicContentSuffix(item,referenceAt,loadCharacters().find(c=>c.id===ownerId)?.timeZone) : ""}`)
         .join("；");
       return `${date} ${getWeekdayLabel(date)}：${summary}`;
     })
@@ -457,12 +458,13 @@ export function buildCalendarScheduleMarker(
   ownerType: CalendarOwnerType,
   ownerId: string,
   weekStart: string,
+  referenceAt = Date.now(),
 ): string {
   const ownerLabel = ownerType === "user" ? "用户" : "角色";
   return [
     `当前查看周起始日期：${weekStart}`,
     `${ownerLabel}本周日程：`,
-    formatCalendarScheduleForPrompt(ownerType, ownerId, weekStart),
+    formatCalendarScheduleForPrompt(ownerType, ownerId, weekStart, referenceAt),
   ].join("\n");
 }
 
@@ -597,8 +599,8 @@ export function getCalendarOwnerKey(ownerType: CalendarOwnerType, ownerId: strin
 }
 
 /** Public user plans are shared facts; unreleased descriptions stay out of model input. */
-export function buildUserPublicCalendarContext(): string {
- const now=Date.now(),lower=new Date(now-7*86400000).toISOString().slice(0,10),upper=new Date(now+35*86400000).toISOString().slice(0,10);
- const rows=loadOwnerCalendarPlans("user","self").flatMap(p=>p.items).filter(i=>i.visibility==="public"&&i.date>=lower&&i.date<=upper).sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime)).slice(0,20).map(i=>`${i.date} ${i.startTime} ${i.title}${schedulePublicContentSuffix(i)}`);
+export function buildUserPublicCalendarContext(now = Date.now()): string {
+ const lower=new Date(now-7*86400000).toISOString().slice(0,10),upper=new Date(now+35*86400000).toISOString().slice(0,10);
+ const rows=loadOwnerCalendarPlans("user","self").flatMap(p=>p.items).filter(i=>i.visibility==="public"&&i.date>=lower&&i.date<=upper).sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime)).slice(0,20).map(i=>`${i.date} ${i.startTime} ${i.title}${schedulePublicContentSuffix(i,now)}`);
  return rows.length?`用户已公开的日程安排（仅作可知事实，按话题自然使用）：\n${rows.join("\n")}`.slice(0,6000):"";
 }

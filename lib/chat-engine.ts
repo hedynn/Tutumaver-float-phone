@@ -2141,6 +2141,7 @@ export async function buildChatPromptMessages(
     regexes: RegexConfig[];
     userIdentity: ReturnType<typeof resolveUserIdentity>;
     toolsEnabled: boolean;
+    refreshLettersPrompt?: () => LLMMessage[];
 }> {
     // 设置页可能在聊天室仍挂载时更新会话对象。每次组装提示词都重新读取落库状态，
     // 避免拉黑/解除拉黑刚切换后仍使用进入聊天室时的旧 session 快照。
@@ -2200,7 +2201,13 @@ export async function buildChatPromptMessages(
         ]
         : history;
 
-    const now = new Date();
+    const readLettersPlan = () => options?.lettersRequestId
+        ? currentLetters()?.replyPromptPlan({ sessionId: session.id, requestId: options.lettersRequestId })
+        : null;
+    const initialPlan = readLettersPlan();
+    const dailyContact = initialPlan?.type === "proactive";
+    const proactiveAt = dailyContact ? initialPlan.scheduledAt : null;
+    const now = proactiveAt ? new Date(proactiveAt) : new Date();
     const promptTimeContext = buildCharacterTimeContext(character.timeZone, now);
     promptTimeContext.timeContext += routineConversationPrompt(character.id);
     const promptTimestampOptions = getPromptTimestampOptionsForTimeContext(promptTimeContext);
@@ -2263,8 +2270,6 @@ export async function buildChatPromptMessages(
 
     const longTermMemories = memResults ? formatLongTermMemories(memResults) : "";
     const coreMemories = coreResults ? formatCoreMemories(coreResults) : "";
-    const scheduleSummary = [buildCalendarScheduleMarker("character", character.id, getWeekStartIso(now)),buildUserPublicCalendarContext()].filter(Boolean).join("\n");
-    const currentSchedule = getCurrentCalendarScheduleForPrompt("character", character.id, now);
     const musicOnlineHint = isNeteaseConfigured() ? "- 你可以推荐任何歌曲，系统会在线搜索并播放。不局限于用户本地音乐库。\n" : "\n";
     const pluginPrompt = await runChatPluginTransform("prompt.system", {
         sessionId: session.id,
@@ -2288,11 +2293,19 @@ export async function buildChatPromptMessages(
         )
         : "";
 
-    const llmMessages = assemblePromptPayload({
+    // The asynchronous memory, images and plugins above are reused if a queued daily
+    // contact is promoted to a wake-up while this prompt is being prepared.
+    const assembleBase = (referenceAt: number | null) => {
+        const referenceDate = referenceAt ? new Date(referenceAt) : now;
+        const timeContext = referenceAt === proactiveAt ? promptTimeContext : buildCharacterTimeContext(character.timeZone, referenceDate);
+        if (timeContext !== promptTimeContext) timeContext.timeContext += routineConversationPrompt(character.id);
+        const scheduleSummary = [buildCalendarScheduleMarker("character", character.id, getWeekStartIso(referenceDate), referenceAt ?? undefined),buildUserPublicCalendarContext(referenceAt ?? undefined)].filter(Boolean).join("\n");
+        const currentSchedule = getCurrentCalendarScheduleForPrompt("character", character.id, referenceDate);
+        return assemblePromptPayload({
         
         character,
         history: promptHistory,
-        separateReplyHistory: ordinaryTextChat,
+        separateReplyHistory: ordinaryTextChat || Boolean(proactiveAt && !session.isGroup && !isOfflineMode && resolvedAppId === "chat"),
         preset,
         worldBooks,
         regexes,
@@ -2319,8 +2332,9 @@ export async function buildChatPromptMessages(
         musicLocal,
         musicCloud,
         musicOnlineHint,
-        timeContext: promptTimeContext,
-        promptTimestampOptions,
+        timeContext,
+        referenceTime: referenceAt ?? undefined,
+        promptTimestampOptions: getPromptTimestampOptionsForTimeContext(timeContext),
         enableVision: config.enableImageRecognition,
         timeAware: loadChatAppSettings().timeAware,
         tools: toolsPrompt,
@@ -2333,7 +2347,10 @@ export async function buildChatPromptMessages(
         offlineBilingualInstruction,
         offlineSummaryTag: preset?.story_summary_tag?.trim() || "summary",
         nativeToolHistory: usesNativeActions,
-    });
+        });
+    };
+    const llmMessages = assembleBase(proactiveAt);
+    const baseLength = llmMessages.length;
     if (resolvedAppId === "chat") llmMessages.push({role:"system",content:MUSIC_SHARE_FORMAT_INSTRUCTION});
     if (!session.isGroup && (resolvedAppId === "chat" || resolvedAppId === "phone")) {
         llmMessages.push({ role: "system", content: buildCharacterOutputLanguageInstruction(character, session) });
@@ -2479,7 +2496,14 @@ export async function buildChatPromptMessages(
             : "";
         addOnlineTurnReminder(llmMessages, statusRegionCfg, Boolean(stickerTurn), localTime);
     }
-    return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
+    const refreshLettersPrompt = dailyContact ? () => {
+        const latest = readLettersPlan();
+        // Only the already-built daily request can be promoted in place; preserve
+        // the task ID, host acceptance, and async retrieval results. No extra model call.
+        if (!latest || latest.scheduledAt === proactiveAt) return llmMessages;
+        return [...assembleBase(latest.scheduledAt), ...llmMessages.slice(baseLength)];
+    } : undefined;
+    return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled, refreshLettersPrompt };
 }
 
 export type ChatCompletionCallbacks = {
@@ -3088,7 +3112,10 @@ async function generateChatCompletionCore(
     callbacks: ChatCompletionCallbacks | undefined,
     bailoutRef: ReplyBailoutRef,
 ): Promise<ChatCompletionResult> {
-    const { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled } = await buildChatPromptMessages(session, history, options);
+    const built = await buildChatPromptMessages(session, history, options);
+    const { character, config, preset, regexes, userIdentity, toolsEnabled } = built;
+    // The next provider handoff is synchronous until beforeRequest verifies ownership.
+    const llmMessages = built.refreshLettersPrompt?.() ?? built.llmMessages;
     const requestAppTags = mergeAppTags(options?.appTags, options?.promptProfile?.appTags, options?.appId ?? "chat");
     const recoverLocalDraft = canRecoverLocalDraft(session, options, requestAppTags);
 

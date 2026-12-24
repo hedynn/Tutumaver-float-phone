@@ -6,6 +6,7 @@ export interface LettersEngine {
     changeMode(room: Room): void;
     beforePersist(payload: {message: ChatMessage}): {message: ChatMessage; lettersSuperseded?: true};
     canGenerateReply(payload: {sessionId: string; requestId: string}): boolean;
+    replyPromptPlan(payload: {sessionId: string; requestId: string}): {type: string; scheduledAt: number} | null;
     beforeRequest<T extends {purpose: string; sessionId?: string; messages: unknown[]; lettersRequestId?: string}>(payload: T): T;
     validateGeneratedReply(payload: {sessionId: string; requestId: string; text: string}):
         {allowed: true; text: string} | {allowed: false; stale: true};

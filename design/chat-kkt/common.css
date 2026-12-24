@@ -1518,7 +1518,7 @@
   :root .media-modal .media-modal-body {
     min-height: 0 !important;
     overflow: auto !important;
-    background: var(--ii-money-surface) !important;
+    background: transparent !important;
     color: var(--ii-money-ink) !important;
   }
 
@@ -1582,7 +1582,7 @@
     gap: 8px !important;
     min-height: 0 !important;
     padding: 12px 16px !important;
-    background: var(--ii-money-surface) !important;
+    background: transparent !important;
   }
 
   :root .media-modal .media-modal-status {

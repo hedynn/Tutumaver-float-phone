@@ -28,6 +28,8 @@ export class MacroEngine {
     timedWakeIntent: string = "";
     periodCareContext: string = "";
     timeContext: string = "";
+    /** Optional narrative clock; ordinary callers keep the actual current time. */
+    referenceTime?: number;
     systemTimeZone: string = "";
     characterTime: string = "";
     characterTimeZone: string = "";
@@ -147,7 +149,7 @@ export class MacroEngine {
         if (body === "timedWakeElapsedMinutes" || body === "timedWakeMinutes") return this.timedWakeElapsedMinutes || "0";
         if (body === "timedWakeIntent") return this.timedWakeIntent || "\x00TRIM\x00";
         if (body === "periodCareContext") return this.periodCareContext || "\x00TRIM\x00";
-        if (body === "timeContext") return this.timeContext || buildCharacterTimeContext().timeContext;
+        if (body === "timeContext") return this.timeContext || buildCharacterTimeContext(undefined, this.referenceDate()).timeContext;
         if (body === "systemTimeZone") return this.systemTimeZone || getSystemTimeZone();
         if (body === "characterTime") return this.characterTime || "\x00TRIM\x00";
         if (body === "characterTimeZone") return this.characterTimeZone || "\x00TRIM\x00";
@@ -224,13 +226,13 @@ export class MacroEngine {
 
         // time — shortcut for current datetime like "2026年3月2日15:40"
         if (body === "time") {
-            const now = new Date();
+            const now = this.referenceDate();
             return `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
         }
 
         if (body === "weekday") {
             const weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-            return weekdays[new Date().getDay()];
+            return weekdays[this.referenceDate().getDay()];
         }
 
         // uuid
@@ -302,10 +304,10 @@ export class MacroEngine {
         // timestamp:FORMAT
         if (body.startsWith("timestamp:")) {
             const format = body.substring(10).trim();
-            return formatTimestamp(format);
+            return formatTimestamp(format, this.referenceDate());
         }
         if (body === "timestamp") {
-            return new Date().toISOString();
+            return this.referenceDate().toISOString();
         }
 
         // Preserve the previous empty values in imported presets.
@@ -318,6 +320,10 @@ export class MacroEngine {
         // Unrecognized macro — leave as-is (return with braces so it doesn't loop)
         return `{{${body}}}`;
     }
+
+    private referenceDate(): Date {
+        return this.referenceTime === undefined ? new Date() : new Date(this.referenceTime);
+    }
 }
 
 /** Post-process: remove {{trim}} sentinels and surrounding newlines. */
@@ -327,8 +333,7 @@ export function postProcessTrim(text: string): string {
 }
 
 /** Simple timestamp formatter. Supports common tokens: YYYY, MM, DD, HH, mm, ss, etc. */
-function formatTimestamp(format: string): string {
-    const now = new Date();
+function formatTimestamp(format: string, now: Date): string {
     const pad = (n: number, len = 2) => String(n).padStart(len, "0");
 
     return format
