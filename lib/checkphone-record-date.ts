@@ -70,6 +70,54 @@ export function checkPhoneRecordDate(raw: string, referenceIso?: string): Record
   return {label:text,order:Date.UTC(t.getFullYear(),t.getMonth(),t.getDate(),t.getHours(),t.getMinutes(),t.getSeconds())};
 }
 
+type DatedRow = { id: string };
+
+// A recalled day is an immutable calendar label, not the UTC date of the
+// stored midnight instant. A prior ordinary merge may have retained its ID
+// while writing newer content: in that case display/compare the actual date.
+export function checkPhoneHistoricalDayFromId(id: string) {
+  return typeof id === "string" ? id.match(/^history-simulation:(\d{4}-\d{2}-\d{2}):/)?.[1] ?? "" : "";
+}
+export function checkPhoneHistoricalDisplayDay(row: DatedRow, raw?: string): string {
+  const day = checkPhoneHistoricalDayFromId(row.id);
+  if (!day || checkPhoneRecordDate(day).order === null) return "";
+  if ((row as DatedRow & { historicalContinuityInvalidated?: boolean }).historicalContinuityInvalidated !== true) return day;
+  if (typeof raw !== "string" || !raw) return day;
+  const actual = checkPhoneRecordDate(raw).order;
+  // A mixed record with an unchanged date-only value does not gain a fake clock.
+  return actual === checkPhoneRecordDate(day).order ? day : "";
+}
+
+export function checkPhoneEventDay(row: DatedRow, raw: unknown): string {
+  const value = typeof raw === "string" ? raw : "";
+  const recalled = checkPhoneHistoricalDisplayDay(row, value);
+  if (recalled) return recalled;
+  const order = checkPhoneRecordDate(value).order;
+  return order === null ? "" : new Date(order).toISOString().slice(0,10);
+}
+
+// Entity lists (saved items, liked videos, books, playlists, game progress,
+// etc.) intentionally keep their existing identity independent of dates.
+const eventDateFields: Readonly<Record<string, readonly string[]>> = {
+  history: ["createdAt"], watchHistory: ["createdAt"], posts: ["createdAt"],
+  works: ["createdAt"], comments: ["createdAt"], photos: ["shotAtLabel"],
+  emails: ["timeLabel"], recents: ["createdAt"], voicemails: ["createdAt"],
+  activities: ["createdAt"], orders: ["createdAt","timeLabel"], momentsFeed: ["createdAt","timeLabel"],
+};
+export function checkPhoneSectionEventDay(section: string, row: DatedRow & Record<string, unknown>): string | undefined {
+  const fields = eventDateFields[section];
+  if (!fields) return undefined;
+  let hadRaw=false;
+  for (const field of fields) {
+    if (typeof row[field] === "string" && row[field]) {
+      hadRaw=true;
+      const day = checkPhoneEventDay(row,row[field]);
+      if (day) return day;
+    }
+  }
+  return hadRaw ? "" : checkPhoneHistoricalDisplayDay(row);
+}
+
 export function sortCheckPhoneRecords<T>(rows: readonly T[], orderOf: (row:T)=>number|null, pinned?: (row:T)=>boolean): T[] {
   return rows.map(row => ({row, time:orderOf(row), pin:pinned?.(row) ?? false}))
     .sort((a,b) => Number(b.pin)-Number(a.pin) ||

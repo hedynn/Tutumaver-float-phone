@@ -16,8 +16,7 @@ import type {
 import { generateCheckPhoneEmail } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
 import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
-import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 
 type CheckPhoneEmailPageProps = {
   character: Character;
@@ -124,7 +123,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
   const emails = useMemo(() => {
     const dated = (payload?.emails ?? []).map(email => ({
       email,
-      date: checkPhoneRecordDate(checkPhoneHistoricalDayFromId(email.id) || email.timeLabel, referenceIso),
+      date: checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(email,email.timeLabel) || email.timeLabel, referenceIso),
     }));
     return sortCheckPhoneRecords(dated, item => item.date.order);
   }, [payload?.emails, referenceIso]);
@@ -294,7 +293,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
               <div className="cp-email-detail-sender-info">
                 <div className="cp-email-sender-name-line">
                   <strong>{activeEmail.senderName}</strong>
-                  <span className="cp-email-detail-time">{formatEmailTimeLabel(checkPhoneRecordDate(checkPhoneHistoricalDayFromId(activeEmail.id) || activeEmail.timeLabel, referenceIso))}</span>
+                  <span className="cp-email-detail-time">{formatEmailTimeLabel(checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(activeEmail,activeEmail.timeLabel) || activeEmail.timeLabel, referenceIso))}</span>
                 </div>
                 <div className="cp-email-detail-to">
                   发给 me <ChevronDown size={14} />

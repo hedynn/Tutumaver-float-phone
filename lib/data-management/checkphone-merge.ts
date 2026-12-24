@@ -54,6 +54,74 @@ function rows(value: unknown): Data[] {
   return value;
 }
 
+// Validate all known collection scopes before *any* import mode writes.
+// Native video references may repeat an ID in distinct sections; ordinary
+// records must be unique inside their own list, including nested comments.
+function validateRows(section: string, collection: Data[]): void {
+  const seen = new Set<string>();
+  for (const row of collection) {
+    const id = row.id;
+    if (section === "nativeRefs" && (typeof id !== "string" || !id.trim() ||
+        !["history","watchLater","likedVideos"].includes(String(row.section)))) {
+      throw new Error("查手机备份的作品引用不完整，保留本机内容");
+    }
+    // Older snapshots may omit an ID; preserve that compatibility explicitly.
+    if (id !== undefined && id !== null && typeof id !== "string")
+      throw new Error("查手机备份记录 ID 格式无效，保留本机内容");
+    if (typeof id === "string" && id.trim()) {
+      const domain = section === "nativeRefs" ? `${id}:${row.section}` : id;
+      if (seen.has(domain)) throw new Error("查手机备份同一区域有重复 ID，保留本机内容");
+      seen.add(domain);
+    }
+    for (const child of CHILD_COLLECTIONS) if (Object.hasOwn(row,child)) validateRows(child,rows(row[child]));
+  }
+}
+
+// Only archives with missing IDs need row fingerprints during explicit
+// overwrite. Normal merge already fingerprints rows to support stable aliases.
+export function hasLegacyCheckPhoneIds(snapshot: Snapshot): boolean {
+  const missing = (collection: Data[]): boolean => collection.some(row =>
+    typeof row.id !== "string" || !row.id.trim() ||
+    CHILD_COLLECTIONS.some(child => Object.hasOwn(row,child) && missing(rows(row[child]))));
+  return APP_ROWS[snapshot.appId].some(section => missing(rows(snapshot.payload[section])));
+}
+
+// Direct restore / first import needs the same legacy-ID recovery as merge,
+// without otherwise merging or changing valid archive data. Keep the original
+// row fingerprint in the existing alias format, so replay after a local edit
+// can recognize the exact archived row rather than create a second copy.
+export function withLegacyCheckPhoneIds(snapshot: Snapshot, origins?: Origins): Snapshot {
+  function assign(section:string,collection:Data[]): Data[] {
+    const used = new Set(collection.flatMap(row=>typeof row.id==="string" && row.id.trim() ? [row.id] : []));
+    let changed=false;
+    const next=collection.map((row,index)=>{
+      let out=row;
+      if (typeof row.id!=="string" || !row.id.trim()) {
+        const base=`legacy-${section}-${index+1}`;
+        const provenance=origins?.get(row);
+        const preferred=provenance ? `${base}~backup-${provenance}` : base;
+        let id=preferred,suffix=0;
+        while(used.has(id))id=`${preferred}~backup-${++suffix}`;
+        used.add(id);
+        out={...row,id};
+      }
+      for(const child of CHILD_COLLECTIONS) if(Object.hasOwn(row,child)) {
+        const before=rows(row[child]),after=assign(child,before);
+        if(after!==before)out={...out,[child]:after};
+      }
+      if(out!==row)changed=true;
+      return out;
+    });
+    return changed?next:collection;
+  }
+  let payload=snapshot.payload;
+  for (const section of APP_ROWS[snapshot.appId]) if(Object.hasOwn(payload,section)) {
+    const before=rows(payload[section]),after=assign(section,before);
+    if(after!==before)payload={...payload,[section]:after};
+  }
+  return payload===snapshot.payload?snapshot:{...snapshot,payload};
+}
+
 export function validateCheckPhoneSnapshot(key: unknown, value: unknown): asserts value is Snapshot {
   if (!record(value) || typeof value.characterId !== "string" || !value.characterId
     || typeof value.appId !== "string" || !Object.hasOwn(APP_ROWS, value.appId)
@@ -61,7 +129,7 @@ export function validateCheckPhoneSnapshot(key: unknown, value: unknown): assert
     || !record(value.payload)) throw new Error("查手机快照的角色、应用或数据无法匹配，未导入该快照");
   const known = APP_ROWS[value.appId as CheckPhoneAppId].filter(section => Object.hasOwn(value.payload as Data, section));
   if (!known.length) throw new Error("这份查手机快照的应用数据格式未识别，未导入该快照");
-  for (const section of known) rows((value.payload as Data)[section]);
+  for (const section of known) validateRows(section,rows((value.payload as Data)[section]));
 }
 
 /** Fingerprint each actual backup row, not its entire app snapshot. Run before
@@ -219,7 +287,10 @@ function mergeCollection(
   const archiveOrder: Array<Data | number> = [];
   const map = new Map<string, string>();
   allLinks.set(section, map);
-  const archiveIds = new Set<string>();
+  // Missing-ID aliases must never take a legitimate ID supplied by a later
+  // row of this same archive, even before that row has been processed.
+  const archiveValidIds = new Set(archive.flatMap(row =>
+    typeof row.id === "string" && row.id.trim() ? [row.id] : []));
   const commentRows = section === "comments" ? new Map(archive.filter(row => typeof row.id === "string").map(row => [row.id, row])) : undefined;
   const aliasOf = (base: string, row: Data) => {
     const provenance = origins?.get(row);
@@ -240,14 +311,8 @@ function mergeCollection(
     return exact.length === 1 ? exact[0].id : undefined;
   };
   for (const [archiveIndex, source] of archive.entries()) {
-    const oldId = typeof source.id === "string" && source.id ? source.id : "";
+    const oldId = typeof source.id === "string" && source.id.trim() ? source.id : "";
     const nativeRef = section === "nativeRefs";
-    const domainKey = nativeRef ? `${oldId}:${source.section}` : oldId;
-    if (domainKey && archiveIds.has(domainKey)) throw new Error("查手机备份同一区域有重复 ID，保留本机内容");
-    if (domainKey) archiveIds.add(domainKey);
-    if (nativeRef && (!oldId || !["history", "watchLater", "likedVideos"].includes(String(source.section)))) {
-      throw new Error("查手机备份的作品引用不完整，保留本机内容");
-    }
     const incoming = { ...source };
     for (const field of Object.keys(REFERENCES)) remap(incoming, field, allLinks);
     // The same exact backup can recover a deliberately removed row, while
@@ -255,7 +320,8 @@ function mergeCollection(
     // This is row identity, not a whole-archive "already imported" shortcut.
     const base = oldId || `legacy-${section}-${archiveIndex + 1}`;
     const alias = aliasOf(base, source);
-    const candidates = aliases.get(base.replace(ALIAS, "")) ?? [];
+    const candidates = (aliases.get(base.replace(ALIAS, "")) ?? []).filter(row =>
+      !!oldId || typeof row.id !== "string" || !archiveValidIds.has(row.id));
     const sameCommentTarget = (row: Data) => {
       const ref = incoming.replyToCommentId;
       const target = resolvedCommentTarget(ref);
@@ -301,7 +367,10 @@ function mergeCollection(
       next[offsets.get(prior)!] = combined;
       continue;
     }
-    let id = base;
+    // A missing ID has no stable archive identity of its own. Use the
+    // content-derived alias even when its positional base is not occupied.
+    // Existing, valid IDs keep their prior resolution path unchanged.
+    let id = oldId ? base : alias ?? base;
     const sameShared = oldId && shared?.owners.get(oldId);
     if (sameShared && !localIds.has(sameShared.target) && sameContainer(section, sameShared.source, source)) {
       id = sameShared.target;
@@ -309,9 +378,10 @@ function mergeCollection(
     if (!nativeRef) {
       let suffix = 0;
       const reusableShared = sameShared && id === sameShared.target && !localIds.has(id) && sameContainer(section, sameShared.source, source);
-      if (!reusableShared && used.has(id)) {
+      const occupied = (candidate: string) => used.has(candidate) || (!oldId && archiveValidIds.has(candidate));
+      if (!reusableShared && occupied(id)) {
         id = alias ?? `${base}~backup-${++suffix}`;
-        while (used.has(id)) id = `${alias ?? base}~backup-${++suffix}`;
+        while (occupied(id)) id = `${alias ?? base}~backup-${++suffix}`;
       }
       used.add(id);
       localIds.add(id);

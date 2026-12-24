@@ -1,8 +1,7 @@
 "use client";
 
 import { usePhoneHistory } from "./checkphone-history";
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
-import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, Heart, RefreshCw, Search, Trash2, Truck, ShoppingCart, Home, Star, Plus, type LucideIcon } from "lucide-react";
@@ -197,7 +196,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
 
   const payload = snapshot?.payload ?? null;
   const dateOf = (order: CheckPhoneShoppingPayload["orders"][number]) =>
-    checkPhoneRecordDate(checkPhoneHistoricalDayFromId(order.id) || order.timeLabel, snapshot?.updatedAt || snapshot?.generatedAt);
+    checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(order,order.timeLabel) || order.timeLabel, snapshot?.updatedAt || snapshot?.generatedAt);
   const orders = sortCheckPhoneRecords(payload?.orders ?? [], order => dateOf(order).order);
   const homeSections = payload ? [
     { key:"recommendations", title:"Recommended For You", items:payload.recommendations ?? [] },

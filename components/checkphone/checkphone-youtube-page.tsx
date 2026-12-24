@@ -1,6 +1,5 @@
 "use client";
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
-import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {YtbVideoShelf,YtbVideoHub,useYtbVideos} from '@/components/ytb/ytb-videos';
@@ -70,7 +69,7 @@ function formatYoutubeTime(iso: string): string {
 }
 
 function youtubeDateOrder(video: Pick<YoutubeVideo, "id" | "createdAt">) {
-  return checkPhoneRecordDate(checkPhoneHistoricalDayFromId(video.id) || video.createdAt).order;
+  return checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(video,video.createdAt) || video.createdAt).order;
 }
 
 function formatYoutubeDateHeading(day: number | null): string {
@@ -225,7 +224,7 @@ function VideoCard({
             <MoreVertical size={17} strokeWidth={2.3} />
           </div>
           <p>{video.channelName} · {formatYoutubePlayCount(video.playCount)}</p>
-          <time>{checkPhoneHistoricalDayFromId(video.id) || formatYoutubeTime(video.createdAt)}</time>
+          <time>{checkPhoneHistoricalDisplayDay(video,video.createdAt) || formatYoutubeTime(video.createdAt)}</time>
           {"liveTag" in video&&video.liveTag?<span>{video.liveTag}</span>:null}
           {"progressLabel" in video ? <span>{video.progressLabel}</span> : null}
         </div>

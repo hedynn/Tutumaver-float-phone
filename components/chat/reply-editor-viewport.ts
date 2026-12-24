@@ -1,6 +1,30 @@
+/** Keep the native whole-reply editor out of a Kakao room stylesheet, but inside
+ * its own kept-alive chat layer. Non-Kakao and offline CSS remain untouched. */
+export function resolveReplyEditorHost(room: HTMLElement | null, kakaoSkin: "flat" | "glass" | null, offline: boolean) {
+    return !offline && kakaoSkin ? room?.parentElement ?? null : null;
+}
+
+export type ReplyEditorSelection = {
+    id: string;
+    start: number;
+    end: number;
+    direction: "forward" | "backward" | "none";
+    scrollTop: number;
+};
+
+export function captureReplyEditorSelection(field: HTMLTextAreaElement, id: string): ReplyEditorSelection {
+    return { id, start: field.selectionStart, end: field.selectionEnd,
+        direction: field.selectionDirection ?? "none", scrollTop: field.scrollTop };
+}
+
+export function restoreReplyEditorSelection(field: HTMLTextAreaElement, id: string, saved: ReplyEditorSelection | null) {
+    if (saved?.id !== id) return;
+    field.setSelectionRange(saved.start, saved.end, saved.direction);
+    field.scrollTop = saved.scrollTop;
+}
+
 // The textarea is the only scroller. A visual viewport pan is not a keyboard resize.
-export function mountReplyEditorViewport(layer: HTMLElement, field: HTMLTextAreaElement) {
-    const room = layer.parentElement;
+export function mountReplyEditorViewport(layer: HTMLElement, field: HTMLTextAreaElement, room = layer.parentElement) {
     if (!room) return;
     const viewport = window.visualViewport;
     let frame = 0;

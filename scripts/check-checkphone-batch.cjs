@@ -38,12 +38,12 @@ imports["./kv-db"] = {
 };
 for (const name of ["browser-video-share", "phone-reconcile", "reverse-phone-state", "secret-phone-inspection", "checkphone-play", "prompt-time"]) imports["./" + name] = {};
 const config = imports["./checkphone-config"] = compile(read("lib/checkphone-config.ts"));
+imports["./checkphone-record-date"]=compile(read("lib/checkphone-record-date.ts"));
 imports["./checkphone-history"] = compile(read("lib/checkphone-history.ts"));
 imports["./bilingual-prompt-defaults"] = {};
 imports["./checkphone-settings"] = compile(read("lib/checkphone-settings.ts"));
 const storage = imports["./checkphone-storage"] = compile(read("lib/checkphone-storage.ts"));
 const tracker = imports["./checkphone-refresh-tracker"] = compile(read("lib/checkphone-refresh-tracker.ts"));
-imports["./checkphone-record-date"]=compile(read("lib/checkphone-record-date.ts"));
 const historical = imports["./checkphone-historical-run"] = compile(read("lib/checkphone-historical-run.ts"));
 let historicalBound, historicalContinuity;
 const source = read("lib/checkphone-engine.ts");

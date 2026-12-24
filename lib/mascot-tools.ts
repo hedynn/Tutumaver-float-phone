@@ -1999,22 +1999,13 @@ async function persistStorySchemeRepo(
     repo: import("./story-storage").StorySchemeRepository,
     kind: "status" | "theater",
     activateId: string | undefined,
-    settings: StoryCharacterSettings | undefined,
+    expectedSchemes: StoryTailScheme[],
 ): Promise<void> {
-    const { saveStorySchemeRepository, updateStorySession } = await import("./story-storage");
-    if (activateId && settings) {
-        updateStorySession(sessionId, {
-            settings: {
-                ...settings,
-                ...(kind === "status" ? { activeStatusSchemeId: activateId } : { activeTheaterSchemeId: activateId }),
-            },
-        });
-    }
-    // 保存仓库会派发 story-scheme-repo-updated；会话设置变化单独广播
-    saveStorySchemeRepository(repo);
-    if (activateId && typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("story-session-settings-updated", { detail: { sessionId } }));
-    }
+    const { commitStoryTailSchemes } = await import("./story-storage");
+    await commitStoryTailSchemes({
+        sessionId, kind, activeId: activateId, expectedSchemes,
+        schemes: kind === "status" ? repo.statusSchemes : repo.theaterSchemes,
+    });
 }
 
 function findStorySchemeByName(schemes: StoryTailScheme[], name: string | undefined, activeId: string): StoryTailScheme | null {
@@ -2112,7 +2103,7 @@ async function handleCreateStoryScheme(args: Record<string, unknown>, ctx: Masco
     if (kind === "status") repo.statusSchemes = [...repo.statusSchemes, scheme];
     else repo.theaterSchemes = [...repo.theaterSchemes, scheme];
     const activate = args.activate !== false;
-    await persistStorySchemeRepo(r.ok.sessionId, repo, kind, activate ? id : undefined, r.ok.settings);
+    await persistStorySchemeRepo(r.ok.sessionId, repo, kind, activate ? id : undefined, r.ok.schemes);
     return {
         name: NAME,
         success: true,
@@ -2126,7 +2117,7 @@ async function handleUpdateStoryScheme(args: Record<string, unknown>, ctx: Masco
     if (!kind) return { name: NAME, success: false, error: "kind 必须是 status（状态栏）或 theater（小剧场）" };
     const r = await storySchemeTarget(args, ctx, NAME);
     if (r.err) return r.err;
-    const { settings, repo, schemes, activeId } = r.ok;
+    const { repo, schemes, activeId } = r.ok;
     const target = findStorySchemeByName(schemes, args.schemeName as string | undefined, activeId);
     if (!target) {
         return { name: NAME, success: false, error: `找不到方案「${args.schemeName || ""}」。可先用 列出剧情方案 查看现有方案名。` };
@@ -2155,7 +2146,7 @@ async function handleUpdateStoryScheme(args: Record<string, unknown>, ctx: Masco
     if (kind === "status") repo.statusSchemes = nextSchemes;
     else repo.theaterSchemes = nextSchemes;
     const activate = args.activate === true || (updates.prompt || updates.renderHtml || updates.preview) && target.id === activeId;
-    await persistStorySchemeRepo(r.ok.sessionId, repo, kind, activate ? target.id : undefined, settings);
+    await persistStorySchemeRepo(r.ok.sessionId, repo, kind, activate ? target.id : undefined, r.ok.schemes);
     const changed = Object.keys(updates).join("、") || "无字段改动";
     return {
         name: NAME,
@@ -2181,23 +2172,9 @@ async function handleDeleteStoryScheme(args: Record<string, unknown>, ctx: Masco
     const nextSchemes = schemes.filter((item) => item.id !== target.id);
     if (kind === "status") repo.statusSchemes = nextSchemes;
     else repo.theaterSchemes = nextSchemes;
-    const nextActiveId = nextSchemes[0].id;
-    // 公用方案被删后，所有还选着它的角色都回落到剩余首个方案
-    const { loadStorySessions, updateStorySession } = await import("./story-storage");
-    for (const session of loadStorySessions()) {
-        const currentId = kind === "status" ? session.settings?.activeStatusSchemeId : session.settings?.activeTheaterSchemeId;
-        if (currentId !== target.id) continue;
-        updateStorySession(session.id, {
-            settings: {
-                ...session.settings,
-                ...(kind === "status" ? { activeStatusSchemeId: nextActiveId } : { activeTheaterSchemeId: nextActiveId }),
-            },
-        });
-        if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("story-session-settings-updated", { detail: { sessionId: session.id } }));
-        }
-    }
-    await persistStorySchemeRepo(r.ok.sessionId, repo, kind, undefined, undefined);
+    // The central commit preserves legacy appearance before replacing the
+    // shared repository and moves any explicitly deleted active choices.
+    await persistStorySchemeRepo(r.ok.sessionId, repo, kind, undefined, schemes);
     return {
         name: NAME,
         success: true,

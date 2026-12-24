@@ -2,6 +2,7 @@
 
 import type { StorySearchTarget } from "./story-search";
 import { readingCardStyle, readingKeys, readingLabels, type ReadingPalette, type ReadingColors, type ReadingKey } from "@/lib/story-reading-colors";
+import { storyPresetPromptEnabled } from "@/lib/story-preset-selection";
 import { DEFAULT_STORY_FOLD_TAGS } from "@/lib/story-fold-tags";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, PhotoIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/24/solid";
@@ -57,6 +58,7 @@ type StorySettingsPageProps = {
   onSettingsChange: (settings: StoryCharacterSettings) => void;
   /** 编辑公用仓库里的方案定义（新增/删除/改名/改内容都在这里落盘）。 */
   onSchemeRepoChange: (repo: StorySchemeRepository) => void;
+  onTailSchemesChange: (kind: "status" | "theater", schemes: StoryTailScheme[], activeId: string, expectedSchemes: StoryTailScheme[]) => Promise<void>;
   onTagsChange: (foldTags: string, contextExcludedTags: string) => void;
   onOpenCss: () => void;
   onRebuildCache: () => void;
@@ -217,10 +219,12 @@ function SchemeEditor({
   activeId: string;
   tag: string;
   contextNote: string;
-  onChange: (schemes: StoryTailScheme[], activeId: string) => void;
+  onChange: (schemes: StoryTailScheme[], activeId: string, expectedSchemes: StoryTailScheme[]) => Promise<void>;
 }) {
   const active = schemes.find((item) => item.id === activeId) || schemes[0];
   const [editorOpen, setEditorOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [expectedSchemes, setExpectedSchemes] = useState(schemes);
   const [draftSchemes, setDraftSchemes] = useState<StoryTailScheme[]>(schemes);
   const [draftId, setDraftId] = useState(active.id);
   const draft = draftSchemes.find((item) => item.id === draftId) || draftSchemes[0] || active;
@@ -237,12 +241,14 @@ function SchemeEditor({
     setDraftSchemes((items) => items.map((item) => item.id === draft.id ? { ...item, ...updates } : item));
   };
   const openEditor = () => {
+    setExpectedSchemes(schemes.map(item => ({ ...item })));
     setDraftSchemes(schemes.map((item) => ({ ...item })));
     setDraftId(active.id);
     setPreviewHtml(active.renderHtml || "");
     setEditorOpen(true);
   };
   const closeEditor = () => {
+    if (saving) return;
     setEditorOpen(false);
     setExpandedField(null);
   };
@@ -387,7 +393,17 @@ function SchemeEditor({
 
             <footer className="story-tail-editor-footer">
               <button type="button" onClick={closeEditor}>取消</button>
-              <button type="button" className="story-tail-editor-save" onClick={() => { onChange(draftSchemes, draft.id); closeEditor(); }}>保存并启用</button>
+              <button type="button" className="story-tail-editor-save" disabled={saving} onClick={async () => {
+                if (saving) return;
+                setSaving(true);
+                try {
+                  await onChange(draftSchemes, draft.id, expectedSchemes);
+                  setEditorOpen(false);
+                  setExpandedField(null);
+                } catch (error) {
+                  alert(error instanceof Error ? error.message : "保存失败，请重试");
+                } finally { setSaving(false); }
+              }}>保存并启用</button>
             </footer>
 
             {expandedField ? <TextExpandModal
@@ -602,7 +618,7 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
     () => (props.boundPreset?.prompts || []).filter((item) => !item.marker && item.content?.trim()),
     [props.boundPreset],
   );
-  const selectedPromptIds = normalized.enabledPresetPromptIds ?? availablePrompts.filter((item) => item.enabled).map((item) => item.identifier);
+  const selectedPromptIds = normalized.enabledPresetPromptIds ?? availablePrompts.filter((item) => props.boundPreset && storyPresetPromptEnabled(props.boundPreset, item)).map((item) => item.identifier);
 
   const patchSettings = (updates: Partial<StoryCharacterSettings>) => {
     props.onSettingsChange({ ...normalized, ...updates });
@@ -784,8 +800,8 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
         </SettingCard>
 
         <SettingCard title="剧情尾部" hint="状态栏与小剧场方案保存在公用仓库，所有角色共享；每个角色单独选择启用哪一套">
-          <SchemeEditor label="状态栏方案" schemes={repo.statusSchemes} activeId={normalized.activeStatusSchemeId!} tag="story_status" contextNote="进入上下文" onChange={(schemes, activeStatusSchemeId) => { patchRepo({ statusSchemes: schemes }); patchSettings({ activeStatusSchemeId }); }} />
-          <SchemeEditor label="小剧场方案" schemes={repo.theaterSchemes} activeId={normalized.activeTheaterSchemeId!} tag="story_theater" contextNote="默认不进上下文" onChange={(schemes, activeTheaterSchemeId) => { patchRepo({ theaterSchemes: schemes }); patchSettings({ activeTheaterSchemeId }); }} />
+          <SchemeEditor label="状态栏方案" schemes={repo.statusSchemes} activeId={normalized.activeStatusSchemeId!} tag="story_status" contextNote="进入上下文" onChange={(schemes, activeId, expected) => props.onTailSchemesChange("status", schemes, activeId, expected)} />
+          <SchemeEditor label="小剧场方案" schemes={repo.theaterSchemes} activeId={normalized.activeTheaterSchemeId!} tag="story_theater" contextNote="默认不进上下文" onChange={(schemes, activeId, expected) => props.onTailSchemesChange("theater", schemes, activeId, expected)} />
         </SettingCard>
 
         <SettingCard title="悬浮小手机" hint="开启后剧情正文右侧出现手机悬浮球">

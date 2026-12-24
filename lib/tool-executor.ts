@@ -1,3 +1,4 @@
+import {chatProtocolRegions,isChatProtocolStart} from "./chat-literal-regions";
 import type {
     CompositeToolConfig,
     CompositeToolPackageConfig,
@@ -278,9 +279,11 @@ export type ToolFetch = { actor?: string; name: string };
  */
 export function parseToolFetches(text: string): ToolFetch[] {
     const results: ToolFetch[] = [];
+    const protectedRegions = chatProtocolRegions(text);
     const pattern = /\[[""\u201C]?([^""\u201D\]]*?)[""\u201D]?\s*(?:获取指令|获取工具)[:：]\s*([^\]]+?)\s*\]/g;
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(text)) !== null) {
+        if (!isChatProtocolStart(protectedRegions,match.index)) continue;
         results.push({ actor: match[1]?.trim() || undefined, name: match[2].trim() });
     }
     return results;
@@ -406,11 +409,13 @@ export function findToolCallEnd(text: string, start: number): number | null {
 export function parseToolCalls(text: string): { cleanText: string; toolCalls: ToolCall[] } {
     const toolCalls: ToolCall[] = [];
     const spans: ParsedToolCallSpan[] = [];
+    const protectedRegions = chatProtocolRegions(text);
 
     let pos = 0;
     while (pos < text.length) {
         const start = text.indexOf("[", pos);
         if (start < 0) break;
+        if (!isChatProtocolStart(protectedRegions,start)) { pos = start + 1; continue; }
         const span = parseToolCallAt(text, start);
         if (!span) {
             pos = start + 1;

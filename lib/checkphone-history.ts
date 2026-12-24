@@ -1,4 +1,5 @@
 import type { CheckPhoneAppId } from "./checkphone-config";
+import { checkPhoneSectionEventDay } from "./checkphone-record-date";
 
 // Generation IDs often restart at 1. Match by content within a section, then
 // remap links in the incoming batch only. Retained objects keep their IDs.
@@ -47,7 +48,9 @@ function identity(key: string, row: Row) {
       item?.title ? [item.title, item.quantityLabel, item.priceLabel, item.subtitle] : item?.name || item);
     return typeof v === "string" ? v.normalize("NFKC").trim() : v;
   });
-  return JSON.stringify(parts.some(Boolean) ? parts : row);
+  const day = checkPhoneSectionEventDay(key,row);
+  // Never conflate a known event day with an undated or different-day event.
+  return JSON.stringify(day === undefined ? (parts.some(Boolean) ? parts : row) : [parts.some(Boolean) ? parts : row,day]);
 }
 type Links = Map<string, Map<string,string>>;
 function remap(row: Data, links: Links) {
@@ -71,7 +74,7 @@ function remap(row: Data, links: Links) {
 }
 
 // A regular refresh may merge new content into a historical row while
-// retaining its stable ID. Keep the record and display date, but never use the
+// retaining its stable ID. Keep the record, but never use the
 // now mixed-time content as evidence when simulating earlier history.
 function continuityAfterOrdinaryMerge(prior: Row, next: Row): Row {
   if (!/^history-(?:simulation|period):/.test(prior.id)) return next;

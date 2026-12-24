@@ -1,7 +1,7 @@
 "use client";
 
 import { usePhoneHistory } from "./checkphone-history";
-import { checkPhoneRecordDate } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate } from "@/lib/checkphone-record-date";
 import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { useEffect, useMemo, useState } from "react";
@@ -338,7 +338,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
                   <div className="cp-takeout-order-price">{formatAmount(order.amount)}</div>
                 </div>
                 <div className="cp-takeout-order-footer">
-                  <div className="cp-takeout-order-time">下单: {checkPhoneHistoricalDayFromId(order.id) ? checkPhoneRecordDate(checkPhoneHistoricalDayFromId(order.id)).label : formatCheckPhoneRelativeTime(order.createdAt)}</div>
+                  <div className="cp-takeout-order-time">下单: {checkPhoneHistoricalDisplayDay(order,order.createdAt) ? checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(order,order.createdAt)).label : formatCheckPhoneRelativeTime(order.createdAt)}</div>
                   <div className="cp-takeout-order-actions">
                     <div className="cp-takeout-btn">更多</div>
                     <div className="cp-takeout-btn cp-takeout-btn-primary">再来一单</div>

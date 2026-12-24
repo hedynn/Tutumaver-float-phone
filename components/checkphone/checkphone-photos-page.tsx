@@ -16,8 +16,7 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhonePhotos } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
-import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 
 type CheckPhonePhotosPageProps = {
   character: Character;
@@ -124,7 +123,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
   const photos = payload?.photos ?? [];
   const referenceIso = snapshot?.updatedAt ?? snapshot?.generatedAt;
   const photoDates = useMemo(
-    () => new Map((payload?.photos ?? []).map(photo => [photo.id, checkPhoneRecordDate(checkPhoneHistoricalDayFromId(photo.id) || photo.shotAtLabel, referenceIso)])),
+    () => new Map((payload?.photos ?? []).map(photo => [photo.id, checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(photo,photo.shotAtLabel) || photo.shotAtLabel, referenceIso)])),
     [payload?.photos, referenceIso],
   );
   const recentPhotos = useMemo(

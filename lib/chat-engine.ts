@@ -1,3 +1,4 @@
+import {readOnlineThinkingEnvelope} from "./chat-literal-regions";
 import { createChatReplyFilter } from "./chat-reply-filter";
 import { recordErrorDiagnostic } from "./error-diagnostics";
 import {nativeOnlineVoice} from './native-online-voice';
@@ -518,10 +519,10 @@ function mergeAppTags(base: string[] | undefined, extra: string[] | undefined, f
 
 /** 从输出正文中剥离思维链标签块（仅标签解析开启时用于清洗展示文本）。 */
 export function stripOnlineThinkingTag(rawOutput: string, tag: string): string {
-    if (!tag.trim()) return rawOutput;
-    return rawOutput
-        .replace(new RegExp(`<${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}>[\\s\\S]*?</${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}>`, "gi"), "")
-        .trim();
+    return readOnlineThinkingEnvelope(rawOutput,tag).text;
+}
+export function extractOnlineThinkingTag(rawOutput:string,tag:string):string {
+    return readOnlineThinkingEnvelope(rawOutput,tag).thinking;
 }
 
 /** 剔除预设配置的文本片段（如 <思考结束> 残留标签）。字面量删除，不走正则，避免编译/回溯开销。 */
@@ -1090,7 +1091,7 @@ export async function sendLLMStreamRequest(
         }
         let rawOutput = options?.skipTimestampStrip ? streamedContent.trim() : stripHallucinatedTimestamps(streamedContent.trim());
         rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
         const matchingCharacters = loadCharacters().filter(character => meta?.characterName === character.name || meta?.characterName === `Weverse:${character.name}` || meta?.characterName === `Weverse LIVE:${character.name}`);
         rawOutput = await translateGeneratedContent(rawOutput, pluginPurpose, options?.translationCharacterId || (options?.debugSessionId ? loadChatSessions().find(session => session.id === options.debugSessionId)?.contactId : undefined) || (matchingCharacters.length === 1 ? matchingCharacters[0].id : undefined), config, options?.signal);
 
@@ -1268,7 +1269,7 @@ export async function sendLLMRequest(
         }
 
         rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
         const matchingCharacters = loadCharacters().filter(character => meta?.characterName === character.name || meta?.characterName === `Weverse:${character.name}` || meta?.characterName === `Weverse LIVE:${character.name}`);
         rawOutput = await translateGeneratedContent(rawOutput, pluginPurpose, options?.translationCharacterId || (options?.debugSessionId ? loadChatSessions().find(session => session.id === options.debugSessionId)?.contactId : undefined) || (matchingCharacters.length === 1 ? matchingCharacters[0].id : undefined), config, options?.signal);
 
@@ -1529,7 +1530,7 @@ export async function sendLLMToolStreamRequest(
         }
         if (!reply.unresolvedDraft) {
             content = await applyChatPluginLlmResponse(content, pluginPurpose, options?.debugSessionId);
-            if(phoneOwner&&!options?.lettersRequestId)content=applyPhoneControl(phoneOwner,content);
+            if(phoneOwner&&!options?.lettersRequestId)content=applyPhoneControl(phoneOwner,content,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
         }
 
         const sanitizedMessages = request.messagesForLog.map(m => ({
@@ -1635,7 +1636,7 @@ export async function sendLLMToolRequest(
                 rawOutput = `<think>\n${parsed.reasoning}\n</think>\n\n${rawOutput}`;
             }
             rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-            if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+            if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
         }
 
         if (!rawOutput && parsed.toolCalls.length === 0) {
@@ -2205,9 +2206,8 @@ export async function buildChatPromptMessages(
         ? currentLetters()?.replyPromptPlan({ sessionId: session.id, requestId: options.lettersRequestId })
         : null;
     const initialPlan = readLettersPlan();
-    const dailyContact = initialPlan?.type === "proactive";
-    const proactiveAt = dailyContact ? initialPlan.scheduledAt : null;
-    const now = proactiveAt ? new Date(proactiveAt) : new Date();
+    const plannedAt = initialPlan?.scheduledAt ?? null;
+    const now = plannedAt ? new Date(plannedAt) : new Date();
     const promptTimeContext = buildCharacterTimeContext(character.timeZone, now);
     promptTimeContext.timeContext += routineConversationPrompt(character.id);
     const promptTimestampOptions = getPromptTimestampOptionsForTimeContext(promptTimeContext);
@@ -2293,11 +2293,11 @@ export async function buildChatPromptMessages(
         )
         : "";
 
-    // The asynchronous memory, images and plugins above are reused if a queued daily
-    // contact is promoted to a wake-up while this prompt is being prepared.
+    // The asynchronous memory, images and plugins above are reused if a queued
+    // request is promoted to a different planned time while this prompt is being prepared.
     const assembleBase = (referenceAt: number | null) => {
         const referenceDate = referenceAt ? new Date(referenceAt) : now;
-        const timeContext = referenceAt === proactiveAt ? promptTimeContext : buildCharacterTimeContext(character.timeZone, referenceDate);
+        const timeContext = referenceAt === plannedAt ? promptTimeContext : buildCharacterTimeContext(character.timeZone, referenceDate);
         if (timeContext !== promptTimeContext) timeContext.timeContext += routineConversationPrompt(character.id);
         const scheduleSummary = [buildCalendarScheduleMarker("character", character.id, getWeekStartIso(referenceDate), referenceAt ?? undefined),buildUserPublicCalendarContext(referenceAt ?? undefined)].filter(Boolean).join("\n");
         const currentSchedule = getCurrentCalendarScheduleForPrompt("character", character.id, referenceDate);
@@ -2305,7 +2305,7 @@ export async function buildChatPromptMessages(
         
         character,
         history: promptHistory,
-        separateReplyHistory: ordinaryTextChat || Boolean(proactiveAt && !session.isGroup && !isOfflineMode && resolvedAppId === "chat"),
+        separateReplyHistory: ordinaryTextChat || Boolean(plannedAt && !session.isGroup && !isOfflineMode && resolvedAppId === "chat"),
         preset,
         worldBooks,
         regexes,
@@ -2349,7 +2349,7 @@ export async function buildChatPromptMessages(
         nativeToolHistory: usesNativeActions,
         });
     };
-    const llmMessages = assembleBase(proactiveAt);
+    const llmMessages = assembleBase(plannedAt);
     const baseLength = llmMessages.length;
     if (resolvedAppId === "chat") llmMessages.push({role:"system",content:MUSIC_SHARE_FORMAT_INSTRUCTION});
     if (!session.isGroup && (resolvedAppId === "chat" || resolvedAppId === "phone")) {
@@ -2496,11 +2496,11 @@ export async function buildChatPromptMessages(
             : "";
         addOnlineTurnReminder(llmMessages, statusRegionCfg, Boolean(stickerTurn), localTime);
     }
-    const refreshLettersPrompt = dailyContact ? () => {
+    const refreshLettersPrompt = plannedAt !== null ? () => {
         const latest = readLettersPlan();
-        // Only the already-built daily request can be promoted in place; preserve
+        // Only the correlated planned request can be promoted in place; preserve
         // the task ID, host acceptance, and async retrieval results. No extra model call.
-        if (!latest || latest.scheduledAt === proactiveAt) return llmMessages;
+        if (!latest || latest.scheduledAt === plannedAt) return llmMessages;
         return [...assembleBase(latest.scheduledAt), ...llmMessages.slice(baseLength)];
     } : undefined;
     return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled, refreshLettersPrompt };
@@ -2761,7 +2761,7 @@ async function generateNativeChatCompletion(
         // 线上思维链标签解析：开启时从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
         let displayContent = result.content;
         if (onlineThinkingEnabled) {
-            const tagThinking = extractThinkingTag(displayContent, onlineThinkingTag);
+            const tagThinking = extractOnlineThinkingTag(displayContent, onlineThinkingTag);
             if (tagThinking) callbacks?.onReasoning?.(tagThinking);
             displayContent = stripOnlineThinkingTag(displayContent, onlineThinkingTag);
         }
@@ -2795,7 +2795,7 @@ async function generateNativeChatCompletion(
         await callbacks?.onNativeToolAssistantTurn?.({
             content: afterActionStrip,
             rawContent: displayContent,
-            reasoning: onlineThinkingEnabled ? (extractThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
+            reasoning: onlineThinkingEnabled ? (extractOnlineThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
             recoveredDraft,
             openRouterReasoningDetails: onlineThinkingEnabled ? undefined : result.openRouterReasoningDetails,
             toolCalls: result.toolCalls,
@@ -3152,6 +3152,7 @@ async function generateChatCompletionCore(
                 userName: userIdentity?.name,
                 regexes,
                 request: buildProviderRequest(config, preset, toLlmRequestMessages(bailoutMessages)),
+                replyThinkingTag: preset?.online_thinking_enabled ? preset.online_thinking_tag?.trim() || "thinking" : undefined,
                 replyAfter: replyAfterMessage
                     ? { localMessageId: replyAfterMessage.id, createdAt: replyAfterMessage.createdAt }
                     : undefined,
@@ -3247,7 +3248,7 @@ async function generateChatCompletionCore(
 
         // 线上思维链标签解析：开启时每轮从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
         if (onlineThinking.enabled) {
-            const tagThinking = extractThinkingTag(filteredOutput, onlineThinking.tag);
+            const tagThinking = extractOnlineThinkingTag(filteredOutput, onlineThinking.tag);
             if (tagThinking) {
                 onlineThinking.reasoning = tagThinking;
                 callbacks?.onReasoning?.(tagThinking);
@@ -3478,7 +3479,7 @@ async function generateChatCompletionCore(
                     throwIfAborted(options?.signal);
                     // 线上思维链标签解析：开启时从正文提取 <tag> 思维链并剥离标签
                     if (onlineThinking.enabled) {
-                        const tagThinking = extractThinkingTag(finalOutput, onlineThinking.tag);
+                        const tagThinking = extractOnlineThinkingTag(finalOutput, onlineThinking.tag);
                         if (tagThinking) callbacks?.onReasoning?.(tagThinking);
                         finalOutput = stripOnlineThinkingTag(finalOutput, onlineThinking.tag);
                     }

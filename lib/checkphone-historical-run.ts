@@ -1,4 +1,4 @@
-import { checkPhoneRecordDate } from "./checkphone-record-date";
+import { checkPhoneRecordDate, checkPhoneEventDay, checkPhoneHistoricalDayFromId } from "./checkphone-record-date";
 import type { MemoryEntry } from "./memory-types";
 import type { CheckPhoneAppId, CheckPhoneTelegramPayload, CheckPhoneTakeoutPayload, CheckPhoneChatPayload, CheckPhoneChatBubble, CheckPhoneMessagesPayload, CheckPhonePhonePayload, CheckPhoneBilibiliPayload, CheckPhoneYoutubePayload, CheckPhoneSteamPayload, CheckPhoneReadingPayload, CheckPhoneMusicPayload, CheckPhoneDouyinPayload, CheckPhoneInstagramPayload, CheckPhoneXiaohongshuPayload, CheckPhoneWeiboPayload, CheckPhoneEmailPayload, CheckPhoneShoppingPayload, CheckPhoneBrowserPayload, CheckPhoneNotesPayload, CheckPhonePhotosPayload, CheckPhoneRedditPayload, CheckPhoneDoubanPayload, CheckPhoneSnapshot } from "./checkphone-config";
 
@@ -41,9 +41,7 @@ function checkedDay(value: string) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0,10) === value ? value : "";
 }
 
-export function checkPhoneHistoricalDayFromId(id: string) {
-  return id.match(/^history-simulation:(\d{4}-\d{2}-\d{2}):/)?.[1] ?? "";
-}
+export { checkPhoneHistoricalDayFromId } from "./checkphone-record-date";
 
 // The browsing page is a local fictional reader, not a web fetch. Preserve a
 // valid model-provided address for its appearance/classifier, without accepting
@@ -393,7 +391,7 @@ function appendHistoricalCommunications(
   const old=current?.payload as CheckPhonePhonePayload|undefined,n=incoming as CheckPhonePhonePayload,prior=old?.recents??[];
   const ids=new Set([...prior,...(old?.contacts??[]),...(old?.voicemails??[])].map(r=>r.id));
   const signature=(r:CheckPhonePhonePayload["recents"][number],day:string)=>JSON.stringify([historicalNameKey(r.name),day,r.direction,r.summary.normalize("NFKC").trim()]);
-  const seen=new Set(prior.map(r=>signature(r,checkPhoneHistoricalDayFromId(r.id)||explicitCommunicationDay(r.createdAt))));
+  const seen=new Set(prior.map(r=>signature(r,checkPhoneEventDay(r,r.createdAt))));
   const fresh:CheckPhonePhonePayload["recents"]=[];
   for(const row of n.recents??[]){
     const day=explicitCommunicationDay(row.createdAt),sig=signature(row,day);
@@ -464,14 +462,15 @@ export function appendCheckPhoneHistoricalRun(
   }
   function appendRows<T extends {id:string}>(
     prior: readonly T[], rows: readonly T[], stamp: ((row:T)=>string) | null, subject:(row:T)=>[string,string],
-    transform:(row:T,id:string,day:string)=>T, reserved: Set<string> = new Set(),
+    transform:(row:T,id:string,day:string)=>T, reserved: Set<string> = new Set(), distinctDays = false,
   ) {
     for (const row of prior) reserved.add(row.id);
-    const keys = new Set(prior.map(row=>key(...subject(row))));
+    const fingerprintOf = (row:T,day:string) => distinctDays ? JSON.stringify([key(...subject(row)),day]) : key(...subject(row));
+    const keys = new Set(prior.map(row=>fingerprintOf(row,distinctDays && stamp ? checkPhoneEventDay(row,stamp(row)) : "")));
     const added:T[]=[];
     for (const row of rows) {
       const day = stamp ? historyDay(stamp(row)) : "";
-      const fingerprint = key(...subject(row));
+      const fingerprint = fingerprintOf(row,day);
       if ((stamp && !inRange(day)) || keys.has(fingerprint)) { rejected++; continue; }
       keys.add(fingerprint);
       let id = stamp ? "history-simulation:" + day + ":" + row.id : `history-period:${period.start}:${period.end}:${row.id}`;
@@ -509,7 +508,7 @@ export function appendCheckPhoneHistoricalRun(
         group.count++;
         if (day > group.updatedLabel) group.updatedLabel=day;
         return {...p,id,albumId:group.id,shotAtLabel:day};
-      });
+      }, new Set(), true);
     const grouped = [...groups.values()];
     return {payload:{...(old ?? {headerTitle:next.headerTitle,headerSubtitle:next.headerSubtitle}),
       albums:[...albums,...grouped],photos:[...prior,...added]},added:added.length,rejected};
@@ -520,9 +519,9 @@ export function appendCheckPhoneHistoricalRun(
     const posts=old?.posts ?? [],comments=old?.comments ?? [];
     const reserved=new Set([...posts,...comments].map(row=>row.id));
     const freshPosts=appendRows(posts,next.posts ?? [],r=>r.createdAt,r=>[r.title,r.body],
-      (r,id,day)=>({...r,id,createdAt:stableDate(day)}),reserved);
+      (r,id,day)=>({...r,id,createdAt:stableDate(day)}),reserved,true);
     const freshComments=appendRows(comments,next.comments ?? [],r=>r.createdAt,r=>[r.postTitle,r.body],
-      (r,id,day)=>({...r,id,createdAt:stableDate(day)}),reserved);
+      (r,id,day)=>({...r,id,createdAt:stableDate(day)}),reserved,true);
     const base=old ?? {headerTitle:next.headerTitle,headerSubtitle:next.headerSubtitle,profile:next.profile};
     return {payload:{...base,posts:[...posts,...freshPosts],comments:[...comments,...freshComments]},
       added:freshPosts.length+freshComments.length,rejected};
@@ -533,7 +532,7 @@ export function appendCheckPhoneHistoricalRun(
     const activities = old?.activities ?? [];
     rejected += (next.myGroups?.length ?? 0)+(next.repliedTopics?.length ?? 0)+(next.publishedTopics?.length ?? 0);
     const added=appendRows(activities,next.activities ?? [],r=>r.createdAt,r=>[r.title,r.body],
-      (r,id,day)=>({...r,id,createdAt:stableDate(day)}));
+      (r,id,day)=>({...r,id,createdAt:stableDate(day)}),new Set(),true);
     const base=old ?? {headerTitle:next.headerTitle,headerSubtitle:next.headerSubtitle,profile:next.profile};
     return {payload:{...base,activities:[...activities,...added]},added:added.length,rejected};
   }
@@ -581,7 +580,7 @@ export function appendCheckPhoneHistoricalRun(
     const old=current?.payload as CheckPhoneBilibiliPayload | undefined, incoming=nextAs<CheckPhoneBilibiliPayload>();
     const history=old?.watchHistory??[], saved=old?.favorites??[];
     const ids=new Set([...history,...saved].map(r=>r.id));
-    const watched=appendRows(history,incoming.watchHistory??[],r=>r.createdAt,r=>[r.title,r.upName+"\n"+r.visualDescription],dateRow,ids);
+    const watched=appendRows(history,incoming.watchHistory??[],r=>r.createdAt,r=>[r.title,r.upName+"\n"+r.visualDescription],dateRow,ids,true);
     const favorites=appendRows(saved,incoming.favorites??[],r=>r.createdAt,r=>[r.title,r.upName+"\n"+r.visualDescription],dateRow,ids);
     return {payload:{...(old??{headerTitle:incoming.headerTitle,headerSubtitle:incoming.headerSubtitle}),watchHistory:[...history,...watched],favorites:[...saved,...favorites]},added:watched.length+favorites.length,rejected};
   }
@@ -590,7 +589,7 @@ export function appendCheckPhoneHistoricalRun(
     const ids=new Set([...(old?.watchHistory??[]),...(old?.watchLater??[]),...(old?.likedVideos??[])].map(r=>r.id));
     const localVideo=<T extends {id:string;createdAt:string}>(r:T,id:string,day:string)=>({...dateRow(r,id,day),videoId:undefined,liveId:undefined,liveTag:undefined,cover:undefined});
     const history=old?.watchHistory??[], later=old?.watchLater??[], liked=old?.likedVideos??[];
-    const watched=appendRows(history,incoming.watchHistory??[],r=>r.createdAt,r=>[r.title,r.channelName],localVideo,ids);
+    const watched=appendRows(history,incoming.watchHistory??[],r=>r.createdAt,r=>[r.title,r.channelName],localVideo,ids,true);
     const saved=appendRows(later,incoming.watchLater??[],r=>r.createdAt,r=>[r.title,r.channelName],localVideo,ids);
     const likes=appendRows(liked,incoming.likedVideos??[],r=>r.createdAt,r=>[r.title,r.channelName],localVideo,ids);
     return {payload:{...(old??{headerTitle:incoming.headerTitle,headerSubtitle:incoming.headerSubtitle}),watchHistory:[...history,...watched],watchLater:[...later,...saved],likedVideos:[...liked,...likes]},added:watched.length+saved.length+likes.length,rejected};
@@ -686,7 +685,7 @@ export function appendCheckPhoneHistoricalRun(
     let total=0;
     for(const k of sections){
       const prior=old?.[k]??[];
-      const rows=appendRows(prior,n[k]??[],r=>r.createdAt,r=>[r.title,r.caption],(r,id,day)=>{const comments=nested(r.comments??[],id,day);return {...dateRow(r,id,day),comments,commentCount:commentTotal(r.commentCount,comments)};},ids);
+      const rows=appendRows(prior,n[k]??[],r=>r.createdAt,r=>[r.title,r.caption],(r,id,day)=>{const comments=nested(r.comments??[],id,day);return {...dateRow(r,id,day),comments,commentCount:commentTotal(r.commentCount,comments)};},ids,k==="works");
       payload[k]=[...prior,...rows];total+=rows.length;
     }
     return {payload,added:total,rejected};
@@ -697,7 +696,7 @@ export function appendCheckPhoneHistoricalRun(
     const rows=appendRows(prior,n.posts??[],r=>r.createdAt,r=>[r.caption,r.imageDescription??""],(r,id,day)=>{
       const comments=nested(r.comments??[],id,day);
       return {...dateRow(r,id,day),comments,commentCount:commentTotal(r.commentCount,comments)};
-    },new Set((old?.highlights??[]).map(r=>r.id)));
+    },new Set((old?.highlights??[]).map(r=>r.id)),true);
     const highlights=old?.highlights??[];
     const saved=appendRows(highlights,n.highlights??[],null,r=>[r.title,r.description],periodRow,new Set([...prior,...rows].map(r=>r.id)));
     return {payload:{...(old??{headerTitle:n.headerTitle,headerSubtitle:n.headerSubtitle,profile:{name:"Instagram",username:"",bio:"",followingCount:0,followerCount:0}}),posts:[...prior,...rows],highlights:[...highlights,...saved]},added:rows.length+saved.length,rejected};
@@ -741,7 +740,7 @@ export function appendCheckPhoneHistoricalRun(
     };
     const redact=(text:string)=>text.replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi,value=>fictional(value)||"[模拟地址]");
     const rows=appendRows(prior,inbox.map(r=>({...r,body:redact(r.body),subject:redact(r.subject),preview:redact(r.preview??"")})),r=>r.timeLabel,r=>[r.subject,r.body],
-      (r,id,day)=>({...r,id,timeLabel:day,senderAddress:fictional(r.senderAddress??""),recipientLabel:redact(r.recipientLabel||"本地收件箱"),unread:false,attachmentLabel:r.attachmentLabel?redact(r.attachmentLabel):undefined}));
+      (r,id,day)=>({...r,id,timeLabel:day,senderAddress:fictional(r.senderAddress??""),recipientLabel:redact(r.recipientLabel||"本地收件箱"),unread:false,attachmentLabel:r.attachmentLabel?redact(r.attachmentLabel):undefined}),new Set(),true);
     return {payload:{...(old??{headerTitle:n.headerTitle,headerSubtitle:n.headerSubtitle}),emails:[...prior,...rows]},added:rows.length,rejected};
   }
   if (app==="shopping") {
@@ -794,11 +793,12 @@ export function appendCheckPhoneHistoricalRun(
   const next = incoming as CheckPhoneBrowserPayload;
   const prior = old?.history ?? [], bookmarks = old?.bookmarks ?? [];
   const ids = new Set([...prior,...bookmarks].map(row=>row.id));
-  const keys = new Set(prior.map(row=>key(row.title,row.content)));
+  const browserFingerprint=(row:CheckPhoneBrowserPayload["history"][number],day:string)=>JSON.stringify([key(row.title,row.content),recalledBrowserUrlLabel(row.urlLabel),day]);
+  const keys = new Set(prior.map(row=>browserFingerprint(row,checkPhoneEventDay(row,row.createdAt))));
   const added: CheckPhoneBrowserPayload["history"] = [];
   for (const row of next.history ?? []) {
     const day = historyDay(row.createdAt);
-    const fingerprint = key(row.title,row.content);
+    const fingerprint = browserFingerprint(row,day);
     if (!inRange(day) || keys.has(fingerprint)) { rejected++; continue; }
     keys.add(fingerprint);
     let id = "history-simulation:" + day + ":" + row.id;

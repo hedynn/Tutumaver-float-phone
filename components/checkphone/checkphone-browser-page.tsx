@@ -1,7 +1,6 @@
 "use client";
 
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
-import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import "@/styles/reader-pages.css";
 import { BrowserApp } from "@/components/browser/browser-app";
@@ -783,7 +782,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
   const siteIndex = useMemo(() => indexSites([...(payload?.history ?? []), ...(payload?.bookmarks ?? [])]), [payload]);
   const siteOf = (item: SafariPageItem) => siteIndex.get(item) ?? identifySite(item);
   const dateOf = (item: CheckPhoneBrowserPayload["history"][number]) =>
-    checkPhoneRecordDate(checkPhoneHistoricalDayFromId(item.id) || item.createdAt, snapshot?.updatedAt || snapshot?.generatedAt);
+    checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(item,item.createdAt) || item.createdAt, snapshot?.updatedAt || snapshot?.generatedAt);
   const history = sortCheckPhoneRecords(payload?.history ?? [], item => dateOf(item).order);
   const bookmarks = payload?.bookmarks ?? [];
   const query = searchText.trim().toLocaleLowerCase();

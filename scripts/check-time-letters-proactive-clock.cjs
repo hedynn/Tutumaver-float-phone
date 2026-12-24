@@ -128,6 +128,35 @@ global.fetch=async (url,init)=>{
   assert.equal(Date.parse(promotedRows[0].createdAt),wakeAt);
   assert.equal(calls.length,3,"one provider call per actual task");
   console.log("PASS: same-ID promotion uses updated macros, calendar and saved clock in one provider call");
+  // Every correlated delivery uses the same immutable planned clock. The
+  // scheduler chooses it; prompt assembly must not silently substitute now.
+  for(const type of ["commitment","commitment_followup","commitment_recovery","context_followup","personal_routine_wakeup"]){
+    const name="planned-"+type;queue(name);
+    const pending=storage[key].pendingNativeReplies[sid];
+    pending.type=type;pending.instruction="TASK_"+type+" 2020-12-24 06:17";
+    output="[状态栏]\n心情=平静\n[/状态栏]\n我来了。";
+    const callCount=calls.length;
+    assert.deepEqual(await a.requestBackgroundChatReply(sid,name),{ok:true});
+    assert.equal(calls.length,callCount+1);
+    const prompt=calls.at(-1)[1].messages.map(m=>typeof m.content==="string"?m.content:JSON.stringify(m.content)).join("\n");
+    assert.match(prompt,new RegExp("TASK_"+type));
+    assert.match(prompt,/fixture clock=2020年12月24日06:17; weekday=星期四/);
+    assert.match(prompt,/当前查看周起始日期：2020-12-21/);
+    assert.match(prompt,/当前正在进行的日程：06:00-07:00 @样本 回归清晨日程/);
+    assert.doesNotMatch(prompt,/ROLE_FUTURE_SECRET|USER_FUTURE_SECRET/);
+    assert.equal(Date.parse(a.loadChatMessages(sid).find(m=>m.lettersRequestId===name).createdAt),morning);
+  }
+  // A same-ID tool continuation builds a fresh provider payload. The stored
+  // promptInjected flag cannot suppress the actual instruction in that payload.
+  queue("continued");
+  storage[key].pendingNativeReplies[sid].type="commitment";
+  storage[key].pendingNativeReplies[sid].instruction="TASK_MULTISTEP";
+  const transform=messages=>engine.beforeRequest({sessionId:sid,requestId:"continued",lettersRequestId:"continued",purpose:"chat",messages});
+  for(const messages of [[{role:"system",content:"BASE"}],[{role:"system",content:"BASE"}],[{role:"system",content:"TASK_MULTISTEP"},{role:"system",content:"BASE"}]]){
+    const sent=transform(messages);
+    assert.equal(sent.messages.filter(m=>m.role==="system"&&m.content==="TASK_MULTISTEP").length,1);
+  }
+  console.log("PASS all planned task types consistent macros, calendar, storage; fresh same-ID tool payload injects instruction exactly once");
   dom.window.close();
   process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -24,12 +24,14 @@ import { parseStoryResponse } from "./story-parser";
 import { longShotTailTags, resolveLongShotPrompt, resolveStoryLongShot } from "./story-long-shot";
 import { STORY_PARSER_VERSION } from "./story-parser";
 import {
-  loadStoryMessages, replaceStoryMessages, resolveActiveStorySchemes,
+  loadStoryMessages, replaceStoryMessages, resolveActiveStorySchemes, snapshotStoryTailRender,
   STORY_DEFAULT_STATUS_SCHEME, STORY_DEFAULT_STATUS_HTML_SCHEME,
   STORY_DEFAULT_THEATER_SCHEME, STORY_DEFAULT_FURRY_THEATER_SCHEME,
-  type StoryCharacterSettings, type StoryMessage, type StoryTailScheme,
+  type StoryCharacterSettings, type StoryMessage, type StoryTailScheme, type StoryTailRenderSnapshot,
 } from "./story-storage";
-import type { ChatMessage } from "./chat-storage";
+import { loadChatSessions, type ChatMessage } from "./chat-storage";
+import { formatStoryPhoneContext, loadStoryPhoneMessages } from "./story-phone-context";
+import { selectStoryPresetPrompts } from "./story-preset-selection";
 import { MacroEngine } from "./macro-engine";
 
 const DEFAULT_STORY_CONTEXT_EXCLUDED_TAGS = "think,thinking,story_theater";
@@ -54,20 +56,13 @@ export type StoryGenerationOptions = {
     independent?: boolean;
     inheritRecentMemory?: boolean;
     startedAt?: string;
+    /** Historical retries only: never read knowledge recorded after the original turn. */
+    beforeTimestamp?: string;
+    historicalPhoneSessionId?: string;
   };
   signal?: AbortSignal;
   onStreamPreview?: (text: string) => void;
 };
-
-function selectStoryPresetPrompts(preset: PresetConfig | null, selectedIds?: string[]): PresetConfig | null {
-  if (!preset || selectedIds === undefined) return preset;
-  const allowed = new Set(selectedIds);
-  return {
-    ...preset,
-    prompts: preset.prompts.map((prompt) => prompt.marker ? prompt : { ...prompt, enabled: prompt.enabled && allowed.has(prompt.identifier) }),
-    prompt_order: preset.prompt_order,
-  };
-}
 
 function storyPerspectivePrompt(settings: StoryCharacterSettings | undefined, userName: string): string {
   const rule = settings?.userPerspective === "third"
@@ -80,9 +75,8 @@ function storyPerspectivePrompt(settings: StoryCharacterSettings | undefined, us
 }
 
 function storyLengthPrompt(settings?: StoryCharacterSettings): string {
-  if (!settings) return "";
-  const min = Math.max(50, Math.min(10000, settings.minChars ?? 800));
-  const preferred = settings.maxChars ?? 1500;
+  const min = Math.max(50, Math.min(10000, settings?.minChars ?? 800));
+  const preferred = settings?.maxChars ?? 1500;
   return [
     `【本轮正文篇幅】本轮剧情正文必须至少写满 ${min} 字，未达到最低字数前不要收尾或进入摘要。只计算本轮正文，思考、摘要、状态栏和小剧场均不计入。`,
     preferred > min ? `建议上限为 ${preferred} 字，无需写满，情节需要时可超出。` : "允许超过最低字数，按情节自然收尾。",
@@ -123,6 +117,7 @@ export type StoryGenerationResult = {
   storySummary: string;
   regexSignature: string;
   parserVersion: number;
+  tailRenderSnapshot: StoryTailRenderSnapshot;
   promptMessages: LLMMessage[];
   model: string;
   presetName: string;
@@ -242,6 +237,8 @@ export async function generateStoryCompletion(
   const preset = selectStoryPresetPrompts(resolvedPreset, options?.settings?.enabledPresetPromptIds);
   const effectiveFoldTags = storyFoldTags(options?.sessionFoldTags);
   const effectiveContextExcludedTags = options?.sessionContextExcludedTags?.trim() || DEFAULT_STORY_CONTEXT_EXCLUDED_TAGS;
+  const activeSchemes = resolveActiveStorySchemes(options?.settings);
+  const tailRenderSnapshot = snapshotStoryTailRender(activeSchemes);
   const llmMessages = await buildStoryPromptMessages(
     characterId,
     history,
@@ -253,6 +250,7 @@ export async function generateStoryCompletion(
     options?.floatingChatContext,
     options?.participantIds,
     options?.storyMemory,
+    activeSchemes,
   );
 
   const userIdentity = resolveUserIdentity(characterId, "story");
@@ -262,6 +260,7 @@ export async function generateStoryCompletion(
   const requestOptions = {
     operation: "generateStoryCompletion",
     skipWorldline: options?.storyMemory?.independent === true,
+    beforeTimestamp: options?.storyMemory?.beforeTimestamp,
     skipOutputRegex: true,
     appId: "story",
     appTags: ["story"],
@@ -308,6 +307,7 @@ export async function generateStoryCompletion(
     storySummary: parsed.summaryText,
     regexSignature,
     parserVersion: STORY_PARSER_VERSION,
+    tailRenderSnapshot,
     promptMessages: llmMessages,
     model: apiConfig.defaultModel,
     presetName: preset?.name || "默认预设",
@@ -325,6 +325,7 @@ async function buildStoryPromptMessages(
   floatingChatContext?: string,
   participantIds?: string[],
   storyMemory?: StoryGenerationOptions["storyMemory"],
+  activeSchemes = resolveActiveStorySchemes(settings),
 ): Promise<LLMMessage[]> {
   const character = loadCharacters().find((item) => item.id === characterId);
   if (!character) {
@@ -341,6 +342,7 @@ async function buildStoryPromptMessages(
   const branchHistory = independent ? history.filter(message => message.kind !== "floating-chat-transcript") : history;
   const historyMessages = branchHistory.map((message) => toHistoryMessage(message, historyExclusions));
   const memConfig = loadMemoryConfig();
+  const beforeTimestamp = storyMemory?.beforeTimestamp;
   const afterTimestamp = storyMemory?.inheritRecentMemory === false ? storyMemory.startedAt : undefined;
   const offlineContinuity = !independent && new Set(participantIds ?? [characterId]).size <= 1
     && memConfig.shortTermAllowedSources?.chat !== false && isShortTermHistoryEnabled(preset)
@@ -348,7 +350,7 @@ async function buildStoryPromptMessages(
       userIdentityId: userIdentity?.id,
       afterTimestamp,
       // Retrying an older turn must not reveal offline events recorded after that turn.
-      throughTimestamp: historyMessages.at(-1)?.createdAt,
+      throughTimestamp: beforeTimestamp || historyMessages.at(-1)?.createdAt,
       contextExcludedTags,
     }) : [];
   const context = independent
@@ -362,6 +364,7 @@ async function buildStoryPromptMessages(
       userName: userIdentity?.name ?? "用户",
       history: historyMessages,
       afterTimestamp,
+      beforeTimestamp,
       additionalTimelineEntries: offlineContinuity,
     });
   const { recentBlocks, truncatedHistory, wbActivationContext, unifiedRecentItems } = context;
@@ -370,12 +373,12 @@ async function buildStoryPromptMessages(
   let coreMemories: Awaited<ReturnType<typeof retrieveCoreMemoriesForPrompt>> | null = null;
   if (!independent) {
     [memories, coreMemories] = await Promise.all([
-      retrieveMemoriesForPrompt(characterId, wbActivationContext, memConfig).catch(() => null),
-      retrieveCoreMemoriesForPrompt(characterId, memConfig).catch(() => null),
+      retrieveMemoriesForPrompt(characterId, wbActivationContext, memConfig, { beforeTimestamp }).catch(() => null),
+      retrieveCoreMemoriesForPrompt(characterId, memConfig, { beforeTimestamp }).catch(() => null),
     ]);
   }
 
-  const now = new Date();
+  const now = beforeTimestamp ? new Date(beforeTimestamp) : new Date();
 
   const messages = assemblePromptPayload({
     
@@ -396,7 +399,7 @@ async function buildStoryPromptMessages(
     unifiedRecentItems,
   });
   // 新分线可能还没有 settings，尾部仍按设置页显示的公用方案解析。
-  const { proseStyle, status, theater } = resolveActiveStorySchemes(settings);
+  const { proseStyle, status, theater } = activeSchemes;
   const settingsPrompt = buildStorySettingsPrompt(settings, proseStyle);
   const tailPrompts = [
     resolveLongShotPrompt("status", longShot) || storyTailPrompt(status, "status"),
@@ -419,8 +422,25 @@ async function buildStoryPromptMessages(
     messages.push({ role: "system", content: "# 独立剧情\n本分线不参考角色既有短期、核心或长期记忆，只根据角色设定和本分线已经发生的内容继续。" });
   }
   if (settingsPrompt) messages.push({ role: "system", content: settingsPrompt });
-  if (!independent && settings?.floatingPhoneInContext && floatingChatContext?.trim()) {
-    messages.push({ role: "system", content: `# 悬浮小手机最近线上聊天\n以下记录用于衔接线上与线下剧情，不要逐字复述：\n${floatingChatContext.trim()}` });
+  // A supplied string carries no trusted timestamp. Rebuild it from stored,
+  // eligible messages for historical retries, before applying the 30-row window.
+  let phoneContext = floatingChatContext;
+  if (beforeTimestamp) {
+    phoneContext = undefined;
+    if (!independent && settings?.floatingPhoneInContext && storyMemory?.historicalPhoneSessionId) {
+      const session = loadChatSessions().find(item => item.id === storyMemory.historicalPhoneSessionId);
+      const participants = participantIds?.length ? participantIds : [characterId];
+      const matches = session && (session.isGroup
+        ? participants.length > 1 && participants.every(id => session.participantIds?.includes(id))
+        : participants.length === 1 && session.contactId === characterId);
+      if (session && matches) {
+        const phoneUser = resolveUserIdentity(session.isGroup ? undefined : characterId, session.isGroup ? "group_chat" : "chat");
+        phoneContext = formatStoryPhoneContext(loadStoryPhoneMessages(session.id, beforeTimestamp), character.name, phoneUser?.name || "用户");
+      }
+    }
+  }
+  if (!independent && settings?.floatingPhoneInContext && phoneContext?.trim()) {
+    messages.push({ role: "system", content: `# 悬浮小手机最近线上聊天\n以下记录用于衔接线上与线下剧情，不要逐字复述：\n${phoneContext.trim()}` });
   }
   messages.push({ role: "system", content: [
     STORY_VOICE_FORMAT_PROMPT,

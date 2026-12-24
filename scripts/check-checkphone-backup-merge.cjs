@@ -11,6 +11,28 @@ dom.window.IDBKeyRange = globalThis.IDBKeyRange;
 for (const key of ["window", "document", "localStorage", "CustomEvent", "StorageEvent", "Event", "FileReader"]) {
     Object.defineProperty(globalThis, key, { configurable: true, value: key === "window" ? dom.window : dom.window[key] });
 }
+// Node's native Blob (used by the bundled ZIP writer) and JSDOM's Blob
+// have different brands. Keep real JSDOM FileReader for its own Blob;
+// bridge only a native Node Blob's byte/data-URL read in the fixture.
+const DomReader=dom.window.FileReader;
+class FixtureReader {
+    constructor(){this.reader=new DomReader();}
+    readAsArrayBuffer(blob){this.read(blob,false);}
+    readAsDataURL(blob){this.read(blob,true);}
+    read(blob,dataUrl){
+        if(typeof blob.arrayBuffer==="function"){
+            blob.arrayBuffer().then(buffer=>{
+                this.result=dataUrl?"data:"+blob.type+";base64,"+Buffer.from(buffer).toString("base64"):buffer;
+                this.onload?.({target:this});
+            },error=>{this.error=error;this.onerror?.({target:this});});
+            return;
+        }
+        this.reader.onload=()=>{this.result=this.reader.result;this.onload?.({target:this});};
+        this.reader.onerror=()=>{this.error=this.reader.error;this.onerror?.({target:this});};
+        if(dataUrl)this.reader.readAsDataURL(blob);else this.reader.readAsArrayBuffer(blob);
+    }
+}
+Object.defineProperty(globalThis,"FileReader",{configurable:true,value:FixtureReader});
 const source = [
     'export {createBackupBlob,importBackupBlob} from "./lib/data-management/backup";',
     'export {importSource} from "./lib/data-management/idb";',
@@ -306,6 +328,108 @@ async function checkOrdinaryArchiveKeys() {
         assert.equal(row.replyToCommentId, undefined);
         assert.equal(row.replyTo, "未随备份导出");
     }
+
+    // All three actual import modes use the same recursive duplicate-ID gate.
+    // Reject a whole malformed snapshot and leave local cache/durable data intact.
+    for(const badSection of [
+        {notes:[{id:"duplicate",title:"甲"},{id:"duplicate",title:"乙"}]},
+        {notes:[{id:"container",comments:[{id:"duplicate",text:"甲"},{id:"duplicate",text:"乙"}]}]},
+        {notes:[{id:"container",messages:[{id:"duplicate",text:"甲"},{id:"duplicate",text:"乙"}]}]},
+    ]){
+        const savedBefore=await f.loadPhoneSnapshot(cid,"notes");
+        const bad=snapshot("notes",badSection);
+        const zip=await fixtureV1([{key:bad.id,value:bad}]);
+        for(const overwrite of [false,true]){
+            const result=await importIt(zip,overwrite);
+            assert.equal(result.errors.length,1);assert.match(result.errors[0],/重复 ID/);
+            assert.equal(result.merged+result.overwritten+result.added,0);
+            assert.equal(await f.loadPhoneSnapshot(cid,"notes"),savedBefore);
+        }
+        const newOwner="fresh-bad-"+Object.keys(badSection).join("");
+        const first=snapshot("notes",badSection,"01",newOwner);
+        const firstResult=await importIt(await fixtureV1([{key:first.id,value:first}]));
+        assert.equal(firstResult.added,0);assert.equal(firstResult.errors.length,1);
+        assert.equal(await f.loadPhoneSnapshot(newOwner,"notes"),null);
+    }
+    // An explicit missing-ID legacy row is still accepted in first/overwrite
+    // restores, with deterministic, collision-safe IDs and untouched content.
+    const legacyOwner="legacy-first";
+    const missing=snapshot("notes",{notes:[{title:"旧版缺ID",comments:[{id:"comment-source",text:"本来的评论"},{text:"旧评语",replyToCommentId:"comment-source"}]},{id:"legacy-notes-1",title:"保留已有ID"}]},"01",legacyOwner);
+    const legacyZip=await fixtureV1([{key:missing.id,value:missing}]);
+    let legacyId,childId;
+    for(const overwrite of [false,true]){
+        const result=await importIt(legacyZip,overwrite);
+        assert.equal(result.errors.length,0);assert.equal(overwrite?result.overwritten:result.added,1);
+        const received=(await get("notes",legacyOwner)).notes;
+        assert.match(received[0].id,/^legacy-notes-1~backup-[a-f0-9]{20}$/);
+        assert.match(received[0].comments[1].id,/^legacy-comments-2~backup-[a-f0-9]{20}$/);
+        assert.equal(received[0].comments[0].id,"comment-source");
+        assert.equal(received[0].comments[1].replyToCommentId,"comment-source");
+        assert.equal(received[1].id,"legacy-notes-1");
+        if(legacyId){assert.equal(received[0].id,legacyId);assert.equal(received[0].comments[1].id,childId);}
+        legacyId=received[0].id;childId=received[0].comments[1].id;
+        // Same unedited archive is a no-op in merge mode.
+        assert.equal((await importIt(legacyZip)).skipped,1);
+        const restored=await f.loadPhoneSnapshot(legacyOwner,"notes");
+        const [top,other]=restored.payload.notes;
+        await save({...restored,payload:{...restored.payload,notes:[
+            {...top,title:"本机已改的备忘录",comments:[top.comments[0],{...top.comments[1],text:"本机已改的评语"}]},other
+        ]}});
+        // The archived missing-ID row and descendant are recognized after an
+        // edit, rather than inserting duplicate old copies or reverting text.
+        const replay=await importIt(legacyZip);
+        assert.equal(replay.errors.length,0);
+        const same=(await get("notes",legacyOwner)).notes;
+        assert.equal(same.length,2);assert.equal(same[0].id,legacyId);
+        assert.equal(same[0].title,"本机已改的备忘录");
+        assert.equal(same[0].comments.length,2);
+        assert.equal(same[0].comments[1].id,childId);
+        assert.equal(same[0].comments[1].text,"本机已改的评语");
+        assert.equal(same[0].comments[1].replyToCommentId,"comment-source");
+    }
+    // First merge into an existing snapshot uses the same alias even without
+    // any collision; replay after a local edit must also be idempotent.
+    const mergeLegacyOwner="legacy-merge";
+    const existingLegacy=snapshot("notes",{notes:[{id:"unrelated",title:"本机原有"}]},"02",mergeLegacyOwner);
+    await save(existingLegacy);
+    const mergeLegacy=snapshot("notes",{notes:[{title:"旧版缺ID",body:"旧正文"}]},"01",mergeLegacyOwner);
+    const mergeZip=await fixtureV1([{key:mergeLegacy.id,value:mergeLegacy}]);
+    assert.equal((await importIt(mergeZip)).merged,1);
+    const merged=await f.loadPhoneSnapshot(mergeLegacyOwner,"notes");
+    const appended=merged.payload.notes.find(x=>x.title==="旧版缺ID");
+    assert.match(appended.id,/^legacy-notes-1~backup-[a-f0-9]{20}$/);
+    await save({...merged,payload:{...merged.payload,notes:merged.payload.notes.map(r=>r.id===appended.id?{...r,body:"本机改过"}:r)}});
+    assert.equal((await importIt(mergeZip)).skipped,1);
+    assert.deepEqual((await get("notes",mergeLegacyOwner)).notes.map(x=>[x.id,x.body]),[["unrelated",undefined],[appended.id,"本机改过"]]);
+
+    // An archive may contain an explicit ID that looks exactly like a generated
+    // legacy alias. Reserve that real ID for its explicit row, even when later
+    // in the archive; never adopt it as the missing-ID row on replay.
+    for(const firstMerge of [false,true]){
+        const owner="legacy-alias-collision-"+firstMerge;
+        if(firstMerge)await save(snapshot("notes",{notes:[{id:"other-real",title:"原有"}]},"02",owner));
+        const collision=snapshot("notes",{notes:[missing.payload.notes[0],{id:legacyId,title:"真实明确ID"}]},"01",owner);
+        const zip=await fixtureV1([{key:collision.id,value:collision}]);
+        const result=await importIt(zip);
+        assert.equal(result.errors.length,0);
+        const stored=await f.loadPhoneSnapshot(owner,"notes");
+        const explicit=stored.payload.notes.find(r=>r.title==="真实明确ID");
+        const restored=stored.payload.notes.find(r=>r.title==="旧版缺ID");
+        assert.equal(explicit.id,legacyId);
+        assert.equal(restored.id,legacyId+"~backup-1");
+        // Reordering does not make the missing row adopt the other legitimate ID.
+        await save({...stored,payload:{...stored.payload,notes:[...stored.payload.notes].reverse()}});
+        assert.equal((await importIt(zip)).skipped,1);
+        assert.equal((await get("notes",owner)).notes.length,stored.payload.notes.length);
+    }
+    // Older, bare positional aliases have no provenance and remain ambiguous.
+    // Do not infer that an edited old local row is the same archived record.
+    const oldBareOwner="legacy-bare";
+    await save(snapshot("notes",{notes:[{id:"legacy-notes-1",title:"本机已有旧格式编辑"}]},"02",oldBareOwner));
+    const bareZip=await fixtureV1([{key:oldBareOwner+":notes",value:snapshot("notes",{notes:[{title:"原档案"}]},"01",oldBareOwner)}]);
+    assert.equal((await importIt(bareZip)).merged,1);
+    assert.equal((await get("notes",oldBareOwner)).notes[0].title,"本机已有旧格式编辑");
+    assert.equal((await get("notes",oldBareOwner)).notes.length,2);
 
     const overwrite = await importIt(archive, true);
     assert.equal(overwrite.overwritten, 12);

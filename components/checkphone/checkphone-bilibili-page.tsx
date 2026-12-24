@@ -1,7 +1,6 @@
 "use client";
 
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
-import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { useEffect, useMemo, useState } from "react";
@@ -48,7 +47,7 @@ function formatBilibiliPlayCount(value: number): string {
 function getEntries(payload: CheckPhoneBilibiliPayload | null, tab: BilibiliTabId): BilibiliEntry[] {
   if (!payload) return [];
   if (tab === "history") {
-    return sortCheckPhoneRecords(payload.watchHistory, item => checkPhoneRecordDate(checkPhoneHistoricalDayFromId(item.id) || item.createdAt).order)
+    return sortCheckPhoneRecords(payload.watchHistory, item => checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(item,item.createdAt) || item.createdAt).order)
       .map((item) => ({ ...item, section: "history" }));
   }
   return payload.favorites.map((item) => ({ ...item, section: "favorites" }));
@@ -288,7 +287,7 @@ export function CheckPhoneBilibiliPage({ character, onBack }: CheckPhoneBilibili
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                         {selectedTab === "history" ?
-                          <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", whiteSpace: "nowrap" }}>{checkPhoneHistoricalDayFromId(entry.id) || formatBilibiliListTime(entry.createdAt)}</span> :
+                          <span style={{ fontSize: "calc(10px*var(--app-text-scale,1))", whiteSpace: "nowrap" }}>{checkPhoneHistoricalDisplayDay(entry,entry.createdAt) || formatBilibiliListTime(entry.createdAt)}</span> :
                           <span>{formatBilibiliPlayCount(entry.playCount)}</span>
                         }
                       </div>
@@ -347,7 +346,7 @@ export function CheckPhoneBilibiliPage({ character, onBack }: CheckPhoneBilibili
 
               <div style={{ display: "flex", alignItems: "center", gap: "12px", color: "#999", fontSize: "calc(12px*var(--app-text-scale,1))", marginBottom: "20px" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: "4px" }}><PlaySquare size={14} /> {formatBilibiliPlayCount(activeEntry.playCount)}</span>
-                <span>{checkPhoneHistoricalDayFromId(activeEntry.id) || formatCheckPhoneRelativeTime(activeEntry.createdAt)}</span>
+                <span>{checkPhoneHistoricalDisplayDay(activeEntry,activeEntry.createdAt) || formatCheckPhoneRelativeTime(activeEntry.createdAt)}</span>
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "16px", padding: "16px 0", borderTop: "1px solid #f0f0f0" }}>

@@ -59,6 +59,13 @@ export {triggerAIPost,schedulePublicReactions,runDueReactions,isPreparedPostCont
             ["A B😊","AB",false],
             ["记录©","记录",false],
             ["同一个标题","同一个标题",true],
+            ["开心😊难过😢","开心难过😊😢",false],
+            ["赞成😀\n反对😢","赞成😢\n反对",false],
+            ["去\n不去😊","去不去",false],
+            ["开心😊\n难过😢","开心\n难过😢",true],
+            ["今 天 😊 很好 ❤️","今天很好 ❤️",true],
+            ["很好😊。✨","很好✨",true],
+            ["😊很好","很好😊",false],
             [undefined,"旧任务损坏",false],
         ]) assert.equal(a.isPreparedPostContentCurrent(original,edited),ok,JSON.stringify([original,edited]));
         const tasks=()=>a.loadPendingReactions();
@@ -113,6 +120,6 @@ export {triggerAIPost,schedulePublicReactions,runDueReactions,isPreparedPostCont
             assert.equal(comments(p.id).length,scenario==="photo-auto-attached"||scenario==="reply-text-unchanged"?2:1,scenario);
         }
         assert.equal(requests,1,"prepared edits must not generate extra API requests");
-        console.log("PASS 19 cosmetic/safety cases and actual two-stage deferred delivery, unchanged deadline, stale edits, deletion, comment identity, automatic image attach; 1 mock API call.");
+        console.log("PASS 26 cosmetic/safety cases and actual two-stage deferred delivery, unchanged deadline, stale edits, deletion, comment identity, automatic image attach; 1 mock API call.");
     } finally {Date.now=realNow;}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,7 +1,6 @@
 "use client";
 
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
-import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState, type UIEvent } from "react";
@@ -133,7 +132,7 @@ function RedditPostCard({ post }: { post: CheckPhoneRedditPost }) {
         <span className="cp-reddit-source-icon">r/</span>
         <div>
           <strong>{post.communityName}</strong>
-          <time>{checkPhoneHistoricalDayFromId(post.id) || formatRedditTime(post.createdAt)}</time>
+          <time>{checkPhoneHistoricalDisplayDay(post,post.createdAt) || formatRedditTime(post.createdAt)}</time>
         </div>
         <MoreHorizontal size={18} strokeWidth={2.2} aria-hidden="true" />
       </div>
@@ -177,7 +176,7 @@ function RedditCommentCard({ comment }: { comment: CheckPhoneRedditComment }) {
         <span className="cp-reddit-source-icon cp-reddit-source-icon--comment">u/</span>
         <div>
           <strong>{comment.communityName}</strong>
-          <time>{checkPhoneHistoricalDayFromId(comment.id) || formatRedditTime(comment.createdAt)}</time>
+          <time>{checkPhoneHistoricalDisplayDay(comment,comment.createdAt) || formatRedditTime(comment.createdAt)}</time>
         </div>
         <MoreHorizontal size={18} strokeWidth={2.2} aria-hidden="true" />
       </div>
@@ -317,7 +316,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
   const payload = isRedditPayload(snapshot?.payload ?? null) ? snapshot?.payload ?? null : null;
   const { posts, comments } = useMemo(() => {
     const order = (item: { id: string; createdAt: string }) =>
-      checkPhoneRecordDate(checkPhoneHistoricalDayFromId(item.id) || item.createdAt).order;
+      checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(item,item.createdAt) || item.createdAt).order;
     return {
       posts: sortCheckPhoneRecords(payload?.posts ?? [], order),
       comments: sortCheckPhoneRecords(payload?.comments ?? [], order),

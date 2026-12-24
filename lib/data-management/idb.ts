@@ -25,7 +25,7 @@ import { acceptImportedCheckPhoneRecord, reserveCheckPhoneImport } from "../chec
 import { isCheckPhoneRefreshing } from "../checkphone-refresh-tracker";
 import {
   CHECKPHONE_DB, CHECKPHONE_SNAPSHOTS, keepCheckPhoneControlOnMerge,
-  mergeCheckPhoneSnapshot, prepareCheckPhoneOrigins, validateCheckPhoneSnapshot,
+  hasLegacyCheckPhoneIds, mergeCheckPhoneSnapshot, prepareCheckPhoneOrigins, validateCheckPhoneSnapshot, withLegacyCheckPhoneIds,
 } from "./checkphone-merge";
 
 type SourceStats = {
@@ -774,7 +774,7 @@ export async function importSource(
             // Derive deterministic collision aliases outside the transaction.
             // No permanent "already imported" marker: a missing row can be
             // imported from this exact archive again.
-            if (!overwrite) archiveOrigins = await prepareCheckPhoneOrigins(value);
+            if (!overwrite || hasLegacyCheckPhoneIds(value)) archiveOrigins = await prepareCheckPhoneOrigins(value);
           }
           const transaction = db.transaction(storePayload.name, "readwrite");
           let publishPhoneCommit = false;
@@ -807,6 +807,10 @@ export async function importSource(
             mergedSnapshot = true;
           }
           if (checkPhoneSnapshot) {
+            if (!mergedSnapshot) {
+              validateCheckPhoneSnapshot(key, value);
+              value = withLegacyCheckPhoneIds(value, archiveOrigins);
+            }
             if (typeof key === "string" && isCheckPhoneRefreshing(key)) {
               throw new Error("这项查手机内容正在生成，请等生成结束后再导入。");
             }

@@ -260,10 +260,10 @@ export async function kvSetAsync(key: string, value: string): Promise<void> {
  * IndexedDB transaction commits. Failed/aborted writes are not queued for
  * retry. Used for historical wallet settlement, not ordinary UI updates.
  */
-export async function kvCommitIfUnchanged(key: string, expected: string, value: string): Promise<void> {
+export async function kvCommitIfUnchanged(key: string, expected: string | null, value: string, conflictText = "本地账本已变更，旧流水未结算。"): Promise<void> {
     if (!_hydrated || _hydrateError) throw new Error("本地数据读取尚未完成，不能保存");
     assertKvKeyWritable(key);
-    if (kvGet(key) !== expected) throw new Error("本地账本已变更，旧流水未结算。");
+    if (kvGet(key) !== expected) throw new Error(conflictText);
     durableCommitKeys.add(key);
     try {
         // If an ordinary wallet write is in flight, confirm its existing
@@ -277,9 +277,9 @@ export async function kvCommitIfUnchanged(key: string, expected: string, value: 
         try {
             await kvDb.transaction("rw", kvDb.entries, async () => {
                 const stored = await kvDb.entries.get(key);
-                if (stored?.value !== expected) {
+                if ((stored?.value ?? null) !== expected) {
                     diskConflict = true;
-                    throw new Error("账本在其他页面已变更，请重新打开应用后重试。");
+                    throw new Error(expected === null || conflictText !== "本地账本已变更，旧流水未结算。" ? conflictText : "账本在其他页面已变更，请重新打开应用后重试。");
                 }
                 await kvDb.entries.put({ key, value });
             });
@@ -290,7 +290,7 @@ export async function kvCommitIfUnchanged(key: string, expected: string, value: 
         // There has been no same-page writer since acquiring the lock.
         // A process terminated after commit will hydrate these same bytes.
         _cache.set(key, value);
-        if (isManagedLegacyKey(key)) removeLegacyLocalStorageKeyIfValue(key, expected);
+        if (isManagedLegacyKey(key) && expected !== null) removeLegacyLocalStorageKeyIfValue(key, expected);
     } finally {
         durableCommitKeys.delete(key);
     }

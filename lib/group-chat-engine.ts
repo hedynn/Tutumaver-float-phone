@@ -41,6 +41,7 @@ import {
     appendEmptyGenerateGuardMessage,
     applyCustomPromptProfileToPreset,
     stripOnlineThinkingTag,
+    extractOnlineThinkingTag,
     stripPresetTexts,
     type ChatCompletionCallbacks,
     type NativeChatToolBundle,
@@ -701,7 +702,7 @@ async function runNativeGroupToolLoop(params: {
         // 线上思维链标签解析：开启时每轮从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
         let displayContent = result.content;
         if (onlineThinkingEnabled) {
-            const tagThinking = extractThinkingTag(displayContent, onlineThinkingTag);
+            const tagThinking = extractOnlineThinkingTag(displayContent, onlineThinkingTag);
             if (tagThinking) callbacks?.onReasoning?.(tagThinking);
             displayContent = stripOnlineThinkingTag(displayContent, onlineThinkingTag);
         }
@@ -722,7 +723,7 @@ async function runNativeGroupToolLoop(params: {
         await callbacks?.onNativeToolAssistantTurn?.({
             content: displayContent,
             rawContent: displayContent,
-            reasoning: onlineThinkingEnabled ? (extractThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
+            reasoning: onlineThinkingEnabled ? (extractOnlineThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
             recoveredDraft: result.recoveredDraft,
             openRouterReasoningDetails: onlineThinkingEnabled ? undefined : result.openRouterReasoningDetails,
             toolCalls: result.toolCalls,
@@ -830,7 +831,7 @@ async function runNativeGroupToolLoop(params: {
         requestMessages.push({
             role: "assistant",
             content: assistantForToolContext,
-            reasoning: onlineThinkingEnabled ? (extractThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
+            reasoning: onlineThinkingEnabled ? (extractOnlineThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
             openRouterReasoningDetails: onlineThinkingEnabled ? undefined : result.openRouterReasoningDetails,
             toolCalls: result.toolCalls,
         });
@@ -993,7 +994,7 @@ export async function generateGroupChatCompletion(
 
         // 线上思维链标签解析：开启时每轮从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
         if (onlineThinkingEnabled) {
-            const tagThinking = extractThinkingTag(filteredOutput, onlineThinkingTag);
+            const tagThinking = extractOnlineThinkingTag(filteredOutput, onlineThinkingTag);
             if (tagThinking) callbacks?.onReasoning?.(tagThinking);
             filteredOutput = stripOnlineThinkingTag(filteredOutput, onlineThinkingTag);
         }
@@ -1167,7 +1168,7 @@ export async function generateGroupChatCompletion(
                     throwIfAborted(options?.signal);
                     // 线上思维链标签解析：开启时从正文提取 <tag> 思维链并剥离标签
                     if (onlineThinkingEnabled) {
-                        const tagThinking = extractThinkingTag(finalRawOutput, onlineThinkingTag);
+                        const tagThinking = extractOnlineThinkingTag(finalRawOutput, onlineThinkingTag);
                         if (tagThinking) callbacks?.onReasoning?.(tagThinking);
                         finalRawOutput = stripOnlineThinkingTag(finalRawOutput, onlineThinkingTag);
                     }

@@ -20,10 +20,7 @@ function loadSource(source, inject = {}) {
 }
 const date = loadSource(fs.readFileSync("lib/checkphone-record-date.ts", "utf8"));
 const bilingual = loadSource(fs.readFileSync("lib/bilingual-text.ts", "utf8"));
-const markerSource = ts.createSourceFile("checkphone-historical-run.ts", fs.readFileSync("lib/checkphone-historical-run.ts", "utf8"), ts.ScriptTarget.Latest, true);
-const marker = markerSource.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "checkPhoneHistoricalDayFromId");
-assert(marker);
-const historical = loadSource(marker.getText(markerSource));
+const historical = {checkPhoneHistoricalDayFromId:date.checkPhoneHistoricalDayFromId};
 const reference = new Date(2026, 11, 24, 1, 32).toISOString();
 const recalled = "history-simulation:2026-12-10:recalled";
 const old = "history-simulation:2026-12-01:old";
@@ -82,7 +79,7 @@ function localFunctions(app, names) {
     return node.getText(source);
   }).join("\n");
   return loadSource(`
-    import {checkPhoneRecordDate,sortCheckPhoneRecords} from "date";
+    import {checkPhoneRecordDate,sortCheckPhoneRecords,checkPhoneHistoricalDisplayDay} from "date";
     import {checkPhoneHistoricalDayFromId} from "historical";
     ${body}\nexport {${names.join(",")}};`, { date, historical });
 }
@@ -110,6 +107,15 @@ function localFunctions(app, names) {
     click(`[data-list-item="${recalled}"]`);
     assert.equal(document.querySelector(".cp-email-detail-time").textContent, "12月10日");
     assert.equal(document.querySelector(".cp-email-detail-sender-row .cp-email-item-avatar").textContent,"现");
+  });
+  await render("email","CheckPhoneEmailPage",{
+    emails:[{id:old,historicalContinuityInvalidated:true,timeLabel:"2026-12-23",senderName:"更晚的真实日期",senderAddress:"sender@fixture.invalid",subject:"当前邮件",preview:"预览",body:"正文",recipientLabel:"我"},
+      {id:recent,timeLabel:"2026-12-20",senderName:"更早",senderAddress:"sender@fixture.invalid",subject:"旧邮件",preview:"预览",body:"正文",recipientLabel:"我"}],
+  },()=>{
+    assert.deepEqual(records(".cp-email-item"),[old,recent]);
+    assert.equal(all(".cp-email-item-time")[0].textContent,"12月23日");
+    click(`[data-list-item="${old}"]`);
+    assert.equal(document.querySelector(".cp-email-detail-time").textContent,"12月23日");
   });
   await render("photos", "CheckPhonePhotosPage", {
     featuredPhotoId: old,

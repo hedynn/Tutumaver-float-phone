@@ -283,7 +283,7 @@ alter table public.push_bridge_snapshots enable row level security;
 --
 -- 执行器部署（一次性，在 Supabase Dashboard 完成）：
 --   1. Edge Functions → Deploy new function → 名称 push-generate，
---      粘贴仓库 supabase/functions/push-generate/index.ts 全文 → Deploy；
+--      粘贴构建后的 public/ai-phone-push/push-generate.mjs 全文 → Deploy；
 --   2. 同样方式部署 push-bridge（supabase/functions/push-bridge/index.ts）；
 --   3. 同样方式部署 push-shortcut-result
 --      （supabase/functions/push-shortcut-result/index.ts）；

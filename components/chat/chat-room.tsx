@@ -1,5 +1,5 @@
 "use client";
-import { mountReplyEditorViewport } from "./reply-editor-viewport";
+import { mountReplyEditorViewport, resolveReplyEditorHost, captureReplyEditorSelection, restoreReplyEditorSelection, type ReplyEditorSelection } from "./reply-editor-viewport";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { trackAnchorImages } from "./track-anchor-images";
 import { useOnlineChatKeyboardInset } from "./use-online-chat-keyboard-inset";
@@ -36,7 +36,7 @@ import { ForwardAvatar } from "./forwarded-chat-record";
 import { chatContactDisplayName, chatPokeDisplayName } from "@/lib/communication-display-name";
 import { chooseBusyResumeAt, clearBusyHoldPending, getActiveCalendarBusy, loadBusyHoldPending, saveBusyHoldPending } from "@/lib/chat-busy-hold";
 
-import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, replaceGroupResponseRound, isReadingDiscussMessage, isSystemInstructionMessage, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, resolveChatBackgroundImage, resolveChatUserAvatar } from "@/lib/chat-storage";
 import { cleanStreamText, splitStreamPreviewSegments, stripLiteralTexts, stripXmlTagBlocks } from "@/lib/stream-preview";
 import type { StateValue } from "@/lib/chat-storage";
@@ -1532,14 +1532,33 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     const editorId = activeDraftRecovery ? "draft-recovery" : editingMessageId || editingResponseBatchId || editingResponseRoundId;
     const replyEditorOpen = isActive && !activeDraftRecovery && !editingMessageId && !!(editingResponseBatchId || editingResponseRoundId);
     const editorViewport = useRef<HTMLDivElement>(null);
+    const replyEditorSelection = useRef<ReplyEditorSelection | null>(null);
+    // The whole-reply editor is a native tool, not a bubble/composer element.
+    // Kakao's possibly older saved room CSS must never style this dialog.
+    // Keep the portal inside its own kept-alive layer (unlike a body portal),
+    // outside the styled .session-* wrapper and beneath the same .chat-app theme.
+    const replyEditorHost = resolveReplyEditorHost(wrapperRef.current, kakaoQuoteSkin, offlineMode);
+    const mountReplyEditor = (editor: ReactElement) => replyEditorHost
+        ? createPortal(editor, replyEditorHost) : editor;
     useLayoutEffect(() => {
         const layer = editorViewport.current;
-        if (!editorId || !layer) return;
+        if (!editorId || !layer) {
+            if (!editorId) replyEditorSelection.current = null;
+            return;
+        }
         const card = layer.firstElementChild as HTMLElement | null;
         const field = card?.querySelector("textarea");
         if (!card || !field) return;
         if (layer.classList.contains("chat-reply-editor")) {
-            return replyEditorOpen ? mountReplyEditorViewport(layer, field) : undefined;
+            if (!replyEditorOpen) return;
+            const dispose = mountReplyEditorViewport(layer, field, wrapperRef.current);
+            restoreReplyEditorSelection(field, editorId, replyEditorSelection.current);
+            return () => {
+                // A live CSS switch can move the portal without losing draft text
+                // (controlled above) or the editing selection and scroll position.
+                replyEditorSelection.current = captureReplyEditorSelection(field, editorId);
+                dispose?.();
+            };
         }
         const viewport = window.visualViewport;
         // iOS can pan the visual viewport and resize the room in separate frames.
@@ -1601,7 +1620,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             window.removeEventListener("resize", scheduleFit);
             window.removeEventListener("scroll", scheduleFit);
         };
-    }, [editorId, editingMessageId, editingUserMessage, replyEditorOpen]);
+    }, [editorId, editingMessageId, editingUserMessage, replyEditorOpen, replyEditorHost]);
     const [editingResponseContent, setEditingResponseContent] = useState("");
     const [savingEditedResponse, setSavingEditedResponse] = useState(false);
     const savingEditedResponseRef = useRef(false);
@@ -7600,7 +7619,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 </div>
             )}
 
-            {!activeDraftRecovery && (editingResponseBatchId || editingResponseRoundId) && (
+            {!activeDraftRecovery && (editingResponseBatchId || editingResponseRoundId) && mountReplyEditor(
                 <div ref={editorViewport} className="chat-html-overlay chat-reply-editor" onClick={closeReplyEditor}>
                     <div
                         role="dialog" aria-modal="true" aria-label="编辑本次回复"

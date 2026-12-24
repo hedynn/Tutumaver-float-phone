@@ -1,4 +1,5 @@
 "use client";
+import { checkPhoneHistoricalDisplayDay } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
@@ -17,7 +18,6 @@ import type {
 } from "@/lib/checkphone-config";
 import { splitBilingualText } from "@/lib/bilingual-text";
 import { formatChatUiTime } from "@/lib/chat-time";
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { generateCheckPhonePhone } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
 import { mergeNativePhoneIntoCheckPhone } from "@/lib/phone-checkphone";
@@ -223,7 +223,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
   const latestCallByName = useMemo(() => {
     const map = new Map<string, string>();
     for (const item of payload?.recents ?? []) {
-      if (!map.has(item.name)) map.set(item.name, checkPhoneHistoricalDayFromId(item.id) || formatChatUiTime(item.createdAt));
+      if (!map.has(item.name)) map.set(item.name, checkPhoneHistoricalDisplayDay(item,item.createdAt) || formatChatUiTime(item.createdAt));
     }
     return map;
   }, [payload]);
@@ -337,7 +337,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         <div className="cp-phone-call-meta">
                           <div className="cp-phone-call-top">
                             <strong>{item.name}</strong>
-                            <time>{checkPhoneHistoricalDayFromId(item.id) || formatChatUiTime(item.createdAt)}</time>
+                            <time>{checkPhoneHistoricalDisplayDay(item,item.createdAt) || formatChatUiTime(item.createdAt)}</time>
                           </div>
                           <div className={`cp-phone-call-mid ${getDirectionClass(item.direction)}`}>
                             {getDirectionIcon(item.direction)}
@@ -414,7 +414,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         <div className="cp-phone-call-meta">
                           <div className="cp-phone-call-top">
                             <strong>{item.name}</strong>
-                            <time>{checkPhoneHistoricalDayFromId(item.id) || formatChatUiTime(item.createdAt)}</time>
+                            <time>{checkPhoneHistoricalDisplayDay(item,item.createdAt) || formatChatUiTime(item.createdAt)}</time>
                           </div>
                           <div className="cp-phone-call-mid">
                             <Voicemail size={12} strokeWidth={2.2} className="cp-call-flow-icon" />

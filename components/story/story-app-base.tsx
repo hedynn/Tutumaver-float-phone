@@ -4,7 +4,7 @@ import { OfflineImageComposeDialog } from "@/components/chat/offline-image-attac
 import { useOfflineImageUrl } from "@/components/chat/offline-image-url";
 import { formatChatUiTime } from "@/lib/chat-time";
 import { readingCardStyle } from "@/lib/story-reading-colors";
-import { storyBody, storyFoldTags } from "@/lib/story-fold-tags";
+import { storyBody, storyFoldTags, storyExportText } from "@/lib/story-fold-tags";
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, History, ImagePlus, PenLine, SendHorizontal, Pencil, RotateCcw, Smile, Trash2 } from "lucide-react";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { StickerPanel } from "@/components/chat/emoji-panel";
@@ -61,7 +61,7 @@ import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import { Avatar } from "@/components/ui/primitives";
 import { StoryHtmlRenderer, type StoryVoiceSegment } from "@/components/ui/story-html-renderer";
 import { findStoryRange, type StorySearchTarget } from "./story-search";
-import { StorySettingsPage, STORY_DEFAULT_STATUS_RENDER, STORY_DEFAULT_THEATER_RENDER } from "@/components/story/story-settings-page";
+import { StorySettingsPage } from "@/components/story/story-settings-page";
 import { loadCharacters } from "@/lib/character-storage";
 import { captureStoryReading, restoreStoryReading } from "@/lib/story-reading-position";
 import { createStoryStreamPreviews } from "@/lib/story-stream-preview";
@@ -87,6 +87,9 @@ import {
   loadStorySessionsForOwner,
   loadStorySchemeRepository,
   resolveActiveStorySchemes,
+  snapshotStoryTailRender,
+  STORY_DEFAULT_THEATER_RENDER,
+  resolveStoryTailRender,
   pushStoryMessage,
   clearStoryAttemptErrors,
   isStoryGenerationError,
@@ -98,6 +101,7 @@ import {
   storyHistoryMatches,
   resolveActiveQuickInputScheme,
   saveStorySchemeRepository,
+  commitStoryTailSchemes,
   STORY_DEFAULT_QUICK_INPUT_OPTIONS,
   STORY_SCHEME_REPO_EVENT,
   deleteStoryMessage,
@@ -628,11 +632,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [schemeRepoVersion, ready],
   );
-  const { status: activeStatusScheme, theater: activeTheaterScheme } = resolveActiveStorySchemes(storySettings, schemeRepo);
-  const activeStatusRenderHtml = activeStatusScheme?.renderHtml
-    ?? (["status-default", "status-html"].includes(activeStatusScheme?.id || "") ? STORY_DEFAULT_STATUS_RENDER : "");
-  const activeTheaterRenderHtml = activeTheaterScheme?.renderHtml
-    ?? (["theater-default", "theater-furry"].includes(activeTheaterScheme?.id || "") ? STORY_DEFAULT_THEATER_RENDER : "");
+  const activeTailRender = snapshotStoryTailRender(resolveActiveStorySchemes(storySettings, schemeRepo));
   const boundPreset = useMemo(() => {
     if (!activeCharacterId) return null;
     const slot = resolveBinding(loadBindingConfig(), activeCharacterId, "story");
@@ -1125,7 +1125,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     }
     const target = stageScrollMemoRef.current;
     if (!row && target <= 0) return;
-    const range = row && hit ? findStoryRange(row, hit) : null;
+    const range = row && hit && !hit.cardLevel ? findStoryRange(row, hit) : null;
     autoBottomLockRef.current = false; // 恢复期间不要被贴底逻辑拽走
     // .story-stage 的 CSS scroll-behavior:smooth 会把 scrollTop 赋值变成
     // 平滑滚动动画（表现为"返回后看着页面从顶部一路滑下来"，很晕）。
@@ -1372,14 +1372,6 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     setStorageVersion((value) => value + 1);
   }
 
-  function cleanStoryTextForExport(text: string): string {
-    return text
-      .replace(/<(?:think|thinking|story_status|story_theater|summary)[^>]*>[\s\S]*?<\/(?:think|thinking|story_status|story_theater|summary)>/gi, "")
-      .replace(/<[^>]+>/g, "")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-  }
-
   function storyChapterTitle(session: StorySession, branchIndex: number): string {
     if ((session.branchId || "main") === "main") return "主线";
     return `分线${branchIndex}「${session.branchName || `分线剧情 ${branchIndex}`}」`;
@@ -1387,8 +1379,11 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
 
   function buildStoryTxt(session: StorySession, chapterTitle: string, includeBookTitle = true): string {
     const rows = loadStoryMessages(session.id)
+      .filter(message => !isStoryGenerationError(message))
       .map((message) => {
-        const content = cleanStoryTextForExport(message.renderedContent || message.rawContent);
+        const content = message.role === "assistant"
+          ? storyExportText(message.rawContent || message.renderedContent || "", boundPreset?.story_summary_tag, boundPreset?.thinking_tag, session.foldTags)
+          : storyBody(message.rawContent || message.renderedContent || "");
         if (!content) return "";
         const speaker = message.role === "assistant" ? storyDisplayName : message.role === "user" ? (userIdentity?.name || "我") : "旁白";
         return `${speaker}\n${content}`;
@@ -1558,6 +1553,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         storySummary: result.storySummary,
         regexSignature: result.regexSignature,
         parserVersion: result.parserVersion,
+        tailRenderSnapshot: result.tailRenderSnapshot,
       }, isCurrentGeneration, captureStoryHistoryRevision(historyForGeneration));
       if (!saved || !isCurrentGeneration()) return;
       if (activeSessionIdRef.current === sessionId) {
@@ -1635,6 +1631,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         storySummary: result.storySummary,
         regexSignature: result.regexSignature,
         parserVersion: result.parserVersion,
+        tailRenderSnapshot: result.tailRenderSnapshot,
       }, isCurrentGeneration);
       if (!saved || !isCurrentGeneration()) return;
       if (activeSessionIdRef.current === sessionId) setMessages(loadStoryMessages(sessionId));
@@ -1952,6 +1949,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       const contextMessages = currentHistory.slice(0, retryMessage.role === "user" ? retryIndex + 1 : retryIndex)
         .filter(message => message.role !== "system");
       const historical = Boolean(target && currentHistory.filter(m => m.role === "assistant").at(-1)?.id !== target.id);
+      const historicalContext = historical || Boolean(target && currentHistory.slice(currentHistory.findIndex(m => m.id === target.id) + 1)
+        .some(m => m.role !== "system" && !isStoryGenerationError(m)));
       const result = await generateStoryCompletion(characterId, contextMessages, {
         sessionFoldTags: currentSession?.foldTags,
         sessionContextExcludedTags: currentSession?.contextExcludedTags,
@@ -1962,6 +1961,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
           independent: currentSession?.independentStory,
           inheritRecentMemory: currentSession?.inheritRecentMemory ?? true,
           startedAt: currentSession?.createdAt,
+          beforeTimestamp: historicalContext ? contextMessages.at(-1)?.createdAt || retryMessage.createdAt : undefined,
+          historicalPhoneSessionId: historicalContext ? floatingChatSession?.id : undefined,
         },
         signal: generationRun.controller.signal,
         onStreamPreview: (text) => {
@@ -1972,6 +1973,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       const output = {
         rawContent: result.rawText, renderedContent: result.renderedText,
         storySummary: result.storySummary, regexSignature: result.regexSignature, parserVersion: result.parserVersion,
+        tailRenderSnapshot: result.tailRenderSnapshot,
       };
       if (target) {
         const retry = await saveStoryReplyRetry(sessionId, target.id, output, expectedHistory, isCurrentGeneration);
@@ -2113,8 +2115,19 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
           onExportSession={handleExportStorySession}
           onExportAll={handleExportAllStories}
           onUiPrefsChange={(next) => applySessionUpdates({ uiPrefs: next })}
-          onSettingsChange={(next) => applySessionUpdates({ settings: next })}
-          onSchemeRepoChange={saveStorySchemeRepository}
+          onSettingsChange={(next) => {
+            const { activeStatusSchemeId: _status, activeTheaterSchemeId: _theater, ...other } = next;
+            applySessionUpdates({ settings: other });
+          }}
+          onSchemeRepoChange={(repo) => {
+            // All tail changes use commitStoryTailSchemes; an older UI render
+            // updating prose/quick input must not replace its freshly saved lists.
+            const current = loadStorySchemeRepository();
+            saveStorySchemeRepository({ ...repo, statusSchemes: current.statusSchemes, theaterSchemes: current.theaterSchemes });
+          }}
+          onTailSchemesChange={(kind, schemes, activeId, expectedSchemes) => commitStoryTailSchemes({
+            sessionId: activeSessionId, kind, schemes, activeId, expectedSchemes,
+          })}
           onTagsChange={(foldTags, contextExcludedTags) => {
             setFoldTagsDraft(foldTags);
             setContextExcludedTagsDraft(contextExcludedTags);
@@ -2253,6 +2266,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                   const displayVersion = versions?.choices[versionIndex >= 0 ? versionIndex : Math.max(0, versions.choices.findIndex(v => v.retry === versions.selected))];
                   const alternativePreview = Boolean(historical && displayVersion && displayVersion.retry !== versions?.selected);
                   const contentMessage = alternativePreview && displayVersion ? displayVersion : message;
+                  const tailRender = resolveStoryTailRender(contentMessage.tailRenderSnapshot, activeTailRender, currentSession?.legacyTailRenderFallback);
                   const summaryTag = message.role === "assistant" ? boundPreset?.story_summary_tag || "summary" : undefined;
                   const openPicture = () => {
                     if (message.role === "system") return;
@@ -2346,8 +2360,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                                 onOptionSelect={alternativePreview || message.id === inlineRetryTarget ? undefined : handleOptionSelect}
                                 onVoicePlay={message.role === "assistant" ? handleStoryVoicePlay : undefined}
                                 playingVoiceSegmentId={playingVoiceSegmentId}
-                                statusRenderHtml={activeStatusRenderHtml}
-                                theaterRenderHtml={activeTheaterRenderHtml}
+                                statusRenderHtml={tailRender.statusRenderHtml}
+                                theaterRenderHtml={tailRender.theaterRenderHtml}
+                                theaterCanvasFullWidth={tailRender.theaterRenderHtml !== STORY_DEFAULT_THEATER_RENDER}
                                 summaryTag={summaryTag}
                                 iframeFontFallback={useSerifFont ? "serif" : "sans"}
                               />

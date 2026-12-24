@@ -1,3 +1,4 @@
+import {replaceChatProtocol} from "./chat-literal-regions";
 import {cityPasswordKnowledge,applyCityPasswordControl} from './icity-access';
 import {reconciliationKnowledge,requestReconciliation} from './phone-reconcile';
 /** Persistent fictional phone access state. No real device credentials are used. */
@@ -26,7 +27,12 @@ export function tryPhoneAccess(owner:string,password?:string,decrypt=false,now=D
 export function markPhoneApp(app:string){if(active&&!active.apps.includes(app)){active.apps.push(app);savePhoneVisit(active);}}
 export function finishPhoneAccess(){if(!active)return null;const shuffled=[...active.apps];for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];} const v={...active,sampledApps:shuffled.slice(0,Math.min(shuffled.length,1+Math.floor(Math.random()*3))),endedAt:new Date().toISOString()};savePhoneVisit(v);active=null;return v;}
 export function phoneKnowledge(owner:string,allowReconcile=true){const s=phoneAccess(owner);return cityPasswordKnowledge(owner)+`\n【你的虚构手机密码】${s.password}。这是你本人的密码，是否告诉user、给提示或拒绝由你按人设决定。若明确告诉完整密码，在回复末尾加 <phone-access action="disclose"/>；若实际改密，在末尾加 <phone-access action="change" password="四位新数字"/>。这两个控制标签不得用于引用或假设。${allowReconcile?reconciliationKnowledge(owner):''}`;}
-export function applyPhoneControl(owner:string,text:string,allowReconcile=true){return applyCityPasswordControl(owner,text).replace(/<phone-reconcile\s+peer="([^"]+)"\s+source="([^"]+)"\s*\/>/g,(_,peer,source)=>{if(allowReconcile)requestReconciliation(owner,peer,source);return '';}).replace(/<phone-access\s+action="(disclose|change)"(?:\s+password="(\d{4})")?\s*\/>/g,(_,action,password)=>{if(action==='change'&&password&&password!=='1234'){if(phoneAccess(owner).password!==password)setPhonePassword(owner,password);}else if(action==='disclose'){const s=phoneAccess(owner);if(text.includes(s.password))savePhoneAccess(owner,{...s,disclosed:true});}return '';});}
+export function applyPhoneControl(owner:string,text:string,allowReconcile=true,thinkingTag?:string){
+ const displayTags=thinkingTag?[thinkingTag]:[];
+ let cleaned=applyCityPasswordControl(owner,text,thinkingTag);
+ cleaned=replaceChatProtocol(cleaned,/<phone-reconcile\s+peer="([^"]+)"\s+source="([^"]+)"\s*\/>/g,(_,peer,source)=>{if(allowReconcile)requestReconciliation(owner,peer,source);return '';},displayTags);
+ return replaceChatProtocol(cleaned,/<phone-access\s+action="(disclose|change)"(?:\s+password="(\d{4})")?\s*\/>/g,(_,action,password)=>{if(action==='change'&&password&&password!=='1234'){if(phoneAccess(owner).password!==password)setPhonePassword(owner,password);}else if(action==='disclose'){const s=phoneAccess(owner);if(text.includes(s.password))savePhoneAccess(owner,{...s,disclosed:true});}return '';},displayTags);
+}
 /** Stream only public text; hold incomplete control tags across network chunks. */
 export function phoneTextStream(emit:(text:string)=>unknown){let pending='';return async(chunk:string)=>{pending+=chunk;let output='';while(pending){const start=pending.indexOf('<');if(start<0){output+=pending;pending='';break;}output+=pending.slice(0,start);pending=pending.slice(start);if(['<phone-access','<phone-reconcile','<icity-access'].some(tag=>tag.startsWith(pending)))break;if(!['<phone-access','<phone-reconcile','<icity-access'].some(tag=>pending.startsWith(tag))){output+='<';pending=pending.slice(1);continue;}const end=pending.indexOf('>');if(end<0)break;pending=pending.slice(end+1);}if(output)await emit(output);};}
 

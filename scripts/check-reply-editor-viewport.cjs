@@ -4,7 +4,7 @@ const { buildSync } = require("esbuild");
 const built = buildSync({ entryPoints: ["components/chat/reply-editor-viewport.ts"], bundle: true, platform: "node", format: "cjs", write: false });
 const mod = { exports: {} };
 new Function("exports", "module", built.outputFiles[0].text)(mod.exports, mod);
-const { mountReplyEditorViewport } = mod.exports;
+const { mountReplyEditorViewport, resolveReplyEditorHost, captureReplyEditorSelection, restoreReplyEditorSelection } = mod.exports;
 
 const viewport = Object.assign(new EventTarget(), { height: 852, offsetTop: 0 });
 global.window = Object.assign(new EventTarget(), { visualViewport: viewport, innerHeight: 852 });
@@ -14,13 +14,19 @@ global.cancelAnimationFrame = () => { queued = undefined; };
 const paint = () => { const cb = queued; queued = undefined; cb?.(); };
 const values = new Map();
 const room = { offsetHeight: 852, getBoundingClientRect: () => ({ top: 0, width: 393, height: 852 }) };
+const nativeHost = { offsetHeight: 0 };
+room.parentElement = nativeHost;
+assert.equal(resolveReplyEditorHost(room, "flat", false), nativeHost);
+assert.equal(resolveReplyEditorHost(room, "glass", false), nativeHost);
+assert.equal(resolveReplyEditorHost(room, null, false), null);
+assert.equal(resolveReplyEditorHost(room, "glass", true), null);
 const layer = Object.assign(new EventTarget(), {
-    parentElement: room, style: { setProperty: (k, v) => values.set(k, v), getPropertyValue: k => values.get(k) },
+    parentElement: nativeHost, style: { setProperty: (k, v) => values.set(k, v), getPropertyValue: k => values.get(k) },
 });
 let focus = 0;
 const field = { scrollTop: 0, clientHeight: 160, scrollHeight: 900, selectionStart: 0, selectionEnd: 0,
     focus(options) { assert.deepEqual(options, { preventScroll: true }); focus++; } };
-const dispose = mountReplyEditorViewport(layer, field);
+const dispose = mountReplyEditorViewport(layer, field, room);
 function change(height, offset, event) {
     viewport.height = height; viewport.offsetTop = offset;
     viewport.dispatchEvent(new Event(event)); paint();
@@ -59,4 +65,9 @@ assert.equal(focus, 1);
 dispose();
 assert.deepEqual(change(430, 50, "resize"), [0, 852]);
 assert.equal(drag(field, 10), false);
+const saved = captureReplyEditorSelection({selectionStart:13,selectionEnd:26,selectionDirection:"backward",scrollTop:88}, "round");
+const nextField = {scrollTop:0,setSelectionRange(...range){this.range=range;}};
+restoreReplyEditorSelection(nextField,"different-round",saved);assert.equal(nextField.range,undefined);
+restoreReplyEditorSelection(nextField,"round",saved);
+assert.deepEqual(nextField.range,[13,26,"backward"]);assert.equal(nextField.scrollTop,88);
 console.log("PASS reply editor: pan without shrink, keyboard show/hide, native in-range scroll and selection, bounded gestures, cleanup.");

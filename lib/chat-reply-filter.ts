@@ -1,7 +1,7 @@
 // Some relays prepend a planning transcript to content, even when reasoning is empty.
 // Only trust an explicit hand-off outside fenced examples. Drafts can contain real action tags.
-import { stripHallucinatedTimestamps } from "./api-helpers";
-import { chatLiteralRegions } from "./chat-literal-regions";
+import { stripHallucinatedTimestamps } from "./chat-timestamp";
+import { chatLiteralRegions, maskFaceBackticks } from "./chat-literal-regions";
 import type { StatusRegionMode } from "./chat-status-region";
 
 const headers = [
@@ -204,14 +204,6 @@ function echoesNumberedChunks(suffix: string, text: string, starts: readonly { i
         j > i && d.id > c.id && normalize(content(j)).includes(chat)));
 }
 
-/** Kaomoji often contain a lone backtick before the closing parenthesis.
- * Treat that glyph as punctuation only when gathering evidence, not as an
- * inline-code delimiter linking unrelated lines. Retain identical offsets. */
-function maskFaceBackticks(text: string): string {
-    return text.replace(/\((?=[^()\r\n]{2,14}\x60\))(?=[^()\r\n]*[^\x00-\x7F])(?:[\p{P}\p{S}\p{M}ω∀Д]){2,14}\x60\)/gu,
-        face => face.slice(0, -2) + "\u02CB)");
-}
-
 function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKind>> | "structural", statusMode?: StatusRegionMode, groupSpeakers?: readonly string[]): { suffix?: string; prefix?: string; sawDraftStructure: boolean } {
     const transcript = kind === "transcript" || kind === "clock" || kind === "structural";
     const expandedGrammar = kind === "clock" || kind === "structural" || !!groupSpeakers;
@@ -273,7 +265,7 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
                     sawDraftFence = true;
                     if (structural) fencedDrafts.push(literal);
                 }
-                if (canUseExactRehearsal && rehearsalLabel &&
+                if ((canUseNumbered || canUseExactRehearsal) && rehearsalLabel &&
                     !text.slice(rehearsalLabel.end, start).trim()) {
                     const fenceLines = text.slice(literal.start, literal.end).split(/\r?\n/);
                     rehearsals.push({ id: rehearsalLabel.id, content: normalizeRehearsal(fenceLines.slice(1, -1).join("\n")), end: literal.end });
@@ -316,6 +308,8 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
                     if (!/^\s*\d+[.、)]\s*\S/.test(line)) recapRows = null;
                     else if (++recapRows >= 2) { sawRecap = true; recapRows = null; }
                 }
+            }
+            if ((canUseNumbered || canUseExactRehearsal) && trimmed) {
                 const label = numberedChunk.exec(heading);
                 rehearsalLabel = label ? { id: Number(label[1]), end: offset } : undefined;
             }
@@ -343,8 +337,8 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
             const numberedEcho = !oldProof && canUseNumbered && (sequenced || dispatch) &&
                 sawCurrentClock && (sawRoleTask || sawElapsedClock) && (sawChecklist || sawSplitRules) &&
                 (sawAudit || sawSplitAudit) && chunkStarts.length >= 2;
-            const exactEcho = rehearsalBoundary && !!(contextCues & 1) && !sawTeachingIntro
-                && (sawRecap || twoCues) && sawAudit && rehearsals.length >= 2;
+            const exactEcho = rehearsals.length >= 2 && ((rehearsalBoundary && !!(contextCues & 1) && !sawTeachingIntro
+                && (sawRecap || twoCues) && sawAudit) || numberedEcho);
             const drafted = oldProof || numberedEcho;
             candidates.push({ start, end: offset, needsEcho: !numberedEcho && needsEcho, numberedEcho, exactEcho, drafted });
         }
@@ -498,4 +492,15 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
             return pending;
         },
     };
+}
+
+/** Complete provider response: browser outbox and cloud worker use the same
+ * final proof as streaming. Never trim or overwrite the recovered source. */
+export function readCompleteChatReply(raw: string, mode?: StatusRegionMode) {
+    const inferredMode = mode ?? (/\[状态栏\][\s\S]*?\[\/状态栏\]/.test(raw) ? "custom" : undefined);
+    const filter = createChatReplyFilter(true, inferredMode, true);
+    const head = filter.push(raw);
+    const tail = filter.flush();
+    return { text: filter.replacement ?? (head + tail), draft: filter.recoveredDraft,
+        unresolved: filter.unresolvedDraft, original: filter.original };
 }

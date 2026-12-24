@@ -2,7 +2,7 @@ import { readPalettes, type ReadingColors, type ReadingPalette } from "./story-r
 import { storyFoldTags } from "./story-fold-tags";
 import Dexie from "dexie";
 import { formatChatTimestamp } from "./llm-prompt-assembler";
-import { hydrateKvDb, kvGet, kvSet, registerKvMigration } from "./kv-db";
+import { hydrateKvDb, kvGet, kvSet, kvCommitIfUnchanged, registerKvMigration } from "./kv-db";
 
 export type StoryUiPrefs = {
   useSerifFont?: boolean;
@@ -319,6 +319,37 @@ export function resolveActiveStorySchemes(
   };
 }
 
+/** Copy the exact two render templates used by a generation, not references to
+ * the editable global repository. Empty templates deliberately remain empty.
+ * A missing snapshot denotes a legacy reply whose original choice is unknown. */
+export type StoryTailRenderSnapshot = Readonly<{
+  status: Readonly<{ schemeId: string | null; renderHtml: string }>;
+  theater: Readonly<{ schemeId: string | null; renderHtml: string }>;
+}>;
+
+export function snapshotStoryTailRender(schemes: Pick<ReturnType<typeof resolveActiveStorySchemes>, "status" | "theater">): StoryTailRenderSnapshot {
+  const { status, theater } = schemes;
+  return {
+    status: {
+      schemeId: status?.id ?? null,
+      renderHtml: status?.renderHtml ?? (["status-default", "status-html"].includes(status?.id || "") ? STORY_DEFAULT_STATUS_RENDER : ""),
+    },
+    theater: {
+      schemeId: theater?.id ?? null,
+      renderHtml: theater?.renderHtml ?? (["theater-default", "theater-furry"].includes(theater?.id || "") ? STORY_DEFAULT_THEATER_RENDER : ""),
+    },
+  };
+}
+
+/** Legacy rows without historical metadata continue their old display fallback.
+ * Never backfill an invented historic scheme or override a saved empty template. */
+export function resolveStoryTailRender(snapshot: StoryTailRenderSnapshot | undefined, fallback: StoryTailRenderSnapshot, legacy?: Partial<StoryTailRenderSnapshot>) {
+  return {
+    statusRenderHtml: typeof snapshot?.status?.renderHtml === "string" ? snapshot.status.renderHtml : typeof legacy?.status?.renderHtml === "string" ? legacy.status.renderHtml : fallback.status.renderHtml,
+    theaterRenderHtml: typeof snapshot?.theater?.renderHtml === "string" ? snapshot.theater.renderHtml : typeof legacy?.theater?.renderHtml === "string" ? legacy.theater.renderHtml : fallback.theater.renderHtml,
+  };
+}
+
 /** 解析某角色当前启用的快捷输入方案；旧版字段迁移前的兜底也在这里处理。 */
 export function resolveActiveQuickInputScheme(prefs: StoryUiPrefs | undefined, repoInput?: StorySchemeRepository): StoryQuickInputScheme {
   const repo = repoInput ?? loadStorySchemeRepository();
@@ -423,6 +454,8 @@ export type StorySession = {
   uiPrefs?: StoryUiPrefs;
   /** 仅人称、流式和字数范围随同一归属的分线同步。 */
   settings?: StoryCharacterSettings;
+  /** Best-known displayed templates at an explicit change, for old replies only. */
+  legacyTailRenderFallback?: Partial<StoryTailRenderSnapshot>;
   lastMessageId?: string;
   lastMessagePreview?: string;
   lastMessageAt?: string;
@@ -431,7 +464,7 @@ export type StorySession = {
 export type StoryMessageRole = "user" | "assistant" | "system";
 
 /** Alternate text is stored with its reply, never as another turn in model history. */
-export type StoryReplyText = Pick<StoryMessage, "illustration" | "rawContent" | "renderedContent" | "storySummary" | "regexSignature" | "parserVersion">;
+export type StoryReplyText = Pick<StoryMessage, "illustration" | "rawContent" | "renderedContent" | "storySummary" | "regexSignature" | "parserVersion" | "tailRenderSnapshot">;
 export type StoryReplyVersion = StoryReplyText & { retry: number };
 export type StoryReplyVersions = { selected: number; nextRetry: number; choices: StoryReplyVersion[] };
 
@@ -439,6 +472,7 @@ export function storyReplyText(message: StoryReplyText): StoryReplyText {
     return {
         illustration: message.illustration, rawContent: message.rawContent, renderedContent: message.renderedContent,
         storySummary: message.storySummary, regexSignature: message.regexSignature, parserVersion: message.parserVersion,
+        tailRenderSnapshot: message.tailRenderSnapshot,
     };
 }
 
@@ -479,6 +513,7 @@ export type StoryMessage = {
   storySummary?: string;
   regexSignature?: string;
   parserVersion?: number;
+  tailRenderSnapshot?: StoryTailRenderSnapshot;
   illustration?: { ref?: string; prompt: string };
   replyVersions?: StoryReplyVersions;
   createdAt: string;
@@ -989,6 +1024,125 @@ export function deleteStoryGroup(groupId: string): void {
   deleteStorySessions(sessionIds, { allowMain: true });
 }
 
+type StoryTailKind = "status" | "theater";
+type StoryTailSchemeMutation = {
+  sessionId: string;
+  kind: StoryTailKind;
+  schemes: StoryTailScheme[];
+  activeId?: string;
+  expectedSchemes: StoryTailScheme[];
+};
+let pendingTailMutation: Promise<void> = Promise.resolve();
+
+function legacyStoryTailExists(rows: StoryMessage[], kind: StoryTailKind): boolean {
+  const missing = (row: StoryReplyText) => typeof row.tailRenderSnapshot?.[kind]?.renderHtml !== "string";
+  return rows.some(row => row.role === "assistant" && (missing(row)
+    || row.replyVersions?.choices.some(missing)));
+}
+
+/** A deliberate tail editor save (including app assistant operations) is the
+ * only trigger. The old appearance is frozen per affected branch, per kind,
+ * without touching messages. New-generation snapshots always win. */
+export function commitStoryTailSchemes(input: StoryTailSchemeMutation): Promise<void> {
+  const run = pendingTailMutation.then(() => commitStoryTailSchemesInternal(input));
+  pendingTailMutation = run.catch(() => undefined);
+  return run;
+}
+
+async function commitStoryTailSchemesInternal(input: StoryTailSchemeMutation): Promise<void> {
+  await hydrateStoryStorage();
+  const { sessionId, kind, schemes, activeId, expectedSchemes } = input;
+  const repoKey = kind === "status" ? "statusSchemes" : "theaterSchemes";
+  const activeKey = kind === "status" ? "activeStatusSchemeId" : "activeTheaterSchemeId";
+  const previousRaw = kvGet(STORY_SCHEME_REPO_KEY);
+  const previousRepo = loadStorySchemeRepository();
+  if (JSON.stringify(previousRepo[repoKey]) !== JSON.stringify(expectedSchemes)) {
+    throw new Error("方案列表已变化，请重新打开编辑器后重试。");
+  }
+  const sanitized = schemes.map(sanitizeTailScheme).filter((s): s is StoryTailScheme => s !== null)
+    .map(kind === "status" ? withCurrentBuiltInStatusLayout : withCurrentBuiltInTheaterLayout);
+  if (!sanitized.length || new Set(sanitized.map(s => s.id)).size !== sanitized.length
+      || (activeId && !sanitized.some(s => s.id === activeId))) throw new Error("方案无效，未保存。");
+  const nextRepo = { ...previousRepo, [repoKey]: sanitized };
+  const repositoryChanged = JSON.stringify(nextRepo[repoKey]) !== JSON.stringify(previousRepo[repoKey]);
+  const selections = new Map<string, string>();
+  const freezes = new Map<string, NonNullable<StorySession["legacyTailRenderFallback"]>>();
+  const oldDisplay = (session: StorySession) => snapshotStoryTailRender(resolveActiveStorySchemes(session.settings, previousRepo))[kind];
+  // Read the authoritative rows in a real transaction. Legacy detection is
+  // limited to affected branches; no read/rewrite of the full message table.
+  await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
+    const sessions = await storyDb.sessions.toArray();
+    if (!sessions.some(s => s.id === sessionId)) throw new Error("剧情分线已不存在，未修改方案。");
+    for (const session of sessions) {
+      const selected = session.settings?.[activeKey];
+      const nextId = session.id === sessionId && activeId ? activeId
+        : selected && previousRepo[repoKey].some(s => s.id === selected) && !sanitized.some(s => s.id === selected)
+          ? sanitized[0].id : selected;
+      const nextSettings = nextId !== selected ? { ...session.settings, [activeKey]: nextId } : session.settings;
+      if (nextId && nextId !== selected) selections.set(session.id, nextId);
+      // Another tab may already have frozen this branch. Bring authoritative
+      // durable metadata into this tab's cache before it displays a new repo.
+      if (session.legacyTailRenderFallback) freezes.set(session.id, session.legacyTailRenderFallback);
+      const old = oldDisplay(session);
+      const next = snapshotStoryTailRender(resolveActiveStorySchemes(nextSettings, nextRepo))[kind];
+      const interim = snapshotStoryTailRender(resolveActiveStorySchemes(session.settings, nextRepo))[kind];
+      if ((old.renderHtml === next.renderHtml && old.renderHtml === interim.renderHtml) || typeof session.legacyTailRenderFallback?.[kind]?.renderHtml === "string") continue;
+      const rows = await storyDb.messages.where("sessionId").equals(session.id).toArray();
+      if (!legacyStoryTailExists(rows, kind)) continue;
+      const freeze = { ...session.legacyTailRenderFallback, [kind]: old };
+      freezes.set(session.id, freeze);
+      await storyDb.sessions.update(session.id, { legacyTailRenderFallback: freeze });
+    }
+    // A pure selection needs only this single transaction: storage failure
+    // leaves both fallback and selection untouched.
+    if (!repositoryChanged) {
+      for (const [id, chosen] of selections) {
+        const row = await storyDb.sessions.get(id);
+        if (row) await storyDb.sessions.update(id, { settings: { ...row.settings, [activeKey]: chosen } });
+      }
+    }
+  });
+  function publishFreezes() {
+    _sessionsCache = _sessionsCache.map(row => {
+      const freeze = freezes.get(row.id);
+      return freeze ? { ...row, legacyTailRenderFallback: freeze } : row;
+    });
+  }
+  function publishSelections() {
+    _sessionsCache = _sessionsCache.map(row => {
+      const chosen = selections.get(row.id);
+      return chosen ? { ...row, settings: { ...row.settings, [activeKey]: chosen } } : row;
+    });
+  }
+  publishFreezes();
+  if (repositoryChanged) {
+    // Story rows and shared KV are separate databases. Never publish a new
+    // repository until historic fallbacks are durable. Never undo a committed
+    // freeze: another tab may already have relied on it to publish its scheme.
+    // A failed repository write leaves the old display unchanged (and retains
+    // the safe, pre-change fallback); it does not publish our new selection.
+    await kvCommitIfUnchanged(STORY_SCHEME_REPO_KEY, previousRaw, JSON.stringify(nextRepo), "公用方案在其他页面已变化，请重新打开后重试。");
+    // The repository is durable. Update selection only after it exists, so an
+    // interruption cannot leave a branch pointing at a not-yet-created scheme.
+    try {
+      await storyDb.transaction("rw", storyDb.sessions, async () => {
+        for (const [id, chosen] of selections) {
+          const row = await storyDb.sessions.get(id);
+          if (row) await storyDb.sessions.update(id, { settings: { ...row.settings, [activeKey]: chosen } });
+        }
+      });
+    } catch (error) {
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(STORY_SCHEME_REPO_EVENT));
+      throw new Error("方案仓库已保存，启用选择未保存，请重新选择。旧剧情样式仍保留。");
+    }
+  }
+  publishSelections();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(STORY_SCHEME_REPO_EVENT));
+    for (const id of selections.keys()) window.dispatchEvent(new CustomEvent("story-session-settings-updated", { detail: { sessionId: id } }));
+  }
+}
+
 export function updateStorySession(sessionId: string, updates: Partial<StorySession>): StorySession | null {
   const idx = _sessionsCache.findIndex((session) => session.id === sessionId);
   if (idx === -1) return null;
@@ -1001,6 +1155,25 @@ export function updateStorySession(sessionId: string, updates: Partial<StorySess
     updatedAt: updates.updatedAt || new Date().toISOString(),
   };
   _sessionsCache[idx] = next;
+  const putSession = async () => {
+    const persisted = await storyDb.sessions.get(sessionId);
+    // An unrelated preference/preview write queued during a tail save cannot
+    // erase a newly committed legacy freeze by using the older cache object.
+    if (!persisted) return;
+    const settings = next.settings ? { ...next.settings } : undefined;
+    if (settings) {
+      for (const key of ["activeStatusSchemeId", "activeTheaterSchemeId"] as const) {
+        if (previous.settings?.[key] === next.settings?.[key]) {
+          if (persisted.settings && key in persisted.settings) settings[key] = persisted.settings[key];
+          else delete settings[key];
+        }
+      }
+    }
+    const persistedNext = { ...next, settings: settings ?? persisted.settings };
+    if ("legacyTailRenderFallback" in persisted) persistedNext.legacyTailRenderFallback = persisted.legacyTailRenderFallback;
+    else delete persistedNext.legacyTailRenderFallback;
+    await storyDb.sessions.put(persistedNext);
+  };
   const sharedChanged = (updates.settings && sharedStoryKeys.some(key => previous.settings?.[key] !== next.settings?.[key]))
     || previous.uiPrefs?.useSerifFont !== next.uiPrefs?.useSerifFont;
   if (sharedChanged) {
@@ -1015,13 +1188,17 @@ export function updateStorySession(sessionId: string, updates: Partial<StorySess
     });
     // Avoid changing sibling activity order or replacing concurrent message previews.
     void storyDb.transaction("rw", storyDb.sessions, async () => {
-      await storyDb.sessions.put(next);
-      await storyDb.sessions.bulkUpdate(siblings.map(row => ({
-        key: row.id, changes: { settings: row.settings, uiPrefs: row.uiPrefs },
-      })));
+      await putSession();
+      for (const row of siblings) {
+        const persisted = await storyDb.sessions.get(row.id);
+        if (persisted) await storyDb.sessions.update(row.id, {
+          settings: { ...persisted.settings, ...shared.settings },
+          uiPrefs: { ...persisted.uiPrefs, ...(shared.useSerifFont !== undefined ? { useSerifFont: shared.useSerifFont } : {}) },
+        });
+      }
     }).catch(error => console.error("[StoryStorage] Failed to sync branch preferences", error));
   } else {
-    storyDb.sessions.put(next).catch(() => undefined);
+    void storyDb.transaction("rw", storyDb.sessions, putSession).catch(() => undefined);
   }
   return next;
 }
@@ -1278,6 +1455,7 @@ export async function forkStoryReplyVersion(sessionId: string, messageId: string
             inheritRecentMemory: false, independentStory: true, createdAt: now, updatedAt: now,
             foldTags: original.foldTags, contextExcludedTags: original.contextExcludedTags,
             settings: original.settings, uiPrefs: original.uiPrefs, customCSS: original.customCSS,
+            legacyTailRenderFallback: original.legacyTailRenderFallback,
         };
         let lastTime = 0;
         const copies = rows.slice(0, index + 1).filter(row => row.role !== "system").map(({ replyVersions: _versions, ...row }) => {
@@ -1381,7 +1559,7 @@ export function replaceStoryMessages(sessionId: string, messages: StoryMessage[]
     const merge = (row: StoryMessage) => {
         const next = row.sessionId === sessionId ? rendered.get(row.id) : undefined;
         if (!next || next.rawContent !== row.rawContent) return row;
-        return { ...row, ...storyReplyText(next), illustration: row.illustration };
+        return { ...row, ...storyReplyText(next), illustration: row.illustration, tailRenderSnapshot: row.tailRenderSnapshot };
     };
     _messagesCache = _messagesCache.map(merge);
     void storyDb.transaction("rw", storyDb.messages, async () => {

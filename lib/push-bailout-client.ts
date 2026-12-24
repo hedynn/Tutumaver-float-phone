@@ -1,3 +1,4 @@
+import {getStatusRegionConfig,isCustomStatusRegionActive} from "./chat-status-region";
 import {loadCharacterRoutine} from "./character-routine";
 import {ensureIdleDue} from "./idle-reconnect-storage";
 // 离线推送·兜底预约（客户端侧）：
@@ -27,6 +28,11 @@ import {
 import { loadCharacters } from "./character-storage";
 import type { RegexConfig } from "./settings-types";
 import type { LLMMessage } from "./llm-prompt-assembler";
+
+function pushReplyStatusMode(sessionId:string) {
+    const config=getStatusRegionConfig(sessionId);
+    return config.mode==="off"?"off":isCustomStatusRegionActive(config)?"custom":"native";
+}
 
 // ── 离线来电：让 AI 自己决定"这条主动消息要不要改成打电话" ──────────
 // 只在主动类离线任务（冷场重连/定时唤醒）的生成快照里注入一句能力说明；
@@ -124,6 +130,7 @@ export async function armReplyBailout(params: {
     characterName: string;
     userName?: string;
     regexes: RegexConfig[];
+    replyThinkingTag?: string;
     request: Pick<LlmRequestPayload, "url" | "headers" | "body" | "providerKind">;
     /** 云回复必须排在这条本地输入之后；跨设备排序不能只依赖两边时钟。 */
     replyAfter?: { localMessageId: string; createdAt: string };
@@ -154,6 +161,8 @@ export async function armReplyBailout(params: {
                 notify: { title: params.characterName, url: "/" },
                 merge: {
                     sessionId: params.sessionId,
+                    replyStatusMode: pushReplyStatusMode(params.sessionId),
+                    replyThinkingTag: params.replyThinkingTag,
                     prevCount: 0,
                     regexes: params.regexes,
                     characterName: params.characterName,
@@ -302,6 +311,8 @@ export async function armFollowUpBailout(
                     notify: { title: character.name, url: "/" },
                     merge: {
                         sessionId,
+                        replyStatusMode: pushReplyStatusMode(sessionId),
+                        replyThinkingTag: preset?.online_thinking_enabled ? preset.online_thinking_tag?.trim() || "thinking" : undefined,
                         followUpIndex: count,
                         prevCount,
                         regexes,
@@ -345,7 +356,7 @@ async function postBailoutJob(input: {
                     providerKind: input.request.providerKind,
                 },
                 notify: { title: input.notifyTitle, url: "/" },
-                merge: input.merge,
+                merge: { ...input.merge, replyStatusMode: typeof input.merge.sessionId === "string" ? pushReplyStatusMode(input.merge.sessionId) : undefined },
             },
         }),
     }).catch(() => null);
@@ -439,6 +450,7 @@ export async function armIdleReconnectBailout(rule: IdleReconnectRule): Promise<
 
             merge: {
                 sessionId: session.id,
+                replyThinkingTag: preset?.online_thinking_enabled ? preset.online_thinking_tag?.trim() || "thinking" : undefined,
                 prevCount: 0,
                 regexes,
                 characterName: character.name,
@@ -497,6 +509,7 @@ export async function armTimedWakeBailout(schedule: TimedWakeSchedule): Promise<
 
             merge: {
                 sessionId: session.id,
+                replyThinkingTag: preset?.online_thinking_enabled ? preset.online_thinking_tag?.trim() || "thinking" : undefined,
                 prevCount: 0,
                 regexes,
                 characterName: character.name,
@@ -560,6 +573,7 @@ export async function armPeriodCareBailouts(): Promise<void> {
 
                     merge: {
                         sessionId: session.id,
+                        replyThinkingTag: preset?.online_thinking_enabled ? preset.online_thinking_tag?.trim() || "thinking" : undefined,
                         prevCount: 0,
                         regexes,
                         characterName,

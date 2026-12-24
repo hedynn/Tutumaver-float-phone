@@ -15,8 +15,7 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneReading } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
-import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 
 type CheckPhoneReadingPageProps = {
   character: Character;
@@ -166,7 +165,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
   const payload = snapshot?.payload ?? null;
   const referenceIso = snapshot?.updatedAt ?? snapshot?.generatedAt;
   const noteDates = useMemo(
-    () => new Map((payload?.notes ?? []).map(note => [note.id, checkPhoneRecordDate(checkPhoneHistoricalDayFromId(note.id) || note.updatedLabel, referenceIso)])),
+    () => new Map((payload?.notes ?? []).map(note => [note.id, checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(note,note.updatedLabel) || note.updatedLabel, referenceIso)])),
     [payload?.notes, referenceIso],
   );
   const recentNotes = useMemo(

@@ -30,7 +30,7 @@ import { currentLetters, TimeLettersReplyRejectedError } from "./time-letters-ev
 import { emitChatPluginEvent, runChatPluginTransformSync } from "./chat-plugin-hooks";
 import { parseAIResponse } from "./rich-message-parser";
 import { extractTextToolDirectiveText } from "./text-tool-protocol";
-import { findUserAvatarChangeIntent, inferAvatarDecisionFromReply, inferAvatarRecommendationPlatform } from "./chat-avatar-intent";
+import { findUserAvatarChangeIntent, inferAvatarDecisionFromReply, inferAvatarRecommendationPlatform, readAvatarDecisionMarkers } from "./chat-avatar-intent";
 import { setWeverseMemberAvatarFromRecommendation } from "./weverse-profile-autonomy";
 import { setLysnAvatarFromRecommendation } from "./lysn-profile-autonomy";
 
@@ -585,9 +585,6 @@ export function markChatSessionRead(sessionId: string): void {
     }
 }
 
-const AVATAR_ACCEPT_RE = /[\[【]\s*接受头像推荐\s*[\]】]/;
-const AVATAR_DECLINE_RE = /[\[【]\s*拒绝头像推荐\s*[\]】]/;
-
 function resolvePendingAvatarRecommendation(message: ChatMessage): void {
     if (message.role !== "assistant" || !message.rawResponseText) return;
 
@@ -607,8 +604,7 @@ function resolvePendingAvatarRecommendation(message: ChatMessage): void {
     const targetPlatform = recommendation.mediaData?.avatarRecommendationTargetPlatform
         || inferAvatarRecommendationPlatform(detectedIntent?.intentText || "");
 
-    const explicitAccepted = AVATAR_ACCEPT_RE.test(message.rawResponseText);
-    const explicitDeclined = AVATAR_DECLINE_RE.test(message.rawResponseText);
+    const { accepted:explicitAccepted,declined:explicitDeclined }=readAvatarDecisionMarkers(message.rawResponseText);
     const inferredDecision = !explicitAccepted && !explicitDeclined
         ? inferAvatarDecisionFromReply(`${message.rawResponseText}\n${message.content}`)
         : null;

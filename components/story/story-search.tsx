@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, MagnifyingGlassIcon } from "@heroicons/react/24/solid";
-import { storyBody } from "@/lib/story-fold-tags";
+import { storyBody, foldStorySummary } from "@/lib/story-fold-tags";
+import { splitStoryRenderContent } from "@/lib/story-render-segments";
 import { isStoryGenerationError, loadStoryMessages, type StorySession } from "@/lib/story-storage";
 
-export type StorySearchTarget = { sessionId: string; messageId: string; keyword: string; occurrence: number };
+export type StorySearchTarget = { sessionId: string; messageId: string; keyword: string; occurrence: number; cardLevel?: boolean };
 
 function literal(keyword: string) {
   return new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
@@ -72,21 +73,27 @@ export function StorySearch({ sessions, activeId, summaryTag, onBack, onSelect }
     if (!ready) return hits;
     const pattern = literal(keyword);
     for (const { message, branch } of entries) {
-      const body = storyBody(message.renderedContent || message.rawContent || "", summaryTag);
+      // Use the renderer's actual segmentation so scripts, escaped fences and
+      // generated card pages cannot shift the exact prose occurrence index.
+      const segments = splitStoryRenderContent(foldStorySummary(message.renderedContent || message.rawContent || "", summaryTag));
+      const html = segments.filter(segment => segment.type === "html-page").map(segment => storyBody(segment.content, summaryTag)).join("\n");
+      const prose = segments.filter(segment => segment.type === "markdown").map(segment => storyBody(segment.content, summaryTag)).join("");
       let occurrence = 0;
-      for (const match of body.matchAll(pattern)) {
-        const start = match.index!;
-        const end = start + match[0].length;
-        const role = message.role === "user" ? "我" : message.role === "assistant" ? "角色" : "旁白";
-        const date = new Date(message.createdAt);
-        const time = Number.isNaN(date.getTime()) ? "" : date.toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "short" });
-        hits.push({
-          sessionId: message.sessionId, messageId: message.id, keyword, occurrence: occurrence++,
-          label: [branch, role, time].filter(Boolean).join(" · "),
-          before: (start > 24 ? "…" : "") + body.slice(Math.max(0, start - 24), start),
-          matched: match[0], after: body.slice(end, end + 36) + (body.length > end + 36 ? "…" : ""),
-        });
-        if (hits.length > limit) return hits;
+      for (const [scope, text] of [[false, prose], [true, html]] as const) {
+        for (const match of text.matchAll(pattern)) {
+          const start = match.index!;
+          const end = start + match[0].length;
+          const role = message.role === "user" ? "我" : message.role === "assistant" ? "角色" : "旁白";
+          const date = new Date(message.createdAt);
+          const time = Number.isNaN(date.getTime()) ? "" : date.toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "short" });
+          hits.push({
+            sessionId: message.sessionId, messageId: message.id, keyword, occurrence: occurrence++, cardLevel: scope,
+            label: [branch, role, time, scope ? "卡片内容 · 定位到卡片" : ""].filter(Boolean).join(" · "),
+            before: (start > 24 ? "…" : "") + text.slice(Math.max(0, start - 24), start),
+            matched: match[0], after: text.slice(end, end + 36) + (text.length > end + 36 ? "…" : ""),
+          });
+          if (hits.length > limit) return hits;
+        }
       }
     }
     return hits;

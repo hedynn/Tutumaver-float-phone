@@ -232,7 +232,7 @@ function collectActionBlocks(text: string): { actions: ActionTag[]; ranges: Acti
 
 /** Hide complete relationship review metadata without altering other action tags. */
 export function stripRelationshipReviewTags(text: string): string {
-    const literal = protectChatLiterals(text);
+    const literal = protectChatLiterals(text, true, true);
     const { ranges } = collectActionBlocks(literal.text);
     return literal.restore(removeActionRanges(literal.text, ranges.filter(range => range.type === "关系建议" && !literal.containsUnsafe(literal.text.slice(range.start, range.end))))).trim();
 }
@@ -242,7 +242,7 @@ export function parseActionTags(text: string): {
     cleanText: string;
     actions: ActionTag[];
 } {
-    const literal = protectChatLiterals(text);
+    const literal = protectChatLiterals(text, true, true);
     const { ranges, actions } = collectActionBlocks(literal.text);
     // Do not pair an opening and a close across a literal example.
     const safeRanges = ranges.filter(range => !literal.containsUnsafe(literal.text.slice(range.start, range.end)));
@@ -287,7 +287,7 @@ const KNOWN_ACTION_TAGS = [
  * - XML shells: <tag>...</tag> — stripped entirely (AI hallucination cleanup)
  */
 export function stripActionShells(text: string): string {
-    const literal = protectChatLiterals(text);
+    const literal = protectChatLiterals(text, true, true);
     return literal.restore(stripEmptyActionShells(literal.text, literal.contains));
 }
 

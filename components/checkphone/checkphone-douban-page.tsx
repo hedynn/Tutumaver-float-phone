@@ -1,6 +1,6 @@
 "use client";
+import { checkPhoneHistoricalDisplayDay } from "@/lib/checkphone-record-date";
 
-import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
@@ -121,7 +121,7 @@ function ActivityCard({ item }: { item: CheckPhoneDoubanActivityItem }) {
             <strong>{item.actionLabel}</strong>
             {item.categoryLabel ? <span>{item.categoryLabel}</span> : null}
           </div>
-          <time>{checkPhoneHistoricalDayFromId(item.id) || formatAbsoluteTime(item.createdAt)}</time>
+          <time>{checkPhoneHistoricalDisplayDay(item,item.createdAt) || formatAbsoluteTime(item.createdAt)}</time>
           <MoreHorizontal size={17} strokeWidth={1.8} />
         </div>
 

@@ -1,3 +1,5 @@
+import {readCompleteChatReply} from "./chat-reply-filter";
+import {pushApiLog} from "./api-log-store";
 // 离线推送·回端合并：App 打开/回前台时拉取服务端生成的原始输出，
 // 用客户端同一条解析管线（输出正则 → parseAndSaveResponse）落进聊天记录。
 
@@ -32,6 +34,14 @@ type OutboxEntry = {
         replyAfterLocalMessageId?: string;
         /** 云端触发快捷动作失败的摘要；成功时不带这个字段 */
         shortcutDeliveryError?: string;
+        replyBoundaryV1?: boolean;
+        replyBoundaryUnresolved?: boolean;
+        rawProviderText?: string;
+        recoveredDraftText?: string;
+        reasoningText?: string;
+        providerReasoningText?: string;
+        providerModel?: string;
+        replyStatusMode?: "native"|"off"|"custom";
     } | null;
     created_at: string;
 };
@@ -54,6 +64,15 @@ function getTimedWakeIdFromTriggerKey(triggerKey: string | null): string | null 
 function clearTimedWakeIfHandled(triggerKey: string | null): void {
     const timedWakeId = getTimedWakeIdFromTriggerKey(triggerKey);
     if (timedWakeId) removeTimedWakeSchedule(timedWakeId);
+}
+
+// A completed cloud attempt owns only its corresponding pending follow-up.
+// Even when its provider draft is quarantined, do not run that same paid
+// attempt again locally. A different round remains untouched.
+function clearMatchingFollowUpIfHandled(sessionId: string, followUpIndex?: number): void {
+    if (followUpIndex && loadFollowUpSchedule(sessionId)?.count === followUpIndex - 1) {
+        clearFollowUpSchedule(sessionId);
+    }
 }
 
 export async function consumeServerOutbox(options?: { silent?: boolean; force?: boolean }): Promise<void> {
@@ -144,7 +163,25 @@ export async function consumeServerOutbox(options?: { silent?: boolean; force?: 
                         continue;
                     }
 
-                    let text = stripHallucinatedTimestamps(entry.raw_text.trim());
+                    // New workers already use this exact boundary before sending
+                    // push previews. Legacy outbox entries need it once here,
+                    // before any rich/action parser sees their provider text.
+                    const mode=meta.replyStatusMode; // absent on legacy jobs: infer from the returned envelope, not today's setting
+                    const separated=meta.replyBoundaryV1===true
+                        ? {text:entry.raw_text,draft:meta.recoveredDraftText,unresolved:meta.replyBoundaryUnresolved===true}
+                        : readCompleteChatReply(entry.raw_text,mode);
+                    const rawProviderText=typeof meta.rawProviderText==="string"?meta.rawProviderText:entry.raw_text;
+                    if (separated.draft || separated.unresolved || meta.replyBoundaryV1===true) {
+                        pushApiLog({source:"chat",appId:"chat",characterName:meta.characterName,model:meta.providerModel,
+                            messages:[],rawResponse:rawProviderText,reasoning:meta.providerReasoningText??meta.reasoningText});
+                    }
+                    if(separated.unresolved){
+                        clearMatchingFollowUpIfHandled(sessionId,followUpIndex);
+                        clearTimedWakeIfHandled(entry.trigger_key);
+                        consumedIds.push(entry.id);delivered(entry.id,true);
+                        continue;
+                    }
+                    let text = stripHallucinatedTimestamps(separated.text.trim());
                     const regexes = Array.isArray(meta.regexes) ? meta.regexes : [];
                     if (regexes.length > 0) {
                         const macroEngine = new MacroEngine(meta.characterName ?? "", meta.userName ?? "用户");
@@ -172,11 +209,10 @@ export async function consumeServerOutbox(options?: { silent?: boolean; force?: 
                         meta.prevCount ?? 0,
                         followUpIndex,
                         existingMessages,
-                        { silent: options?.silent !== false, ...(shortcutMarker ? { shortcutMarker } : {}) },
+                        { silent: options?.silent !== false, rawResponseText:text, reasoningText:meta.reasoningText,
+                            recoveredDraftText:separated.draft, ...(shortcutMarker ? { shortcutMarker } : {}) },
                     );
-                    if (followUpIndex && loadFollowUpSchedule(sessionId)?.count === followUpIndex - 1) {
-                        clearFollowUpSchedule(sessionId);
-                    }
+                    clearMatchingFollowUpIfHandled(sessionId,followUpIndex);
                     if (hasVisible && newCount < 10) scheduleFollowUp(sessionId, newCount, stateValues);
                     clearTimedWakeIfHandled(entry.trigger_key);
                     consumedIds.push(entry.id);

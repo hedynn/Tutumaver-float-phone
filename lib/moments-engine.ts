@@ -1543,22 +1543,32 @@ function runDueReactions() {
 // Cosmetic copy edits should not invalidate work already generated for the post.
 // Do not erase words, digits, internal punctuation, flags or numbered keycaps.
 // New/replaced emoji and emoji-only posts are not safe to assume equivalent.
-function preparedPostComparableText(content: string): { text: string; emoji: string[] } {
-    const emoji: string[] = [];
-    const text = content.normalize("NFC")
-        .replace(/\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?(?:[\u{E0020}-\u{E007E}]+\u{E007F})?(?:\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?)*/gu,
-            cluster => {
-                if (!/\p{Emoji_Presentation}|\uFE0F|[❤☺☹]/u.test(cluster)) return cluster;
-                // Keep text-presentation symbols and country/subdivision flags significant.
-                if (cluster.includes("\uFE0E") || /[\u{E0020}-\u{E007F}]/u.test(cluster)) return cluster;
-                emoji.push(cluster);
-                return "";
-            })
-        .replace(/\s+/g, " ").trim()
-        .replace(/(\p{Script=Han}) +(?=\p{Script=Han})/gu, "$1")
-        .replace(/ *([，。！？；：]) */g, "$1")
-        .replace(/[。.!！…]+$/u, "").trim();
-    return { text, emoji };
+function preparedPostComparableText(content: string): { text: string; emoji: Array<{ cluster:string; anchor:number }> } {
+    const emoji: Array<{ cluster:string; anchor:number }> = [];
+    const normalized = content.normalize("NFC").replace(/\r\n?/g,"\n");
+    const pattern = /\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?(?:[\u{E0020}-\u{E007E}]+\u{E007F})?(?:\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?)*/gu;
+    // Text anchors count non-horizontal whitespace characters. Two identical
+    // emoji in different sentences cannot be moved and called a deletion.
+    const anchorOf = (value:string) => Array.from(value.replace(/[^\S\n]/gu,"")).length;
+    let plain="",cursor=0;
+    for (const match of normalized.matchAll(pattern)) {
+        const cluster=match[0],index=match.index!;
+        plain+=normalized.slice(cursor,index);
+        if (!/\p{Emoji_Presentation}|\uFE0F|[❤☺☹]/u.test(cluster) ||
+            cluster.includes("\uFE0E") || /[\u{E0020}-\u{E007F}]/u.test(cluster)) plain+=cluster;
+        else emoji.push({cluster,anchor:anchorOf(plain.trimStart())});
+        cursor=index+cluster.length;
+    }
+    plain+=normalized.slice(cursor);
+    // Allow harmless spacing on each line without flattening line breaks.
+    const text = plain.split("\n").map(line=>line.replace(/[^\S\n]+/g," ").trim()
+        .replace(/(\p{Script=Han}) +(?=\p{Script=Han})/gu,"$1")
+        .replace(/ *([，。！？；：]) */g,"$1")).join("\n").trim()
+        .replace(/[。.!！…]+$/u,"").trim();
+    const length=anchorOf(text);
+    // Existing trailing punctuation edits are cosmetic, so clamp anchors
+    // located after the permissible trailing punctuation to the text end.
+    return {text,emoji:emoji.map(item=>({...item,anchor:Math.min(item.anchor,length)}))};
 }
 
 function isPreparedPostContentCurrent(original: string, current: string): boolean {
@@ -1567,9 +1577,9 @@ function isPreparedPostContentCurrent(original: string, current: string): boolea
     const old = preparedPostComparableText(original);
     const next = preparedPostComparableText(current);
     if (!/[\p{L}\p{N}]/u.test(old.text) || old.text !== next.text) return false;
-    // Remaining emoji must be a subsequence of the original: deletion, not substitution.
+    // Remaining emoji must stay at their original text anchor, in order.
     let index = 0;
-    for (const cluster of old.emoji) if (next.emoji[index] === cluster) index++;
+    for (const item of old.emoji) if (next.emoji[index]?.cluster===item.cluster && next.emoji[index]?.anchor===item.anchor) index++;
     return index === next.emoji.length;
 }
 

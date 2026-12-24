@@ -1,7 +1,7 @@
 "use client";
 
 import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
-import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
@@ -67,7 +67,7 @@ function formatCompactHours(value: number): string {
 function getTabEntries(payload: CheckPhoneSteamPayload | null, tab: SteamTabId): SteamEntry[] {
   if (!payload) return [];
   if (tab === "recent") {
-    return sortCheckPhoneRecords(payload.recentlyPlayed, item => checkPhoneRecordDate(checkPhoneHistoricalDayFromId(item.id) || item.lastPlayedAt).order)
+    return sortCheckPhoneRecords(payload.recentlyPlayed, item => checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(item,item.lastPlayedAt) || item.lastPlayedAt).order)
       .map((item) => ({ ...item, section: "recent" }));
   }
   if (tab === "wishlist") return payload.wishlist.map((item) => ({ ...item, section: "wishlist" }));
@@ -100,7 +100,7 @@ function getEntrySideMetric(entry: SteamEntry): string {
 function getEntrySubMetric(entry: SteamEntry): string | null {
   if (entry.section === "wishlist") return null;
   if (entry.section === "recent") return `总计 ${formatCompactHours(entry.totalHours)}`;
-  return checkPhoneHistoricalDayFromId(entry.id) || formatSteamDaysAgo(entry.lastPlayedAt);
+  return checkPhoneHistoricalDisplayDay(entry,entry.lastPlayedAt) || formatSteamDaysAgo(entry.lastPlayedAt);
 }
 
 export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPageProps) {
@@ -405,7 +405,7 @@ export function CheckPhoneSteamPage({ character, onBack }: CheckPhoneSteamPagePr
                     <span>
                       {activeEntry.section === "wishlist"
                         ? formatPrice(activeEntry.price)
-                        : checkPhoneHistoricalDayFromId(activeEntry.id) || formatCheckPhoneRelativeTime(activeEntry.lastPlayedAt)}
+                        : checkPhoneHistoricalDisplayDay(activeEntry,activeEntry.lastPlayedAt) || formatCheckPhoneRelativeTime(activeEntry.lastPlayedAt)}
                     </span>
                   </div>
                 </div>
