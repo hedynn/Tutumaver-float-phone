@@ -78,9 +78,28 @@ function paymentRules(css){const out=[];postcss.parse(css).walkRules(r=>{if(!r.s
 
   }
  }
- const ordinary=postcss.parse(native);let baseline;
- ordinary.walkRules(".media-modal-actions",r=>baseline=r.nodes.find(n=>n.type==="decl"&&n.prop==="background")?.value);
- assert.equal(baseline,"var(--c-panel)","native original rule is unchanged");
+ const ordinary=postcss.parse(native);
+ const baseSurfaces=new Map();
+ ordinary.walkRules(r=>{if([".media-modal",".media-modal-body",".media-modal-actions",".media-modal-status"].includes(r.selector)){const backgrounds=r.nodes.filter(n=>n.type==="decl"&&/^background(?:-color)?$/.test(n.prop));if(backgrounds.length)baseSurfaces.set(r.selector,backgrounds.map(n=>n.value));}});
+ assert.deepEqual([...baseSurfaces],[[".media-modal",["var(--c-panel)"]]],"native payment panel paints once; inherited skin surfaces do not get a second white rectangle");
+ // Check nested payment surface inheritance on an unmarked custom room, where
+ // the previous Kakao-only regression never exercised the original white box.
+ // JSDOM lacks CSS variables/layers; evaluate the exact native surface rules
+ // with the real theme token substituted, then preserve explicit skin colors.
+ for(const panel of ["#ffffff","#252527"]){
+  const bareRules=ordinary.nodes.filter(r=>r.type==="rule"&&r.selector.startsWith(".media-modal")).map(r=>r.toString()).join("\n").replaceAll("var(--c-panel)",panel);
+  const fixture=new JSDOM(`<style>${bareRules}</style><div id="plain">${money}</div><div id="custom">${money}</div><div id="customBody">${money}</div><div id="intentional">${money}</div><style>#custom .media-modal,#customBody .media-modal,#intentional .media-modal{background:#fafafa;padding:22px}#customBody .media-modal-body{background:transparent}#intentional .media-modal-actions{background:#decaf0}</style>`);
+  const d=fixture.window.document, color=(id,q)=>fixture.window.getComputedStyle(d.querySelector(`#${id} ${q}`)).backgroundColor;
+  const clear="rgba(0, 0, 0, 0)";
+  for(const id of ["plain","custom","customBody","intentional"]){
+   const body=d.querySelector(`#${id} .media-modal-body`);const status=d.createElement("div");status.className="media-modal-status";body.append(status);
+   assert.equal(color(id,".media-modal-body"),clear);
+   assert.equal(color(id,".media-modal-status"),clear);
+   assert.equal(color(id,".media-modal-actions"),id==="intentional"?"rgb(222, 202, 240)":clear);
+   assert.equal(color(id,".media-modal"),id==="plain"?(panel==="#ffffff"?"rgb(255, 255, 255)":"rgb(37, 37, 39)"):"rgb(250, 250, 250)");
+  }
+  fixture.window.close();
+ }
  // Toggle an existing flat room back to native then glass; no stale marker or quote label.
  const flat=doc.getElementById("flat");flat.removeAttribute("style");win.dispatchEvent(new win.Event("chat-session-css-updated"));await sync();
  assert.equal(skinOf("flat"),null);assert.equal(labelOf("flat"),null);

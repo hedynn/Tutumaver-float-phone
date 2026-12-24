@@ -4179,6 +4179,8 @@
   max-width: 300px;
   max-height: 80%;
   border-radius: 16px;
+  /* Paint the panel once; nested content follows the dialog surface. */
+  background: var(--c-panel);
   overflow: auto;
   box-shadow: 0 12px 40px rgba(0,0,0,0.25);
   animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
@@ -4212,9 +4214,6 @@
   color: rgba(255,255,255,0.55);
   margin-top: 2px;
 }
-.media-modal-body {
-  background: var(--c-panel);
-}
 .media-modal-list {
   padding: 4px 20px;
 }
@@ -4240,13 +4239,11 @@
   text-align: center;
   font-size: calc(12.6px*var(--app-text-scale,1));
   color: var(--c-text);
-  background: var(--c-panel);
 }
 .media-modal-actions {
   display: flex;
   gap: 10px;
   padding: 14px 20px 20px;
-  background: var(--c-panel);
 }
 .media-modal-actions .ui-btn {
   flex: 1;
