@@ -19,7 +19,7 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneShopping } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { splitBilingualText } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 
 type CheckPhoneShoppingPageProps = {
   character: Character;
@@ -41,10 +41,7 @@ type ShoppingProductDetail = {
   quantityLabel?: string;
 };
 
-type ShoppingTranslationPreview = {
-  original: string;
-  translated: string;
-};
+type ShoppingTranslationPreview = NonNullable<ReturnType<typeof splitCheckPhoneBilingualDisplay>>;
 
 const SHOPPING_TABS: Array<{ id: ShoppingTabId; label: string; icon: LucideIcon }> = [
   { id: "home", label: "Home", icon: Home },
@@ -144,7 +141,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     const {
@@ -236,7 +233,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
 
   function renderShoppingCardText(text: string) {
     const normalized = normalizeCheckPhoneText(text);
-    const bilingual = splitBilingualText(normalized);
+    const bilingual = splitCheckPhoneBilingualDisplay(normalized);
 
     if (!bilingual) {
       return <span className="cp-shopping-card-title-original">{normalized}</span>;
@@ -263,7 +260,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
             openTranslation();
           }}
         >
-          中文
+          {bilingual.translationLabel ?? "中文"}
         </span>
       </span>
     );
@@ -662,11 +659,11 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
             className="cp-shopping-translation-sheet"
             role="dialog"
             aria-modal="true"
-            aria-label="中文翻译"
+            aria-label={`${translationPreview.translationLabel ?? "中文"}翻译`}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="cp-shopping-translation-head">
-              <span>中文翻译</span>
+              <span>{translationPreview.translationLabel ?? "中文"}翻译</span>
               <button type="button" onClick={() => setTranslationPreview(null)}>
                 Close
               </button>

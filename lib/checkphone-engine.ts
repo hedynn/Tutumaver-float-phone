@@ -1,13 +1,13 @@
-import { projectCheckPhoneChatContacts } from "./checkphone-chat-contacts";
+import { projectCheckPhoneChatContacts, captureContactNoteRoster, contactNotePrompt, mergeVerifiedContactNotes, type ContactNoteRosterRow } from "./checkphone-chat-contacts";
 import { historicalPhoneSections, summarizeCheckPhoneHistoricalContinuity, checkPhoneHistoricalBounds, interpretCheckPhoneHistoricalMemory, supportsCheckPhoneHistoricalRun, validateCheckPhoneHistoricalPeriod, type CheckPhoneHistoricalPeriod } from "./checkphone-historical-run";
 import { readerPrompt, readerHeadlinePrompt } from "./browser-page-prompt";
 import { createBuiltinPreset } from "./builtin-preset";
-import {attachYoutubeNativeRefs} from './ytb-checkphone-videos';
+import {attachYoutubeNativeRefs, captureYoutubeNativeCandidates, commitYoutubeNativeRefs, type YoutubeNativeCandidate} from './ytb-checkphone-videos';
 import {projectReconciliations} from './phone-reconcile';
 import {projectPlayChats} from "./checkphone-play";
 import { withdrawYtbIncome } from "./ytb-runtime";
 import {ytbCheckPhonePrompt,parseLiveFeelings} from "./ytb-checkphone-bridge";
-import { sharedCommunicationsPrompt, sharedCommunicationRows, isUserCommunicationName, allowedCheckPhoneContact } from "./checkphone-communications";
+import { sharedCommunicationsPrompt, stageSharedCommunicationRows, isUserCommunicationName, allowedCheckPhoneContact } from "./checkphone-communications";
 import { mergeNativePhoneIntoCheckPhone } from "./phone-checkphone";
 import { loadChatContacts } from "./chat-storage";
 import { relevantPhoneHistory } from "./checkphone-history";
@@ -23,6 +23,8 @@ import {
   CHECKPHONE_APP_SPECS,
   type CheckPhoneAssetsPayload,
   type CheckPhoneSnapshot,
+  type CheckPhoneSnapshotCommit,
+  type CheckPhoneCommitCollector,
   type CheckPhoneBilibiliPayload,
   type CheckPhoneBrowserPayload,
   type CheckPhoneDouyinComment,
@@ -1079,7 +1081,7 @@ function mergeChatPayload(
   realPayload: CheckPhoneChatPayload,
   supplemental: Partial<CheckPhoneChatPayload> | null,
   characterId: string,
-  commit = false,
+  collect?: CheckPhoneCommitCollector,
 ): CheckPhoneChatPayload {
   const characters = loadCharacters();
   const characterName = characters.find((item) => item.id === characterId)?.name ?? "";
@@ -1108,10 +1110,10 @@ function mergeChatPayload(
     headerSubtitle: realPayload.headerSubtitle,
     conversations: mergeBy(
       realPayload.conversations,
-      sharedCommunicationRows(characterId, "chat", (supplemental?.conversations ?? []).filter((item) => {
+      stageSharedCommunicationRows(characterId, "chat", (supplemental?.conversations ?? []).filter((item) => {
         const name = normalizeEntityName(item.name);
         return !!name && !isUserCommunicationName(characterId,item.name) && !blockedNpcOnlyNames.has(name) && !realConversationNames.has(name);
-      }), commit),
+      }), collect),
       (item) => normalizeEntityName(item.name) || item.id,
     ),
     groups: mergeBy(
@@ -1129,7 +1131,7 @@ function mergeChatPayload(
       }),
       (item) => normalizeEntityName(item.name) || item.id,
     ),
-    momentsFeed: mergeCheckPhoneMoments(commit ? realPayload.momentsFeed.slice(0, 8) : realPayload.momentsFeed, supplemental?.momentsFeed ?? [], blockedNpcOnlyNames),
+    momentsFeed: mergeCheckPhoneMoments(collect ? realPayload.momentsFeed.slice(0, 8) : realPayload.momentsFeed, supplemental?.momentsFeed ?? [], blockedNpcOnlyNames),
     contacts: mergeBy(
       [],
       (supplemental?.contacts ?? []).filter((item) => {
@@ -1141,13 +1143,34 @@ function mergeChatPayload(
   };
 }
 
+/** Generate the snapshot projection and capture its deferred native work. The
+ * same staging path serves a single refresh and a batch; no parser writes. */
+function stageCheckPhoneGeneration<T>(appId: CheckPhoneAppId, characterId: string, input: unknown, raw = "", youtubeCandidates: readonly YoutubeNativeCandidate[] = [], realChat?: CheckPhoneChatPayload): {payload:T; commit?:CheckPhoneSnapshotCommit} {
+  let commit: CheckPhoneSnapshotCommit | undefined;
+  const collect: CheckPhoneCommitCollector = effect => { commit = effect; };
+  let payload: unknown = input;
+  if (appId === "chat") payload = mergeChatPayload(realChat ?? buildRealCheckPhoneChatPayload(characterId), input as Partial<CheckPhoneChatPayload>, characterId, collect);
+  else if (appId === "messages") payload = mergeSmsIntoCheckPhone(characterId, input as CheckPhoneMessagesPayload, collect);
+  else if (appId === "phone") payload = mergeNativePhoneIntoCheckPhone(characterId, input as CheckPhonePhonePayload, collect);
+  else if (appId === "youtube") {
+    const attached = attachYoutubeNativeRefs(raw, characterId, input as CheckPhoneYoutubePayload, youtubeCandidates);
+    const freshRefs = attached.nativeRefs?.map(ref=>({...ref})) ?? [];
+    if (freshRefs.length) collect(stillCurrent => {
+      if (!stillCurrent()) throw new Error("查手机回复已更新，未写入旧观看记录");
+      commitYoutubeNativeRefs(characterId, freshRefs);
+    });
+    payload = attached;
+  }
+  return {payload:payload as T,commit};
+}
+
 async function buildCheckPhoneAppMessages(
   characterId: string,
   appId: CheckPhoneAppId,
   preset: PresetConfig | null,
   worldBooks: WorldBookConfig[],
   regexes: RegexConfig[],
-  options?: { snapshotSummary?: string; lastRefreshAt?: string; batchAppIds?: CheckPhoneAppId[]; batchInstructions?: Partial<Record<CheckPhoneAppId, string>>; historicalPeriod?: CheckPhoneHistoricalPeriod; historicalContinuity?: string },
+  options?: { snapshotSummary?: string; lastRefreshAt?: string; batchAppIds?: CheckPhoneAppId[]; batchInstructions?: Partial<Record<CheckPhoneAppId, string>>; historicalPeriod?: CheckPhoneHistoricalPeriod; historicalContinuity?: string; contactNoteRoster?: readonly ContactNoteRosterRow[]; youtubeCandidates?: readonly YoutubeNativeCandidate[] },
 ): Promise<LLMMessage[]> {
   const character = loadCharacters().find((item) => item.id === characterId);
   if (!character) throw new Error("角色不存在");
@@ -1246,22 +1269,27 @@ ${wbActivationContext}`
     ].filter(Boolean);
     if (missingReaderRules.length) messages.push({ role: "system", content: missingReaderRules.join("\n") });
   }
-  if(!historical && batchAppIds.includes("youtube"))messages.push({role:"system",content:ytbCheckPhonePrompt(characterId)});
+  if(!historical && batchAppIds.includes("youtube"))messages.push({role:"system",content:ytbCheckPhonePrompt(characterId,options?.youtubeCandidates)});
   const multiOrdinaryBatch = !!options?.batchAppIds && batchAppIds.length > 1 && !historical;
+  const multiHistoricalBatch = !!options?.batchAppIds && batchAppIds.length > 1 && !!historical;
   const appendBatchContract = () => {
     if (!options?.batchAppIds) return;
     messages.push({
       role: "system",
       content: [
         `这次请求只生成以下 ${batchAppIds.length} 个查手机应用：${batchAppIds.map((id) => `${id}（${CHECKPHONE_APP_SPECS[id].label}）`).join("、")}。`,
-        multiOrdinaryBatch
+        multiHistoricalBatch
+          ? "按上面的顺序为每个应用输出完整分区。各应用的历史范围、字段和限制仅作用于自己的分区，历史通信规则仅约束通信分区；不得省略其他所选应用。各分区沿用同一角色与历史时段。"
+          : multiOrdinaryBatch
           ? "按上面的顺序为每个应用输出完整分区。各应用的字段、格式、内容丰富度和条数要求仅作用于自己的分区；此前各应用的「只输出」规则不代表整个批次只有该应用。各分区沿用同一角色与时间线，内容仅写入对应应用。"
           : "按上面的顺序为每个应用输出一个完整分区。遵守各应用的字段、格式和必填要求。各分区沿用同一角色与时间线，内容仅写入对应应用。",
         ...(sharedSnapshotSummary ? [
           "【批量旧快照】每个应用只使用标有自己名称的旧快照。没有对应条目的应用按首次生成处理。",
           sharedSnapshotSummary,
         ] : []),
-        options.historicalPeriod
+        multiHistoricalBatch
+          ? "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。按历史内容的相关性取材，优先保证所有分区完整，不凑条数。如果某项确实无合规历史记录，可保留空分区，不得编造。每个 END_APP 只结束当前应用，必须继续输出下一项，直至最后一个所选应用结束才结束本次回复："
+          : options.historicalPeriod
           ? "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。按历史内容的相关性取材，优先保证所有分区完整，避免截断："
           : multiOrdinaryBatch
             ? "必须使用以下纯文本边界，每个应用恰好输出一次，边界之外不写文字，不加 Markdown 代码块。正常遵守各应用的内容丰富度和条数要求；若输出预算不足，才适当精简重复细节，优先完成所有分区。每个 END_APP 只结束当前应用，必须继续输出下一项，直至最后一个所选应用结束才结束本次回复："
@@ -1274,7 +1302,7 @@ ${wbActivationContext}`
       ].join("\n"),
     });
   };
-  if (!multiOrdinaryBatch) appendBatchContract();
+  if (!multiOrdinaryBatch && !multiHistoricalBatch) appendBatchContract();
   if (options?.historicalPeriod) {
     messages.push({ role:"system",content:[
       `【仅本次模拟历史】仅模拟 ${options.historicalPeriod.start} 至 ${options.historicalPeriod.end}（含起止日）。在这段时间的短期或长期记忆里找自然相关的生活背景，从当时的视角模拟那个时期的手机记录，不写成今天回忆旧事，不还原原条目，不让后来才知道的事倒灌。`,
@@ -1286,16 +1314,21 @@ ${wbActivationContext}`
       batchAppIds.includes("shopping") ? "购物回忆沿用正常购物格式：可补当时浏览、推荐、收藏与已收货、已完成或已取消等已经结束的虚拟订单，订单填写当时日期并保留商品、价格与详情；省略购物车与未完成的配送、付款或订单操作，旧订单不重新支付。" : "",
       batchAppIds.includes("telegram") ? "Telegram回忆沿用正常会话格式。只能写本机虚构的收藏消息（saved，仅角色本人发言）、NPC私聊（direct，对方标题与作者一致）、NPC群聊（group）、虚构只读频道（channel，频道名与作者一致）。每条消息填写明确YYYY-MM-DD、作者、incoming/outgoing方向和text类型；不写语音、真实账号、机器人、认证、用户或其他正式角色卡身份。没有依据就省略。" : "",
       batchAppIds.includes("takeout") ? "外卖回忆沿用正常外卖格式：仅角色自己当时已完成、已送达或已取消的虚拟订单，保留日期、商品、店铺、当时金额（数字，按角色所在地购买力量级）与内容。没有依据省略，不写用户订单，不创建实际支付、退款、配送或账单，不编造具体时分。" : "",
+      ...(settings.bilingualTranslationEnabled && (!settings.bilingualTranslationPrompt?.trim() || settings.bilingualTranslationPrompt.trim() === DEFAULT_CHECKPHONE_BILINGUAL_PROMPT) ? ["沿用当前查手机双语规则：中文原文直接输出中文，不附英文；非中文原文以完整原文|对应中文译文输出。"] : []),
       "本次不采用普通刷新里的预设条数；按时间跨度、应用特点和记忆里的素材决定内容丰富度。一件事自然延续到不同天时，可以写不同阶段、不同用途的记录，不要复制同一条，也不为凑数造事。保留应用字段与自定义预设明确要求；所选应用多时优先各区完整，只选一个应用可写得更丰富。",
     ].join("\n") });
   }
   if (historical && batchAppIds.some(id => ["chat","messages","phone"].includes(id))) messages.push({role:"system",content:
+    (multiHistoricalBatch ? "以下历史通信限制仅适用于 chat、messages、phone 的所选分区，其他所选应用按各自回忆规则输出。\n" : "") +
     "历史通信仅在本机模拟，不是已经发生的真实通信。只允许手机拥有者和没有角色卡的NPC之间的私聊、群聊、个人短信和通话。排除用户、任何其他正式角色卡、已存在的真实群聊、真实账号和号码；单聊可以自然提及用户，但用户不得参与或发言；群聊只谈NPC和手机拥有者，不出现用户姓名。不要生成真实通讯录、朋友圈、语音信箱、服务通知、验证码、收款或支付凭证。只输出原契约中的补充会话/补充群聊、个人短信线程、最近通话区。每个消息单独给出明确历史日期 YYYY-MM-DD，每个群消息标明真实NPC名称或手机拥有者名称与方向，每条短信类型为 personal；没有日期或作者身份依据就省略，不填具体时分，通话时长不明，不编造准确时长。"
   });
   if (!historical && batchAppIds.some(id => ["chat", "messages", "phone"].includes(id))) messages.push({role:"system",content:
     "通信约束：不得生成任何与用户的虚构私聊、短信、电话、语音留言；涉及用户的记录由系统从真实数据源投射，不需要生成。可以在其他角色的谈话中提到用户，但不得把用户写成参与通信的人。正式角色间新增私人通信仅限已确认互为Chat好友的角色；未加好友不得生成其联系人、短信、电话或私人Chat。共享通信记录是已经发生的唯一事实：不得改写既有消息、时间、通话方向与时长；已有会话如果继续聊天，只输出新追加消息，不重复输出旧消息；没有新交流就省略该会话。\n" + sharedCommunicationsPrompt(characterId)
   });
-  if (multiOrdinaryBatch) appendBatchContract();
+  if (!historical && batchAppIds.includes("chat") && options?.contactNoteRoster?.length) {
+    messages.push({ role: "system", content: contactNotePrompt(options.contactNoteRoster) });
+  }
+  if (multiOrdinaryBatch || multiHistoricalBatch) appendBatchContract();
   return messages;
 }
 
@@ -4376,6 +4409,7 @@ export async function generateCheckPhoneYoutube(
 ): Promise<{
   payload: CheckPhoneYoutubePayload | null;
   summary: string;
+  commit?: CheckPhoneSnapshotCommit;
   error?: string;
   debugRawOutput?: string;
   debugSanitizedOutput?: string;
@@ -4402,9 +4436,11 @@ export async function generateCheckPhoneYoutube(
     if (preset && !youtubeEntryPresent && !preset.builtIn) {
       return {payload:null,summary:"",error:"当前自定义预设缺少「查手机·YouTube」输出格式条目，请补齐后重试。",debugParseMode:"failed"};
     }
+    const youtubeCandidates = captureYoutubeNativeCandidates(characterId);
     const messages = await buildCheckPhoneAppMessages(characterId, "youtube", youtubePreset, worldBooks, regexes, {
       snapshotSummary: previousPayload ? formatSnapshotSummary(previousPayload) : "",
       lastRefreshAt: previousUpdatedAt ?? "",
+      youtubeCandidates,
     });
     const rawOutput = await sendLLMRequest(
       apiConfig,
@@ -4418,7 +4454,8 @@ export async function generateCheckPhoneYoutube(
     if (!rawOutput?.trim()) return { payload: null, summary: "", error: "LLM 返回为空", debugRawOutput: rawOutput ?? "", debugParseMode: "failed" };
     const { parsed, sanitizedCandidate, parseMode, parseError } = parseYoutubeBlockPayload(rawOutput);
     const normalized = normalizeYoutubePayload(parsed);
-    const payload=normalized?attachYoutubeNativeRefs(rawOutput,characterId,normalized):null;
+    const staged=normalized?stageCheckPhoneGeneration<CheckPhoneYoutubePayload>("youtube",characterId,normalized,rawOutput,youtubeCandidates):null;
+    const payload=staged?.payload ?? null;
     if (!payload) {
       return {
         payload: null,
@@ -4434,6 +4471,7 @@ export async function generateCheckPhoneYoutube(
 
     return {
       payload,
+      commit: staged?.commit,
       summary: formatSnapshotSummary(payload),
       debugSanitizedOutput: parseMode === "sanitized" ? sanitizedCandidate : undefined,
       debugParseMode: parseMode,
@@ -4585,7 +4623,7 @@ export async function generateCheckPhoneMessages(
   characterId: string,
   previousPayload?: CheckPhoneMessagesPayload | null,
   previousUpdatedAt?: string,
-): Promise<{ payload: CheckPhoneMessagesPayload | null; summary: string; error?: string; debugRawOutput?: string; debugSanitizedOutput?: string; debugParseMode?: "raw" | "sanitized" | "failed"; debugParseError?: string; debugNormalizeError?: string }> {
+): Promise<{ payload: CheckPhoneMessagesPayload | null; summary: string; commit?: CheckPhoneSnapshotCommit; error?: string; debugRawOutput?: string; debugSanitizedOutput?: string; debugParseMode?: "raw" | "sanitized" | "failed"; debugParseError?: string; debugNormalizeError?: string }> {
   const { apiConfig, preset, worldBooks, regexes } = resolveCheckPhoneConfigs(characterId);
   if (!apiConfig) return { payload: null, summary: "", error: "未找到可用的 API 配置", debugRawOutput: "", debugParseMode: "failed" };
 
@@ -4618,8 +4656,9 @@ export async function generateCheckPhoneMessages(
         debugNormalizeError: parsed ? diagnoseMessagesNormalizeFailure(parsed) : undefined,
       };
     }
+    const staged = stageCheckPhoneGeneration<CheckPhoneMessagesPayload>("messages",characterId,payload);
     return {
-      payload: mergeSmsIntoCheckPhone(characterId, payload, true),
+      ...staged,
       summary: formatSnapshotSummary(payload),
     };
   } catch (error) {
@@ -5516,14 +5555,22 @@ function normalizeChatPayload(payload: unknown): Partial<CheckPhoneChatPayload> 
   };
 }
 
+function readReturnedContactNotes(raw: string) {
+  return extractTopLevelTaggedBlocks(raw.replace(/\r/g, ""), "真实联系人备注").map(e => ({
+    slot: (e.fields["联系人键"] || "").trim(), note: (e.fields["备注"] || "").trim(),
+  }));
+}
+
 export async function generateCheckPhoneChat(
   characterId: string,
   previousPayload?: CheckPhoneChatPayload | null,
   previousUpdatedAt?: string,
-): Promise<{ payload: CheckPhoneChatPayload | null; summary: string; error?: string; debugRawOutput?: string }> {
+): Promise<{ payload: CheckPhoneChatPayload | null; summary: string; commit?: CheckPhoneSnapshotCommit; error?: string; debugRawOutput?: string }> {
   const { apiConfig, preset, worldBooks, regexes } = resolveCheckPhoneConfigs(characterId);
   if (!apiConfig) return { payload: null, summary: "", error: "未找到可用的 API 配置", debugRawOutput: "" };
 
+  const roster = captureContactNoteRoster(characterId);
+  const withNotes = (payload: CheckPhoneChatPayload, raw = "") => ({ ...payload, verifiedContactNotes: mergeVerifiedContactNotes(characterId, previousPayload, roster, readReturnedContactNotes(raw)) });
   try {
     const realPayload = buildRealCheckPhoneChatPayload(characterId);
     const realSnapshotSummary = formatRealChatSnapshotForPrompt(realPayload);
@@ -5533,6 +5580,7 @@ export async function generateCheckPhoneChat(
         previousPayload ? "\n[上次完整快照摘要]\n" + formatSnapshotSummary(previousPayload) : "",
       ].filter(Boolean).join("\n"),
       lastRefreshAt: previousUpdatedAt ?? "",
+      contactNoteRoster: roster,
     });
     const rawOutput = await sendLLMRequest(
       apiConfig,
@@ -5545,7 +5593,7 @@ export async function generateCheckPhoneChat(
 
     if (!rawOutput?.trim()) {
       return {
-        payload: realPayload,
+        payload: withNotes(realPayload),
         summary: formatSnapshotSummary(realPayload),
         error: "LLM 返回为空，已回退为真实数据",
         debugRawOutput: rawOutput ?? "",
@@ -5555,21 +5603,23 @@ export async function generateCheckPhoneChat(
     const normalized = normalizeChatPayload(parsed);
     if (!normalized) {
       return {
-        payload: realPayload,
+        payload: withNotes(realPayload),
         summary: formatSnapshotSummary(realPayload),
         error: "无法解析补充聊天内容，已回退为真实数据",
         debugRawOutput: rawOutput,
       };
     }
-    const merged = mergeChatPayload(realPayload, normalized, characterId, true);
+    const staged = stageCheckPhoneGeneration<CheckPhoneChatPayload>("chat",characterId,normalized,rawOutput,[],realPayload);
+    const merged = staged.payload;
     return {
-      payload: merged,
+      payload: withNotes(merged, rawOutput),
+      commit: staged.commit,
       summary: formatSnapshotSummary(merged),
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "生成失败";
     const realPayload = buildRealCheckPhoneChatPayload(characterId);
-    return { payload: realPayload, summary: formatSnapshotSummary(realPayload), error: message, debugRawOutput: "" };
+    return { payload: withNotes(realPayload), summary: formatSnapshotSummary(realPayload), error: message, debugRawOutput: "" };
   }
 }
 
@@ -6048,7 +6098,7 @@ export async function generateCheckPhonePhone(
   characterId: string,
   previousPayload?: CheckPhonePhonePayload | null,
   previousUpdatedAt?: string,
-) : Promise<{ payload: CheckPhonePhonePayload | null; summary: string; error?: string; debugRawOutput?: string; debugSanitizedOutput?: string; debugParseMode?: "raw" | "sanitized" | "failed"; debugParseError?: string; debugNormalizeError?: string }> {
+) : Promise<{ payload: CheckPhonePhonePayload | null; summary: string; commit?: CheckPhoneSnapshotCommit; error?: string; debugRawOutput?: string; debugSanitizedOutput?: string; debugParseMode?: "raw" | "sanitized" | "failed"; debugParseError?: string; debugNormalizeError?: string }> {
   const { apiConfig, preset, worldBooks, regexes } = resolveCheckPhoneConfigs(characterId);
   if (!apiConfig) return { payload: null, summary: "", error: "未找到可用的 API 配置", debugRawOutput: "", debugParseMode: "failed" };
 
@@ -6081,8 +6131,9 @@ export async function generateCheckPhonePhone(
         debugNormalizeError: parsed ? diagnosePhoneNormalizeFailure(parsed) : undefined,
       };
     }
+    const staged = stageCheckPhoneGeneration<CheckPhonePhonePayload>("phone",characterId,normalized);
     return {
-      payload: mergeNativePhoneIntoCheckPhone(characterId, normalized, true),
+      ...staged,
       summary: formatSnapshotSummary(normalized),
       debugSanitizedOutput: parseMode === "sanitized" ? sanitizedCandidate : undefined,
       debugParseMode: parseMode,
@@ -8402,6 +8453,7 @@ export async function generateCheckPhoneReading(
 }
 
 type CheckPhoneBatchItem = {
+  commit?: CheckPhoneSnapshotCommit;
   appId: CheckPhoneAppId;
   payload: unknown | null;
   summary: string;
@@ -8414,6 +8466,7 @@ function parseCheckPhoneBatchAppOutput(
   characterId: string,
   characterName: string,
   historical?: {source: CheckPhoneSnapshot | null},
+  youtubeCandidates: readonly YoutubeNativeCandidate[] = [],
 ): CheckPhoneBatchItem {
   let parsed: unknown = null;
   let payload: unknown | null = null;
@@ -8451,7 +8504,7 @@ function parseCheckPhoneBatchAppOutput(
       break;
     case "youtube":
       parsed = parseYoutubeBlockPayload(historical ? rawOutput.split(/^#\s*关联作品\s*$/m,1)[0] : rawOutput, !!historical).parsed;
-      {const base=normalizeYoutubePayload(parsed, !!historical);payload=base && !historical ? attachYoutubeNativeRefs(rawOutput,characterId,base) : base;}
+      payload=normalizeYoutubePayload(parsed, !!historical);
       break;
     case "bilibili":
       parsed = parseBilibiliBlockPayload(rawOutput).parsed;
@@ -8468,7 +8521,6 @@ function parseCheckPhoneBatchAppOutput(
     case "messages":
       parsed = parseMessagesBlockPayload(rawOutput, !!historical).parsed;
       payload = normalizeMessagesPayload(parsed, !!historical);
-      if (payload && !historical) payload = mergeSmsIntoCheckPhone(characterId, payload as CheckPhoneMessagesPayload, true);
       break;
     case "browser":
       parsed = parseBrowserBlockPayload(rawOutput).parsed;
@@ -8480,10 +8532,7 @@ function parseCheckPhoneBatchAppOutput(
       break;
     case "chat": {
       parsed = parseChatBlockPayload(rawOutput, !!historical).parsed;
-      const supplemental = normalizeChatPayload(parsed);
-      payload = supplemental
-        ? historical ? supplemental : mergeChatPayload(buildRealCheckPhoneChatPayload(characterId), supplemental, characterId, true)
-        : null;
+      payload = normalizeChatPayload(parsed);
       break;
     }
     case "assets":
@@ -8493,7 +8542,6 @@ function parseCheckPhoneBatchAppOutput(
     case "phone":
       parsed = parsePhoneBlockPayload(rawOutput).parsed;
       payload = normalizePhonePayload(parsed, !!historical);
-      if (payload && !historical) payload = mergeNativePhoneIntoCheckPhone(characterId, payload as CheckPhonePhonePayload, true);
       break;
     case "shopping":
       parsed = parseShoppingBlockPayload(rawOutput).parsed;
@@ -8521,9 +8569,9 @@ function parseCheckPhoneBatchAppOutput(
       break;
   }
 
-  return payload
-    ? { appId, payload, summary: formatSnapshotSummary(payload) }
-    : { appId, payload: null, summary: "", error: `无法解析${CHECKPHONE_APP_SPECS[appId].label}内容` };
+  if (!payload) return { appId, payload: null, summary: "", error: `无法解析${CHECKPHONE_APP_SPECS[appId].label}内容` };
+  const staged = historical ? {payload} : stageCheckPhoneGeneration(appId,characterId,payload,rawOutput,youtubeCandidates);
+  return {appId,...staged,summary:formatSnapshotSummary(staged.payload)};
 }
 
 /** One completion covers every selected app, including apps with native storage. */
@@ -8556,6 +8604,8 @@ export async function generateCheckPhoneAppBatch(
       .filter(Boolean)
       .join("\n\n");
     const promptAppId = appIds.find((id) => id !== "browser") ?? appIds[0];
+    const roster = !historicalPeriod && appIds.includes("chat") ? captureContactNoteRoster(characterId) : [];
+    const youtubeCandidates = !historicalPeriod && appIds.includes("youtube") ? captureYoutubeNativeCandidates(characterId) : [];
     const messages = await buildCheckPhoneAppMessages(characterId, promptAppId, preset, worldBooks, regexes, {
       snapshotSummary,
       lastRefreshAt: historicalPeriod ? "" : snapshots.map((snapshot) => snapshot?.updatedAt || "").filter(Boolean).sort().at(-1) || "",
@@ -8563,6 +8613,8 @@ export async function generateCheckPhoneAppBatch(
       batchInstructions,
       historicalPeriod,
       historicalContinuity: historicalPeriod ? summarizeCheckPhoneHistoricalContinuity(snapshots,historicalPeriod) : undefined,
+      contactNoteRoster: roster,
+      youtubeCandidates,
     });
     const characterName = loadCharacters().find((item) => item.id === characterId)?.name ?? "";
     const rawOutput = await sendLLMRequest(
@@ -8585,11 +8637,16 @@ export async function generateCheckPhoneAppBatch(
     }
     const items = appIds.map((appId): CheckPhoneBatchItem => {
       const section = sections.get(appId);
+      if (historicalPeriod && section === "") return { appId, payload: null, summary: "", error: `${CHECKPHONE_APP_SPECS[appId].label}分区为空，没有可补的模拟记录` };
       if (!section) return { appId, payload: null, summary: "", error: `返回中缺少${CHECKPHONE_APP_SPECS[appId].label}分区` };
       try {
-        return batchInstructions[appId]
+        const item = batchInstructions[appId]
           ? { appId, payload: section, summary: "" }
-          : parseCheckPhoneBatchAppOutput(appId, section, characterId, characterName, historicalPeriod ? {source:snapshots[appIds.indexOf(appId)]} : undefined);
+          : parseCheckPhoneBatchAppOutput(appId, section, characterId, characterName, historicalPeriod ? {source:snapshots[appIds.indexOf(appId)]} : undefined, youtubeCandidates);
+        if (appId === "chat" && !historicalPeriod && item.payload && typeof item.payload === "object") {
+          return { ...item, payload: { ...item.payload, verifiedContactNotes: mergeVerifiedContactNotes(characterId, snapshots[appIds.indexOf(appId)]?.payload as CheckPhoneChatPayload | undefined, roster, readReturnedContactNotes(section)) } };
+        }
+        return item;
       } catch {
         return { appId, payload: null, summary: "", error: `无法解析${CHECKPHONE_APP_SPECS[appId].label}内容` };
       }
@@ -8609,7 +8666,7 @@ export function projectCheckPhoneChat(characterId: string, cached: CheckPhoneCha
   const realPayload = buildRealCheckPhoneChatPayload(characterId, includeMoments, openThread);
   const supplemental = includeMoments ? cached : { ...cached, momentsFeed: [] };
   const projected = projectReconciliations(characterId, projectPlayChats(characterId, mergeChatPayload(realPayload, supplemental, characterId)));
-  return { ...projected, contacts: projectCheckPhoneChatContacts(characterId, projected) };
+  return { ...projected, contacts: projectCheckPhoneChatContacts(characterId, { ...projected, verifiedContactNotes: cached.verifiedContactNotes }) };
 }
 
 /** Interactive phone replies read the recipient character's full prompt context. */

@@ -1,8 +1,8 @@
 import JSZip from "jszip";
 import { downloadFile, type DownloadFileOptions } from "../download-utils";
 import { sha256BlobHex } from "../sha256-stream";
-import { CLOUD_CREDENTIAL_KV_KEYS, DATA_MODULES, getAppExport } from "./modules";
-import { clearSource, createKvReader, exportSource, importSource, inspectSource, type KvReader } from "./idb";
+import { APP_DATA, CLOUD_CREDENTIAL_KV_KEYS, DATA_MODULES, getAppExport, getLegacyAppExportCandidates } from "./modules";
+import { clearSource, createKvReader, exportSource, importSource, inspectSource, replaceAppSources, matchAppSourceScope, type KvReader } from "./idb";
 import { createMediaCollector, estimateValueBytes, utf8Bytes, type MediaCollector, type MediaResolver } from "./serializers";
 import type {
   BackupEnvelope,
@@ -30,6 +30,7 @@ function isBackupManifest(value: unknown): value is BackupManifest {
   const manifest = value as Partial<BackupManifest>;
   return manifest.format === "ai-phone-backup"
     && SUPPORTED_BACKUP_VERSIONS.has(Number(manifest.version))
+    && (manifest.appId === undefined || typeof manifest.appId === "string")
     && typeof manifest.createdAt === "string"
     && Number.isFinite(Date.parse(manifest.createdAt))
     && (manifest.dynamicImageDays === undefined || manifest.dynamicImageDays === 3 || manifest.dynamicImageDays === 7)
@@ -407,6 +408,7 @@ export async function createBackupBlob(moduleIds?: DataModuleId[], options: Back
     createdAt: new Date().toISOString(),
     origin: typeof window !== "undefined" ? window.location.origin : "",
     modules: manifestModules,
+    ...(options.appId ? { appId: options.appId } : {}),
     totalBytes,
     totalRecords,
     ...(options.excludeMedia ? { mediaExcluded: true } : {}),
@@ -542,6 +544,22 @@ export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], o
     }
   }
 
+  // A legacy standalone export used the parent module ID and the exact app
+  // label. Explicit scope is mandatory on new exports; never infer scope from
+  // the parent module ID or the mere presence of one selected module.
+  const entry = manifest.modules.length === 1 ? manifest.modules[0] : null;
+  const legacyCandidates = entry ? getLegacyAppExportCandidates(entry) : [];
+  if (options.overwrite && manifest.appId === undefined && legacyCandidates.length > 1) throw new Error("旧版应用备份归属不明确，未覆盖任何数据");
+  const scopedApp = manifest.appId !== undefined
+    ? APP_DATA.find(app => app.id === manifest.appId)
+    : legacyCandidates.length === 1 ? legacyCandidates[0] : undefined;
+  if (manifest.appId !== undefined && (!scopedApp || !entry || entry.id !== scopedApp.module || entry.label !== scopedApp.label)) {
+    throw new Error("独立应用备份归属不一致，未导入任何数据");
+  }
+  if (scopedApp && (!entry || !selected.has(scopedApp.module) || selected.size !== 1)) {
+    throw new Error("独立应用备份只能导入其自身，未导入任何数据");
+  }
+
   // Pull each media binary straight from the zip, one at a time (low peak memory).
   // v1 backups have no media/ entries — markers there are inline base64, resolver is never hit.
   const invalidMedia = new Set<string>();
@@ -555,6 +573,17 @@ export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], o
     }
     return media;
   };
+
+  if (scopedApp && (options.overwrite || manifest.appId !== undefined)) {
+    const allPayloads: SourceBackup[] = [];
+    for (const name of files) {
+      const module = await readModule(name);
+      if (module.moduleId !== scopedApp.module) throw new Error("独立应用备份归属不一致");
+      allPayloads.push(...module.sources);
+    }
+    if (options.overwrite) return replaceAppSources(scopedApp.sources, allPayloads, resolver);
+    matchAppSourceScope(scopedApp.sources, allPayloads);
+  }
 
   for (const name of files) {
     const modulePayload = await readModule(name);

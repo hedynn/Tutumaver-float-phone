@@ -260,7 +260,7 @@ export async function kvSetAsync(key: string, value: string): Promise<void> {
  * IndexedDB transaction commits. Failed/aborted writes are not queued for
  * retry. Used for historical wallet settlement, not ordinary UI updates.
  */
-export async function kvCommitIfUnchanged(key: string, expected: string | null, value: string, conflictText = "本地账本已变更，旧流水未结算。"): Promise<void> {
+export async function kvCommitIfUnchanged(key: string, expected: string | null, value: string, conflictText = "本地账本已变更，旧流水未结算。", stillCurrent: () => boolean = () => true): Promise<void> {
     if (!_hydrated || _hydrateError) throw new Error("本地数据读取尚未完成，不能保存");
     assertKvKeyWritable(key);
     if (kvGet(key) !== expected) throw new Error(conflictText);
@@ -280,6 +280,10 @@ export async function kvCommitIfUnchanged(key: string, expected: string | null, 
                 if ((stored?.value ?? null) !== expected) {
                     diskConflict = true;
                     throw new Error(expected === null || conflictText !== "本地账本已变更，旧流水未结算。" ? conflictText : "账本在其他页面已变更，请重新打开应用后重试。");
+                }
+                if (!stillCurrent()) {
+                    diskConflict = true;
+                    throw new Error("当前生成结果已过期，未同步旧记录。");
                 }
                 await kvDb.entries.put({ key, value });
             });
@@ -322,6 +326,38 @@ export async function kvClearMatching(matches: (key: string) => boolean): Promis
             if (isManagedLegacyKey(key)) removeLegacyLocalStorageKey(key);
         }
         return removed.length;
+    } finally {
+        clearingKvKeys = undefined;
+    }
+}
+
+/** Replace just a registered key scope in one durable transaction. Returns the
+ * previous values so a multi-source app restore can compensate on failure. */
+export async function kvReplaceMatching(matches: (key: string) => boolean, incoming: Array<{key:string;value:string}>, expected?: Array<{key:string;value:string}>): Promise<Array<{key:string;value:string}>> {
+    if (!_hydrated || _hydrateError) throw new Error("本地数据读取尚未完成，不能覆盖");
+    if (clearingKvKeys) throw new Error("已有数据正在修改，请稍后重试。");
+    if (incoming.some(row => !matches(row.key))) throw new Error("键值数据超出当前应用范围");
+    for (const key of [...durableCommitKeys,...dirtyWrites.keys()]) {
+        if (matches(key)) throw new Error("该应用正在保存，请稍后重试。");
+    }
+    clearingKvKeys = matches;
+    try {
+        const previous = await kvDb.transaction("rw", kvDb.entries, async () => {
+            const records = await kvDb.entries.filter(row => matches(row.key)).toArray();
+            if(expected){
+                const actual=new Map(records.map(row=>[row.key,row.value]));
+                if(actual.size!==expected.length||expected.some(row=>actual.get(row.key)!==row.value)) throw new Error("本机应用在覆盖后发生修改，保留较新的内容");
+            }
+            await kvDb.entries.bulkDelete(records.map(row => row.key));
+            await kvDb.entries.bulkPut(incoming);
+            return records;
+        });
+        for (const key of [..._cache.keys()].filter(matches)) {
+            _cache.delete(key);
+            if (isManagedLegacyKey(key)) removeLegacyLocalStorageKey(key);
+        }
+        for (const row of incoming) _cache.set(row.key,row.value);
+        return previous;
     } finally {
         clearingKvKeys = undefined;
     }

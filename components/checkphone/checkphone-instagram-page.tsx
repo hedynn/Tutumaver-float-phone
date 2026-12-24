@@ -114,7 +114,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);

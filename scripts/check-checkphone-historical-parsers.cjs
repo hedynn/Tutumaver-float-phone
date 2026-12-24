@@ -13,7 +13,7 @@ const functions=[
  "parseRedditBlockPayload","parseRedditSectionBlocks","parseRedditNumericField","normalizeRedditMultilineText","normalizeRedditPayload",
  "parseDoubanBlockPayload","parseDoubanActivityFields","extractTopLevelTaggedBlocks","parseDouyinTaggedFields","parseBlockInteger","parseCheckPhoneMetricInteger",
  "parseReadingBlockPayload","parseReadingBookFields","deriveReadingTone","normalizeReadingPayload","parseBlockList",
- "parseYoutubeBlockPayload","parseYoutubeSectionEntries","parseYoutubeNumericField","normalizeYoutubePayload","parseCheckPhoneBatchAppOutput",
+ "parseYoutubeBlockPayload","parseYoutubeSectionEntries","parseYoutubeNumericField","normalizeYoutubePayload","stageCheckPhoneGeneration","parseCheckPhoneBatchAppOutput",
  "parseBilibiliBlockPayload","parseBilibiliNumericField","normalizeBilibiliPayload",
  "parseSteamBlockPayload","parseSteamNumericField","parseSteamProgressField","clampSteamProgressPercent","normalizeSteamPayload",
  "parseEmailBlockPayload","parseBlockBoolean","normalizeEmailPayload","buildEmailPreview",

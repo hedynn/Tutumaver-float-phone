@@ -48,7 +48,7 @@ import { CheckPhoneXiaohongshuPage } from "@/components/checkphone/checkphone-xi
 import { CheckPhoneYoutubePage } from "@/components/checkphone/checkphone-youtube-page";
 import { supportsCheckPhoneHistoricalRun, validateCheckPhoneHistoricalPeriod, type CheckPhoneHistoricalPeriod } from "@/lib/checkphone-historical-run";
 import { generateCheckPhoneSelection } from "@/lib/checkphone-batch";
-import { isAnyCheckPhoneRefreshing, subscribeCheckPhoneRefresh, type CheckPhoneBatchStatus } from "@/lib/checkphone-refresh-tracker";
+import { isAnyCheckPhoneRefreshing, isCheckPhoneCharacterRefreshing, beginCheckPhoneRefresh, endCheckPhoneRefresh, subscribeCheckPhoneRefresh, type CheckPhoneBatchStatus } from "@/lib/checkphone-refresh-tracker";
 import { CheckPhoneXPage } from "@/components/checkphone/checkphone-x-page";
 import { CheckPhoneAvatarImage, CheckPhoneAvatarProvider } from "./checkphone-avatar";
 import { resolveChatCharacterAvatar } from "@/lib/chat-profile-storage";
@@ -64,7 +64,8 @@ import {
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneManifest } from "@/lib/checkphone-engine";
 import {
-  clearPhoneManifest,
+  clearPhoneDesktop,
+  checkPhoneImportKey,
   loadPhoneManifest,
   savePhoneManifest,
   hydrateCheckPhoneStorage,
@@ -341,6 +342,8 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   };
   const [selectedAppId, setSelectedAppId] = useState<CheckPhoneAppId | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [clearingDesktop, setClearingDesktop] = useState(false);
+  const clearDesktopPending = useRef(false);
   const [appsManagerOpen, setAppsManagerOpen] = useState(false);
   const [appsCharacterId, setAppsCharacterId] = useState("");
   const [appsMode, setAppsMode] = useState<"ai" | "manual">("ai");
@@ -557,38 +560,44 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   }, [activeCharacter, selectedAppId]);
 
   async function handleGenerate() {
-    if (!activeCharId || activeState?.loading) return;
-    setStates((prev) => ({
-      ...prev,
-      [activeCharId]: {
-        manifest: prev[activeCharId]?.manifest ?? null,
-        loading: true,
-        loaded: true,
-        error: null,
-        debugRawOutput: null,
-      },
-    }));
+    if (!activeCharId || activeState?.loading || clearDesktopPending.current) return;
+    const generationKey = checkPhoneImportKey("manifests", activeCharId);
+    if (!beginCheckPhoneRefresh(generationKey)) return;
+    try {
+      setStates((prev) => ({
+        ...prev,
+        [activeCharId]: {
+          manifest: prev[activeCharId]?.manifest ?? null,
+          loading: true,
+          loaded: true,
+          error: null,
+          debugRawOutput: null,
+        },
+      }));
 
-    const {
-      manifest: nextManifest,
-      error,
-      debugRawOutput,
-    } = await generateCheckPhoneManifest(activeCharId);
-    if (nextManifest) {
-      await savePhoneManifest(nextManifest);
-      setManifestsCacheMap((prev) => ({ ...prev, [activeCharId]: nextManifest }));
+      const {
+        manifest: nextManifest,
+        error,
+        debugRawOutput,
+      } = await generateCheckPhoneManifest(activeCharId);
+      if (nextManifest) {
+        await savePhoneManifest(nextManifest);
+        setManifestsCacheMap((prev) => ({ ...prev, [activeCharId]: nextManifest }));
+      }
+
+      setStates((prev) => ({
+        ...prev,
+        [activeCharId]: {
+          manifest: nextManifest ?? prev[activeCharId]?.manifest ?? null,
+          loading: false,
+          loaded: true,
+          error: error ?? null,
+          debugRawOutput: debugRawOutput ?? null,
+        },
+      }));
+    } finally {
+      endCheckPhoneRefresh(generationKey);
     }
-
-    setStates((prev) => ({
-      ...prev,
-      [activeCharId]: {
-        manifest: nextManifest ?? prev[activeCharId]?.manifest ?? null,
-        loading: false,
-        loaded: true,
-        error: error ?? null,
-        debugRawOutput: debugRawOutput ?? null,
-      },
-    }));
   }
 
   const topApps = sanitizeCheckPhoneAppIds(manifest?.topAppIds).slice(0, CHECKPHONE_TOP_APP_COUNT);
@@ -643,8 +652,22 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
   };
 
   async function handleClearManifest() {
-    if (!activeCharId || activeState?.loading) return;
-    await clearPhoneManifest(activeCharId);
+    if (!activeCharId || activeState?.loading || clearDesktopPending.current) return;
+    if (isCheckPhoneCharacterRefreshing(activeCharId) || batchLoading) {
+      window.dispatchEvent(new CustomEvent("global-notice", {detail: "请等待生成完成后再清空桌面。"}));
+      return;
+    }
+    clearDesktopPending.current = true;
+    setClearingDesktop(true);
+    try {
+      await clearPhoneDesktop(activeCharId);
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent("global-notice", {detail: error instanceof Error ? error.message : "清空失败，请重试。"}));
+      return;
+    } finally {
+      clearDesktopPending.current = false;
+      setClearingDesktop(false);
+    }
     setManifestsCacheMap((prev) => {
       const next = { ...prev };
       delete next[activeCharId];
@@ -661,7 +684,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
       },
     }));
     setSelectedAppId(null);
-    updateUnreadApps(activeCharId, () => []);
+    setUnreadAppIds([]);
     setConfirmClearOpen(false);
   }
 
@@ -761,7 +784,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
                   className="cp-float-clear"
                   onClick={() => setConfirmClearOpen(true)}
                   aria-label="Clear current desktop"
-                  disabled={!!activeState?.loading || !manifest}
+                  disabled={!!activeState?.loading || clearingDesktop || !manifest}
                 >
                   <Trash2 size={17} strokeWidth={2.25} />
                 </button>
@@ -1095,12 +1118,12 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
         {confirmClearOpen && (
           <ConfirmDialog
             title="清空当前桌面？"
-            message="确认后会清空这位角色已生成的查手机桌面缓存。之后重新刷新时，不会再带入旧桌面内容。"
+            message="确认后会清空这位角色的查手机桌面与各 App 已生成内容，包括回忆记录。真实聊天、钱包、原生动态和其他角色数据不受影响。"
             variant="danger"
-            confirmLabel="确认清空"
+            confirmLabel={clearingDesktop ? "清空中…" : "确认清空"}
             cancelLabel="取消"
             onConfirm={handleClearManifest}
-            onCancel={() => setConfirmClearOpen(false)}
+            onCancel={() => { if (!clearDesktopPending.current) setConfirmClearOpen(false); }}
           />
         )}
         {promptEditorOpen && (

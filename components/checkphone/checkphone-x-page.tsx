@@ -279,7 +279,7 @@ export function CheckPhoneXPage({ character, onBack }: CheckPhoneXPageProps) {
   async function handlePublish() {
     if (loading) return;
     setRefreshMenuOpen(false);
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);

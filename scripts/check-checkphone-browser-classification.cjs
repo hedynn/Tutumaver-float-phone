@@ -12,8 +12,9 @@ function transpile(path, extra = "", imports = {}) {
   return exports;
 }
 const bilingual = transpile("lib/bilingual-text.ts"), presentation = transpile("lib/checkphone-browser-presentation.ts");
+const phoneBilingual = transpile("lib/checkphone-bilingual-display.ts", "", {"./bilingual-text":bilingual});
 const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite, displayBrowserAddress };", {
-  "./checkphone-history": {}, "@/lib/bilingual-text": bilingual, "@/lib/checkphone-browser-presentation": presentation,
+  "./checkphone-history": {}, "@/lib/bilingual-text": bilingual, "@/lib/checkphone-bilingual-display":phoneBilingual, "@/lib/checkphone-browser-presentation": presentation,
 });
 const item = (title, urlLabel, siteTitle, content, categoryLabel = "") => ({ id:"test", title, urlLabel, siteTitle, content, categoryLabel });
 // Every genre gets an independent simple positive, not merely cases seen in the screenshots.

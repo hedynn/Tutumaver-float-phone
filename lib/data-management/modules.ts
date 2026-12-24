@@ -534,6 +534,14 @@ export function getDataModule(id: DataModuleId): DataModuleDefinition | undefine
 
 // Keep the parent module ID for existing importers. Only registered sources
 // are serialized, and the manifest shows the actual app during restore.
+/** A pre-appId archive identifies a standalone app only if its label is
+ * distinct from the registered parent module label. Ambiguous old exports
+ * retain the non-destructive record-by-record import path. */
+export function getLegacyAppExportCandidates(entry: {id: DataModuleId; label: string}) {
+  if (getDataModule(entry.id)?.label === entry.label) return [];
+  return APP_DATA.filter(app => app.module === entry.id && app.label === entry.label);
+}
+
 export function getAppExport(appId: string): DataModuleDefinition {
   const item = APP_DATA.find(entry => entry.id === appId);
   if (!item) throw new Error("未找到可单独导出的应用");

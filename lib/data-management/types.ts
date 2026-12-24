@@ -152,6 +152,8 @@ export type BackupManifest = {
   }>;
   totalBytes: number;
   totalRecords: number;
+  /** A standalone app archive owns only that app’s registered data sources. */
+  appId?: string;
   /** True when images/multimedia were stripped to keep the backup small. */
   mediaExcluded?: boolean;
   /** Dynamic chat/moments images are limited to this many recent days. */

@@ -26,7 +26,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
-import { APP_DATA, DATA_MODULES, PRIMARY_DATA_MODULES, getLightModuleIds } from "@/lib/data-management/modules";
+import { APP_DATA, DATA_MODULES, PRIMARY_DATA_MODULES, getLightModuleIds, getLegacyAppExportCandidates } from "@/lib/data-management/modules";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
 import { Select, Toggle } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/modal";
@@ -83,7 +83,7 @@ type DynamicImageRange = "all" | "7d" | "3d";
 
 type ConfirmRequest =
   | { type: "export"; appId?: string; moduleIds: DataModuleId[]; labels: string; dynamicImageDays?: 3 | 7 }
-  | { type: "import"; moduleIds: DataModuleId[]; labels: string; overwrite: boolean }
+  | { type: "import"; moduleIds: DataModuleId[]; labels: string; overwrite: boolean; standaloneApp?: boolean }
   | { type: "clear"; moduleIds: DataModuleId[]; labels: string }
   | { type: "media-maintenance" }
   | { type: "orphan-theme" };
@@ -422,6 +422,8 @@ export function DataManagement({ onNotice }: DataManagementProps) {
     () => PRIMARY_DATA_MODULES.map((module) => ({ id: module.id, label: module.label })),
     [],
   );
+  const pendingImportIsApp = Boolean(pendingImport && (pendingImport.manifest.appId !== undefined ||
+    (pendingImport.manifest.modules.length === 1 && getLegacyAppExportCandidates(pendingImport.manifest.modules[0]).length === 1)));
   const pendingImportItems = useMemo<ModuleChipItem[]>(
     () => pendingImport?.manifest.modules.map((module) => ({
       id: module.id,
@@ -533,7 +535,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       return;
     }
     const labels = pendingImport.manifest.modules.filter(item => selectedImportModules.includes(item.id)).map(item => item.label).join("、");
-    setConfirmRequest({ type: "import", moduleIds: selectedImportModules, labels, overwrite });
+    setConfirmRequest({ type: "import", moduleIds: selectedImportModules, labels, overwrite, standaloneApp: pendingImportIsApp });
   };
 
   const executeImport = (moduleIds: DataModuleId[], overwrite = false) => runAction("导入中", async () => {
@@ -680,10 +682,10 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       <div className="data-section">
         <div className="menu-group">
           <button type="button" className="menu-item" disabled={Boolean(busy)} onClick={()=>void runAction("重试本地保存",async()=>{
-            const [{ flushKvWrites }, { flushPendingChatMessages }, { flushPhoneSnapshots }] = await Promise.all([
-              import("@/lib/kv-db"), import("@/lib/chat-db"), import("@/lib/checkphone-storage"),
+            const [{ flushKvWrites }, { flushPendingChatMessages }, { flushPhoneSnapshots }, { isCheckPhoneRefreshing }] = await Promise.all([
+              import("@/lib/kv-db"), import("@/lib/chat-db"), import("@/lib/checkphone-storage"), import("@/lib/checkphone-refresh-tracker"),
             ]);
-            await Promise.all([flushKvWrites(), flushPendingChatMessages(), flushPhoneSnapshots()]);
+            await Promise.all([flushKvWrites(), flushPendingChatMessages(), flushPhoneSnapshots(isCheckPhoneRefreshing)]);
             return "待保存数据已重试写入。";
           })}>
             <DataSettingsIcon icon={Database} color={BINDING_ACCENTS.api}/>
@@ -1148,7 +1150,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
                 {pendingImport.manifest.dynamicImageDays ? ` · 动态图片最近${pendingImport.manifest.dynamicImageDays}天` : ""}
               </p>
               <div className="data-import-selection">
-                <span className="menu-desc">选择要导入的模块（{selectedImportModules.length} / {pendingImportItems.length}）</span>
+                <span className="menu-desc">选择要导入的{pendingImportIsApp ? "应用" : "模块"}（{selectedImportModules.length} / {pendingImportItems.length}）</span>
                 <div className="data-import-selection-actions">
                   <button type="button" className="ui-btn ui-btn-outline" onClick={() => setSelectedImportModules(pendingImportItems.map((item) => item.id))}>全选</button>
                   <button type="button" className="ui-btn ui-btn-outline" onClick={() => setSelectedImportModules([])}>清空</button>
@@ -1234,7 +1236,9 @@ export function DataManagement({ onNotice }: DataManagementProps) {
               ? `将导出「${confirmRequest.labels}」。${cloudConfig.excludeMedia ? "本次不包含图片/多媒体。" : confirmRequest.dynamicImageDays ? `聊天与朋友圈动态图片仅包含最近${confirmRequest.dynamicImageDays}天，头像与主题资源完整保留。` : "包含所选范围内的图片和多媒体。"}是否继续？`
               : confirmRequest.type === "import"
                 ? confirmRequest.overwrite
-                  ? `将导入「${confirmRequest.labels}」。同一条记录以备份为准。整张列表若存为一条记录，本机新增的列表项可能丢失。建议先备份本机数据。是否继续？`
+                  ? confirmRequest.standaloneApp
+                    ? `仅完整覆盖「${confirmRequest.labels}」这一个应用。该应用中备份没有的本机数据会删除，其他应用及公共数据不会覆盖。备份中主动排除的媒体不会恢复。建议先备份本机数据。是否继续？`
+                    : `将导入「${confirmRequest.labels}」。同一条记录以备份为准。整张列表若存为一条记录，本机新增的列表项可能丢失；其他未包含的记录保留。建议先备份本机数据。是否继续？`
                   : `将合并导入「${confirmRequest.labels}」。查手机可合并同一快照内能安全识别的历史，本机冲突内容保留。其他数据中，缺少的记录会补入，部分列表会用备份替换同 ID 的整项。建议先备份本机数据。是否继续？`
                 : confirmRequest.type === "media-maintenance"
                   ? "将按规则压缩/清理过期动态媒体：4 天以上压缩图片，7 天以上清理聊天图片、朋友圈/小红书真实图和本地音乐，并清理确定无引用的旧主题素材。壁纸、图标、dock、字体等仍在引用的常驻资源不会删除。是否继续？"

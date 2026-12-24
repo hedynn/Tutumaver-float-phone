@@ -19,7 +19,8 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneXiaohongshu } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
+import { normalizeBilingualTextInput } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 import { kvGet, kvSet } from "@/lib/kv-db";
 import { checkPhoneRecordDate } from "@/lib/checkphone-record-date";
 
@@ -146,7 +147,7 @@ function getThreadPreview(thread: CheckPhoneXiaohongshuThread): string {
 
 function getXiaohongshuListPlainText(text: string): string {
   const normalized = normalizeBilingualTextInput(text);
-  return splitBilingualText(normalized)?.original ?? normalized;
+  return splitCheckPhoneBilingualDisplay(normalized)?.original ?? normalized;
 }
 
 function getThreadTime(thread: CheckPhoneXiaohongshuThread): string {
@@ -449,7 +450,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugParseMode(null);

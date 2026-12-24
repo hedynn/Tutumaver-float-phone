@@ -38,7 +38,8 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneTelegram } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
+import { normalizeBilingualTextInput } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 
 type CheckPhoneTelegramPageProps = {
   character: Character;
@@ -100,7 +101,7 @@ function buildThreadPreview(thread: CheckPhoneTelegramThread): string {
 
 function getTelegramListPlainText(text: string): string {
   const normalized = normalizeBilingualTextInput(text);
-  return splitBilingualText(normalized)?.original ?? normalized;
+  return splitCheckPhoneBilingualDisplay(normalized)?.original ?? normalized;
 }
 
 function getTelegramMessageText(message: CheckPhoneTelegramMessage): string {
@@ -198,7 +199,7 @@ export function CheckPhoneTelegramPage({ character, onBack }: CheckPhoneTelegram
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     const {

@@ -21,7 +21,8 @@ import { checkPhoneRecordDate } from "@/lib/checkphone-record-date";
 import { checkPhoneSmsDisplay, mergeSmsIntoCheckPhone } from "@/lib/sms-checkphone";
 import { SMS_EVENT } from "@/lib/sms-storage";
 import { CheckPhoneDebugErrorCard } from "./checkphone-debug-error-card";
-import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
+import { normalizeBilingualTextInput } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 
 type CheckPhoneMessagesPageProps = {
   character: Character;
@@ -52,7 +53,7 @@ function getThreadKindLabel(kind: CheckPhoneMessageThread["kind"]): string {
 
 function getMessagesListPlainText(text: string): string {
   const normalized = normalizeBilingualTextInput(text);
-  return splitBilingualText(normalized)?.original ?? normalized;
+  return splitCheckPhoneBilingualDisplay(normalized)?.original ?? normalized;
 }
 
 export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessagesPageProps) {
@@ -90,50 +91,57 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
-    setError(null);
-    setDebugRawOutput(null);
-    setDebugSanitizedOutput(null);
-    setDebugParseMode(null);
-    setDebugParseError(null);
-    setDebugNormalizeError(null);
-    const {
-      payload,
-      summary,
-      error: nextError,
-      debugRawOutput: nextDebugRawOutput,
-      debugSanitizedOutput: nextDebugSanitizedOutput,
-      debugParseMode: nextDebugParseMode,
-      debugParseError: nextDebugParseError,
-      debugNormalizeError: nextDebugNormalizeError,
-    } = await generateCheckPhoneMessages(
-      character.id,
-      snapshot?.payload ?? null,
-      snapshot?.updatedAt,
-    );
-    if (payload) {
-      const now = new Date().toISOString();
-      const nextSnapshot: CheckPhoneSnapshot<CheckPhoneMessagesPayload> = {
-        id: `${character.id}:messages`,
-        characterId: character.id,
-        appId: "messages",
-        generatedAt: snapshot?.generatedAt ?? now,
-        updatedAt: now,
-        summary,
+    if (!setLoading(true)) return;
+    try {
+      setError(null);
+      setDebugRawOutput(null);
+      setDebugSanitizedOutput(null);
+      setDebugParseMode(null);
+      setDebugParseError(null);
+      setDebugNormalizeError(null);
+      const {
         payload,
-      };
-      await savePhoneSnapshot(nextSnapshot);
-      setSnapshot(nextSnapshot);
-      setSelectedThreadId(null);
+        commit,
+        summary,
+        error: nextError,
+        debugRawOutput: nextDebugRawOutput,
+        debugSanitizedOutput: nextDebugSanitizedOutput,
+        debugParseMode: nextDebugParseMode,
+        debugParseError: nextDebugParseError,
+        debugNormalizeError: nextDebugNormalizeError,
+      } = await generateCheckPhoneMessages(
+        character.id,
+        snapshot?.payload ?? null,
+        snapshot?.updatedAt,
+      );
+      let saveFailed = false;
+      if (payload) {
+        const now = new Date().toISOString();
+        const nextSnapshot: CheckPhoneSnapshot<CheckPhoneMessagesPayload> = {
+          id: `${character.id}:messages`,
+          characterId: character.id,
+          appId: "messages",
+          generatedAt: snapshot?.generatedAt ?? now,
+          updatedAt: now,
+          summary,
+          payload,
+        };
+        saveFailed = !await savePhoneSnapshot(nextSnapshot, false, commit);
+        setSnapshot(nextSnapshot);
+        setSelectedThreadId(null);
+      }
+      setError(saveFailed ? "本地保存或共享同步未完成，请在数据管理中重试本地保存" : nextError ?? null);
+      setDebugRawOutput(nextDebugRawOutput ?? null);
+      setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
+      setDebugParseMode(nextDebugParseMode ?? null);
+      setDebugParseError(nextDebugParseError ?? null);
+      setDebugNormalizeError(nextDebugNormalizeError ?? null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "生成失败");
+    } finally {
+      setLoading(false);
+      setLoaded(true);
     }
-    setError(nextError ?? null);
-    setDebugRawOutput(nextDebugRawOutput ?? null);
-    setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
-    setDebugParseMode(nextDebugParseMode ?? null);
-    setDebugParseError(nextDebugParseError ?? null);
-    setDebugNormalizeError(nextDebugNormalizeError ?? null);
-    setLoading(false);
-    setLoaded(true);
   }
 
   async function handleClear() {

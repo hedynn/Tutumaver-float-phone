@@ -88,7 +88,19 @@ const realPayload={headerTitle:"聊天",headerSubtitle:"",conversations:[nativeC
 const engineAst=ts.createSourceFile("lib/checkphone-engine.ts",source("lib/checkphone-engine.ts"),ts.ScriptTarget.Latest,true);
 const fn=n=>engineAst.statements.find(s=>ts.isFunctionDeclaration(s)&&s.name?.text===n).getText(engineAst).replace(/^export /,"");
 const code=ts.transpileModule(["normalizeEntityName","mergeCheckPhoneMoments","mergeChatPayload","projectCheckPhoneChat"].map(fn).join("\n"),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
+const contactsProjection=load("lib/checkphone-chat-contacts.ts",{
+  "./character-storage":readOnly["./character-storage"],
+  "./character-world-storage":{...readOnly["./character-world-storage"],getCharacterWorldGroup:()=>({memberIds:["role","peer"],relations:[]})},
+  "./chat-profile-storage":readOnly["./chat-profile-storage"],
+  "./chat-storage":readOnly["./chat-storage"],
+  "./settings-storage":readOnly["./settings-storage"],
+  "./checkphone-communications":comm,
+  "./user-knowledge":{userKnowledgeLevel:()=>"known"},
+  "./relation-policy":{userRelationNode:id=>"user:"+id},
+  "./checkphone-history":{isGeneratedRow:id=>typeof id==="string"&&!!id&&!/^(?:real[:_-]|native[:_-]|sms:|shared:|play:|playthread:|reconcile:)/i.test(id)},
+});
 const env={
+  ...contactsProjection,
   loadCharacters:readOnly["./character-storage"].loadCharacters,
   resolveUserIdentity:readOnly["./settings-storage"].resolveUserIdentity,
   ...comm,

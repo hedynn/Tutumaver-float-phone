@@ -35,6 +35,10 @@ export type CheckPhoneManifest = {
   updatedAt: string;
 };
 
+/** Request-local, non-serialized work allowed only after a snapshot saves. */
+export type CheckPhoneSnapshotCommit = (stillCurrent: () => boolean) => void | Promise<void>;
+export type CheckPhoneCommitCollector = (commit: CheckPhoneSnapshotCommit) => void;
+
 export type CheckPhoneSnapshot<AppPayload = unknown> = {
   id: string;
   characterId: string;
@@ -221,6 +225,8 @@ export type CheckPhoneChatPayload = {
   groups: CheckPhoneChatGroup[];
   momentsFeed: CheckPhoneChatMomentItem[];
   contacts: CheckPhoneChatContact[];
+  /** Ordinary generation metadata for verified identities, not simulated contacts. */
+  verifiedContactNotes?: Array<{ key: string; note: string }>;
 };
 
 export type CheckPhoneAssetAccountKind = "cash" | "savings" | "investment" | "credit";

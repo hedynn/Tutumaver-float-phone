@@ -23,12 +23,13 @@ function section(source, start, end) {
   return source.slice(i, j);
 }
 
-let rejectNotes = false;
+let rejectNotes = false, rejectEffectSnapshot = false, rejectEffectSync = false;
+const committedEffects=[];
 const kv = new Map(), writes = [], requests = [], native = [], historicalWalletNative=[];
 imports.dexie = { default: class {
   version() { return { stores() {} }; }
   get snapshots() { return { get: async () => null, put: async row => {
-    if (rejectNotes && row.appId === "notes") throw new Error("simulated storage failure");
+    if ((rejectNotes && row.appId === "notes") || (rejectEffectSnapshot && row.appId === "chat")) throw new Error("simulated storage failure");
     writes.push(row);
   }, delete: async () => {} }; }
 } };
@@ -53,8 +54,11 @@ imports["./checkphone-engine"] = compile(
   {
     ...storage, ...config, ...historical,
     resolveCheckPhoneConfigs: () => ({ apiConfig: {} }), loadCharacters: () => [],
+    captureYoutubeNativeCandidates:()=>[], captureContactNoteRoster: () => [], readReturnedContactNotes: () => [],
+    mergeVerifiedContactNotes: (_owner, previous)=>previous?.verifiedContactNotes ?? [],
     buildCheckPhoneAppMessages: async (id, app, preset, worlds, regex, options) => { historicalBound = options.historicalPeriod; historicalContinuity=options.historicalContinuity; return options.batchAppIds; },
-    parseCheckPhoneBatchAppOutput: (appId, payload) => ({ appId, payload: payload.startsWith("JSON:") ? JSON.parse(payload.slice(5))[appId] : payload, summary: payload }),
+    parseCheckPhoneBatchAppOutput: (appId, payload, owner) => ({ appId, payload: payload.startsWith("JSON:") ? JSON.parse(payload.slice(5))[appId] : payload, summary: payload,
+      ...(appId==="chat" && payload.startsWith("EFFECT:")?{commit:async current=>{assert(current());if(rejectEffectSync)throw Error("simulated shared sync failure");committedEffects.push([owner,payload]);}}:{}) }),
     formatSnapshotSummary: String,
     sendLLMRequest: (api, preset, ids) => new Promise((resolve, reject) => {
       requests.push({ ids, reject, finish: value => resolve(ids.map(id =>
@@ -137,7 +141,8 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   assert.equal(get("a", "notes"), "manual");
   assert.equal(get("a", "photos"), undefined);
 
-  tracker.beginCheckPhoneRefresh("a:notes");
+  assert.equal(tracker.beginCheckPhoneRefresh("a:notes"),true);
+  assert.equal(tracker.beginCheckPhoneRefresh("a:notes"),false);
   await mount("a", ["notes"]).submit();
   assert.equal(requests.length, 5);
   tracker.endCheckPhoneRefresh("a:notes");
@@ -437,6 +442,47 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   assert.doesNotMatch(historical.summarizeCheckPhoneHistoricalContinuity([
     {appId:"notes",payload:continuedRecall},{appId:"notes",payload:changedOld},{appId:"music",payload:updatedMusic}
   ],secondPeriod),/十二月|后来/);
+  // Exercise the actual confirmed-trash handler against an unmounted batch
+  // and desktop manifest generation. No destructive action can start then.
+  const clearRole="clear-guard-fixture", clearCalls=[], notices=[];
+  const {clear}=compile(section(read("components/checkphone/checkphone-app.tsx"),"async function handleClearManifest()", "  const selectedAppSpec")+"\nexport const clear=handleClearManifest;",{
+    ...tracker, activeCharId:clearRole, activeState:{loading:false}, batchLoading:false,
+    clearDesktopPending:{current:false},setClearingDesktop:()=>{},
+    clearPhoneDesktop:async owner=>{clearCalls.push(owner);},setManifestsCacheMap:()=>{},setStates:()=>{},setSelectedAppId:()=>{},setUnreadAppIds:()=>{},setConfirmClearOpen:()=>{},
+    CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},window:{dispatchEvent:event=>notices.push(event.detail)},
+  });
+  const activeClearBatch=mount(clearRole,["notes"]).submit();await tick();
+  await clear();assert.equal(clearCalls.length,0);assert.match(notices.at(-1),/等待生成完成/);
+  requests.at(-1).finish("generated");await activeClearBatch;
+  assert.equal(tracker.beginCheckPhoneRefresh(`${clearRole}:manifest`),true);
+  assert.equal(tracker.beginCheckPhoneRefresh(`${clearRole}:manifest`),false);
+  await clear();assert.equal(clearCalls.length,0);
+  tracker.endCheckPhoneRefresh(`${clearRole}:manifest`);
+  tracker.beginCheckPhoneRefresh("unrelated-role:notes");await clear();tracker.endCheckPhoneRefresh("unrelated-role:notes");
+  assert.deepEqual(clearCalls,[clearRole]);
+  console.log("PASS desktop confirmation rejects active background batch and manifest request, other role independent");
+  // Real engine transport + batch/storage coordinator with staged effect fixture.
+  const effectOwner="effect-fixture";
+  const firstEffect=mount(effectOwner,["chat","notes"]).submit();await tick();
+  const requestCount=requests.length;
+  const competing=mount(effectOwner,["chat"]).submit();await competing;
+  assert.equal(requests.length,requestCount,"exclusive shared app rejects overlap before API");
+  requests.at(-1).finish("EFFECT:first");await firstEffect;
+  assert.deepEqual(committedEffects,[[effectOwner,"EFFECT:first"]]);
+  const staleEffect=mount(effectOwner,["chat"]).submit();await tick();
+  await storage.savePhoneSnapshot({id:effectOwner+":chat",characterId:effectOwner,appId:"chat",payload:"manual",updatedAt:"now",generatedAt:"now"});
+  requests.at(-1).finish("EFFECT:stale");await staleEffect;assert.equal(committedEffects.length,1);
+  const failedEffect=mount(effectOwner,["chat"]).submit();await tick();rejectEffectSnapshot=true;
+  requests.at(-1).finish("EFFECT:retry");await failedEffect;assert.equal(committedEffects.length,1);
+  rejectEffectSnapshot=false;await storage.flushPhoneSnapshots();assert.deepEqual(committedEffects.at(-1),[effectOwner,"EFFECT:retry"]);
+  const syncFailed=mount(effectOwner,["chat"]).submit();await tick();rejectEffectSync=true;
+  requests.at(-1).finish("EFFECT:sync-retry");await syncFailed;assert.equal(committedEffects.length,2);
+  assert.equal(get(effectOwner,"chat"),"EFFECT:sync-retry","local durable snapshot retained when effect fails");
+  rejectEffectSync=false;await storage.flushPhoneSnapshots();assert.deepEqual(committedEffects.at(-1),[effectOwner,"EFFECT:sync-retry"]);
+  const canceledEffect=mount(effectOwner,["chat"]).submit();await tick();rejectEffectSnapshot=true;
+  requests.at(-1).finish("EFFECT:discard");await canceledEffect;rejectEffectSnapshot=false;
+  await storage.clearPhoneSnapshot(effectOwner,"chat");await storage.flushPhoneSnapshots();assert.equal(committedEffects.length,3);
+  console.log("PASS shared effect ordering: exclusive ownership, stale source, failed snapshot, retry, failed sync, clear cancellation");
   console.log("PASS consecutive recall preserves and reads previous dated local records, excludes future and native records, two requests for two explicit runs");
   console.log("PASS 22 eligible apps through actual UI submit, one mocked model response, 21 local snapshots + 1 native wallet section; identity before/after intersection");
   console.log("PASS Check Phone historical batch: UI validation and reset, 5 apps, one request, append-only with accumulation off, dates/assets/profile protection, dedup, normal generation unchanged");

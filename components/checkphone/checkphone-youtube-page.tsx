@@ -304,47 +304,54 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
-    setError(null);
-    setDebugRawOutput(null);
-    setDebugSanitizedOutput(null);
-    setDebugParseMode(null);
-    setDebugParseError(null);
-    setDebugNormalizeError(null);
-    const {
-      payload,
-      summary,
-      error: nextError,
-      debugRawOutput: nextDebugRawOutput,
-      debugSanitizedOutput: nextDebugSanitizedOutput,
-      debugParseMode: nextDebugParseMode,
-      debugParseError: nextDebugParseError,
-      debugNormalizeError: nextDebugNormalizeError,
-    } = await generateCheckPhoneYoutube(character.id, snapshot?.payload ?? null, snapshot?.updatedAt);
-    if (payload) {
-      const now = new Date().toISOString();
-      const nextSnapshot: CheckPhoneSnapshot<CheckPhoneYoutubePayload> = {
-        id: `${character.id}:youtube`,
-        characterId: character.id,
-        appId: "youtube",
-        generatedAt: snapshot?.generatedAt ?? now,
-        updatedAt: now,
-        summary,
+    if (!setLoading(true)) return;
+    try {
+      setError(null);
+      setDebugRawOutput(null);
+      setDebugSanitizedOutput(null);
+      setDebugParseMode(null);
+      setDebugParseError(null);
+      setDebugNormalizeError(null);
+      const {
         payload,
-      };
-      await savePhoneSnapshot(nextSnapshot);
-      setSnapshot(nextSnapshot);
-      setExpandedEntryKeys([]);
-      setView("home");
+        commit,
+        summary,
+        error: nextError,
+        debugRawOutput: nextDebugRawOutput,
+        debugSanitizedOutput: nextDebugSanitizedOutput,
+        debugParseMode: nextDebugParseMode,
+        debugParseError: nextDebugParseError,
+        debugNormalizeError: nextDebugNormalizeError,
+      } = await generateCheckPhoneYoutube(character.id, snapshot?.payload ?? null, snapshot?.updatedAt);
+      let saveFailed = false;
+      if (payload) {
+        const now = new Date().toISOString();
+        const nextSnapshot: CheckPhoneSnapshot<CheckPhoneYoutubePayload> = {
+          id: `${character.id}:youtube`,
+          characterId: character.id,
+          appId: "youtube",
+          generatedAt: snapshot?.generatedAt ?? now,
+          updatedAt: now,
+          summary,
+          payload,
+        };
+        saveFailed = !await savePhoneSnapshot(nextSnapshot, false, commit);
+        setSnapshot(nextSnapshot);
+        setExpandedEntryKeys([]);
+        setView("home");
+      }
+      setError(saveFailed ? "本地保存或共享同步未完成，请在数据管理中重试本地保存" : nextError ?? null);
+      setDebugRawOutput(nextDebugRawOutput ?? null);
+      setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
+      setDebugParseMode(nextDebugParseMode ?? null);
+      setDebugParseError(nextDebugParseError ?? null);
+      setDebugNormalizeError(nextDebugNormalizeError ?? null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "生成失败");
+    } finally {
+      setLoading(false);
+      setLoaded(true);
     }
-    setError(nextError ?? null);
-    setDebugRawOutput(nextDebugRawOutput ?? null);
-    setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
-    setDebugParseMode(nextDebugParseMode ?? null);
-    setDebugParseError(nextDebugParseError ?? null);
-    setDebugNormalizeError(nextDebugNormalizeError ?? null);
-    setLoading(false);
-    setLoaded(true);
   }
 
   async function handleClear() {

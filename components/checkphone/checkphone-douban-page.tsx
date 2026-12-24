@@ -183,7 +183,7 @@ export function CheckPhoneDoubanPage({ character, onBack }: CheckPhoneDoubanPage
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     const {
       payload,

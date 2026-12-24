@@ -35,9 +35,10 @@ class FixtureReader {
 Object.defineProperty(globalThis,"FileReader",{configurable:true,value:FixtureReader});
 const source = [
     'export {createBackupBlob,importBackupBlob} from "./lib/data-management/backup";',
+    'export {isCheckPhoneCharacterRefreshing,beginCheckPhoneRefresh,endCheckPhoneRefresh,runCheckPhoneBatch} from "./lib/checkphone-refresh-tracker";',
     'export {importSource} from "./lib/data-management/idb";',
     'export {hydrateKvDb,kvGet,kvSetAsync} from "./lib/kv-db";',
-    'export {savePhoneSnapshot,savePhoneManifest,clearPhoneSnapshot,loadPhoneSnapshot,deleteGeneratedItem} from "./lib/checkphone-storage";',
+    'export {savePhoneSnapshot,savePhoneManifest,hydrateCheckPhoneStorage,clearPhoneDesktop,flushPhoneSnapshots,saveCheckPhoneUnreadAppIds,loadCheckPhoneUnreadAppIds,loadPhoneManifest,readPhoneManifestCache,readPhoneSnapshotCache,assertCheckPhoneReplacementReady,reserveCheckPhoneReplacement,clearPhoneSnapshot,loadPhoneSnapshot,deleteGeneratedItem} from "./lib/checkphone-storage";',
 ].join("\n");
 const built = buildSync({ stdin: { resolveDir: process.cwd(), contents: source }, bundle: true, platform: "node", format: "cjs", write: false });
 const moduleFixture = { exports: {} };
@@ -431,9 +432,186 @@ async function checkOrdinaryArchiveKeys() {
     assert.equal((await get("notes",oldBareOwner)).notes[0].title,"本机已有旧格式编辑");
     assert.equal((await get("notes",oldBareOwner)).notes.length,2);
 
+    // A cache-only failed desktop-manifest write must not be silently deleted
+    // or survive into an ostensibly exact restore.
+    const cacheOnlyRole = "pending-failed-desktop";
+    const localManifest = {...layouts(["notes"]), characterId:cacheOnlyRole};
+    const origPut = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value,key) {
+        if(this.name==="manifests" && value.characterId===cacheOnlyRole) throw new Error("synthetic manifest save failure");
+        return key===undefined?origPut.call(this,value):origPut.call(this,value,key);
+    };
+    try { await f.savePhoneManifest(localManifest); }
+    finally { IDBObjectStore.prototype.put=origPut; }
+    assert.equal(f.readPhoneManifestCache(cacheOnlyRole),localManifest);
+    const eventBefore = f.kvGet(eventKey);
+    const browserBefore = await f.loadPhoneSnapshot(cid,"browser");
+    await assert.rejects(()=>importIt(archive,true),/正在保存或上次保存失败/);
+    assert.equal(f.kvGet(eventKey),eventBefore,"preflight must run before any KV replacement");
+    assert.equal(await f.loadPhoneSnapshot(cid,"browser"),browserBefore);
+    assert.equal(f.readPhoneManifestCache(cacheOnlyRole),localManifest);
+    const pending = f.savePhoneManifest(localManifest);
+    assert.throws(()=>f.assertCheckPhoneReplacementReady(),/正在保存/);
+    await pending;
+    f.assertCheckPhoneReplacementReady();
+    let yielded=false;
+    const releaseReplacement=f.reserveCheckPhoneReplacement(()=>{yielded=true});
+    await f.savePhoneManifest({...localManifest,updatedAt:iso("03")});
+    releaseReplacement();
+    assert(yielded,"an unlisted key's local manifest save must yield global replacement");
     const overwrite = await importIt(archive, true);
     assert.equal(overwrite.overwritten, 12);
     assert.deepEqual((await get("browser")).history.map(row => row.title), ["旧网页"]);
+    assert.equal(await f.loadPhoneSnapshot(different,"browser"),null,"standalone exact overwrite evicts cache for rows absent in archive");
+    assert.equal(await f.loadPhoneManifest(cacheOnlyRole),null,"full replacement evicts omitted manifest from cache and DB");
     console.log("PASS CheckPhone backup ZIP merge/replay/delete/overwrite across 9 apps, modified exports, archives v1/v2, forward/self/unknown refs, same-role isolation, corrupt media/schema and current control state.");
+    // Desktop trash: only this role, all snapshots including hidden apps;
+    // storage failure rolls back manifest + data, cache remains intact.
+    const clearOwner="desktop-clear-fixture", otherOwner="desktop-clear-other";
+    const desktop={...layouts(["notes"]),characterId:clearOwner};
+    const another={...desktop,characterId:otherOwner};
+    await f.savePhoneManifest(desktop);await f.savePhoneManifest(another);
+    await save(snapshot("notes",{notes:[note("生成备忘")]},"01",clearOwner));
+    await save(snapshot("browser",{history:[article("隐藏的浏览器")]},"01",clearOwner));
+    await save(snapshot("notes",{notes:[note("其他角色")]},"01",otherOwner));
+    f.saveCheckPhoneUnreadAppIds(clearOwner,["notes","browser"]);
+    await f.kvSetAsync(`ai_phone_checkphone_events_${clearOwner}`,JSON.stringify([event("kept","访问记忆保留")]));
+    const clearEvent=f.kvGet(`ai_phone_checkphone_events_${clearOwner}`);
+    const deleteStore=IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.delete=function(key){if(this.name==="snapshots")throw new Error("synthetic clear failure");return deleteStore.call(this,key);};
+    try { await assert.rejects(()=>f.clearPhoneDesktop(clearOwner)); }
+    finally { IDBObjectStore.prototype.delete=deleteStore; }
+    assert.equal(await f.loadPhoneManifest(clearOwner),desktop);
+    assert.equal((await get("browser",clearOwner)).history[0].title,"隐藏的浏览器");
+    const pendingSave=f.savePhoneSnapshot(snapshot("notes",{notes:[note("待保存")]},"02",clearOwner));
+    await assert.rejects(()=>f.clearPhoneDesktop(clearOwner),/正在保存/);await pendingSave;
+    // Simulated failed snapshot should be intentionally discarded only on clear.
+    IDBObjectStore.prototype.put=function(value,key){if(this.name==="snapshots"&&value.characterId===clearOwner)throw new Error("synthetic snapshot failure");return key===undefined?origPut.call(this,value):origPut.call(this,value,key);};
+    try {assert.equal(await f.savePhoneSnapshot(snapshot("notes",{notes:[note("失败重试")]},"03",clearOwner)),false);}
+    finally {IDBObjectStore.prototype.put=origPut;}
+    const clearing=f.clearPhoneDesktop(clearOwner);
+    await assert.rejects(()=>f.clearPhoneDesktop(clearOwner),/正在保存/);
+    assert.equal(await f.savePhoneSnapshot(snapshot("notes",{notes:[note("并发新写入")]},"04",clearOwner)),false);
+    assert.equal((await f.runCheckPhoneBatch(clearOwner,["notes"],async()=>{throw Error("must not execute");})).success,false);
+    await clearing;await f.flushPhoneSnapshots();
+    assert.equal(await f.loadPhoneManifest(clearOwner),null);
+    assert.equal(await f.loadPhoneSnapshot(clearOwner,"notes"),null);
+    assert.equal(await f.loadPhoneSnapshot(clearOwner,"browser"),null);
+    assert.equal(await f.loadPhoneManifest(otherOwner),another);
+    assert.equal((await get("notes",otherOwner)).notes[0].title,"其他角色");
+    assert.deepEqual(f.loadCheckPhoneUnreadAppIds(clearOwner),[]);
+    assert.equal(f.kvGet(`ai_phone_checkphone_events_${clearOwner}`),clearEvent);
+    // A manifestless role can still have old snapshots from previous buggy clears.
+    await save(snapshot("notes",{notes:[note("无桌面残留")]},"01",clearOwner));
+    await f.clearPhoneDesktop(clearOwner);assert.equal(await f.loadPhoneSnapshot(clearOwner,"notes"),null);
+    f.beginCheckPhoneRefresh(`${clearOwner}:manifest`);assert(f.isCheckPhoneCharacterRefreshing(clearOwner));
+    assert(!f.isCheckPhoneCharacterRefreshing(otherOwner));f.endCheckPhoneRefresh(`${clearOwner}:manifest`);
+    console.log("PASS desktop clear: atomic rollback, role isolation, hidden apps, pending/failure guards, memory preservation, no resurrection.");
+    // Both manifest and snapshot ordinary imports enter the same reservation
+    // domain as desktop clear, local mutation and manifest generation.
+    const lockOwner="manifest-lock-fixture";
+    const archivedManifest={...layouts(["notes"]),characterId:lockOwner};
+    const localWinner={...archivedManifest,updatedAt:iso("03")};
+    const manifestPayload={type:"indexeddb",dbName:"AiPhoneCheckPhoneDB",stores:[{
+        name:"manifests",keyPath:"characterId",autoIncrement:false,records:[{key:lockOwner,value:archivedManifest}],
+    }]};
+    f.beginCheckPhoneRefresh(lockOwner+":manifest");
+    try {
+       const blocked=await f.importSource(manifestPayload,true);
+       assert.equal(blocked.added,0);assert.match(blocked.errors.join("\n"),/正在生成/);
+    } finally {f.endCheckPhoneRefresh(lockOwner+":manifest");}
+    let winner, clearBlocked;
+    IDBObjectStore.prototype.put=function(value,key){
+      if(this.name==="manifests"&&value.characterId===lockOwner&&value.updatedAt===archivedManifest.updatedAt){
+        clearBlocked=assert.rejects(()=>f.clearPhoneDesktop(lockOwner),/正在保存或导入/);
+        winner=f.savePhoneManifest(localWinner); // local write aborts ordinary import
+      }
+      return key===undefined?origPut.call(this,value):origPut.call(this,value,key);
+    };
+    try {
+       const collided=await f.importSource(manifestPayload,true);
+       assert.equal(collided.added,0);assert.match(collided.errors.join("\n"),/本机查手机内容正在修改/);
+       await clearBlocked;
+       await winner;
+       assert.equal(await f.loadPhoneManifest(lockOwner),localWinner);
+    } finally {IDBObjectStore.prototype.put=origPut;}
+    await f.clearPhoneDesktop(lockOwner);
+
+    // Delay actual fake-IDB read callbacks after the underlying readonly
+    // transactions finish, then clear a different role before releasing them.
+    const rawDb=await idbRequest(indexedDB.open("AiPhoneCheckPhoneDB"));
+    const rawA="desktop-read-a",rawB="desktop-read-b";
+    const manifestA={...layouts(["notes"]),characterId:rawA},manifestB={...layouts(["notes"]),characterId:rawB};
+    const snapA=snapshot("notes",{notes:[note("raw A")]},"01",rawA),snapB=snapshot("notes",{notes:[note("raw B")]},"01",rawB);
+    const rawTx=rawDb.transaction(["manifests","snapshots"],"readwrite");
+    await Promise.all([idbRequest(rawTx.objectStore("manifests").put(manifestA)),idbRequest(rawTx.objectStore("manifests").put(manifestB)),idbRequest(rawTx.objectStore("snapshots").put(snapA)),idbRequest(rawTx.objectStore("snapshots").put(snapB))]);
+    const originalGet=IDBObjectStore.prototype.get;
+    const releases=[];
+    let allHeld;const held=new Promise(resolve=>{allHeld=resolve});
+    IDBObjectStore.prototype.get=function(key){
+      const request=originalGet.call(this,key);
+      if([rawA,rawB,snapA.id,snapB.id].includes(key)){
+        let success;
+        Object.defineProperty(request,"onsuccess",{
+          configurable:true,
+          get(){return success&&function(event){
+            releases.push(()=>success.call(request,event));
+            if(releases.length===4)allHeld();
+          };},
+          set(fn){success=fn;},
+        });
+      }
+      return request;
+    };
+    try {
+      const reads=Promise.all([f.loadPhoneManifest(rawA),f.loadPhoneManifest(rawB),f.loadPhoneSnapshot(rawA,"notes"),f.loadPhoneSnapshot(rawB,"notes")]);
+      await Promise.race([held,new Promise((_,reject)=>setTimeout(()=>reject(Error("fixture delayed-read hooks not reached")),2000))]);
+      await f.clearPhoneDesktop(rawA);
+      for(const release of releases)release();
+      const [ma,mb,sa,sb]=await reads;
+      assert.equal(ma,null);assert.equal(sa,null);
+      assert.equal(mb.characterId,rawB);assert.equal(sb.characterId,rawB);
+    } finally {IDBObjectStore.prototype.get=originalGet;rawDb.close();}
+    // Repeat across the full hydration path: the cleared owner's old rows
+    // must not repopulate, but all unrelated rows in that same read survive.
+    const hydrateDb=await idbRequest(indexedDB.open("AiPhoneCheckPhoneDB"));
+    const hydrateA="desktop-hydrate-a",hydrateB="desktop-hydrate-b";
+    const hydrateTx=hydrateDb.transaction(["manifests","snapshots"],"readwrite");
+    await Promise.all([
+      idbRequest(hydrateTx.objectStore("manifests").put({...layouts(["notes"]),characterId:hydrateA})),
+      idbRequest(hydrateTx.objectStore("manifests").put({...layouts(["notes"]),characterId:hydrateB})),
+      idbRequest(hydrateTx.objectStore("snapshots").put(snapshot("notes",{notes:[note("hydrate A")]},"01",hydrateA))),
+      idbRequest(hydrateTx.objectStore("snapshots").put(snapshot("notes",{notes:[note("hydrate B")]},"01",hydrateB))),
+    ]);
+    const originalGetAll=IDBObjectStore.prototype.getAll;
+    const hydrationReleases=[];
+    let hydrationHeld;const bothHydrationHeld=new Promise(resolve=>{hydrationHeld=resolve});
+    IDBObjectStore.prototype.getAll=function(...args){
+      const req=originalGetAll.apply(this,args);
+      if(this.transaction.db.name==="AiPhoneCheckPhoneDB" && ["manifests","snapshots"].includes(this.name)){
+        let success;
+        Object.defineProperty(req,"onsuccess",{
+          configurable:true,
+          get(){return success&&function(event){
+            hydrationReleases.push(()=>success.call(req,event));
+            if(hydrationReleases.length===2)hydrationHeld();
+          };},
+          set(fn){success=fn;},
+        });
+      }
+      return req;
+    };
+    try{
+      const hydrate=f.hydrateCheckPhoneStorage();
+      await Promise.race([bothHydrationHeld,new Promise((_,reject)=>setTimeout(()=>reject(Error("fixture delayed hydration hooks not reached")),2000))]);
+      await f.clearPhoneDesktop(hydrateA);
+      for(const release of hydrationReleases)release();
+      await hydrate;
+      assert.equal(f.readPhoneManifestCache(hydrateA),null);
+      assert.equal(f.readPhoneSnapshotCache(hydrateA,"notes"),null);
+      assert.equal(f.readPhoneManifestCache(hydrateB).characterId,hydrateB);
+      assert.equal(f.readPhoneSnapshotCache(hydrateB,"notes").characterId,hydrateB);
+    }finally{IDBObjectStore.prototype.getAll=originalGetAll;hydrateDb.close();}
+    console.log("PASS ordinary manifest reservation/yield, owner-scoped stale reads and hydration");
     await checkOrdinaryArchiveKeys();
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => dom.window.close());

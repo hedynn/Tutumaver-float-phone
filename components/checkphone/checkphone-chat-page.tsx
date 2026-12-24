@@ -52,7 +52,7 @@ import {
   savePhoneSnapshot,
 } from "@/lib/checkphone-storage";
 import { CheckPhoneAvatarImage, useCheckPhoneAvatars } from "./checkphone-avatar";
-import { splitBilingualText } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 
 type CheckPhoneChatPageProps = {
   character: Character;
@@ -145,7 +145,7 @@ function formatCheckPhonePreviewText(text: string): string {
 
 function getChatListPlainText(text: string): string {
   const normalized = normalizeCheckPhoneText(text);
-  return formatCheckPhonePreviewText(splitBilingualText(normalized)?.original ?? normalized);
+  return formatCheckPhonePreviewText(splitCheckPhoneBilingualDisplay(normalized)?.original ?? normalized);
 }
 
 function getConversationPreview(item: CheckPhoneChatConversation): string {
@@ -631,39 +631,46 @@ export function CheckPhoneChatPage({
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
-    setError(null);
-    setDebugRawOutput(null);
-    const {
-      payload,
-      summary,
-      error: nextError,
-      debugRawOutput: nextDebugRawOutput,
-    } = await generateCheckPhoneChat(
-      character.id,
-      snapshot?.payload ?? null,
-      snapshot?.updatedAt,
-    );
-    if (payload && (!nextError || !snapshot)) {
-      const now = new Date().toISOString();
-      const nextSnapshot: CheckPhoneSnapshot<CheckPhoneChatPayload> = {
-        id: `${character.id}:chat`,
-        characterId: character.id,
-        appId: "chat",
-        generatedAt: snapshot?.generatedAt ?? now,
-        updatedAt: now,
-        summary,
+    if (!setLoading(true)) return;
+    try {
+      setError(null);
+      setDebugRawOutput(null);
+      const {
         payload,
-      };
-      await savePhoneSnapshot(nextSnapshot);
-      setSnapshot(nextSnapshot);
-      setSelectedConversationId(null);
-      setSelectedGroupId(null);
+        commit,
+        summary,
+        error: nextError,
+        debugRawOutput: nextDebugRawOutput,
+      } = await generateCheckPhoneChat(
+        character.id,
+        snapshot?.payload ?? null,
+        snapshot?.updatedAt,
+      );
+      let saveFailed = false;
+      if (payload && (!nextError || !snapshot)) {
+        const now = new Date().toISOString();
+        const nextSnapshot: CheckPhoneSnapshot<CheckPhoneChatPayload> = {
+          id: `${character.id}:chat`,
+          characterId: character.id,
+          appId: "chat",
+          generatedAt: snapshot?.generatedAt ?? now,
+          updatedAt: now,
+          summary,
+          payload,
+        };
+        saveFailed = !await savePhoneSnapshot(nextSnapshot, false, commit);
+        setSnapshot(nextSnapshot);
+        setSelectedConversationId(null);
+        setSelectedGroupId(null);
+      }
+      setError(saveFailed ? "本地保存或共享同步未完成，请在数据管理中重试本地保存" : nextError ?? null);
+      setDebugRawOutput(nextDebugRawOutput ?? null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "生成失败");
+    } finally {
+      setLoading(false);
+      setLoaded(true);
     }
-    setError(nextError ?? null);
-    setDebugRawOutput(nextDebugRawOutput ?? null);
-    setLoading(false);
-    setLoaded(true);
   }
 
   async function handleClear() {

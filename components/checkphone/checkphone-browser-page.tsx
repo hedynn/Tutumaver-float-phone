@@ -9,7 +9,8 @@ import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { CloudSun, House, TrainFront, Plane, Package, Landmark, Building2, BriefcaseBusiness, Ticket, BookOpen, Headphones, Gamepad2, Languages, Microscope, PawPrint, CalendarDays, Thermometer, Lightbulb, TriangleAlert, Wind, CloudRain, Fan, KeyRound, Waves, MapPin, DoorOpen, SquareParking, Navigation2, Film, Shield, HeartPulse, Utensils, Scale, TrendingUp, GraduationCap, Trophy, MessageCircle, ShoppingBag, Mountain, Box, Newspaper, Bookmark, Clock, Globe, RefreshCw, Trash2, Search, ChevronRight, X } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { CheckPhoneDebugErrorCard } from "@/components/checkphone/checkphone-debug-error-card";
-import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
+import { normalizeBilingualTextInput } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 import { ConfirmDialog } from "@/components/ui";
 import type { Character } from "@/lib/character-types";
 import type { CheckPhoneBrowserPayload, CheckPhoneSnapshot } from "@/lib/checkphone-config";
@@ -71,7 +72,7 @@ const themes = Object.keys(sites) as SafariTheme[];
 
 function readBrowserText(value: string) {
   const normalized = normalizeBilingualTextInput(value);
-  const split = splitBilingualText(normalized);
+  const split = splitCheckPhoneBilingualDisplay(normalized);
   return { title: split?.original ?? normalized, translation: split?.translated };
 }
 
@@ -186,7 +187,7 @@ function readReaderTitle(item: SafariPageItem, site: Identity) {
     const place = site.theme === "home" ? raw.match(/^(.{2,18}(?:公馆|公寓|花园|小区|家园|府邸|住宅|社区))\s+/)?.[1] : undefined;
     if (source) { brand = source; title = chunks.filter(v=>!sameHeading(v,source)).join(" · ") || raw; }
     else if (place) { brand = site.name || place; title = brand === place ? raw.slice(place.length).trim() : raw; }
-    else if (!splitBilingualText(body)) {
+    else if (!splitCheckPhoneBilingualDisplay(body)) {
       const known = recoverCheckPhoneBrowserHeadline(raw, site.name, site.theme, body, site.path);
       const pageLike = !site.path || /^\/(?:index(?:\.[a-z0-9]+)?|home|faq|help)?\/?$/i.test(site.path);
       const clonedTitle = sameHeading(raw,readBrowserText(item.siteTitle || "").title);
@@ -216,7 +217,7 @@ function readReaderTitle(item: SafariPageItem, site: Identity) {
 function readerBody(item: SafariPageItem, headings: ReturnType<typeof readReaderTitle>) {
   const body = normalizeBilingualTextInput(item.content || "").trim();
   if (body === normalizeBilingualTextInput(item.title).trim()) return "";
-  if (headings.translation || splitBilingualText(body)) return body;
+  if (headings.translation || splitCheckPhoneBilingualDisplay(body)) return body;
   const lines = body.split("\n");
   const fields = readerMetadata(body);
   let lead = true;
@@ -249,7 +250,7 @@ type PageBlock = { type: "paragraph" | "heading"; text: string } | { type: "list
 function browserPageBlocks(content: string): PageBlock[] {
   const normalized = normalizeBilingualTextInput(content);
   // Avoid separating a shared bilingual translation from its original.
-  if (splitBilingualText(normalized)) return [{ type: "paragraph", text: normalized }];
+  if (splitCheckPhoneBilingualDisplay(normalized)) return [{ type: "paragraph", text: normalized }];
   const blocks: PageBlock[] = [];
   let lines: string[] = [];
   const flush = () => {
@@ -317,7 +318,7 @@ function FeatureCopy({blocks}:{blocks:PageBlock[]}) {
   return <>{blocks.map((b,i)=>{
     if (b.type==="heading") return <h2 key={i}>{featureText(b.text)}</h2>;
     if (b.type==="list") return <ul key={i}>{b.items.map((v,j)=><li key={j}>{featureText(v)}</li>)}</ul>;
-    if (splitBilingualText(b.text)) return <p key={i}>{featureText(b.text)}</p>;
+    if (splitCheckPhoneBilingualDisplay(b.text)) return <p key={i}>{featureText(b.text)}</p>;
     const lines=b.text.split("\n");
     return <div key={i} className="rf-copy">{lines.map((v,j)=>{
       const pair=featureDetail(v);
@@ -331,7 +332,7 @@ function FeatureCopy({blocks}:{blocks:PageBlock[]}) {
 // translated passages intact in the original body; never infer publication or reply data.
 function FeatureArticle({item,site,title,body,label}:{item:SafariPageItem;site:Identity;title:ReturnType<typeof readReaderTitle>;body:string;label:string}) {
   const social=site.theme==="social";
-  const fields=splitBilingualText(body) ? [] : readerMetadata(body);
+  const fields=splitCheckPhoneBilingualDisplay(body) ? [] : readerMetadata(body);
   const used=new Set<number>();
   function take(key:RegExp,accept=(value:string)=>!!value) {
     const matches=fields.map((field,i)=>({field,i})).filter(({field})=>key.test(field.key));
@@ -382,7 +383,7 @@ function ReaderFeature({item,site,title,body}:{item:SafariPageItem;site:Identity
   const blocks=body?browserPageBlocks(body):[];
   // Reflow list-like legacy descriptions only when all their information can be retained.
   const compact=weather || smart;
-  const summary=compact && !splitBilingualText(body) && !body.includes("\n") && body.length<=120 ? body : "";
+  const summary=compact && !splitCheckPhoneBilingualDisplay(body) && !body.includes("\n") && body.length<=120 ? body : "";
   const forecast=weather ? summary.match(/^提供([^，。；、]{2,30})的([^。；，]+[、及和][^。；，]+)。?$/) : null;
   const manual=smart ? summary.match(/^((?:\d+[栋幢号楼单元]+)*\d+室)?([^。；，]+[、及和][^。；，]+)的(?:操作指南|使用说明)。?$/) : null;
   const entries=(forecast || manual)?.[2].split(/、|以及|及|和/).map(v=>v.trim()) ?? [];
@@ -460,7 +461,7 @@ function extractEditorialFacts(blocks: PageBlock[], pattern: RegExp) {
   let consumed = 0;
   const rest: PageBlock[] = [];
   for (const block of blocks) {
-    if (block.type !== "paragraph" || splitBilingualText(block.text)) break;
+    if (block.type !== "paragraph" || splitCheckPhoneBilingualDisplay(block.text)) break;
     const lines = block.text.split("\n");
     let skipped = 0;
     for (const line of lines) {
@@ -502,7 +503,7 @@ function EditorialBody({ theme, blocks }: { theme: "food" | "film"; blocks: Page
             if (listKind==="steps") return <ol className="food-steps" key={i}>{block.items.map((v,j)=><li key={j}>{text(v)}</li>)}</ol>;
             return <ul className={listKind==="menu" ? "food-menu" : undefined} key={i}>
               {block.items.map((v,j)=>{
-                const row = listKind==="menu" && !splitBilingualText(v) && v.match(/^([^：:]{1,16})[：:]\s*(.+)$/);
+                const row = listKind==="menu" && !splitCheckPhoneBilingualDisplay(v) && v.match(/^([^：:]{1,16})[：:]\s*(.+)$/);
                 return <li key={j}>{row ? <><strong>{text(row[1])}</strong><span>{text(row[2])}</span></> : text(v)}</li>;
               })}
             </ul>;
@@ -608,12 +609,12 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   ] : [];
   const firstReviewParagraph=editorial.rest[0];
   const reviewLead=isFilm && editorial.rest.length>1 && firstReviewParagraph?.type==="paragraph" &&
-    !firstReviewParagraph.text.includes("\n") && !splitBilingualText(firstReviewParagraph.text) &&
+    !firstReviewParagraph.text.includes("\n") && !splitCheckPhoneBilingualDisplay(firstReviewParagraph.text) &&
     /^[^：:\n]{15,145}$/.test(firstReviewParagraph.text) ? firstReviewParagraph.text : "";
   const editorialBody=reviewLead ? editorial.rest.slice(1) : editorial.rest;
   const picture = scene && <div className="illustration" aria-hidden="true" dangerouslySetInnerHTML={{__html:scene}}/>;
   const text = (value:string) => <CheckPhoneBilingualText text={value} tone="browser" />;
-  const score = theme==="sports" && !splitBilingualText(body || "") && blocks[0]?.type==="paragraph"
+  const score = theme==="sports" && !splitCheckPhoneBilingualDisplay(body || "") && blocks[0]?.type==="paragraph"
     ? blocks[0].text.match(/^([^\n]{1,18}?)\s+(\d{1,3}\s*[:：]\s*\d{1,3})\s+([^\n]{1,18})$/) : null;
   const quarters = score ? blocks.flatMap(block => block.type==="paragraph"
     ? block.text.split("\n").map(row=>row.match(/^节次\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)$/)).filter((row):row is RegExpMatchArray=>!!row) : []) : [];
@@ -676,7 +677,7 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
           }
           if (theme==="law" && /^争议焦点/.test(block.text)) return <aside key={i}>{text(block.text)}</aside>;
           if (theme==="commerce" && /^[¥￥$₩€]/.test(block.text)) return <strong key={i}>{text(block.text)}</strong>;
-          if (theme==="map" && !splitBilingualText(block.text)) {
+          if (theme==="map" && !splitCheckPhoneBilingualDisplay(block.text)) {
             const icons = { address: MapPin, hours: Clock, entrance: DoorOpen, parking: SquareParking, route: Navigation2 };
             const entries = splitCheckPhoneMapParagraph(block.text);
             // Keep ordinary description as prose; only confirmed fields get marked rows.
@@ -738,7 +739,7 @@ export function CheckPhoneBrowserPage({ character, onBack }: CheckPhoneBrowserPa
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);

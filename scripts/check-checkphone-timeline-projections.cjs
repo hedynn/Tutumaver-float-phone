@@ -20,6 +20,7 @@ function loadSource(source, inject = {}) {
 }
 const date = loadSource(fs.readFileSync("lib/checkphone-record-date.ts", "utf8"));
 const bilingual = loadSource(fs.readFileSync("lib/bilingual-text.ts", "utf8"));
+const phoneBilingual = loadSource(fs.readFileSync("lib/checkphone-bilingual-display.ts", "utf8"),{"./bilingual-text":bilingual});
 const historical = {checkPhoneHistoricalDayFromId:date.checkPhoneHistoricalDayFromId};
 const reference = new Date(2026, 11, 24, 1, 32).toISOString();
 const recalled = "history-simulation:2026-12-10:recalled";
@@ -43,6 +44,7 @@ const inject = {
   "@/lib/checkphone-refresh-tracker": { useCheckPhoneRefresh: () => [false, () => {}] },
   "@/lib/checkphone-relative-time": { formatCheckPhoneRelativeTime: value => value },
   "@/lib/bilingual-text": bilingual,
+  "@/lib/checkphone-bilingual-display": phoneBilingual,
   "@/components/checkphone/checkphone-bilingual-text": { CheckPhoneBilingualText: ({ text }) => text },
   "@/components/checkphone/checkphone-debug-error-card": {},
   "@/components/ui": {},

@@ -16,7 +16,7 @@ import type {
   CheckPhonePhonePayload,
   CheckPhoneSnapshot,
 } from "@/lib/checkphone-config";
-import { splitBilingualText } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 import { formatChatUiTime } from "@/lib/chat-time";
 import { generateCheckPhonePhone } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
@@ -72,7 +72,7 @@ function getContactInitial(name: string): string {
 }
 
 function PhonePreview({ text }: { text: string }) {
-  const preview = (splitBilingualText(text)?.original ?? text).replace(/\s+/g, " ").trim();
+  const preview = (splitCheckPhoneBilingualDisplay(text)?.original ?? text).replace(/\s+/g, " ").trim();
   return preview ? <p className="cp-phone-row-preview" aria-hidden="true">{preview}</p> : null;
 }
 
@@ -133,52 +133,59 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
-    setError(null);
-    setDebugRawOutput(null);
-    setDebugSanitizedOutput(null);
-    setDebugParseMode(null);
-    setDebugParseError(null);
-    setDebugNormalizeError(null);
-    const {
-      payload,
-      summary,
-      error: nextError,
-      debugRawOutput: nextDebugRawOutput,
-      debugSanitizedOutput: nextDebugSanitizedOutput,
-      debugParseMode: nextDebugParseMode,
-      debugParseError: nextDebugParseError,
-      debugNormalizeError: nextDebugNormalizeError,
-    } = await generateCheckPhonePhone(
-      character.id,
-      snapshot?.payload ?? null,
-      snapshot?.updatedAt,
-    );
-    if (payload) {
-      const now = new Date().toISOString();
-      const nextSnapshot: CheckPhoneSnapshot<CheckPhonePhonePayload> = {
-        id: `${character.id}:phone`,
-        characterId: character.id,
-        appId: "phone",
-        generatedAt: snapshot?.generatedAt ?? now,
-        updatedAt: now,
-        summary,
+    if (!setLoading(true)) return;
+    try {
+      setError(null);
+      setDebugRawOutput(null);
+      setDebugSanitizedOutput(null);
+      setDebugParseMode(null);
+      setDebugParseError(null);
+      setDebugNormalizeError(null);
+      const {
         payload,
-      };
-      await savePhoneSnapshot(nextSnapshot);
-      setSnapshot(nextSnapshot);
-      setSelectedCallId(null);
-      setSelectedContactId(null);
-      setSelectedVoicemailId(null);
+        commit,
+        summary,
+        error: nextError,
+        debugRawOutput: nextDebugRawOutput,
+        debugSanitizedOutput: nextDebugSanitizedOutput,
+        debugParseMode: nextDebugParseMode,
+        debugParseError: nextDebugParseError,
+        debugNormalizeError: nextDebugNormalizeError,
+      } = await generateCheckPhonePhone(
+        character.id,
+        snapshot?.payload ?? null,
+        snapshot?.updatedAt,
+      );
+      let saveFailed = false;
+      if (payload) {
+        const now = new Date().toISOString();
+        const nextSnapshot: CheckPhoneSnapshot<CheckPhonePhonePayload> = {
+          id: `${character.id}:phone`,
+          characterId: character.id,
+          appId: "phone",
+          generatedAt: snapshot?.generatedAt ?? now,
+          updatedAt: now,
+          summary,
+          payload,
+        };
+        saveFailed = !await savePhoneSnapshot(nextSnapshot, false, commit);
+        setSnapshot(nextSnapshot);
+        setSelectedCallId(null);
+        setSelectedContactId(null);
+        setSelectedVoicemailId(null);
+      }
+      setError(saveFailed ? "本地保存或共享同步未完成，请在数据管理中重试本地保存" : nextError ?? null);
+      setDebugRawOutput(nextDebugRawOutput ?? null);
+      setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
+      setDebugParseMode(nextDebugParseMode ?? null);
+      setDebugParseError(nextDebugParseError ?? null);
+      setDebugNormalizeError(nextDebugNormalizeError ?? null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "生成失败");
+    } finally {
+      setLoading(false);
+      setLoaded(true);
     }
-    setError(nextError ?? null);
-    setDebugRawOutput(nextDebugRawOutput ?? null);
-    setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
-    setDebugParseMode(nextDebugParseMode ?? null);
-    setDebugParseError(nextDebugParseError ?? null);
-    setDebugNormalizeError(nextDebugNormalizeError ?? null);
-    setLoading(false);
-    setLoaded(true);
   }
 
   async function handleClear() {

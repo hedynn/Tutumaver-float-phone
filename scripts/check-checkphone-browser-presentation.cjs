@@ -24,9 +24,10 @@ function transpile(path, extra = "", extraImports = {}) {
 
 const bilingual = transpile("lib/bilingual-text.ts");
 const presentation = transpile("lib/checkphone-browser-presentation.ts");
+const phoneBilingual = transpile("lib/checkphone-bilingual-display.ts", "", {"./bilingual-text":bilingual});
 const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite, indexSites, SafariWebpage, readReaderTitle, themes, sites };", {
   "./checkphone-history": {},
-  "@/lib/bilingual-text": bilingual,
+  "@/lib/bilingual-text": bilingual, "@/lib/checkphone-bilingual-display":phoneBilingual,
   "@/lib/checkphone-browser-presentation": presentation,
 });
 const item = (title, urlLabel, siteTitle, content, categoryLabel) => ({
@@ -115,6 +116,10 @@ for (const content of ["地点：Library | 图书馆", "地点：第一处\n地�
 }
 const bilingualHeading={...wrongMap,title:"A map | 高德地图"};
 assert.equal(reader.readReaderTitle(bilingualHeading,reader.identifySite(bilingualHeading)).translation,"高德地图");
+const reversedTitle={...wrongMap,title:"从东门进去就能找到图书馆。|You can find the library from the east gate."};
+const reversedHeading=reader.readReaderTitle(reversedTitle,reader.identifySite(reversedTitle));
+assert.equal(reversedHeading.title,"从东门进去就能找到图书馆。");
+assert.equal(reversedHeading.translation,"You can find the library from the east gate.");
 
 const duplicatedRealTitle = item("换季健康护理指南", "dxy.com/article/guide", "换季健康护理指南", "常见问题：如何保持舒适？");
 assert.match(markup(duplicatedRealTitle), /<h1>换季健康护理指南<\/h1>/);

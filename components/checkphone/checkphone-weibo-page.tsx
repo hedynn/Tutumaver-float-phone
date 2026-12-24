@@ -43,7 +43,7 @@ import {
   isCheckPhoneRefreshing,
   subscribeCheckPhoneRefresh,
 } from "@/lib/checkphone-refresh-tracker";
-import { splitBilingualText } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 
 type CheckPhoneWeiboPageProps = {
   character: Character;
@@ -73,7 +73,7 @@ function getThreadPreview(thread: CheckPhoneWeiboThread): string {
 
 function getWeiboListPlainText(text: string): string {
   const normalized = normalizeCheckPhoneText(text);
-  return splitBilingualText(normalized)?.original ?? normalized;
+  return splitCheckPhoneBilingualDisplay(normalized)?.original ?? normalized;
 }
 
 function getThreadTime(thread: CheckPhoneWeiboThread): string {
@@ -417,7 +417,7 @@ export function CheckPhoneWeiboPage({
   async function handleRefresh() {
     const refreshKey = `${character.id}:weibo`;
     if (loading || isCheckPhoneRefreshing(refreshKey)) return;
-    beginCheckPhoneRefresh(refreshKey);
+    if (!beginCheckPhoneRefresh(refreshKey)) return;
     setLoading(true);
     setError(null);
     setDebugRawOutput(null);

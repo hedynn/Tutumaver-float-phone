@@ -5,6 +5,8 @@ import { loadChatContacts, loadChatSessions } from "./chat-storage";
 import { resolveUserIdentity } from "./settings-storage";
 import { isUserCommunicationName } from "./checkphone-communications";
 import { isGeneratedRow } from "./checkphone-history";
+import { userKnowledgeLevel } from "./user-knowledge";
+import { userRelationNode } from "./relation-policy";
 import type { CheckPhoneChatPayload, CheckPhoneChatContact } from "./checkphone-config";
 
 const key = (name: string) => name.normalize("NFKC").replace(/[\s+()（），,]/g, "").toLowerCase();
@@ -19,6 +21,9 @@ export function projectCheckPhoneChatContacts(owner: string, payload: CheckPhone
   const world = getCharacterWorldGroup(owner);
   const ownerFriends = new Set((world?.memberIds ?? []).filter(id => id !== owner && characterChatFriends(owner, id)));
   const result = new Map<string, CheckPhoneChatContact>();
+  const roster = captureContactNoteRoster(owner);
+  const noteMap = new Map((Array.isArray(payload.verifiedContactNotes) ? payload.verifiedContactNotes : []).filter(r => r && typeof r.note === "string").map(r => [r.key,r.note]));
+  const noteFor = (personId: string) => { const key = roster.find(r => r.personId === personId)?.key; return key ? noteMap.get(key) || "" : ""; };
 
   // Match all known aliases, but don't guess which card a shared display name means.
   const aliases = new Map<string, Set<string>>();
@@ -50,7 +55,7 @@ export function projectCheckPhoneChatContacts(owner: string, payload: CheckPhone
     const conversation = payload.conversations.find(c => c.id === `real_conv_${userSession?.id}`);
     result.set("user", {
       id: "real_contact_user", personId: "user", name: userSession?.characterRemarkForUser?.trim() || user?.name?.trim() || "用户",
-      tagLabel: "真实联系人", relationLabel: "", recentLabel: conversation?.timeLabel ?? "", note: "",
+      tagLabel: "真实联系人", relationLabel: roster.find(r => r.personId === "user")?.relation || "", recentLabel: conversation?.timeLabel ?? "", note: noteFor("user"),
     });
   }
   const addCharacter = (id: string, metadata?: CheckPhoneChatContact) => {
@@ -62,7 +67,7 @@ export function projectCheckPhoneChatContacts(owner: string, payload: CheckPhone
     result.set(`character:${id}`, {
       id: `real_contact_character:${id}`, personId: id,
       name: c.name, tagLabel: metadata?.tagLabel || "好友", relationLabel: relation?.label || metadata?.relationLabel || "",
-      recentLabel: conversation?.timeLabel || metadata?.recentLabel || "", note: metadata?.note || "",
+      recentLabel: conversation?.timeLabel || metadata?.recentLabel || "", note: noteFor(id) || metadata?.note || "",
     });
   };
   // Explicit NPC contacts remain manageable; official identity-backed rows are protected.
@@ -88,4 +93,65 @@ export function projectCheckPhoneChatContacts(owner: string, payload: CheckPhone
     });
   }
   return [...result.values()];
+}
+
+export type ContactNoteRosterRow = { slot: string; key: string; name: string; relation: string; personId: string };
+
+/** Only current verified identities, with a per-request opaque slot. */
+export function captureContactNoteRoster(owner: string): ContactNoteRosterRow[] {
+  const chars = loadCharacters(), character = chars.find(c => c.id === owner), world = getCharacterWorldGroup(owner);
+  const user = resolveUserIdentity(owner, "checkphone");
+  const confirmed: Array<Omit<ContactNoteRosterRow, "slot">> = [];
+  const knowledge = user && character ? userKnowledgeLevel(character, user.id) : "";
+  const relationFor = (id: string) => world?.relations.find(r => r.fromCharacterId === id && r.toCharacterId === owner)?.label
+    ?? world?.relations.find(r => r.bidirectional && r.fromCharacterId === owner && r.toCharacterId === id)?.label ?? "";
+  if (user?.id && character && loadChatContacts().some(c => c.characterId === owner)) {
+    confirmed.push({ key: JSON.stringify(["user", user.id, knowledge]), name: user.name || "用户", relation: relationFor(userRelationNode(user.id)), personId: "user" });
+  }
+  const members = new Set(world?.memberIds ?? []);
+  for (const c of chars) if (c.id !== owner && members.has(c.id) && characterChatFriends(owner, c.id)) {
+    confirmed.push({ key: JSON.stringify(["character", c.id, user?.id ?? "", knowledge]), name: c.name, relation: relationFor(c.id), personId: c.id });
+  }
+  return confirmed.map((row, i) => ({ ...row, slot: "R" + (i + 1) }));
+}
+
+export function contactNotePrompt(roster: readonly ContactNoteRosterRow[]): string {
+  if (!roster.length) return "";
+  return [
+    "仅聊天APP的可选真实联系人备注补充，不替代原本的聊天分区和 NPC 补充内容。不要新建联系人，不生成任何真实联系人的虚构会话或改写好友关系。",
+    "对下面已核验的身份，可根据此角色已知的真实关系、现有交流和记忆填写自然、具体的通讯录备注；不得杜撰事实、秘密或抄录私聊正文；其他好友备注不要包含用户私聊里的个人或亲密信息。不确定就省略。此前 NPC 补充联系人规则仍适用。只使用以下编号，不使用姓名作键：",
+    ...roster.map(r => r.slot + "：" + r.name + (r.relation ? "（" + r.relation + "）" : "")),
+    "每条用独立块：", "#真实联系人备注1", "[联系人键]R1", "[备注]<具体且符合已知关系的备注>",
+    "仅写有依据的备注，所有条目均属于聊天APP自己的分区；继续完成本轮原有输出要求。",
+  ].join("\n");
+}
+
+/** Omission is not deletion. Only currently authorized identity keys may survive. */
+export function mergeVerifiedContactNotes(
+  owner: string,
+  previous: CheckPhoneChatPayload | null | undefined,
+  started: readonly ContactNoteRosterRow[],
+  returned: readonly {slot:string;note:string}[],
+): NonNullable<CheckPhoneChatPayload["verifiedContactNotes"]> {
+  const live = captureContactNoteRoster(owner);
+  const allowed = new Set(live.map(r => r.key)), result = new Map<string,string>();
+  for (const row of Array.isArray(previous?.verifiedContactNotes) ? previous.verifiedContactNotes : []) {
+    if (row && allowed.has(row.key) && typeof row.note === "string" && row.note.trim()) result.set(row.key, row.note.trim());
+  }
+  // Preserve old official generated metadata on refresh, without reviving NPC rows.
+  if (previous && Array.isArray(previous.contacts) && Array.isArray(previous.conversations)) {
+    const old = projectCheckPhoneChatContacts(owner, previous);
+    for (const r of live) {
+      const note = old.find(x => x.personId === r.personId)?.note?.trim();
+      if (note && r.personId !== "user" && !result.has(r.key)) result.set(r.key, note);
+    }
+  }
+  const bySlot = new Map(started.map(r => [r.slot, r.key]));
+  const seen = new Map<string,number>();
+  for (const r of returned) seen.set(r.slot, (seen.get(r.slot) ?? 0) + 1);
+  for (const r of returned) {
+    const key = bySlot.get(r.slot);
+    if (key && allowed.has(key) && seen.get(r.slot) === 1 && r.note.trim()) result.set(key, r.note.trim());
+  }
+  return [...result].map(([key,note]) => ({key,note}));
 }

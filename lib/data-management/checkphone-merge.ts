@@ -122,6 +122,25 @@ export function withLegacyCheckPhoneIds(snapshot: Snapshot, origins?: Origins): 
   return payload===snapshot.payload?snapshot:{...snapshot,payload};
 }
 
+function validateVerifiedContactRemarks(value: unknown): void {
+  const seen = new Set<string>();
+  for (const row of rows(value)) {
+    if (typeof row.key !== "string" || !row.key || typeof row.note !== "string" || !row.note.trim() || seen.has(row.key)) {
+      throw new Error("查手机通讯录备注格式无效或身份重复，保留本机内容");
+    }
+    // Identity eligibility is checked when projecting live contacts; backup
+    // validation only checks the stored identity key structure, not today's account.
+    let identity: unknown;
+    try { identity = JSON.parse(row.key); } catch { /* reject below */ }
+    if (!Array.isArray(identity) || identity.some(part => typeof part !== "string") || JSON.stringify(identity) !== row.key ||
+        !(identity[0] === "user" && identity.length === 3 && identity[1] && identity[2] ||
+          identity[0] === "character" && identity.length === 4 && identity[1] && (!!identity[2] === !!identity[3]))) {
+      throw new Error("查手机通讯录备注身份键无效，保留本机内容");
+    }
+    seen.add(row.key);
+  }
+}
+
 export function validateCheckPhoneSnapshot(key: unknown, value: unknown): asserts value is Snapshot {
   if (!record(value) || typeof value.characterId !== "string" || !value.characterId
     || typeof value.appId !== "string" || !Object.hasOwn(APP_ROWS, value.appId)
@@ -130,6 +149,7 @@ export function validateCheckPhoneSnapshot(key: unknown, value: unknown): assert
   const known = APP_ROWS[value.appId as CheckPhoneAppId].filter(section => Object.hasOwn(value.payload as Data, section));
   if (!known.length) throw new Error("这份查手机快照的应用数据格式未识别，未导入该快照");
   for (const section of known) validateRows(section,rows((value.payload as Data)[section]));
+  if (value.appId === "chat" && Object.hasOwn(value.payload, "verifiedContactNotes")) validateVerifiedContactRemarks(value.payload.verifiedContactNotes);
 }
 
 /** Fingerprint each actual backup row, not its entire app snapshot. Run before
@@ -208,6 +228,21 @@ function sameRow(a: Data, b: Data, ignore: readonly string[] = []): boolean {
 function fillMissing(local: Data, archive: Data): Data {
   const extras = Object.fromEntries(Object.entries(archive).filter(([key]) => !Object.hasOwn(local, key)));
   return Object.keys(extras).length ? { ...local, ...extras } : local;
+}
+
+/** Contact remarks are metadata keyed by the exact verified identity tuple,
+ * not generated conversation rows. Preserve a local value on conflict, and
+ * never infer identity from a display name or current account during import. */
+function mergeVerifiedContactRemarkRows(local: unknown, archive: unknown): unknown[] {
+  const result = new Map<string, Data>();
+  for (const value of [local, archive]) {
+    if (!Array.isArray(value)) continue;
+    for (const row of value) {
+      if (!record(row) || typeof row.key !== "string") continue;
+      if (!result.has(row.key)) result.set(row.key, row);
+    }
+  }
+  return [...result.values()];
 }
 
 function sameFields(a: Data, b: Data, keys: readonly string[]): boolean {
@@ -433,6 +468,9 @@ export function mergeCheckPhoneSnapshot(key: unknown, local: unknown, archive: u
   const queuedCovers: Data[] = [];
   const payload = fillMissing(before, incoming);
   const out = { ...payload };
+  if (local.appId === "chat" && Object.hasOwn(incoming, "verifiedContactNotes")) {
+    out.verifiedContactNotes = mergeVerifiedContactRemarkRows(before.verifiedContactNotes, incoming.verifiedContactNotes);
+  }
   const sharedSections = (local.appId === "reading") ? ["currentBooks", "libraryBooks"]
     : local.appId === "music" ? ["recentTracks", "likedTracks"]
     : local.appId === "weibo" ? ["homePosts", "myPosts"] : [];

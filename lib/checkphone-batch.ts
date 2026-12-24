@@ -69,8 +69,8 @@ export function generateCheckPhoneSelection(activeCharacter: Character, selected
                 updatedAt: now,
                 summary: item.summary,
                 payload: item.payload,
-              }, true);
-              if (!saved) throw new Error("未保存，请在数据管理中重试本地保存");
+              }, true, item.commit, () => owns(id));
+              if (!saved) throw new Error("本地保存或共享同步未完成，请在数据管理中重试本地保存");
             }
             updated.push(id);
           } catch (error) {
@@ -134,7 +134,7 @@ async function generateHistoricalRun(characterId: string, selected: CheckPhoneAp
       const id=item.appId;
       if(!supportsCheckPhoneHistoricalRun(id)) continue;
       const label=CHECKPHONE_APP_SPECS[id].label;
-      if(!item.payload){errors.push(`${label}没有可补的模拟记录`);continue;}
+      if(!item.payload){errors.push(item.error || `${label}没有可补的模拟记录`);continue;}
       if(id==="assets"){
         if(!owns(id)||!wallet||typeof item.payload!=="string"){errors.push("资产结果已过期或格式有误，未结算");continue;}
         try {
