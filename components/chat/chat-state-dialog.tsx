@@ -21,7 +21,11 @@ export function ChatStateTrigger({container, renderCard, children}: {
     </>;
 }
 
-/** Keep the dialog inside the actual space between the current chat chrome. */
+function isGlassStatusDialog(container: HTMLElement): boolean {
+    return container.dataset.chatKakaoSkin === "glass" && container.dataset.offlineMode === "false";
+}
+
+/** The normal dialog stays between the bars; glass uses the whole visible room. */
 export function ChatStateDialog({container,onClose,children}:{container:HTMLElement;onClose:()=>void;children:ReactNode}) {
     const mask=useRef<HTMLDivElement>(null);
     useAppBack(onClose,()=>!!mask.current?.getClientRects().length,30);
@@ -38,8 +42,9 @@ export function ChatStateDialog({container,onClose,children}:{container:HTMLElem
             const viewport=window.visualViewport;
             const viewportTop=viewport?.offsetTop??0;
             const viewportBottom=viewportTop+(viewport?.height??window.innerHeight);
-            const top=Math.max(bounds.top,header?.getBoundingClientRect().bottom??bounds.top,viewportTop);
-            const bottom=Math.min(bounds.bottom,footer?.getBoundingClientRect().top??bounds.bottom,viewportBottom);
+            const glass = isGlassStatusDialog(container);
+            const top=Math.max(bounds.top,glass ? bounds.top : header?.getBoundingClientRect().bottom??bounds.top,viewportTop);
+            const bottom=Math.min(bounds.bottom,glass ? bounds.bottom : footer?.getBoundingClientRect().top??bounds.bottom,viewportBottom);
             el.style.top=Math.max(0,(top-bounds.top)/scale)+"px";
             el.style.height=Math.max(0,(bottom-top)/scale)+"px";
         };
@@ -51,22 +56,27 @@ export function ChatStateDialog({container,onClose,children}:{container:HTMLElem
         observer?.observe(container);
         if(header)observer?.observe(header);
         if(footer)observer?.observe(footer);
+        // A live skin switch can change the available area without resizing the
+        // header, footer or room. Follow the actual CSS-derived room marker.
+        const appearance=typeof MutationObserver!=="undefined" ? new MutationObserver(schedule) : null;
+        appearance?.observe(container,{attributes:true,attributeFilter:["data-chat-kakao-skin","data-offline-mode"]});
         measure();
         window.addEventListener("resize",schedule);
         window.visualViewport?.addEventListener("resize",schedule);
         window.visualViewport?.addEventListener("scroll",schedule);
-        return()=>{cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("scroll",schedule);};
+        return()=>{cancelAnimationFrame(frame);observer?.disconnect();appearance?.disconnect();window.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("scroll",schedule);};
     },[container]);
     return <>
-        {/* Catch taps above and below the dimmed message area without dimming the bars. */}
-        <div aria-hidden="true" style={{position:"absolute", inset:0, zIndex:64, touchAction:"manipulation"}}
+        {/* Native/flat keep their transparent tap catcher; glass dims the entire room once. */}
+        <div className="chat-state-dialog-backdrop" aria-hidden="true" style={{position:"absolute", inset:0, zIndex:64, touchAction:"manipulation"}}
             onClick={event => { event.stopPropagation(); onClose(); }} />
         <div ref={mask} className="chat-state-dialog-mask" style={{touchAction:"manipulation"}}
             onClick={event => {
                 event.stopPropagation();
                 if (event.target === event.currentTarget) onClose();
             }}>
-            <section className="chat-state-dialog" role="dialog" aria-modal="true" aria-label="查看折叠状态">
+            <section className="chat-state-dialog" role="dialog" aria-modal="true" aria-label="查看折叠状态"
+                onClick={event => { if (isGlassStatusDialog(container) && event.target === event.currentTarget) onClose(); }}>
                 {children}
             </section>
         </div>

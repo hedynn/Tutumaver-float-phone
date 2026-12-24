@@ -1775,6 +1775,7 @@ export function CheckPhoneWeiboPage({
                 }}
               >
                 <div
+                  className="hide-horizontal-scrollbar"
                   style={{
                     display: "flex",
                     gap: "8px",

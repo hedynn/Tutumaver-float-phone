@@ -96,6 +96,7 @@ export type BottomSheetProps = {
   title: string;
   onClose: () => void;
   onDone?: () => void;
+  headerAction?: ReactNode;
   children: ReactNode;
 };
 
@@ -103,6 +104,7 @@ export function BottomSheet({
   title,
   onClose,
   onDone,
+  headerAction,
   children,
 }: BottomSheetProps) {
   // modal-overlay 默认垂直居中（那是给 modal-dialog 用的）；底部抽屉必须叠加
@@ -114,11 +116,11 @@ export function BottomSheet({
         <div className="modal-header" data-ui="modal-header">
           <button className="modal-header-btn modal-header-btn-muted" onClick={onClose}><X size={18} /></button>
           <h3 className="modal-title">{title}</h3>
-          {onDone ? (
+          {headerAction ?? (onDone ? (
             <button className="modal-header-btn modal-header-btn-action" onClick={onDone}><Check size={18} /></button>
           ) : (
             <span style={{ width: 28 }} />
-          )}
+          ))}
         </div>
         <div className="modal-body" data-ui="modal-body">
           {children}

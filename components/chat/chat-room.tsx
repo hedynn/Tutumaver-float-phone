@@ -45,7 +45,7 @@ import { isKnownStickerLabel, findStickerByName } from "@/lib/sticker-data";
 import { subscribeChatMessageRefresh } from "@/lib/chat-message-refresh";
 import { findCustomStickerByName } from "@/lib/custom-sticker-storage";
 import { translateReasoningText } from "@/lib/reasoning-translate";
-import { QuoteReference, MessageBubble, MediaDetailModal, prewarmStickerCache, BilingualTextBlock, isStandaloneHtmlPreviewContent, normalizeTextBubbleContent, regenerateChatVoice } from "./message-bubble";
+import { QuoteReference, MessageBubble, MediaDetailModal, prewarmStickerCache, BilingualTextBlock, isStandaloneHtmlPreviewContent, chatStatusHasOwnSurface, normalizeTextBubbleContent, regenerateChatVoice } from "./message-bubble";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { PhotoInputModal, TextPhotoModal, VoiceRecordModal, RedPacketModal, LocationInputModal, SystemInstructionModal } from "./rich-input-modals";
 import { EmojiPanel, StickerPanel } from "./emoji-panel";
@@ -6569,22 +6569,27 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     const isVisualMedia = isChatVisualMedia(renderMsg);
                     const hiddenEmpty = isHiddenChatFlowMessage(renderMsg, bubbleDisplayContent);
                     const hasFoldedPanel = !(session.isGroup && statusRegionCfg.mode === "off") && !!(renderMsg.statusPanel || renderMsg.innerMonologue);
-                    const renderStateCard = () => (
+                    const renderStateCard = () => {
+                        const customStatus = !!renderMsg.statusPanel && msg.statusRegionMode === "custom" && !!statusRegionCfg.renderHtml.trim();
+                        const displayedStatus = !customStatus && renderMsg.statusPanel
+                            ? (msg.displayProjected ? renderMsg.statusPanel : renderDisplayText(renderMsg.statusPanel, 6, false)) : "";
+                        const ownSurface = customStatus || chatStatusHasOwnSurface(displayedStatus);
+                        return (
                         <>
                             {/* 状态栏：一律裸渲染，不套便利贴外框（自定义模式下交给用户的渲染代码，
                                 否则 [状态栏] 原文直接走 markdown/内联 HTML，让 AI 直出的卡片自己当外框）。
                                 状态值跟内心独白走（留在便利贴里）；这轮没有内心独白时便利贴不出现，
                                 数值裸放在状态栏上方。 */}
                             { (renderMsg.statusPanel || (!renderMsg.innerMonologue && cardStateValues && cardStateValues.length > 0)) && (
-                                <div className="chat-status-bare">
+                                <div className="chat-status-bare" data-chat-status-surface={ownSurface ? "own" : "plain"}>
                                     {!renderMsg.innerMonologue && cardStateValues && cardStateValues.length > 0 && (
                                         <StateValuesPanel stateValues={cardStateValues} />
                                     )}
                                     {renderMsg.statusPanel && (
-                                        msg.statusRegionMode === "custom" && statusRegionCfg.renderHtml.trim() ? (
+                                        customStatus ? (
                                             <CustomStatusFrame html={statusRegionCfg.renderHtml} raw={renderMsg.statusPanel} />
                                         ) : (
-                                            <BilingualTextBlock text={msg.displayProjected ? renderMsg.statusPanel : renderDisplayText(renderMsg.statusPanel, 6, false)} mode="markdown" defaultExpanded={session.collapseBilingualTranslation !== false ? false : true} />
+                                            <BilingualTextBlock text={displayedStatus} mode="markdown" defaultExpanded={session.collapseBilingualTranslation !== false ? false : true} />
                                         )
                                     )}
                                 </div>
@@ -6613,7 +6618,8 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                                 </div>
                             )}
                         </>
-                    );
+                        );
+                    };
                     // 内心卡片只展示本轮实际输出的状态值；旧数据没有 freshStateValues 时回退到合并快照
                     const cardStateValues = msg.freshStateValues ?? msg.stateValues;
                     const isSilentThought = !visibleContent && !renderMsg.mediaType && hasFoldedPanel && msg.role !== "user";

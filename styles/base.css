@@ -14,6 +14,27 @@
   }
 }
 
+/* Decorative horizontal scrollbars are hidden everywhere. Keep scrolling and
+   the existing vertical indicators/gutters untouched; the orientation qualifier
+   is essential (scrollbar-width:none would hide both axes). */
+:where(*)::-webkit-scrollbar:horizontal {
+  height: 0 !important;
+  display: none !important;
+}
+
+/* Opt-in fallback for known single-row rails on platforms that use native
+   overlay indicators. The existing generic hide-scrollbar utility is not
+   changed, because it is also used on vertical lists and text areas. */
+.overflow-x-auto.hide-scrollbar,
+.hide-horizontal-scrollbar {
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.overflow-x-auto.hide-scrollbar::-webkit-scrollbar,
+.hide-horizontal-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 html,
 body {
   margin: 0;

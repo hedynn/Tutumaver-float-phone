@@ -3,7 +3,7 @@ import {reconciliationMemory} from './phone-reconcile';
 import {reverseMemory} from "./reverse-phone-state";
 import {secretInspectionProjectionEntries} from "./secret-phone-inspection";
 import {phonePlayMemory,visitMemory} from "./checkphone-play";
-import { deletePhoneItem, mergePhoneHistory, type HistoryTarget } from "./checkphone-history";
+import { deletePhoneItems, mergePhoneHistory, type HistoryTarget } from "./checkphone-history";
 import { loadCheckPhoneSettings } from "./checkphone-settings";
 import Dexie from "dexie";
 import { CHECKPHONE_APP_SPECS, type CheckPhoneAppId, type CheckPhoneManifest, type CheckPhoneSnapshot } from "./checkphone-config";
@@ -266,12 +266,16 @@ export function savePhoneHistoricalSimulation(snapshot: CheckPhoneSnapshot, expe
   return persistSnapshot(snapshot,true,true);
 }
 
-export async function deleteGeneratedItem<T>(snapshot: CheckPhoneSnapshot<T>, target: HistoryTarget) {
-  if (snapshotCache.get(snapshot.id) !== snapshot) return null;
-  const payload = deletePhoneItem(snapshot.appId, snapshot.payload, target);
+export async function deleteGeneratedItems<T>(snapshot: CheckPhoneSnapshot<T>, targets: readonly HistoryTarget[]) {
+  if (snapshotCache.get(snapshot.id) !== snapshot || activeSnapshotWrites.has(snapshot.id)) return null;
+  const payload = deletePhoneItems(snapshot.appId, snapshot.payload, targets);
   if (payload === snapshot.payload) return null;
   const next = { ...snapshot, payload, summary: undefined, updatedAt: new Date().toISOString() };
+  // One snapshot write: never commit only part of a confirmed selection.
   return await persistSnapshot(next, false, true) ? next : null;
+}
+export async function deleteGeneratedItem<T>(snapshot: CheckPhoneSnapshot<T>, target: HistoryTarget) {
+  return deleteGeneratedItems(snapshot,[target]);
 }
 
 async function persistSnapshot(snapshot: CheckPhoneSnapshot, batch: boolean, editing = false) {
