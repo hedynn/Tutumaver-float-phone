@@ -228,11 +228,14 @@ function pausedProvider() {
     let preview="";
     const provider=pausedProvider(), result=plainRequest(undefined,{onDelta:delta=>{preview+=delta;}});
     await provider.opened;
-    provider.push({content:text.repeat(30)});
-    await waitFor(()=>preview.startsWith(text));
+    // A normal status-first custom reply still previews before EOF;
+    // unframed custom text is now deliberately held for boundary validation.
+    const ordinary = "[状态栏]心情=平静[/状态栏]\n"+text.repeat(30);
+    provider.push({content:ordinary});
+    await waitFor(()=>preview.startsWith("[状态栏]"));
     provider.close();
-    assert.equal((await result).content,text.repeat(30));
-    assert.equal(preview,text.repeat(30));
+    assert.equal((await result).content,ordinary);
+    assert.equal(preview,ordinary);
     assert.deepEqual(activity(),before);
   }
 

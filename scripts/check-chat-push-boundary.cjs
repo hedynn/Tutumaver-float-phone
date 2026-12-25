@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
+const {schemaNames,schemaAnswer,schemaPlan,contextNames}=require('./chat-planned-rehearsal-fixtures.cjs');
 let handler;
 global.Deno={serve:fn=>{handler=fn},env:{get:k=>({SUPABASE_URL:"https://db.invalid",SUPABASE_SERVICE_ROLE_KEY:"test-only"})[k]}};
 delete global.EdgeRuntime;
@@ -33,9 +34,9 @@ global.fetch=async(url,init={})=>{
 (async()=>{
  await import(pathToFileURL(path.resolve("public/ai-phone-push/push-generate.mjs")));
  assert(handler);
- const run=async(content,mode="custom",kind="openai-compatible",replyThinkingTag)=>{
+ const run=async(content,mode="custom",kind="openai-compatible",replyThinkingTag,schema)=>{
   payload=await encrypt({request:{url:"https://provider.invalid/chat",headers:{},body:{model:"test"},providerKind:kind},
-      notify:{title:label,url:"/"},merge:{sessionId:"session-fixture",replyStatusMode:mode,replyThinkingTag}});
+      notify:{title:label,url:"/"},merge:{sessionId:"session-fixture",replyStatusMode:mode,replyThinkingTag,...schema}});
   fixture=kind==="gemini"?{candidates:[{content:{parts:[{thought:true,text:"单独推理"},{text:content}]}}]}:
     kind==="anthropic"?{content:[{type:"thinking",thinking:"单独推理"},{type:"text",text:content}]}:
     {choices:[{message:{content,reasoning_content:"单独推理"}}]};
@@ -49,6 +50,14 @@ global.fetch=async(url,init={})=>{
    assert.equal(posts[0].raw_text,formal);assert.equal(posts[0].meta.rawProviderText,draft);
    assert.match(posts[0].meta.recoveredDraftText,/Thinking process/);assert.equal(posts[0].meta.reasoningText,"单独推理");
    assert.deepEqual(pushes.map(p=>p.body),["我到了。"]);assert(!pushes.some(p=>p.kind==="call"));assert.equal(finished.at(-1).status,"done");
+ }
+ for(const kind of ["openai-compatible","gemini","anthropic"]){
+   await run(schemaPlan+schemaAnswer,"custom",kind,undefined,{replyStatusFields:schemaNames,...contextNames});
+   assert.equal(posts[0].raw_text,schemaAnswer);
+   assert.equal(posts[0].meta.recoveredDraftText,schemaPlan);
+   assert.equal(posts[0].meta.rawProviderText,schemaPlan+schemaAnswer);
+   assert(!pushes.some(p=>p.kind==="call"));
+   assert.doesNotMatch(pushes.map(p=>p.body).join("\n"),/状态栏：依次填写/);
  }
  await run("<思考>"+invite+"</思考>"+formal,"custom","openai-compatible","思考");
  assert.equal(posts[0].raw_text,formal);assert.equal(posts[0].meta.reasoningText,invite);

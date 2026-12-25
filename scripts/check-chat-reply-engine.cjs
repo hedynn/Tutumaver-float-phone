@@ -7,7 +7,7 @@ require("fake-indexeddb/auto");
 
 async function main() {
     const fixtureLogs = [];
-    const {plannedPanel,plannedAnswer,positiveHandoff,plannedFencedDraft,plannedCountedDraft}=require("./chat-planned-rehearsal-fixtures.cjs");
+    const {plannedPanel,plannedAnswer,positiveHandoff,plannedFencedDraft,plannedCountedDraft,schemaContract,schemaPanel,schemaAnswer,schemaPlan,contextNames}=require("./chat-planned-rehearsal-fixtures.cjs");
     const built = await build({
         stdin: { contents: [
             'export { sendLLMRequest, sendLLMStreamRequest, sendLLMToolRequest, sendLLMToolStreamRequest, UnresolvedChatDraftError } from "./lib/chat-engine";',
@@ -102,6 +102,7 @@ async function main() {
     const debugSessionId = "fixture-reply-scope";
     engine.saveStatusRegionConfig(debugSessionId, { mode: "custom", contract: "用[状态栏]天气=晴[/状态栏]填写天气。", renderHtml: "<p>{{天气}}</p>", previewRaw: "" });
     assert.equal(engine.getStatusRegionConfig(debugSessionId).mode, "custom");
+    engine.saveStatusRegionConfig("fixture-schema-status",{mode:"custom",contract:schemaContract,renderHtml:"<p>{{天气}}</p>"});
     const pluginResponses = [];
     const removePlugin = engine.getChatPluginHookBus().registerTransform("fixture-acceptance", "llm.response", p => { pluginResponses.push(p.text); });
     try {
@@ -110,8 +111,8 @@ async function main() {
                 ["unresolved", draft, [], null],
                 ["confirmed", draft + "\nFinal answer:\n" + final, [], final, true, draft + "\n"],
                 ...[plannedFencedDraft,plannedCountedDraft].map((draft,i)=>["planned rehearsal "+i,draft+positiveHandoff+plannedAnswer,[],plannedAnswer,true,draft+positiveHandoff,"held"]),
-                ["mixed draft 06:17", splitMorning + splitHandoff1 + splitFormal, [], splitFormal, true, splitMorning, "late"],
-                ["mixed draft 08:01", splitLater + splitHandoff2 + splitFormal, [], splitFormal, true, splitLater, "late"],
+                ["mixed draft 06:17", splitMorning + splitHandoff1 + splitFormal, [], splitFormal, true, splitMorning, "held"],
+                ["mixed draft 08:01", splitLater + splitHandoff2 + splitFormal, [], splitFormal, true, splitLater, "held"],
                 ["mixed draft 14:42", afternoonDraft + afternoonHandoff + splitFormal, [], splitFormal, true, afternoonDraft, "held"],
                 ["clock", clock + clockReply, [], clockReply.split("\n").slice(1).join("\n"), true, clock],
                 ["clock out of scope", clock + clockReply, [], clock + clockReply, false],
@@ -122,15 +123,16 @@ async function main() {
                 ["valid first panel remains normal", validFirst, [], validFirst, true],
                 ["structural held", freshStart + structuralDraft + handoff + formalReply, [], formalReply, true, freshStart + structuralDraft, "held"],
                 ["exact time labels in recovered raw", stampedDraft + handoff + stampedReply, [], formalReply, true, stampedDraft, "held"],
-                ["structural late", differentStart + structuralDraft + handoff + formalReply, [], formalReply, true, differentStart + structuralDraft, "late"],
-                ["malformed first panel cannot conceal the draft", malformedFirst + structuralDraft + handoff + formalReply, [], formalReply, true, malformedFirst + structuralDraft, "late"],
+                ["structural late", differentStart + structuralDraft + handoff + formalReply, [], formalReply, true, differentStart + structuralDraft, "held"],
+                ["malformed first panel cannot conceal the draft", malformedFirst + structuralDraft + handoff + formalReply, [], formalReply, true, malformedFirst + structuralDraft, "held"],
+                ["contract outline", schemaPlan+schemaAnswer, [], schemaAnswer, true, schemaPlan, "held", "schema"],
                 ["incomplete native fields cannot conceal the draft", malformedNativeFirst + structuralDraft + handoff + nativeReply, [], nativeReply, true, malformedNativeFirst + structuralDraft, "late", "native"],
                 ["structural without turn provenance", neutralStart + structuralDraft + handoff + formalReply, [], neutralStart + structuralDraft + handoff + formalReply, true],
                 ["structural ambiguous handoff", freshStart + structuralDraft + handoff + handoff + formalReply, [], freshStart + structuralDraft + handoff + handoff + formalReply, true],
                 ...(native ? [
                     ["independent native call", draft, [tool], ""],
                     ["confirmed with native call", draft + "\nFinal answer:\n" + final, [tool], final, true, draft + "\n"],
-                    ["structural late with real native call", differentStart + structuralDraft + handoff + formalReply, [tool], formalReply, true, differentStart + structuralDraft, "late"],
+                    ["structural late with real native call", differentStart + structuralDraft + handoff + formalReply, [tool], formalReply, true, differentStart + structuralDraft, "held"],
                 ] : []),
             ]) {
                 let requests = 0;
@@ -166,12 +168,12 @@ async function main() {
                         preview.length = 0;
                     },
                 };
-                const options = { debugSessionId: region === "native" ? "fixture-native-status" : debugSessionId, recoverLocalDraft: recovery === true, ...(name.startsWith("planned rehearsal")?{lettersRequestId:"event-fixture"}:{}), onRecoveredDraft: draft => { recoveredDraft = draft; }, onReasoning: text => { rawReasoning = text; } };
+                const options = { debugSessionId: region === "native" ? "fixture-native-status" : region === "schema" ? "fixture-schema-status" : debugSessionId, recoverLocalDraft: recovery === true, ...(name.startsWith("planned rehearsal")?{lettersRequestId:"event-fixture"}:{}), onRecoveredDraft: draft => { recoveredDraft = draft; }, onReasoning: text => { rawReasoning = text; } };
                 const pending = native
-                    ? stream ? engine.sendLLMToolStreamRequest(config, null, messages, tools, [], undefined, options, callbacks)
-                        : engine.sendLLMToolRequest(config, null, messages, tools, [], undefined, options)
-                    : stream ? engine.sendLLMStreamRequest(config, null, messages, [], undefined, options, callbacks)
-                        : engine.sendLLMRequest(config, null, messages, [], undefined, options);
+                    ? stream ? engine.sendLLMToolStreamRequest(config, null, messages, tools, [], region==="schema"?contextNames:undefined, options, callbacks)
+                        : engine.sendLLMToolRequest(config, null, messages, tools, [], region==="schema"?contextNames:undefined, options)
+                    : stream ? engine.sendLLMStreamRequest(config, null, messages, [], region==="schema"?contextNames:undefined, options, callbacks)
+                        : engine.sendLLMRequest(config, null, messages, [], region==="schema"?contextNames:undefined, options);
                 if (expected === null) {
                     await assert.rejects(pending, err => err instanceof engine.UnresolvedChatDraftError && err.original === exact);
                     assert.equal(fixtureLogs[0].rawResponse, exact);
@@ -195,10 +197,11 @@ async function main() {
                         assert.deepEqual(actions.actions, []);
                         const rich = engine.parseAIResponse(actions.cleanText, []);
                         if (region === "native") assert.equal(rich.innerMonologue, "希望没有淋到雨。");
+                        else if(region==="schema") assert.equal(rich.statusPanel,schemaPanel.split("\n").slice(1,-1).join("\n"));
                         else if(name.startsWith("planned rehearsal")) assert.equal(rich.statusPanel,plannedPanel.split("\n").slice(1,-1).join("\n"));
                         else assert.equal(rich.statusPanel, name.startsWith("mixed draft") ? "天气=晴\n心情=平静(´-ω-`)" : "天气=晴");
                         assert.doesNotMatch(JSON.stringify(rich.parts), /草稿|样例|meeting_invite|image/);
-                        assert.match(JSON.stringify(rich.parts), name.startsWith("planned rehearsal")?/我已经到站了/:/到家了吗/);
+                        assert.match(JSON.stringify(rich.parts), region==="schema"?/我已经到书店了/:name.startsWith("planned rehearsal")?/我已经到站了/:/到家了吗/);
                         assert.match(JSON.stringify(rich.parts), /早点睡/);
                     }
                 }

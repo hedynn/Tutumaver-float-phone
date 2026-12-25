@@ -1,5 +1,6 @@
 import {readOnlineThinkingEnvelope} from "./chat-literal-regions";
 import { createChatReplyFilter } from "./chat-reply-filter";
+import { statusFieldsFromContract } from "./chat-reply-structure";
 import { recordErrorDiagnostic } from "./error-diagnostics";
 import {nativeOnlineVoice} from './native-online-voice';
 import {imagePromptLanguageInstruction} from './image-prompt-language';
@@ -139,13 +140,13 @@ export class UnresolvedChatDraftError extends ChatEngineError {
 
 type ChatReplyFilterScope = { appTags?: string[]; debugSessionId?: string; recoverLocalDraft?: boolean; groupMemberNames?: readonly string[]; lettersRequestId?: string };
 
-function makeChatReplyFilter(purpose: string, options?: ChatReplyFilterScope) {
+function makeChatReplyFilter(purpose: string, options?: ChatReplyFilterScope, meta?: { characterName?: string; userName?: string }) {
     const groupNames = purpose === "group_chat" && options?.recoverLocalDraft && options.groupMemberNames?.length
         ? options.groupMemberNames : undefined;
     const enabled = (purpose === "chat" || !!groupNames) && !options?.appTags?.includes("offline");
     const config = enabled && options?.debugSessionId ? getStatusRegionConfig(options.debugSessionId, !groupNames) : undefined;
     const mode = config ? (config.mode === "off" ? "off" : isCustomStatusRegionActive(config) ? "custom" : "native") : undefined;
-    return createChatReplyFilter(enabled, mode, enabled && options?.recoverLocalDraft === true, groupNames, Boolean(options?.lettersRequestId));
+    return createChatReplyFilter(enabled, mode, enabled && options?.recoverLocalDraft === true, groupNames, Boolean(options?.lettersRequestId), mode === "custom" && config ? statusFieldsFromContract(config.contract) : undefined, meta);
 }
 
 function checkUnresolvedChatDraft(
@@ -1040,7 +1041,7 @@ export async function sendLLMStreamRequest(
     callbacks?: ChatCompletionStreamCallbacks,
 ): Promise<ChatCompletionStreamResult> {
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = makeChatReplyFilter(pluginPurpose, options);
+    const reply = makeChatReplyFilter(pluginPurpose, options, meta);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -1174,7 +1175,7 @@ export async function sendLLMRequest(
     },
 ): Promise<string> {
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = makeChatReplyFilter(pluginPurpose, options);
+    const reply = makeChatReplyFilter(pluginPurpose, options, meta);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -1428,7 +1429,7 @@ export async function sendLLMToolStreamRequest(
 ): Promise<LLMToolRequestResult> {
     void regexes;
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = makeChatReplyFilter(pluginPurpose, options);
+    const reply = makeChatReplyFilter(pluginPurpose, options, meta);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -1600,7 +1601,7 @@ export async function sendLLMToolRequest(
     },
 ): Promise<LLMToolRequestResult> {
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = makeChatReplyFilter(pluginPurpose, options);
+    const reply = makeChatReplyFilter(pluginPurpose, options, meta);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];

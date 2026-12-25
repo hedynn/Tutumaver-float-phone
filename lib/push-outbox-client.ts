@@ -1,4 +1,4 @@
-import {readCompleteChatReply} from "./chat-reply-filter";
+import {readOutboxChatReply} from "./chat-reply-filter";
 import {pushApiLog} from "./api-log-store";
 // 离线推送·回端合并：App 打开/回前台时拉取服务端生成的原始输出，
 // 用客户端同一条解析管线（输出正则 → parseAndSaveResponse）落进聊天记录。
@@ -42,6 +42,7 @@ type OutboxEntry = {
         providerReasoningText?: string;
         providerModel?: string;
         replyStatusMode?: "native"|"off"|"custom";
+        replyStatusFields?: string[];
     } | null;
     created_at: string;
 };
@@ -163,13 +164,12 @@ export async function consumeServerOutbox(options?: { silent?: boolean; force?: 
                         continue;
                     }
 
-                    // New workers already use this exact boundary before sending
-                    // push previews. Legacy outbox entries need it once here,
-                    // before any rich/action parser sees their provider text.
+                    // New workers separate before push previews. Older workers
+                    // (including V1) may not recognize newer proof structures.
+                    // Recheck only untouched text before local rich/action parsing.
                     const mode=meta.replyStatusMode; // absent on legacy jobs: infer from the returned envelope, not today's setting
-                    const separated=meta.replyBoundaryV1===true
-                        ? {text:entry.raw_text,draft:meta.recoveredDraftText,unresolved:meta.replyBoundaryUnresolved===true}
-                        : readCompleteChatReply(entry.raw_text,mode);
+                    const separated=readOutboxChatReply(entry.raw_text,mode,meta.replyStatusFields,
+                        meta.replyBoundaryV1===true ? {draft:meta.recoveredDraftText,unresolved:meta.replyBoundaryUnresolved===true} : undefined, meta);
                     const rawProviderText=typeof meta.rawProviderText==="string"?meta.rawProviderText:entry.raw_text;
                     if (separated.draft || separated.unresolved || meta.replyBoundaryV1===true) {
                         pushApiLog({source:"chat",appId:"chat",characterName:meta.characterName,model:meta.providerModel,

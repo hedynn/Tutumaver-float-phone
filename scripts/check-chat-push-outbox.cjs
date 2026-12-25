@@ -2,6 +2,7 @@
 // and delivery acknowledgement are mocked; no network or real archives.
 const assert=require("node:assert/strict"),{build}=require("esbuild"),{JSDOM}=require("jsdom");
 require("fake-indexeddb/auto");
+const {schemaNames,schemaAnswer,schemaPlan,contextNames}=require("./chat-planned-rehearsal-fixtures.cjs");
 const dom=new JSDOM("<main></main>",{url:"https://fixture.invalid"});
 for(const key of ["window","document","localStorage","CustomEvent","StorageEvent","Event"])global[key]=key==="window"?dom.window:dom.window[key];
 window.indexedDB=indexedDB;
@@ -30,7 +31,7 @@ const mod={exports:{}};new Function("require","module","exports",bundle.outputFi
  await a.hydrateKvDb();await a.hydrateSettingsDb();await a.hydrateChatStorage();
  a.saveFollowUpConfig({...a.loadFollowUpConfig(),enabled:false});
  const stamp=new Date().toISOString();
- const ids=["legacy","new","blocked","blocked-other","normal-match","normal-other"];
+ const ids=["legacy","new","blocked","blocked-other","normal-match","normal-other","legacy-v1-untouched"];
  a.saveCharacters(ids.map(id=>({id:"char-"+id,name:"样本-"+id,avatar:null,persona:"",createdAt:stamp,updatedAt:stamp})));
  a.saveChatSessions(ids.map(id=>({id,contactId:"char-"+id,name:"样本-"+id,isGroup:false,createdAt:stamp,updatedAt:stamp})));
  const anchors={};for(const id of ids){
@@ -57,6 +58,12 @@ const mod={exports:{}};new Function("require","module","exports",bundle.outputFi
       ...(id==="legacy"?{}:isBlocked?{replyBoundaryV1:true,rawProviderText:blocked,replyBoundaryUnresolved:true}:
       {replyBoundaryV1:true,rawProviderText:raw,recoveredDraftText:head,reasoningText:"单独推理",providerReasoningText:"供应商原生推理"})}};
  });
+ // A V1 worker already ran the older boundary code but left an unknown
+ // draft in raw_text. Re-check before display/action parsing, without changing
+ // any existing separated/unresolved records.
+ const oldV1=entries.find(e=>e.id==="legacy-v1-untouched");
+ oldV1.raw_text=schemaPlan+schemaAnswer;
+ oldV1.meta={sessionId:oldV1.session_id,replyAfterLocalMessageId:anchors[oldV1.session_id],replyBoundaryV1:true,replyStatusMode:"custom",replyStatusFields:schemaNames,rawProviderText:oldV1.raw_text,...contextNames};
  global.__delivered=new Set();
  global.__testOutbox=async(_,init)=>{
    if(init?.method==="POST"){const removed=JSON.parse(init.body).ids;entries=entries.filter(e=>!removed.includes(e.id));return new Response('{"ok":true}');}
@@ -71,6 +78,12 @@ const mod={exports:{}};new Function("require","module","exports",bundle.outputFi
    assert.equal(rows[0].statusPanel,"心情=平静");assert(!rows[0].mediaType);
    if(id==="new")assert.equal(rows[0].reasoningText,"单独推理");
  }
+ const oldRows=a.loadChatMessages("legacy-v1-untouched").filter(m=>m.role==="assistant");
+ assert.equal(oldRows.length,3);
+ assert.equal(oldRows[0].recoveredDraftText,schemaPlan);
+ assert.equal(oldRows[0].rawResponseText,schemaAnswer);
+ assert.equal(oldRows[0].statusPanel,schemaAnswer.split("[/状态栏]")[0].split("[状态栏]")[1].trim());
+ assert.deepEqual(oldRows.map(m=>m.mediaType||m.content),["我已经到书店了。","要不要一起来挑书？","sticker"]);
  for(const id of ["blocked","blocked-other"])assert.equal(a.loadChatMessages(id).filter(m=>m.role==="assistant").length,0);
  assert.equal(a.loadFollowUpSchedule("blocked"),null,"quarantined completed same round cannot fire again locally");
  assert.equal(a.loadFollowUpSchedule("blocked-other").count,1,"different pending round stays scheduled");

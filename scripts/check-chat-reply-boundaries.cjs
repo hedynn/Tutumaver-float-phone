@@ -168,8 +168,8 @@ for (const invalidList of ["", "- 17:53 一条。\n", "> 17:53 样本\n> 17:55 �
     assert.equal(structural(raw, 1).answer, raw);
 }
 const differentStart = "我们已经把几个可选方案整理完了。这一长句用来模拟普通文字已经发给流式预览，真正的编排证据要到后面才出现。暂时无法判断这句话是什么。\n";
-function structural(raw, size, mode = "custom", roster, correlated=false) {
-    const f = createChatReplyFilter(true, mode, true, roster, correlated);
+function structural(raw, size, mode = "custom", roster, correlated=false, fields, names) {
+    const f = createChatReplyFilter(true, mode, true, roster, correlated, fields, names);
     let provisional = "";
     for (let i = 0; i < raw.length; i += size) provisional += f.push(raw.slice(i, i + size));
     const last = f.flush();
@@ -188,9 +188,14 @@ for (const start of [freshStart, differentStart, "另外有件事。\n"]) {
             assert.equal(r.unresolved, undefined);
             if (start === freshStart) assert.equal(r.provisional, "");
             if (start === differentStart) {
-                assert.ok(r.provisional.startsWith("我们已经"));
-                assert.equal(r.replacement, answer);
-                assert.equal(r.last, ""); // Don't append the official answer twice.
+                if (mode === "custom" && !roster) {
+                    assert.equal(r.provisional, "");
+                    assert.equal(r.last, answer); // Unframed custom preview stays hidden.
+                } else {
+                    assert.ok(r.provisional.startsWith("我们已经"));
+                    assert.equal(r.replacement, answer);
+                    assert.equal(r.last, ""); // Don't append the official answer twice.
+                }
             }
             assert.deepEqual(parseActionTags(r.answer).actions, []);
         }
@@ -465,3 +470,99 @@ for(const draft of [plannedFencedDraft,plannedCountedDraft]){
     assert.equal(ordinary.answer,raw,"an uncorrelated online tutorial must not be treated as a scheduled review");assert.equal(ordinary.draft,undefined);
 }
 console.log("PASS scheduled plan proof, exact fenced/count rehearsals, privacy-safe fixture and teaching/negation/conflict controls.");
+
+// Terminal custom envelope, field order and repeated dialogue prove a
+// rehearsal without depending on its language or exact send-transition prose.
+// All fixture values below are synthetic; never store a user's actual reply.
+const schemaKeys = ["心情","地点","天气","下一步"];
+const simpleRows = ["心情=轻松","地点=书店","天气=晴","下一步=去买咖啡"];
+const formalPanel = ["[状态栏]",...simpleRows,"[/状态栏]"].join("\n");
+const emptyPanel = ["[状态栏]",...schemaKeys.map(k=>k+"="),"[/状态栏]"].join("\n");
+const speechRows = ["我在书店看完了。","要不要一起去喝咖啡？","等你回来再出门。","别忘了带你的伞。"];
+const terminalAnswer = formalPanel + "\n\n[表情包:微笑]\n\n" + speechRows.join("\n\n");
+const protocolIntro = "To reply properly, I should check context.\n1. Current time: 2030-01-06 12:00.\n<chat_output_format>\n";
+const rehearsalRows = simpleRows.map((r,i)=>"- "+r+(i===2?" (reviewed)":"")).join("\n");
+const rehearsalBody = [speechRows[0],speechRows[1],"先坐在这儿等你。",speechRows[3]].join("\n\n");
+const countedBody = speechRows.slice(0,2).map((r,i)=>(i+1)+". `"+r+"` ("+r.length+" chars)").join("\n");
+const schemaFence = "\n```text\n"+emptyPanel+"\n```\n";
+const meta = protocolIntro + rehearsalRows + "\n\n" + rehearsalBody + "\n\n" + countedBody + "\nDraft actions: [邀请见面] not for this turn.\n";
+const handoffs = ["Ready to send via `append_chunk`.","好了，不再检查了。","ここから送信します。","Terminé.","", "任意措辞，无固定关键词。"];
+for (const handoff of handoffs) {
+    const prefix = meta + schemaFence + handoff + "\n";
+    for (const raw of [prefix + terminalAnswer,(prefix+terminalAnswer).replaceAll("\n","\r\n"), (prefix+terminalAnswer).replaceAll("<chat_output_format>","<custom_format>").replaceAll("append_chunk","send")]) {
+        const expected = raw.slice(raw.lastIndexOf("\n[状态栏]")+1);
+        const expectedDraft = raw.slice(0,raw.lastIndexOf("\n[状态栏]")+1);
+        for (const correlated of [true,false]) for (const size of [1,7,73,raw.length]) {
+            const r = structural(raw,size,"custom",undefined,correlated);
+            assert.equal(r.answer,expected);
+            assert.equal(r.draft,expectedDraft);
+            assert.equal(r.original,raw);
+            assert.equal(r.provisional,"");
+            assert.deepEqual(parseActionTags(r.answer).actions,[]);
+        }
+    }
+}
+const candidate = meta + schemaFence + handoffs[0] + "\n" + terminalAnswer;
+for (const bad of [
+    "Below is an example tutorial.\n"+candidate,
+    "这是供你参考的模板。\n"+candidate,
+    "你可以把下面的格式保存下来再照做。\n"+candidate,
+    "已经准备好。\n接下来给你演示这个教程。\n"+candidate,
+    terminalAnswer+"\n\n"+candidate,
+    candidate.replace(schemaFence,"\n"),
+    candidate.replace(rehearsalRows,"- 心情=紧张\n- 地点=家\n- 天气=阴\n- 下一步=吃饭"),
+    candidate.replace(rehearsalBody,"这不是回复正文。"),
+    candidate.replace(emptyPanel,emptyPanel.replace("天气=","颜色=")),
+    candidate.replace(terminalAnswer,terminalAnswer.replace("心情=轻松","心情=")),
+    candidate+"\n\n"+terminalAnswer,
+    candidate.replace(handoffs[0], "接下来给你演示这个教程。"),
+    candidate.replace(handoffs[0], "不要发送以下内容，仅作为范例。"),
+    candidate.replace(handoffs[0], "[状态栏]\n残缺=不完整"),
+    candidate.replace(handoffs[0], "“") + "\n”",
+    candidate.replaceAll("<chat_output_format>","<custom_format>").replaceAll("append_chunk","send").replace(countedBody, speechRows.slice(0,2).map((r,i)=>(i+1)+". `"+r+"` (第"+(i+1)+"页)").join("\n")),
+    candidate.replace(terminalAnswer,"```text\n"+terminalAnswer+"\n```"),
+    candidate.replace(terminalAnswer,formalPanel),
+]) {
+    for(const correlated of [true,false]){
+        const r=structural(bad,7,"custom",undefined,correlated);
+        assert.equal(r.answer,bad);
+        assert.equal(r.draft,undefined);
+    }
+}
+for (const mode of ["off","native"]) assert.equal(structural(candidate,7,mode).answer,candidate);
+assert.equal(structural(candidate,7,"custom",["小林"]).answer,candidate);
+console.log("PASS structural terminal schema, populated rehearsal, body echoes, arbitrary transition language and negative examples.");
+
+// Proof B must depend on captured contract + independently identified turn
+// context. An ordinary format explanation or example is not a lost draft.
+{
+    const {schemaNames,schemaAnswer,schemaPlan,contextNames} = require("./chat-planned-rehearsal-fixtures.cjs");
+    const raw=schemaPlan+schemaAnswer;
+    for(const size of [1,13,raw.length]){
+        const r=structural(raw,size,"custom",undefined,false,schemaNames,contextNames);
+        assert.equal(r.answer,schemaAnswer);
+        assert.equal(r.draft,schemaPlan);
+        assert.equal(r.provisional,"");
+    }
+    for(const bad of [
+        schemaPlan.replace("用户小宁刚刚给林舟发了几条消息。","好的，我来整理一下。")+schemaAnswer,
+        schemaPlan.replace("1. 对方想买一本书。\n2. 对方正在门口等。\n","")+schemaAnswer,
+        "下面是给你参考的教程。\n"+raw,
+        raw+"\n"+schemaAnswer.replace("位置=书店","位置=家"),
+        raw+"\n"+schemaAnswer.replace("要不要一起来挑书？","你先回家吧。"),
+        ...["不要调用 append_chunk。","以下内容请勿发给对方。","Do not send this response.","这是测试内容，不是正式回复。","不必发送下面这些内容。"].map(x=>schemaPlan+x+"\n"+schemaAnswer),
+        schemaPlan+schemaAnswer+"\n[表情包:没闭合",
+        schemaPlan+schemaAnswer+"\n```\n残缺的围栏",
+    ]) assert.equal(structural(bad,7,"custom",undefined,false,schemaNames,contextNames).answer,bad);
+    assert.equal(structural(raw,7,"custom",undefined,false).answer,raw);
+    assert.equal(structural(raw,7,"custom",undefined,false,["不同字段"],contextNames).answer,raw);
+    assert.equal(structural(raw,7,"custom",undefined,false,schemaNames,{characterName:"其他角色",userName:"其他人"}).answer,raw);
+}
+for(const bad of [
+    candidate.replace(handoffs[0],"不要调用 append_chunk。"),
+    candidate.replace(terminalAnswer,"[内心]\n"+terminalAnswer+"\n[/内心]"),
+    candidate+"\n```\n残缺围栏",
+    candidate+"\n[表情包:残缺",
+    candidate+"\n"+schemaFence+terminalAnswer,
+]) assert.equal(structural(bad,7).answer,bad);
+console.log("PASS trusted contract and participants, weak-outline negative cases, ambiguity and unclosed markers.");

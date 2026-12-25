@@ -1,4 +1,5 @@
 import {getStatusRegionConfig,isCustomStatusRegionActive} from "./chat-status-region";
+import {statusFieldsFromContract} from "./chat-reply-structure";
 import {loadCharacterRoutine} from "./character-routine";
 import {ensureIdleDue} from "./idle-reconnect-storage";
 // 离线推送·兜底预约（客户端侧）：
@@ -29,9 +30,10 @@ import { loadCharacters } from "./character-storage";
 import type { RegexConfig } from "./settings-types";
 import type { LLMMessage } from "./llm-prompt-assembler";
 
-function pushReplyStatusMode(sessionId:string) {
+function pushReplyBoundaryConfig(sessionId:string) {
     const config=getStatusRegionConfig(sessionId);
-    return config.mode==="off"?"off":isCustomStatusRegionActive(config)?"custom":"native";
+    const replyStatusMode=config.mode==="off"?"off":isCustomStatusRegionActive(config)?"custom":"native";
+    return { replyStatusMode, replyStatusFields: replyStatusMode==="custom" ? statusFieldsFromContract(config.contract) : undefined };
 }
 
 // ── 离线来电：让 AI 自己决定"这条主动消息要不要改成打电话" ──────────
@@ -161,7 +163,7 @@ export async function armReplyBailout(params: {
                 notify: { title: params.characterName, url: "/" },
                 merge: {
                     sessionId: params.sessionId,
-                    replyStatusMode: pushReplyStatusMode(params.sessionId),
+                    ...pushReplyBoundaryConfig(params.sessionId),
                     replyThinkingTag: params.replyThinkingTag,
                     prevCount: 0,
                     regexes: params.regexes,
@@ -311,7 +313,7 @@ export async function armFollowUpBailout(
                     notify: { title: character.name, url: "/" },
                     merge: {
                         sessionId,
-                        replyStatusMode: pushReplyStatusMode(sessionId),
+                        ...pushReplyBoundaryConfig(sessionId),
                         replyThinkingTag: preset?.online_thinking_enabled ? preset.online_thinking_tag?.trim() || "thinking" : undefined,
                         followUpIndex: count,
                         prevCount,
@@ -356,7 +358,7 @@ async function postBailoutJob(input: {
                     providerKind: input.request.providerKind,
                 },
                 notify: { title: input.notifyTitle, url: "/" },
-                merge: { ...input.merge, replyStatusMode: typeof input.merge.sessionId === "string" ? pushReplyStatusMode(input.merge.sessionId) : undefined },
+                merge: { ...input.merge, ...(typeof input.merge.sessionId === "string" ? pushReplyBoundaryConfig(input.merge.sessionId) : {}) },
             },
         }),
     }).catch(() => null);

@@ -1,6 +1,7 @@
 // Some relays prepend a planning transcript to content, even when reasoning is empty.
-// Only trust an explicit hand-off outside fenced examples. Drafts can contain real action tags.
+// Accept only a proven response boundary; drafts can contain real action tags.
 import { stripHallucinatedTimestamps } from "./chat-timestamp";
+import { recoverRehearsedCustomReply, hasCompleteStatusSchemaLead, type ReplyContextNames } from "./chat-reply-structure";
 import { chatLiteralRegions, maskFaceBackticks } from "./chat-literal-regions";
 import type { StatusRegionMode } from "./chat-status-region";
 
@@ -479,15 +480,14 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
     return { ...(valid.length === 1 && valid[0]), sawDraftStructure };
 }
 
-export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegionMode, recoverLocalDraft = false, groupSpeakers?: readonly string[], correlatedLettersRequest = false) {
+export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegionMode, recoverLocalDraft = false, groupSpeakers?: readonly string[], correlatedLettersRequest = false, expectedStatusFields?: readonly string[], contextNames?: ReplyContextNames) {
     let checking = enabled;
     let inspectWhole = enabled && recoverLocalDraft;
-    // When the calling path explicitly opts in (correlated background tasks)
-    // and a custom status contract is active, unframed leading
-    // text is ambiguous until completion. Hold it so a recovered draft
-    // cannot briefly appear as chat bubbles. A missing status at completion
-    // still follows the ordinary fallback and is delivered unchanged.
-    const gateCustomPreview = correlatedLettersRequest && inspectWhole && statusMode === "custom" && !groupSpeakers;
+    // A scoped private custom-status turn must begin with its status envelope.
+    // Hold an unframed preview until completion so an eventual recovered
+    // draft cannot briefly appear in chat. A valid status-first reply still
+    // streams; a missing status follows the existing completion fallback.
+    const gateCustomPreview = inspectWhole && statusMode === "custom" && !groupSpeakers;
     let source = "";
     let staged = false;
     let emitted = false;
@@ -503,7 +503,8 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
     const intactFormalLead = (s: string) => {
         if (!expectedStart(s)) return false;
         const start = s.trimStart();
-        if (!groupSpeakers) return matchesStatusContract(start, statusMode);
+        if (!groupSpeakers) return matchesStatusContract(start, statusMode) &&
+            (statusMode !== "custom" || !expectedStatusFields || hasCompleteStatusSchemaLead(start, expectedStatusFields));
         const header = /^\[[^\]\n]{1,32}\]:/.exec(start);
         if (!header) return false;
         const firstBody = start.slice(header[0].length).split(/^\[[^\]\n]{1,32}\]:/m, 1)[0].trim();
@@ -565,9 +566,14 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
         },
         flush() {
             if (inspectWhole && checking) source = pending;
-            if (inspectWhole && /append_chunk|最终|正式|final\s+(?:answer|response)/i.test(source) && !intactFormalLead(source)) {
-                const found = finalReply(source, "structural", statusMode, groupSpeakers, correlatedLettersRequest);
-                if (found.suffix && found.prefix) {
+            if (inspectWhole && !intactFormalLead(source)) {
+                const firstHeading = source.trimStart().split(/\r?\n/, 1)[0];
+                const structure = statusMode === "custom" && !groupSpeakers &&
+                    !teachingOpening.test(firstHeading) && !directTeaching.test(firstHeading) && !userInstructionalWrapper(firstHeading)
+                    ? recoverRehearsedCustomReply(source, line => directTeaching.test(line) || userInstructionalWrapper(line), line => teachingOpening.test(line), expectedStatusFields, contextNames, correlatedLettersRequest && hasPlannedTaskProvenance(source)) : undefined;
+                const found = structure ?? (/append_chunk|最终|正式|final\s+(?:answer|response)/i.test(source)
+                    ? finalReply(source, "structural", statusMode, groupSpeakers, correlatedLettersRequest) : undefined);
+                if (found?.suffix && found.prefix) {
                     original = source; recoveredDraft = found.prefix;
                     if (emitted) { replacement = found.suffix; return ""; }
                     return found.suffix;
@@ -594,11 +600,20 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
 
 /** Complete provider response: browser outbox and cloud worker use the same
  * final proof as streaming. Never trim or overwrite the recovered source. */
-export function readCompleteChatReply(raw: string, mode?: StatusRegionMode) {
+export function readCompleteChatReply(raw: string, mode?: StatusRegionMode, expectedStatusFields?: readonly string[], contextNames?: ReplyContextNames) {
     const inferredMode = mode ?? (/\[状态栏\][\s\S]*?\[\/状态栏\]/.test(raw) ? "custom" : undefined);
-    const filter = createChatReplyFilter(true, inferredMode, true);
+    const filter = createChatReplyFilter(true, inferredMode, true, undefined, false, expectedStatusFields, contextNames);
     const head = filter.push(raw);
     const tail = filter.flush();
     return { text: filter.replacement ?? (head + tail), draft: filter.recoveredDraft,
         unresolved: filter.unresolvedDraft, original: filter.original };
+}
+
+/** An older deployed worker may mark its output V1 without recognizing the
+ * newer structure. Respect already-separated or unresolved records; inspect
+ * an otherwise untouched reply again before its first local delivery. */
+export function readOutboxChatReply(raw: string, mode?: StatusRegionMode, expectedStatusFields?: readonly string[],
+    prior?: { draft?: string; unresolved?: boolean }, contextNames?: ReplyContextNames) {
+    if (prior?.draft || prior?.unresolved) return { text: raw, draft: prior.draft, unresolved: prior.unresolved };
+    return readCompleteChatReply(raw, mode, expectedStatusFields, contextNames);
 }

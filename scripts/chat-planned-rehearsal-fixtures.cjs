@@ -31,3 +31,23 @@ const plannedCountedDraft=[
     "Chunk 2：","逐条检查：",...plannedBody.split(/\n+/).map((s,i)=>i+1+". "+quotedRow(s)+(s.startsWith("[")?"":" ("+s.length+"字)")),"",
 ].join("\n");
 module.exports={plannedFields,plannedPanel,plannedBody,plannedAnswer,officialPlan,primaryPlan,positiveHandoff,plannedFencedDraft,plannedCountedDraft,quotedRow};
+
+const schemaNames=["天气","心情","位置","计划"];
+const schemaContract="[状态栏]\n"+schemaNames.map(name=>name+"=").join("\n")+"\n[/状态栏]";
+const schemaPanel="[状态栏]\n天气=晴\n心情=轻松\n位置=书店\n计划=买书\n[/状态栏]";
+const contextNames={characterName:"林舟",userName:"小宁"};
+const schemaBody="我已经到书店了。\n\n要不要一起来挑书？\n\n[表情包:早点睡]";
+const schemaAnswer=schemaPanel+"\n\n"+schemaBody;
+const schemaPlan=[
+    "用户小宁刚刚给林舟发了几条消息。",
+    "1. 对方想买一本书。",
+    "2. 对方正在门口等。",
+    "",
+    "3. 状态栏：依次填写天气、心情、位置、计划。",
+    "4. 聊天消息自然分条。",
+    "- 不要输出时间戳。",
+    "",
+    "开始生成回复。",
+    "",
+].join("\n");
+Object.assign(module.exports,{schemaNames,schemaContract,schemaPanel,schemaBody,schemaAnswer,schemaPlan,contextNames});
