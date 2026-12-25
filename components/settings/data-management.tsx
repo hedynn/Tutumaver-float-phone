@@ -466,7 +466,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       return;
     }
     const full = !exportApp && moduleIds.length === ALL_MODULE_IDS.length;
-    const labels = exportApp?.label ?? (full ? "全部模块（含旧版兼容存档）" : moduleIds.map(moduleLabel).join("、"));
+    const labels = exportApp?.label ?? (full ? "全部模块" : moduleIds.map(moduleLabel).join("、"));
     const dynamicImageDays = cloudConfig.excludeMedia
       ? undefined
       : dynamicImageRange === "3d" ? 3 : dynamicImageRange === "7d" ? 7 : undefined;

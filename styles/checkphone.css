@@ -20940,6 +20940,50 @@
   background: transparent;
   border-color: transparent;
 }
+/* Batch picker: keep instructions, dates and actions fixed. The app grid
+   and its full result message share one scroll area. */
+.modal-dialog.cp-batch-dialog {
+  max-height: min(80dvh, calc(100% - 24px));
+  overflow: hidden;
+}
+.modal-dialog.cp-batch-dialog > .modal-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cp-batch-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.cp-batch-content > :not(.cp-batch-scroll) {
+  flex: none;
+}
+.cp-batch-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  max-height: 48vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.cp-batch-scroll > * {
+  flex: none;
+  overflow-wrap: anywhere;
+}
+.cp-batch-scroll::-webkit-scrollbar {
+  display: none;
+}
+@media (max-height: 640px) {
+  .modal-dialog.cp-batch-dialog {
+    max-height: calc(100% - 24px);
+  }
+}
 .modal-dialog.cp-batch-dialog .modal-footer .ui-btn {
   box-sizing: border-box;
   flex: 0 1 112px;

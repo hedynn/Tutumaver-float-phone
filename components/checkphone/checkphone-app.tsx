@@ -1058,7 +1058,7 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
               onCancel={() => { if (!batchLoading) setBatchOpen(false); }}
               onConfirm={handleBatchGenerate}
             >
-              <div className="flex flex-col gap-3">
+              <div className="cp-batch-content">
                 {historicalPeriod ? <>
                   <p className="menu-desc">按所选日期和角色记忆补充旧内容，只追加。一次请求，下次照常生成。真实通讯与订单不变；资产只结算角色自身收支，不补相互转账。</p>
                   <div className="cp-batch-dates">
@@ -1073,30 +1073,32 @@ export function CheckPhoneApp({ onClose }: CheckPhoneAppProps) {
                   </div>
                   {!availableForBatch.length && <p className="menu-desc">当前桌面没有支持历史模拟的应用。</p>}
                 </> : <p className="menu-desc">可任选当前角色桌面上的应用。所选应用共用一次生成请求，资产写入角色账本，X 通过已启用的角色账号发布一条文字动态。</p>}
-                <div className="grid max-h-[48vh] grid-cols-2 gap-2 overflow-y-auto pr-1">
-                  {availableForBatch.map((appId) => {
-                    const selected = batchAppIds.includes(appId);
-                    return (
-                      <button
-                        key={appId}
-                        type="button"
-                        className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left transition ${selected ? "border-black bg-black text-white" : "border-black/10 bg-black/[0.03] text-black"}`}
-                        aria-pressed={selected}
-                        onClick={() => toggleBatchApp(appId)}
-                        disabled={batchLoading}
-                      >
-                        <span className="shrink-0"><AppGlyph appId={appId} size={19} strokeWidth={1.8} /></span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{CHECKPHONE_APP_SPECS[appId].label}</span>
-                        <span className={`h-4 w-4 shrink-0 rounded-full border ${selected ? "border-white bg-white" : "border-black/25"}`} />
-                      </button>
-                    );
-                  })}
-                </div>
-                {batchStatus && (
-                  <div className={`rounded-xl px-3 py-2 text-sm ${batchStatus.success ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
-                    {batchStatus.message}
+                <div className="cp-batch-scroll">
+                  <div className="grid grid-cols-2 gap-2">
+                    {availableForBatch.map((appId) => {
+                      const selected = batchAppIds.includes(appId);
+                      return (
+                        <button
+                          key={appId}
+                          type="button"
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left transition ${selected ? "border-black bg-black text-white" : "border-black/10 bg-black/[0.03] text-black"}`}
+                          aria-pressed={selected}
+                          onClick={() => toggleBatchApp(appId)}
+                          disabled={batchLoading}
+                        >
+                          <span className="shrink-0"><AppGlyph appId={appId} size={19} strokeWidth={1.8} /></span>
+                          <span className="min-w-0 flex-1 truncate text-sm font-medium">{CHECKPHONE_APP_SPECS[appId].label}</span>
+                          <span className={`h-4 w-4 shrink-0 rounded-full border ${selected ? "border-white bg-white" : "border-black/25"}`} />
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
+                  {batchStatus && (
+                    <div className={`rounded-xl px-3 py-2 text-sm ${batchStatus.success ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+                      {batchStatus.message}
+                    </div>
+                  )}
+                </div>
               </div>
             </ContentDialog>
           )}
