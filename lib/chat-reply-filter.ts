@@ -1,7 +1,7 @@
 // Some relays prepend a planning transcript to content, even when reasoning is empty.
 // Accept only a proven response boundary; drafts can contain real action tags.
 import { stripHallucinatedTimestamps } from "./chat-timestamp";
-import { recoverRehearsedCustomReply, hasCompleteStatusSchemaLead, type ReplyContextNames } from "./chat-reply-structure";
+import { recoverRehearsedCustomReply, hasCompleteStatusSchemaLead, positiveRehearsalDispatch, type ReplyContextNames } from "./chat-reply-structure";
 import { chatLiteralRegions, maskFaceBackticks } from "./chat-literal-regions";
 import type { StatusRegionMode } from "./chat-status-region";
 
@@ -139,22 +139,11 @@ function rehearsalDispatch(line: string): boolean {
         || sequencedAppend.test(line);
 }
 
-/** A rehearsal proves the body, not a tool-name mention. The adjacent
- * transition must be an affirmative dispatch clause, followed only by an
- * optional independent instruction about where the draft itself belongs.
- * Questions, examples and negative calls cannot match this grammar. */
-function positiveRehearsalDispatch(line:string):boolean {
-    const clause=/^(?:好(?:的)?[，,]\s*)?(?:(?:现在|接下来|准备|开始|立即|马上|直接|连续)\s*)+(?:调用|执行)\s*(?:`append_chunk`|append_chunk)(?:\s*工具)?(?:\s*[一二两三四五六七八九十\d]+次(?:连续)?(?:发完|发送完毕|执行|调用)?)?/i.exec(line);
-    if(!clause)return false;
-    const rest=line.slice(clause[0].length).trim();
-    if(!rest||/^[。.!！]$/.test(rest))return true;
-    return /^[，,；;。.!！]\s*(?:(?:绝不|不)(?:再)?把(?:草稿|思考过程|排版检查)(?:放进|写入|混入)\s*(?:`content`|content|正文|输出)|把(?:草稿|思考过程|排版检查)(?:留在|保留在)\s*(?:草稿|思考|推理))(?:[。.!！])?$/i.test(rest);
-}
-
 /** Additional user-addressed instructional wrappers in a planned review.
  * They are ordinary text, not the model preparing its own dispatch. */
 function userInstructionalWrapper(heading:string):boolean {
-    return /^你(?:可以|只需|需要|应该|应当|先).{0,60}(?:格式|模板|示例|例子|接口|代码|步骤).{0,35}(?:保存|复制|照着|照做|使用|填写|执行|尝试)/.test(heading)
+    return /^(?:以下|下面|这里|这是|这段|我).{0,40}(?:错误日志|调试记录|聊天备份|原始日志|排查日志|运行日志|历史回复|原始回复).{0,35}(?:请看|给你|解释|供你|复制|原样|留档|核对|如下|[：:])/.test(heading)
+        || /^你(?:可以|只需|需要|应该|应当|先).{0,60}(?:格式|模板|示例|例子|接口|代码|步骤).{0,35}(?:保存|复制|照着|照做|使用|填写|执行|尝试)/.test(heading)
         || /^(?:这是|以下|下面).{0,30}(?:给你|供你).{0,35}(?:格式|模板|示例|例子|样例|教程)/.test(heading)
         // Explicitly identifying the passage AS a demonstration or source
         // record is different from merely referring to teaching/logs in
@@ -290,7 +279,7 @@ function echoesCountedRehearsal(suffix:string,prefix:string):boolean {
     return false;
 }
 
-function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKind>> | "structural", statusMode?: StatusRegionMode, groupSpeakers?: readonly string[], correlatedLettersRequest=false): { suffix?: string; prefix?: string; sawDraftStructure: boolean } {
+function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKind>> | "structural", statusMode?: StatusRegionMode, groupSpeakers?: readonly string[], trustedScheduledReview=false): { suffix?: string; prefix?: string; sawDraftStructure: boolean } {
     const transcript = kind === "transcript" || kind === "clock" || kind === "structural";
     const expandedGrammar = kind === "clock" || kind === "structural" || !!groupSpeakers;
     const lines = text.match(/[^\n]*\n|[^\n]+$/g) || []; // Keep original offsets, including CRLF.
@@ -304,7 +293,7 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
         (metaReviewOpening.test(firstHeading) || openingKind(normalizedPrefix(firstHeading), true) !== null);
     const canUseExactRehearsal = structural && !groupSpeakers && statusMode === "custom" &&
         leadingClock.test(firstHeading) && datedClock.test(firstHeading);
-    const canUseTaskRehearsal = correlatedLettersRequest && structural && !groupSpeakers && statusMode === "custom" && hasPlannedTaskProvenance(text);
+    const canUseTaskRehearsal = trustedScheduledReview && structural && !groupSpeakers && statusMode === "custom" && hasPlannedTaskProvenance(text);
     const literals = chatLiteralRegions((canUseNumbered || canUseExactRehearsal || canUseTaskRehearsal) &&
         text.split(/\r?\n/).some(line => numberedChunk.test(line.trim())) ? maskFaceBackticks(text) : text);
     const rehearsals: Array<{ id: number; content: string; end: number }> = [];
@@ -480,7 +469,7 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
     return { ...(valid.length === 1 && valid[0]), sawDraftStructure };
 }
 
-export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegionMode, recoverLocalDraft = false, groupSpeakers?: readonly string[], correlatedLettersRequest = false, expectedStatusFields?: readonly string[], contextNames?: ReplyContextNames) {
+export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegionMode, recoverLocalDraft = false, groupSpeakers?: readonly string[], correlatedLettersRequest = false, expectedStatusFields?: readonly string[], contextNames?: ReplyContextNames, trustedScheduledReview = correlatedLettersRequest) {
     let checking = enabled;
     let inspectWhole = enabled && recoverLocalDraft;
     // A scoped private custom-status turn must begin with its status envelope.
@@ -570,9 +559,9 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
                 const firstHeading = source.trimStart().split(/\r?\n/, 1)[0];
                 const structure = statusMode === "custom" && !groupSpeakers &&
                     !teachingOpening.test(firstHeading) && !directTeaching.test(firstHeading) && !userInstructionalWrapper(firstHeading)
-                    ? recoverRehearsedCustomReply(source, line => directTeaching.test(line) || userInstructionalWrapper(line), line => teachingOpening.test(line), expectedStatusFields, contextNames, correlatedLettersRequest && hasPlannedTaskProvenance(source)) : undefined;
+                    ? recoverRehearsedCustomReply(source, line => directTeaching.test(line) || userInstructionalWrapper(line), line => teachingOpening.test(line), expectedStatusFields, contextNames, trustedScheduledReview && hasPlannedTaskProvenance(source), trustedScheduledReview) : undefined;
                 const found = structure ?? (/append_chunk|最终|正式|final\s+(?:answer|response)/i.test(source)
-                    ? finalReply(source, "structural", statusMode, groupSpeakers, correlatedLettersRequest) : undefined);
+                    ? finalReply(source, "structural", statusMode, groupSpeakers, trustedScheduledReview) : undefined);
                 if (found?.suffix && found.prefix) {
                     original = source; recoveredDraft = found.prefix;
                     if (emitted) { replacement = found.suffix; return ""; }
@@ -600,9 +589,9 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
 
 /** Complete provider response: browser outbox and cloud worker use the same
  * final proof as streaming. Never trim or overwrite the recovered source. */
-export function readCompleteChatReply(raw: string, mode?: StatusRegionMode, expectedStatusFields?: readonly string[], contextNames?: ReplyContextNames) {
+export function readCompleteChatReply(raw: string, mode?: StatusRegionMode, expectedStatusFields?: readonly string[], contextNames?: ReplyContextNames, trustedScheduledReview = false) {
     const inferredMode = mode ?? (/\[状态栏\][\s\S]*?\[\/状态栏\]/.test(raw) ? "custom" : undefined);
-    const filter = createChatReplyFilter(true, inferredMode, true, undefined, false, expectedStatusFields, contextNames);
+    const filter = createChatReplyFilter(true, inferredMode, true, undefined, false, expectedStatusFields, contextNames, trustedScheduledReview);
     const head = filter.push(raw);
     const tail = filter.flush();
     return { text: filter.replacement ?? (head + tail), draft: filter.recoveredDraft,
@@ -613,7 +602,12 @@ export function readCompleteChatReply(raw: string, mode?: StatusRegionMode, expe
  * newer structure. Respect already-separated or unresolved records; inspect
  * an otherwise untouched reply again before its first local delivery. */
 export function readOutboxChatReply(raw: string, mode?: StatusRegionMode, expectedStatusFields?: readonly string[],
-    prior?: { draft?: string; unresolved?: boolean }, contextNames?: ReplyContextNames) {
+    prior?: { draft?: string; unresolved?: boolean }, contextNames?: ReplyContextNames, trustedScheduledReview = false) {
     if (prior?.draft || prior?.unresolved) return { text: raw, draft: prior.draft, unresolved: prior.unresolved };
-    return readCompleteChatReply(raw, mode, expectedStatusFields, contextNames);
+    return readCompleteChatReply(raw, mode, expectedStatusFields, contextNames, trustedScheduledReview);
+}
+
+/** Server-owned scheduled job keys; ordinary reply bailout is not proactive. */
+export function isScheduledPushReply(triggerKey: string | null | undefined): boolean {
+    return /^(?:followup|timedwake|idle|periodcare):[^\s]+$/.test(triggerKey ?? "");
 }

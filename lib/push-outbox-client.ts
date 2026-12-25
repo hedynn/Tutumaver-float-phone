@@ -1,4 +1,4 @@
-import {readOutboxChatReply} from "./chat-reply-filter";
+import {readOutboxChatReply,isScheduledPushReply} from "./chat-reply-filter";
 import {pushApiLog} from "./api-log-store";
 // 离线推送·回端合并：App 打开/回前台时拉取服务端生成的原始输出，
 // 用客户端同一条解析管线（输出正则 → parseAndSaveResponse）落进聊天记录。
@@ -169,7 +169,7 @@ export async function consumeServerOutbox(options?: { silent?: boolean; force?: 
                     // Recheck only untouched text before local rich/action parsing.
                     const mode=meta.replyStatusMode; // absent on legacy jobs: infer from the returned envelope, not today's setting
                     const separated=readOutboxChatReply(entry.raw_text,mode,meta.replyStatusFields,
-                        meta.replyBoundaryV1===true ? {draft:meta.recoveredDraftText,unresolved:meta.replyBoundaryUnresolved===true} : undefined, meta);
+                        meta.replyBoundaryV1===true ? {draft:meta.recoveredDraftText,unresolved:meta.replyBoundaryUnresolved===true} : undefined, meta,isScheduledPushReply(entry.trigger_key));
                     const rawProviderText=typeof meta.rawProviderText==="string"?meta.rawProviderText:entry.raw_text;
                     if (separated.draft || separated.unresolved || meta.replyBoundaryV1===true) {
                         pushApiLog({source:"chat",appId:"chat",characterName:meta.characterName,model:meta.providerModel,

@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
-const {schemaNames,schemaAnswer,schemaPlan,contextNames}=require('./chat-planned-rehearsal-fixtures.cjs');
+const {schemaNames,schemaAnswer,schemaPlan,contextNames,proactivePrefix,proactiveRaw,plannedAnswer,plannedFencedDraft,plannedCountedDraft,positiveHandoff}=require('./chat-planned-rehearsal-fixtures.cjs');
 let handler;
 global.Deno={serve:fn=>{handler=fn},env:{get:k=>({SUPABASE_URL:"https://db.invalid",SUPABASE_SERVICE_ROLE_KEY:"test-only"})[k]}};
 delete global.EdgeRuntime;
@@ -10,7 +10,7 @@ const panel='[状态栏]\n心情=平静\n想法=还没打电话\n[/状态栏]';
 const invite='[我发起了语音通话]';
 const label="test-actor";
 const json=x=>new Response(JSON.stringify(x),{headers:{"content-type":"application/json"}});
-let requestCount=0,posts=[],pushes=[],finished=[],subscriptionResult=true,subs=[{endpoint:"shell:test",p256dh:"",auth:""}],fixture,payload;
+let requestCount=0,posts=[],pushes=[],finished=[],subscriptionResult=true,jobKind="reply_bailout",triggerKey="reply:test",subs=[{endpoint:"shell:test",p256dh:"",auth:""}],fixture,payload;
 async function encrypt(value){
  const enc=new TextEncoder(),keyBytes=await crypto.subtle.digest("SHA-256",enc.encode("fixture-key:push-job-v1"));
  const key=await crypto.subtle.importKey("raw",keyBytes,"AES-GCM",false,["encrypt"]),iv=crypto.getRandomValues(new Uint8Array(12));
@@ -22,7 +22,7 @@ global.fetch=async(url,init={})=>{
  if(u==="https://provider.invalid/chat"){requestCount++;return json(fixture);}
  if(u.includes("push_server_config")&&u.includes("cron_secret"))return json([{cron_secret:"fixture-token",payload_key:"fixture-key"}]);
  if(u.includes("push_server_config")&&u.includes("vapid_public_key"))return json([]);
- if(u.includes("push_jobs")&&method==="PATCH"&&u.includes("status=eq.pending"))return json([{id:"job-fixture",user_id:"owner-fixture",trigger_key:"reply:test",kind:"reply_bailout",payload}]);
+ if(u.includes("push_jobs")&&method==="PATCH"&&u.includes("status=eq.pending"))return json([{id:"job-fixture",user_id:"owner-fixture",trigger_key:triggerKey,kind:jobKind,payload}]);
  if(u.includes("push_jobs")&&method==="PATCH"){if(body.status)finished.push(body);return json([]);}
  if(u.includes("push_jobs")&&u.includes("status=eq.running"))return json([{id:"job-fixture"}]);
  if(u.includes("push_subscriptions?user_id=eq.owner-fixture"))return subscriptionResult?json(subs):new Response("fail",{status:500});
@@ -59,6 +59,26 @@ global.fetch=async(url,init={})=>{
    assert(!pushes.some(p=>p.kind==="call"));
    assert.doesNotMatch(pushes.map(p=>p.body).join("\n"),/状态栏：依次填写/);
  }
+ for(const kind of ["openai-compatible","gemini","anthropic"]){
+   jobKind="timed_task";triggerKey="idle:test:1";
+   await run(proactiveRaw,"custom",kind,undefined,{replyStatusFields:schemaNames});
+   assert.equal(posts[0].raw_text,schemaAnswer);assert.equal(posts[0].meta.recoveredDraftText,proactivePrefix);
+   assert.equal(posts[0].meta.rawProviderText,proactiveRaw);assert.equal(requestCount,1);
+ }
+ for(const draft of [plannedFencedDraft,plannedCountedDraft]){
+   const raw=draft+positiveHandoff+plannedAnswer;
+   await run(raw,"custom","gemini");
+   assert.equal(posts[0].raw_text,plannedAnswer);assert.equal(posts[0].meta.recoveredDraftText,draft+positiveHandoff);
+   assert.equal(posts[0].meta.rawProviderText,raw);assert.equal(requestCount,1);
+ }
+ jobKind="reply_bailout";triggerKey="reply:test";
+ for(const draft of [plannedFencedDraft,plannedCountedDraft]){
+   const raw=draft+positiveHandoff+plannedAnswer;
+   await run(raw,"custom","gemini");assert.equal(posts[0].meta.recoveredDraftText,undefined);
+   assert.equal(posts[0].meta.rawProviderText,raw);
+ }
+ await run(proactiveRaw,"custom","gemini",undefined,{replyStatusFields:schemaNames});
+ assert.equal(posts[0].meta.recoveredDraftText,undefined);assert.equal(posts[0].meta.rawProviderText,proactiveRaw);
  await run("<思考>"+invite+"</思考>"+formal,"custom","openai-compatible","思考");
  assert.equal(posts[0].raw_text,formal);assert.equal(posts[0].meta.reasoningText,invite);
  assert.equal(posts[0].meta.providerReasoningText,"单独推理");

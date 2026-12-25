@@ -75,6 +75,18 @@ function balancedBrackets(body: string): boolean {
     return open === 0;
 }
 
+/** A rehearsal proves the body, not a tool-name mention. The adjacent
+ * transition must be an affirmative dispatch clause, followed only by an
+ * optional independent instruction about where the draft itself belongs.
+ * Questions, examples and negative calls cannot match this grammar. */
+export function positiveRehearsalDispatch(line:string):boolean {
+    const clause=/^(?:好(?:的)?[，,]\s*)?(?:(?:现在|接下来|准备|开始|立即|马上|直接|连续)\s*)+(?:调用|执行)\s*(?:[一二两三四五六七八九十\d]+次\s*)?(?:`append_chunk`|append_chunk)(?:\s*工具)?(?:\s*[一二两三四五六七八九十\d]+次(?:连续)?(?:发完|发送完毕|执行|调用)?)?/i.exec(line);
+    if(!clause)return false;
+    const rest=line.slice(clause[0].length).trim();
+    if(!rest||/^(?:(?:即可|发完|发送完毕)\s*)?[。.!！]?$/.test(rest))return true;
+    return /^[，,；;。.!！]\s*(?:(?:绝不|不)(?:再)?把(?:草稿|思考过程|排版检查)(?:放进|写入|混入)\s*(?:`content`|content|正文|输出)|把(?:草稿|思考过程|排版检查)(?:留在|保留在)\s*(?:草稿|思考|推理))(?:[。.!！])?$/i.test(rest);
+}
+
 export function recoverRehearsedCustomReply(
     text: string,
     isInstructional: (line: string) => boolean,
@@ -82,6 +94,7 @@ export function recoverRehearsedCustomReply(
     expectedFields?: readonly string[],
     names?: ReplyContextNames,
     plannedProvenance = false,
+    trustedScheduledReview = false,
 ): { suffix: string; prefix: string } | undefined {
     if (!text.includes("[状态栏]") || !text.includes("[/状态栏]")) return undefined;
     const literals = chatLiteralRegions(maskFaceBackticks(text));
@@ -103,7 +116,6 @@ export function recoverRehearsedCustomReply(
     if (/^[>`~<]/.test(lead) || (lead.startsWith("[") && !/^\[(?:引用|表情包|照片|图片|语音)[:：]/.test(lead))) return undefined;
     if (/^[”’」』"']$/.test(body.split(/\r?\n/).at(-1)?.trim() || "")) return undefined;
     const speech = [...new Set(body.split(/\r?\n/).map(row => row.trim()).filter(row => row.length >= 4 && !/^[\[<>`~]/.test(row)))];
-    if (speech.length < 2) return undefined;
     // Two complete unquoted copies of the final answer are ambiguous, not a
     // permission to silently discard an earlier delivered-looking response.
     if (matches.some(m => {
@@ -155,6 +167,46 @@ export function recoverRehearsedCustomReply(
         return !rows.some(row => /^[>“‘「『"'`~]/.test(row) || /^\[\/?状态栏\]/.test(row)
             || isInstructional(row) || isExample(row) || negativeTransition(row));
     };
+
+    // Exact split rehearsal: the provider previews a complete populated
+    // envelope and dialogue in two separate literal blocks, then repeats
+    // both at the terminal boundary. Do not require the block labels to
+    // have a fixed spelling. Require independent current-turn provenance,
+    // an affirmative dispatch, and an audit outside the literal blocks.
+    if (trustedScheduledReview) {
+        const normalized = (value: string) => value.replace(/\r\n/g, "\n").trim();
+        const literalValue = (r: typeof literals[number]) => normalized(text.slice(r.start, r.end).split(/\r?\n/).slice(1, -1).join("\n"));
+        const topLevelFence = (r: typeof literals[number]) => plainFence(r) && !literals.some(outer => outer !== r && outer.start < r.start && r.end <= outer.end);
+        const exactPanels = literals.filter(r => topLevelFence(r) && r.end <= last.start && literalValue(r) === normalized(last.raw));
+        const exactDialogue = literals.filter(r => topLevelFence(r) && r.end <= last.start && literalValue(r) === normalized(body));
+        const pairedRehearsal = exactPanels.some(p => exactDialogue.some(d => p.end < d.start));
+        // Recognize the *task fields* rather than the opening sentence. A
+        // narrated/display clock, baseline and task label are three independent
+        // indicators; a quoted tutorial or lone clock cannot establish them.
+        const earlyRows = [...prefix.matchAll(/^[^\n]+/gm)].filter(m => {
+            const row = m[0], at = m.index! + Math.max(0,row.search(/\S/));
+            return !/^(?: {4}| {0,3}\t|\s*[>“‘「『"'`~])/.test(row)
+                && !literals.some(r => r.start <= at && at < r.end);
+        }).map(m=>m[0].trim()).filter(Boolean).slice(0, 12);
+        const liveClock = earlyRows.some(row => /^(?:当前|本轮|本次).{0,24}(?:叙事时间.{0,16}(?:显示|展示)时间|(?:显示|展示)时间.{0,16}叙事时间)/.test(row)
+            && /\d{4}(?:年\d{1,2}月\d{1,2}日|[-/]\d{1,2}[-/]\d{1,2})\s*\d{1,2}[:：]\d{2}/.test(row));
+        const taskLabel = earlyRows.some(row => /^(?:(?:本轮|本次|当前|现在)(?:是|为|[:：])?\s*)?(?:角色)?主动联系任务[。.!！]?$/u.test(row));
+        const baseline = earlyRows.some(row => /^(?:距离|上一轮|上次).{0,15}计时基准(?:消息)?/.test(row) && /\d{1,2}[:：]\d{2}/.test(row));
+        const physicalLead = prefix.trimEnd();
+        const dispatchStart = physicalLead.lastIndexOf("\n") + 1;
+        const dispatchRow = physicalLead.slice(dispatchStart);
+        const dispatchAt = dispatchStart + Math.max(0,dispatchRow.search(/\S/));
+        const dispatch = !/^(?: {4}| {0,3}\t|\s*>)/.test(dispatchRow)
+            && !literals.some(r=>r.start<=dispatchAt && dispatchAt<r.end)
+            && positiveRehearsalDispatch(dispatchRow.trim());
+        const auditedOutside = allRows.some(row => /(?:字数|字符数|字符长度|character\s+counts?).{0,100}\d|\d+\s*(?:个?(?:字|字符)|chars?|characters?)/i.test(row));
+        const schemaMatches = !expectedFields || (expectedFields.length === fields.length && fields.every((f,i) => f.name === expectedFields[i]));
+        if (pairedRehearsal && liveClock && taskLabel && baseline && dispatch && auditedOutside && schemaMatches) {
+            // Keep the terminal reply and the entire preceding rehearsal byte-for-byte.
+            return { prefix, suffix: text.slice(last.start).trim() };
+        }
+    }
+    if (speech.length < 2) return undefined;
 
     // Proof A: independently rehearsed field schema + populated rows +
     // verbatim dialogue echoes. No dependency on the model's handoff phrase.

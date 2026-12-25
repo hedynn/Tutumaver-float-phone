@@ -1,4 +1,4 @@
-import { readCompleteChatReply } from "../../../lib/chat-reply-filter.ts";
+import { readCompleteChatReply, isScheduledPushReply } from "../../../lib/chat-reply-filter.ts";
 import { stripHallucinatedTimestamps } from "../../../lib/chat-timestamp.ts";
 import { chatProtocolRegions,isChatProtocolStart,extractChatDisplayRegions,readOnlineThinkingEnvelope } from "../../../lib/chat-literal-regions.ts";
 // 离线推送·兜底生成执行器（Supabase Edge Function 版）
@@ -370,7 +370,7 @@ Deno.serve(async (req: Request) => {
     const requestedMode=payload.merge?.replyStatusMode;
     const replyMode=requestedMode==="off"||requestedMode==="native"||requestedMode==="custom"?requestedMode:undefined;
     const replyFields=Array.isArray(payload.merge?.replyStatusFields)&&payload.merge.replyStatusFields.every((f:unknown)=>typeof f==="string")?payload.merge.replyStatusFields as string[]:undefined;
-    const reply=readCompleteChatReply(rawProviderText,replyMode,replyFields,{characterName:payload.merge?.characterName,userName:payload.merge?.userName});
+    const reply=readCompleteChatReply(rawProviderText,replyMode,replyFields,{characterName:payload.merge?.characterName,userName:payload.merge?.userName}, (job.kind==="timed_task"||job.kind==="followup") && isScheduledPushReply(job.trigger_key));
     const tagged=typeof payload.merge?.replyThinkingTag==="string"
         ? readOnlineThinkingEnvelope(reply.text,payload.merge.replyThinkingTag) : null;
     const reasoningText=tagged?tagged.thinking:providerReasoning;

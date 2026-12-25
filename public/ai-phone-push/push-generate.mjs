@@ -204,7 +204,14 @@ function balancedBrackets(body) {
   }
   return open === 0;
 }
-function recoverRehearsedCustomReply(text, isInstructional, isExample, expectedFields, names, plannedProvenance = false) {
+function positiveRehearsalDispatch(line) {
+  const clause = /^(?:好(?:的)?[，,]\s*)?(?:(?:现在|接下来|准备|开始|立即|马上|直接|连续)\s*)+(?:调用|执行)\s*(?:[一二两三四五六七八九十\d]+次\s*)?(?:`append_chunk`|append_chunk)(?:\s*工具)?(?:\s*[一二两三四五六七八九十\d]+次(?:连续)?(?:发完|发送完毕|执行|调用)?)?/i.exec(line);
+  if (!clause) return false;
+  const rest = line.slice(clause[0].length).trim();
+  if (!rest || /^(?:(?:即可|发完|发送完毕)\s*)?[。.!！]?$/.test(rest)) return true;
+  return /^[，,；;。.!！]\s*(?:(?:绝不|不)(?:再)?把(?:草稿|思考过程|排版检查)(?:放进|写入|混入)\s*(?:`content`|content|正文|输出)|把(?:草稿|思考过程|排版检查)(?:留在|保留在)\s*(?:草稿|思考|推理))(?:[。.!！])?$/i.test(rest);
+}
+function recoverRehearsedCustomReply(text, isInstructional, isExample, expectedFields, names, plannedProvenance = false, trustedScheduledReview = false) {
   if (!text.includes("[\u72B6\u6001\u680F]") || !text.includes("[/\u72B6\u6001\u680F]")) return void 0;
   const literals = chatLiteralRegions(maskFaceBackticks(text));
   const matches = scanPanels(text);
@@ -221,7 +228,6 @@ function recoverRehearsedCustomReply(text, isInstructional, isExample, expectedF
   if (/^[>`~<]/.test(lead) || lead.startsWith("[") && !/^\[(?:引用|表情包|照片|图片|语音)[:：]/.test(lead)) return void 0;
   if (/^[”’」』"']$/.test(body.split(/\r?\n/).at(-1)?.trim() || "")) return void 0;
   const speech = [...new Set(body.split(/\r?\n/).map((row) => row.trim()).filter((row) => row.length >= 4 && !/^[\[<>`~]/.test(row)))];
-  if (speech.length < 2) return void 0;
   if (matches.some((m) => {
     if (m.end > last.start || literals.some((r) => r.start <= m.start && m.start < r.end)) return false;
     const previous = panel(m.raw);
@@ -261,6 +267,32 @@ function recoverRehearsedCustomReply(text, isInstructional, isExample, expectedF
     const rows = text.slice(since, last.start).split(/\r?\n/).map((row) => row.trim()).filter(Boolean);
     return !rows.some((row) => /^[>“‘「『"'`~]/.test(row) || /^\[\/?状态栏\]/.test(row) || isInstructional(row) || isExample(row) || negativeTransition(row));
   };
+  if (trustedScheduledReview) {
+    const normalized = (value) => value.replace(/\r\n/g, "\n").trim();
+    const literalValue = (r) => normalized(text.slice(r.start, r.end).split(/\r?\n/).slice(1, -1).join("\n"));
+    const topLevelFence = (r) => plainFence(r) && !literals.some((outer) => outer !== r && outer.start < r.start && r.end <= outer.end);
+    const exactPanels = literals.filter((r) => topLevelFence(r) && r.end <= last.start && literalValue(r) === normalized(last.raw));
+    const exactDialogue = literals.filter((r) => topLevelFence(r) && r.end <= last.start && literalValue(r) === normalized(body));
+    const pairedRehearsal = exactPanels.some((p) => exactDialogue.some((d) => p.end < d.start));
+    const earlyRows = [...prefix.matchAll(/^[^\n]+/gm)].filter((m) => {
+      const row = m[0], at = m.index + Math.max(0, row.search(/\S/));
+      return !/^(?: {4}| {0,3}\t|\s*[>“‘「『"'`~])/.test(row) && !literals.some((r) => r.start <= at && at < r.end);
+    }).map((m) => m[0].trim()).filter(Boolean).slice(0, 12);
+    const liveClock = earlyRows.some((row) => /^(?:当前|本轮|本次).{0,24}(?:叙事时间.{0,16}(?:显示|展示)时间|(?:显示|展示)时间.{0,16}叙事时间)/.test(row) && /\d{4}(?:年\d{1,2}月\d{1,2}日|[-/]\d{1,2}[-/]\d{1,2})\s*\d{1,2}[:：]\d{2}/.test(row));
+    const taskLabel = earlyRows.some((row) => /^(?:(?:本轮|本次|当前|现在)(?:是|为|[:：])?\s*)?(?:角色)?主动联系任务[。.!！]?$/u.test(row));
+    const baseline = earlyRows.some((row) => /^(?:距离|上一轮|上次).{0,15}计时基准(?:消息)?/.test(row) && /\d{1,2}[:：]\d{2}/.test(row));
+    const physicalLead = prefix.trimEnd();
+    const dispatchStart = physicalLead.lastIndexOf("\n") + 1;
+    const dispatchRow = physicalLead.slice(dispatchStart);
+    const dispatchAt = dispatchStart + Math.max(0, dispatchRow.search(/\S/));
+    const dispatch = !/^(?: {4}| {0,3}\t|\s*>)/.test(dispatchRow) && !literals.some((r) => r.start <= dispatchAt && dispatchAt < r.end) && positiveRehearsalDispatch(dispatchRow.trim());
+    const auditedOutside = allRows.some((row) => /(?:字数|字符数|字符长度|character\s+counts?).{0,100}\d|\d+\s*(?:个?(?:字|字符)|chars?|characters?)/i.test(row));
+    const schemaMatches = !expectedFields || expectedFields.length === fields.length && fields.every((f, i) => f.name === expectedFields[i]);
+    if (pairedRehearsal && liveClock && taskLabel && baseline && dispatch && auditedOutside && schemaMatches) {
+      return { prefix, suffix: text.slice(last.start).trim() };
+    }
+  }
+  if (speech.length < 2) return void 0;
   const templates = literals.filter((r) => plainFence(r) && r.end <= last.start).filter((r) => {
     const parsed = panel(text.slice(r.start, r.end).split(/\r?\n/).slice(1, -1).join("\n"));
     return parsed && sameNames(parsed, fields) && parsed.every((f) => !f.value);
@@ -406,15 +438,8 @@ function rehearsalDispatch(line) {
   const clause = line.trim().replace(/[。.!！:：]$/, "").split(/[。！？!?]/).pop()?.trim() || "";
   return /^(?:(?:立即|马上|现在|接下来|开始|连续)\s*)*(?:调用|执行)\s*[`'"]?append_chunk[`'"]?(?:\s*工具)?$/i.test(clause) || sequencedAppend.test(line);
 }
-function positiveRehearsalDispatch(line) {
-  const clause = /^(?:好(?:的)?[，,]\s*)?(?:(?:现在|接下来|准备|开始|立即|马上|直接|连续)\s*)+(?:调用|执行)\s*(?:`append_chunk`|append_chunk)(?:\s*工具)?(?:\s*[一二两三四五六七八九十\d]+次(?:连续)?(?:发完|发送完毕|执行|调用)?)?/i.exec(line);
-  if (!clause) return false;
-  const rest = line.slice(clause[0].length).trim();
-  if (!rest || /^[。.!！]$/.test(rest)) return true;
-  return /^[，,；;。.!！]\s*(?:(?:绝不|不)(?:再)?把(?:草稿|思考过程|排版检查)(?:放进|写入|混入)\s*(?:`content`|content|正文|输出)|把(?:草稿|思考过程|排版检查)(?:留在|保留在)\s*(?:草稿|思考|推理))(?:[。.!！])?$/i.test(rest);
-}
 function userInstructionalWrapper(heading) {
-  return /^你(?:可以|只需|需要|应该|应当|先).{0,60}(?:格式|模板|示例|例子|接口|代码|步骤).{0,35}(?:保存|复制|照着|照做|使用|填写|执行|尝试)/.test(heading) || /^(?:这是|以下|下面).{0,30}(?:给你|供你).{0,35}(?:格式|模板|示例|例子|样例|教程)/.test(heading) || /^(?:这(?:一)?段|以下(?:内容)?|下面(?:内容)?)(?:(?:仅|只)(?:是|作)|是|为|属于).{0,20}(?:教程|教学|演示|示例|插件日志|原始日志|引用原文)(?=[。，,；;：:！？!?\s]|$)/.test(heading) || /^(?:以下|下面)(?:的)?(?:原始内容|原文|日志|原始回复)(?:请你|供你)(?:逐段|逐条)?(?:核对|检查|阅读|参考)/.test(heading);
+  return /^(?:以下|下面|这里|这是|这段|我).{0,40}(?:错误日志|调试记录|聊天备份|原始日志|排查日志|运行日志|历史回复|原始回复).{0,35}(?:请看|给你|解释|供你|复制|原样|留档|核对|如下|[：:])/.test(heading) || /^你(?:可以|只需|需要|应该|应当|先).{0,60}(?:格式|模板|示例|例子|接口|代码|步骤).{0,35}(?:保存|复制|照着|照做|使用|填写|执行|尝试)/.test(heading) || /^(?:这是|以下|下面).{0,30}(?:给你|供你).{0,35}(?:格式|模板|示例|例子|样例|教程)/.test(heading) || /^(?:这(?:一)?段|以下(?:内容)?|下面(?:内容)?)(?:(?:仅|只)(?:是|作)|是|为|属于).{0,20}(?:教程|教学|演示|示例|插件日志|原始日志|引用原文)(?=[。，,；;：:！？!?\s]|$)/.test(heading) || /^(?:以下|下面)(?:的)?(?:原始内容|原文|日志|原始回复)(?:请你|供你)(?:逐段|逐条)?(?:核对|检查|阅读|参考)/.test(heading);
 }
 var roleTask = /^(?:本轮|当前)(?:的)?任务\s*(?:是|为|[:：])\s*角色主动联系任务/;
 var currentClock = /^(?:时间|(?:本轮|当前|系统|当地)(?:系统)?时间|(?:current|local|system)\s+time)\s*[:：]\s*\d/i;
@@ -519,7 +544,7 @@ function echoesCountedRehearsal(suffix, prefix) {
   }
   return false;
 }
-function finalReply(text, kind, statusMode, groupSpeakers, correlatedLettersRequest = false) {
+function finalReply(text, kind, statusMode, groupSpeakers, trustedScheduledReview = false) {
   const transcript = kind === "transcript" || kind === "clock" || kind === "structural";
   const expandedGrammar = kind === "clock" || kind === "structural" || !!groupSpeakers;
   const lines = text.match(/[^\n]*\n|[^\n]+$/g) || [];
@@ -531,7 +556,7 @@ function finalReply(text, kind, statusMode, groupSpeakers, correlatedLettersRequ
   const firstHeading = text.trimStart().split(/\r?\n/, 1)[0];
   const canUseNumbered = structural && !groupSpeakers && statusMode === "custom" && (metaReviewOpening.test(firstHeading) || openingKind(normalizedPrefix(firstHeading), true) !== null);
   const canUseExactRehearsal = structural && !groupSpeakers && statusMode === "custom" && leadingClock.test(firstHeading) && datedClock.test(firstHeading);
-  const canUseTaskRehearsal = correlatedLettersRequest && structural && !groupSpeakers && statusMode === "custom" && hasPlannedTaskProvenance(text);
+  const canUseTaskRehearsal = trustedScheduledReview && structural && !groupSpeakers && statusMode === "custom" && hasPlannedTaskProvenance(text);
   const literals = chatLiteralRegions((canUseNumbered || canUseExactRehearsal || canUseTaskRehearsal) && text.split(/\r?\n/).some((line) => numberedChunk.test(line.trim())) ? maskFaceBackticks(text) : text);
   const rehearsals = [];
   let rehearsalLabel;
@@ -682,7 +707,7 @@ function finalReply(text, kind, statusMode, groupSpeakers, correlatedLettersRequ
   });
   return { ...valid.length === 1 && valid[0], sawDraftStructure };
 }
-function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, groupSpeakers, correlatedLettersRequest = false, expectedStatusFields, contextNames) {
+function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, groupSpeakers, correlatedLettersRequest = false, expectedStatusFields, contextNames, trustedScheduledReview = correlatedLettersRequest) {
   let checking = enabled;
   let inspectWhole = enabled && recoverLocalDraft;
   const gateCustomPreview = inspectWhole && statusMode === "custom" && !groupSpeakers;
@@ -772,8 +797,8 @@ function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, g
       if (inspectWhole && checking) source = pending;
       if (inspectWhole && !intactFormalLead(source)) {
         const firstHeading = source.trimStart().split(/\r?\n/, 1)[0];
-        const structure = statusMode === "custom" && !groupSpeakers && !teachingOpening.test(firstHeading) && !directTeaching.test(firstHeading) && !userInstructionalWrapper(firstHeading) ? recoverRehearsedCustomReply(source, (line) => directTeaching.test(line) || userInstructionalWrapper(line), (line) => teachingOpening.test(line), expectedStatusFields, contextNames, correlatedLettersRequest && hasPlannedTaskProvenance(source)) : void 0;
-        const found = structure ?? (/append_chunk|最终|正式|final\s+(?:answer|response)/i.test(source) ? finalReply(source, "structural", statusMode, groupSpeakers, correlatedLettersRequest) : void 0);
+        const structure = statusMode === "custom" && !groupSpeakers && !teachingOpening.test(firstHeading) && !directTeaching.test(firstHeading) && !userInstructionalWrapper(firstHeading) ? recoverRehearsedCustomReply(source, (line) => directTeaching.test(line) || userInstructionalWrapper(line), (line) => teachingOpening.test(line), expectedStatusFields, contextNames, trustedScheduledReview && hasPlannedTaskProvenance(source), trustedScheduledReview) : void 0;
+        const found = structure ?? (/append_chunk|最终|正式|final\s+(?:answer|response)/i.test(source) ? finalReply(source, "structural", statusMode, groupSpeakers, trustedScheduledReview) : void 0);
         if (found?.suffix && found.prefix) {
           original = source;
           recoveredDraft = found.prefix;
@@ -802,9 +827,9 @@ function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, g
     }
   };
 }
-function readCompleteChatReply(raw, mode, expectedStatusFields, contextNames) {
+function readCompleteChatReply(raw, mode, expectedStatusFields, contextNames, trustedScheduledReview = false) {
   const inferredMode = mode ?? (/\[状态栏\][\s\S]*?\[\/状态栏\]/.test(raw) ? "custom" : void 0);
-  const filter = createChatReplyFilter(true, inferredMode, true, void 0, false, expectedStatusFields, contextNames);
+  const filter = createChatReplyFilter(true, inferredMode, true, void 0, false, expectedStatusFields, contextNames, trustedScheduledReview);
   const head = filter.push(raw);
   const tail = filter.flush();
   return {
@@ -813,6 +838,9 @@ function readCompleteChatReply(raw, mode, expectedStatusFields, contextNames) {
     unresolved: filter.unresolvedDraft,
     original: filter.original
   };
+}
+function isScheduledPushReply(triggerKey) {
+  return /^(?:followup|timedwake|idle|periodcare):[^\s]+$/.test(triggerKey ?? "");
 }
 
 // supabase/functions/push-generate/index.ts
@@ -1110,7 +1138,7 @@ Deno.serve(async (req) => {
       const requestedMode = payload.merge?.replyStatusMode;
       const replyMode = requestedMode === "off" || requestedMode === "native" || requestedMode === "custom" ? requestedMode : void 0;
       const replyFields = Array.isArray(payload.merge?.replyStatusFields) && payload.merge.replyStatusFields.every((f) => typeof f === "string") ? payload.merge.replyStatusFields : void 0;
-      const reply = readCompleteChatReply(rawProviderText, replyMode, replyFields, { characterName: payload.merge?.characterName, userName: payload.merge?.userName });
+      const reply = readCompleteChatReply(rawProviderText, replyMode, replyFields, { characterName: payload.merge?.characterName, userName: payload.merge?.userName }, (job.kind === "timed_task" || job.kind === "followup") && isScheduledPushReply(job.trigger_key));
       const tagged = typeof payload.merge?.replyThinkingTag === "string" ? readOnlineThinkingEnvelope(reply.text, payload.merge.replyThinkingTag) : null;
       const reasoningText = tagged ? tagged.thinking : providerReasoning;
       let rawText = stripHallucinatedTimestamps(tagged?.text ?? reply.text).trim();

@@ -51,3 +51,12 @@ const schemaPlan=[
     "",
 ].join("\n");
 Object.assign(module.exports,{schemaNames,schemaContract,schemaPanel,schemaBody,schemaAnswer,schemaPlan,contextNames});
+
+// Exact split rehearsal from a scheduled turn, synthetic text only.
+const proactivePrefix=[
+    "录入信息提示：","现在是主动联系任务。","当前气泡显示时间和叙事时间：2030年1月6日16:16，星期五。",
+    "距离计时基准消息（13:24）：2小时51分钟。","核对字数：","让我们精确数一下Chunk 1的字数：",
+    "```",schemaPanel,"```","总计：40个字符。","Chunk 2（正文部分）：","```",schemaBody,"```",
+    "直接连续调用两次 `append_chunk` 即可。","",
+].join("\n");
+Object.assign(module.exports,{proactivePrefix,proactiveRaw:proactivePrefix+schemaAnswer});

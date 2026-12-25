@@ -566,3 +566,62 @@ for(const bad of [
     candidate+"\n"+schemaFence+terminalAnswer,
 ]) assert.equal(structural(bad,7).answer,bad);
 console.log("PASS trusted contract and participants, weak-outline negative cases, ambiguity and unclosed markers.");
+
+// Provider rehearses the complete status and body in independent literal
+// blocks, then repeats them as actual output. Synthetic counterpart of a
+// new proactive report: no protocol XML or fixed opening heading is needed.
+{
+    const names=["心情","地点","天气","计划"];
+    const panel=["[状态栏]","心情=轻松","地点=书店","天气=晴","计划=去喝咖啡","[/状态栏]"].join("\n");
+    const body="我刚看完书。\n\n[表情包:微笑]\n\n等你一起去买咖啡。";
+    const answer=panel+"\n\n"+body;
+    const kickoff=["录入信息提示：","现在是主动联系任务。","当前气泡显示时间和叙事时间：2030年1月6日16:16，星期五。","距离计时基准消息（13:24）：2小时51分钟。"].join("\n");
+    const rehearsal=[kickoff,"核对规则和约束：","状态栏字段和顺序需要核对。","先检查长度：","让我们精确数一下Chunk 1的字数：","```",panel,"```","总计：40个字符。","Chunk 2（正文部分）：","```",body,"```","确认表情包名称。",""].join("\n");
+    const handoff="直接连续调用两次 `append_chunk` 即可。\n";
+    const raw=rehearsal+handoff+answer;
+    for(const input of [raw,raw.replaceAll("\n","\r\n")]) {
+        const boundary=input.lastIndexOf("\n[状态栏]")+1;
+        for(const correlated of [false,true])for(const size of [1,13,511,input.length]){
+            const r=structural(input,size,"custom",undefined,correlated,names);
+            assert.equal(r.answer,correlated?input.slice(boundary):input);assert.equal(r.draft,correlated?input.slice(0,boundary):undefined);
+            if(correlated)assert.equal(r.original,input);assert.equal(r.provisional,"");
+        }
+    }
+    // A normal response, altered/reordered rehearsal, quoted example, missing
+    // time provenance, wrong selected schema or negative dispatch stays intact.
+    for(const variant of [
+        "下面给你演示这个教程。\n"+raw,
+        "以下是我整理出来的错误日志，请看：\n"+raw,
+        "这是调试记录，我们来解释它：\n"+raw,
+        "这是从旧聊天备份复制来的内容，照原样留档。\n"+raw,
+        raw.replace(kickoff,"`"+kickoff+"`"),
+        raw.replace("```\n"+panel+"\n```","<blockquote>\n```\n"+panel+"\n```\n</blockquote>"),
+        raw.replace("```\n"+body+"\n```","<blockquote>\n```\n"+body+"\n```\n</blockquote>"),
+        raw.replace("当前气泡显示时间和叙事时间：2030年1月6日16:16，星期五。","“当前气泡显示时间和叙事时间：2030年1月6日16:16，星期五。”"),
+        raw.replace("核对规则和约束：","下面给你演示如何使用 append_chunk 的教程。"),
+        raw.replace("现在是主动联系任务。","想象这里是一个主动联系任务。"),
+        raw.replace("距离计时基准消息（13:24）：2小时51分钟。","基准不明。"),
+        raw.replace("当前气泡显示时间和叙事时间：2030年1月6日16:16，星期五。","来自教程的一个时间。"),
+        raw.replace(handoff,"不要调用两次 `append_chunk`。\n"),
+        raw.replace(handoff,"如何连续调用两次 `append_chunk`？\n"),
+        rehearsal+handoff+"<blockquote>以下只是范例，不要发送。</blockquote>\n"+answer,
+        rehearsal+handoff+"```\n以下只是范例，不要发送。\n```\n"+answer,
+        rehearsal+handoff+answer.replace("晴","雨"),
+        rehearsal+handoff+answer.replace("咖啡","茶"),
+        rehearsal+handoff+"```\n"+answer+"\n```",
+        answer+"\n"+raw,
+        raw+"\n\n"+answer,
+    ])for(const correlated of [false,true]){
+        const r=structural(variant,7,"custom",undefined,correlated,names);
+        assert.equal(r.answer,variant);assert.equal(r.draft,undefined);
+    }
+    assert.equal(structural(raw,7,"custom",undefined,true,["气温","地点","天气","计划"]).answer,raw);
+    for(const shortBody of ["我到家了。","[表情包:微笑]"]){
+        const shortRaw=raw.replaceAll(body,shortBody);
+        const shortResult=structural(shortRaw,1,"custom",undefined,true,names);
+        assert.equal(shortResult.answer,panel+"\n\n"+shortBody);
+        assert.equal(shortResult.draft,rehearsal.replaceAll(body,shortBody)+handoff);
+    }
+    assert.equal(structural(answer,7,"custom",undefined,true,names).answer,answer);
+}
+console.log("PASS proactive exact split rehearsal, complete draft retention and terminal boundary.");

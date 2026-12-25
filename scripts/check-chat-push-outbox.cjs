@@ -2,7 +2,7 @@
 // and delivery acknowledgement are mocked; no network or real archives.
 const assert=require("node:assert/strict"),{build}=require("esbuild"),{JSDOM}=require("jsdom");
 require("fake-indexeddb/auto");
-const {schemaNames,schemaAnswer,schemaPlan,contextNames}=require("./chat-planned-rehearsal-fixtures.cjs");
+const {schemaNames,schemaAnswer,schemaPlan,contextNames,proactivePrefix,proactiveRaw,plannedAnswer,plannedFencedDraft,positiveHandoff}=require("./chat-planned-rehearsal-fixtures.cjs");
 const dom=new JSDOM("<main></main>",{url:"https://fixture.invalid"});
 for(const key of ["window","document","localStorage","CustomEvent","StorageEvent","Event"])global[key]=key==="window"?dom.window:dom.window[key];
 window.indexedDB=indexedDB;
@@ -31,7 +31,7 @@ const mod={exports:{}};new Function("require","module","exports",bundle.outputFi
  await a.hydrateKvDb();await a.hydrateSettingsDb();await a.hydrateChatStorage();
  a.saveFollowUpConfig({...a.loadFollowUpConfig(),enabled:false});
  const stamp=new Date().toISOString();
- const ids=["legacy","new","blocked","blocked-other","normal-match","normal-other","legacy-v1-untouched"];
+ const ids=["legacy","new","blocked","blocked-other","normal-match","normal-other","legacy-v1-untouched","legacy-v1-proactive","legacy-v1-planned"];
  a.saveCharacters(ids.map(id=>({id:"char-"+id,name:"样本-"+id,avatar:null,persona:"",createdAt:stamp,updatedAt:stamp})));
  a.saveChatSessions(ids.map(id=>({id,contactId:"char-"+id,name:"样本-"+id,isGroup:false,createdAt:stamp,updatedAt:stamp})));
  const anchors={};for(const id of ids){
@@ -64,6 +64,12 @@ const mod={exports:{}};new Function("require","module","exports",bundle.outputFi
  const oldV1=entries.find(e=>e.id==="legacy-v1-untouched");
  oldV1.raw_text=schemaPlan+schemaAnswer;
  oldV1.meta={sessionId:oldV1.session_id,replyAfterLocalMessageId:anchors[oldV1.session_id],replyBoundaryV1:true,replyStatusMode:"custom",replyStatusFields:schemaNames,rawProviderText:oldV1.raw_text,...contextNames};
+ const proactive=entries.find(e=>e.id==="legacy-v1-proactive");
+ proactive.trigger_key="idle:fixture:1";proactive.raw_text=proactiveRaw;
+ proactive.meta={sessionId:proactive.session_id,replyAfterLocalMessageId:anchors[proactive.session_id],replyBoundaryV1:true,replyStatusMode:"custom",replyStatusFields:schemaNames,rawProviderText:proactiveRaw};
+ const planned=entries.find(e=>e.id==="legacy-v1-planned");
+ planned.trigger_key="timedwake:fixture";planned.raw_text=plannedFencedDraft+positiveHandoff+plannedAnswer;
+ planned.meta={sessionId:planned.session_id,replyAfterLocalMessageId:anchors[planned.session_id],replyBoundaryV1:true,replyStatusMode:"custom",rawProviderText:planned.raw_text};
  global.__delivered=new Set();
  global.__testOutbox=async(_,init)=>{
    if(init?.method==="POST"){const removed=JSON.parse(init.body).ids;entries=entries.filter(e=>!removed.includes(e.id));return new Response('{"ok":true}');}
@@ -84,6 +90,14 @@ const mod={exports:{}};new Function("require","module","exports",bundle.outputFi
  assert.equal(oldRows[0].rawResponseText,schemaAnswer);
  assert.equal(oldRows[0].statusPanel,schemaAnswer.split("[/状态栏]")[0].split("[状态栏]")[1].trim());
  assert.deepEqual(oldRows.map(m=>m.mediaType||m.content),["我已经到书店了。","要不要一起来挑书？","sticker"]);
+ const proactiveRows=a.loadChatMessages("legacy-v1-proactive").filter(m=>m.role==="assistant");
+ assert.equal(proactiveRows.length,3);assert.equal(proactiveRows[0].recoveredDraftText,proactivePrefix);
+ assert.equal(proactiveRows[0].rawResponseText,schemaAnswer);
+ assert.deepEqual(proactiveRows.map(m=>m.mediaType||m.content),["我已经到书店了。","要不要一起来挑书？","sticker"]);
+ const plannedRows=a.loadChatMessages("legacy-v1-planned").filter(m=>m.role==="assistant");
+ assert.equal(plannedRows.length,3);assert.equal(plannedRows[0].recoveredDraftText,plannedFencedDraft+positiveHandoff);
+ assert.equal(plannedRows[0].rawResponseText,plannedAnswer);
+ assert.deepEqual(plannedRows.map(m=>m.mediaType||m.content),["我已经到站了。","sticker","记得带伞。"]);
  for(const id of ["blocked","blocked-other"])assert.equal(a.loadChatMessages(id).filter(m=>m.role==="assistant").length,0);
  assert.equal(a.loadFollowUpSchedule("blocked"),null,"quarantined completed same round cannot fire again locally");
  assert.equal(a.loadFollowUpSchedule("blocked-other").count,1,"different pending round stays scheduled");
