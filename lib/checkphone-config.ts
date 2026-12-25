@@ -46,6 +46,8 @@ export type CheckPhoneSnapshot<AppPayload = unknown> = {
   generatedAt: string;
   updatedAt: string;
   summary?: string;
+  /** Last as-of calendar day for recall-generated virtual state; null means ordinary current generation. */
+  historicalStateAt?: string | null;
   payload: AppPayload;
 };
 
@@ -298,6 +300,8 @@ export type CheckPhoneShoppingProduct = {
 
 export type CheckPhoneShoppingCartItem = CheckPhoneShoppingProduct & {
   quantityLabel: string;
+  /** Read-only recalled cart entry, excluded from the current cart and totals. */
+  historicalCartArchive?: boolean;
 };
 
 export type CheckPhoneShoppingOrderItem = {

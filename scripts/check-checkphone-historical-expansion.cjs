@@ -5,7 +5,8 @@ const date={};new Function("exports",ts.transpileModule(fs.readFileSync("lib/che
 const out={};new Function("exports","require",ts.transpileModule(fs.readFileSync("lib/checkphone-historical-run.ts","utf8"),{compilerOptions}).outputText)(out,id=>{assert.equal(id,"./checkphone-record-date");return date;});
 const {appendCheckPhoneHistoricalRun:merge,supportsCheckPhoneHistoricalRun:supports,checkPhoneHistoricalDayFromId:day}=out;
 const p={start:"2026-11-01",end:"2026-11-30"},dated="2026-11-10",late="2026-12-01";
-const r=(app,old,incoming)=>merge(app,old?{payload:old}:null,incoming,p);
+const policy={allowNpcName:n=>!!n&&!["用户","角色","真实好友"].includes(n),allowGroupName:n=>!!n&&n!=="真实群",isOwnerName:n=>n==="角色"};
+const r=(app,old,incoming)=>merge(app,old?{payload:old}:null,incoming,p,policy);
 const existing={id:"old",title:"旧条目",body:"保留",caption:"保留",createdAt:"2026-12-01"};
 const profile={name:"现有角色",handle:"旧账号"};
 const titles=(x)=>x.map(r=>r.title);
@@ -20,7 +21,7 @@ assert.equal(q.added,3);assert.equal(q.payload.nativeRefs[0].id,"actual");assert
 assert.equal(q.payload.watchHistory[1].videoId,undefined);assert.equal(q.payload.watchHistory[1].liveId,undefined);assert.equal(q.payload.watchLater.length,2);assert.equal(q.payload.likedVideos.length,2);assert.equal(q.payload.watchLater[1].videoId,undefined);assert.notEqual(q.payload.watchLater[1].id,q.payload.likedVideos[1].id);
 q=r("steam",{profile,recentlyPlayed:[existing],library:[{id:"g",title:"现有游戏",progressPercent:85}],wishlist:[existing]},
  {recentlyPlayed:[{id:"g",title:"新玩法",note:"另一关",lastPlayedAt:dated},{id:"x",title:"现有游戏",lastPlayedAt:dated,progressPercent:1}],library:[{id:"g",title:"现有游戏",lastPlayedAt:dated,progressPercent:12},{id:"l",title:"旧库新游戏",lastPlayedAt:dated}],wishlist:[{id:"n",title:"想玩旧游戏"},{id:"dup",title:"新玩法"}]});
-assert.equal(q.payload.library[0].progressPercent,85);assert.equal(q.payload.profile,profile);assert.equal(q.added,3);assert.equal(q.payload.recentlyPlayed.length,2);assert.equal(q.payload.library.length,2);assert.equal(q.payload.wishlist.length,2);
+assert.equal(q.payload.library[0].progressPercent,85);assert.equal(q.payload.profile,profile);assert.equal(q.added,5);assert.equal(q.payload.recentlyPlayed.length,3);assert.equal(q.payload.library.length,2);assert.equal(q.payload.wishlist.length,3);
 const book={id:"old-book",title:"老书",author:"作者",progressLabel:"80%"};
 q=r("reading",{profile,currentBooks:[book],libraryBooks:[],highlights:[existing],notes:[]},{
  currentBooks:[{...book,id:"model",progressLabel:"20%"}],
@@ -31,7 +32,7 @@ q=r("reading",{profile,currentBooks:[book],libraryBooks:[],highlights:[existing]
  {id:"orphan",bookId:"none",title:"孤立",body:"不落库",updatedLabel:dated}],
 });
 assert.equal(q.added,4);assert.equal(q.payload.currentBooks[0],book);assert.equal(q.payload.notes[0].bookId,book.id);assert.equal(q.payload.notes[1].bookId,q.payload.libraryBooks[0].id);
-assert.equal(q.payload.libraryBooks[0].progressLabel,"未记录");assert.equal(q.payload.highlights[1].bookId,q.payload.libraryBooks[0].id);assert.deepEqual(q.payload.highlights[1].historicalPeriod,p);
+assert.equal(q.payload.libraryBooks[0].progressLabel,"30%");assert.equal(q.payload.highlights[1].bookId,q.payload.libraryBooks[0].id);assert.deepEqual(q.payload.highlights[1].historicalPeriod,p);
 const track={id:"t1",title:"旧歌一首",artist:"某人"};
 q=r("music",{profile,recentTracks:[{...track,id:"real-old"}],likedTracks:[],playlists:[],nowPlayingTrackId:"real-old"},{
  recentTracks:[track,{id:"t2",title:"另一首",artist:"某二"}],likedTracks:[{id:"favorite",title:"喜欢的一首",artist:"某三"}],playlists:[{id:"list",title:"那时常听",trackIds:["t1","t2","favorite","dangling"]}],nowPlayingTrackId:"t2",
@@ -70,3 +71,68 @@ assert.equal(q.added,2);assert.equal(q.payload.orders[0],existing);assert.equal(
 assert(!r("shopping",null,{orders:[existing],cartItems:[existing]}).payload.orders.length);
 assert.equal(r("shopping",q.payload,{recentlyViewed:[{id:"x",title:"纸盒",merchantLabel:"文具铺"}]}).added,0);
 console.log("PASS all 11 expanded local histories: in-range dates, refs/IDs, no future comments, no native writes/payment/DM imports, current data preserved, period-only rows stay undated.");
+
+const contactMsg=(id,authorName,direction,timeLabel=dated)=>({id,authorName,direction,timeLabel,text:"消息"+id});
+const inbox={id:"dm",name:"虚拟好友",type:"direct",tagLabel:"私信",unread:true,messages:[
+ contactMsg("1","虚拟好友","incoming"),contactMsg("2","角色","outgoing","2026-11-11 20:20"),
+ contactMsg("3","用户","incoming"),contactMsg("4","真实好友","incoming"),contactMsg("5","虚拟好友","incoming",late)]};
+for (const app of ["xiaohongshu","weibo"]){
+ const section=app==="xiaohongshu"?"homeNotes":"homePosts";
+ const incoming={profile:{name:"角色昵称",bio:"正常简介",followerCount:100},messageOverview:{likesCount:23},messageThreads:[inbox], [section]:[{id:"newpost",authorName:"博主",title:"标题",body:"正文",comments:[]}]};
+ if(app==="weibo")incoming.trendingTopics=[{id:"topic",title:"热搜",summary:"内容",relatedPostIds:["newpost","dangling"]}];
+ const q=r(app,null,incoming);
+ assert.equal(q.payload.profile,incoming.profile);assert.equal(q.payload.messageOverview,incoming.messageOverview);
+ const dm=q.payload.messageThreads[0];assert.equal(dm.messages.length,2);assert.equal(dm.unread,true);
+ assert.equal(dm.messages[1].timeLabel,"2026-11-11 20:20");
+ if(app==="weibo")assert.deepEqual(q.payload.trendingTopics[0].relatedPostIds,[q.payload.homePosts[0].id]);
+ const repeat=r(app,q.payload,incoming);assert.equal(repeat.added,0);
+ const older=r(app,q.payload,{profile:{name:"另一个"},messageThreads:[{...inbox,messages:[contactMsg("6","虚拟好友","incoming","2026-11-09")]}]});
+ assert.equal(older.payload.messageThreads[0].messages[0].text,"消息6");assert.equal(older.payload.profile,q.payload.profile);
+}
+const newBook={id:"old-book",title:"新书",author:"作者",progressLabel:"38%",status:"reading"};
+q=r("reading",null,{profile,currentBooks:[newBook],libraryBooks:[],highlights:[],notes:[]});
+assert.equal(q.payload.profile,profile);assert.equal(q.payload.currentBooks[0].progressLabel,"38%");assert.equal(q.payload.currentBooks[0].status,"reading");
+const cart={id:"cart",title:"旧纸",merchantLabel:"纸店",quantityLabel:"2",priceLabel:"8"};
+const shopOrder={id:"order",timeLabel:dated,statusLabel:"待发货",merchantLabel:"纸店",totalLabel:"8",summary:"纸单",items:[{id:"one",title:"纸"}],paymentRequestId:"do-not-import",notifyRecipient:true};
+q=r("shopping",null,{cartItems:[cart],orders:[shopOrder]});
+assert.equal(q.added,2);assert.equal(q.payload.cartItems[0].quantityLabel,"2");assert.equal(q.payload.orders[0].statusLabel,"待发货");
+assert(!q.payload.orders[0].paymentRequestId);assert(!q.payload.orders[0].notifyRecipient);
+const nextCart=r("shopping",q.payload,{cartItems:[{...cart,quantityLabel:"99"}]});
+assert.equal(nextCart.added,0);assert.equal(nextCart.payload.cartItems[0].quantityLabel,"2");
+const group={id:"g",name:"折纸",updatedAt:dated};
+const topic={id:"t",groupName:"折纸",title:"贴",body:"正文",createdAt:dated,comments:[]};
+q=r("douban",null,{profile,activities:[],myGroups:[group],repliedTopics:[topic],publishedTopics:[topic]});
+assert.equal(q.added,3);assert.equal(q.payload.myGroups.length,1);assert.equal(q.payload.repliedTopics.length,1);assert.notEqual(q.payload.repliedTopics[0].id,q.payload.publishedTopics[0].id);
+console.log("PASS first snapshot profiles, social inbox dates and identities, trend references, reading progress, historical local cart/order and Douban legacy sections.");
+
+// An emptied but still existing snapshot is equivalent to a first generation
+// for virtual current-state display, but existing nonempty later state wins.
+const emptyReading={profile,currentBooks:[],libraryBooks:[],notes:[],highlights:[]};
+const recoveredReading=r("reading",emptyReading,{profile,currentBooks:[newBook],libraryBooks:[newBook],notes:[],highlights:[]});
+assert.equal(recoveredReading.payload.currentBooks.length,1);
+assert.equal(recoveredReading.payload.libraryBooks.length,1);
+assert.equal(recoveredReading.payload.currentBooks[0].id,recoveredReading.payload.libraryBooks[0].id);
+assert.equal(recoveredReading.payload.currentBooks[0].progressLabel,"38%");
+const emptiedShop=r("shopping",{cartItems:[],orders:[],savedItems:[],recentlyViewed:[],recommendations:[]},{cartItems:[cart]});
+assert.equal(emptiedShop.payload.cartItems[0].historicalCartArchive,undefined);
+const laterShop=r("shopping",{cartItems:[],orders:[shopOrder],savedItems:[],recentlyViewed:[],recommendations:[]},{cartItems:[cart]});
+assert.equal(laterShop.payload.cartItems[0].historicalCartArchive,true);
+for(const app of ["xiaohongshu","weibo"]){
+ const a={...contactMsg("a","虚拟好友","incoming","2026-11-10 10:00"),text:"收到"};
+ const b={...a,id:"b",timeLabel:"2026-11-10 17:00"};
+ const response={profile:{name:"角色昵称"},messageThreads:[{...inbox,messages:[a,b]}]};
+ const first=r(app,null,response);
+ assert.equal(first.payload.messageThreads[0].messages.length,2);
+ assert.equal(r(app,first.payload,response).added,0);
+ assert.equal(r(app,first.payload,{...response,messageThreads:[{...inbox,messages:[{...a,id:"c",timeLabel:"2026-11-10"}]}]}).added,0);
+}
+const orderedComments={id:"post",caption:"图",imageDescription:"书",createdAt:"2026-11-10 18:00",comments:[
+ {id:"early",authorName:"网友",text:"尚未发帖",createdAt:"2026-11-10 09:00"},
+ {id:"a",authorName:"网友",text:"第一条",createdAt:"2026-11-10 19:00",replyToCommentId:"b"},
+ {id:"b",authorName:"作者",text:"第二条",createdAt:"2026-11-10 20:00",replyToCommentId:"a"}
+]};
+const chrono=r("instagram",null,{profile:{name:"角色"},posts:[orderedComments],highlights:[]});
+assert.equal(chrono.payload.posts[0].comments.length,2);
+assert.equal(chrono.payload.posts[0].comments[0].replyToCommentId,undefined);
+assert.equal(chrono.payload.posts[0].comments[1].replyToCommentId,chrono.payload.posts[0].comments[0].id);
+console.log("PASS emptied snapshot initialization, archive/current cart split, same-day distinct DMs, and known comment clock/reply chronology.");

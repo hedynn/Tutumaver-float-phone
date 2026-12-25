@@ -349,7 +349,6 @@ function FeatureArticle({item,site,title,body,label}:{item:SafariPageItem;site:I
   const blocks=rest?browserPageBlocks(rest):[];
   const missing=!item.content?.trim() && <p>这条记录没有保存网页正文。</p>;
   const sub=title.translation && <div className="rf-sub">{title.translation}</div>;
-  const source=site.host && !sameHeading(site.host,title.masthead) && <div className="rf-source">{site.host}</div>;
   const icon=<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M20 10.5c0 4.2-3.6 7.6-8 7.6-1 0-2-.2-2.9-.5L5 19l.8-3.4A7.2 7.2 0 0 1 4 10.5c0-4.2 3.6-7.5 8-7.5s8 3.3 8 7.5Z"/></svg>;
   return <div className="tutuma-reader" style={{"--c":sites[site.theme].color} as CSSProperties}><article className="rf-page" data-kind={site.theme}>
     {social ? <>
@@ -359,20 +358,20 @@ function FeatureArticle({item,site,title,body,label}:{item:SafariPageItem;site:I
         {topic && ![title.title,title.masthead].some(v=>sameHeading(v,topic)) && <div className="rf-topic">{featureText(topic)}</div>}
         <h1>{title.title}</h1>{sub}
       </div>{(blocks.length>0 || missing) && <div className="rf-post">{missing}<FeatureCopy blocks={blocks}/></div>}
-      {replies && <div className="rf-replies">{icon}回复 {replies}</div>}</div>{source}</div>
+      {replies && <div className="rf-replies">{icon}回复 {replies}</div>}</div></div>
     </> : <>
       <div className="rf-paper-head">
         {title.masthead && <div className="rf-paper-name">{title.masthead}</div>}
         <svg className="rf-paper-art" aria-hidden="true" viewBox="0 0 180 183" fill="none"><path d="M180 0H98L45 56l50 52 85-89z" fill="#e4e4e2"/><path d="m180 0-73 76 14 15 59-60" fill="#d8d9d7"/><path d="m180 42-57 59 39 42 18-20" fill="#e2e3e0"/><path d="M180 47 82 147m98-69-82 84m82-50-61 63" stroke="#d1d2cf"/><path d="m130 0-65 67m77-67-54 56m68-56-50 52" stroke="#f6f6f4" strokeWidth=".8"/></svg>
         <div className="rf-paper-lead">{(category||date) && <div className="rf-paper-meta">{category && <span>{category}</span>}{date && <span>{featureText(date)}</span>}</div>}
         <h1>{title.title}</h1>{sub}{intro && <p className="rf-intro">{featureText(intro)}</p>}</div>
-      </div><div className="rf-paper-body">{missing}<FeatureCopy blocks={blocks}/>{source}</div>
+      </div><div className="rf-paper-body">{missing}<FeatureCopy blocks={blocks}/></div>
     </>}
   </article></div>;
 }
 
 function ReaderFeature({item,site,title,body}:{item:SafariPageItem;site:Identity;title:ReturnType<typeof readReaderTitle>;body:string}) {
-  const {theme,host}=site;
+  const {theme}=site;
   const {icon:Icon,section,color}=sites[theme];
   const weather=theme==="weather";
   const smart=theme==="home";
@@ -433,7 +432,6 @@ function ReaderFeature({item,site,title,body}:{item:SafariPageItem;site:Identity
         {!compact && (category||section) && <div className="rf-index">{category||section}</div>}
         {!blocks.length && !item.content?.trim() && <p>这条记录没有保存网页正文。</p>}
         {!structured && <FeatureCopy blocks={blocks}/>}
-        {!compact && host && <div className="rf-source">{host}</div>}
       </section>
     </article>
   </div>;
@@ -452,7 +450,12 @@ function groupEditorialBlocks(blocks: PageBlock[]) {
 }
 
 type EditorialFact = {label: string;value: string};
-const movieField = /^\s*(片名|原名|类型|导演|编剧|主演|上映(?:日期|时间)?|片长|制片地区|语言)[：:]\s*(\S.*)$/;
+// Film metadata may use fully qualified labels in the model's saved text.
+const movieTitleFields = new Set(["片名","影片名","电影名","影片名称","电影名称"]);
+const movieGenreFields = new Set(["类型","题材","影片类型","电影类型","影片题材","电影题材"]);
+const movieField = new RegExp(`^\\s*(${[...movieTitleFields,...movieGenreFields].join("|")}|原名|导演|编剧|主演|上映(?:日期|时间)?|片长|制片地区|语言)\\s*[：:]\\s*(\\S.*)$`);
+// Only an explicit opening health field can be promoted to a fact row.
+const healthField = /^\s*(常见问题|问题焦点|核心问题|主要问题|核心病因|常见病因|病因|常见诱因|主要诱因|诱因|适用人群|适用症状|典型症状|常见症状|主要症状|症状表现|推荐方式|建议方式|护理方式|处理方式|应急处理|紧急处理|急救措施|处理建议|护理原则|护理建议|日常护理建议|日常护理|日常养护|居家护理|重点部位|用药建议|用药注意|禁忌事项|注意事项|就医建议|适用阶段|(?:急性期|恢复期|缓解期|康复期)(?:\s*[（(][^\r\n（）():：]{1,24}[）)])?)\s*[：:]\s*(?![^\r\n]*[|｜])(\S.*)$/;
 const restaurantField = /^\s*(地址|营业时间|人均(?:消费)?|菜系|适合|预订方式)[：:]\s*(\S.*)$/;
 const recipeField = /^\s*(份量|用时|准备时间|烹饪时间|难度)[：:]\s*(\S.*)$/;
 const financeField = /^\s*(主题|资料范围|数据来源|统计口径|统计区间|统计对象|统计时间|截至(?:日期|时间)|发布日期|更新(?:日期|时间)|市场|币种|单位)[：:]\s*(\S.*)$/;
@@ -480,9 +483,22 @@ function extractEditorialFacts(blocks: PageBlock[], pattern: RegExp) {
   return { facts, rest:[...rest,...blocks.slice(consumed)] };
 }
 
-function EditorialFacts({ facts, kind }: {facts: EditorialFact[];kind: "movie" | "food"}) {
+// Normalize the opening title/genre facts to one pair of columns. An explicit
+// film title wins over the heading fallback; repeated aliases collapse while
+// genuinely different saved values survive instead of being guessed away.
+function orderMovieFacts(facts: EditorialFact[], fallbackTitle?: string): EditorialFact[] {
+  const titles = [...new Set(facts.filter(f=>movieTitleFields.has(f.label)).map(f=>f.value.trim()))];
+  const genres = [...new Set(facts.filter(f=>movieGenreFields.has(f.label)).map(f=>f.value.trim()))];
+  return [
+    ...(titles.length || fallbackTitle ? [{label:"片名",value:titles.length ? titles.join(" / ") : fallbackTitle!}] : []),
+    ...(genres.length ? [{label:"类型",value:genres.join(" / ")}] : []),
+    ...facts.filter(f=>!movieTitleFields.has(f.label) && !movieGenreFields.has(f.label)),
+  ];
+}
+
+function EditorialFacts({ facts, kind }: {facts: EditorialFact[];kind: "movie" | "food" | "health"}) {
   if (!facts.length) return null;
-  return <dl className={kind+"-facts"} aria-label={kind==="movie" ? "影片资料" : "实用信息"}>
+  return <dl className={kind+"-facts"} aria-label={kind==="movie" ? "影片资料" : kind==="health" ? "健康资料" : "实用信息"}>
     {facts.map(({label,value},i)=><div key={i}><dt>{label}</dt><dd><CheckPhoneBilingualText text={value} tone="browser"/></dd></div>)}
   </dl>;
 }
@@ -588,6 +604,7 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
   const mapHeading = theme === "map" ? getCheckPhoneMapHeadline(title.title) : undefined;
   if (mapHeading && title.title !== readBrowserText(item.title).title) mapHeading.section = "地点详情";
   const question = health && /[?？]|[吗呢么]$|能否|是否|怎么办|如何|为什么|怎么/.test(title.title);
+  const healthEditorial = health ? extractEditorialFacts(blocks,healthField) : {facts:[],rest:blocks};
   const heading = <><h1>{parts && (theme==="guide" || theme==="military")
     ? <>{parts[1]}{theme==="military" && <br/>}<span>{parts[2]}</span></> : mapHeading?.title ?? title.title}</h1>
     {mapHeading?.subtitle && <p className="cp-place-subtitle">{mapHeading.subtitle}</p>}
@@ -601,12 +618,7 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
     blocks.some(block=>block.type==="heading" && /做法|步骤/.test(block.text));
   const editorial = isFilm || isFood ? extractEditorialFacts(blocks,isFilm ? movieField : recipe ? recipeField : restaurantField) : {facts:[],rest:blocks};
   const filmTitle = isFilm ? title.title.match(/^《([^》]+)》/)?.[1] : undefined;
-  const movieFacts = isFilm ? [
-    ...(filmTitle && !editorial.facts.some(({label})=>label==="片名") ? [{label:"片名",value:filmTitle}] : []),
-    ...editorial.facts.filter(({label})=>label==="片名"),
-    ...editorial.facts.filter(({label})=>label==="类型"),
-    ...editorial.facts.filter(({label})=>label!=="片名" && label!=="类型"),
-  ] : [];
+  const movieFacts = isFilm ? orderMovieFacts(editorial.facts,filmTitle) : [];
   const firstReviewParagraph=editorial.rest[0];
   const reviewLead=isFilm && editorial.rest.length>1 && firstReviewParagraph?.type==="paragraph" &&
     !firstReviewParagraph.text.includes("\n") && !splitCheckPhoneBilingualDisplay(firstReviewParagraph.text) &&
@@ -641,11 +653,12 @@ function SafariWebpage({ item, site }: { item: SafariPageItem; site: Identity })
           {heading}
         </>}
         {question && blocks.length>0 && <div className="answer">健康解答</div>}
+        {health && <EditorialFacts kind="health" facts={healthEditorial.facts}/>}
         {checks.length>=2 && <div className="checks" key={item.id}><strong>检查清单</strong>{checks.map(c=><label key={c}><input type="checkbox"/>{c}</label>)}</div>}
         {theme==="education" && picture}
         {showTable && <dl>{["节次","一","二","三","四",...quarters.flatMap(row=>row.slice(1))].map((v,i)=>i%5?<dd key={i}>{v}</dd>:<dt key={i}>{v}</dt>)}</dl>}
         {!blocks.length && !item.content?.trim() && <p>这条记录没有保存网页正文。</p>}
-        {theme==="food" || isFilm ? <EditorialBody theme={theme==="food"?"food":"film"} blocks={editorialBody}/> : blocks.map((block,i)=>{
+        {theme==="food" || isFilm ? <EditorialBody theme={theme==="food"?"food":"film"} blocks={editorialBody}/> : healthEditorial.rest.map((block,i)=>{
           if (score && i===0) return null;
           if (block.type==="heading") return <h2 key={i}>{text(block.text)}</h2>;
           if (block.type==="list") return <ul key={i}>{block.items.map((v,j)=><li key={j}>{text(v)}</li>)}</ul>;

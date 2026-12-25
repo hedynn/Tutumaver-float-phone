@@ -25,7 +25,7 @@ function transpile(path, extra = "", extraImports = {}) {
 const bilingual = transpile("lib/bilingual-text.ts");
 const presentation = transpile("lib/checkphone-browser-presentation.ts");
 const phoneBilingual = transpile("lib/checkphone-bilingual-display.ts", "", {"./bilingual-text":bilingual});
-const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite, indexSites, SafariWebpage, readReaderTitle, themes, sites };", {
+const reader = transpile("components/checkphone/checkphone-browser-page.tsx", "\nexport { identifySite, indexSites, SafariWebpage, readReaderTitle, displayBrowserAddress, themes, sites };", {
   "./checkphone-history": {},
   "@/lib/bilingual-text": bilingual, "@/lib/checkphone-bilingual-display":phoneBilingual,
   "@/lib/checkphone-browser-presentation": presentation,
@@ -80,12 +80,72 @@ assert.match(healthMarkup, /<h1>女孩子生理期前总想吃冷饮甜食怎么
 assert.match(healthMarkup, /读者提问/);
 assert.doesNotMatch(healthMarkup, /美食餐饮|<div class="illustration"/);
 
+// Health metadata uses the same opening-field extraction as other readers.
+// Synthetic values exercise presentation without adding new medical advice.
+const healthGroups = [
+  ["核心病因","紧急处理","日常养护"],["适用症状","推荐方式","禁忌事项"],
+  ["问题焦点","护理原则","用药建议"],["急性期（48小时内）","恢复期（48小时后）"],
+  ["常见问题","日常护理建议"],["适用人群","建议方式","重点部位"],["常见诱因","典型症状","应急处理"],
+  ["急性期 (早期)","康复期（晚期）"]
+];
+for (const fields of healthGroups) {
+  for (const siteTitle of ["丁香医生","知乎健康专栏"]) {
+    for (const label of ["","健康科普"]) {
+      const body = fields.map((f,i)=>f+"："+("示例字段内容"+i)).join("\n")+"\n\n### 详细说明\n- 保留原有正文。";
+      const page = item("健康资料阅读示例","health.example/article",siteTitle,body,label || undefined);
+      const html = markup(page);
+      assert.match(html,/class="health-facts" aria-label="健康资料"/);
+      fields.forEach((f,i)=>{
+        assert.ok(html.includes("<dt>"+f+"</dt><dd><span>示例字段内容"+i+"</span></dd>"),f);
+        assert.equal((html.match(new RegExp("示例字段内容"+i,"g"))||[]).length,1);
+      });
+      assert.ok(html.includes("详细说明") && html.includes("保留原有正文。") && html.includes(siteTitle));
+      assert.equal(page.content,body);
+    }
+  }
+}
+for (const body of ["这是一般的冒号段落：保留原文。", "正文开场。\n\n### 引用病例\n病因：这是后续引用。", "症状说明：一般正文。", "核心病因：段落 | Core reason: paragraph"]) {
+  const html = markup(item("健康资料", "health.example/article","健康科普网",body));
+  assert.doesNotMatch(html,/class="health-facts"/);
+  assert.ok(html.includes(body.split("\n").pop()));
+}
+const nonHealthFact = markup(item("阅读书单", "books.example/article","阅读刊物","适用人群：普通读者。"));
+assert.doesNotMatch(nonHealthFact,/class="health-facts"/);
+assert.ok(nonHealthFact.includes("普通读者。"));
+console.log("PASS health opening metadata groups and qualified phases, ordinary paragraphs, headings and bilingual content retained");
+
+
 const excerpt = "这是普通的保留段落。\n包含一行未分类描述。";
 assert.match(markup(item("高德地图位置记录", "amap.com/place/index", "高德地图", excerpt)), /<p><span>这是普通的保留段落。\s*包含一行未分类描述。<\/span><\/p>/);
 assert.equal(presentation.getCheckPhoneMapHeadline("从老街到音乐厅的换乘路线").section, "路线指引");
 assert.equal(presentation.getCheckPhoneMapHeadline("江城 老城区历史与交通变迁").title, "江城 老城区历史与交通变迁");
 assert.equal(presentation.splitCheckPhoneMapParagraph("地点：老街；停车场：B1").length, 2);
 assert.equal(presentation.splitCheckPhoneMapParagraph("地点：").map(part => part.text).join(""), "地点：");
+// An opening-hours label must not become continuation text of the address.
+const hoursLabels = ["营业/开放时间","营业／开放时间","营业时间/开放时间","营业时间 / 对外开放时间","营业与开放","营业与开放时间","营业及开放时间","营业和开放时间","营业以及开放时间","开放/营业时间","开放、营业时间","开放时间与营业时间","预约开放时间","通行时间"];
+for(const label of hoursLabels) {
+  for(const sep of ["\n","；"]) {
+    const content = ["地点：示例学院（南门）",label+"：预约车辆开放时段07:00-22:00","入口信息：南门登记。","停车信息：地面停车位。"].join(sep);
+    const parts = presentation.splitCheckPhoneMapParagraph(content);
+    assert.deepEqual(Array.from(parts,v=>v.kind),["address","hours","entrance","parking"],label);
+    assert.equal(parts[1].label,label);
+    assert.match(parts[1].text,/^预约车辆开放时段07:00-22:00/);
+    assert.ok(!parts[0].text.includes("开放时段"),label);
+    const html = markup(item("示例学院访客车辆入校指引","map.example/poi/college","百度地图",content));
+    assert.equal((html.match(/class="cp-place-detail"/g)||[]).length,4,label);
+    assert.match(html,/<dd><span>示例学院（南门）[；;]?<\/span><\/dd>/);
+    assert.match(html,/lucide-clock[\s\S]*预约车辆开放时段07:00-22:00/);
+    assert.ok(html.includes("南门登记。") && html.includes("地面停车位。"));
+  }
+}
+assert.equal(presentation.getCheckPhoneMapHeadline("示例学院 营业/开放时间").title,"示例学院");
+for(const [label,kind] of [["地址信息","address"],["出入口信息","entrance"],["停车收费","parking"],["停车位信息","parking"],["交通与限行提示","route"]]) {
+  assert.equal(presentation.splitCheckPhoneMapParagraph(label+"：保留信息")[0].kind,kind);
+}
+assert.equal(presentation.splitCheckPhoneMapParagraph("开放空间讨论：这是一段原文。")[0].type,"text");
+assert.equal(presentation.splitCheckPhoneMapParagraph("地点：南门。\n开放空间讨论：保留此正文。")[0].text,"南门。\n开放空间讨论：保留此正文。");
+console.log("PASS map opening-hour aliases and separate icon rows, ordinary prose unchanged");
+
 // New-vs-old screenshot shapes: both classify correctly, but the new record
 // put the publisher in its title while the body still has its real subject.
 const wrongMap = item("高德地图", "amap.com/place/school", "高德地图",
@@ -188,6 +248,32 @@ assert.match(reviewWithoutDetails, /Declan Sun/);
 assert.ok(fs.statSync("public/checkphone-reader-film-projector.webp").size > 0);
 console.log("PASS saved food menu and recipe structures, film data and category cover reuse");
 
+// The saved model output often qualifies a field as 影片类型 rather than
+// plain 类型. It belongs next to the film title, not in the review body.
+for (const genreLabel of ["类型","题材","影片类型","电影类型","影片题材","电影题材"]) {
+  for (const colon of ["："," : "]) {
+    const html = markup(item("《测试片》影评","movie.example/review","影评刊物",
+      genreLabel+colon+"悬疑动画\n核心看点：独特的光影。\n观影提示：留意声音。\n\n### 情节与解读\n- 原有正文"));
+    assert.match(html,/<dt>片名<\/dt><dd><span>测试片<\/span><\/dd><\/div><div><dt>类型<\/dt><dd><span>悬疑动画<\/span>/,genreLabel);
+    assert.equal((html.match(/悬疑动画/g)||[]).length,1,genreLabel);
+    for(const v of ["核心看点","独特的光影。","观影提示","留意声音。","情节与解读","原有正文"]) assert.ok(html.includes(v));
+  }
+}
+for(const titleLabel of ["片名","影片名","电影名","影片名称","电影名称"]) {
+  const html = markup(item("《标题中的旧名称》影评","movie.example/review","影评刊物",
+    titleLabel+"：正式名称\n影片类型：剧情\n类型：剧情\n题材：成长\n正文保留。"));
+  assert.match(html,/<dt>片名<\/dt><dd><span>正式名称<\/span><\/dd><\/div><div><dt>类型<\/dt><dd><span>剧情 \/ 成长<\/span>/);
+  assert.equal((html.match(/<dt>类型<\/dt>/g)||[]).length,1);
+  assert.equal((html.match(/<dt>片名<\/dt>/g)||[]).length,1);
+  assert.ok(html.includes("正文保留。"));
+}
+const lateFilmGenre = markup(item("《测试片》影评","movie.example/review","影评刊物","电影评论正文。\n\n### 对其他影片的评论\n影片类型：喜剧"));
+assert.ok(lateFilmGenre.includes("影片类型：喜剧") && !lateFilmGenre.includes("<dt>类型</dt>"));
+const nonFilmGenre = markup(item("美食餐厅","food.example/menu","食记","影片类型：用于店内放映。"));
+assert.ok(nonFilmGenre.includes("影片类型：用于店内放映。") && !nonFilmGenre.includes("movie-facts"));
+console.log("PASS movie title/genre qualified aliases, two-column ordering, duplicate facts collapsed and body retained");
+
+
 // Exercise both actual React layouts, not just the headline helper. Explicit titles
 // should survive every renderer; film intentionally has no top heading.
 const renderAs = (page, site) => renderToStaticMarkup(React.createElement(reader.SafariWebpage,{item:page,site}));
@@ -271,6 +357,16 @@ assert.doesNotMatch(socialWithoutBody,/class="rf-index"/);
 assert.ok(socialWithoutBody.includes("这条记录没有保存网页正文。"));
 console.log("PASS social reader omits only redundant section labels while retaining distinct categories, topic and replies");
 
+const flowerGuide = item("冬季舞台演出送花花束搭配与颜色礼仪指南","huali.example/guide/stage-bouquet-winter","",
+  "花材选择：玫瑰\n包装材质：牛皮纸\n\n### 舞台送花要点\n- 保留礼仪说明。","生活备忘");
+const flowerGuideHtml = markup(flowerGuide);
+assert.match(flowerGuideHtml,/data-kind="neutral"/);
+assert.doesNotMatch(flowerGuideHtml,/data-kind="events"|城市现场|展演日历|rf-source/);
+for(const v of ["花材选择","玫瑰","包装材质","牛皮纸","舞台送花要点","保留礼仪说明。","生活备忘"]) assert.ok(flowerGuideHtml.includes(v));
+assert.equal(reader.displayBrowserAddress(flowerGuide,reader.identifySite(flowerGuide)),flowerGuide.urlLabel);
+console.log("PASS independent flower-guide fallback uses existing neutral layout and preserves original content");
+
+
 // Social B and the gray fallback use source metadata, never browser history timestamps
 // or example copy. Ambiguous duplicates and actual posted replies remain in the body.
 assert.match(markup(socialPage), /class="rf-replies"/);
@@ -348,3 +444,26 @@ const bilingualFinance = markup(item("Understanding finance | 读懂财经","fin
   "Market excerpt | 市场摘录","金融资料"));
 assert.match(bilingualFinance, /<h1>Understanding finance<\/h1><p>读懂财经<\/p>[\s\S]*Market excerpt \| 市场摘录/);
 console.log("PASS finance masthead, single title/category, original facts and trend data, missing trend and bilingual content");
+
+// Every saved reader uses the Safari address bar; do not inject the same host
+// as an artificial article footer. Real text and genuine source links remain.
+for (const theme of reader.themes) {
+  for (const category of [undefined, "示例收藏"]) {
+    const savedUrl = "https://source.example.test/detail/123?view=reader";
+    const body = "正文第一段。\n\n### 原文小节\n- 正文最后一条。";
+    const page = Object.freeze(item("文章阅读示例",savedUrl,"示例发布者",body,category));
+    const site = {...reader.identifySite(page),theme};
+    const html = renderAs(page,site);
+    assert.doesNotMatch(html,/rf-source|source\.example\.test/,theme+" no automatic domain at the article bottom");
+    assert.ok(html.includes("正文第一段。") && html.includes("原文小节") && html.includes("正文最后一条。"),theme);
+    assert.equal(reader.displayBrowserAddress(page,site),savedUrl);
+    assert.equal(page.content,body);
+    const cited = Object.freeze({...page,content:body+"\n\n资料来源：https://source.example.test/detail/123?view=reader\n另见 https://another.example.test/reference"});
+    const citationHtml = renderAs(cited,site);
+    assert.equal((citationHtml.match(/source\.example\.test/g)||[]).length,1,theme+" genuine same-domain source kept without duplicate");
+    assert.ok(citationHtml.includes("another.example.test/reference"),theme+" independent reference kept");
+    assert.doesNotMatch(citationHtml,/rf-source/,theme);
+    assert.equal(reader.displayBrowserAddress(cited,site),savedUrl);
+  }
+}
+console.log("PASS all 32 reader themes (history and bookmark), no generated domain footer, address and original citations retained");

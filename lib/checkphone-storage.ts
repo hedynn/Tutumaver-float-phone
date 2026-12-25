@@ -330,6 +330,9 @@ export async function savePhoneSnapshot<AppPayload = unknown>(
   owns: () => boolean = () => true,
 ): Promise<boolean> {
   const previous = snapshotCache.get(snapshot.id);
+  // Ordinary generation is the live virtual state, even if its rows reuse
+  // recalled IDs (or the user generated exactly the same content).
+  snapshot.historicalStateAt = null;
   // All refresh pages render this same draft immediately after saving.
   if (previous && loadCheckPhoneSettings().accumulate) {
     snapshot.payload = mergePhoneHistory(previous.payload, snapshot.payload);

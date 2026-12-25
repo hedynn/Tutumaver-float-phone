@@ -11,6 +11,12 @@ const healthPublisher = /^(?:丁香医生|丁香园|春雨医生|有来医生|�
 const mapPublisher = /^(?:高德地图|百度地图|腾讯地图|苹果地图|Google Maps|OpenStreetMap)(?:\s|[·｜|—：:]|$)/i;
 const healthTopic = /生理期|月经|经前(?:综合征|期)|经期|痛经|内分泌|妇科|胃酸反流|(?:发热|发烧|腹痛|咳嗽|感冒|头痛|过敏).{0,8}(?:症状|治疗|护理|就诊)|就医|用药|诊疗|药物剂量|\b(?:pms|dysmenorrhea|menstrual|clinical|dosage)\b/i;
 const mapQuestion = /(?:周边|附近|最近).{0,5}(?:停车场|停车点|出入口)|停车(?:入口|指引|位置|地址|路线)|(?:车站|剧院|大楼|商场|公园|医院|机场|小区|校区|入口).{0,12}(?:怎么走|如何到达)|路线规划|导航位置|通行指引|(?:from\s+.+\s+to\s+.+\s+)?\b(?:parking\s+(?:entrance|directions)|driving\s+directions)\b/i;
+// A performance or exhibition can simply be the occasion for a separate
+// lifestyle article. Discount event cues only when an accessory/etiquette
+// topic is actually the subject, not an exhibition about those objects.
+const eventAccessory = /送花|献花|花束|花材|花礼|鲜花|送礼|礼物|伴手礼|穿搭|着装|观演礼仪|观展礼仪|观看礼仪|\b(?:bouquets?|florals?|gift[- ]giving|outfit|dress code|audience etiquette)\b/i;
+const accessoryAdvice = /指南|攻略|礼仪|搭配|挑选|选择|包装|技巧|建议|怎么|如何|注意事项|\b(?:guide|tips|etiquette|pairing|styling|choosing|wrapping)\b/i;
+const actualEvent = /票务|门票|票价|购票|订票|售票|开票|检票|预约入场|节目单|演出排期|演出(?:安排|时间|日程)|展演日历|演出(?:介绍|信息)|展览(?:安排|时间|日程|详情|介绍|参观|观赏|游览|导览)|(?:鲜花|花艺|花卉|花束|穿搭)(?:艺术)?(?:展览|展会)|参展|舞段(?:编排|结构|赏析)|\b(?:tickets?|showtimes?|programme|schedule|lineup)\b/i;
 const belongsTo = (host: string, domain: string) => host === domain || host.endsWith("." + domain);
 
 // Classify the page as a whole: unambiguous source identity, then topic and
@@ -38,6 +44,7 @@ export function chooseCheckPhoneBrowserTheme<T extends string>(
     [host, 14], [path, 8], [(content || "").slice(0, 600), 6],
   ];
   const weakScores = new Map<string, number>();
+  const accessoryGuide = eventAccessory.test(title) && accessoryAdvice.test(title) && !actualEvent.test(title);
   for (const [text, base] of signals) {
     if (!text) continue;
     for (const theme of new Set(matches(text))) {
@@ -45,7 +52,8 @@ export function chooseCheckPhoneBrowserTheme<T extends string>(
       // Generic 社区 is ambiguous, but the exact publisher label 社区广场 is a known forum masthead.
       // Do not grant the same weight to a bare title/body mention or property portal.
       const weak = theme === "social" && /社区/.test(text) && !(base === 18 && text.trim() === "社区广场") && !/论坛|帖子|社交|微博|小红书|抖音|bilibili|youtube|reddit|community|forum|social/i.test(text)
-        || theme === "guide" && /冬季保养/.test(text) && !/汽车|车主|车型|用车|胎压|防冻液|\b(?:car|auto|vehicle)\b/i.test(text);
+        || theme === "guide" && /冬季保养/.test(text) && !/汽车|车主|车型|用车|胎压|防冻液|\b(?:car|auto|vehicle)\b/i.test(text)
+        || theme === "events" && accessoryGuide;
       if (weak) weakScores.set(theme, Math.max(weakScores.get(theme) || 0, Math.min(weight, 4)));
       else add(theme, weight);
     }
@@ -116,7 +124,9 @@ export function recoverCheckPhoneBrowserHeadline(title: string, publisher: strin
   return distinct.length === 1 ? distinct[0] : title;
 }
 
-const mapTitleQualifier = /(?:营业时间|开放时间|周边停车场(?:位置)?|附近停车场(?:位置)?|停车场位置|停车(?:入口|指引|信息|位置)|入口信息|入场方式|到达方式|地点详情|地址(?:与路线)?|交通(?:与限行提示|指南|提示|信息)|导航攻略|路线(?:指南|指引|详情)?)\s*[:：]?/;
+// Allow the same opening-hours vocabulary in details and title qualifiers.
+const mapHoursLabel = /(?:营业(?:时间(?:段)?|时段|时刻)?[^\S\r\n]*(?:[/／、与及和或]|以及)[^\S\r\n]*(?:对外)?开放(?:时间(?:段)?|时段|时刻)?|(?:对外)?开放(?:时间(?:段)?|时段|时刻)?[^\S\r\n]*(?:[/／、与及和或]|以及)[^\S\r\n]*营业(?:时间(?:段)?|时段|时刻)?|营业(?:时间(?:段)?|时段|时刻)|(?:对外|预约)?开放(?:时间(?:段)?|时段|时刻)|通行时间|入场时间)/;
+const mapTitleQualifier = new RegExp(`(?:${mapHoursLabel.source}|周边停车场(?:位置)?|附近停车场(?:位置)?|停车场位置|停车(?:入口|指引|信息|位置)|入口信息|入场方式|到达方式|地点详情|地址(?:与路线)?|交通(?:与限行提示|指南|提示|信息)|导航攻略|路线(?:指南|指引|详情)?)\\s*[:：]?`);
 const titleDivider = /\s*[｜|·：:，、；;]\s*|\s+/;
 const startQualifier = new RegExp("^(?:" + mapTitleQualifier.source + ")");
 
@@ -143,13 +153,13 @@ export type CheckPhoneMapParagraphPart =
   | { type: "detail"; kind: CheckPhoneMapDetailKind; label: string; text: string };
 
 const mapLabels: Record<CheckPhoneMapDetailKind, RegExp> = {
-  address: /^(?:地点|地点名称|详细地址|地址|所在位置|导航地址|目的地)$/,
-  hours: /^(?:营业时间|营业与开放|营业及开放|对外开放时间|开放时间|营业时段|开放时段|营业时刻)$/,
-  entrance: /^(?:入口信息|出入口|入口|入场方式|步行入口|进场路线|主入口|入口指引)$/,
-  parking: /^(?:停车信息|周边停车场|附近停车场|停车场位置|停车场|停车入口|停车费用|停车方式|停车指引|停车)$/,
-  route: /^(?:驾车路线|步行路线|交通方式|到达方式|交通提示|交通信息|限行提示|限行信息|线路|路线|公共交通|导航路线|交通)$/,
+  address: /^(?:地点|地点名称|地点信息|详细地址|地址|地址信息|所在位置|地理位置|导航地址|目的地)$/,
+  hours: new RegExp(`^(?:${mapHoursLabel.source})$`),
+  entrance: /^(?:入口信息|出入口(?:信息|位置)?|入口(?:位置)?|入场方式|步行入口|进场路线|主入口|入口指引)$/,
+  parking: /^(?:停车信息|周边停车场|附近停车场|停车场位置|停车场|停车入口|停车费用|停车收费|停车方式|停车指引|停车位(?:信息)?|停车)$/,
+  route: /^(?:驾车路线|步行路线|交通方式|到达方式|交通提示|交通信息|交通与限行提示|限行提示|限行信息|线路|路线|公共交通|导航路线|交通)$/,
 };
-const fieldMarker = /(^|[\r\n；;。])[^\S\r\n]*(?:\*\*)?([^\n\r：:*；;。]{1,10})(?:\*\*)?[:：][^\S\r\n]*/g;
+const fieldMarker = /(^|[\r\n；;。])[^\S\r\n]*(?:\*\*)?([^\n\r：:*；;。]{1,20})(?:\*\*)?[:：][^\S\r\n]*/g;
 
 export function splitCheckPhoneMapParagraph(paragraph: string): CheckPhoneMapParagraphPart[] {
   const matches = Array.from(paragraph.matchAll(fieldMarker)).flatMap(match => {

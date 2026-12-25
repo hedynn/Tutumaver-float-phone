@@ -205,19 +205,25 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
     () => payload?.orders?.find((order) => order.id === selectedOrderId) ?? null,
     [payload, selectedOrderId],
   );
+  const { currentCart, archivedCart } = useMemo(() => {
+    const items = payload?.cartItems ?? [];
+    return {
+      currentCart: items.filter(item => item.historicalCartArchive !== true),
+      archivedCart: items.filter(item => item.historicalCartArchive === true),
+    };
+  }, [payload?.cartItems]);
   const cartTotals = useMemo(() => {
-    const cartItems = payload?.cartItems ?? [];
-    const orderAmount = cartItems.reduce(
+    const orderAmount = currentCart.reduce(
       (sum, item) => sum + parseShoppingAmount(item.priceLabel) * parseShoppingQuantity(item.quantityLabel),
       0,
     );
-    const discount = calculateShoppingDiscount(cartItems, orderAmount);
+    const discount = calculateShoppingDiscount(currentCart, orderAmount);
     return {
       orderAmount,
       discount,
       totalPayment: Math.max(0, orderAmount - discount),
     };
-  }, [payload?.cartItems]);
+  }, [currentCart]);
 
   const backAction = selectedProduct
     ? () => {
@@ -264,6 +270,42 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
         </span>
       </span>
     );
+  }
+
+  function renderCartItem(item: CheckPhoneShoppingCartItem, archived = false) {
+    return historyTools.row("cartItems", item, <button
+      key={item.id}
+      data-list-item={"cart:" + item.id}
+      type="button"
+      onClick={() => {
+        setTranslationPreview(null);
+        setSelectedProduct(toProductDetail(item, { detailLabel: "Inner Thoughts" }));
+      }}
+      style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", background: "#fff", borderRadius: "16px", padding: "16px", display: "flex", alignItems: "center", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.03)", gap: "16px", textAlign: "left" }}
+    >
+      <div style={{ width: "80px", height: "80px", background: "#f5f5f5", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "calc(36px*var(--app-text-scale,1))", flexShrink: 0 }}>
+        {item.previewIcon}
+      </div>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", minWidth: 0, gap: "8px" }}>
+          <strong style={{ flex: "1 1 0", fontSize: "calc(13px*var(--app-text-scale,1))", color: "#222", fontWeight: 600, display: "block", minWidth: 0 }}>{renderShoppingCardText(item.title)}</strong>
+          {!archived && <Trash2 size={16} color="#ff6b00" style={{ opacity: 0.8 }} />}
+        </div>
+        <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#888", marginTop: "4px" }}>{item.merchantLabel}</span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px" }}>
+          <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "#222", fontWeight: "bold" }}>{item.priceLabel}</span>
+          {archived ? (
+            <span style={{ color: "#666", fontSize: "calc(12px*var(--app-text-scale,1))" }}>× {parseShoppingQuantity(item.quantityLabel)}</span>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "#f9f9f9", borderRadius: "14px", padding: "4px 8px" }}>
+              <span style={{ color: "#666", fontSize: "calc(12px*var(--app-text-scale,1))" }}>-</span>
+              <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", fontWeight: 500 }}>{item.quantityLabel?.replace(/[^0-9]/g, "") || "1"}</span>
+              <span style={{ color: "#333", fontSize: "calc(12px*var(--app-text-scale,1))" }}>+</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </button>);
   }
 
   return (
@@ -373,38 +415,8 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
               {selectedTab === "cart" && (
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 8px 4px" }}>Cart</h2>
-                  {payload.cartItems.map((item) => (
-                    historyTools.row("cartItems", item, <button
-                      key={item.id}
-                      data-list-item={"cart:" + item.id}
-                      type="button"
-                      onClick={() => {
-                        setTranslationPreview(null);
-                        setSelectedProduct(toProductDetail(item, { detailLabel: "Inner Thoughts" }));
-                      }}
-                      style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", background: "#fff", borderRadius: "16px", padding: "16px", display: "flex", alignItems: "center", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.03)", gap: "16px", textAlign: "left" }}
-                    >
-                      <div style={{ width: "80px", height: "80px", background: "#f5f5f5", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "calc(36px*var(--app-text-scale,1))", flexShrink: 0 }}>
-                        {item.previewIcon}
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", minWidth: 0, gap: "8px" }}>
-                          <strong style={{ flex: "1 1 0", fontSize: "calc(13px*var(--app-text-scale,1))", color: "#222", fontWeight: 600, display: "block", minWidth: 0 }}>{renderShoppingCardText(item.title)}</strong>
-                          <Trash2 size={16} color="#ff6b00" style={{ opacity: 0.8 }} />
-                        </div>
-                        <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#888", marginTop: "4px" }}>{item.merchantLabel}</span>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px" }}>
-                          <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "#222", fontWeight: "bold" }}>{item.priceLabel}</span>
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "#f9f9f9", borderRadius: "14px", padding: "4px 8px" }}>
-                            <span style={{ color: "#666", fontSize: "calc(12px*var(--app-text-scale,1))" }}>-</span>
-                            <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", fontWeight: 500 }}>{item.quantityLabel?.replace(/[^0-9]/g, "") || "1"}</span>
-                            <span style={{ color: "#333", fontSize: "calc(12px*var(--app-text-scale,1))" }}>+</span>
-                          </div>
-                        </div>
-                      </div>
-                    </button>)
-                  ))}
-                  {payload.cartItems.length > 0 && (
+                  {currentCart.map(item => renderCartItem(item))}
+                  {currentCart.length > 0 && (
                      <div style={{ marginTop: "16px", background: "#fff", borderRadius: "16px", padding: "20px", boxShadow: "0 4px 20px rgba(0,0,0,0.03)" }}>
                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "calc(12px*var(--app-text-scale,1))", color: "#666", marginBottom: "12px" }}>
                          <span>Order Amount</span>
@@ -420,6 +432,12 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                        </div>
                        <button style={{ width: "100%", background: "#ff6b00", color: "#fff", borderRadius: "24px", padding: "14px 0", fontSize: "calc(14px*var(--app-text-scale,1))", fontWeight: "bold", border: "none" }}>Checkout</button>
                      </div>
+                  )}
+                  {archivedCart.length > 0 && (
+                    <section aria-label="历史购物车" style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "16px" }}>
+                      <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 8px 4px" }}>历史购物车</h2>
+                      {archivedCart.map(item => renderCartItem(item, true))}
+                    </section>
                   )}
                 </section>
               )}

@@ -50,7 +50,6 @@ export function buildCheckPhoneHistoricalCommunicationPolicy(owner:string) {
  const blockedCharacters=keys(chars.flatMap(c=>characterLabels(c.id)));
  const ownerLabels=keys(characterLabels(owner));
  const groupNames=keys(sessions.filter(s=>s.isGroup).flatMap(s=>[s.groupName||"群聊",s.id]));
- const groupTextBlocked=keys(["用户",...userIdentities.map(i=>i.name)]);
  // Recognise aliases followed by bracketed qualifiers, or embedded as bracketed names.
  const matches=(set:Set<string>,name:string)=>[name,...name.split(/[（()）【】\[\]{}:：/|]/)].some(v=>set.has(identityKey(v)));
  const safeName=(name:string)=>!!identityKey(name)&&!/^\+?[\d（）() -]{5,}$/.test(name.trim());
@@ -58,9 +57,6 @@ export function buildCheckPhoneHistoricalCommunicationPolicy(owner:string) {
  return {
   allowNpcName,
   allowGroupName:(name:string)=>allowNpcName(name)&&!matches(groupNames,name),
-  // The existing group projection does not show groups containing the user name
-  // in a preview or message. Reject those at append time rather than saving invisible records.
-  allowGroupText:(text:string)=>![...groupTextBlocked].some(name=>identityKey(text).includes(name)),
   isOwnerName:(name:string)=>matches(ownerLabels,name)&&!matches(blockedUsers,name),
  };
 }

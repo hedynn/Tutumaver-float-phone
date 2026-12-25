@@ -70,7 +70,7 @@ export function checkPhoneRecordDate(raw: string, referenceIso?: string): Record
   return {label:text,order:Date.UTC(t.getFullYear(),t.getMonth(),t.getDate(),t.getHours(),t.getMinutes(),t.getSeconds())};
 }
 
-type DatedRow = { id: string };
+type DatedRow = { id: string; historicalClockKnown?: boolean };
 
 // A recalled day is an immutable calendar label, not the UTC date of the
 // stored midnight instant. A prior ordinary merge may have retained its ID
@@ -81,7 +81,15 @@ export function checkPhoneHistoricalDayFromId(id: string) {
 export function checkPhoneHistoricalDisplayDay(row: DatedRow, raw?: string): string {
   const day = checkPhoneHistoricalDayFromId(row.id);
   if (!day || checkPhoneRecordDate(day).order === null) return "";
-  if ((row as DatedRow & { historicalContinuityInvalidated?: boolean }).historicalContinuityInvalidated !== true) return day;
+  // New recalls preserve an explicitly generated clock. Older date-only
+  // records keep their original day label even when stored as midnight.
+  const invalidated=(row as DatedRow & {historicalContinuityInvalidated?:boolean}).historicalContinuityInvalidated===true;
+  if (row.historicalClockKnown === true) {
+    if (invalidated) return "";
+    const clock=raw?.match(/(?:T|\s)(\d{2}:\d{2}(?::\d{2})?)/)?.[1];
+    return clock && raw?.startsWith(day) ? day+" "+clock : "";
+  }
+  if (!invalidated) return day;
   if (typeof raw !== "string" || !raw) return day;
   const actual = checkPhoneRecordDate(raw).order;
   // A mixed record with an unchanged date-only value does not gain a fake clock.
@@ -91,7 +99,7 @@ export function checkPhoneHistoricalDisplayDay(row: DatedRow, raw?: string): str
 export function checkPhoneEventDay(row: DatedRow, raw: unknown): string {
   const value = typeof raw === "string" ? raw : "";
   const recalled = checkPhoneHistoricalDisplayDay(row, value);
-  if (recalled) return recalled;
+  if (recalled) return recalled.slice(0,10);
   const order = checkPhoneRecordDate(value).order;
   return order === null ? "" : new Date(order).toISOString().slice(0,10);
 }
@@ -115,7 +123,7 @@ export function checkPhoneSectionEventDay(section: string, row: DatedRow & Recor
       if (day) return day;
     }
   }
-  return hadRaw ? "" : checkPhoneHistoricalDisplayDay(row);
+  return hadRaw ? "" : checkPhoneHistoricalDisplayDay(row).slice(0,10);
 }
 
 export function sortCheckPhoneRecords<T>(rows: readonly T[], orderOf: (row:T)=>number|null, pinned?: (row:T)=>boolean): T[] {

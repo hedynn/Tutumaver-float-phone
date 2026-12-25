@@ -24,6 +24,12 @@
 .tutuma-reader .answer:after { content:"";flex:1;height:1px;background:#dae9e6 }
 .tutuma-reader .health section { padding-top:26px }
 .tutuma-reader .health p { font-size:.94em;color:#364442;margin-top:18px;line-height:1.8 }
+.tutuma-reader .health .health-facts { display:block;margin:0 0 18px;font-size:.94em }
+.tutuma-reader .health .answer + .health-facts { margin-top:18px }
+.tutuma-reader .health-facts > div { display:grid;grid-template-columns:minmax(0,32%) minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid #deeee9 }
+.tutuma-reader .health-facts dt,.tutuma-reader .health-facts dd { padding:0;border:0;text-align:left;line-height:1.8;min-width:0 }
+.tutuma-reader .health-facts dt { color:#126d61;font-weight:650 }
+.tutuma-reader .health-facts dd { color:#364442;white-space:pre-line }
 .tutuma-reader .editorial-cover { width:100%;margin:0;position:relative;overflow:hidden;background:#e9e6e2 }
 .tutuma-reader .editorial-cover img { display:block;width:100%;height:auto;aspect-ratio:1.89;object-fit:cover;object-position:center }
 .tutuma-reader .editorial-cover--film { background:#151515 }
@@ -165,8 +171,7 @@
 .rf-page .rf-brand svg { flex:none }
 .tutuma-reader .rf-page h1 { margin:24px 0 0;line-height:1.36;text-wrap:pretty;color:inherit }
 .rf-page .rf-sub { margin-top:8px;font-size:.9em }
-.rf-page .rf-index,.rf-page .rf-source { font-size:12px;color:var(--c);letter-spacing:.05em }
-.rf-page .rf-source { border-top:1px solid #8883;padding-top:14px;margin-top:26px;color:#72757a;letter-spacing:0 }
+.rf-page .rf-index { font-size:12px;color:var(--c);letter-spacing:.05em }
 .rf-page .rf-index { margin-bottom:18px;font-weight:600 }
 .rf-page .rf-pair { display:grid;grid-template-columns:minmax(4em,29%) 1fr;gap:16px;line-height:1.6;padding:13px 0;border-bottom:1px solid #8883;font-size:.92em }
 .rf-page .rf-pair strong { color:var(--c);font-weight:550 }
@@ -229,8 +234,6 @@
 .rf-post > * + *,.rf-post .rf-copy p + p { margin-top:12px }
 .rf-replies { padding:14px 20px;border-top:1px solid #f0ecf1;color:#74617f;font-size:13px;display:flex;align-items:center;gap:7px }
 .rf-replies svg { width:15px;height:15px;flex:none }
-.rf-forum-main .rf-source,.rf-paper-body .rf-source { padding:18px 3px 0;margin:0;border:0;color:#79757c;font-size:12px }
-.rf-forum-main .rf-source { color:#706c74 }
 
 .rf-page[data-kind=neutral] { --g:22px;max-width:680px;margin:auto;overflow-wrap:anywhere;color:#252629;background:#fff;font-size:16px }
 .rf-paper-head { background:#efefee;position:relative;isolation:isolate;overflow:hidden;border-bottom:1px solid #e3e3e1 }

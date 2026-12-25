@@ -56,11 +56,11 @@ assert.equal(read.normalizeBrowserPayload(missingDate).history[0].createdAt,"202
 assert.equal(read.normalizeBrowserPayload({history:[{title:"手作记录",createdAt:"2026-11-10",content:"用于整理纸张。"}]},true).history[0].createdAt,"2026-11-10");
 const legacyDouban={myGroups:[{id:"fake",name:"不补小组",coverIcon:"杯",memberCount:20,latestUpdate:"组内新活动",updatedAt:"2026-11-10"}]};
 assert.equal(read.normalizeDoubanPayload(legacyDouban).activities.length,1);
-assert.equal(read.normalizeDoubanPayload(legacyDouban,true),null,"historical groups must not be converted into an activity");
-assert.equal(read.normalizeDoubanPayload({...douban,...legacyDouban},true).activities.length,20,"unsupported legacy groups do not discard valid historical activities");
+assert.equal(read.normalizeDoubanPayload(legacyDouban,true).activities.length,1,"historical groups remain local activities");
+assert.equal(read.normalizeDoubanPayload({...douban,...legacyDouban},true).activities.length,21,"legacy groups alongside broadcasts are retained");
 const poison={...douban,profile:{name:"虚构资料",bio:"不许写入",followerCount:999}};
-assert.equal(read.normalizeDoubanPayload(poison,true).profile.followerCount,0);
-assert.notEqual(read.normalizeDoubanPayload(poison,true).profile.name,"虚构资料");
+assert.equal(read.normalizeDoubanPayload(poison,true).profile.followerCount,999);
+assert.equal(read.normalizeDoubanPayload(poison,true).profile.name,"虚构资料");
 const shelf=(n,author)=>`#书架${n}\n[书名]同名书\n[作者]${author}\n[图标]📚\n[状态]reading\n[进度]少量\n[简介]一册虚构书目。\n[标签]笔记`;
 const readText=[shelf(1,"作者甲"),shelf(2,"作者乙"),
  "#书摘1\n[书名]同名书\n[作者]作者乙\n[摘录]旧书摘\n[章节]第一章\n[注记]旧的读后感",

@@ -55,6 +55,29 @@ const conflicts = [
  [item("冬季保养","sample.example/article","","","冬季保养"),"neutral"],
 ];
 for (const [page,want] of conflicts) assert.equal(reader.identifySite(page).theme,want,JSON.stringify(page));
+// An event as the occasion for independent lifestyle advice is not an
+// event program. Preserve genuine event listings, analysis and ticketing.
+const eventBoundary = [
+ [item("冬季舞台演出送花花束搭配与颜色礼仪指南","huali.example/guide/stage-bouquet-winter","","花材选择：示例花材\n包装材质：纸\n### 舞台送花要点\n- 注意礼仪","生活备忘"),"neutral"],
+ [item("音乐会观众穿搭指南","style.example/article","","穿搭建议"),"neutral"],
+ [item("音乐节观演着装搭配技巧","style.example/article","","生活建议"),"neutral"],
+ [item("剧院演出献花礼仪","manual.example/guide","","鲜花选择"),"neutral"],
+ [item("演唱会给朋友准备礼物的挑选攻略","manual.example/guide","","建议准备礼物"),"neutral"],
+ [item("Opera night bouquet etiquette guide","events.example/articles","","Gift advice"),"neutral"],
+ [item("展览花束搭配与颜色礼仪指南","flower.example/article","","包装建议","生活备忘"),"neutral"],
+ [item("音乐会观众送花花材购买指南","store.example/product","花店网站","商品价格、购物优惠"),"commerce"],
+ [item("秋季花艺展览票务指南","exhibition.example/tickets","美术馆","门票发售"),"events"],
+ [item("音乐会观众穿搭礼仪与购票指南","theater.example/tickets","剧院","演出时间"),"events"],
+ [item("城市舞剧演出节目单","theater.example/program","城市剧院","节目介绍"),"events"],
+ [item("古典芭蕾舞剧六人舞动作解析","chinadance.example/ballet","舞蹈资料","舞剧名称：古典芭蕾\n### 舞段结构\n- 原文"),"events"],
+ [item("美术馆鲜花艺术展览介绍","museum.example/events","城市美术馆","展览内容"),"events"],
+ [item("鲜花展览观赏指南","museum.example/events","美术馆","参观指引"),"events"],
+ [item("花束艺术展览指南","exhibition.example/program","","展览内容"),"events"],
+ [item("冬季舞台演出送花花束搭配与颜色礼仪指南","forum.example/posts","社区广场","话题：送花\n回复：16"),"social"],
+];
+for(const [page,want] of eventBoundary) assert.equal(reader.identifySite(page).theme,want,JSON.stringify(page));
+console.log(`PASS event subject vs independent accessory/advice classification: ${eventBoundary.length} cases`);
+
 const legacyRecall={id:"history-simulation:2026-11-20:h1",title:"肌群热敷护理指南",urlLabel:"未记录网址",content:""};
 assert.equal(reader.displayBrowserAddress(legacyRecall,reader.identifySite(legacyRecall)),"health.example");
 assert.equal(legacyRecall.urlLabel,"未记录网址","display must not mutate old stored data");

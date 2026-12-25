@@ -48,6 +48,9 @@ function identity(key: string, row: Row) {
       item?.title ? [item.title, item.quantityLabel, item.priceLabel, item.subtitle] : item?.name || item);
     return typeof v === "string" ? v.normalize("NFKC").trim() : v;
   });
+  // A recalled cart archive is a different record from the active cart,
+  // even if the model later generates the same product in the active cart.
+  if (key === "cartItems" && row.historicalCartArchive===true) parts.push("historical-cart");
   const day = checkPhoneSectionEventDay(key,row);
   // Never conflate a known event day with an undated or different-day event.
   return JSON.stringify(day === undefined ? (parts.some(Boolean) ? parts : row) : [parts.some(Boolean) ? parts : row,day]);
@@ -215,7 +218,7 @@ function repairLinks(out: Data, preserveProtected = false, changedSection?: stri
     out.trendingTopics = rows(out.trendingTopics).map(t=>preserveProtected && !isGeneratedRow(t.id) ? t : ({...t,relatedPostIds:Array.isArray(t.relatedPostIds) ? t.relatedPostIds.filter(id=>posts.has(id)) : []}));
   }
   if (changed("threads") && out.featuredThreadId && !rows(out.threads).some(t=>t.id === out.featuredThreadId)) out.featuredThreadId = rows(out.threads)[0]?.id;
-  if (changed("cartItems","savedItems") && out.stats && out.cartItems) out.stats = {...out.stats as Data,cartCount:rows(out.cartItems).length,savedCount:rows(out.savedItems).length};
+  if (changed("cartItems","savedItems") && out.stats && out.cartItems) out.stats = {...out.stats as Data,cartCount:rows(out.cartItems).filter(row=>row.historicalCartArchive!==true).length,savedCount:rows(out.savedItems).length};
 }
 
 type DeletionPlan = {

@@ -115,12 +115,13 @@ export function captureContactNoteRoster(owner: string): ContactNoteRosterRow[] 
   return confirmed.map((row, i) => ({ ...row, slot: "R" + (i + 1) }));
 }
 
-export function contactNotePrompt(roster: readonly ContactNoteRosterRow[]): string {
+export function contactNotePrompt(roster: readonly ContactNoteRosterRow[], historical = false): string {
   if (!roster.length) return "";
   return [
     "仅聊天APP的可选真实联系人备注补充，不替代原本的聊天分区和 NPC 补充内容。不要新建联系人，不生成任何真实联系人的虚构会话或改写好友关系。",
     "对下面已核验的身份，可根据此角色已知的真实关系、现有交流和记忆填写自然、具体的通讯录备注；不得杜撰事实、秘密或抄录私聊正文；其他好友备注不要包含用户私聊里的个人或亲密信息。不确定就省略。此前 NPC 补充联系人规则仍适用。只使用以下编号，不使用姓名作键：",
-    ...roster.map(r => r.slot + "：" + r.name + (r.relation ? "（" + r.relation + "）" : "")),
+    historical ? "回忆备注只根据所选时段内角色已知的身份、关系及交流内容，不使用现在才发生的事情。名字仅用来识别既有联系人，不确定历史关系时不杜撰。" : "",
+    ...roster.map(r => r.slot + "：" + r.name + (!historical && r.relation ? "（" + r.relation + "）" : "")),
     "每条用独立块：", "#真实联系人备注1", "[联系人键]R1", "[备注]<具体且符合已知关系的备注>",
     "仅写有依据的备注，所有条目均属于聊天APP自己的分区；继续完成本轮原有输出要求。",
   ].join("\n");
@@ -132,6 +133,7 @@ export function mergeVerifiedContactNotes(
   previous: CheckPhoneChatPayload | null | undefined,
   started: readonly ContactNoteRosterRow[],
   returned: readonly {slot:string;note:string}[],
+  preserveExisting = false,
 ): NonNullable<CheckPhoneChatPayload["verifiedContactNotes"]> {
   const live = captureContactNoteRoster(owner);
   const allowed = new Set(live.map(r => r.key)), result = new Map<string,string>();
@@ -151,7 +153,7 @@ export function mergeVerifiedContactNotes(
   for (const r of returned) seen.set(r.slot, (seen.get(r.slot) ?? 0) + 1);
   for (const r of returned) {
     const key = bySlot.get(r.slot);
-    if (key && allowed.has(key) && seen.get(r.slot) === 1 && r.note.trim()) result.set(key, r.note.trim());
+    if (key && allowed.has(key) && seen.get(r.slot) === 1 && r.note.trim() && (!preserveExisting || !result.has(key))) result.set(key, r.note.trim());
   }
   return [...result].map(([key,note]) => ({key,note}));
 }

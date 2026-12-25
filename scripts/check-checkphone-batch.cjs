@@ -24,6 +24,7 @@ function section(source, start, end) {
 }
 
 let rejectNotes = false, rejectEffectSnapshot = false, rejectEffectSync = false;
+let afterSnapshotWrite;
 const committedEffects=[];
 const kv = new Map(), writes = [], requests = [], native = [], historicalWalletNative=[];
 imports.dexie = { default: class {
@@ -31,6 +32,7 @@ imports.dexie = { default: class {
   get snapshots() { return { get: async () => null, put: async row => {
     if ((rejectNotes && row.appId === "notes") || (rejectEffectSnapshot && row.appId === "chat")) throw new Error("simulated storage failure");
     writes.push(row);
+    if(afterSnapshotWrite)afterSnapshotWrite(row);
   }, delete: async () => {} }; }
 } };
 imports["./kv-db"] = {
@@ -79,9 +81,10 @@ imports["./wallet-life-generation"] = {
 let blockedHistoricalNames=["用户","角色"];
 imports["./checkphone-communications"]={buildCheckPhoneHistoricalCommunicationPolicy:()=>{
   const names=[...blockedHistoricalNames];
-  return {allowNpcName:n=>!names.includes(n),allowGroupName:n=>n!=="真实群聊",allowGroupText:()=>true,isOwnerName:n=>n==="角色"};
+  return {allowNpcName:n=>!names.includes(n),allowGroupName:n=>n!=="真实群聊",isOwnerName:n=>n==="角色"};
 }};
 imports["./twitter-checkphone-bridge"] = { prepareCheckPhoneTwitterBatch: prepare("x") };
+imports["./checkphone-chat-contacts"] = {captureContactNoteRoster:()=>[]};
 const batch = compile(read("lib/checkphone-batch.ts"));
 const handler = section(read("components/checkphone/checkphone-app.tsx"), "function toggleHistoricalBatchMode(", "const handleBack");
 // Each mount gets fresh React state and shares only production modules.
@@ -309,7 +312,7 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   assert.match(historicalRun.state.status.message,/追加 6 条/);assert.equal(historicalRun.state.period,null);
   assert.equal(historicalRun.state.selected.length,0);
   assert.equal(get(role,"notes").notes[0],note);
-  assert.equal(get(role,"notes").notes[1].pinned,false);
+  assert.equal(get(role,"notes").notes[1].pinned,true);
   assert.equal(get(role,"browser").bookmarks[0],bookmarkExisting);
   assert.equal(get(role,"browser").history[1].urlLabel,"https://not-a-source.example");
   assert.equal(get(role,"browser").history[1].siteTitle,"假来源");
@@ -401,6 +404,18 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   ],groups:[],contacts:[],momentsFeed:[]}}));await raceTask;
   assert.equal(get("identity-race","chat").conversations.length,1);
   assert.equal(get("identity-race","chat").conversations[0].name,"纸艺好友");
+  // A previous App can yield to an identity edit while its snapshot saves.
+  blockedHistoricalNames=[];
+  const lateIdentity=mount("late-identity",["notes","phone"],options);
+  const lateTask=lateIdentity.submit();await tick();
+  afterSnapshotWrite=row=>{if(row.characterId==="late-identity"&&row.appId==="notes")blockedHistoricalNames=["刚改的用户别名"];};
+  requests.at(-1).finish("JSON:"+JSON.stringify({
+    notes:{notes:[{id:"n",title:"纸张",body:"保留",updatedLabel:date}]},
+    phone:{recents:[{id:"fake",name:"刚改的用户别名",createdAt:date,direction:"incoming",summary:"禁止伪造",durationLabel:"1分",innerThought:""}],contacts:[{id:"npc",name:"普通朋友",tagLabel:"朋友",note:"纸艺社认识"}],voicemails:[]}
+  }));await lateTask;afterSnapshotWrite=undefined;
+  assert.equal(get("late-identity","phone").recents.length,0);
+  assert.equal(get("late-identity","phone").contacts[0].name,"普通朋友");
+  blockedHistoricalNames=["用户","角色"];
   // Two consecutive recall requests: the first committed period becomes
   // context of the second, while newer/future/ordinary native data stays out.
   const continuationRole="continuation-fixture";
@@ -432,6 +447,12 @@ const get = (id, app) => storage.readPhoneSnapshotCache(id, app)?.payload;
   assert.match(nested,/旧同学.*先约好一起收纳/);
   assert.doesNotMatch(nested,/未来|真实/);
   const historyMerge=imports["./checkphone-history"].mergePhoneHistory;
+  const archiveCart={id:"archive",title:"旧纸",merchantLabel:"纸店",quantityLabel:"2",priceLabel:"8",historicalCartArchive:true};
+  const normalCart=historyMerge({cartItems:[archiveCart],savedItems:[],stats:{cartCount:0}},
+    {cartItems:[{id:"current",title:"旧纸",merchantLabel:"纸店",quantityLabel:"1",priceLabel:"8"}],savedItems:[],stats:{cartCount:1}});
+  assert.equal(normalCart.cartItems.length,2);
+  assert.equal(normalCart.cartItems.find(item=>item.id==="archive").historicalCartArchive,true);
+  assert.equal(normalCart.stats.cartCount,1);
   const continuedRecall=historyMerge(captured,{notes:[{id:"n",title:"续记·找纸张",body:"十二月才添加的新正文",updatedLabel:"2020-12-02"}]});
   assert.equal(continuedRecall.notes[0].historicalContinuityInvalidated,true);
   assert.match(continuedRecall.notes[0].body,/十二月才添加的新正文/);

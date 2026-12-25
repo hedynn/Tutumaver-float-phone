@@ -30,7 +30,7 @@ for(const label of ["苏清嘉","小嘉（用户）","周沉","周教官","好�
 assert(policy.allowNpcName("纸艺好友"));
 assert(!policy.allowGroupName("真实群（工作）"));assert(!policy.allowGroupName("real-group-id"));
 assert(policy.isOwnerName("程野"));assert(policy.isOwnerName("程队"));assert(!policy.isOwnerName("我"));
-assert(!policy.allowGroupText("今天和苏清嘉一起"));assert(policy.allowGroupText("今天我在纸艺社"));
+
 const period={start:"2026-11-01",end:"2026-11-30"};
 const day="2026-11-10",future="2026-12-01";
 const bubble=(id,text,timeLabel=day,direction="incoming",authorLabel)=>({id,text,timeLabel,direction,authorLabel});
@@ -50,7 +50,7 @@ const incomingChat={
  ],
  groups:[
   group("g1","真实群",[bubble("x","冒充实际群",day,"incoming","纸艺好友")]),
-  group("g2","虚拟群",[bubble("x","虚构用户参与",day,"incoming","苏清嘉"),bubble("y","NPC消息",day,"incoming","纸艺好友")]),
+  group("g2","虚拟群",[bubble("x","虚构用户参与",day,"incoming","苏清嘉"),bubble("y","NPC消息：今天遇见苏清嘉",day,"incoming","纸艺好友")]),
   group("g3","虚拟角色群",[bubble("x","冒充正式角色",day,"incoming","周教官")]),
   group("g4","独立纸艺群",[bubble("same","拥有者讲话",day,"outgoing","程野"),bubble("same","NPC讲话",day,"incoming","纸艺好友")]),
   group("g5","纸艺群",[bubble("x","不同成员，不接到已有同名群",day,"incoming","另一个NPC")]),
@@ -68,15 +68,18 @@ assert.equal(q.payload.conversations[0],nativeConversation);
 assert.equal(q.payload.conversations[1].preview,"近期真实模拟内容");
 assert.equal(q.payload.conversations[1].timeLabel,"刚刚");
 assert.equal(q.payload.conversations[1].messages[0].timeLabel,day);
-assert.equal(q.payload.conversations[1].messages[1].text,"本地另条消息");
+assert.equal(q.payload.conversations[1].messages[0].text,"本地另条消息");
+assert.equal(q.payload.conversations[1].messages[1].text,"更早的话题");
+assert.equal(q.payload.conversations[1].messages[1].timeLabel,"2026-11-10 17:03");
 assert(!q.payload.conversations[1].messages.some(m=>m.text==="不能复用原生ID"));
 assert.equal(q.payload.conversations[1].messages.at(-1).id,"old-relative");
 assert(q.payload.conversations[1].messages.some(m=>m.id.startsWith("history-simulation:")));
 assert.equal(q.payload.groups[0],nativeGroup);
 assert.equal(q.payload.groups[1].messages[0].text,"同名且明确相同成员");
 assert(q.payload.groups.some(g=>g.name==="独立纸艺群"));
-assert.equal(q.payload.groups.length,3);
-assert.equal(q.payload.contacts,priorChat.contacts);assert.equal(q.payload.momentsFeed,priorChat.momentsFeed);
+assert.equal(q.payload.groups.length,4);
+assert.deepEqual(q.payload.groups.find(g=>g.name==="虚拟群").messages.map(m=>m.text),["NPC消息：今天遇见苏清嘉"]);
+assert.deepEqual(q.payload.contacts,priorChat.contacts);assert.deepEqual(q.payload.momentsFeed,priorChat.momentsFeed);
 const allIds=q.payload.conversations.concat(q.payload.groups).flatMap(c=>c.messages.filter(m=>m.id.startsWith("history-simulation:")).map(m=>m.id));
 assert.equal(new Set(allIds).size,allIds.length);
 assert.equal(merge("chat",q.payload,incomingChat).added,0);
@@ -116,7 +119,7 @@ assert.equal(projected.groups.filter(g=>g.name==="真实群").length,1);
 assert(projected.groups.some(g=>g.name==="独立纸艺群"));
 assert.equal(sharedWrites,0);
 
-// SMS append, service/bank/codes and true sender aliases stay out; projection still reads original native data.
+// SMS append preserves purely simulated service/bank/codes; true sender aliases stay out.
 const realThread={id:"sms:real-sms",sender:"苏清嘉",kind:"personal",preview:"真实短信",timeLabel:"2026-11-29",messages:[bubble("m-sms","真实短信")]};
 const oldSms={threads:[realThread,{id:"old-npc-sms",sender:"纸艺好友",kind:"personal",preview:"近期短信",timeLabel:"昨天",messages:[bubble("prior","近期短信","昨天")]}],featuredThreadId:"sms:real-sms"};
 const inSms={threads:[
@@ -127,7 +130,7 @@ const inSms={threads:[
  {id:"s5",sender:"周教官",kind:"personal",messages:[bubble("x","冒充正式角色")]},
 ]};
 q=merge("messages",oldSms,inSms);
-assert.equal(q.added,1);
+assert.equal(q.added,3);
 assert.equal(q.payload.featuredThreadId,"sms:real-sms");
 assert.equal(q.payload.threads[0],realThread);
 assert.equal(q.payload.threads[1].preview,"近期短信");
@@ -135,26 +138,47 @@ assert.equal(q.payload.threads[1].messages[0].text,"之前问活动");
 const smsProjection=load("lib/sms-checkphone.ts",{"./checkphone-communications":comm,"./sms-storage":readOnly["./sms-storage"],"./settings-storage":readOnly["./settings-storage"],"./checkphone-record-date":dateHelper});
 const shownSms=smsProjection.mergeSmsIntoCheckPhone("role",q.payload);
 assert.equal(shownSms.threads.find(r=>r.id==="sms:real-sms").messages.length,1);
-assert.equal(shownSms.threads.find(r=>r.sender==="纸艺好友").messages.length,2);
+assert.equal(shownSms.threads.find(r=>r.sender==="纸艺好友").messages.length,3);
+assert(shownSms.threads.some(r=>r.sender==="另一NPC"&&r.kind==="service"));
 assert.equal(shownSms.threads.filter(r=>r.id.startsWith("sms:")).length,2);
 assert.equal(sharedWrites,0);
 
-// Calls only: keep date (not invented clock/duration), never native calls, contacts or voice mail.
+// Local calls, address book and voice mail: keep date without fabricating clock/duration; never write native communications.
 const realCall={id:"native:actual-call",name:"苏清嘉",createdAt:"2026-11-21T09:00:00Z",direction:"incoming",summary:"真实通话",durationLabel:"10分",innerThought:"真实"};
-const oldPhone={recents:[realCall],contacts:[{id:"kept-contact"}],voicemails:[{id:"kept-voice"}]};
+const contact=(id,name,note="纸艺社常联系的朋友")=>({id,name,tagLabel:"朋友",note,accentLabel:"常联系"});
+const voice=(id,name,createdAt=day,transcript="请收到后回电")=>({id,name,createdAt,durationLabel:"0:20",transcript});
+const oldPhone={recents:[realCall],contacts:[contact("kept-contact","旧联系人","保留当前备注")],voicemails:[voice("kept-voice","旧联系人","2026-11-21T09:00:00Z")]};
 const call=(id,name,createdAt=day)=>({id,name,createdAt,durationLabel:"5分28秒",direction:"incoming",summary:"聊纸艺",innerThought:"当时的想法"});
-const inPhone={recents:[call("c","纸艺好友","2026-11-10T20:12:00+08:00"),call("c2","纸艺好友",day),call("native:fake","新NPC"),call("bad","苏清嘉"),call("peer","周沉"),call("future","纸艺好友",future)],contacts:[{id:"forged"}],voicemails:[{id:"forged"}]};
+const inPhone={recents:[call("c","纸艺好友","2026-11-10T20:12:00+08:00"),call("c2","纸艺好友",day),call("native:fake","新NPC"),call("bad","苏清嘉"),call("peer","周沉"),call("future","纸艺好友",future)],contacts:[contact("n1","纸艺好友"),contact("n2","旧联系人","不得覆盖"),contact("n3","陌生NPC"),contact("n4","苏清嘉"),contact("n5","周沉"),contact("native:fake","另一个NPC"),{id:"forged"}],
+ voicemails:[voice("vm1","纸艺好友"),voice("vm2","纸艺好友",day),voice("vm3","纸艺好友","2026-11-11"),voice("vm4","苏清嘉"),voice("vm5","周沉"),voice("vm6","新NPC",future),voice("native:fake","另一个NPC"),{id:"forged"}]};
 q=merge("phone",oldPhone,inPhone);
-assert.equal(q.added,1);
+assert.equal(q.added,5);
 assert.equal(q.payload.recents[0],realCall);
 assert.equal(historical.checkPhoneHistoricalDayFromId(q.payload.recents[1].id),day);
-assert.equal(q.payload.recents[1].durationLabel,"未记录时长");
-assert.equal(q.payload.contacts,oldPhone.contacts);assert.equal(q.payload.voicemails,oldPhone.voicemails);
+assert.equal(q.payload.recents[1].durationLabel,"5分28秒");
+assert.equal(q.payload.recents[1].createdAt,"2026-11-10T20:12:00+08:00");
+assert.equal(q.payload.recents[1].historicalClockKnown,true);
+assert.deepEqual(q.payload.contacts.map(c=>c.name),["旧联系人","纸艺好友","陌生NPC"]);
+assert.equal(q.payload.contacts[0],oldPhone.contacts[0]);
+assert.equal(q.payload.contacts[0].note,"保留当前备注");
+assert(q.payload.contacts[1].id.startsWith("history-period:"));
+assert.equal(q.payload.voicemails.length,3);
+assert.equal(q.payload.voicemails[0],oldPhone.voicemails[0]);
+assert.deepEqual(q.payload.voicemails.slice(1).map(v=>historical.checkPhoneHistoricalDayFromId(v.id)),["2026-11-11",day]);
+assert(q.payload.voicemails.slice(1).every(v=>v.durationLabel==="0:20"));
+assert.equal(merge("phone",q.payload,inPhone).added,0);
+assert.equal(merge("phone",null,{recents:[],contacts:[contact("only","新NPC")],voicemails:[]}).added,1);
+assert.equal(merge("phone",null,{recents:[],contacts:[],voicemails:[voice("only","新NPC")]}).added,1);
 const phoneProjection=load("lib/phone-checkphone.ts",{"./checkphone-communications":comm,"./phone-storage":{loadPhoneState:()=>({calls:[{id:"actual-call",characterId:"role",direction:"outgoing",status:"completed",transcript:[],startedAt:Date.parse(realCall.createdAt),durationSec:10}]})},"./settings-storage":readOnly["./settings-storage"]});
-const shownPhone=phoneProjection.mergeNativePhoneIntoCheckPhone("role",{...q.payload,contacts:[],voicemails:[]});
+const shownPhone=phoneProjection.mergeNativePhoneIntoCheckPhone("role",q.payload);
 assert.equal(shownPhone.recents.length,2);
 assert.equal(shownPhone.recents.filter(r=>r.id.startsWith("native:")).length,1);
 assert(shownPhone.recents.some(r=>r.name==="纸艺好友"&&r.id.startsWith("history-simulation:")));
+assert.equal(shownPhone.contacts.length,3);
+assert.equal(shownPhone.voicemails.length,3);
+const continuity=historical.summarizeCheckPhoneHistoricalContinuity([{appId:"phone",payload:q.payload}],period);
+assert(continuity.includes("请收到后回电"));
+assert(!continuity.includes("保留当前备注"));
 assert.equal(sharedWrites,0);
 console.log("PASS NPC-only append + projection: real user and same-name native groups, formal role/user/SMS aliases, ambiguity, invalid/relative/future dates, prior preview/metadata, no native/shared writes, no invented times");
 
@@ -224,17 +248,17 @@ const tgNext={threads:[
  tgThread("10","真实账户","direct",[tgMessage("a","真实账户","正式账户")],{handle:"周教官"}),
 ]};
 let tgOut=merge("telegram",tgPrior,tgNext);
-assert.equal(tgOut.added,5);
+assert.equal(tgOut.added,6);
 assert.equal(tgOut.payload.threads[0].messages[0].text,"当日回忆");
 assert.equal(tgOut.payload.threads[0].messages.at(-1).id,"tg-night");
 assert.equal(tgOut.payload.threads[0].pinned,true);
 assert.equal(tgOut.payload.threads[0].lastStatus,"read");
 assert.equal(tgOut.payload.threads[0].unreadCount,2);
 assert.equal(tgOut.payload.threads[1],tgNative);
-assert.equal(tgOut.payload.threads[2].handle,undefined);
+assert.equal(tgOut.payload.threads[2].handle,"@fiction");
 assert.equal(tgOut.payload.threads[2].online,false);
-assert.equal(tgOut.payload.threads[2].unreadCount,0);
-assert.deepEqual(tgOut.payload.threads.map(x=>x.title),["纸艺好友","真实群","虚拟频道","虚拟纸艺群","Saved Messages"]);
+assert.equal(tgOut.payload.threads[2].unreadCount,50);
+assert.deepEqual(tgOut.payload.threads.map(x=>x.title),["纸艺好友","真实群","虚拟频道","虚拟纸艺群","Saved Messages","机器人"]);
 assert.equal(merge("telegram",tgOut.payload,tgNext).added,0);
 assert.equal(sharedWrites,0);
 const tgDisplay=new Function("checkPhoneRecordDate",pageFunctions("components/checkphone/checkphone-telegram-page.tsx",["formatTelegramTime","formatTelegramClockTime","getLastMessage","sortThreadMessages","sortThreads"])+";return {formatTelegramTime,formatTelegramClockTime,getLastMessage,sortThreadMessages,sortThreads};")(dateHelper.checkPhoneRecordDate);
@@ -254,4 +278,4 @@ assert.equal(take.payload.orders[0],existingActive);assert.equal(take.payload.or
 assert.equal(take.payload.orders[2].createdAt,day);
 assert.equal(merge("takeout",take.payload,newTake).added,0);
 assert.equal(oldTake.orders.length,2);
-console.log("PASS Telegram NPC direct/group/channel/saved, no shared/native writes, active metadata retained, duplicate and protected identity guards; Takeout terminal-only append, known chronology and dedup");
+console.log("PASS Telegram NPC direct/group/channel/saved, no shared/native writes, active metadata retained, duplicate and protected identity guards; Takeout local append (all ordinary states), known chronology and dedup");
