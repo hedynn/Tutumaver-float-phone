@@ -4,7 +4,7 @@ export default {
     id: "ii-kkt-chat-header-calls",
     name: "kakao经典键位插件",
     apiVersion: 1,
-    version: "0.13.4",
+    version: "0.13.5",
     description: "共通日夜图标、语音快捷入口、玻璃顶底栏与窄菜单；回车发送和翻译展开遵循原生设置。",
     permissions: ["ui"],
   },
@@ -135,7 +135,6 @@ function installHeader(ctx) {
 
 function installComposer(ctx) {
     const doc = document;
-    const cleanups = new Map();
     const originalIcons = new Map();
     const originalPlaceholders = new Map();
     const messagePlaceholder = "输入一条消息…";
@@ -183,7 +182,7 @@ function installComposer(ctx) {
       if (!actions) return null;
       const buttons = [...actions.querySelectorAll(":scope > button:not([data-ii-kkt-voice])")];
       const send = buttons.find(b => ["发送", "停止本轮生成"].includes(b.getAttribute("aria-label")));
-      const trigger = buttons.find(b => ["发送输入框内容并触发回复", "触发 AI 主动回复"].includes(b.title));
+      const trigger = buttons.find(b => ["发送输入框内容并触发回复", "触发 AI 主动回复", "用这条导演指令生成下一轮"].includes(b.title));
       const plus = buttons.find(b => b.getAttribute("data-ii-kkt-role") === "plus") || buttons[3];
       if (!plus || !send) return null;
       return { actions, offline: buttons[0], emoji: buttons[1], sticker: buttons[2], plus, send, trigger };
@@ -267,8 +266,6 @@ function installComposer(ctx) {
       if (!bar) return;
       bar.querySelectorAll("[data-ii-kkt-voice]").forEach(button => button.remove());
       bar.querySelectorAll(".chat-input-textarea").forEach(input => {
-        cleanups.get(input)?.();
-        cleanups.delete(input);
         restorePlaceholder(input);
       });
       bar.removeAttribute("data-ii-kkt-ready");
@@ -300,25 +297,23 @@ function installComposer(ctx) {
         setIcon(native.trigger, "summon");
         setAttr(bar, "data-ii-kkt-ready", "true");
         setAttr(bar, "data-ii-kkt-generating", String(native.send.getAttribute("aria-label") === "停止本轮生成"));
-        if (!cleanups.has(input)) {
-          let blurTimer;
-          const onFocus = () => { clearTimeout(blurTimer); setAttr(bar, "data-ii-kkt-focus", "true"); };
-          const onBlur = () => { blurTimer = setTimeout(() => {
-            if (!input.value.trim() && doc.activeElement !== input) setAttr(bar, "data-ii-kkt-focus", "false");
-          }, 160); };
-          const onInput = () => setAttr(bar, "data-ii-kkt-focus", String(!!input.value.trim() || doc.activeElement === input));
-          input.addEventListener("focus", onFocus);
-          input.addEventListener("blur", onBlur);
-          input.addEventListener("input", onInput);
-          cleanups.set(input, () => { clearTimeout(blurTimer); input.removeEventListener("focus", onFocus); input.removeEventListener("blur", onBlur); input.removeEventListener("input", onInput); });
-        }
-        setAttr(bar, "data-ii-kkt-focus", String(!!input.value.trim() || doc.activeElement === input || bar.getAttribute("data-ii-kkt-focus") === "true"));
+        // The legacy CSS name is a presentation flag: "true" selects the
+        // paper-plane trigger, "false" selects stickers. Keep this contract
+        // so already-applied, customized Kakao CSS needs no replacement.
+        // Use the shared viewport keyboard state (even with a focused draft);
+        // only browsers without that signal fall back to focused input.
+        const keyboardState = host.getAttribute("data-chat-composer-keyboard-state");
+        const keyboardOpen = keyboardState === null ? doc.activeElement === input : keyboardState === "open";
+        // A spectator may edit a director instruction but cannot send stickers.
+        // Never hide their available submit action behind a disabled sticker.
+        const showSticker = keyboardOpen && !!native.sticker && !native.sticker.disabled;
+        setAttr(bar, "data-ii-kkt-focus", String(!showSticker));
         for (const child of bar.children) {
           if (child.classList?.contains("h-[220px]")) setAttr(child, "data-ii-kkt-panel", "true");
         }
         syncMenu(host);
       }
-      for (const [input, cleanup] of cleanups) if (!input.isConnected) { cleanup(); cleanups.delete(input); restorePlaceholder(input); }
+      for (const [input] of originalPlaceholders) if (!input.isConnected) restorePlaceholder(input);
       for (const [button] of originalIcons) if (!button.isConnected) originalIcons.delete(button);
     }
     function queueSync() {
@@ -327,31 +322,43 @@ function installComposer(ctx) {
       requestAnimationFrame(() => { queued = false; if (!stopped) sync(); });
     }
     // Keep the mobile keyboard/composer in place until the native click is delivered.
-    // Blurring an empty input swaps the summon button for a sticker after 160ms.
-    // Keyboard dismissal can move that button away before touchend/click arrives.
+    // A keyboard dismissal may replace the touched control before its click.
+    // Hold focus until the native click, then dismiss for the sticker panel.
     const preserveComposerFocus = (event) => {
       if (!event.cancelable || (typeof event.button === "number" && event.button !== 0)) return;
       const button = event.target instanceof Element ? event.target.closest("button") : null;
       const host = button?.closest(".chat-room-wrapper");
       if (!button || button.disabled || !host || !skinned(host)) return;
       const native = nativeButtons(host);
-      if (!native || (button !== native.trigger && button !== native.send)) return;
+      if (!native || (button !== native.trigger && button !== native.send && button !== native.sticker)) return;
       const input = host.querySelector('.chat-input-bar[data-ui="input"] .chat-input-textarea');
       if (doc.activeElement === input) event.preventDefault();
     };
+    function dismissKeyboardForSticker(event) {
+      const button = event.target instanceof Element ? event.target.closest("button") : null;
+      const host = button?.closest(".chat-room-wrapper");
+      if (!button || button.disabled || !host || !skinned(host) || nativeButtons(host)?.sticker !== button) return;
+      const input = host.querySelector('.chat-input-bar[data-ui="input"] .chat-input-textarea');
+      if (doc.activeElement === input) input.blur();
+    }
+    doc.addEventListener("click", dismissKeyboardForSticker, true);
+    doc.addEventListener("focusin", queueSync);
+    doc.addEventListener("focusout", queueSync);
     doc.addEventListener("pointerdown", preserveComposerFocus, { capture: true, passive: false });
     doc.addEventListener("mousedown", preserveComposerFocus, { capture: true, passive: false });
     const observer = new MutationObserver(queueSync);
-    observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-label", "title", "data-chat-theme", "placeholder", "disabled", "readonly"] });
+    observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-label", "title", "data-chat-theme", "placeholder", "disabled", "readonly", "data-chat-composer-keyboard-state"] });
     window.addEventListener("chat-session-css-updated", queueSync);
     queueSync();
     return () => {
       stopped = true;
       observer.disconnect();
+      doc.removeEventListener("click", dismissKeyboardForSticker, true);
+      doc.removeEventListener("focusin", queueSync);
+      doc.removeEventListener("focusout", queueSync);
       doc.removeEventListener("pointerdown", preserveComposerFocus, true);
       doc.removeEventListener("mousedown", preserveComposerFocus, true);
       window.removeEventListener("chat-session-css-updated", queueSync);
-      for (const [input, cleanup] of cleanups) { cleanup(); cleanups.delete(input); }
       doc.querySelectorAll(".chat-room-wrapper").forEach(clear);
       originalIcons.clear();
       for (const input of originalPlaceholders.keys()) restorePlaceholder(input);

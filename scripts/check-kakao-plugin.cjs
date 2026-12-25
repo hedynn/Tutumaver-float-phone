@@ -32,7 +32,7 @@ for (const enabled of [true,false]) {
   data.set('chat_plugins_v3',JSON.stringify([old])); data.set('chat_plugin_kakao_seed_v1','1');
   const updated=storage.loadChatPlugins()[0];
   assert.equal(updated.enabled,enabled);assert.deepEqual(updated.settings,old.settings);assert.equal(updated.installedAt,'old-date');
-  assert.equal(updated.code,builtin.BUILTIN_KAKAO_PLUGIN_CODE);assert.equal(updated.manifest.version,'0.13.4');
+  assert.equal(updated.code,builtin.BUILTIN_KAKAO_PLUGIN_CODE);assert.equal(updated.manifest.version,'0.13.5');
 }
 data.set('chat_plugins_v3','[]');data.set('chat_plugin_kakao_seed_v1','1');assert.deepEqual(storage.loadChatPlugins(),[]);
 data.clear();hydrated=false;assert.deepEqual(storage.loadChatPlugins(),[]);assert.equal(data.size,0);hydrated=true;

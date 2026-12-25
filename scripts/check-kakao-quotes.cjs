@@ -25,7 +25,7 @@ const {BUILTIN_KAKAO_PLUGIN_CODE,BUILTIN_KAKAO_PLUGIN_MANIFEST}=load("lib/builti
 const {BUILTIN_CHAT_CSS_SCHEMES:skins}=load("lib/builtin-chat-css.ts");
 const {scopeSessionCSS}=load("lib/css-scoper.ts");
 assert.equal(BUILTIN_KAKAO_PLUGIN_CODE,read("design/chat-kkt/common.js"));
-assert.equal(BUILTIN_KAKAO_PLUGIN_MANIFEST.version,"0.13.4");
+assert.equal(BUILTIN_KAKAO_PLUGIN_MANIFEST.version,"0.13.5");
 const roomSource=read("components/chat/chat-room.tsx");
 assert.match(roomSource,/setKakaoQuoteSkin\(readKakaoQuoteSkin\(room\)\)/);
 assert.match(roomSource,/if \(app\) observer\.observe\(app, \{ attributes: true, attributeFilter: \["data-chat-theme"\] \}\)/);

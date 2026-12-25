@@ -1477,7 +1477,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         ? "chat-msg-avatar-image bg-[var(--c-input)] overflow-hidden"
         : "w-[40px] h-[40px] rounded-[20px] bg-[var(--c-input)] overflow-hidden";
     const nativeOnlineKeyboard = !offlineMode && !session.isGroup;
-    useOnlineChatKeyboardInset(wrapperRef, nativeOnlineKeyboard);
+    useOnlineChatKeyboardInset(wrapperRef, nativeOnlineKeyboard, !offlineMode && kakao);
 
     useEffect(() => {
         let cancelled = false;

@@ -6,7 +6,7 @@ function load(file){const m={exports:{}};new Function("module","exports",ts.tran
 const {BUILTIN_KAKAO_PLUGIN_CODE:plugin,BUILTIN_KAKAO_PLUGIN_MANIFEST:manifest}=load("lib/builtin-chat-plugin.ts");
 const {BUILTIN_CHAT_CSS_SCHEMES:skins}=load("lib/builtin-chat-css.ts"),{scopeSessionCSS}=load("lib/css-scoper.ts");
 assert.equal(plugin,fs.readFileSync(path.join(root,"design/chat-kkt/common.js"),"utf8"));
-assert.equal(manifest.version,"0.13.4");
+assert.equal(manifest.version,"0.13.5");
 const chrome='<header class="page-header"><div class="page-header-right"><button aria-label="更多">原版</button></div></header><div class="chat-input-bar" data-ui="input"><textarea class="chat-input-textarea"></textarea><div class="chat-input-actions"><button>线下</button><button>Emoji</button><button>表情</button><button>加号</button><button aria-label="发送">发送</button><button title="触发 AI 主动回复">召唤</button></div></div>';
 const quote='<div class="chat-quote-message"><div class="chat-quote-preview"><strong>样本：</strong></div></div>';
 const money='<div class="modal-overlay"><div class="media-modal"><div class="media-modal-header bg-transfer-gradient"></div><div class="media-modal-body"><div class="media-modal-actions"><button class="ui-btn ui-btn-transfer">收款</button><button class="ui-btn ui-btn-outline">退回</button></div></div></div></div>';
