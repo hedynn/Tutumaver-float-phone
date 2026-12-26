@@ -5,6 +5,7 @@ const {window}=new(require('jsdom').JSDOM)('',{url:'https://fixture.invalid'});
 Object.assign(globalThis,require('fake-indexeddb'));window.indexedDB=globalThis.indexedDB;
 for(const k of ['window','document','localStorage','CustomEvent','StorageEvent','Event']) Object.defineProperty(globalThis,k,{configurable:true,value:k==='window'?window:window[k]});
 const source=[
+ 'export {isChatWalletRetryBusy,waitForChatWalletRetry} from "./lib/chat-db";',
  'export {generateGroupChatCompletion,buildEditableGroupRoundText,parseGroupChatResponse} from "./lib/group-chat-engine";',
  'export {parseAIResponse} from "./lib/rich-message-parser";',
  'export {hydrateKvDb} from "./lib/kv-db";',

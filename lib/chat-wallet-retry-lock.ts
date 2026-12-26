@@ -81,35 +81,40 @@ export async function withExclusiveChatWalletRetry<T>(action: () => Promise<T>, 
     busy = true;
     let settle!: () => void;
     settleCurrent = new Promise<void>(done => { settle = done; });
-    let completed = false;
+    const otherPage = "请先关闭其他 Tutuma 页面，再重回这条回复。";
     try {
-        if (lease) {
-            const active = await lease;
-            lease = undefined;
-            active.release();
-            await active.done;
-        }
-        const result = await locks.request(LOCK_NAME, {mode:"exclusive", ifAvailable:true}, lock => {
-            if (!lock) throw new ChatWalletRetryBlockedError("请先关闭其他 Tutuma 页面，再重回这条回复。");
-            return action();
-        });
-        completed = true;
-        return result;
-    } finally {
-        try { if (!recoveryRequired && !await ensureChatWalletLease()) throw new Error("Wallet lease unavailable"); }
-        catch {
-            // Never turn a durable success into an "original preserved" error.
-            // While unleased, this old app instance cannot safely act on cards.
-            requireChatWalletRecovery();
-            if (completed) throw new WalletRetryRecoveryRequiredError();
-        }
-        finally {
-            try { beforeRelease?.(); }
-            finally {
-                busy = false;
-                settleCurrent = undefined;
-                settle();
+        // Serialize the entire upgrade, including the return to a shared lease.
+        // Concurrent tabs must never both drop their lease and leave the loser
+        // with a pre-settlement copy of the winning tab's wallet.
+        return await locks.request(LOCK_NAME + "-upgrade", {mode:"exclusive", ifAvailable:true}, async gate => {
+            if (!gate || !lease) throw new ChatWalletRetryBlockedError(otherPage);
+            let completed = false;
+            try {
+                const active = await lease;
+                lease = undefined;
+                active.release();
+                await active.done;
+                const result = await locks.request(LOCK_NAME, {mode:"exclusive", ifAvailable:true}, lock => {
+                    if (!lock) throw new ChatWalletRetryBlockedError(otherPage);
+                    return action();
+                });
+                completed = true;
+                return result;
+            } finally {
+                try {
+                    if (!recoveryRequired && !await ensureChatWalletLease()) throw new Error("Wallet lease unavailable");
+                } catch {
+                    requireChatWalletRecovery();
+                    if (completed) throw new WalletRetryRecoveryRequiredError();
+                }
             }
+        });
+    } finally {
+        try { beforeRelease?.(); }
+        finally {
+            busy = false;
+            settleCurrent = undefined;
+            settle();
         }
     }
 }

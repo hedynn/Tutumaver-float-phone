@@ -11,7 +11,7 @@ global.fetch = () => { throw new Error("No provider calls in this test"); };
 const fixture = `
 export { chatDb } from "./lib/chat-db";
 export { hydrateKvDb } from "./lib/kv-db";
-export { hydrateChatStorage, loadChatMessages, loadChatSessions, replaceGroupResponseRound,
+export { isChatWalletSessionCommitBusy, hydrateChatStorage, loadChatMessages, loadChatSessions, replaceGroupResponseRound,
          replaceResponseBatchWithParts, compareChatMessages, upsertImportedChatMessage,
          editChatMessage, retractChatMessage, deleteChatMessage, reassignChatSessionMessages,
          updateMessageMediaData, replaceMessageWithParts, getLastVisibleSessionMessage } from "./lib/chat-storage";

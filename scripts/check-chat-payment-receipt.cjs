@@ -55,6 +55,52 @@ assert.deepEqual(project(c1,{userIdentityId:"wrong"},opened,group,none),{type:"r
 assert.deepEqual(project(tx,owner,{...msg,mediaData:{walletTransactionId:"debit",currency:"CNY",amount:520}},session,none),{type:"transfer"});
 console.log("Chat payment receipts: exact linked transfer and group red-packet debit/credit, converted denominations, missing data and exclusions passed.");
 
+// Render the actual payment sheet, then switch persona while it stays open.
+// Exercise both receive and return without using a live wallet.
+{
+  const room = fs.readFileSync(path.join(__dirname,"../components/chat/message-bubble.tsx"),"utf8");
+  const start = room.indexOf("export function MediaDetailModal(");
+  const end = room.indexOf("\n}",start);
+  assert.ok(start >= 0 && end > start);
+  const modal = ts.transpileModule(room.slice(start,end+2).replace("export function","function"),{
+    compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+  }).outputText;
+  let activeId, error, current, touched;
+  const write = () => touched++;
+  const scope = {
+    React:require("react"), useState:()=>["",value=>{error=value;}], PAY_UI:{},
+    resolveUserIdentity:()=>({id:activeId}), chatContactDisplayName:()=>"原角色名",
+    isChatWalletRetryBusy:()=>false, isCanceledChatWalletCard:()=>false, loadChatMessages:()=>[current],
+    sameChatValue:Object.is, walletCurrency:x=>x, formatCurrencyAmount:String,
+    updateMessageMediaData:write,updateMessageMediaStatus:write,
+  };
+  const show = new Function(...Object.keys(scope),modal+"\nreturn MediaDetailModal;")(...Object.values(scope));
+  function buttons(node) {
+    if (Array.isArray(node)) return node.flatMap(buttons);
+    if (!node?.props) return [];
+    return node.type === "button" ? [node.props.onClick] : buttons(node.props.children);
+  }
+  const actions = () => buttons(show({msg:current, characterId:"character", userName:"改名用户", onAccept:write}));
+  for (const type of ["transfer","red_packet"]) {
+    current={...msg,mediaType:type,mediaData:{...data,recipientName:"原用户名"}};
+    activeId="wrong"; touched=0;
+    assert.equal(actions().length,0);
+    activeId="persona";
+    const open=actions();
+    assert.equal(open.length,2);
+    activeId="wrong";
+    for(const click of open)click();
+    assert.equal(touched,0);
+    assert.match(error,/身份已切换/);
+    activeId="persona";
+    actions()[0]();
+    assert.equal(touched,2);
+    current={...current,mediaData:{...data,paymentParties:undefined}};
+    assert.equal(actions().length,2);
+  }
+  console.log("PASS private transfer and packet sheet: renamed, mismatched, switched and legacy identities");
+}
+
 // Real chat storage, indexed message lookup and actual ledger writes. No model call.
 const esbuild=require("esbuild"), {JSDOM}=require("jsdom");
 require("fake-indexeddb/auto");

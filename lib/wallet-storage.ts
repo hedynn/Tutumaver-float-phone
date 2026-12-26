@@ -443,7 +443,6 @@ export async function saveHistoricalWalletState(state:WalletState,ownerId:string
   return next;
 }
 
-/** Stage all affected character ledgers without publishing a partial retry. */
 /** Reconcile old pending cards against durable ledger evidence, including a
  * credit that survived before its corresponding message status was saved. */
 export async function assertRetryCardsUnsettled(cards: readonly { id: string; mediaType?: string }[]): Promise<void> {
@@ -468,6 +467,7 @@ export async function assertRetryCardsUnsettled(cards: readonly { id: string; me
   }
 }
 
+/** Stage all affected character ledgers without publishing a partial retry. */
 export function createChatRetryWalletPlan() {
   const ledgers = new Map<string, {state: WalletState; revision: string}>();
   function ledger(ownerId?: string) {
@@ -818,7 +818,7 @@ export function recordWalletPayment(input: WalletLedgerInput): WalletPaymentResu
 }
 
 /** Calculate on an isolated ledger; callers decide when to publish the result. */
-export function planWalletPayment(state: WalletState, input: WalletLedgerInput): WalletPaymentResult & {changed?: boolean} {
+function planWalletPayment(state: WalletState, input: WalletLedgerInput): WalletPaymentResult & {changed?: boolean} {
   if (isCanceledWalletReference(state,input.relatedMessageId)) return {ok:false,state,error:"这张聊天卡片已经重回撤销。"};
   const receipt=findWalletReceipt(state,input,"payment");if(receipt)return {ok:true,state,transaction:receipt};
   const obsolete=walletObsoleteInput(state,input);if(obsolete)return {ok:false,state,error:obsolete};
@@ -878,7 +878,7 @@ export function recordWalletCredit(input: WalletLedgerInput): WalletPaymentResul
 }
 
 /** Calculate on an isolated ledger; callers decide when to publish the result. */
-export function planWalletCredit(state: WalletState, input: WalletLedgerInput): WalletPaymentResult & {changed?: boolean} {
+function planWalletCredit(state: WalletState, input: WalletLedgerInput): WalletPaymentResult & {changed?: boolean} {
   if (isCanceledWalletReference(state,input.relatedMessageId)) return {ok:false,state,error:"这张聊天卡片已经重回撤销。"};
   const receipt=findWalletReceipt(state,input,"credit");if(receipt)return {ok:true,state,transaction:receipt};
   const obsolete=walletObsoleteInput(state,input);if(obsolete)return {ok:false,state,error:obsolete};

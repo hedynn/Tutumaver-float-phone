@@ -10,7 +10,7 @@ const { window } = new JSDOM("", { url: "https://fixture.invalid/" });
 Object.assign(global, { window, document:window.document, localStorage:window.localStorage, CustomEvent:window.CustomEvent });
 window.indexedDB = indexedDB;
 const { outputFiles } = require("esbuild").buildSync({
-  stdin:{resolveDir:process.cwd(), contents:`export * from "./lib/chat-db"; export * from "./lib/kv-db"; export * from "./lib/data-management/idb"; export { withChatWalletStorageMaintenance } from "./lib/chat-wallet-retry-lock";`},
+  stdin:{resolveDir:process.cwd(), contents:`export * from "./lib/chat-db"; export * from "./lib/kv-db"; export * from "./lib/data-management/idb"; export { withChatWalletStorageMaintenance, tryInitialChatWalletLease, withExclusiveChatWalletRetry } from "./lib/chat-wallet-retry-lock";`},
   bundle:true, platform:"node", packages:"external", write:false,
 });
 const getApp = () => {
@@ -28,6 +28,20 @@ const preview = {lastMessageId:"new",lastMessagePreview:"new",updatedAt:old.crea
 const commit = (api, check, edits = redos, walletCards=true) =>
   api.dbCommitReplyEdit(sessionId,[old.id],[newRow],preview,{snapshot:[old],assertCurrent:check,walletCards},edits);
 (async () => {
+  // Two pages attempting a retry in the same tick must not both drop
+  // their shared leases. Otherwise one commits behind the other's stale cache.
+  installLocks(createWalletLockFixture());
+  const pages = [getApp(), getApp()];
+  await Promise.all(pages.map(page => page.tryInitialChatWalletLease()));
+  let commits = 0;
+  const retryBoth = () => Promise.allSettled(pages.map(page =>
+    page.withExclusiveChatWalletRetry(async () => { commits++; })));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const outcomes = await retryBoth();
+    assert.equal(commits, 0, "another open page must prevent both wallet commits");
+    assert.ok(outcomes.every(result => result.status === "rejected" && /关闭其他/.test(result.reason.message)));
+    assert.ok(pages.every(page => !page.isChatWalletRetryBusy()));
+  }
   // Unsupported browsers still start normally and do nonfinancial replies.
   const oldChatDb=new Dexie("AiPhoneChatDB");
   oldChatDb.version(1).stores({messages:"id, sessionId, createdAt",sessions:"id, contactId",contacts:"id, characterId"});

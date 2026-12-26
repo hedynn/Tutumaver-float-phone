@@ -1968,7 +1968,8 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     const claimedAmounts = d?.claimedAmounts || {};
     const totalRecipients = d?.count || 1;
     const allClaimed = d?.status === "opened" || claimedBy.length >= totalRecipients;
-    const userIdentityId = resolveUserIdentity(groupSize == null ? characterId : undefined, groupSize == null ? "chat" : "group_chat")?.id;
+    const currentWalletIdentity = () => resolveUserIdentity(groupSize == null ? characterId : undefined, groupSize == null ? "chat" : "group_chat")?.id;
+    const userIdentityId = currentWalletIdentity();
     const alreadyClaimed = d?.packetClaims?.some(c => c.recipientId === `user:${userIdentityId || "default"}`) || (!d?.packetClaims?.length && claimedBy.includes(userName));
     const userShare = d?.packetClaims?.length ? d.packetClaims.find(c=>c.recipientId===`user:${userIdentityId || "default"}`)?.amount : claimedAmounts[userName];
     const isDeclined = d?.status === "declined";
@@ -1976,12 +1977,20 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     const isPaid = d?.status === "paid";
 
     // ── Transfer state ──
-    const isRecipient = groupSize != null && d?.recipientId ? d.recipientId === `user:${userIdentityId || "default"}` : !d?.recipientName || d.recipientName === userName;
+    // A name can change or be shared by two personas. Prefer the recipient
+    // captured when the card was sent. Older cards retain their name fallback.
+    const privateRecipient = groupSize == null && !isFromUser && (isRedPacket || isTransfer)
+        && d?.paymentParties?.senderId === senderId && d?.paymentParties?.recipientId?.startsWith("user:")
+        ? d.paymentParties : undefined;
+    const recipientId = groupSize != null ? d?.recipientId : privateRecipient?.recipientId;
+    const recipientName = privateRecipient?.recipientName || d?.recipientName;
+    const isRecipient = recipientId ? recipientId === `user:${userIdentityId || "default"}` : !d?.recipientName || d.recipientName === userName;
+    const differentIdentity = !!privateRecipient && !isRecipient;
     const transferDone = isReceived || isDeclined;
     const paymentDone = isPaid || isDeclined || d?.status === "canceled";
 
     // Can user act?
-    const canClaimRedPacket = isRedPacket && (groupSize != null || !isFromUser) && !allClaimed && !isDeclined && !alreadyClaimed;
+    const canClaimRedPacket = isRedPacket && !differentIdentity && (groupSize != null || !isFromUser) && !allClaimed && !isDeclined && !alreadyClaimed;
     const canActTransfer = isTransfer && !isFromUser && !transferDone && isRecipient;
     const canActPaymentRequest = isPaymentRequest && groupSize == null && !isFromUser && !paymentDone;
 
@@ -1990,6 +1999,10 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     const canActOnCurrentCard = () => {
         if (isChatWalletRetryBusy()) {
             setPaymentError("重回结算中，请稍后再试。");
+            return false;
+        }
+        if (userIdentityId !== currentWalletIdentity()) {
+            setPaymentError("聊天身份已切换，请重新打开这张卡片。");
             return false;
         }
         const latest = loadChatMessages(msg.sessionId).find(row => row.id === msg.id);
@@ -2052,7 +2065,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
             return;
         }
         const result = recordWalletPayment({
-            userIdentityId: resolveUserIdentity(groupSize == null ? characterId : undefined, groupSize == null ? "chat" : "group_chat")?.id,
+            userIdentityId,
             amount: safeAmount,
             currency: walletCurrency(d?.currency),
             title: "代付",
@@ -2108,7 +2121,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
             if (isReceived) statusText = PAY_UI.transferReceived;
             else if (isDeclined) statusText = PAY_UI.returned;
             else if (isFromUser) statusText = "你发出的转账";
-            else if (!isRecipient) statusText = `转给 ${d?.recipientName}`;
+            else if (!isRecipient && recipientName) statusText = `转给 ${recipientName}`;
         } else if (isPaymentRequest) {
             if (isPaid) statusText = PAY_UI.paid;
             else if (isDeclined) statusText = PAY_UI.rejected;
@@ -2116,6 +2129,9 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
         }
     }
 
+    if (differentIdentity && !isDeclined && !isReceived && !allClaimed) {
+        statusText = "请切换到原收款身份后再操作";
+    }
     const paymentItemsText = d?.paymentRequestItemsText || (d?.paymentRequestItems || [])
         .map(item => `${item.title}/${item.detail}/${item.priceLabel}/${item.quantityLabel}`)
         .join("; ");
@@ -2135,7 +2151,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
                     </div>
                     <div className="media-modal-sub">来自 {senderUiName}</div>
                     {isTransfer && d?.recipientName && (
-                        <div className="media-modal-sub">转给 {d.recipientName}</div>
+                        <div className="media-modal-sub">转给 {recipientName}</div>
                     )}
                     {isRedPacket && totalRecipients > 1 && (
                         <div className="media-modal-sub">共{totalRecipients}个 · 拼手气红包 · {claimedBy.length}/{totalRecipients} {PAY_UI.claimed}</div>
