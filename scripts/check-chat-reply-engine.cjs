@@ -211,6 +211,72 @@ async function main() {
                 assert.equal(fixtureLogs.length, 1);
             }
         }
+        const review = [
+            "查一下当前时间和上下文。", "当前系统时间：2030年1月2日21:55。", "上一条角色的回复时间是20:36。",
+            "需要注意的规则：", "先核对状态栏字段。", "Draft the chat reply:", "[照片:草稿样例]", "[朋友圈]草稿动态[/朋友圈]", "",
+        ].join("\n");
+        const envelope = "[状态栏]天气=晴[/状态栏]\n";
+        const real = "[引用:到家了吗]到家了。\n[表情包:早点睡]";
+        const answer = envelope + real;
+        const toolInput = { value: 42 };
+        const gemini = parts => ({ candidates: [{ content: { parts } }] });
+        const openAI = delta => ({ choices: [{ delta }] });
+        const anthropicText = delta => ({ type: "content_block_delta", delta });
+        const providerFixtures = [
+            {
+                config: { ...config, defaultModel: "gpt-5-fixture" },
+                endpoint: /\/chat\/completions$/,
+                full: (text, toolEnabled) => ({ choices: [{ message: { content: text, reasoning_content: genuineReasoning, tool_calls: toolEnabled ? [tool] : [] } }] }),
+                frame: content => openAI({ content }),
+                thinking: openAI({ reasoning_content: genuineReasoning }),
+                nativeCall: openAI({ tool_calls: [{ ...tool, index: 0 }] }),
+            },
+            {
+                config: { ...config, provider: "Anthropic", baseUrl: "", defaultModel: "claude-sonnet-fixture" },
+                endpoint: /\/messages$/,
+                full: (text, toolEnabled) => ({ content: [{ type: "thinking", thinking: genuineReasoning }, { type: "text", text }, ...(toolEnabled ? [anthropicCall] : [])] }),
+                frame: text => anthropicText({ type: "text_delta", text }),
+                thinking: anthropicText({ type: "thinking_delta", thinking: genuineReasoning }),
+                get nativeCall() { return { type: "content_block_start", index: 1, content_block: anthropicCall }; },
+            },
+            {
+                config: { ...config, provider: "Google", defaultModel: "gemini-fixture" },
+                endpoint: /\/models\/gemini-fixture:(?:streamGenerateContent|generateContent)\?/,
+                full: (text, toolEnabled) => gemini([{ thought: true, text: genuineReasoning }, { text }, ...(toolEnabled ? [geminiCall] : [])]),
+                frame: text => gemini([{ text }]),
+                thinking: gemini([{ thought: true, text: genuineReasoning }]),
+                get nativeCall() { return gemini([geminiCall]); },
+            },
+        ];
+        const anthropicCall = { type: "tool_use", id: "call_fixture", name: "fixture", input: toolInput };
+        const geminiCall = { functionCall: { name: "fixture", args: toolInput }, thoughtSignature: "fixture-signature" };
+        for (const provider of providerFixtures) for (const native of [false, true]) for (const stream of [false, true]) {
+            for (const raw of [review + answer, envelope + review + "好，直接发：\n" + real]) {
+                pluginResponses.length = 0;
+                globalThis.fetch = async url => {
+                    assert.match(String(url), provider.endpoint);
+                    if (!stream) return Response.json(provider.full(raw, native));
+                    const events = [provider.thinking, ...Array.from(raw, provider.frame), ...(native ? [provider.nativeCall] : [])];
+                    return new Response(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join(""));
+                };
+                let preview = "", reasoning = "", recovered;
+                const options = { debugSessionId, recoverLocalDraft: true, onRecoveredDraft: value => { recovered = value; }, onReasoning: value => { reasoning = value; } };
+                const callbacks = { onDelta: value => { preview += value; }, onReasoningDelta: value => { reasoning += value; } };
+                const args = [provider.config, null, messages, ...(native ? [tools] : []), [], undefined, options];
+                const request = native ? stream ? engine.sendLLMToolStreamRequest : engine.sendLLMToolRequest : stream ? engine.sendLLMStreamRequest : engine.sendLLMRequest;
+                const result = await request(...args, ...(stream ? [callbacks] : []));
+                assert.equal(typeof result === "string" ? result : result.content, answer);
+                assert.equal(typeof result === "string" ? recovered : result.recoveredDraft, review);
+                assert.equal(native ? result.reasoning : reasoning, genuineReasoning);
+                assert.equal(preview, stream ? answer : "");
+                assert.deepEqual(pluginResponses, [answer]);
+                if (native) assert.deepEqual(result.toolCalls.map(call => [call.name, call.args]), [["fixture", toolInput]]);
+                assert.deepEqual(engine.parseActionTags(answer).actions, []);
+                assert.equal(engine.parseAIResponse(answer, []).statusPanel, "天气=晴");
+                assert.ok(engine.parseAIResponse(answer, []).parts.every(part => part.mediaType !== "image"));
+            }
+        }
+        console.log("PASS OpenAI-compatible, Anthropic and Gemini fixtures across all four transports, with independent reasoning and real native tool calls.");
     } finally {
         removePlugin();
         dom.window.close();

@@ -2,7 +2,7 @@
 // Accept only a proven response boundary; drafts can contain real action tags.
 import { stripHallucinatedTimestamps } from "./chat-timestamp";
 import { recoverRehearsedCustomReply, hasCompleteStatusSchemaLead, positiveRehearsalDispatch, type ReplyContextNames } from "./chat-reply-structure";
-import { chatLiteralRegions, maskFaceBackticks } from "./chat-literal-regions";
+import { chatDisplayRegions, chatLiteralRegions, maskFaceBackticks } from "./chat-literal-regions";
 import type { StatusRegionMode } from "./chat-status-region";
 
 const headers = [
@@ -469,6 +469,181 @@ function finalReply(text: string, kind: NonNullable<ReturnType<typeof openingKin
     return { ...(valid.length === 1 && valid[0]), sawDraftStructure };
 }
 
+const liveChatClock = /^(?:(?:当前|本轮|本次)(?:的)?(?:系统|当地|软件|真实)?|系统|当地|软件显示当前|现在)(?:的)?\s*时间\s*(?:为|是|[:：])|^(?:(?:the\s+)?(?:current|local|system)\s+(?:system\s+|local\s+)?time|time\s+now)\s*(?:is\b|[:：])/i;
+const recentChatClock = /^(?:(?:上(?:一|次|次的|回|条|轮)|此前|最近|最后).{0,16}(?:消息|回复|回应|发言)|(?:对方|用户|角色|模型|助手).{0,16}(?:最近|刚才|最后|上一次|上一条|上一轮).{0,8}(?:消息|回复|回应|发言))(?:的)?\s*时间\s*(?:为|是|[:：])|^(?:(?:the\s+)?(?:previous|last)\s+(?:(?:assistant|user|character|model)(?:'s)?\s+)?(?:reply|message|response)(?:\s+(?:time|timestamp))?)\s*(?:was(?:\s+at)?\b|[:：])/i;
+const preflightRules = /^(?:需要注意的(?:规则|约束|输出格式)|(?:先|再)?核对状态栏字段)\s*(?:[:：。.!！]|$)|^(?:(?:output\s+)?(?:rules|constraints|requirements)\s*[:：]|(?:check|review|verify)\s+(?:the\s+)?(?:status\s+(?:bar|panel)\s+fields|output\s+(?:format|rules|constraints))\b)/i;
+const preflightComposition = /^(?:(?:拟定|草拟|构思|起草|组织|编排|计划)(?:实际|聊天|角色|发送的|给对方的|最终){0,3}(?:正文|回复|消息|内容|对话)|(?:聊天|正文|消息|回复)草稿)\s*[:：]|^(?:draft(?:ing)?\s+(?:(?:the|a|my)\s+)?(?:chat\s+)?(?:reply|response|message|dialogue)|(?:reply|response|message)\s+draft)\s*[:：]/i;
+const preflightHandoff = /^(?:(?:这里是\s*|这是\s*|(?:现在|接下来)\s*(?:发送|输出|给出)\s*)?(?:最终|正式|实际)(?:的)?(?:回复|回答|输出|消息|正文)|(?:here(?:'s|\s+is)\s+the\s+)?(?:final|actual)\s+(?:answer|response|reply|message))\s*[:：][ \t]*(.*)$/i;
+const informalHandoff = /^(?:(?:好|好的|好了)[，,]\s*)?(?:现在|接下来)?\s*(?:就|直接|只)?(?:发(?:送)?|回复|输出)(?:这(?:一)?(?:句|条|版)|给(?:用户|对方))?\s*[:：][ \t]*(.*)$/;
+const selfReviewLead = /^(?:(?:我)?(?:得|要|应当|应该|需要|必须|可以|先|让我|先来|来|再|重新|接下来|现在|好[，,]?|嗯[，,]?)?\s*(?:先)?(?:查(?:看|阅|一下)|回顾|复盘|确认|过一遍|核对|检查|梳理|分析|考虑|想一下|思考|推理|审阅|读|重看|回看).{0,30}(?:上下文|语境|时间|状态栏|角色状态|提示词|指令|这轮|本轮|输出格式)|(?:思考|推理|分析)过程\s*[:：]|(?:let\s+me|let['’]s|first\b|(?:i\s+)?(?:need|should|must)\s+to)\s*.{0,38}\b(?:review|check|look at|analy[sz]e|consider|think|reason|context|instructions)|(?:review|check|analy[sz]e|consider)\s+(?:the\s+)?(?:current\s+)?(?:context|instructions|time)\b)/i;
+const possibleReviewPrologue = /^(?:我(?:想先|需要|得|应该|要先|先)|先(?:把|想|看|重|考)|(?:let\s+me|let['’]s|first\b|i\s+(?:need|should|must)\s+to)\b)/i;
+const thinkingTags = ["think", "thinking", "thought", "reasoning", "思考", "思考过程", "推理过程"];
+const nativeFields = /(?:^|\n)((?:\[(?:好感度|占有欲|焦虑值)\s*[:：]\s*\d{1,3}\s*\][ \t]*){3}\s*)$/;
+
+function incompleteNativeEnvelope(text: string): boolean {
+    let rest = text;
+    const names = ["[好感度", "[占有欲", "[焦虑值"];
+    for (let i = 0; i < names.length; i++) {
+        const tag = /^\[(?:好感度|占有欲|焦虑值)\s*[:：]\s*\d{1,3}\s*\][ \t]*/.exec(rest);
+        if (!tag) return names.some(name => name.startsWith(rest) || (rest.startsWith(name) && !/[\]\r\n]/.test(rest)));
+        rest = rest.slice(tag[0].length);
+    }
+    rest = rest.trimStart();
+    return "[内心]".startsWith(rest) || (rest.startsWith("[内心]") && !rest.includes("[/内心]"));
+}
+
+function startsPreflight(line: string): boolean {
+    const heading = planningHeading(line);
+    return !!(openingKind(normalizedPrefix(line), true) || liveChatClock.test(heading) || recentChatClock.test(heading)
+        || metaReviewOpening.test(heading) || selfReviewLead.test(heading)
+        || (possibleReviewPrologue.test(heading) && /^.{0,90}(?:检查|查看|梳理|分析|重看|核对)(?:当前|本轮|之前的?)?(?:上下文|语境|提示词|指令|状态栏|输出格式)/.test(heading)));
+}
+
+function waitingForReviewLead(text: string, ordinaryLimit: number): boolean {
+    if (/[\r\n。！？.!?]/.test(text)) return false;
+    return text.length < (possibleReviewPrologue.test(text) ? 96 : ordinaryLimit);
+}
+
+function possibleThinkingStart(text: string): boolean {
+    if (!text.startsWith("<")) return false;
+    const lower = text.toLowerCase();
+    return thinkingTags.some(tag => `<${tag}>`.startsWith(lower) || lower.startsWith(`<${tag}>`));
+}
+
+function inspectExplicitThinking(text: string, mode?: StatusRegionMode): { suffix?: string; draft: string } | undefined {
+    const body = mode === "off" ? null : afterStatus(text.trimStart(), mode);
+    const lead = (body ?? text).trimStart();
+    if (!possibleThinkingStart(lead)) return undefined;
+    const opener = thinkingTags.map(tag => `<${tag}>`).find(tag => lead.toLowerCase().startsWith(tag));
+    if (!opener) return undefined;
+    const at = text.length - lead.length;
+    const indent = text.slice(text.lastIndexOf("\n", at - 1) + 1, at);
+    if (/^(?: {4}| {0,3}\t)/.test(indent)) return undefined;
+    const literals = chatLiteralRegions(maskFaceBackticks(text), thinkingTags);
+    const span = literals.find(region => region.kind === "html" && region.start === at);
+    const closing = `</${opener.slice(1)}`;
+    if (!span?.closed || text.slice(span.end - closing.length, span.end).toLowerCase() !== closing) return { draft: text };
+    const suffix = text.slice(span.end).trim();
+    if (!suffix || possibleThinkingStart(suffix)) return { draft: text };
+    const envelope = body !== null && afterStatus(suffix, mode) === null ? text.slice(0, text.length - body.length) + "\n" : "";
+    return { draft: text.slice(at + opener.length, span.end - closing.length), suffix: envelope + suffix };
+}
+
+/** A model sometimes reviews the live and prior-turn clocks, the output
+ * rules and a separate draft in the same content field. Each cue must be
+ * an unquoted top-level row, in generation order. A lone time, status card,
+ * or final-answer label can also occur in normal conversation. */
+function inspectChatPreflight(text: string, mode?: StatusRegionMode, fields?: readonly string[]): { suffix?: string; draft: string } | undefined {
+    const lead = text.trimStart();
+    const body = mode !== "off" ? afterStatus(lead, mode) : null;
+    const envelopeEnd = body === null ? 0 : text.length - body.length;
+    const reviewStart = body === null ? 0 : text.length - body.trimStart().length;
+    const first = text.slice(reviewStart).split(/\r?\n/, 1)[0];
+    // A paired, top-level thinking/final label can also appear after the real panel.
+    const labelled = /^(?:思考过程|推理过程|分析过程|thinking process|reasoning process)\s*[:：]/i.test(planningHeading(first));
+    if (!labelled && (!timeEntry.test(text) || (body !== null && !startsPreflight(first)))) return undefined;
+
+    const literals = chatLiteralRegions(maskFaceBackticks(text));
+    const displays = chatDisplayRegions(text);
+    const blocked = [...literals, ...displays].sort((a, b) => a.start - b.start);
+    let clock = false, prior = false, rules = false, composeEnd = -1;
+    let region = 0, meaningfulRows = 0;
+    let isolatedQuote: string | undefined;
+    const handoffs: { start: number; end: number }[] = [];
+    const quoteEnd: Record<string, string> = { '"': '"', "“": "”", "‘": "’", "「": "」", "『": "』" };
+    for (const row of text.slice(reviewStart).matchAll(/[^\n]*(?:\n|$)/g)) {
+        const source = row[0];
+        const start = reviewStart + row.index!;
+        if (!source.trim() || /^(?: {4}| {0,3}\t|\s*>)/.test(source)) continue;
+        const heading = planningHeading(source);
+        const at = start + Math.max(0, source.search(/\S/));
+        while (blocked[region]?.end <= at) region++;
+        if (blocked[region]?.start <= at) continue;
+        if (isolatedQuote) {
+            if (heading.endsWith(isolatedQuote)) isolatedQuote = undefined;
+            continue;
+        }
+        const close = quoteEnd[heading[0]];
+        if (close) {
+            if (!heading.slice(1).includes(close)) isolatedQuote = close;
+            continue;
+        }
+        if (!handoffs.length && (directTeaching.test(heading) || userInstructionalWrapper(heading) || (!clock && teachingOpening.test(heading)))) return undefined;
+        if (labelled) {
+            const label = preflightHandoff.exec(heading);
+            if (label) handoffs.push({ start, end: label[1] ? start + source.search(/[:：]/) + 1 : start + source.length });
+            continue;
+        }
+        if (!clock && ++meaningfulRows > 5) return undefined;
+
+        if (composeEnd >= 0) {
+            const label = preflightHandoff.exec(heading) || informalHandoff.exec(heading);
+            if (label || positiveRehearsalDispatch(source.trim()) || clockAppend.test(source.trim()) || describeAppend.test(source.trim())) {
+                // The label can be inline. Locate its colon in the source so
+                // markup and punctuation in the chat itself stay verbatim.
+                const end = label?.[1] ? start + source.search(/[:：]/) + 1 : start + source.length;
+                handoffs.push({ start, end });
+            }
+            continue;
+        }
+        if (rules && (preflightComposition.test(heading) || composeHeading.test(heading))) {
+            composeEnd = start + source.length;
+            continue;
+        }
+        if (clock && prior && (preflightRules.test(heading) || ruleHeading.test(heading))) rules = true;
+        if (rules) continue;
+        // Several models put both times in one paragraph, separated by sentence punctuation.
+        for (const clause of heading.split(/[。！？;；]|\.(?:\s+|$)/)) {
+            const time = clause.trim();
+            if (!timeEntry.test(time)) continue;
+            if (liveChatClock.test(time)) clock = true;
+            if (clock && recentChatClock.test(time)) prior = true;
+        }
+    }
+    if (labelled ? !handoffs.length : composeEnd < 0) return undefined;
+
+    const hasBody = (value: string) => hasVisibleLead(value) && !startsPreflight(value.trimStart().split(/\r?\n/, 1)[0]);
+    const hasExpectedEnvelope = (suffix: string) => {
+        const body = afterStatus(suffix, mode);
+        return body !== null && hasBody(body) && (mode !== "custom" || !fields || hasCompleteStatusSchemaLead(suffix, fields));
+    };
+    const wholeDraft = { draft: text };
+    if (handoffs.length > 1) return wholeDraft;
+    const handoff = handoffs[0];
+    if (handoff) {
+        const rawBody = text.slice(handoff.end);
+        if (/^(?: {4}| {0,3}\t| *>)/.test(rawBody.split(/\r?\n/).find(line => line.trim()) ?? "")) return undefined;
+        const suffix = rawBody.trim();
+        if (hasExpectedEnvelope(suffix)) return { suffix, draft: text.slice(reviewStart, handoff.start) };
+        if (mode === undefined && body === null && hasBody(suffix)) return { suffix, draft: text.slice(0, handoff.start) };
+        if (body !== null && hasBody(suffix) && !/\[\/?(?:状态栏|内心)\]/.test(suffix)
+            && (mode !== "custom" || !fields || hasCompleteStatusSchemaLead(lead, fields))) {
+            const envelope = text.slice(0, reviewStart);
+            return { suffix: envelope + (reviewStart === envelopeEnd ? "\n" : "") + suffix, draft: text.slice(reviewStart, handoff.start) };
+        }
+        return labelled ? undefined : wholeDraft;
+    }
+
+    // With no explicit transition, only a standalone terminal envelope
+    // following its own nonempty draft body can delimit the real message.
+    // A complete envelope immediately after the composition heading could
+    // itself be part of the draft, so it cannot serve as that boundary.
+    if (body !== null || mode === "off") return wholeDraft;
+    const formal = displays.filter(display => display.closed && display.start >= composeEnd
+        && (display.tag === "状态栏" ? mode !== "native" : mode !== "custom"));
+    if (formal.length !== 1) return wholeDraft;
+    const display = formal[0];
+    const native = display.tag === "内心" ? nativeFields.exec(text.slice(0, display.start)) : undefined;
+    if (display.tag === "内心" && !native) return wholeDraft;
+    const start = native ? display.start - native[1].length : display.start;
+    const draft = text.slice(composeEnd, start).trim();
+    const suffix = text.slice(start).trim();
+    const visible = afterStatus(suffix, mode)?.trimStart().replace(/^\[引用[:：][^\]\n]+\]\s*/, "");
+    if (!draft || !visible || !/^[^\[<>`~]/.test(visible) || !hasBody(visible) || !hasExpectedEnvelope(suffix)
+        || !/^\s*$/.test(text.slice(text.lastIndexOf("\n", start - 1) + 1, start))) return wholeDraft;
+    return { suffix, draft: text.slice(0, start) };
+}
+
 export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegionMode, recoverLocalDraft = false, groupSpeakers?: readonly string[], correlatedLettersRequest = false, expectedStatusFields?: readonly string[], contextNames?: ReplyContextNames, trustedScheduledReview = correlatedLettersRequest) {
     let checking = enabled;
     let inspectWhole = enabled && recoverLocalDraft;
@@ -477,6 +652,7 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
     // draft cannot briefly appear in chat. A valid status-first reply still
     // streams; a missing status follows the existing completion fallback.
     const gateCustomPreview = inspectWhole && statusMode === "custom" && !groupSpeakers;
+    const inspectPreflight = inspectWhole && !groupSpeakers;
     let source = "";
     let staged = false;
     let emitted = false;
@@ -485,7 +661,7 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
         const line = value.trimStart();
         if (groupSpeakers) return groupSpeakers.some(name => line.startsWith("[" + name + "]:"));
         return (statusMode !== "off" && statusMode !== "native" && line.startsWith("[状态栏]"))
-            || (statusMode !== "off" && statusMode !== "custom" && /^\[(?:好感度|占有欲|焦虑值)[:：]/.test(line));
+            || (statusMode !== "off" && statusMode !== "custom" && /^\[(?:好感度|占有欲|焦虑值)\s*[:：]/.test(line));
     };
     // Stream a potential role/status opener immediately. Only a complete
     // first envelope can exempt the finished reply from transcript inspection.
@@ -505,6 +681,13 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
     let original: string | undefined;
     let recoveredDraft: string | undefined;
     let unresolvedDraft: string | undefined;
+    const recover = (raw: string, suffix: string, draft: string) => {
+        original = raw;
+        recoveredDraft = draft;
+        if (!emitted) return suffix;
+        replacement = suffix;
+        return "";
+    };
     return {
         get replacement() { return replacement; },
         get recoveredDraft() { return recoveredDraft; },
@@ -526,6 +709,23 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
                 || (recoverLocalDraft && clockOpening.startsWith(prefix))
                 || [...headers, ...ambiguousHeaders, ...transcriptOpenings].some(header => header.startsWith(prefix))) return "";
             if (inspectWhole) {
+                const holdThoughtTag = (visible: string) => {
+                    if (!inspectPreflight || !possibleThinkingStart(visible)) return false;
+                    if (visible.includes(">")) staged = true;
+                    return true;
+                };
+                if (holdThoughtTag(pending.trimStart())) return "";
+                if (inspectPreflight && expectedStart(pending)) {
+                    const lead = pending.trimStart();
+                    const visible = afterStatus(lead, statusMode)?.trimStart();
+                    if (visible !== undefined) {
+                        if (holdThoughtTag(visible)) return "";
+                        if (startsPreflight(visible.split(/\r?\n/, 1)[0])) { staged = true; return ""; }
+                        // A complete panel can be followed by a planning prelude.
+                        // Classify the first body clause before releasing it.
+                        if (waitingForReviewLead(visible, 48) && !/^\[.+?\]/.test(visible)) return "";
+                    } else if (incompleteNativeEnvelope(lead)) return "";
+                }
                 // Keep ordinary status-first and speaker-first responses truly streaming.
                 // A short first clause is a latency hint, never the final classifier.
                 if (gateCustomPreview) {
@@ -539,11 +739,11 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
                 } else {
                     const firstClause = pending.trimStart();
                     const first = firstClause.split(/\r?\n/, 1)[0].slice(0, 100);
-                    if (turnCues(first) || ruleHeading.test(planningHeading(first)) || composeHeading.test(planningHeading(first))) {
+                    if (turnCues(first) || (inspectPreflight && startsPreflight(first)) || ruleHeading.test(planningHeading(first)) || composeHeading.test(planningHeading(first))) {
                         staged = true;
                         return "";
                     }
-                    if (firstClause.length < 28 && !/[。！？.!?\n]/.test(firstClause)) return "";
+                    if (waitingForReviewLead(firstClause, 28)) return "";
                 }
             }
             checking = false;
@@ -555,6 +755,10 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
         },
         flush() {
             if (inspectWhole && checking) source = pending;
+            const preflight = inspectWhole && inspectPreflight
+                ? inspectExplicitThinking(source, statusMode) ?? inspectChatPreflight(source, statusMode, expectedStatusFields)
+                : undefined;
+            if (preflight?.suffix) return recover(source, preflight.suffix, preflight.draft);
             if (inspectWhole && !intactFormalLead(source)) {
                 const firstHeading = source.trimStart().split(/\r?\n/, 1)[0];
                 const structure = statusMode === "custom" && !groupSpeakers &&
@@ -562,11 +766,13 @@ export function createChatReplyFilter(enabled: boolean, statusMode?: StatusRegio
                     ? recoverRehearsedCustomReply(source, line => directTeaching.test(line) || userInstructionalWrapper(line), line => teachingOpening.test(line), expectedStatusFields, contextNames, trustedScheduledReview && hasPlannedTaskProvenance(source), trustedScheduledReview) : undefined;
                 const found = structure ?? (/append_chunk|最终|正式|final\s+(?:answer|response)/i.test(source)
                     ? finalReply(source, "structural", statusMode, groupSpeakers, trustedScheduledReview) : undefined);
-                if (found?.suffix && found.prefix) {
-                    original = source; recoveredDraft = found.prefix;
-                    if (emitted) { replacement = found.suffix; return ""; }
-                    return found.suffix;
-                }
+                if (found?.suffix && found.prefix) return recover(source, found.suffix, found.prefix);
+            }
+            if (preflight) {
+                original = source;
+                unresolvedDraft = source;
+                if (emitted) replacement = "";
+                return "";
             }
             if (!kind || (kind === "ambiguous" && !planningSignal.test(pending))) return pending;
             const { suffix, prefix, sawDraftStructure } = finalReply(pending, kind, statusMode, groupSpeakers);

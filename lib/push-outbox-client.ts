@@ -209,7 +209,7 @@ export async function consumeServerOutbox(options?: { silent?: boolean; force?: 
                         meta.prevCount ?? 0,
                         followUpIndex,
                         existingMessages,
-                        { silent: options?.silent !== false, rawResponseText:text, reasoningText:meta.reasoningText,
+                        { silent: options?.silent !== false, rawResponseText:text, reasoningText:meta.reasoningText || meta.providerReasoningText,
                             recoveredDraftText:separated.draft, ...(shortcutMarker ? { shortcutMarker } : {}) },
                     );
                     clearMatchingFollowUpIfHandled(sessionId,followUpIndex);

@@ -34,6 +34,7 @@ export function restoreReplyPhotos(
             statusRegionMode: undefined,
             innerMonologue: undefined,
             reasoningText: undefined,
+            recoveredDraftText: undefined,
             stateValues: undefined,
             freshStateValues: undefined,
         });

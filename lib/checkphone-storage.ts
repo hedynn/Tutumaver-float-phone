@@ -112,14 +112,6 @@ export function saveCheckPhoneUnreadAppIds(characterId: string, appIds: CheckPho
   kvSet(unreadStorageKey(characterId), JSON.stringify(normalized));
 }
 
-function cleanEventText(value: unknown, maxLength: number): string {
-  const text = String(value ?? "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/\s+/g, " ")
-    .trim();
-  return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
-}
-
 function loadProjectionEventsByKey(key: string): CheckPhoneProjectionEntry[] {
   if (typeof window === "undefined") return [];
   try {

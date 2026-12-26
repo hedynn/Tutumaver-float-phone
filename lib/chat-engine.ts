@@ -1,4 +1,5 @@
-import {readOnlineThinkingEnvelope} from "./chat-literal-regions";
+import { afterChatCommit, type ChatRetry } from "./chat-retry";
+import {readOnlineThinkingEnvelope, replaceChatProtocol} from "./chat-literal-regions";
 import { createChatReplyFilter } from "./chat-reply-filter";
 import { statusFieldsFromContract } from "./chat-reply-structure";
 import { recordErrorDiagnostic } from "./error-diagnostics";
@@ -447,6 +448,7 @@ export type DebugPromptRequestOptions = {
 };
 
 type ChatPromptBuildOptions = {
+    retry?: ChatRetry;
     /** Only for the main online chat's local message delivery. Never added to the prompt. */
     recoverOnlineDraft?: boolean;
     onlineStatusReminder?: boolean;
@@ -1035,6 +1037,7 @@ export async function sendLLMStreamRequest(
         followUpCount?: number;
         debugSessionId?: string;
         lettersRequestId?: string;
+        deferPhoneControl?: boolean;
         signal?: AbortSignal;
         
     },
@@ -1092,7 +1095,7 @@ export async function sendLLMStreamRequest(
         }
         let rawOutput = options?.skipTimestampStrip ? streamedContent.trim() : stripHallucinatedTimestamps(streamedContent.trim());
         rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
+        if(phoneOwner&&!options?.lettersRequestId&&!options?.deferPhoneControl)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
         const matchingCharacters = loadCharacters().filter(character => meta?.characterName === character.name || meta?.characterName === `Weverse:${character.name}` || meta?.characterName === `Weverse LIVE:${character.name}`);
         rawOutput = await translateGeneratedContent(rawOutput, pluginPurpose, options?.translationCharacterId || (options?.debugSessionId ? loadChatSessions().find(session => session.id === options.debugSessionId)?.contactId : undefined) || (matchingCharacters.length === 1 ? matchingCharacters[0].id : undefined), config, options?.signal);
 
@@ -1170,6 +1173,7 @@ export async function sendLLMRequest(
         followUpCount?: number;
         debugSessionId?: string;
         lettersRequestId?: string;
+        deferPhoneControl?: boolean;
         signal?: AbortSignal;
         
     },
@@ -1270,7 +1274,7 @@ export async function sendLLMRequest(
         }
 
         rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
+        if(phoneOwner&&!options?.lettersRequestId&&!options?.deferPhoneControl)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
         const matchingCharacters = loadCharacters().filter(character => meta?.characterName === character.name || meta?.characterName === `Weverse:${character.name}` || meta?.characterName === `Weverse LIVE:${character.name}`);
         rawOutput = await translateGeneratedContent(rawOutput, pluginPurpose, options?.translationCharacterId || (options?.debugSessionId ? loadChatSessions().find(session => session.id === options.debugSessionId)?.contactId : undefined) || (matchingCharacters.length === 1 ? matchingCharacters[0].id : undefined), config, options?.signal);
 
@@ -2229,7 +2233,8 @@ export async function buildChatPromptMessages(
     const explicitLysnRequest = resolvedAppId === "chat" && !session.isGroup && !recommendationTurnForTools && explicitLysnProfileRequest(historyForPrompt, session.id);
     // 角色资料更新是本地动作；明确要求改 Chat/WVS 资料时不暴露外部工具，避免被误判成生图/搜索。
     // 用户直接发图推荐头像继续沿用原有推荐链，不改它已经稳定的执行方式。
-    const toolsAllowed = options?.toolsAllowed !== false && !isOfflineMode && !explicitChatProfileRequest && !explicitWeverseProfileRequest && !explicitLysnRequest;
+    // A manual rewrite must not re-execute a previous external tool or remote delivery.
+    const toolsAllowed = !options?.retry && options?.toolsAllowed !== false && !isOfflineMode && !explicitChatProfileRequest && !explicitWeverseProfileRequest && !explicitLysnRequest;
     const enabledTools = toolsAllowed ? getEnabledTools(resolvedAppId) : [];
     const toolsEnabled = enabledTools.length > 0
         && (options?.forceEnableTools === true || presetIncludesToolsMacro(preset, resolvedAppId, effectiveAppTags));
@@ -2239,7 +2244,7 @@ export async function buildChatPromptMessages(
         includeDirectChatEntries: isOfflineMode,
         includeNativeToolHistory: usesNativeActions,
         excludeOfflineSessionId: options?.excludeOfflineSessionId,
-        excludeEntryIds: options?.excludeRecentEntryIds,
+        excludeEntryIds: options?.retry?.excludedIds ?? options?.excludeRecentEntryIds,
         promptTimestampOptions,
     });
     const promptHistory = applyVisionImagePromptLimit(
@@ -2313,7 +2318,7 @@ export async function buildChatPromptMessages(
         userIdentity,
         appId: resolvedAppId,
         appTags: effectiveAppTags,
-        initialStateValues: getLatestCharacterStateValues(character.id),
+        initialStateValues: getLatestCharacterStateValues(character.id, { before: options?.retry?.first }),
         followUpCount: options?.followUpCount,
         followUpDelay: options?.followUpDelay,
         timedWakeElapsedMinutes: options?.timedWakeElapsedMinutes,
@@ -2485,7 +2490,7 @@ export async function buildChatPromptMessages(
         });
     }
     if(!session.isGroup && (options?.appId??"chat")==="chat"&&!options?.callFormatInstruction && !lettersEnabled()){const instruction=followUpIntentInstruction();if(instruction)llmMessages.push({role:"system",content:instruction});}
-    if((!options?.appId||options.appId==="chat")&&!options?.callFormatInstruction&&!options?.appTags?.some(tag=>["followup","idle_wake","timed_wake","user_timed_wake","busy_resume","voice","video"].includes(tag)))appendEmptyGenerateGuardMessage(llmMessages, config, historyForPrompt);
+    if(!options?.retry&&(!options?.appId||options.appId==="chat")&&!options?.callFormatInstruction&&!options?.appTags?.some(tag=>["followup","idle_wake","timed_wake","user_timed_wake","busy_resume","voice","video"].includes(tag)))appendEmptyGenerateGuardMessage(llmMessages, config, historyForPrompt);
 
     if(!session.isGroup&&(options?.appId??'chat')==='chat'){
         if(!options?.callFormatInstruction){const check=inspectionIntentInstruction(character.id);if(check)llmMessages.push({role:'system',content:check});}
@@ -2722,8 +2727,8 @@ async function generateNativeChatCompletion(
                     }),
                         // 流式下 onReasoningDelta 收到的是单段增量：本地累积后再喂 onReasoning，
                         // 保证下游拿到的是完整思维链（与整段请求的 onReasoning 语义一致）。
-                        // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
-                        onReasoningDelta: onlineThinkingEnabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                        // 线上聊天保留接口返回的思考，解析到预设标签时以标签为准。
+                        onReasoningDelta: onlineThinkingEnabled && !recoverLocalDraft ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
                         onPreviewReset: callbacks?.onStreamPreviewReset,
                     },
                 );
@@ -2760,12 +2765,9 @@ async function generateNativeChatCompletion(
         throwIfAborted(options?.signal);
 
         // 线上思维链标签解析：开启时从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
-        let displayContent = result.content;
-        if (onlineThinkingEnabled) {
-            const tagThinking = extractOnlineThinkingTag(displayContent, onlineThinkingTag);
-            if (tagThinking) callbacks?.onReasoning?.(tagThinking);
-            displayContent = stripOnlineThinkingTag(displayContent, onlineThinkingTag);
-        }
+        const envelope = onlineThinkingEnabled ? readOnlineThinkingEnvelope(result.content, onlineThinkingTag) : undefined;
+        const reasoning = envelope?.thinking || (recoverLocalDraft || !onlineThinkingEnabled ? result.reasoning : undefined);
+        let displayContent = envelope?.text ?? result.content;
         // 剔除预设配置的文本片段（<思考结束> 等残留标签）
         displayContent = stripPresetTexts(displayContent, preset);
         displayContent = requireDeliverableLettersReply(session.id, options?.lettersRequestId, displayContent, character.id);
@@ -2783,8 +2785,7 @@ async function generateNativeChatCompletion(
         if (result.toolCalls.length === 0) {
             throwIfAborted(options?.signal);
             // 无工具调用的最终轮：把解析到的思维链先交给回调（先于 onTextPart，与非原生路径一致）
-            // 标签解析开启时已在上方用标签思维链覆盖，此处不再重复喂原生
-            if (result.reasoning && !onlineThinkingEnabled) callbacks?.onReasoning?.(result.reasoning);
+            if (reasoning) callbacks?.onReasoning?.(reasoning);
             await callbacks?.onTextPart?.(afterActionStrip, undefined, recoveredDraft ? { recoveredDraft } : undefined);
             parts.push({ text: afterActionStrip });
             if (bailoutRef.shortcutHandles.length > 0) bailoutRef.shortcutCompleted = true;
@@ -2796,7 +2797,7 @@ async function generateNativeChatCompletion(
         await callbacks?.onNativeToolAssistantTurn?.({
             content: afterActionStrip,
             rawContent: displayContent,
-            reasoning: onlineThinkingEnabled ? (extractOnlineThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
+            reasoning,
             recoveredDraft,
             openRouterReasoningDetails: onlineThinkingEnabled ? undefined : result.openRouterReasoningDetails,
             toolCalls: result.toolCalls,
@@ -3080,7 +3081,7 @@ export async function generateChatCompletion(
         const result = await generateChatCompletionCore(session, history, options, deliveryCallbacks, bailoutRef);
         if ((options?.appId || "chat") === "chat" && !options?.callFormatInstruction && !session.isGroup) {
             const text = result.parts.map(part => part.text).join("\n");
-            if (text.trim()) recordMediaDecision("chat", session.contactId, /\[(?:照片|图片)[:：]/.test(text), text);
+            if (text.trim()) afterChatCommit(options?.retry, () => recordMediaDecision("chat", session.contactId, /\[(?:照片|图片)[:：]/.test(text), text));
         }
         return result;
     } catch (err) {
@@ -3124,7 +3125,7 @@ async function generateChatCompletionCore(
     // 不 await：挂单失败或慢都不拖累本地生成；生成先结束则通过 closed 标记补撤销。
     // Time Letters has its own retry queue. The ordinary cloud fallback does
     // not run the scheduler's request validation or record its planned time.
-    if (!options?.lettersRequestId && !session.isGroup && (options?.appId ?? "chat") === "chat" && !(requestAppTags ?? []).includes("followup")) {
+    if (!options?.retry && !options?.lettersRequestId && !session.isGroup && (options?.appId ?? "chat") === "chat" && !(requestAppTags ?? []).includes("followup")) {
         // 云端兜底可能在另一台机器上生成并经真实微信发送。把本轮最后一条
         // 用户输入/系统指令作为因果锚点带过去，避免回复拉回本地后因手机与
         // 云服务器存在亚秒级时钟偏差，被按 createdAt 重排到触发消息前面。
@@ -3190,7 +3191,6 @@ async function generateChatCompletionCore(
     const onlineThinking = {
         enabled: preset?.online_thinking_enabled === true,
         tag: preset?.online_thinking_tag?.trim() || "thinking",
-        reasoning: undefined as string | undefined,
     };
     for (let round = 0; round < maxToolRounds; round++) {
         let filteredOutput: string;
@@ -3207,6 +3207,7 @@ async function generateChatCompletionCore(
                     followUpCount: options?.followUpCount,
                     debugSessionId: session.id,
                     lettersRequestId: options?.lettersRequestId,
+                    deferPhoneControl: !!options?.retry,
                     signal: options?.signal,
                 }, {
                     onDelta: inspectionStreamFilter(text => {
@@ -3214,8 +3215,8 @@ async function generateChatCompletionCore(
                         return callbacks?.onStreamDelta?.(text);
                     }),
                     // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
-                    // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
-                    onReasoningDelta: onlineThinking.enabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                    // 线上聊天保留接口返回的思考，解析到预设标签时以标签为准。
+                    onReasoningDelta: onlineThinking.enabled && !recoverLocalDraft ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
                     onPreviewReset: callbacks?.onStreamPreviewReset,
                 });
                 filteredOutput = streamResult.content;
@@ -3228,9 +3229,10 @@ async function generateChatCompletionCore(
                     followUpCount: options?.followUpCount,
                     debugSessionId: session.id,
                     lettersRequestId: options?.lettersRequestId,
+                    deferPhoneControl: !!options?.retry,
                     signal: options?.signal,
-                    // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
-                    onReasoning: onlineThinking.enabled ? undefined : callbacks?.onReasoning,
+                    // 线上聊天保留接口返回的思考，解析到预设标签时以标签为准。
+                    onReasoning: onlineThinking.enabled && !recoverLocalDraft ? undefined : callbacks?.onReasoning,
                     onRecoveredDraft: (draft) => { recoveredDraft = draft; },
                 });
             }
@@ -3249,24 +3251,32 @@ async function generateChatCompletionCore(
 
         // 线上思维链标签解析：开启时每轮从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
         if (onlineThinking.enabled) {
-            const tagThinking = extractOnlineThinkingTag(filteredOutput, onlineThinking.tag);
-            if (tagThinking) {
-                onlineThinking.reasoning = tagThinking;
-                callbacks?.onReasoning?.(tagThinking);
-            }
-            filteredOutput = stripOnlineThinkingTag(filteredOutput, onlineThinking.tag);
+            const envelope = readOnlineThinkingEnvelope(filteredOutput, onlineThinking.tag);
+            if (envelope.thinking) callbacks?.onReasoning?.(envelope.thinking);
+            filteredOutput = envelope.text;
         }
         // 剔除预设配置的文本片段（<思考结束> 等残留标签），不进入消息/提示词
         filteredOutput = stripPresetTexts(filteredOutput, preset);
         filteredOutput = requireDeliverableLettersReply(session.id, options?.lettersRequestId, filteredOutput, character.id);
-        filteredOutput = extractFollowUpIntent(session.id,filteredOutput);
-        filteredOutput = extractInspectionIntent(character.id,session.id,filteredOutput);
+        if (options?.retry) {
+            const pending = filteredOutput;
+            afterChatCommit(options.retry, () => {
+                const cleaned = applyPhoneControl(character.id, pending);
+                extractInspectionIntent(character.id, session.id, extractFollowUpIntent(session.id, cleaned));
+            });
+            filteredOutput = replaceChatProtocol(pending, /<(?:phone-access|phone-reconcile|icity-access|phone_check|followup)\b[^>]*>/gi, () => "");
+        } else {
+            filteredOutput = extractFollowUpIntent(session.id, filteredOutput);
+            filteredOutput = extractInspectionIntent(character.id, session.id, filteredOutput);
+        }
 
         // Parse actions (朋友圈 etc) — strip from display text but keep tool tags
         const { cleanText: afterActionStrip, actions } = parseActionTags(filteredOutput);
         if (actions.length > 0) {
             throwIfAborted(options?.signal);
-            dispatchActions(actions, actionContext).catch(err => console.warn("[ChatEngine] Action dispatch failed:", err));
+            afterChatCommit(options?.retry, () => {
+                void dispatchActions(actions, actionContext).catch(err => console.warn("[ChatEngine] Action dispatch failed:", err));
+            });
         }
 
         // Check for [获取指令:xxx] and [执行动作:xxx({...})]
@@ -3458,8 +3468,8 @@ async function generateChatCompletionCore(
                         return callbacks?.onStreamDelta?.(text);
                     }),
                             // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）。
-                            // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
-                            onReasoningDelta: onlineThinking.enabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                            // 线上聊天保留接口返回的思考，解析到预设标签时以标签为准。
+                            onReasoningDelta: onlineThinking.enabled && !recoverLocalDraft ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
                             onPreviewReset: callbacks?.onStreamPreviewReset,
                         });
                         finalOutput = streamFinal.content;
@@ -3473,16 +3483,16 @@ async function generateChatCompletionCore(
                             debugSessionId: session.id,
                             lettersRequestId: options?.lettersRequestId,
                             signal: options?.signal,
-                            onReasoning: onlineThinking.enabled ? undefined : callbacks?.onReasoning,
+                            onReasoning: onlineThinking.enabled && !recoverLocalDraft ? undefined : callbacks?.onReasoning,
                             onRecoveredDraft: (draft) => { finalRecoveredDraft = draft; },
                         });
                     }
                     throwIfAborted(options?.signal);
                     // 线上思维链标签解析：开启时从正文提取 <tag> 思维链并剥离标签
                     if (onlineThinking.enabled) {
-                        const tagThinking = extractOnlineThinkingTag(finalOutput, onlineThinking.tag);
-                        if (tagThinking) callbacks?.onReasoning?.(tagThinking);
-                        finalOutput = stripOnlineThinkingTag(finalOutput, onlineThinking.tag);
+                        const envelope = readOnlineThinkingEnvelope(finalOutput, onlineThinking.tag);
+                        if (envelope.thinking) callbacks?.onReasoning?.(envelope.thinking);
+                        finalOutput = envelope.text;
                     }
                     // 剔除预设配置的文本片段（<思考结束> 等残留标签）
                     finalOutput = requireDeliverableLettersReply(session.id, options?.lettersRequestId, stripPresetTexts(finalOutput, preset), character.id);

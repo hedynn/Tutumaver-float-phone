@@ -291,6 +291,18 @@ function pausedProvider() {
   assert.match(drawerHtml,/从正文分离的草稿/);
   assert.ok(drawerHtml.includes(genuine) && drawerHtml.includes("[照片:样张][邀请见面]"));
   assert.doesNotMatch(drawerHtml,/<img|<script/);
+  // A Chinese draft without a native provider field must use the same clickable bubble.
+  const draftOnly={...delivered[0],reasoningText:undefined,recoveredDraftText:richDraft};
+  await React.act(async()=>root.render(view(Clock,ChevronRight,draftOnly,draftOnly,()=>draftOnly.role,
+    entry=>{selected=entry;},value=>value.split("\n")[0],session)));
+  const draftTrigger=document.querySelector(".chat-reasoning-trigger");
+  assert.equal(draftTrigger.textContent,richFirst);
+  await React.act(async()=>draftTrigger.click());
+  assert.deepEqual(selected,{reasoningText:undefined,recoveredDraftText:richDraft});
+  const draftHtml=renderToStaticMarkup(drawerView(Languages,Loader2,X,selected,()=>{},()=>{},null,false,null,"both",()=>{},
+    ({text})=>React.createElement("div",null,text),session));
+  assert.ok(draftHtml.includes(richFirst) && draftHtml.includes("[照片:样张][邀请见面]"));
+  assert.doesNotMatch(draftHtml,/<img|<script/);
   await React.act(async()=>root.unmount());
 
   const beforeEdit=await a.buildChatPromptMessages(session,a.loadChatMessages(id),{appTags:["chat","text"]});

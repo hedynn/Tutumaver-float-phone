@@ -1,3 +1,4 @@
+import { isHistoricalChatRetry, trailingRetryToolMessages } from "./chat-retry";
 import { removeDeletedGroupQuote, replyQuoteDirective, reuseEditedQuoteMetadata } from "./chat-reply-quote";
 import { makeEditedStickerReuse, replyStickerDirective } from "./chat-reply-sticker";
 import { isChatReplyPhoto, restoreReplyPhotos } from "./chat-reply-photo";
@@ -19,7 +20,7 @@ import {
     initChatDb,
     dbPutMessage, dbDeleteMessage, dbDeleteMessagesBySession, dbDeleteMessagesByIds,
     dbPutMessages, dbPutSessions, dbPutContacts, dbDeleteSession,
-    dbReplaceContacts, dbReplaceSessions, dbBulkPutMessages, dbCommitReplyEdit,
+    dbReplaceContacts, dbReplaceSessions, dbBulkPutMessages, dbCommitReplyEdit, StaleChatRetryError, sameChatValue,
 } from "./chat-db";
 import { resolveUserIdentity } from "./settings-storage";
 import { loadCharacters } from "./character-storage";
@@ -1576,15 +1577,17 @@ export function createToolExecutionId(): string {
     return `toolrun_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "status"> & {
+type ChatMessageDraft = Omit<ChatMessage, "id" | "createdAt" | "status"> & {
     status?: ChatMessageStatus;
     createdAt?: string;
-}): ChatMessage {
+};
+
+function prepareChatMessage(msg: ChatMessageDraft, order: number, history?: readonly ChatMessage[], historical = false): { message: ChatMessage; discard?: true } {
     let newMsg: ChatMessage = {
-        ...(msg.mediaType === "quote" ? withoutFaceActionQuote(msg, _messagesCache.filter(message => message.sessionId === msg.sessionId)) : msg),
+        ...(msg.mediaType === "quote" ? withoutFaceActionQuote(msg, history ?? getSortedSessionMessages(msg.sessionId)) : msg),
         id: createMessageId(),
         createdAt: msg.createdAt || new Date().toISOString(),
-        order: getNextMessageOrder(msg.sessionId),
+        order,
         status: msg.status || "sent"
     };
 
@@ -1593,20 +1596,22 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         const identity = session ? resolveUserIdentity(session.isGroup ? undefined : session.contactId, session.isGroup ? "group_chat" : "chat") : null;
         if (identity) newMsg.mediaData = {...newMsg.mediaData, userIdentityId: identity.id};
     }
-    const lettersResult = currentLetters()?.beforePersist({ message: newMsg });
-    if (lettersResult?.lettersSuperseded) throw new TimeLettersReplyRejectedError();
-    newMsg = lettersResult?.message ?? newMsg;
-    // 聊天插件织入点：消息落库前同步改写（全部消息路径都会经过这里）
-    const pluginResult = runChatPluginTransformSync("message.beforePersist", { message: newMsg });
-    if (pluginResult.message && typeof pluginResult.message === "object" && pluginResult.message.id === newMsg.id) {
-        newMsg = pluginResult.message;
+    if (!historical) {
+        const lettersResult = currentLetters()?.beforePersist({ message: newMsg });
+        if (lettersResult?.lettersSuperseded) throw new TimeLettersReplyRejectedError();
+        newMsg = lettersResult?.message ?? newMsg;
+        // 聊天插件织入点：消息落库前同步改写（全部消息路径都会经过这里）
+        const pluginResult = runChatPluginTransformSync("message.beforePersist", { message: newMsg });
+        if (pluginResult.message && typeof pluginResult.message === "object" && pluginResult.message.id === newMsg.id) {
+            newMsg = pluginResult.message;
+        }
     }
 
     // 仿真拉黑（私聊）：用户把角色拉黑后，角色发出去的消息会被用户拒收——
     // 角色消息标记 rejected（界面上显示仿微信红色感叹号 + 拒收提示）；
     // 用户自己发的消息正常送达，不带任何标记。统一在这里处理，
     // 聊天页生成、后台兜底回复、follow-up 等所有落库路径全覆盖。
-    if (newMsg.role === "assistant") {
+    if (!historical && newMsg.role === "assistant") {
         const sessionForBlock = _sessionsCache.find(s => s.id === newMsg.sessionId);
         if (sessionForBlock && !sessionForBlock.isGroup && sessionForBlock.isBlacklisted) {
             newMsg.status = "rejected";
@@ -1640,7 +1645,7 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
     }
 
     if (paymentSession?.isGroup && (newMsg.mediaType === "payment_request" || newMsg.mediaType === "accept_payment_request" || newMsg.mediaType === "decline_payment_request")) {
-        return { ...newMsg, content: "", mediaType: undefined, mediaData: undefined, status: "rejected" };
+        return { message: { ...newMsg, content: "", mediaType: undefined, mediaData: undefined, status: "rejected" }, discard: true };
     }
 
     if (paymentSession?.isGroup && newMsg.mediaType === "transfer" && newMsg.role === "assistant") {
@@ -1648,7 +1653,7 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         const name = newMsg.mediaData?.recipientName;
         const recipient = loadCharacters().find(c => paymentSession.participantIds?.includes(c.id) && c.name === name);
         const toUser = !paymentSession.isSpectator && !!name && [identity?.name, "你", "用户", "{{user}}"].includes(name);
-        if (!recipient && !toUser) return { ...newMsg, content: "", mediaType: undefined, mediaData: undefined, status: "rejected" };
+        if (!recipient && !toUser) return { message: { ...newMsg, content: "", mediaType: undefined, mediaData: undefined, status: "rejected" }, discard: true };
         newMsg.mediaData = { ...newMsg.mediaData, senderName: newMsg.senderName,
             recipientId: recipient?.id || `user:${identity?.id || "default"}`, recipientName: recipient?.name || identity?.name || "你" };
     }
@@ -1658,10 +1663,54 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         const units = d.currency === "JPY" || d.currency === "KRW" ? 1 : 100;
         const count = Number(d.count || 1), total = Number(d.amount || 0);
         if (!Number.isSafeInteger(count) || count < 1 || !Number.isFinite(total) || Math.round(total * units) < count) {
-            return { ...newMsg, content: "", mediaType: undefined, mediaData: undefined, status: "rejected" };
+            return { message: { ...newMsg, content: "", mediaType: undefined, mediaData: undefined, status: "rejected" }, discard: true };
         }
     }
 
+    return { message: newMsg };
+}
+
+function memoryContext(sessionId: string, history: readonly ChatMessage[]) {
+    let memoryPrevious: ChatMessage | undefined;
+    let memoryUser: ChatMessage | undefined;
+    for (let i = history.length - 1; i >= 0; i--) {
+        const candidate = history[i];
+        if (candidate.sessionId !== sessionId || candidate.isRetracted) continue;
+        if (!memoryUser && candidate.role === "user") memoryUser = candidate;
+        if (!memoryPrevious && (candidate.role === "user" || candidate.role === "assistant")
+            && candidate.status !== "failed" && candidate.status !== "sending" && candidate.status !== "rejected") {
+            memoryPrevious = candidate;
+        }
+        if (memoryPrevious && memoryUser) break;
+    }
+    return { memoryPrevious, memoryUser };
+}
+
+function applyCommittedMessageEffects(newMsg: ChatMessage) {
+    // Automatic call archiving saves a separate text-only snapshot, not a chat or memory event.
+    if (newMsg.mediaData?.callEvent === "end" || /(?:挂断了|拒绝了|取消了)(?:群)?(?:语音|视频)通话|(?:语音|视频)通话已结束/.test(newMsg.content)) {
+        autoArchiveEndedCall(newMsg, _messagesCache);
+    }
+    resolvePendingAvatarRecommendation(newMsg);
+
+    if (newMsg.mediaType === "music_share" && !newMsg.mediaData?.musicTrackId) {
+        void import("./music-card-data").then(module => module.bindMusicCard(newMsg));
+    }
+}
+
+function dispatchPersistedMessage(newMsg: ChatMessage) {
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(CHAT_MESSAGE_PUSHED_EVENT, { detail: { message: newMsg } }));
+    }
+    if (newMsg.role === "user") restoreChatListEntry(newMsg.sessionId);
+    currentLetters()?.persisted({ message: newMsg });
+    emitChatPluginEvent("message.persisted", { message: newMsg });
+}
+
+export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
+    const { message: newMsg, discard } = prepareChatMessage(msg, getNextMessageOrder(msg.sessionId));
+    if (discard) return newMsg;
+    const paymentSession = _sessionsCache.find(item => item.id === newMsg.sessionId);
     // AI-created money cards and priced gifts/food use the same character ledger.
     if (typeof window !== "undefined" && newMsg.role === "assistant" && newMsg.status !== "rejected"
         && (newMsg.mediaType === "red_packet" || newMsg.mediaType === "transfer" || newMsg.mediaType === "gift") && !newMsg.mediaData?.walletTransactionId) {
@@ -1692,32 +1741,13 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         const recipients = paymentSession.isGroup ? paymentSession.participantIds || [] : [paymentSession.contactId];
         rememberReceivedSticker(recipients, newMsg.mediaData?.label || newMsg.content, newMsg.mediaData?.stickerUrl);
     }
-    let memoryPrevious: ChatMessage | undefined;
-    let memoryUser: ChatMessage | undefined;
-    for (let i = _messagesCache.length - 1; i >= 0; i--) {
-        const candidate = _messagesCache[i];
-        if (candidate.sessionId !== newMsg.sessionId || candidate.isRetracted) continue;
-        if (!memoryUser && candidate.role === "user") memoryUser = candidate;
-        if (!memoryPrevious && (candidate.role === "user" || candidate.role === "assistant")
-            && candidate.status !== "failed" && candidate.status !== "sending" && candidate.status !== "rejected") {
-            memoryPrevious = candidate;
-        }
-        if (memoryPrevious && memoryUser) break;
-    }
+    const { memoryPrevious, memoryUser } = memoryContext(newMsg.sessionId, _messagesCache);
     appendCachedMessage(newMsg);
     dbPutMessage(newMsg,()=>commitChatMemory(newMsg,_sessionsCache.find(s=>s.id===newMsg.sessionId),memoryPrevious,memoryUser?.id));
-    // Automatic call archiving saves a separate text-only snapshot, not a chat or memory event.
-    if (newMsg.mediaData?.callEvent === "end" || /(?:挂断了|拒绝了|取消了)(?:群)?(?:语音|视频)通话|(?:语音|视频)通话已结束/.test(newMsg.content)) {
-        autoArchiveEndedCall(newMsg, _messagesCache);
-    }
-    resolvePendingAvatarRecommendation(newMsg);
-
+    applyCommittedMessageEffects(newMsg);
     // Auto update session last message only for records that can produce a list preview.
     // 优化：直接增量更新内存会话缓存并异步写单条，避免每次发送都走 loadChatSessions +
     // saveChatSessions 触发全量会话预览重算（会话/消息多了以后会明显卡顿）。
-    if (newMsg.mediaType === "music_share" && !newMsg.mediaData?.musicTrackId) {
-        void import("./music-card-data").then(module => module.bindMusicCard(newMsg));
-    }
     const preview = getChatMessagePreview(newMsg);
     const sessIdx = _sessionsCache.findIndex(s => s.id === msg.sessionId);
     if (sessIdx !== -1 && isSessionPreviewCandidate(newMsg)) {
@@ -1752,13 +1782,7 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         }
     }
 
-    if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent(CHAT_MESSAGE_PUSHED_EVENT, { detail: { message: newMsg } }));
-    }
-    if (newMsg.role === "user") restoreChatListEntry(newMsg.sessionId);
-    currentLetters()?.persisted({ message: newMsg });
-    emitChatPluginEvent("message.persisted", { message: newMsg });
-
+    dispatchPersistedMessage(newMsg);
     return newMsg;
 }
 
@@ -1944,7 +1968,7 @@ function rawTextStillContainsDeletedPart(rawText: string, deleted: ChatMessage):
     }
 }
 
-function syncDeletedResponseBatchMetadata(deletedMessages: ChatMessage[]): void {
+function deletedResponseMetadataChanges(deletedMessages: ChatMessage[], kept: readonly ChatMessage[]): Map<string, ChatMessage> {
     const deletedByBatch = new Map<string, ChatMessage[]>();
     const deletedByRound = new Map<string, ChatMessage[]>();
     for (const message of deletedMessages) {
@@ -1967,9 +1991,10 @@ function syncDeletedResponseBatchMetadata(deletedMessages: ChatMessage[]): void 
         const separatorIndex = key.indexOf("\u0000");
         const sessionId = key.slice(0, separatorIndex);
         const responseBatchId = key.slice(separatorIndex + 1);
-        const remainingBatch = _messagesCache.filter(message =>
+        const remainingBatch = kept.filter(message =>
             message.sessionId === sessionId && message.responseBatchId === responseBatchId
         );
+        if (!remainingBatch.length) continue;
         const rawCarrier = remainingBatch.find(message => message.rawResponseText !== undefined)
             || deletedBatch.find(message => message.rawResponseText !== undefined);
         if (rawCarrier?.rawResponseText === undefined) continue;
@@ -2004,9 +2029,10 @@ function syncDeletedResponseBatchMetadata(deletedMessages: ChatMessage[]): void 
         const separatorIndex = key.indexOf("\u0000");
         const sessionId = key.slice(0, separatorIndex);
         const responseRoundId = key.slice(separatorIndex + 1);
-        const remainingRound = _messagesCache.filter(message =>
+        const remainingRound = kept.filter(message =>
             message.sessionId === sessionId && message.responseRoundId === responseRoundId
         );
+        if (!remainingRound.length) continue;
         const editableCarrier = remainingRound.find(message => message.editableResponseText !== undefined)
             || deletedRound.find(message => message.editableResponseText !== undefined);
         if (editableCarrier?.editableResponseText === undefined) continue;
@@ -2033,6 +2059,11 @@ function syncDeletedResponseBatchMetadata(deletedMessages: ChatMessage[]): void 
         }
     }
 
+    return changed;
+}
+
+function syncDeletedResponseBatchMetadata(deletedMessages: ChatMessage[]): void {
+    const changed = deletedResponseMetadataChanges(deletedMessages, _messagesCache);
     if (changed.size === 0) return;
     _messagesCache = _messagesCache.map(message => changed.get(message.id) || message);
     dbPutMessages([...changed.values()]);
@@ -2677,6 +2708,132 @@ export function updateChatMessageTranslation(messageId: string, expected: string
 
 const editingReplySessions = new Set<string>();
 
+/** Publish a complete manual retry. The prompt and selected batch must describe the same history. */
+export async function commitChatRetry(
+    sessionId: string,
+    snapshot: ChatMessage[],
+    startMessageId: string,
+    drafts: ChatMessageDraft[],
+    isActive: () => boolean,
+    lastMessageId: string,
+): Promise<ChatMessage[]> {
+    const session = _sessionsCache.find(row => row.id === sessionId);
+    const start = snapshot.findIndex(row => row.id === startMessageId);
+    const end = snapshot.findIndex(row => row.id === lastMessageId);
+    if (!_hydrated || !session || editingReplySessions.has(sessionId) || start < 0 || end < start || !isActive()) {
+        throw new StaleChatRetryError();
+    }
+    if (!drafts.some(draft => draft.role === "assistant") || drafts.some(draft =>
+        draft.sessionId !== sessionId || draft.role === "user")) throw new Error("没有可保存的重回回复。");
+
+    const baseline = getSortedSessionMessages(sessionId);
+    if (baseline.length !== snapshot.length || baseline.some((row, index) =>
+        !sameChatValue(row, snapshot[index]))) throw new StaleChatRetryError();
+
+    const assertCurrent = () => {
+        const current = getSortedSessionMessages(sessionId);
+        if (!isActive() || current.length !== baseline.length || current.some((row, index) => row !== baseline[index] || !sameChatValue(row, snapshot[index]))
+            || !_sessionsCache.some(row => row.id === sessionId)) throw new StaleChatRetryError();
+    };
+
+    editingReplySessions.add(sessionId);
+    try {
+        const anchor = snapshot[start];
+        const selected = snapshot.slice(start, end + 1).filter(row => {
+            if (row.role === "user") return false;
+            if (session.isGroup && anchor.responseRoundId) return row.responseRoundId === anchor.responseRoundId;
+            return anchor.responseBatchId ? row.responseBatchId === anchor.responseBatchId : row.id === startMessageId;
+        });
+        if (!selected.length || selected.at(-1)?.id !== lastMessageId) throw new StaleChatRetryError();
+        const deleted = expandToolExecutionDeleteSet([...selected, ...trailingRetryToolMessages(snapshot, end, selected)]);
+        const removed = new Set(deleted.map(row => row.id));
+        const before = baseline.slice(0, start).filter(row => !removed.has(row.id));
+        const after = baseline.slice(start).filter(row => !removed.has(row.id));
+        const historical = isHistoricalChatRetry(baseline, end);
+        // Wallet settlement and chat use separate databases. A retry must never
+        // publish an unpaid card, or debit a wallet for a rolled-back replacement.
+        const assertRetryCard = (row: Pick<ChatMessage, "mediaType">) => {
+            if (["gift", "red_packet", "transfer", "payment_request"].includes(row.mediaType || "")) {
+                throw new Error("重回不能重新发起收付款或送礼，原消息已保留。");
+            }
+        };
+        const metadata = deletedResponseMetadataChanges(deleted, [...before, ...after]);
+        const history = before.map(row => metadata.get(row.id) ?? row);
+        const startOrder = getStableMessageOrder(anchor);
+        const nextOrder = after.length ? getStableMessageOrder(after[0]) : null;
+        // Preserve existing orders wherever the saved history has usable slots.
+        const useSlots = startOrder !== null && (!after.length || (nextOrder !== null && nextOrder > startOrder));
+        const step = useSlots && nextOrder !== null ? Math.min(1, (nextOrder - startOrder!) / drafts.length) : 1;
+        const usedIds = new Set(baseline.map(row => row.id));
+        const replacement: ChatMessage[] = [];
+        for (const draft of drafts) {
+            const order = useSlots ? startOrder! + step * replacement.length : history.length;
+            assertRetryCard(draft);
+            const { message, discard } = prepareChatMessage(draft, order, history, historical);
+            assertRetryCard(message);
+            if (usedIds.has(message.id)) throw new Error("消息标识已被使用，请重试。");
+            usedIds.add(message.id);
+            if (discard) throw new Error("重回回复包含无效消息。");
+            if (historical) {
+                const original = selected[Math.min(replacement.length, selected.length - 1)];
+                message.createdAt = original.createdAt;
+                message.status = original.status;
+                message.cloudSync = original.cloudSync;
+                message.lettersRequestId = original.lettersRequestId;
+                message.pluginRequestId = original.pluginRequestId;
+            }
+            history.push(message);
+            replacement.push(message);
+        }
+        const ordered = history.concat(after.map(row => metadata.get(row.id) ?? row));
+        const changes = new Map(metadata);
+        for (const row of replacement) changes.set(row.id, row);
+        if (!useSlots) ordered.forEach((row, order) => {
+            if (row.order !== order) changes.set(row.id, { ...row, order });
+        });
+        const last = [...ordered].reverse().find(isSessionPreviewCandidate);
+        const preview = {
+            lastMessageId: last?.id, lastMessagePreview: last ? getChatMessagePreview(last) : "",
+            updatedAt: last?.createdAt ?? session.updatedAt,
+            ...(!historical && (_activeChatSessionId !== sessionId || document.visibilityState !== "visible") && {
+                unreadCount: Math.max(0, session.unreadCount || 0) + replacement.filter(row =>
+                    row.role === "assistant" && isSessionPreviewCandidate(row)).length,
+            }),
+        };
+        assertCurrent();
+        await dbCommitReplyEdit(sessionId, [...removed], [...changes.values()], preview, { snapshot, assertCurrent });
+
+        _messagesCache = _messagesCache.flatMap(row => {
+            if (row.id === startMessageId) return replacement;
+            return removed.has(row.id) ? [] : [changes.get(row.id) ?? row];
+        });
+        _sessionsCache = _sessionsCache.map(row => row.id === sessionId ? { ...row, ...preview } : row);
+
+        if (historical) {
+            dispatchResponseBatchReplaced(sessionId, replacement, replacement[0].editableResponseText ?? replacement[0].rawResponseText ?? "");
+            window.dispatchEvent(new CustomEvent("chat-sessions-updated"));
+            return replacement;
+        }
+
+        // A subscriber error after a durable commit cannot turn it back into a failed retry.
+        try { dispatchDeletedMessages(deleted, true); }
+        catch (error) { console.warn("[Chat] retry deletion notification failed", error); }
+        let { memoryPrevious, memoryUser } = memoryContext(sessionId, before);
+        for (const row of replacement) {
+            try {
+                commitChatMemory(row, session, memoryPrevious, memoryUser?.id);
+                applyCommittedMessageEffects(row);
+                dispatchPersistedMessage(row);
+            } catch (error) { console.warn("[Chat] retry message notification failed", error); }
+            if (row.role === "assistant" && !row.isRetracted && !["failed", "sending", "rejected"].includes(row.status)) memoryPrevious = row;
+        }
+        window.dispatchEvent(new CustomEvent("chat-sessions-updated"));
+        return replacement;
+    } finally {
+        editingReplySessions.delete(sessionId);
+    }
+}
+
 async function commitReplyEdit(
     sessionId: string,
     previous: ChatMessage[],
@@ -2776,6 +2933,7 @@ export async function replaceResponseBatchWithParts(
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(batchMessages);
     const reuseEditedSticker = makeEditedStickerReuse(batchMessages);
+    const reasoningText = options?.reasoningText ?? batchMessages.find(message => message.reasoningText)?.reasoningText;
     const recoveredDraftText = batchMessages.find(message => message.recoveredDraftText)?.recoveredDraftText;
     const visibleMessages: ChatMessage[] = parts.map((part, index) => ({
         id: createMessageId(),
@@ -2802,7 +2960,7 @@ export async function replaceResponseBatchWithParts(
         statusPanel: index === (options?.metaPartIndex ?? 0) ? options?.statusPanel : undefined,
         statusRegionMode: index === (options?.metaPartIndex ?? 0) && options?.statusPanel ? options?.statusRegionMode : undefined,
         innerMonologue: index === (options?.metaPartIndex ?? 0) ? options?.innerMonologue : undefined,
-        reasoningText: index === (options?.metaPartIndex ?? 0) ? options?.reasoningText : undefined,
+        reasoningText: index === (options?.metaPartIndex ?? 0) ? reasoningText : undefined,
         recoveredDraftText: index === (options?.metaPartIndex ?? 0) ? recoveredDraftText : undefined,
         stateValues: index === (options?.metaPartIndex ?? 0) ? options?.stateValues : undefined,
         freshStateValues: index === (options?.metaPartIndex ?? 0) ? options?.freshStateValues : undefined,
@@ -2893,6 +3051,8 @@ export async function replaceGroupResponseRound(
     const baseTime = new Date(firstMessage.createdAt).getTime();
     const reuseEditedVoice = makeEditedVoiceReuse(roundMessages);
     const reuseEditedSticker = makeEditedStickerReuse(roundMessages);
+    const storedReasoning = messages.some(message => message.reasoningText !== undefined) ? undefined
+        : roundMessages.find(message => message.reasoningText)?.reasoningText;
     const recoveredDraftText = roundMessages.find(message => message.recoveredDraftText)?.recoveredDraftText;
     const draftIndex = Math.max(0, messages.findIndex(message => message.faceToFaceKind !== "action"
         && message.mediaType !== "poke" && message.mediaType !== "group_admin_notice"));
@@ -2919,7 +3079,7 @@ export async function replaceGroupResponseRound(
         statusPanel: msg.statusPanel,
         statusRegionMode: msg.statusRegionMode,
         innerMonologue: msg.innerMonologue,
-        reasoningText: msg.reasoningText,
+        reasoningText: msg.reasoningText ?? (index === draftIndex ? storedReasoning : undefined),
         recoveredDraftText: index === draftIndex ? recoveredDraftText : undefined,
         stateValues: msg.stateValues,
         freshStateValues: msg.freshStateValues,

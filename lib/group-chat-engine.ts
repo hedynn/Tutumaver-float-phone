@@ -1,3 +1,4 @@
+import { afterChatCommit, type ChatRetry } from "./chat-retry";
 import { loadWalletState, getWalletVisibleCurrencies, getWalletCurrencyBalance, formatCurrencyAmount } from "./wallet-storage";
 import { MUSIC_SHARE_FORMAT_INSTRUCTION } from "./music-share-format";
 import { offlineSpeechInstruction } from "./offline-dialogue";
@@ -281,6 +282,7 @@ export function buildEditableGroupRoundText(
  * Shared prompt builder for group chat — used by both generate and preview.
  */
 export type GroupChatPromptBuildOptions = {
+    retry?: ChatRetry;
     appTags?: string[];
     callFormatInstruction?: string;
     excludeOfflineSessionId?: string;
@@ -382,7 +384,7 @@ async function buildGroupChatPromptMessages(
             coreMemories,
             longTermMemories,
             memoryRecallEntries,
-            currentStateValues: getLatestCharacterStateValues(charId),
+            currentStateValues: getLatestCharacterStateValues(charId, { before: options?.retry?.first }),
         };
     });
 
@@ -577,7 +579,7 @@ async function buildGroupChatPromptMessages(
     if (callKnowledge) llmMessages.push({ role: "system", content: callKnowledge });
     if (options?.activeCall) llmMessages.push({ role: "system", content: groupCallInstruction(options.activeCall, members.map(m => ({ id:m.character.id, name:m.character.name }))) });
     if(!isOfflineMode&&!options?.callFormatInstruction&&!promptProfile&&activeAppTags.includes("group_chat")&&!activeAppTags.some(t=>t==="voice"||t==="video")){const face=faceToFaceInstruction(loadChatSessions().find(s=>s.id===session.id)??session);if(face)llmMessages.push({role:"system",content:face});}
-    appendEmptyGenerateGuardMessage(llmMessages, config, publicHistory);
+    if (!options?.retry) appendEmptyGenerateGuardMessage(llmMessages, config, publicHistory);
 
     return { llmMessages, config, preset, regexes, nameToId, memberNames, enabledTools, userName, appTags: activeAppTags };
 }
@@ -890,7 +892,9 @@ export async function generateGroupChatCompletion(
     const { llmMessages, config, preset, regexes, nameToId, memberNames, enabledTools, userName, appTags } = await buildGroupChatPromptMessages(session, history, {
         appTags: options?.appTags,
         callFormatInstruction: options?.callFormatInstruction,
-        disableTools: options?.disableTools,
+        retry: options?.retry,
+        excludeRecentEntryIds: options?.retry?.excludedIds ?? options?.excludeRecentEntryIds,
+        disableTools: !!options?.retry || options?.disableTools,
         promptProfile: options?.promptProfile,
         apiConfigId: options?.apiConfigId,
         directorInstruction: options?.directorInstruction,
@@ -1001,8 +1005,8 @@ export async function generateGroupChatCompletion(
         // 剔除预设配置的文本片段（<思考结束> 等残留标签），不进入消息/提示词
         filteredOutput = stripPresetTexts(filteredOutput, preset);
 
-        const toolFetches = parseToolFetches(filteredOutput);
-        const { toolCalls } = parseToolCalls(filteredOutput);
+        const toolFetches = options?.retry ? [] : parseToolFetches(filteredOutput);
+        const { toolCalls } = options?.retry ? { toolCalls: [] } : parseToolCalls(filteredOutput);
         const assistantForToolContext = stripStateAndInnerForPrompt(filteredOutput);
 
         if (toolFetches.length === 0 && toolCalls.length === 0) {
@@ -1194,12 +1198,12 @@ export async function generateGroupChatCompletion(
         const { cleanText, actions } = parseActionTags(r.responseText);
         if (actions.length > 0) {
             throwIfAborted(options?.signal);
-            dispatchActions(actions, {
+            afterChatCommit(options?.retry, () => dispatchActions(actions, {
                 characterId: r.characterId,
                 sessionId: session.id,
                 sourceEngine: "group_chat",
                 signal: options?.signal,
-            }).catch(err => console.warn("[GroupChat] Action dispatch failed:", err));
+            }).catch(err => console.warn("[GroupChat] Action dispatch failed:", err)));
         }
         if (cleanText.trim()) {
             finalResults.push({ ...r, responseText: cleanText });

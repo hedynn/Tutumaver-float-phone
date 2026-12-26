@@ -56,7 +56,7 @@ const mod={exports:{}};new Function("require","module","exports",bundle.outputFi
     created_at:stamp,meta:{sessionId:id,replyAfterLocalMessageId:anchors[id],characterName:"样本",...(id!=="legacy"?{replyStatusMode:"custom"}:{}),
       ...(follow?{followUpIndex:follow[2],prevCount:id.startsWith("normal")?9:0}:{}),
       ...(id==="legacy"?{}:isBlocked?{replyBoundaryV1:true,rawProviderText:blocked,replyBoundaryUnresolved:true}:
-      {replyBoundaryV1:true,rawProviderText:raw,recoveredDraftText:head,reasoningText:"单独推理",providerReasoningText:"供应商原生推理"})}};
+      {replyBoundaryV1:true,rawProviderText:raw,recoveredDraftText:head,reasoningText:id==="normal-match"?undefined:"单独推理",providerReasoningText:"供应商原生推理"})}};
  });
  // A V1 worker already ran the older boundary code but left an unknown
  // draft in raw_text. Re-check before display/action parsing, without changing
@@ -83,6 +83,7 @@ const mod={exports:{}};new Function("require","module","exports",bundle.outputFi
    assert.match(rows[0].recoveredDraftText,/^Thinking process/);assert.equal(rows[0].rawResponseText,answer);
    assert.equal(rows[0].statusPanel,"心情=平静");assert(!rows[0].mediaType);
    if(id==="new")assert.equal(rows[0].reasoningText,"单独推理");
+   if(id==="normal-match")assert.equal(rows[0].reasoningText,"供应商原生推理");
  }
  const oldRows=a.loadChatMessages("legacy-v1-untouched").filter(m=>m.role==="assistant");
  assert.equal(oldRows.length,3);

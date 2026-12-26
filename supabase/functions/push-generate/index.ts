@@ -370,11 +370,13 @@ Deno.serve(async (req: Request) => {
     const requestedMode=payload.merge?.replyStatusMode;
     const replyMode=requestedMode==="off"||requestedMode==="native"||requestedMode==="custom"?requestedMode:undefined;
     const replyFields=Array.isArray(payload.merge?.replyStatusFields)&&payload.merge.replyStatusFields.every((f:unknown)=>typeof f==="string")?payload.merge.replyStatusFields as string[]:undefined;
-    const reply=readCompleteChatReply(rawProviderText,replyMode,replyFields,{characterName:payload.merge?.characterName,userName:payload.merge?.userName}, (job.kind==="timed_task"||job.kind==="followup") && isScheduledPushReply(job.trigger_key));
+    // Claim configured tags first so fallback draft detection cannot consume
+    // the user's chosen thinking field. Still inspect the remaining content.
     const tagged=typeof payload.merge?.replyThinkingTag==="string"
-        ? readOnlineThinkingEnvelope(reply.text,payload.merge.replyThinkingTag) : null;
+        ? readOnlineThinkingEnvelope(rawProviderText,payload.merge.replyThinkingTag) : null;
+    const reply=readCompleteChatReply(tagged?.text ?? rawProviderText,replyMode,replyFields,{characterName:payload.merge?.characterName,userName:payload.merge?.userName}, (job.kind==="timed_task"||job.kind==="followup") && isScheduledPushReply(job.trigger_key));
     const reasoningText=tagged?tagged.thinking:providerReasoning;
-    let rawText=stripHallucinatedTimestamps(tagged?.text??reply.text).trim();
+    let rawText=stripHallucinatedTimestamps(reply.text).trim();
     if (!rawText && !reply.unresolved) {
       await finish("failed", "empty response");
       return;

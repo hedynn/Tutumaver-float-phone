@@ -33,6 +33,8 @@ const badLegacy={createdAt:"2021-01-01T00:00:00Z",content:"错误日期的旧格
 const select=(entries,scope)=>scope ? entries.filter(scope.includeEntry) : entries;
 const opts={
   ...historicalLib,
+  buildCharacterTimeContext:()=>({characterTime:"2021-02-01 12:00"}),
+  captureContactNoteRoster:()=>[],
   CHECKPHONE_APP_SPECS:specs, isCheckPhoneAppId:id=>keys.includes(id),
   resolveCheckPhoneConfigs:()=>({apiConfig:{id:"mock-provider"},preset,worldBooks:[],regexes:[]}),
   loadCharacters:()=>[{id:"role",name:"角色"}], resolveUserIdentity:()=>({name:"用户"}),
@@ -80,7 +82,7 @@ const sim={start:"2020-11-01",end:"2020-12-22"};
     for (const phrase of [(i===2?"当时练过纸张装订":"近期准备收拾书桌"),"曾在秋天喜欢整理旧票根","喜欢纸本记录","原自定义预设：user-custom-preset"]) assert.ok(text(i).includes(phrase),phrase);
     assert.equal(requests[i].p,preset);
   }
-  for(const phrase of ["2020-11-01","2020-12-22","从当时的视角","不写成今天回忆旧事","旧网页历史和收藏","网页标题、网站名称、网址及完整网页正文","不补造真实通讯","按时间跨度、应用特点和记忆里的素材决定内容丰富度","自然延续到不同天","只选一个应用可写得更丰富"]) assert.ok(text(2).includes(phrase),phrase);
+  for(const phrase of ["2020-11-01","2020-12-22","从当时的视角","不写成今天回忆旧事","浏览器使用普通原格式","网页正文直接写真实感页面内容","不更改现有真实聊天","沿用每个所选APP原有的完整分区、字段、格式、内容丰富度和条数要求","本次日期范围内","单项网页规则","网页标题规则"]) assert.ok(text(2).includes(phrase),phrase);
   assert.doesNotMatch(text(2),/近期准备收拾书桌|本周日程示例|现在的快照内容不能倒灌|后来完全无关的新事件|跨过历史范围后的混合摘要|最近才保存的未知日期核心|跨入未来的旧格式摘要|错误日期的旧格式摘要/);
   assert.match(text(2),/【已有历史回忆，仅作连续性参考】/);
   assert.match(text(2),/此前 2020-10-30.*此前完成票根收纳/);

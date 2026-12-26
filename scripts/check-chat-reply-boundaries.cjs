@@ -625,3 +625,105 @@ console.log("PASS trusted contract and participants, weak-outline negative cases
     assert.equal(structural(answer,7,"custom",undefined,true,names).answer,answer);
 }
 console.log("PASS proactive exact split rehearsal, complete draft retention and terminal boundary.");
+
+// Real-time planning can precede the envelope, or leak into the body after
+// a fully valid envelope. Exercise complete and split provider responses.
+const activeFields = ["天气", "心情", "心声"];
+const activePanel = "[状态栏]\n天气=晴\n心情=放松\n心声=想见你\n[/状态栏]\n";
+const plannedPhoto = "[照片:草稿样例]\n[朋友圈]拟稿[/朋友圈]\n";
+const actualText = "到家了。";
+const preflights = [
+    "查一下当前时间和上下文。\n当前系统时间：2030年1月2日21:55。\n上一条角色的回复时间是20:36。\n需要注意的规则：\n先核对状态栏字段。\n拟定聊天正文：\n",
+    "我需要先确认这一轮的输出格式。\n本轮当地时间为2030年1月2日21:55。\n用户最后一条消息时间：20:36。\n核对状态栏字段：\n草拟角色回复：\n",
+    "Let me review the context.\nCurrent system time: 2030-01-02 21:55.\nLast assistant reply time: 20:36.\nCheck the status panel fields.\nDraft the chat reply:\n",
+    "先检查当前上下文。\nCurrent time: 21:55。上一条角色的回复时间是20:36。\n需要注意的规则：\nDraft message:\n",
+];
+for (const preflight of preflights) {
+    const draft = preflight + plannedPhoto;
+    for (const [raw, expectedDraft, expected] of [
+        [draft + activePanel + actualText, draft, activePanel + actualText],
+        [activePanel + draft + "最终回复：\n" + actualText, draft, activePanel + actualText],
+        [activePanel + draft + "好，直接发：" + actualText, draft, activePanel + actualText],
+        [draft + "Here is the actual message:\n" + activePanel + actualText, draft, activePanel + actualText],
+        [draft + "现在直接发：\n" + native, draft, native],
+        [native.slice(0, -plain.length) + draft + "最终回复：\n" + plain, draft, native],
+        [draft + "Final reply:\n" + plain, draft, plain],
+    ]) {
+        const mode = expected === native ? "native" : expected === plain ? "off" : "custom";
+        for (const size of [1, 7, raw.length]) {
+            const result = structural(raw, size, mode, undefined, false, mode === "custom" ? activeFields : undefined);
+            assert.equal(result.answer, expected, raw);
+            assert.equal(result.draft, expectedDraft, raw);
+            assert.equal(result.original, raw, raw);
+            assert.equal(result.provisional, "", raw);
+            assert.deepEqual(parseActionTags(result.answer).actions, []);
+            assert.ok(parseAIResponse(result.answer, []).parts.every(part => part.mediaData?.label !== "草稿样例"));
+        }
+    }
+    for (const raw of [draft, preflight + activePanel + plannedPhoto, activePanel + draft,
+        activePanel + draft + "正式回复：\n" + actualText + "\n最终回复：\n" + actualText]) {
+        for (const size of [1, 7, raw.length]) {
+            const result = structural(raw, size, "custom", undefined, false, activeFields);
+            assert.equal(result.answer, "", raw);
+            assert.equal(result.provisional, "", raw);
+            assert.equal(result.unresolved, raw, raw);
+        }
+    }
+}
+const twoLabels = "思考过程：\n先想一想她现在最想听到什么。\n";
+for (const size of [1, 7, 99]) {
+    const raw = twoLabels + "最终回复：\n" + activePanel + actualText;
+    assert.equal(structural(raw, size).answer, activePanel + actualText);
+    assert.equal(structural(raw, size).draft, twoLabels);
+    const after = structural(activePanel + twoLabels + "最终回复：" + actualText, size);
+    assert.equal(after.answer, activePanel + actualText);
+    assert.equal(after.draft, twoLabels);
+    assert.equal(after.provisional, "");
+    assert.equal(structural(twoLabels + "最终回复：\n" + actualText, size, "off").answer, actualText);
+}
+for (const raw of [
+    twoLabels + "下面给你演示一个教程。\n最终回复：\n" + activePanel + actualText,
+    activePanel + actualText + "\n我转发一个例子。\n" + preflights[0] + plannedPhoto,
+    activePanel + "“\n" + preflights[0] + plannedPhoto + "最终回复：\n" + actualText + "\n”",
+    activePanel + "```text\n" + preflights[0] + plannedPhoto + "最终回复：\n" + actualText + "\n```",
+    activePanel + "[引用:查一下当前时间和上下文。]我把钟校准了。",
+    activePanel + "查一下当前时间和上下文。\n" + actualText,
+]) {
+    for (const size of [1, 7, raw.length]) {
+        const result = structural(raw, size, "custom", undefined, false, activeFields);
+        assert.equal(result.answer, raw);
+        assert.equal(result.draft, undefined);
+        assert.equal(result.unresolved, undefined);
+    }
+}
+const streamingBody = createChatReplyFilter(true, "custom", true, undefined, false, activeFields);
+assert.equal(streamingBody.push(activePanel), "");
+assert.equal(streamingBody.push(actualText), activePanel + actualText);
+assert.equal(streamingBody.push("[照片:真实照片]"), "[照片:真实照片]");
+assert.equal(streamingBody.flush(), "");
+const longReview = "我先把刚才所发生的一些事情仔仔细细重新想一遍再来检查上下文。\n"
+    + "当前系统时间：2030年1月2日21:55。\n上一条角色的回复时间是20:36。\n需要注意的规则：\nDraft message:\n[照片:草稿样例]\n";
+for (const size of [1, 13, 1024]) {
+    const result = structural(longReview + "Final reply:\n" + actualText, size, "off");
+    assert.equal(result.provisional, "");
+    assert.equal(result.answer, actualText);
+    assert.equal(result.draft, longReview);
+}
+for (const tag of ["think", "thinking", "thought", "reasoning", "思考", "思考过程", "推理过程"]) for (const size of [1, 7, 1024]) {
+    const thought = `中文 review。\n${plannedPhoto}`;
+    const markup = `<${tag}>${thought}</${tag}>`;
+    for (const raw of [markup + "\n" + activePanel + actualText, activePanel + markup + "\n" + actualText]) {
+        const result = structural(raw, size, "custom", undefined, false, activeFields);
+        assert.equal(result.answer, activePanel + actualText);
+        assert.equal(result.draft, thought);
+        assert.equal(result.original, raw);
+        assert.equal(result.provisional, "");
+    }
+    const incomplete = `<${tag}>${thought}${activePanel}${actualText}`;
+    assert.equal(structural(incomplete, size).unresolved, incomplete);
+    const quote = `示例代码：\n\`\`\`text\n${markup}\n\`\`\``;
+    assert.equal(structural(quote, size).answer, quote);
+    const heart = `[状态栏]\n天气=晴\n心情=放心\n心声=<${tag}>想见你。</${tag}>\n[/状态栏]\n${actualText}`;
+    assert.equal(structural(heart, size, "custom", undefined, false, activeFields).answer, heart);
+}
+console.log("PASS Chinese and mixed provider planning, first-body streaming gate, standalone and explicit boundaries, inert draft media, and quoted controls.");

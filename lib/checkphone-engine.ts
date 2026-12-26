@@ -1616,7 +1616,7 @@ function extractTopLevelTaggedBlocks(source: string, label: string): Array<{ ord
   });
 }
 
-function parseTakeoutBlockPayload(text: string, historical = false): {
+function parseTakeoutBlockPayload(text: string): {
   parsed: unknown | null;
   sanitizedCandidate: string;
   parseMode: "sanitized" | "failed";
@@ -2162,7 +2162,7 @@ function parseBilibiliBlockPayload(text: string): {
   };
 }
 
-function normalizeBilibiliPayload(payload: unknown, historical = false): CheckPhoneBilibiliPayload | null {
+function normalizeBilibiliPayload(payload: unknown): CheckPhoneBilibiliPayload | null {
   if (!payload || typeof payload !== "object") return null;
   const record = payload as Record<string, unknown>;
   const isIsoTimestamp = (value: string) => !Number.isNaN(Date.parse(value));
@@ -8475,7 +8475,7 @@ function parseCheckPhoneBatchAppOutput(
       payload = normalizeEmailPayload(parsed, !!historical);
       break;
     case "takeout":
-      parsed = parseTakeoutBlockPayload(rawOutput, !!historical).parsed;
+      parsed = parseTakeoutBlockPayload(rawOutput).parsed;
       payload = normalizeTakeoutPayload(parsed, !!historical);
       break;
     case "telegram":
@@ -8502,7 +8502,7 @@ function parseCheckPhoneBatchAppOutput(
       break;
     case "bilibili":
       parsed = parseBilibiliBlockPayload(rawOutput).parsed;
-      payload = normalizeBilibiliPayload(parsed, !!historical);
+      payload = normalizeBilibiliPayload(parsed);
       break;
     case "douyin":
       parsed = parseDouyinBlockPayload(rawOutput).parsed;

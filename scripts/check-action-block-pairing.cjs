@@ -43,7 +43,9 @@ for (const markup of [
     '示例 [朋友圈]。\n\n正常回复。',
     '举例 [关系建议]。\n\n正常回复。',
 ]) {
-    assert.deepEqual(parseActionTags(markup), { actions: [], cleanText: markup.trim() });
+    const parsed = parseActionTags(markup);
+    assert.deepEqual(parsed, { actions: [], cleanText: markup });
+    assert.deepEqual(parseActionTags(parsed.cleanText).actions, []);
 }
 
 const afterFence = parseActionTags('\x60\x60\x60text\n\x60代表 Markdown 行内代码。\n\x60\x60\x60\n' + validProfile + '\n\x60代码\x60结束。');

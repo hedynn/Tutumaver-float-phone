@@ -707,10 +707,158 @@ function finalReply(text, kind, statusMode, groupSpeakers, trustedScheduledRevie
   });
   return { ...valid.length === 1 && valid[0], sawDraftStructure };
 }
+var liveChatClock = /^(?:(?:当前|本轮|本次)(?:的)?(?:系统|当地|软件|真实)?|系统|当地|软件显示当前|现在)(?:的)?\s*时间\s*(?:为|是|[:：])|^(?:(?:the\s+)?(?:current|local|system)\s+(?:system\s+|local\s+)?time|time\s+now)\s*(?:is\b|[:：])/i;
+var recentChatClock = /^(?:(?:上(?:一|次|次的|回|条|轮)|此前|最近|最后).{0,16}(?:消息|回复|回应|发言)|(?:对方|用户|角色|模型|助手).{0,16}(?:最近|刚才|最后|上一次|上一条|上一轮).{0,8}(?:消息|回复|回应|发言))(?:的)?\s*时间\s*(?:为|是|[:：])|^(?:(?:the\s+)?(?:previous|last)\s+(?:(?:assistant|user|character|model)(?:'s)?\s+)?(?:reply|message|response)(?:\s+(?:time|timestamp))?)\s*(?:was(?:\s+at)?\b|[:：])/i;
+var preflightRules = /^(?:需要注意的(?:规则|约束|输出格式)|(?:先|再)?核对状态栏字段)\s*(?:[:：。.!！]|$)|^(?:(?:output\s+)?(?:rules|constraints|requirements)\s*[:：]|(?:check|review|verify)\s+(?:the\s+)?(?:status\s+(?:bar|panel)\s+fields|output\s+(?:format|rules|constraints))\b)/i;
+var preflightComposition = /^(?:(?:拟定|草拟|构思|起草|组织|编排|计划)(?:实际|聊天|角色|发送的|给对方的|最终){0,3}(?:正文|回复|消息|内容|对话)|(?:聊天|正文|消息|回复)草稿)\s*[:：]|^(?:draft(?:ing)?\s+(?:(?:the|a|my)\s+)?(?:chat\s+)?(?:reply|response|message|dialogue)|(?:reply|response|message)\s+draft)\s*[:：]/i;
+var preflightHandoff = /^(?:(?:这里是\s*|这是\s*|(?:现在|接下来)\s*(?:发送|输出|给出)\s*)?(?:最终|正式|实际)(?:的)?(?:回复|回答|输出|消息|正文)|(?:here(?:'s|\s+is)\s+the\s+)?(?:final|actual)\s+(?:answer|response|reply|message))\s*[:：][ \t]*(.*)$/i;
+var informalHandoff = /^(?:(?:好|好的|好了)[，,]\s*)?(?:现在|接下来)?\s*(?:就|直接|只)?(?:发(?:送)?|回复|输出)(?:这(?:一)?(?:句|条|版)|给(?:用户|对方))?\s*[:：][ \t]*(.*)$/;
+var selfReviewLead = /^(?:(?:我)?(?:得|要|应当|应该|需要|必须|可以|先|让我|先来|来|再|重新|接下来|现在|好[，,]?|嗯[，,]?)?\s*(?:先)?(?:查(?:看|阅|一下)|回顾|复盘|确认|过一遍|核对|检查|梳理|分析|考虑|想一下|思考|推理|审阅|读|重看|回看).{0,30}(?:上下文|语境|时间|状态栏|角色状态|提示词|指令|这轮|本轮|输出格式)|(?:思考|推理|分析)过程\s*[:：]|(?:let\s+me|let['’]s|first\b|(?:i\s+)?(?:need|should|must)\s+to)\s*.{0,38}\b(?:review|check|look at|analy[sz]e|consider|think|reason|context|instructions)|(?:review|check|analy[sz]e|consider)\s+(?:the\s+)?(?:current\s+)?(?:context|instructions|time)\b)/i;
+var possibleReviewPrologue = /^(?:我(?:想先|需要|得|应该|要先|先)|先(?:把|想|看|重|考)|(?:let\s+me|let['’]s|first\b|i\s+(?:need|should|must)\s+to)\b)/i;
+var thinkingTags = ["think", "thinking", "thought", "reasoning", "\u601D\u8003", "\u601D\u8003\u8FC7\u7A0B", "\u63A8\u7406\u8FC7\u7A0B"];
+var nativeFields = /(?:^|\n)((?:\[(?:好感度|占有欲|焦虑值)\s*[:：]\s*\d{1,3}\s*\][ \t]*){3}\s*)$/;
+function incompleteNativeEnvelope(text) {
+  let rest = text;
+  const names = ["[\u597D\u611F\u5EA6", "[\u5360\u6709\u6B32", "[\u7126\u8651\u503C"];
+  for (let i = 0; i < names.length; i++) {
+    const tag = /^\[(?:好感度|占有欲|焦虑值)\s*[:：]\s*\d{1,3}\s*\][ \t]*/.exec(rest);
+    if (!tag) return names.some((name) => name.startsWith(rest) || rest.startsWith(name) && !/[\]\r\n]/.test(rest));
+    rest = rest.slice(tag[0].length);
+  }
+  rest = rest.trimStart();
+  return "[\u5185\u5FC3]".startsWith(rest) || rest.startsWith("[\u5185\u5FC3]") && !rest.includes("[/\u5185\u5FC3]");
+}
+function startsPreflight(line) {
+  const heading = planningHeading(line);
+  return !!(openingKind(normalizedPrefix(line), true) || liveChatClock.test(heading) || recentChatClock.test(heading) || metaReviewOpening.test(heading) || selfReviewLead.test(heading) || possibleReviewPrologue.test(heading) && /^.{0,90}(?:检查|查看|梳理|分析|重看|核对)(?:当前|本轮|之前的?)?(?:上下文|语境|提示词|指令|状态栏|输出格式)/.test(heading));
+}
+function waitingForReviewLead(text, ordinaryLimit) {
+  if (/[\r\n。！？.!?]/.test(text)) return false;
+  return text.length < (possibleReviewPrologue.test(text) ? 96 : ordinaryLimit);
+}
+function possibleThinkingStart(text) {
+  if (!text.startsWith("<")) return false;
+  const lower = text.toLowerCase();
+  return thinkingTags.some((tag) => `<${tag}>`.startsWith(lower) || lower.startsWith(`<${tag}>`));
+}
+function inspectExplicitThinking(text, mode) {
+  const body = mode === "off" ? null : afterStatus(text.trimStart(), mode);
+  const lead = (body ?? text).trimStart();
+  if (!possibleThinkingStart(lead)) return void 0;
+  const opener = thinkingTags.map((tag) => `<${tag}>`).find((tag) => lead.toLowerCase().startsWith(tag));
+  if (!opener) return void 0;
+  const at = text.length - lead.length;
+  const indent = text.slice(text.lastIndexOf("\n", at - 1) + 1, at);
+  if (/^(?: {4}| {0,3}\t)/.test(indent)) return void 0;
+  const literals = chatLiteralRegions(maskFaceBackticks(text), thinkingTags);
+  const span = literals.find((region) => region.kind === "html" && region.start === at);
+  const closing = `</${opener.slice(1)}`;
+  if (!span?.closed || text.slice(span.end - closing.length, span.end).toLowerCase() !== closing) return { draft: text };
+  const suffix = text.slice(span.end).trim();
+  if (!suffix || possibleThinkingStart(suffix)) return { draft: text };
+  const envelope = body !== null && afterStatus(suffix, mode) === null ? text.slice(0, text.length - body.length) + "\n" : "";
+  return { draft: text.slice(at + opener.length, span.end - closing.length), suffix: envelope + suffix };
+}
+function inspectChatPreflight(text, mode, fields) {
+  const lead = text.trimStart();
+  const body = mode !== "off" ? afterStatus(lead, mode) : null;
+  const envelopeEnd = body === null ? 0 : text.length - body.length;
+  const reviewStart = body === null ? 0 : text.length - body.trimStart().length;
+  const first = text.slice(reviewStart).split(/\r?\n/, 1)[0];
+  const labelled = /^(?:思考过程|推理过程|分析过程|thinking process|reasoning process)\s*[:：]/i.test(planningHeading(first));
+  if (!labelled && (!timeEntry.test(text) || body !== null && !startsPreflight(first))) return void 0;
+  const literals = chatLiteralRegions(maskFaceBackticks(text));
+  const displays = chatDisplayRegions(text);
+  const blocked = [...literals, ...displays].sort((a, b) => a.start - b.start);
+  let clock = false, prior = false, rules = false, composeEnd = -1;
+  let region = 0, meaningfulRows = 0;
+  let isolatedQuote;
+  const handoffs = [];
+  const quoteEnd = { '"': '"', "\u201C": "\u201D", "\u2018": "\u2019", "\u300C": "\u300D", "\u300E": "\u300F" };
+  for (const row of text.slice(reviewStart).matchAll(/[^\n]*(?:\n|$)/g)) {
+    const source = row[0];
+    const start2 = reviewStart + row.index;
+    if (!source.trim() || /^(?: {4}| {0,3}\t|\s*>)/.test(source)) continue;
+    const heading = planningHeading(source);
+    const at = start2 + Math.max(0, source.search(/\S/));
+    while (blocked[region]?.end <= at) region++;
+    if (blocked[region]?.start <= at) continue;
+    if (isolatedQuote) {
+      if (heading.endsWith(isolatedQuote)) isolatedQuote = void 0;
+      continue;
+    }
+    const close = quoteEnd[heading[0]];
+    if (close) {
+      if (!heading.slice(1).includes(close)) isolatedQuote = close;
+      continue;
+    }
+    if (!handoffs.length && (directTeaching.test(heading) || userInstructionalWrapper(heading) || !clock && teachingOpening.test(heading))) return void 0;
+    if (labelled) {
+      const label = preflightHandoff.exec(heading);
+      if (label) handoffs.push({ start: start2, end: label[1] ? start2 + source.search(/[:：]/) + 1 : start2 + source.length });
+      continue;
+    }
+    if (!clock && ++meaningfulRows > 5) return void 0;
+    if (composeEnd >= 0) {
+      const label = preflightHandoff.exec(heading) || informalHandoff.exec(heading);
+      if (label || positiveRehearsalDispatch(source.trim()) || clockAppend.test(source.trim()) || describeAppend.test(source.trim())) {
+        const end = label?.[1] ? start2 + source.search(/[:：]/) + 1 : start2 + source.length;
+        handoffs.push({ start: start2, end });
+      }
+      continue;
+    }
+    if (rules && (preflightComposition.test(heading) || composeHeading.test(heading))) {
+      composeEnd = start2 + source.length;
+      continue;
+    }
+    if (clock && prior && (preflightRules.test(heading) || ruleHeading.test(heading))) rules = true;
+    if (rules) continue;
+    for (const clause of heading.split(/[。！？;；]|\.(?:\s+|$)/)) {
+      const time = clause.trim();
+      if (!timeEntry.test(time)) continue;
+      if (liveChatClock.test(time)) clock = true;
+      if (clock && recentChatClock.test(time)) prior = true;
+    }
+  }
+  if (labelled ? !handoffs.length : composeEnd < 0) return void 0;
+  const hasBody = (value) => hasVisibleLead(value) && !startsPreflight(value.trimStart().split(/\r?\n/, 1)[0]);
+  const hasExpectedEnvelope = (suffix2) => {
+    const body2 = afterStatus(suffix2, mode);
+    return body2 !== null && hasBody(body2) && (mode !== "custom" || !fields || hasCompleteStatusSchemaLead(suffix2, fields));
+  };
+  const wholeDraft = { draft: text };
+  if (handoffs.length > 1) return wholeDraft;
+  const handoff = handoffs[0];
+  if (handoff) {
+    const rawBody = text.slice(handoff.end);
+    if (/^(?: {4}| {0,3}\t| *>)/.test(rawBody.split(/\r?\n/).find((line) => line.trim()) ?? "")) return void 0;
+    const suffix2 = rawBody.trim();
+    if (hasExpectedEnvelope(suffix2)) return { suffix: suffix2, draft: text.slice(reviewStart, handoff.start) };
+    if (mode === void 0 && body === null && hasBody(suffix2)) return { suffix: suffix2, draft: text.slice(0, handoff.start) };
+    if (body !== null && hasBody(suffix2) && !/\[\/?(?:状态栏|内心)\]/.test(suffix2) && (mode !== "custom" || !fields || hasCompleteStatusSchemaLead(lead, fields))) {
+      const envelope = text.slice(0, reviewStart);
+      return { suffix: envelope + (reviewStart === envelopeEnd ? "\n" : "") + suffix2, draft: text.slice(reviewStart, handoff.start) };
+    }
+    return labelled ? void 0 : wholeDraft;
+  }
+  if (body !== null || mode === "off") return wholeDraft;
+  const formal = displays.filter((display2) => display2.closed && display2.start >= composeEnd && (display2.tag === "\u72B6\u6001\u680F" ? mode !== "native" : mode !== "custom"));
+  if (formal.length !== 1) return wholeDraft;
+  const display = formal[0];
+  const native = display.tag === "\u5185\u5FC3" ? nativeFields.exec(text.slice(0, display.start)) : void 0;
+  if (display.tag === "\u5185\u5FC3" && !native) return wholeDraft;
+  const start = native ? display.start - native[1].length : display.start;
+  const draft = text.slice(composeEnd, start).trim();
+  const suffix = text.slice(start).trim();
+  const visible = afterStatus(suffix, mode)?.trimStart().replace(/^\[引用[:：][^\]\n]+\]\s*/, "");
+  if (!draft || !visible || !/^[^\[<>`~]/.test(visible) || !hasBody(visible) || !hasExpectedEnvelope(suffix) || !/^\s*$/.test(text.slice(text.lastIndexOf("\n", start - 1) + 1, start))) return wholeDraft;
+  return { suffix, draft: text.slice(0, start) };
+}
 function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, groupSpeakers, correlatedLettersRequest = false, expectedStatusFields, contextNames, trustedScheduledReview = correlatedLettersRequest) {
   let checking = enabled;
   let inspectWhole = enabled && recoverLocalDraft;
   const gateCustomPreview = inspectWhole && statusMode === "custom" && !groupSpeakers;
+  const inspectPreflight = inspectWhole && !groupSpeakers;
   let source = "";
   let staged = false;
   let emitted = false;
@@ -718,7 +866,7 @@ function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, g
   const expectedStart = (value) => {
     const line = value.trimStart();
     if (groupSpeakers) return groupSpeakers.some((name) => line.startsWith("[" + name + "]:"));
-    return statusMode !== "off" && statusMode !== "native" && line.startsWith("[\u72B6\u6001\u680F]") || statusMode !== "off" && statusMode !== "custom" && /^\[(?:好感度|占有欲|焦虑值)[:：]/.test(line);
+    return statusMode !== "off" && statusMode !== "native" && line.startsWith("[\u72B6\u6001\u680F]") || statusMode !== "off" && statusMode !== "custom" && /^\[(?:好感度|占有欲|焦虑值)\s*[:：]/.test(line);
   };
   const intactFormalLead = (s) => {
     if (!expectedStart(s)) return false;
@@ -735,6 +883,13 @@ function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, g
   let original;
   let recoveredDraft;
   let unresolvedDraft;
+  const recover = (raw, suffix, draft) => {
+    original = raw;
+    recoveredDraft = draft;
+    if (!emitted) return suffix;
+    replacement = suffix;
+    return "";
+  };
   return {
     get replacement() {
       return replacement;
@@ -761,6 +916,24 @@ function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, g
       kind = openingKind(prefix, recoverLocalDraft);
       if (kind || "thought ".startsWith(prefix) || recoverLocalDraft && clockOpening.startsWith(prefix) || [...headers, ...ambiguousHeaders, ...transcriptOpenings].some((header) => header.startsWith(prefix))) return "";
       if (inspectWhole) {
+        const holdThoughtTag = (visible) => {
+          if (!inspectPreflight || !possibleThinkingStart(visible)) return false;
+          if (visible.includes(">")) staged = true;
+          return true;
+        };
+        if (holdThoughtTag(pending.trimStart())) return "";
+        if (inspectPreflight && expectedStart(pending)) {
+          const lead = pending.trimStart();
+          const visible = afterStatus(lead, statusMode)?.trimStart();
+          if (visible !== void 0) {
+            if (holdThoughtTag(visible)) return "";
+            if (startsPreflight(visible.split(/\r?\n/, 1)[0])) {
+              staged = true;
+              return "";
+            }
+            if (waitingForReviewLead(visible, 48) && !/^\[.+?\]/.test(visible)) return "";
+          } else if (incompleteNativeEnvelope(lead)) return "";
+        }
         if (gateCustomPreview) {
           const lead = pending.trimStart();
           if ("[\u72B6\u6001\u680F]".startsWith(lead)) return "";
@@ -779,11 +952,11 @@ function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, g
         } else {
           const firstClause = pending.trimStart();
           const first = firstClause.split(/\r?\n/, 1)[0].slice(0, 100);
-          if (turnCues(first) || ruleHeading.test(planningHeading(first)) || composeHeading.test(planningHeading(first))) {
+          if (turnCues(first) || inspectPreflight && startsPreflight(first) || ruleHeading.test(planningHeading(first)) || composeHeading.test(planningHeading(first))) {
             staged = true;
             return "";
           }
-          if (firstClause.length < 28 && !/[。！？.!?\n]/.test(firstClause)) return "";
+          if (waitingForReviewLead(firstClause, 28)) return "";
         }
       }
       checking = false;
@@ -795,19 +968,19 @@ function createChatReplyFilter(enabled, statusMode, recoverLocalDraft = false, g
     },
     flush() {
       if (inspectWhole && checking) source = pending;
+      const preflight = inspectWhole && inspectPreflight ? inspectExplicitThinking(source, statusMode) ?? inspectChatPreflight(source, statusMode, expectedStatusFields) : void 0;
+      if (preflight?.suffix) return recover(source, preflight.suffix, preflight.draft);
       if (inspectWhole && !intactFormalLead(source)) {
         const firstHeading = source.trimStart().split(/\r?\n/, 1)[0];
         const structure = statusMode === "custom" && !groupSpeakers && !teachingOpening.test(firstHeading) && !directTeaching.test(firstHeading) && !userInstructionalWrapper(firstHeading) ? recoverRehearsedCustomReply(source, (line) => directTeaching.test(line) || userInstructionalWrapper(line), (line) => teachingOpening.test(line), expectedStatusFields, contextNames, trustedScheduledReview && hasPlannedTaskProvenance(source), trustedScheduledReview) : void 0;
         const found = structure ?? (/append_chunk|最终|正式|final\s+(?:answer|response)/i.test(source) ? finalReply(source, "structural", statusMode, groupSpeakers, trustedScheduledReview) : void 0);
-        if (found?.suffix && found.prefix) {
-          original = source;
-          recoveredDraft = found.prefix;
-          if (emitted) {
-            replacement = found.suffix;
-            return "";
-          }
-          return found.suffix;
-        }
+        if (found?.suffix && found.prefix) return recover(source, found.suffix, found.prefix);
+      }
+      if (preflight) {
+        original = source;
+        unresolvedDraft = source;
+        if (emitted) replacement = "";
+        return "";
       }
       if (!kind || kind === "ambiguous" && !planningSignal.test(pending)) return pending;
       const { suffix, prefix, sawDraftStructure } = finalReply(pending, kind, statusMode, groupSpeakers);
@@ -1138,10 +1311,10 @@ Deno.serve(async (req) => {
       const requestedMode = payload.merge?.replyStatusMode;
       const replyMode = requestedMode === "off" || requestedMode === "native" || requestedMode === "custom" ? requestedMode : void 0;
       const replyFields = Array.isArray(payload.merge?.replyStatusFields) && payload.merge.replyStatusFields.every((f) => typeof f === "string") ? payload.merge.replyStatusFields : void 0;
-      const reply = readCompleteChatReply(rawProviderText, replyMode, replyFields, { characterName: payload.merge?.characterName, userName: payload.merge?.userName }, (job.kind === "timed_task" || job.kind === "followup") && isScheduledPushReply(job.trigger_key));
-      const tagged = typeof payload.merge?.replyThinkingTag === "string" ? readOnlineThinkingEnvelope(reply.text, payload.merge.replyThinkingTag) : null;
+      const tagged = typeof payload.merge?.replyThinkingTag === "string" ? readOnlineThinkingEnvelope(rawProviderText, payload.merge.replyThinkingTag) : null;
+      const reply = readCompleteChatReply(tagged?.text ?? rawProviderText, replyMode, replyFields, { characterName: payload.merge?.characterName, userName: payload.merge?.userName }, (job.kind === "timed_task" || job.kind === "followup") && isScheduledPushReply(job.trigger_key));
       const reasoningText = tagged ? tagged.thinking : providerReasoning;
-      let rawText = stripHallucinatedTimestamps(tagged?.text ?? reply.text).trim();
+      let rawText = stripHallucinatedTimestamps(reply.text).trim();
       if (!rawText && !reply.unresolved) {
         await finish("failed", "empty response");
         return;

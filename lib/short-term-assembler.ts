@@ -1147,12 +1147,18 @@ export function prepareShortTermContext(
     if (options?.excludeTransient) timeline = timeline.filter(entry => !entry.transient && (!options.afterTimestamp || entry.timestamp > options.afterTimestamp));
     if (options?.beforeTimestamp) timeline = timeline.filter(entry => (entry.recordedAt || entry.timestamp) <= options.beforeTimestamp!);
 
+    // A turn being regenerated is still in storage until its replacement succeeds.
+    // Omit it from world-book activation as well as from visible recent history.
+    if (options?.excludeEntryIds?.length) {
+        const excluded = new Set(options.excludeEntryIds);
+        timeline = timeline.filter(entry => !excluded.has(entry.id));
+    }
     // Activation context: full timeline for keyword matching (not truncated)
     const wbActivationContext = timeline.slice(-10).map(e => e.content).join("\n");
     const budget = options?.tokenBudgetOverride ?? memConfig.shortTermTokenBudget;
     const currentTag = getFeatureTag(appId);
     const history = (options?.history ?? []).filter(m => !options?.beforeTimestamp || m.createdAt <= options.beforeTimestamp).map(m => ({...m, content: fitContextText(m.content, budget > 0 ? Math.max(1,budget - 4) : 0)}));
-    const suppliedIds = new Set([...history.map(m => m.id), ...(options?.excludeEntryIds || [])]);
+    const suppliedIds = new Set(history.map(m => m.id));
     timeline = timeline.filter(e => !suppliedIds.has(e.id));
     const characterName = loadCharacters().find(c => c.id === characterId)?.name ?? "角色";
     const wrapsCurrentHistory = appId === "netflix" || appId === "chat" || appId === "sms" || appId === "group_chat" || appId === "story" || appId === "vn" || appId === "adventure";

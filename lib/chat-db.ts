@@ -106,21 +106,53 @@ export function dbPutMessages(msgs: ChatMessage[]): void {
     chatDb.messages.bulkPut(msgs).catch(err => { console.warn("[ChatDB] bulkPut messages failed:",err);reportStorageFailure(err); });
 }
 
+// Messages are plain records, arrays and primitives. Compare in place to avoid
+// allocating duplicate JSON strings for historical photos/audio and long replies.
+export function sameChatValue(left: unknown, right: unknown): boolean {
+    if (Object.is(left, right)) return true;
+    if (!left || !right || typeof left !== "object" || typeof right !== "object") return false;
+    const a = left as Record<string, unknown>, b = right as Record<string, unknown>;
+    const keys = Object.keys(a);
+    return Array.isArray(a) === Array.isArray(b) && keys.length === Object.keys(b).length
+        && keys.every(key => Object.prototype.hasOwnProperty.call(b, key) && sameChatValue(a[key], b[key]));
+}
+
+export class StaleChatRetryError extends Error {
+    constructor() { super("聊天已变化或重回已停止，请重新选择要重回的消息。"); }
+}
+
 /** A reply and its list preview move together, or both stay unchanged. */
 export async function dbCommitReplyEdit(
     sessionId: string,
     deletedIds: string[],
     messages: ChatMessage[],
-    preview: Pick<ChatSession, "lastMessageId" | "lastMessagePreview" | "updatedAt">,
+    preview: Pick<ChatSession, "lastMessageId" | "lastMessagePreview" | "updatedAt"> & Partial<Pick<ChatSession, "unreadCount">>,
+    retry?: { snapshot: readonly ChatMessage[]; assertCurrent: () => void },
 ): Promise<void> {
     try {
         await chatDb.transaction("rw", chatDb.messages, chatDb.sessions, async () => {
+            const expected = retry && new Map(retry.snapshot.map(row => [row.id, row]));
+            if (retry && expected) {
+                const persisted = await chatDb.messages.where("sessionId").equals(sessionId).toArray();
+                if (persisted.length !== expected.size || persisted.some(row => !sameChatValue(row, expected.get(row.id)))) {
+                    throw new StaleChatRetryError();
+                }
+                retry.assertCurrent();
+            }
             if (deletedIds.length) await chatDb.messages.bulkDelete(deletedIds);
-            await chatDb.messages.bulkPut(messages);
+            if (expected) {
+                const existing = messages.filter(row => expected.has(row.id));
+                const added = messages.filter(row => !expected.has(row.id));
+                if (existing.length) await chatDb.messages.bulkPut(existing);
+                await chatDb.messages.bulkAdd(added);
+            } else {
+                await chatDb.messages.bulkPut(messages);
+            }
             if (!await chatDb.sessions.update(sessionId, preview)) throw new Error("会话已不存在");
+            retry?.assertCurrent();
         });
     } catch (error) {
-        reportStorageFailure(error);
+        if (!(error instanceof StaleChatRetryError)) reportStorageFailure(error);
         throw error;
     }
     for (const id of deletedIds) pendingMessages.delete(id);

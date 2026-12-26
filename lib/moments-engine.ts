@@ -1674,7 +1674,7 @@ export async function previewMomentsCommentPrompt(characterId: string, postId: s
     const resolved = await resolveAssemblerInput(characterId, "comment");
     if (!resolved) return null;
 
-    const { input, apiConfig, preset, character } = resolved;
+    const { apiConfig, preset, character } = resolved;
 
     const posts = loadMomentPosts();
     const post = posts.find(p => p.id === postId);
