@@ -79,7 +79,7 @@ const app=createRoot(document.getElementById('root'));const button=text=>[...doc
  transactionRow.focus();
  click(transactionRow);
  const paper=document.querySelector('[role="dialog"].paper');
- assert.match(paper.textContent,/储备流水入账 · 入账回单入账合计\+100 CNY交易时间.*关联账户储备账户记录说明本月转入交易单号\s*10\d+/);
+ assert.match(paper.textContent,/储备流水入账合计\+100 CNY交易时间.*关联账户储备账户记录说明本月转入交易单号\s*10\d+/);
  assert(paper.querySelector('svg.barcode rect'),'Receipt prints a transaction barcode');
  click(paper.querySelector('h2'));
  assert(paper.isConnected,'Clicking the receipt keeps it open');

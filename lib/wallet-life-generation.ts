@@ -1,4 +1,4 @@
-import { parseSlip, slipPrompt } from "./wallet-slip";
+import { historicalSlipPrompt, parseHistoricalSlip, parseSlip, slipPrompt } from "./wallet-slip";
 import {withdrawYtbIncome} from "./ytb-runtime";
 import {sendLLMRequest} from "./chat-engine";
 import {loadCharacters} from "./character-storage";
@@ -43,7 +43,7 @@ function parseEntries(rows: unknown, start: number, end: number, defaultCardId: 
     if (!direction || !WALLET_CURRENCIES.includes(currency) || amount === null || amount <= 0 || !Number.isFinite(timestamp) || timestamp <= accountStart || timestamp > end) return [];
     const title = String(r.title || "").trim().slice(0, 100);
     if (!title) return [];
-    return [{ direction, currency, amount, title, receipt: parseSlip(r.receipt), detail: String(r.detail || title).trim().slice(0, 350), category: String(r.category || (direction === "income" ? "收入" : "生活消费")).slice(0, 50), createdAt: new Date(timestamp).toISOString(), credit, accountId }];
+    return [{ direction, currency, amount, title, receipt: parseSlip(r.receipt), detail: (String(r.detail || "").trim() || title).slice(0, 350), category: String(r.category || (direction === "income" ? "收入" : "生活消费")).slice(0, 50), createdAt: new Date(timestamp).toISOString(), credit, accountId }];
   }).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
 
@@ -91,7 +91,7 @@ function livingPrompt(t:WalletTarget,w:WalletState,start:number,now:number,fresh
   ? `生成 1 到 ${countLimit} 条符合人设的账户流水。按各账户用途考虑合理的收入或支出，只有确实无法安排合理收支时返回空数组。`
   : `生成 0 到 ${countLimit} 条流水，允许空数组。`;
  const fixed=(w.fixedRules||[]).filter(r=>r.enabled).map(r=>`${r.title}，${r.kind}，${r.amount} ${r.currency}，每月${r.day==='last'?'月底':r.day+'日'}`).join('；');
- return `为虚构手机账户生成自然生活流水。${entryCount}每项 direction(income或expense),currency(ISO),amount(正数),title(中文),detail(中文),category(中文),createdAt(ISO),account(debit或credit)。\n${slipPrompt}\n\n唯一当前人设：${p.text}\n经济情况：${w.wealthLevel||'按当前人设推断'}；收入来源：${w.incomeSources||'按当前人设推断，不凭空发工资'}。当前设定优先，不继承其他AU的职业、资产、车型、债务或消费。${fresh?'这是新账本初始化，没有旧账或其他APP历史可供继承。':''}\n${fixed?`固定收支由程序独立结算：${fixed}。这些来源及其同义描述绝不可再次生成；不要生成补发工资、固定信托、月供或固定项目的替代流水。只补充其他有明确生活依据的收支。`:'没有固定规则，可根据当前收入来源自然生成有依据的收入及支出，不要凭空发工资。'}\n时间范围：(${new Date(start).toISOString()},${new Date(now).toISOString()}]，只补此区间。默认币种${w.primaryCurrency}，常用${(w.commonCurrencies||[]).join('、')}。${fresh ? '按返回的初始储蓄金额计算可用余额，其他币种初始余额为零。' : `现有各币余额：${WALLET_CURRENCIES.map(c=>`${c} ${getWalletCurrencyBalance(w,c)}`).join('；')}。`}不得生成付不起的支出。收入需要可靠人设依据。\n本账本允许的近期聊天：${context.chats.join('；')||'无'}；日程：${context.schedules.join('；')||'无'}。真实转账、红包、订单和平台收益另有账务，不要复刻或补单。商家、城市和消费水平符合所在地和新经济条件。${w.creditEnabled?'已开通信用卡，可有合理credit支出。':'未开通信用卡，全部debit。'}`;
+ return `为虚构手机账户生成自然生活流水。${entryCount}每项 direction(income或expense),currency(ISO),amount(正数),title(中文),detail(中文),category(中文),createdAt(ISO),account(debit或credit),receipt(票据明细)。\n${slipPrompt}\n\n唯一当前人设：${p.text}\n经济情况：${w.wealthLevel||'按当前人设推断'}；收入来源：${w.incomeSources||'按当前人设推断，不凭空发工资'}。当前设定优先，不继承其他AU的职业、资产、车型、债务或消费。${fresh?'这是新账本初始化，没有旧账或其他APP历史可供继承。':''}\n${fixed?`固定收支由程序独立结算：${fixed}。这些来源及其同义描述绝不可再次生成；不要生成补发工资、固定信托、月供或固定项目的替代流水。只补充其他有明确生活依据的收支。`:'没有固定规则，可根据当前收入来源自然生成有依据的收入及支出，不要凭空发工资。'}\n时间范围：(${new Date(start).toISOString()},${new Date(now).toISOString()}]，只补此区间。默认币种${w.primaryCurrency}，常用${(w.commonCurrencies||[]).join('、')}。${fresh ? '按返回的初始储蓄金额计算可用余额，其他币种初始余额为零。' : `现有各币余额：${WALLET_CURRENCIES.map(c=>`${c} ${getWalletCurrencyBalance(w,c)}`).join('；')}。`}不得生成付不起的支出。收入需要可靠人设依据。\n本账本允许的近期聊天：${context.chats.join('；')||'无'}；日程：${context.schedules.join('；')||'无'}。真实转账、红包、订单和平台收益另有账务，不要复刻或补单。商家、城市和消费水平符合所在地和新经济条件。${w.creditEnabled?'已开通信用卡，可有合理credit支出。':'未开通信用卡，全部debit。'}`;
 }
 const ROLE_ACCOUNT_DEFAULTS = [
   { id: "wallet_role_savings", title: "储蓄账户", accountKind: "savings", cardStyle: "silver", accentLabel: "储备", share: 0.2 },
@@ -120,7 +120,7 @@ function roleAccountPrompt(w: WalletState, start: number, now: number, fresh: bo
   return [
     `账户清单（按 id 匹配；每条流水必须晚于对应账户的 after，且不晚于 ${new Date(now).toISOString()}）：${JSON.stringify(accounts)}。`,
     fresh ? "本轮可用余额以即将返回的 baseAmount 为准；账户清单中的零余额是初始化前的状态。" : "",
-    `单条流水格式示例字段为 accountId、direction、currency、amount、title、detail、category、createdAt。分类参考：${JSON.stringify(accountExamples)}。`,
+    `单条流水格式示例字段为 accountId、direction、currency、amount、title、detail、category、createdAt、receipt。分类参考：${JSON.stringify(accountExamples)}。`,
     "逐个考虑账户。储蓄和投资有合适记录时，各优先写一条，再补日常账户。只在确实没有相符事件时省略该账户，禁止为了凑数把日用品放进投资账户，或生成未配对的账户间划转。",
     recent.length ? `最近已入账的生成流水：${JSON.stringify(recent)}。不要重复这些交易。` : "",
     recalledDays.length ? `以下历史日期已经回忆并结算过，不再生成这些过去日期的普通流水：${recalledDays.join("、")}；其他未回忆日期可照常续写。` : "",
@@ -394,7 +394,7 @@ function parseHistoricalWalletEntries(raw:string,period:WalletHistoricalPeriod,w
   if(!Array.isArray(rows))throw Error("回忆流水格式有误，原账本已保留。");
   const names=[...new Set([...originalNames,...historicalCounterpartyNames()])];
   const claimedDays=new Set(w.transactions.map(tx=>tx.historicalDay).filter(Boolean));
-  const allowedKeys=new Set(["direction","accountId","currency","amount","title","detail","category","day","counterparty","counterpartyType"]);
+  const allowedKeys=new Set(["direction","accountId","currency","amount","title","detail","category","day","counterparty","counterpartyType","receipt"]);
   // Positive counterparty classification is mandatory; also independently reject
   // common social transfer, debt, refund, platform and order-settlement language.
   const forbidden=/转账|转帐|红包|汇款|打款|打赏|转入|转出|划转|互转|代付|垫付|借款|还款|贷款|月供|催款|借钱|还钱|提现|充值|退款|返还|分摊|报销|收红包|人情|礼金|零花钱|压岁钱|赠与|(?:^|[^a-z])(?:transfer|wire|remittance|p2p|gift|loan|repayment|refund|reimburse|top.up|withdrawal|cashback|red.packet|venmo|paypal|zelle)(?:[^a-z]|$)|(?:youtube|ytb|直播收益|平台收益|订单结算|购物订单|取现|兑换|固定收入|固定支出)/i;
@@ -415,9 +415,14 @@ function parseHistoricalWalletEntries(raw:string,period:WalletHistoricalPeriod,w
     const category=typeof r.category==="string"?r.category.trim():"";
     const counterparty=typeof r.counterparty==="string"?r.counterparty.trim():"";
     const counterpartyType=r.counterpartyType;
-    const text=[title,detail,category,counterparty].join(" ");
+    const receipt=parseHistoricalSlip(r.receipt);
+    if (r.receipt != null && !receipt) {skipped++;continue;}
+    // Validate the supplemental text too. It must not bypass recall restrictions.
+    const receiptText=receipt ? Object.entries(receipt).filter(([key])=>key!=="type")
+      .map(([key,value])=>key==="items" ? receipt.items?.map(item=>item.name).join(" ") : String(value)).join(" ") : "";
+    const text=[title,detail,category,counterparty,receiptText].join(" ");
     const normalizedParty=walletRecallText(counterparty);
-    const namedPayment=walletRecallText([title,category].join(" "));
+    const namedPayment=walletRecallText([title,category,receiptText].join(" "));
     const socialParty=/^(?:我|你|您|本人|自己|用户|个人|角色)$|亲友|家人|父母|兄弟|姐妹|朋友|同事|同学|同伴|恋人|伴侣|熟人|亲戚|(?:^|[^a-z])(?:friend|family|relative|colleague|partner|person|user)(?:[^a-z]|$)/i;
     const involvesKnownName=names.some(name=>name===normalizedParty ||
       (name.length>=2 && /\p{Script=Han}/u.test(name) && (normalizedParty.includes(name)||namedPayment.includes(name))));
@@ -433,7 +438,7 @@ function parseHistoricalWalletEntries(raw:string,period:WalletHistoricalPeriod,w
       (direction==="income"&&counterpartyType==="merchant") ||
       forbidden.test(text)||forbidden.test(walletRecallText(text))||socialParty.test(counterparty)||socialParty.test(normalizedParty)||involvesKnownName ||
       (ownName&&walletRecallText(ownName)===normalizedParty)) {skipped++;continue;}
-    const entry:Entry={direction,currency,amount,title:title.slice(0,100),detail:detail.slice(0,350),category:category.slice(0,50),
+    const entry:Entry={direction,currency,amount,receipt,title:title.slice(0,100),detail:detail.slice(0,350),category:category.slice(0,50),
       createdAt:date.toISOString(),accountId,credit,historicalDay:day};
     if(matchesFixedEntry(entry,w)){skipped++;continue;}
     accepted.push(entry);
@@ -481,7 +486,8 @@ export function prepareCheckPhoneWalletHistoricalBatch(ownerId:string,period:Wal
     `这些是同期间已有账单，不可重复：${JSON.stringify(existing.slice(0,80).map(tx=>({day:tx.historicalDay||walletLocalDay(tx.createdAt),title:tx.title,currency:tx.currency,amount:tx.amount,credit:tx.credit,category:tx.category})))}。`,
     `固定规则由程序独立维护（不在本次结算）：${JSON.stringify((original.fixedRules||[]).filter(r=>r.enabled).map(r=>({title:r.title,kind:r.kind,currency:r.currency,amount:r.amount})))}。`,
     `当前人设：${persona}；经济情况：${original.wealthLevel||"按人设"}；收入来源：${original.incomeSources||"无明确收入来源时不虚构"}。`,
-    "只输出一个JSON对象 {\"entries\":[{\"direction\":\"expense或income\",\"accountId\":\"现有账户ID\",\"currency\":\"ISO币种\",\"amount\":正数,\"title\":\"简短中文标题\",\"detail\":\"事项详情\",\"category\":\"分类\",\"day\":\"YYYY-MM-DD\",\"counterparty\":\"商家或外部机构类型的名称（不写任何个人名）\",\"counterpartyType\":\"merchant/employer/bank/institution\"}]}。收入方类型限 employer/bank/institution，消费方限商家或机构，不把用户、其他角色、个人姓名或朋友称谓写成交易对方。若是与朋友用餐且直接向商家付款，可正常写独立消费。没有合规内容返回 entries: []。"
+    historicalSlipPrompt,
+    "只输出一个JSON对象 {\"entries\":[{\"direction\":\"expense或income\",\"accountId\":\"现有账户ID\",\"currency\":\"ISO币种\",\"amount\":正数,\"title\":\"简短中文标题\",\"detail\":\"记录说明\",\"receipt\":{\"type\":\"对应英文键\"},\"category\":\"分类\",\"day\":\"YYYY-MM-DD\",\"counterparty\":\"商家或外部机构类型的名称（不写任何个人名）\",\"counterpartyType\":\"merchant/employer/bank/institution\"}]}。收入方类型限 employer/bank/institution，消费方限商家或机构，不把用户、其他角色、个人姓名或朋友称谓写成交易对方。若是与朋友用餐且直接向商家付款，可正常写独立消费。没有合规内容返回 entries: []。"
   ].join("\n");
   return {prompt,async apply(section:string):Promise<{count:number;skipped:number}>{
     const key=targetKey(target);

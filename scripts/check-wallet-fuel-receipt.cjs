@@ -74,6 +74,9 @@ const life = load("lib/wallet-life-generation.ts", {
 });
 
 function testPrompt(prompt) {
+  assert.match(prompt, /必填的中文记录说明/);
+  assert.match(prompt, /差旅报销入账用 income/);
+  assert.match(prompt, /买入用 expense，卖出用 income/);
   assert.ok(prompt.includes('"fuel":{"issuer":"加油品牌或经营单位","station":"加油站点","grade":"油品","volume":"加注量","pump":"油枪号","method":"支付方式"}'));
   assert.match(prompt, /未知则省略，不从实付金额推算升数、油价/);
 }
@@ -106,12 +109,13 @@ function render(transaction) {
     assert.equal(tx.amount, -412.6);
     assert.equal(tx.createdAt, when);
     const html = render(tx);
-    for (const text of [...Object.values(fuel).slice(1), "加油交易凭条", "实付合计", "日常账户", "−¥412.60", "交易单号", "返程前加注汽油"]) {
+    for (const text of [...Object.values(fuel).slice(1), "记录说明", "实付合计", "日常账户", "−¥412.60", "交易单号", "返程前加注汽油"]) {
       assert.ok(html.includes(text), text);
     }
     assert.ok(html.includes(new Date(when).toLocaleString("zh-CN", { hour12: false })));
     assert.match(html, /class="receipt-barcode bar"/);
-    assert.ok(html.indexOf("实付合计") < html.indexOf("支付方式"));
+    assert.ok(html.indexOf("支付方式") < html.indexOf("实付合计"));
+    assert.match(html,/class="shopmark"/);
     assert.equal((html.match(/海湾能源/g) || []).length, 1);
     const legacy = { ...tx, title: "海湾能源（环城北加油站）", receipt: { type: "fuel", grade: "95号汽油" } };
     const legacyHtml = render(legacy);

@@ -35,7 +35,7 @@ check('malformed results leave persisted ledger unchanged',JSON.stringify(read()
 const rows=[
  row({day:previousDay,title:'面食午饭',amount:20}), // native ledger amount duplicate
  row({day:previousDay,title:'面馆午餐',amount:25}), // old title duplicate
- row({day:day(-4),title:'商场咖啡',amount:10,detail:'与同事陈某喝咖啡，自己向店家付款',counterparty:'咖啡店'}), // ordinary social context, self expense
+ row({day:day(-4),title:'商场咖啡',receipt:{type:'dining',orderNo:'001',items:[{name:'拿铁',qty:1,unitPrice:10}]},amount:10,detail:'与同事陈某喝咖啡，自己向店家付款',counterparty:'咖啡店'}), // ordinary social context, self expense
  row({day:day(-4),title:'雇佣项目报酬',direction:'income',amount:70,detail:'企业付清项目工作报酬',category:'劳动收入',counterparty:'科技公司',counterpartyType:'employer'}),
  row({day:day(-3),title:'银行利息',direction:'income',accountId:'savings',amount:11,category:'利息',detail:'银行活期结息',counterparty:'城市银行',counterpartyType:'bank'}),
  row({day:day(-3),title:'公交车费',amount:3,category:'交通',detail:'公交卡单次乘车',counterparty:'市公交公司',counterpartyType:'institution'}),
@@ -45,6 +45,9 @@ const rows=[
  row({day:day(-5),counterparty:'嘉嘉',title:'付款',amount:21}),
  row({day:day(-5),counterparty:'陈某',title:'付款',amount:21}),
  row({day:day(-5),counterparty:'个人朋友',title:'付款',amount:21}),
+ row({day:day(-5),title:'伪装消费',receipt:{type:'repayment',to:'信用卡'}}),
+ row({day:day(-5),title:'另一笔消费',receipt:{type:'retail',items:[{name:'私人汇款',qty:1,unitPrice:30}]}}),
+ row({day:day(-5),title:'假借餐饮',receipt:{type:'dining',note:'给朋友转账'}}),
  row({day:day(-5),title:'付 款',detail:'偷偷转\u200b账',amount:22}),
  row({day:day(-5),counterparty:'同伴甲',title:'付款',amount:21}),
  row({day:day(-5),counterpartyType:'individual',title:'付款',amount:21}),
@@ -75,6 +78,8 @@ check('existing transaction unchanged',JSON.stringify(after.transactions.find(x=
 check('fixed rules and settlements and refresh clock unchanged',JSON.stringify(after.fixedRules)===JSON.stringify(before.fixedRules)&&JSON.stringify(after.fixedSettlements)===JSON.stringify(before.fixedSettlements)&&after.lastLivingRefreshAt===before.lastLivingRefreshAt);
 const added=after.transactions.filter(x=>x.historicalDay);
 check('date only marker persists and old native row not changed',added.length===6&&added.every(x=>x.id.startsWith('history_wallet_')&&x.historicalDay>=period.start&&x.historicalDay<=period.end));
+check('recall preserves supported receipt details without inventing order IDs',added.some(x=>x.title==='商场咖啡'&&x.receipt?.items?.[0].name==='拿铁'&&!x.receipt.orderNo));
+check('recall requests itemized slips and excludes repayment presets',prep.prompt.includes('必填的中文记录说明')&&!prep.prompt.includes('"repayment":'));
 const laterRecall=prepare({start:day(-2),end:day(-2)});
 check('subsequent wallet recall sees earlier settled simulated transactions without settling again',laterRecall.prompt.includes('此前已补记并结算')&&laterRecall.prompt.includes('普通独立消费')&&laterRecall.prompt.includes('不能再为同一消费结算'));
 const backwardsRecall=prepare({start:day(-8),end:day(-7)});

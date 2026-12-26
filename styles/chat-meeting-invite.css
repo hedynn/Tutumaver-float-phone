@@ -33,16 +33,18 @@
   box-shadow: 0 1px 2px #2e231b16, 0 14px 24px -17px #32201056;
 }
 .meeting-invite-flap {
-  z-index: 4; height: 60%; inset: 1px 1px auto;
+  /* The entire seal must fit inside the filtered layer on WebKit. */
+  z-index: 4; inset: 1px;
   transform-origin: 50% 0%; filter: drop-shadow(0 1px .75px #685a454d);
 }
 .meeting-invite-flap::before {
   content: ""; position: absolute; inset: 0;
+  height: 60%;
   clip-path: polygon(0 0, 100% 0, 52% 98%, 50% 100%, 48% 98%);
   background: linear-gradient(160deg, var(--invite-flap), var(--invite-stock));
 }
 .meeting-invite-wax {
-  position: absolute; left: 50%; bottom: -16px; width: 37px; height: 36px;
+  position: absolute; left: 50%; top: calc(60% - 20px); width: 37px; height: 36px;
   transform: translateX(-50%) rotate(-7deg); border-radius: 47% 51% 46% 49% / 52% 43% 54% 46%;
   background: radial-gradient(circle at 39% 32%, #b35149, #842c2a 64%, #652120);
   box-shadow: inset 0 1px 2px #efb09965, inset 0 -2px 3px #4618159c, 0 2px 3px #3920194d;

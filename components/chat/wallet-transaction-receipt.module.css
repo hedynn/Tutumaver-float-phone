@@ -14,187 +14,91 @@
   shape-rendering: crispEdges;
 }
 
-/* Personal transfer/packet papers: deliberately type-only, no ticket texture,
-   icons, barcode or shared receipt decorators. */
 :global(.wallet-slips) .personalPaper {
-  width: min(100%, 284px);
-  flex: 0 0 auto;
-  min-width: 0;
+  width:min(100%,320px);
+  min-width:0;
+  margin-block:auto;
+  padding-top:8px;
 }
 .personalSlip {
-  --paper: #fcfaf3;
-  --ink: #3c433b;
-  --muted: #827f73;
-  --accent: #6b7b63;
-  --serif: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", SimSun, serif;
-  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif;
-  --mono: "SFMono-Regular", Menlo, "DejaVu Sans Mono", monospace;
-  background: var(--paper);
-  color: var(--ink);
-  text-align: left;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  min-height: 310px;
-  display: flex;
-  flex-direction: column;
-  font-family: var(--serif);
-  line-height: 1.35;
+  --mono:"SFMono-Regular",Menlo,"Liberation Mono",monospace;
+  position:relative;
+  isolation:isolate;
+  background:var(--envelope);
+  color:var(--ink);
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+  text-align:left;
+  font:16px/1.35 "Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif;
+  font-variant-numeric:tabular-nums;
+  border-radius:2px;
+  box-shadow:0 9px 16px #39251729;
 }
 .transferSlip {
-  /* The lower edge follows B's paper cut, not an added graphic. */
-  mask-image: linear-gradient(#000,#000), conic-gradient(from 45deg at 50% 0, transparent 90deg, #000 90deg 270deg, transparent 270deg);
-  mask-size: 100% calc(100% - 2.5px), 7px 3px;
-  mask-position: top, bottom;
-  mask-repeat: no-repeat, repeat-x;
+  --envelope:#24594f;
+  --paper:#fffaf0;
+  --ink:#214c42;
+  --text:#fff8e4;
+  --label:#e0e8da;
 }
 .packetSlip {
-  --paper: #f7e7de;
-  --ink: #93443d;
-  --muted: #9e7367;
-  --accent: #93443d;
+  --envelope:#ab392d;
+  --paper:#fff4df;
+  --ink:#842e23;
+  --text:#fff4d9;
+  --label:#ffe5cf;
+}
+.personalSlip::after {
+  content:"";
+  position:absolute;
+  inset:-8px 0 0;
+  opacity:.16;
+  mix-blend-mode:multiply;
+  pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg width='135' height='135' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence baseFrequency='.74' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23g)' d='M0 0h135v135H0z'/%3E%3C/svg%3E");
 }
 .personalBody {
-  box-sizing: border-box;
-  min-height: 234px;
-  display: flex;
-  flex-direction: column;
-  padding: 16px 20px 14px;
+  position:relative;
+  top:-8px;
+  margin-inline:9px;
+  padding:18px 18px 29px;
+  background:linear-gradient(178deg,transparent 54%,#59442e09 60%,#fff9 61%,transparent 67%),var(--paper);
+  box-shadow:0 1px 4px #39241833;
 }
-.personalHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 12px;
+.personalHeader,.personalRow {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:6px;
 }
-.personalHeader h2 {
-  color: inherit;
-  font: 700 19px/1.45 var(--serif);
-  margin: 0;
-}
-.packetSlip .personalHeader h2 {
-  font-size: 18px;
-}
-.personalDate {
-  color: var(--muted);
-  font: 10px/1.4 var(--mono);
-  text-align: right;
-}
-.transferParties {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
-  align-items: center;
-  gap: 8px;
-  font: 700 23px/1.35 var(--serif);
-  min-height: 31px;
-}
-.transferParties > :last-child {
-  text-align: right;
-}
-.transferArrow {
-  color: var(--accent);
-  font: 19px/1 var(--sans);
-  text-align: center;
-}
-.transferParties > .singleParty {
-  grid-column: 1 / -1;
-  text-align: center;
-}
-.transferNote {
-  text-align: center;
-  color: var(--accent);
-  font: 400 20px/1.45 var(--serif);
-  margin-top: 14px;
-}
-.personalGroup {
-  color: var(--muted);
-  font: 10px/1.5 var(--sans);
-  margin-top: 8px;
-}
-.transferSlip .personalGroup {
-  text-align: center;
-}
-.personalAmountGroup {
-  text-align: center;
-  margin-top: auto;
-  padding-top: 18px;
-  padding-bottom: 9px;
+.personalHeader h2 {line-height:1.35; font-family:inherit; font-size:20px; font-weight:600; margin:0;color:inherit;letter-spacing:.18em}
+.personalDate {font:12px var(--mono)}
+.recipient {margin-top:19px}
+.personalNote {margin:10px 0 6px;text-align:center;font-size:21px;line-height:1.6;letter-spacing:.06em}
+.signature {text-align:right;letter-spacing:.14em;line-height:1.65}
+.personalGroup {text-align:right;font-size:13px}
+.personalFooter {
+  position:relative;
+  margin-top:-25px;
+  padding:31px 21px 18px;
+  clip-path:polygon(0 0,50% 22px,100% 0,100% 100%,0 100%);
+  background:linear-gradient(143deg,#fff1,transparent 43%,#0001),var(--envelope);
+  color:var(--text);
+  font:13px/1.95 -apple-system,"PingFang SC",sans-serif;
 }
 .personalAmount {
-  color: var(--ink);
-  font: 700 32px/1.15 "DejaVu Serif", Georgia, "Times New Roman", var(--serif);
-  font-variant-numeric: lining-nums tabular-nums;
-  overflow-wrap: anywhere;
+  font:normal clamp(28px,10vw,39px)/1.15 Georgia,"Times New Roman",serif;
+  text-align:center;
+  letter-spacing:-.035em;
 }
-.personalDirection {
-  color: var(--muted);
-  font: 10px/1.5 var(--sans);
-  margin-top: 8px;
+.personalAmount span {font-size:.62em;margin-right:4px;letter-spacing:0}
+.personalAmount small {font-size:.7em}
+.personalStatus {text-align:center;color:var(--label)}
+.personalAmount+.personalRow,.personalStatus+.personalRow {
+  border-top:1px solid color-mix(in srgb,currentColor 42%,transparent);
+  margin-top:12px;
+  padding-top:9px;
 }
-.packetLetter {
-  display: flex;
-  flex-direction: column;
-}
-.packetRecipient {
-  font: 400 17px/1.4 var(--serif);
-}
-.packetNote {
-  font: 700 29px/1.45 var(--serif);
-  margin-top: 5px;
-}
-.packetSignature {
-  font: 400 12px/1.5 var(--serif);
-  margin-top: 12px;
-}
-.packetSlip .personalAmountGroup {
-  text-align: right;
-  padding-top: 10px;
-  padding-bottom: 0;
-}
-.packetSlip .personalAmount {
-  font-size: 30px;
-}
-.packetSlip .personalDirection {
-  margin-top: 6px;
-}
-.personalFooter {
-  box-sizing: border-box;
-  flex: 1;
-  min-height: 76px;
-  padding: 13px 20px 20px;
-  font: 10px/1.5 var(--sans);
-  color: var(--muted);
-}
-.packetSlip .personalFooter {
-  background: #fbf1e9;
-}
-.personalRow {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px 10px;
-  align-items: baseline;
-}
-.personalRow:first-child {
-  border-top: 1px dotted var(--muted);
-  padding-top: 7px;
-}
-.personalRow + .personalRow {
-  margin-top: 5px;
-}
-.personalRow > :first-child {
-  flex: 0 1 auto;
-}
-.personalRow > :last-child {
-  min-width: 0;
-  text-align: right;
-}
-.personalRow:last-child {
-  font-size: 8.5px;
-}
-.personalTime {
-  color: var(--ink);
-  font: 10px/1.4 var(--mono);
-}
-.personalNumber {
-  font: 8.5px/1.5 var(--mono);
-}
+.personalRow span:first-child {flex:none;color:var(--label)}
+.personalRow span:last-child {min-width:0;text-align:right}
+.personalNumber {font:12px/1.35 var(--mono);letter-spacing:-.03em}
