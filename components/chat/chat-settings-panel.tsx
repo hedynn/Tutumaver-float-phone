@@ -1005,7 +1005,8 @@ export function ChatSettingsPanel({
 
     const handleClearHistory = () => {
         if (isChatWalletSessionCommitBusy(session.id)) { alert("重回结算中，请稍后再试"); return; }
-        clearChatSessionMessages(session.id);
+        try { clearChatSessionMessages(session.id); }
+        catch (error) { alert(error instanceof Error ? error.message : "聊天记录未清空，请重试"); return; }
         setShowConfirmClear(false);
     };
 
@@ -1026,7 +1027,8 @@ export function ChatSettingsPanel({
     const handleDeleteSession = () => {
         if (isChatWalletSessionCommitBusy(session.id)) { alert("重回结算中，请稍后再试"); return; }
         if (offlineHistoryBusy) return;
-        removeChatSessionCompletely(session.id);
+        try { removeChatSessionCompletely(session.id); }
+        catch (error) { alert(error instanceof Error ? error.message : "会话未删除，请重试"); return; }
         setShowConfirmDeleteSession(false);
         onSessionDeleted?.();
     };

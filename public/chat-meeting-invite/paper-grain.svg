@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".42 .45" numOctaves="4" stitchTiles="stitch"/>
+    <feColorMatrix type="saturate" values="0"/>
+    <feDiffuseLighting surfaceScale="1.45" diffuseConstant="1.1" lighting-color="#fff">
+      <feDistantLight azimuth="233" elevation="55"/>
+    </feDiffuseLighting>
+    <feComponentTransfer><feFuncA type="linear" slope=".19"/></feComponentTransfer>
+  </filter>
+  <path fill="#fff" d="M0 0H160V160H0z" filter="url(#grain)"/>
+</svg>

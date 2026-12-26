@@ -210,7 +210,7 @@ export async function consumeServerOutbox(options?: { silent?: boolean; force?: 
                         followUpIndex,
                         existingMessages,
                         { silent: options?.silent !== false, rawResponseText:text, reasoningText:meta.reasoningText || meta.providerReasoningText,
-                            recoveredDraftText:separated.draft, ...(shortcutMarker ? { shortcutMarker } : {}) },
+                            recoveredDraftText:separated.draft, rejectUnboundWallet:true, ...(shortcutMarker ? { shortcutMarker } : {}) },
                     );
                     clearMatchingFollowUpIfHandled(sessionId,followUpIndex);
                     if (hasVisible && newCount < 10) scheduleFollowUp(sessionId, newCount, stateValues);

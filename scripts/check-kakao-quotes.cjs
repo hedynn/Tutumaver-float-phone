@@ -10,11 +10,12 @@ function load(file,imports={}){
 }
 const bilingual=load("lib/bilingual-text.ts");
 const callTranscript=load("lib/call-transcript.ts",{"./bilingual-text":bilingual});
-const wallet=load("lib/wallet-storage.ts",{"./kv-db":{kvGet:()=>null,registerKvMigration(){},registerDynamicPrefix(){}}});
-const quotes=load("lib/chat-quote-preview.ts",{"./bilingual-text":bilingual,"./call-transcript":callTranscript,"./wallet-storage":wallet});
+const custom=load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),customMoney=load("lib/chat-custom-money.ts",{"./wallet-custom-currency":custom});
+const wallet=load("lib/wallet-storage.ts",{"./wallet-custom-currency":custom,"./kv-db":{kvGet:()=>null,registerKvMigration(){},registerDynamicPrefix(){}}});
+const quotes=load("lib/chat-quote-preview.ts",{"./chat-custom-money":customMoney,"./bilingual-text":bilingual,"./call-transcript":callTranscript,"./wallet-storage":wallet});
 const messages=[];
 const {MessageBubble,QuoteReference}=load("components/chat/message-bubble.tsx",{
- "@/lib/chat-quote-preview":quotes,
+ "@/lib/chat-quote-preview":quotes, "@/lib/chat-custom-money":customMoney,
  "@/lib/bilingual-text":bilingual,
  "@/lib/rich-message-parser":{isInvisibleOrWhitespaceOnly:text=>!text.trim()},
  "@/lib/chat-storage":{loadChatMessages:()=>messages},

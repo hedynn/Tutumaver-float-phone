@@ -1,3 +1,4 @@
+import { chatCustomMoneyAmountLabel } from "./chat-custom-money";
 import { pruneSummarizedRaw } from "./memory-raw-retention";
 import { loadMemoryConfig } from "./memory-storage";
 import type { MemoryEntry } from "./memory-types";
@@ -1108,7 +1109,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
 /** Format a rich-media message as bracket text for LLM context. */
 export function formatRichMediaForHistory(msg: ChatMessage, userName: string, charName: string, isGroup?: boolean): string {
     const d = msg.mediaData;
-    const money = `${d?.currency && d.currency !== "CNY" ? `${d.currency} ` : ""}${d?.amount ?? 0}`;
+    const money = chatCustomMoneyAmountLabel(d) ?? `${d?.currency && d.currency !== "CNY" ? `${d.currency} ` : ""}${d?.amount ?? 0}`;
     switch (msg.mediaType) {
         case "chat_record":
             return d?.forwardRecord ? forwardedChatPrompt(d.forwardRecord) : msg.content;

@@ -55,6 +55,8 @@ export type WalletFixedRule = {
 export type WalletFixedSettlement = { status: "paid" | "pending" | "no_debt"; amount: number; at: string };
 export type WalletReceipt = Pick<WalletTransaction,"id"|"amount"|"currency"|"kind"|"credit"|"cardId"|"accountType">;
 export type WalletState = {
+  preferredCustomAccountId?: string;
+  customAccounts?: import("./wallet-custom-currency").WalletCustomAccount[];
   financeEpoch?: string;
   resetAt?: string;
   fixedRules?: WalletFixedRule[];

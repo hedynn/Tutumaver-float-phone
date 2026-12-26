@@ -8,9 +8,10 @@ const source=[
  'export {isChatWalletRetryBusy,waitForChatWalletRetry} from "./lib/chat-db";',
  'export {generateGroupChatCompletion,buildEditableGroupRoundText,parseGroupChatResponse} from "./lib/group-chat-engine";',
  'export {parseAIResponse} from "./lib/rich-message-parser";',
+ 'export {isChatCustomMoneyData} from "./lib/chat-custom-money";',
  'export {hydrateKvDb} from "./lib/kv-db";',
  'export {saveCharacters} from "./lib/character-storage";',
- 'export {hydrateChatStorage,saveChatSessions,createResponseRoundId,createResponseBatchId,pushChatMessage,loadChatMessages,getLatestCharacterStateValues} from "./lib/chat-storage";',
+ 'export {hydrateChatStorage,saveChatSessions,createResponseRoundId,createResponseBatchId,pushChatMessage,pushChatMessageWithCustomWallet,loadChatMessages,getLatestCharacterStateValues} from "./lib/chat-storage";',
  'export {ensureSettingsStorageHydrated,saveApiConfigs,saveBindingConfig,loadBindingConfig,createPreset,savePresets} from "./lib/settings-storage";',
 ].join('\n');
 const actorNames=new Map([['甲','a'],['乙','b']]);

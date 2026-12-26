@@ -25,7 +25,8 @@ import { useState, useEffect, useCallback, useRef, useMemo, memo, type ReactNode
 import { findCustomStickerByName, resolveCustomStickerUrl } from "@/lib/custom-sticker-storage";
 import { isMediaStoreRef, loadMediaObjectUrl } from "@/lib/media-cache-storage";
 import { TheqooSnapshotWindow } from "@/components/theqoo/theqoo-snapshot";
-import { ChatMessage, loadChatMessages, createOrGetSession, loadChatAppSettings, resolveMeetingInviteCardConfig, updateMessageMediaStatus, updateMessageMediaData } from "@/lib/chat-storage";
+import { ChatMessage, loadChatMessages, createOrGetSession, loadChatAppSettings, resolveMeetingInviteCardConfig, settleCustomMoneyCard, settleGroupCustomMoneyCard, updateMessageMediaStatus, updateMessageMediaData } from "@/lib/chat-storage";
+import { chatCustomMoneyAmountLabel, isChatCustomMoneyData } from "@/lib/chat-custom-money";
 import { resolveChatCharacterDisplayName } from "@/lib/chat-profile-storage";
 import { resolveContactCard } from "@/lib/contact-card";
 import { loadCharacters } from "@/lib/character-storage";
@@ -817,7 +818,7 @@ function RedPacketBubble({ msg, charName, userName, groupSize, onShowDetail }: {
                         {<PaymentNote text={d?.label || "恭喜发财，大吉大利"}/>}
                     </div>
                     {userShare != null && (
-                        <div className="ts-20 font-bold mt-1 ui-text-white-85">{formatCurrencyAmount(userShare, walletCurrency(d?.currency))}</div>
+                        <div className="ts-20 font-bold mt-1 ui-text-white-85">{chatCustomMoneyAmountLabel(d,userShare) ?? formatCurrencyAmount(userShare, walletCurrency(d?.currency))}</div>
                     )}
                     {isDeclined && <div className="ts-12 mt-1 ui-text-white-70">{PAY_UI.returned}</div>}
                 </div>
@@ -855,7 +856,7 @@ function TransferBubble({ msg, charName, userName, onShowDetail }: {
             <div className={`chat-transfer-body p-4 flex items-center gap-3 ${bgClass}`}>
                 <div className="ts-28 shrink-0">💰</div>
                 <div className="flex-1">
-                    <div className="text-white ts-24 font-bold">{formatCurrencyAmount(d?.amount ?? 0, walletCurrency(d?.currency))}</div>
+                    <div className="text-white ts-24 font-bold">{chatCustomMoneyAmountLabel(d) ?? formatCurrencyAmount(d?.amount ?? 0, walletCurrency(d?.currency))}</div>
                     <div className="ts-13 mt-0.5 ui-text-white-85">{<PaymentNote text={d?.label || "转账"}/>}</div>
                 </div>
             </div>
@@ -1982,17 +1983,21 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     const privateRecipient = groupSize == null && !isFromUser && (isRedPacket || isTransfer)
         && d?.paymentParties?.senderId === senderId && d?.paymentParties?.recipientId?.startsWith("user:")
         ? d.paymentParties : undefined;
-    const recipientId = groupSize != null ? d?.recipientId : privateRecipient?.recipientId;
+    const customReceiver = !isFromUser && (isRedPacket || isTransfer) ? d?.walletCustomMoney?.recipient : undefined;
+    const recipientId = groupSize != null ? d?.recipientId : customReceiver || privateRecipient?.recipientId;
     const recipientName = privateRecipient?.recipientName || d?.recipientName;
     const isRecipient = recipientId ? recipientId === `user:${userIdentityId || "default"}` : !d?.recipientName || d.recipientName === userName;
-    const differentIdentity = !!privateRecipient && !isRecipient;
+    const differentIdentity = Boolean(privateRecipient || customReceiver) && !isRecipient;
     const transferDone = isReceived || isDeclined;
     const paymentDone = isPaid || isDeclined || d?.status === "canceled";
 
     // Can user act?
-    const canClaimRedPacket = isRedPacket && !differentIdentity && (groupSize != null || !isFromUser) && !allClaimed && !isDeclined && !alreadyClaimed;
+    const customPacketEligible = !d?.walletCustomMoney?.groupRecipients || d.walletCustomMoney.groupRecipients.includes(`user:${userIdentityId || "default"}`);
+    const canClaimRedPacket = isRedPacket && customPacketEligible && !differentIdentity && (groupSize != null || !isFromUser) && !allClaimed && !isDeclined && !alreadyClaimed;
     const canActTransfer = isTransfer && !isFromUser && !transferDone && isRecipient;
     const canActPaymentRequest = isPaymentRequest && groupSize == null && !isFromUser && !paymentDone;
+    const senderCanReturnCustomPacket = groupSize != null && isRedPacket && isFromUser && d?.status === "pending" &&
+        d.walletCustomMoney?.payer === `user:${userIdentityId || "default"}` && !!d.walletCustomMoney?.groupId;
 
     // An already-open detail sheet may reference a card removed by a successful
     // retry. Reject before touching either wallet or message status.
@@ -2019,8 +2024,20 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
         return true;
     };
 
-    const handleRedPacketAccept = () => {
+    const settleCustom = async (action: "claim" | "refund", actionType: string, text: string): Promise<boolean> => {
+        if (!isChatCustomMoneyData(d)) return false;
+        const result = groupSize != null ? await settleGroupCustomMoneyCard(msg,{userIdentityId},action,userName)
+            : await settleCustomMoneyCard(msg,{userIdentityId},action,userName);
+        if (!result.message) { setPaymentError(result.error || "款项未处理"); return true; }
+        if (action === "claim" && groupSize != null && isRedPacket && 'amount' in result && typeof result.amount === "number")
+            text=`${userName}领取了${senderDisplay}的红包，金额:${chatCustomMoneyAmountLabel(d,result.amount)}`;
+        onAccept(result.message,text,actionType);
+        return true;
+    };
+
+    const handleRedPacketAccept = async () => {
         if (!canClaimRedPacket || !canActOnCurrentCard()) return;
+        if (isChatCustomMoneyData(d)) { await settleCustom("claim","accept_red_packet",`${userName}领取了${senderDisplay}的红包，金额:${chatCustomMoneyAmountLabel(d)}`); return; }
         if (groupSize != null) {
             const result = claimGroupPacket(msg, { id: `user:${userIdentityId || "default"}`, name: userName, userIdentityId });
             if (!result.message) { setPaymentError(result.error || "领取失败"); return; }
@@ -2035,25 +2052,33 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
         onAccept({ ...latest, mediaData: updatedData }, `${userName}领取了${senderDisplay}的红包，金额:${formatCurrencyAmount(share, walletCurrency(d?.currency))}`, "accept_red_packet");
     };
 
-    const handleRedPacketDecline = () => {
+    const handleRedPacketDecline = async () => {
         if (!canClaimRedPacket || !canActOnCurrentCard()) return;
+        if (isChatCustomMoneyData(d)) { await settleCustom("refund","decline_red_packet",`${userName}退回了${senderDisplay}的红包`); return; }
         const updatedData = { ...d, status: "declined" as const };
         updateMessageMediaStatus(msg.id, "declined");
         onAccept({ ...msg, mediaData: updatedData }, `${userName}退回了${senderDisplay}的红包`, "decline_red_packet");
     };
 
-    const handleTransferAccept = () => {
+    const handleTransferAccept = async () => {
         if (!canActTransfer || !canActOnCurrentCard()) return;
+        if (isChatCustomMoneyData(d)) { await settleCustom("claim","accept_transfer",`${userName}领取了${senderDisplay}的转账`); return; }
         updateMessageMediaStatus(msg.id, "received");
         const updatedData = { ...d, status: "received" as const };
         onAccept({ ...msg, mediaData: updatedData }, `${userName}领取了${senderDisplay}的转账`, "accept_transfer");
     };
 
-    const handleTransferDecline = () => {
+    const handleTransferDecline = async () => {
         if (!canActTransfer || !canActOnCurrentCard()) return;
+        if (isChatCustomMoneyData(d)) { await settleCustom("refund","decline_transfer",`${userName}拒收了${senderDisplay}的转账`); return; }
         updateMessageMediaStatus(msg.id, "declined");
         const updatedData = { ...d, status: "declined" as const };
         onAccept({ ...msg, mediaData: updatedData }, `${userName}拒收了${senderDisplay}的转账`, "decline_transfer");
+    };
+
+    const handleGroupPacketReturn=async()=>{
+        if(!senderCanReturnCustomPacket||!canActOnCurrentCard())return;
+        await settleCustom("refund","decline_red_packet",`${userName}收回了群红包未领取的金额`);
     };
 
     const handlePaymentRequestAccept = () => {
@@ -2145,7 +2170,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
                 {/* Header with gradient */}
                 <div className={`media-modal-header ${gradientClass}`}>
                     <div className="media-modal-emoji">{isRedPacket ? "🧧" : isTransfer ? "💰" : "🧾"}</div>
-                    <div className="media-modal-amount">{formatCurrencyAmount(Number(d?.amount ?? modalAmountText), walletCurrency(d?.currency))}</div>
+                    <div className="media-modal-amount">{chatCustomMoneyAmountLabel(d) ?? formatCurrencyAmount(Number(d?.amount ?? modalAmountText), walletCurrency(d?.currency))}</div>
                     <div className="media-modal-label">
                         {isRedPacket ? (d?.label || "恭喜发财，大吉大利") : isTransfer ? (d?.label || "转账") : "代付请求"}
                     </div>
@@ -2175,7 +2200,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
                             {(d?.packetClaims?.length === claimedBy.length ? d.packetClaims.map(c => ({ key: c.recipientId, name: c.name, amount: c.amount })) : claimedBy.map((name, i) => ({ key: `${i}:${name}`, name, amount: claimedAmounts[name] || 0 }))).map(({ key, name, amount }) => (
                                 <div key={key} className="media-modal-list-row">
                                     <span>{name}</span>
-                                    <span className="media-modal-list-amt">{formatCurrencyAmount(amount, walletCurrency(d?.currency))}</span>
+                                    <span className="media-modal-list-amt">{chatCustomMoneyAmountLabel(d,amount) ?? formatCurrencyAmount(amount, walletCurrency(d?.currency))}</span>
                                 </div>
                             ))}
                         </div>
@@ -2186,7 +2211,10 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
                         <div className="media-modal-actions">
                             <button onClick={handleRedPacketAccept} className="ui-btn ui-btn-redpacket">{PAY_UI.receivePacket}</button>
                             {groupSize == null && <button onClick={handleRedPacketDecline} className="ui-btn ui-btn-outline">{PAY_UI.returnPayment}</button>}
+                            {senderCanReturnCustomPacket && <button onClick={handleGroupPacketReturn} className="ui-btn ui-btn-outline">收回未领取金额</button>}
                         </div>
+                    ) : senderCanReturnCustomPacket ? (
+                        <div className="media-modal-actions"><button onClick={handleGroupPacketReturn} className="ui-btn ui-btn-outline">收回未领取金额</button></div>
                     ) : canActTransfer ? (
                         <div className="media-modal-actions">
                             <button onClick={handleTransferAccept} className="ui-btn ui-btn-transfer">{PAY_UI.receiveTransfer}</button>

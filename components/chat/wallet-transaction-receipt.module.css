@@ -102,3 +102,5 @@
 .personalRow span:first-child {flex:none;color:var(--label)}
 .personalRow span:last-child {min-width:0;text-align:right}
 .personalNumber {font:12px/1.35 var(--mono);letter-spacing:-.03em}
+
+.customEntryNote { overflow-wrap:anywhere; white-space:pre-wrap; margin:12px 0; font-size:12px; }

@@ -37,7 +37,7 @@ assert.deepEqual(slip.resolveFuelReceiptHeading({ type: "fuel" }, "Bay Energy | 
 assert.deepEqual(slip.resolveFuelReceiptHeading({ type: "fuel", station: "东城站" }, "海湾能源（环城北加油站）"), { heading: "东城站", issuer: "" });
 
 const characters = ["single", "batch"].map((id) => ({ id, name: id, persona: "通勤驾驶" }));
-const settings = {
+const settings = {loadWorldBooks:()=>[],
   loadBindingConfig: () => ({ globalDefaults: { userIdentityId: "u" } }),
   loadUserIdentities: () => [{ id: "u", name: "User" }],
   resolveUserIdentity: () => ({ id: "u", name: "User" }),
@@ -48,11 +48,11 @@ const kv = { kvGet: (k) => memory.get(k) || null, kvSet: (k, v) => memory.set(k,
 global.window = { dispatchEvent() {} };
 global.CustomEvent = class {};
 const rules = load("lib/wallet-fixed-rules.ts");
-const storage = load("lib/wallet-storage.ts", {
+const storage = load("lib/wallet-storage.ts", {"./wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),
   "./wallet-slip": slip, "./wallet-bank-labels": load("lib/wallet-bank-labels.ts"),
   "./wallet-fixed-rules": rules, "./kv-db": kv, "./settings-storage": settings,
 });
-const { WalletTransactionReceipt } = load("components/chat/wallet-transaction-receipt.tsx", {
+const { WalletTransactionReceipt } = load("components/chat/wallet-transaction-receipt.tsx", {"@/lib/wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),
   "@/lib/wallet-slip": slip, "@/lib/wallet-storage": storage,
   "@/lib/bilingual-text": load("lib/bilingual-text.ts"),
   "@/components/checkphone/checkphone-bilingual-text": {
@@ -63,7 +63,7 @@ const when = new Date(Date.now() - 3000).toISOString();
 const entry = { title: "通勤加油", detail: "返程前加注汽油", category: "交通出行", currency: "CNY", amount: 412.6, direction: "expense", createdAt: when, receipt: fuel };
 const response = JSON.stringify({ baseAmount: 2000, entries: [entry] });
 const calls = [];
-const life = load("lib/wallet-life-generation.ts", {
+const life = load("lib/wallet-life-generation.ts", {"./wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),"./llm-prompt-assembler":{isWorldBookEntryActivated(){throw Error("Unexpected worldbook activation in unbound fixture");}},
   "./wallet-slip": slip, "./wallet-storage": storage, "./wallet-fixed-rules": rules, "./settings-storage": settings,
   "./character-storage": { loadCharacters: () => characters },
   "./chat-storage": { loadChatSessions: () => [], loadChatMessages: () => [], getChatMessagePreview: () => "" },

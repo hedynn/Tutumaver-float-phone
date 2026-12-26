@@ -1,5 +1,6 @@
 import { afterChatCommit, type ChatRetry } from "./chat-retry";
 import { loadWalletState, getWalletVisibleCurrencies, getWalletCurrencyBalance, formatCurrencyAmount } from "./wallet-storage";
+import { chatCustomMoneyPrompt } from "./chat-custom-money";
 import { MUSIC_SHARE_FORMAT_INSTRUCTION } from "./music-share-format";
 import { offlineSpeechInstruction } from "./offline-dialogue";
 import { loadChatOfflineSceneState } from "./chat-offline-storage";
@@ -515,7 +516,12 @@ async function buildGroupChatPromptMessages(
     });
     if (!promptProfile && activeAppTags.includes("group_chat")) {
         llmMessages.push({role:"system",content:MUSIC_SHARE_FORMAT_INSTRUCTION});
-        llmMessages.push({role:"system",content:"红包和转账金额必须标实际ISO币种，不默认人民币；转账必须指明真实收款成员。红包总额至少覆盖份数所需的最小货币单位。各成员实际可用钱包：\\n"+members.map(m=>{const w=loadWalletState(m.character.id);return m.character.name+'：'+getWalletVisibleCurrencies(w).map(c=>c+' '+formatCurrencyAmount(getWalletCurrencyBalance(w,c),c)).join('；');}).join('\\n')});
+        const groupWalletContext=members.map(({character})=>{
+            const wallet=loadWalletState(character.id);
+            const fiat=getWalletVisibleCurrencies(wallet).map(c=>c+' '+formatCurrencyAmount(getWalletCurrencyBalance(wallet,c),c)).join('；');
+            return [character.name+'：'+fiat,chatCustomMoneyPrompt(wallet,true)].filter(Boolean).join('。');
+        }).join('\n');
+        llmMessages.push({role:"system",content:"使用法币时，红包和转账金额必须标实际ISO币种，不默认人民币；使用自定义货币时按该成员的有效钱包标识生成。转账必须指明唯一真实收款成员。红包总额至少覆盖份数所需的最小货币单位。各成员实际可用钱包（只能使用自己的钱包）：\n"+groupWalletContext});
     }
     if (promptProfile?.output === "plain_text") {
         llmMessages.push({

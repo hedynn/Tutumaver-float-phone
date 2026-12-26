@@ -22,6 +22,7 @@ export function claimGroupPacket(message: ChatMessage, recipient: { id: string; 
     if (!latest || latest.mediaType !== 'red_packet') return { error: '红包不存在' };
     if (latest.role === 'assistant' && isCanceledChatWalletCard(latest.senderCharacterId, latest.id, latest.mediaData?.walletTransactionId)) return {error:'红包已失效'};
     const d = latest.mediaData || {};
+    if (d.customCurrencyId || d.walletCustomMoney || d.currency?.startsWith('custom_')) return { error: '群聊红包暂不支持自定义货币' };
     const claims = d.packetClaims || [];
     const names = d.claimedBy || [];
     if (claims.some(c => c.recipientId === recipient.id) || (!claims.length && names.includes(recipient.name)) || names.some(name => name === recipient.name && !claims.some(c => c.name === name))) return { error: '你已经领过这个红包了' };

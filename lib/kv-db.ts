@@ -308,16 +308,20 @@ export async function kvCommitIfUnchanged(key: string, expected: string | null, 
 // The journal row is committed with its chat replacement, not with the
 // wallet. Therefore no wallet bytes are ever changed for an aborted retry.
 export type WalletRetryEdit = {key:string;expected:string|null;value:string};
-export type WalletRetryJournal = {id:string;edits:readonly WalletRetryEdit[]};
+export type WalletRetryJournal = {id:string;edits:readonly WalletRetryEdit[];purpose?:"custom-wallet-card"};
 export { WalletRetryRecoveryRequiredError, ChatWalletRetryBlockedError } from "./chat-wallet-retry-lock";
 
 const CHARACTER_WALLET_RETRY_PREFIX = "ai_phone_character_wallet_v1_";
 const retryLedgerConflict = "钱包在其他页面已变更，不能覆盖，请重新打开应用后重试。";
-function validateRetryWalletEdits(edits: readonly WalletRetryEdit[]): void {
+function validateRetryWalletEdits(edits: readonly WalletRetryEdit[],purpose?:WalletRetryJournal["purpose"]): void {
     const keys = new Set<string>();
-    if (!edits.length) throw new Error("没有要结算的聊天钱包。");
+    if (!Array.isArray(edits) || !edits.length) throw new Error("没有要结算的聊天钱包。");
+    if (purpose !== undefined && purpose !== "custom-wallet-card") throw new Error("未知的钱包结算记录类型。");
+    if (purpose !== undefined && edits.length > 2) throw new Error("群聊金钱卡片每次最多结算两个钱包。");
+    const validKey = (key:string) => (key.startsWith(CHARACTER_WALLET_RETRY_PREFIX) && key.length > CHARACTER_WALLET_RETRY_PREFIX.length)
+        || (purpose !== undefined && (key === "ai_phone_wallet_state_v1" || /^ai_phone_user_wallet_v1_.+$/u.test(key)));
     for (const {key, expected, value} of edits) {
-        if (!key.startsWith(CHARACTER_WALLET_RETRY_PREFIX) || key === CHARACTER_WALLET_RETRY_PREFIX
+        if (typeof key !== "string" || !validKey(key)
             || keys.has(key) || typeof value !== "string"
             || (expected !== null && typeof expected !== "string") || expected === value) {
             throw new Error("聊天钱包的结算记录无效。");
@@ -356,7 +360,7 @@ function assertWalletRetryMirrors(edits: readonly WalletRetryEdit[]): void {
     }
 }
 async function applyWalletRetryJournal(journal: WalletRetryJournal): Promise<void> {
-    validateRetryWalletEdits(journal.edits);
+    validateRetryWalletEdits(journal.edits,journal.purpose);
     assertWalletRetryMirrors(journal.edits);
     await kvDb.transaction("rw", kvDb.entries, async () => {
         const actual = await walletRetryRevisions(journal.edits);
@@ -396,15 +400,25 @@ export function ensureChatWalletReady(): Promise<void> {
     })().catch(error => { walletReady = undefined; throw error; });
 }
 
-export async function commitChatWalletRetry(
+/** Character-only retry remains unchanged; group settlement opts in explicitly to
+ * the scoped journal that may touch the participating user's wallet. */
+export async function commitChatWalletRetry(edits: readonly WalletRetryEdit[],commitChat:(journal:WalletRetryJournal)=>Promise<void>,publish?:()=>void,assertWalletCurrent?:()=>Promise<void>,onSettled?:()=>void):Promise<void>{
+    return commitChatWalletJournal(edits,commitChat,publish,assertWalletCurrent,onSettled);
+}
+export async function commitCustomChatWallet(edits:readonly WalletRetryEdit[],commitChat:(journal:WalletRetryJournal)=>Promise<void>,publish:()=>void):Promise<void>{
+    return commitChatWalletJournal(edits,commitChat,publish,undefined,undefined,"custom-wallet-card");
+}
+
+async function commitChatWalletJournal(
     edits: readonly WalletRetryEdit[],
     commitChat: (journal: WalletRetryJournal) => Promise<void>,
     publish?: () => void,
     assertWalletCurrent?: () => Promise<void>,
     onSettled?: () => void,
+    purpose?: WalletRetryJournal["purpose"],
 ): Promise<void> {
     if (!_hydrated || _hydrateError) throw new Error("本地钱包尚未成功读取，请重试启动。");
-    validateRetryWalletEdits(edits);
+    validateRetryWalletEdits(edits,purpose);
     await withExclusiveChatWalletRetry(async () => {
         for (const {key,expected} of edits) {
             assertKvKeyWritable(key);
@@ -422,7 +436,7 @@ export async function commitChatWalletRetry(
             if (!edits.every(({expected},i) => actual[i] === expected)) throw new ChatWalletRetryBlockedError(retryLedgerConflict);
             await assertWalletCurrent?.();
             assertWalletRetryMirrors(edits);
-            const journal = {id:crypto.randomUUID(), edits};
+            const journal:WalletRetryJournal = {id:crypto.randomUUID(), edits,...(purpose?{purpose}:{})};
             await commitChat(journal);
             // Non-cancellable after the chat transaction's commit point.
             for (let attempt = 0; ; attempt++) {

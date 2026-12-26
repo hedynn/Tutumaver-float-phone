@@ -19,12 +19,12 @@ function load(file, mocks = {}) {
   return module.exports;
 }
 const slip = load("lib/wallet-slip.ts");
-const storage = load("lib/wallet-storage.ts", {
+const storage = load("lib/wallet-storage.ts", {"./wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),
   "./wallet-slip": slip, "./wallet-bank-labels": load("lib/wallet-bank-labels.ts"),
   "./wallet-fixed-rules": load("lib/wallet-fixed-rules.ts"), "./settings-storage": {},
   "./kv-db": { kvGet: () => null, kvSet(){}, kvRemove(){}, registerDynamicPrefix(){}, registerKvMigration(){} },
 });
-const { WalletTransactionReceipt } = load("components/chat/wallet-transaction-receipt.tsx", {
+const { WalletTransactionReceipt } = load("components/chat/wallet-transaction-receipt.tsx", {"@/lib/wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),
   "@/lib/wallet-slip": slip, "@/lib/wallet-storage": storage, "@/lib/bilingual-text": load("lib/bilingual-text.ts"),
   "@/components/checkphone/checkphone-bilingual-text": { CheckPhoneBilingualText: ({text}) => React.createElement("span", null, text) }
 });

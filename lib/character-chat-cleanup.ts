@@ -1,5 +1,6 @@
 import {
     hydrateChatStorage,
+    assertChatSessionCanRemovePendingPayments,
     isChatWalletSessionCommitBusy,
     loadChatSessions,
     removeChatContact,
@@ -67,6 +68,7 @@ export async function removeCharacterChatReferences(characterId: string): Promis
         && (privateSessionIds.includes(session.id) || nextSessions[index] !== session))) {
         throw new Error("正在保存重回和钱包流水，请稍后删除角色。");
     }
+    privateSessionIds.forEach(assertChatSessionCanRemovePendingPayments);
     if (nextSessions.some((session, index) => session !== sessions[index])) {
         saveChatSessions(nextSessions);
     }

@@ -1,7 +1,8 @@
+import { chatWalletPartyFromKey, chatWalletPartyKey, customMoneyFromAccount, sameChatCustomDenomination, sameChatCustomMoney, type ChatWalletParty, customNameKey, isReservedWalletCurrencyName, formatWalletCustomAmount, normalizeWalletCustomAccounts, normalizeWalletCustomDraft, normalizeWalletCustomMoney, parseWalletCustomMinor, type WalletCustomDraft, type WalletCustomEntry, type WalletCustomMoney, type WalletCustomGroupAward } from "./wallet-custom-currency";
 import { parseSlip } from "./wallet-slip";
-import { DEFAULT_WALLET_BANKS, localWalletBankName } from "./wallet-bank-labels";
+import { DEFAULT_WALLET_BANKS, localWalletBankName, walletBankForCurrencyChange } from "./wallet-bank-labels";
 import {normalizeWalletFixedRules, walletAllocatedBalance} from "./wallet-fixed-rules";
-import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration, isKvHydrated, kvCommitIfUnchanged, readPersistedWalletRecords, ChatWalletRetryBlockedError } from "./kv-db";
+import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration, isKvHydrated, kvCommitIfUnchanged, readPersistedWalletRecords, ChatWalletRetryBlockedError, type WalletRetryEdit } from "./kv-db";
 import { loadBindingConfig, loadUserIdentities, resolveUserIdentity } from "./settings-storage";
 import type { WalletAccountType, WalletCard, WalletCurrency, WalletPaymentInput, WalletPaymentResult, WalletState, WalletTransaction } from "./wallet-types";
 
@@ -92,7 +93,7 @@ function isUnchangedLegacyCopy(walletRaw: string, legacyRaw: string): boolean {
   try {
     const current = migrateLegacyParsedState(JSON.parse(walletRaw) as Record<string, unknown>);
     const legacy = migrateLegacyParsedState(JSON.parse(legacyRaw) as Record<string, unknown>);
-    if(current.financeEpoch)return false;
+    if(current.financeEpoch || current.customAccounts?.length)return false;
     return current.balance === legacy.balance
       && JSON.stringify(current.currencyBalances || {}) === JSON.stringify(legacy.currencyBalances || {})
       && JSON.stringify(current.creditDebts || {}) === JSON.stringify(legacy.creditDebts || {})
@@ -280,6 +281,7 @@ function normalizeTransaction(value: unknown): WalletTransaction | null {
 
 function normalizeWalletState(state: WalletState, preserveAccounts: boolean): WalletState {
   syncCustomWalletCurrencies();
+  const customAccounts=normalizeWalletCustomAccounts(state.customAccounts);
   const now = new Date().toISOString();
   const normalized = state.cards.map(normalizeCard).filter((card): card is WalletCard => Boolean(card));
   const cards = normalized.length ? normalized : [createDefaultWalletCard(now)];
@@ -298,6 +300,8 @@ function normalizeWalletState(state: WalletState, preserveAccounts: boolean): Wa
     return [{ ...card, currency, balance, isDefault: false }];
   }) : [];
   return {
+    ...(customAccounts.length ? {customAccounts} : {}),
+    preferredCustomAccountId:customAccounts.some(c=>c.id===state.preferredCustomAccountId)?state.preferredCustomAccountId:undefined,
     financeEpoch: typeof state.financeEpoch === "string" ? state.financeEpoch : undefined,
     resetAt: state.resetAt && Number.isFinite(Date.parse(state.resetAt)) ? state.resetAt : undefined,
     fixedRules: normalizeWalletFixedRules(state.fixedRules, WALLET_CURRENCIES),
@@ -370,6 +374,8 @@ function migrateLegacyParsedState(parsed: Record<string, unknown>, preserveAccou
     : [];
   const defaultCardId = cleanText(parsed.defaultCardId, 120);
   return normalizeWalletState({
+    customAccounts: parsed.customAccounts as WalletState["customAccounts"],
+    preferredCustomAccountId:typeof parsed.preferredCustomAccountId==="string"?parsed.preferredCustomAccountId:undefined,
     financeEpoch: parsed.financeEpoch as WalletState["financeEpoch"], resetAt: parsed.resetAt as WalletState["resetAt"],
     fixedRules: parsed.fixedRules as WalletState["fixedRules"], fixedSettlements: parsed.fixedSettlements as WalletState["fixedSettlements"],
     fixedDebtBalances: parsed.fixedDebtBalances as WalletState["fixedDebtBalances"], processedReferences: parsed.processedReferences as WalletState["processedReferences"], blockedMessageIds: parsed.blockedMessageIds as WalletState["blockedMessageIds"],
@@ -435,7 +441,7 @@ export function loadHistoricalWalletRevision(ownerId: string): {state:WalletStat
  */
 export async function saveHistoricalWalletState(state:WalletState,ownerId:string,expectedRevision:string):Promise<WalletState> {
   const next=normalizeWalletState({...state,updatedAt:new Date().toISOString()},true);
-  await kvCommitIfUnchanged(walletKey(ownerId),expectedRevision,JSON.stringify(next));
+  await kvCommitIfUnchanged(walletKey(ownerId),expectedRevision,serializeWalletRevision(next,expectedRevision));
   if (typeof window !== "undefined") {
     try { window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT,{detail:{ownerId,state:next}})); }
     catch (error) { console.warn("[Wallet] historical commit notification failed",error); }
@@ -443,9 +449,24 @@ export async function saveHistoricalWalletState(state:WalletState,ownerId:string
   return next;
 }
 
+/** Captured with the wallet snapshot *before* asking the model. */
+export function captureWalletRevision(ownerId?:string,userIdentityId?:string):string|null {
+  if(!isKvHydrated())throw Error("本地钱包尚未就绪，未生成记录。");
+  return kvGet(walletKey(ownerId,userIdentityId));
+}
+export async function saveGeneratedCustomWalletState(state:WalletState,ownerId:string|undefined,userIdentityId:string|undefined,expectedRevision:string|null):Promise<WalletState>{
+  const next=normalizeWalletState({...state,updatedAt:new Date().toISOString()},Boolean(ownerId));
+  await kvCommitIfUnchanged(walletKey(ownerId,userIdentityId),expectedRevision,serializeWalletRevision(next,expectedRevision),"钱包在生成期间已变更，本次生成未写入。");
+  if(typeof window!=="undefined"){
+    try{window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT,{detail:{ownerId,userIdentityId,state:next}}));}
+    catch(error){console.warn("[Wallet] generated currency update notification failed",error);}
+  }
+  return next;
+}
+
 /** Reconcile old pending cards against durable ledger evidence, including a
  * credit that survived before its corresponding message status was saved. */
-export async function assertRetryCardsUnsettled(cards: readonly { id: string; mediaType?: string }[]): Promise<void> {
+export async function assertRetryCardsUnsettled(cards: readonly { id: string; mediaType?: string; mediaData?: {customCurrencyId?:string;walletCustomMoney?:WalletCustomMoney;walletTransactionId?:string} }[]): Promise<void> {
   if (!cards.length) return;
   const refs = new Map(cards.map(card => [card.id, card.mediaType]));
   const settled = (ref: unknown, payment: boolean) => {
@@ -454,12 +475,16 @@ export async function assertRetryCardsUnsettled(cards: readonly { id: string; me
     return refs.has(ref) || [...refs.keys()].some(id => ref === id + ":refund" || ref.startsWith(id + ":claim:"));
   };
   for (const { value } of await readPersistedWalletRecords()) {
-    let state: Pick<WalletState, "transactions" | "processedReferences">;
+    let state: Pick<WalletState, "transactions" | "processedReferences" | "customAccounts">;
     try { state = JSON.parse(value); } catch { throw new ChatWalletRetryBlockedError("无法读取钱包交易凭据，原回复已保留。"); }
     if (!state || !Array.isArray(state.transactions)) throw new ChatWalletRetryBlockedError("无法读取钱包交易凭据，原回复已保留。");
+    if (cards.some(card => card.mediaData?.walletCustomMoney || card.mediaData?.customCurrencyId || isCustomChatDebitId(card.mediaData?.walletTransactionId))
+        && !validRawCustomEvidence(state.customAccounts)) throw new ChatWalletRetryBlockedError("自定义货币扣款凭据异常，原回复已保留。");
     if (state.transactions.some(tx => tx && (
         (tx.kind === "payment" && settled(tx.relatedMessageId, true))
         || (tx.amount > 0 && !tx.credit && settled(tx.relatedMessageId, false))))
+      || normalizeWalletCustomAccounts(state.customAccounts).some(account => account.entries.some(row => row.chat?.action !== "send" && settled(row.chat?.messageId, false)))
+      || Object.keys(state.processedReferences || {}).some(key => ["custom-claim:message:","custom-refund:message:"].some(prefix => key.startsWith(prefix) && settled(key.slice(prefix.length).split(":debit:")[0], false)))
       || Object.keys(state.processedReferences || {}).some(key => key.startsWith("credit:message:")
         ? settled(key.slice("credit:message:".length), false)
         : key.startsWith("payment:message:") && settled(key.slice("payment:message:".length), true)))
@@ -487,9 +512,38 @@ export function createChatRetryWalletPlan() {
       entry.state = result.state;
       return result;
     },
-    refund(ownerId: string, messageId: string, debitId: string) {
+    payCustom(input: ChatCustomDebitInput) {
+      assertReadableCustomWallet(input);
+      const entry = ledger(input.ownerId);
+      const result = planChatCustomDebit(entry.state, input);
+      if (!result.ok || !result.debitId || !result.changed) throw new Error(result.error || "新卡片交易已存在，请重新尝试。");
+      entry.state = result.state;
+      return result;
+    },
+    refund(ownerId: string, messageId: string, debitId: string, expectedCustomMoney?:WalletCustomMoney) {
+      if (expectedCustomMoney || isCustomChatDebitId(debitId)) assertReadableCustomWallet({ownerId});
       const entry = ledger(ownerId);
       const state = entry.state;
+      const customAccount = state.customAccounts?.find(c => c.entries.some(row => row.id === debitId && row.chat?.messageId === messageId && row.chat.action === "send"));
+      if (customAccount) {
+        const debit = customAccount.entries.find(row => row.id === debitId)!;
+        const restored = customAccount.balanceMinor - debit.amountMinor;
+        const proof = normalizeWalletCustomMoney(expectedCustomMoney);
+        if (!debit.chat?.money || !proof || !sameChatCustomMoney(debit.chat.money,proof) || debit.chat.groupAwards?.length || debit.chat.groupReturned ||
+            debit.amountMinor !== -debit.chat.money.amountMinor || !Number.isSafeInteger(restored))
+          throw new Error("无法核对原自定义货币扣款，原回复已保留。");
+        entry.state = {
+          ...state,
+          customAccounts: state.customAccounts!.map(account => account.id !== customAccount.id ? account : {
+            ...account, balanceMinor: restored, entries: account.entries.filter(row => row.id !== debitId),
+          }),
+          processedReferences: { ...state.processedReferences, ["canceled:message:" + messageId]: {
+            id: debitId, amount: 0, kind: "payment", cardId: customAccount.id, accountType: "balance",
+          } },
+        };
+        return;
+      }
+      if (expectedCustomMoney || isCustomChatDebitId(debitId)) throw new Error("未找到自定义货币原扣款，原回复已保留。");
       const debit = state.transactions.find(tx => tx.id === debitId && tx.relatedMessageId === messageId && tx.kind === "payment");
       if (!debit || debit.credit || !(debit.amount < 0) || !debit.currency || !state.cards.some(card => card.id === debit.cardId))
         throw new Error("无法核对原扣款账户，原回复已保留。");
@@ -512,7 +566,7 @@ export function createChatRetryWalletPlan() {
     },
     edits() { return Array.from(ledgers, ([ownerId, {revision, state}]) => {
       const value = normalizeWalletState({...state, updatedAt: new Date().toISOString()}, true);
-      return {key: walletKey(ownerId), expected: revision, value: JSON.stringify(value)};
+      return {key: walletKey(ownerId), expected: revision, value: serializeWalletRevision(value,revision)};
     }); },
     notify() {
       for (const [ownerId] of ledgers) window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT, {detail: {ownerId, state: loadWalletState(ownerId)}}));
@@ -520,11 +574,40 @@ export function createChatRetryWalletPlan() {
   };
 }
 
+/** Preserve unsupported imported currency payloads on unrelated fiat writes rather than
+ * silently replacing them with the safe display projection. Valid old wallets bypass this. */
+function serializeWalletRevision(next:WalletState, raw:string|null):string {
+  if(raw?.includes('"customAccounts"')){
+    let old:WalletState|undefined;
+    try{ old=JSON.parse(raw); } catch { /* original legacy recovery handles invalid JSON */ }
+    if(old && old.customAccounts!=null){
+      const supported=normalizeWalletCustomAccounts(old.customAccounts);
+      if(!validRawCustomEvidence(old.customAccounts)){
+        if(JSON.stringify(next.customAccounts??[])!==JSON.stringify(supported))throw Error("导入的自定义账本有无法识别的记录，保留原数据，未修改。");
+        return JSON.stringify({...next,customAccounts:old.customAccounts,preferredCustomAccountId:old.preferredCustomAccountId});
+      }
+    }
+  }
+  return JSON.stringify(next);
+}
 export function saveWalletState(state: WalletState, ownerId?: string, userIdentityId?: string, replaceEpoch = false): WalletState {
+  return persistWallet(state, ownerId, userIdentityId, replaceEpoch, false);
+}
+function persistWallet(state:WalletState, ownerId:string|undefined, userIdentityId:string|undefined, replaceEpoch:boolean, customEdit:boolean):WalletState {
   const raw=kvGet(walletKey(ownerId,userIdentityId));
+  if(raw && !customEdit && !replaceEpoch){
+    // Preserve independent-ledger writes performed since a settings view opened.
+    // A malformed legacy record is handled by the existing recovery path.
+    let latest:WalletState|undefined;
+    try {latest=JSON.parse(raw)} catch { /* fall through */ }
+    if(latest){
+      const protectedRefs=Object.fromEntries(Object.entries(latest.processedReferences ?? {}).filter(([key])=>key.startsWith("custom-") || key.startsWith("canceled:message:")));
+      state={...state,customAccounts:latest.customAccounts,preferredCustomAccountId:latest.preferredCustomAccountId,processedReferences:{...state.processedReferences,...protectedRefs}};
+    }
+  }
   if(raw&&!replaceEpoch){let epoch:string|undefined;try{epoch=JSON.parse(raw).financeEpoch;}catch{}if(epoch&&epoch!==state.financeEpoch)throw new Error("钱包已重置，旧操作没有写入，请重新打开后重试。");}
   const next = normalizeWalletState({ ...state, updatedAt: new Date().toISOString() }, Boolean(ownerId));
-  kvSet(walletKey(ownerId, userIdentityId), JSON.stringify(next));
+  kvSet(walletKey(ownerId, userIdentityId), serializeWalletRevision(next,raw));
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT, { detail: { ownerId, userIdentityId: ownerId ? undefined : userIdentityId || getActiveUserWalletIdentityId(), state: next } }));
   }
@@ -767,7 +850,8 @@ export function getWalletAccountBalance(state: WalletState, cardId: string, curr
 }
 
 export function getWalletAssetEstimate(state: WalletState, currency: WalletCurrency = state.displayCurrency): number {
-  return roundWalletMoney(WALLET_CURRENCIES.reduce((sum, item) => sum + (getWalletCurrencyBalance(state, item) - (state.creditDebts?.[item] || 0) - (state.fixedRules||[]).filter(r=>r.kind==="debt"&&r.debtTarget==="loan"&&r.currency===item).reduce((sum,r)=>sum+(state.fixedDebtBalances?.[r.id]??r.principal??0),0)) * WALLET_REFERENCE_RATES[item] / WALLET_REFERENCE_RATES[currency], 0), currency);
+  const customCny=(state.customAccounts || []).reduce((sum,c)=>sum+(c.rate===null?0:c.balanceMinor/10**c.digits*c.rate),0);
+  return roundWalletMoney(WALLET_CURRENCIES.reduce((sum, item) => sum + (getWalletCurrencyBalance(state, item) - (state.creditDebts?.[item] || 0) - (state.fixedRules||[]).filter(r=>r.kind==="debt"&&r.debtTarget==="loan"&&r.currency===item).reduce((sum,r)=>sum+(state.fixedDebtBalances?.[r.id]??r.principal??0),0)) * WALLET_REFERENCE_RATES[item] / WALLET_REFERENCE_RATES[currency], customCny / WALLET_REFERENCE_RATES[currency]), currency);
 }
 
 export type WalletLedgerInput = {
@@ -819,6 +903,7 @@ export function recordWalletPayment(input: WalletLedgerInput): WalletPaymentResu
 
 /** Calculate on an isolated ledger; callers decide when to publish the result. */
 function planWalletPayment(state: WalletState, input: WalletLedgerInput): WalletPaymentResult & {changed?: boolean} {
+  if(!WALLET_CURRENCIES.includes(input.currency) || (input.sourceCurrency && !WALLET_CURRENCIES.includes(input.sourceCurrency)))return {ok:false,state,error:"此币种不支持自动收付款。"};
   if (isCanceledWalletReference(state,input.relatedMessageId)) return {ok:false,state,error:"这张聊天卡片已经重回撤销。"};
   const receipt=findWalletReceipt(state,input,"payment");if(receipt)return {ok:true,state,transaction:receipt};
   const obsolete=walletObsoleteInput(state,input);if(obsolete)return {ok:false,state,error:obsolete};
@@ -879,6 +964,7 @@ export function recordWalletCredit(input: WalletLedgerInput): WalletPaymentResul
 
 /** Calculate on an isolated ledger; callers decide when to publish the result. */
 function planWalletCredit(state: WalletState, input: WalletLedgerInput): WalletPaymentResult & {changed?: boolean} {
+  if(!WALLET_CURRENCIES.includes(input.currency) || (input.sourceCurrency && !WALLET_CURRENCIES.includes(input.sourceCurrency)))return {ok:false,state,error:"此币种不支持自动收付款。"};
   if (isCanceledWalletReference(state,input.relatedMessageId)) return {ok:false,state,error:"这张聊天卡片已经重回撤销。"};
   const receipt=findWalletReceipt(state,input,"credit");if(receipt)return {ok:true,state,transaction:receipt};
   const obsolete=walletObsoleteInput(state,input);if(obsolete)return {ok:false,state,error:obsolete};
@@ -948,6 +1034,7 @@ export function convertWalletCurrency(input:{from:WalletCurrency;to:WalletCurren
 
 export function setWalletCurrencyBalance(currency: WalletCurrency, amount: number, ownerId?: string): WalletPaymentResult {
   const current = loadWalletState(ownerId);
+  if(!WALLET_CURRENCIES.includes(currency))return {ok:false,state:current,error:"请选择受支持的结算币种。"};
   const desired = roundWalletMoney(amount, currency);
   if (!Number.isFinite(desired) || desired < 0) return { ok: false, state: current, error: "余额不能为负。" };
   const allocated = roundWalletMoney(walletAllocatedBalance(current, currency), currency);
@@ -1001,6 +1088,11 @@ export function walletResetReceipts(state:WalletState):NonNullable<WalletState["
   if(tx.relatedOrderId)receipts[`${kind}:order:${tx.relatedOrderId}`]=receipt;
   if(tx.relatedMessageId)receipts[`${kind}:message:${tx.relatedMessageId}`]=receipt;
  }
+ for(const account of state.customAccounts || []) for(const row of account.entries){
+  if(!row.chat)continue;
+  const {action,messageId,debitId}=row.chat;
+  receipts[customReceiptKey(action,messageId,debitId)]={id:row.id,cardId:account.id,amount:0,kind:action==="send"?"payment":action==="refund"?"refund":"transfer_in",accountType:"balance"};
+ }
  return receipts;
 }
 function findWalletReceipt(state:WalletState,input:WalletLedgerInput,kind:string):WalletTransaction|undefined{
@@ -1015,4 +1107,225 @@ function walletObsoleteInput(state:WalletState,input:WalletLedgerInput):string|u
  if(refs.some(ref=>(state.blockedMessageIds||[]).some(id=>ref===id||ref.startsWith(id+':'))))return '这是重置前的交易，不能写入新钱包。';
  if(input.createdAt&&Date.parse(input.createdAt)<reset)return '这是重置前的账务，不能写入新钱包。';
  if(refs.some(ref=>{const m=ref.match(/(?:^|[_:-])(\d{13})(?:[_:-]|$)/);return m&&Number(m[1])<reset;}))return '这是重置前的交易，不能写入新钱包。';
+}
+
+export type ChatCustomDebitInput = ChatWalletParty & {
+  accountId: string; amount: number; messageId: string; recipient?: string; note: string; createdAt?: string;
+  mediaType:"red_packet"|"transfer"; payerName:string; recipientName:string; cardNote?:string;
+  group?:Pick<WalletCustomMoney,"groupId"|"groupRecipients"|"groupCount">;
+};
+type ChatCustomResult = {ok:boolean;state:WalletState;error?:string;changed?:boolean;debitId?:string;entryId?:string;money?:WalletCustomMoney};
+const customReceiptKey = (action: "send"|"claim"|"refund", messageId: string, debitId?: string) =>
+  `custom-${action}:message:${messageId}${debitId ? ":debit:" + debitId : ""}`;
+const isCustomChatDebitId = (id:unknown) => typeof id === "string" && id.startsWith("custom_chat_");
+
+/** A malformed imported proof must not disappear through normalization and
+ * make a card collectible/refundable again. Keep this off the legacy path. */
+function validRawCustomEvidence(raw:unknown):boolean {
+  if (raw === undefined) return true;
+  if (!Array.isArray(raw)) return false;
+  const accounts=normalizeWalletCustomAccounts(raw);
+  if (accounts.length!==raw.length) return false;
+  const seen=new Set<string>();
+  return raw.every((row,i) => row.entries.every((entry:WalletCustomEntry,j:number) => {
+    const proof=accounts[i].entries[j]?.chat;
+    if (!proof) return !Object.prototype.hasOwnProperty.call(entry,"chat") && !isCustomChatDebitId(entry.id);
+    if (proof.action==="send" ? (entry.amountMinor!==-proof.money!.amountMinor || proof.money!.accountId!==row.id) : entry.amountMinor<=0) return false;
+    const key=customReceiptKey(proof.action,proof.messageId,proof.debitId);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }));
+}
+
+/** An explicitly selected fictional denomination must not quietly fall back
+ * to fiat if a partially imported/custom account can no longer load. */
+export function assertWalletPreferredCurrencyReadable(ownerId?:string,userIdentityId?:string):void {
+  const raw=kvGet(walletKey(ownerId,userIdentityId));
+  if(!raw)return;
+  let old:WalletState;
+  try { old=JSON.parse(raw); } catch { return; } // preserve the longstanding legacy recovery behavior
+  const preferred=old?.preferredCustomAccountId;
+  if(preferred==null || preferred==="")return;
+  if(typeof preferred!=="string" || !validRawCustomEvidence(old.customAccounts) || !normalizeWalletCustomAccounts(old.customAccounts).some(c=>c.id===preferred))
+    throw Error("默认自定义货币账本无法读取，保留原数据，未使用法币替代。");
+}
+
+function assertReadableCustomWallet(party:ChatWalletParty):void {
+  const raw=kvGet(walletKey(party.ownerId,party.userIdentityId));
+  if (!raw) return;
+  try {
+    const value=JSON.parse(raw);
+    const refs=value?.processedReferences;
+    if (value && typeof value === "object" && !Array.isArray(value) && validRawCustomEvidence(value.customAccounts) &&
+        (refs === undefined || (refs && typeof refs === "object" && !Array.isArray(refs) && Object.entries(refs).every(([key,receipt]) =>
+          !/^custom-(send|claim|refund):message:/.test(key) || (receipt && typeof receipt === "object" && isCustomChatDebitId((receipt as WalletTransaction).id)))))) return;
+  } catch { /* fail closed rather than initializing a new wallet */ }
+  throw new Error("自定义货币账本凭据异常，未更改钱包或消息。");
+}
+
+function planChatCustomDebit(state:WalletState,input:ChatCustomDebitInput):ChatCustomResult {
+  if (isCanceledWalletReference(state,input.messageId) || state.processedReferences?.[customReceiptKey("send",input.messageId)])
+    return {ok:false,state,error:"该款项已经处理，不能重复扣款。"};
+  const obsolete = walletObsoleteInput(state,{amount:input.amount,currency:state.primaryCurrency,title:input.note,relatedMessageId:input.messageId,createdAt:input.createdAt});
+  if (obsolete) return {ok:false,state,error:obsolete};
+  const accounts = state.customAccounts || [];
+  const account = accounts.find(c => c.id === input.accountId);
+  const money = account && customMoneyFromAccount(account,input.amount,input,input.recipient,input.group);
+  if (!account || !money) return {ok:false,state,error:"未配置这个自定义币种，或金额不符合该币种小数位。"};
+  const existing = accounts.flatMap(c => c.entries).find(row => row.chat?.messageId === input.messageId && row.chat.action === "send");
+  if (existing) return existing.chat?.money && sameChatCustomMoney(existing.chat.money,money)
+    ? {ok:true,state,debitId:existing.id,money} : {ok:false,state,error:"该款项已有不同的扣款凭据。"};
+  if (account.balanceMinor < money.amountMinor) return {ok:false,state,error:`${money.name}余额不足。`};
+  const entry:WalletCustomEntry={id:generateWalletId("custom_chat"),amountMinor:-money.amountMinor,createdAt:validWalletDate(input.createdAt),
+    note:`${input.note}（${formatWalletCustomAmount(money,money.amountMinor)}）`,chat:{messageId:input.messageId,action:"send",money,
+      mediaType:input.mediaType,payerName:input.payerName,recipientName:input.recipientName,note:input.cardNote}};
+  return {ok:true,changed:true,debitId:entry.id,money,state:{...state,customAccounts:accounts.map(c => c.id !== account.id ? c : {
+    ...c,balanceMinor:c.balanceMinor-money.amountMinor,entries:[entry,...c.entries],
+  })}};
+}
+
+const notifyCustomWallet=(party:ChatWalletParty)=>{
+  try {window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT,{detail:{...party,state:loadWalletState(party.ownerId,party.userIdentityId)}}));}
+  catch(error){console.warn("[Wallet] custom payment notification failed",error);}
+};
+
+export function stageChatCustomPayment(input:ChatCustomDebitInput):ChatCustomResult & {edit?:WalletRetryEdit;notify?:()=>void} {
+  assertReadableCustomWallet(input);
+  const key=walletKey(input.ownerId,input.userIdentityId),revision=kvGet(key);
+  const state=revision?migrateLegacyParsedState(JSON.parse(revision) as Record<string,unknown>,Boolean(input.ownerId)):createDefaultWalletState();
+  if (!input.ownerId && !input.userIdentityId && getActiveUserWalletIdentityId()) return {ok:false,state,error:"无法确认原付款人。"};
+  const result=planChatCustomDebit(state,input);
+  if (!result.changed) return result;
+  const next=normalizeWalletState({...result.state,updatedAt:new Date().toISOString()},Boolean(input.ownerId));
+  return {...result,edit:{key,expected:revision,value:serializeWalletRevision(next,revision)},notify:()=>notifyCustomWallet({ownerId:input.ownerId,userIdentityId:input.userIdentityId})};
+}
+
+/** Plan both sides without publishing anything. Group claims commit this exact
+ * pair of ledger revisions jointly with the card and the durable redo row. */
+export function planCustomCardSettlement(input:ChatWalletParty & {
+  money:WalletCustomMoney;messageId:string;debitId:string;action:"claim"|"refund"; actorName:string;createdAt:string;random?:()=>number;mediaType:"red_packet"|"transfer";
+}):{edits:WalletRetryEdit[];entryId:string;amountMinor:number;awards:WalletCustomGroupAward[];notify:()=>void} {
+  const money=normalizeWalletCustomMoney(input.money);
+  if (!money) throw new Error("款项缺少有效的币种凭据。");
+  const payer=chatWalletPartyFromKey(money.payer), actor=chatWalletPartyKey(input);
+  if (!payer || (!payer.ownerId && !payer.userIdentityId && getActiveUserWalletIdentityId()) ||
+    (!input.ownerId && !input.userIdentityId && getActiveUserWalletIdentityId())) throw new Error("无法确认原付款钱包或当前收款身份。");
+  const packet=input.mediaType==="red_packet";
+  if (input.action==="claim" ? !(money.groupRecipients?.includes(actor) || money.recipient===actor) :
+      (money.groupRecipients ? actor!==money.payer : actor!==money.recipient)) throw new Error("当前聊天身份不能处理这笔款项。");
+  const workspace=new Map<string,{party:ChatWalletParty;revision:string|null;state:WalletState;changed:boolean}>();
+  const revisionOf=(party:ChatWalletParty)=>{
+    const key=walletKey(party.ownerId,party.userIdentityId);
+    let row=workspace.get(key);
+    if (row) return row;
+    assertReadableCustomWallet(party);
+    const revision=kvGet(key);
+    const state=revision ? migrateLegacyParsedState(JSON.parse(revision) as Record<string,unknown>,Boolean(party.ownerId)) : createDefaultWalletState();
+    if (!revision && party.ownerId) { state.balance=0;state.transactions=[];state.primaryCurrency="KRW";state.displayCurrency="KRW";state.cards[0].bankLabel=DEFAULT_WALLET_BANKS.KRW; }
+    row={party,state,revision,changed:false};workspace.set(key,row);return row;
+  };
+  const debitWallet=revisionOf(payer);
+  const sourceAccount=debitWallet.state.customAccounts?.find(c=>c.id===money.accountId);
+  const debit=sourceAccount?.entries.find(row=>row.id===input.debitId && row.chat?.messageId===input.messageId && row.chat.action==="send");
+  if (isCanceledWalletReference(debitWallet.state,input.messageId) || !debit?.chat?.money || debit.chat.mediaType!==input.mediaType || debit.amountMinor!==-money.amountMinor || !sameChatCustomMoney(debit.chat.money,money))
+    throw new Error("未找到这张款项卡片的有效扣款，未更改余额。");
+  const awards=debit.chat.groupAwards || [];
+  if (debit.chat.groupReturned) throw new Error("这笔款项已退回。");
+  if (awards.some(a=>a.party===actor) && input.action==="claim") throw new Error("你已经领过这笔款项。");
+  const available=money.amountMinor-awards.reduce((sum,a)=>sum+a.amountMinor,0);
+  const left=(money.groupCount||1)-awards.length;
+  if (available<=0 || left<1) throw new Error(packet ? "红包已领完" : "转账已收款");
+  if (available<left) throw new Error("群红包的金额凭据不完整。");
+  if(input.action==="refund") for(const participant of money.groupRecipients || [money.recipient!]) {
+    const party=chatWalletPartyFromKey(participant);
+    if(!party||(!party.ownerId&&!party.userIdentityId&&getActiveUserWalletIdentityId())) throw new Error("无法核验原收款身份，未退回款项。");
+    const {state}=revisionOf(party);
+    const prior=state.processedReferences?.[customReceiptKey("claim",input.messageId,input.debitId)]?.id ||
+      state.customAccounts?.flatMap(a=>a.entries).find(e=>e.chat?.action==="claim"&&e.chat.messageId===input.messageId&&e.chat.debitId===input.debitId)?.id;
+    if(prior&&!awards.some(a=>a.party===participant&&a.entryId===prior))throw new Error("已有未同步的款项领取凭据，未重复退回。");
+  }
+  const target=input.action==="claim"?revisionOf(input):debitWallet;
+  const obsolete=walletObsoleteInput(target.state,{amount:1,currency:target.state.primaryCurrency,title:"群聊款项",relatedMessageId:input.messageId,createdAt:input.createdAt});
+  if (obsolete) throw new Error(obsolete);
+  if (target.state.processedReferences?.[customReceiptKey(input.action,input.messageId,input.debitId)] ||
+      target.state.customAccounts?.some(a=>a.entries.some(e=>e.chat?.action===input.action&&e.chat.messageId===input.messageId&&e.chat.debitId===input.debitId)))
+    throw new Error("已有这笔群款项的结算凭据，未重复入账。");
+  // Same capped double-average rule as standard group packets, in integers.
+  const max=Math.min(available-left+1,Math.max(1,Math.floor(available/left*2)));
+  const amountMinor=input.action==="refund"||left===1?available:1+Math.min(max-1,Math.floor(Math.max(0,Math.min(.999999999,(input.random||Math.random)()))*max));
+  if (!Number.isSafeInteger(amountMinor) || amountMinor<=0 || amountMinor>available) throw new Error("红包分配金额无效。");
+  const entryId=generateWalletId("custom_chat");
+  const nextAwards=input.action==="claim"?[...awards,{party:actor,amountMinor,entryId,name:input.actorName}]:awards;
+  const debitRef=input.action==="claim"?{...debit.chat,groupAwards:nextAwards}:{...debit.chat,groupReturned:{amountMinor,entryId}};
+  debitWallet.state={...debitWallet.state,customAccounts:debitWallet.state.customAccounts!.map(c=>c.id!==sourceAccount!.id?c:{
+    ...c,entries:c.entries.map(e=>e.id===debit.id?{...e,chat:debitRef}:e),
+  })};
+  debitWallet.changed=true;
+  const accounts=target.state.customAccounts || [];
+  const matching=accounts.filter(c=>customNameKey(c.name)===customNameKey(money.name));
+  const dest=input.action==="refund"?accounts.find(c=>c.id===money.accountId):matching[0];
+  if (input.action==="claim" && (matching.length>1 || (dest&&!sameChatCustomDenomination(dest,money))))
+    throw new Error("同名自定义币种的单位或小数位不同，不能入账。");
+  const balanceMinor=(dest?.balanceMinor||0)+amountMinor;
+  if (!Number.isSafeInteger(balanceMinor)) throw new Error("超过此账户的余额范围。");
+  const actionName=input.action==="claim"?(packet?"领取红包":"收到转账"):(money.groupRecipients?"收回群红包余额":packet?"红包退回":"转账退回");
+  const entry:WalletCustomEntry={id:entryId,amountMinor,createdAt:new Date().toISOString(),note:`${actionName}（${formatWalletCustomAmount(money,amountMinor)}）`,
+    chat:{messageId:input.messageId,action:input.action,debitId:input.debitId,claimant:actor,money,mediaType:packet?"red_packet":"transfer",
+      payerName:debit.chat.payerName,recipientName:input.action==="claim"?input.actorName:debit.chat.recipientName,note:debit.chat.note}};
+  target.state={...target.state,customAccounts:dest ? accounts.map(c=>c.id===dest.id?{...c,balanceMinor,entries:[entry,...c.entries]}:c)
+    : [...accounts,{id:generateWalletId("custom"),name:money.name,unit:money.unit,side:money.side,digits:money.digits,rate:null,cardFinish:"black",balanceMinor,entries:[entry]}]};
+  target.changed=true;
+  const changed=[...workspace.entries()].filter(([,row])=>row.changed);
+  return {amountMinor,entryId,awards:nextAwards,edits:changed.map(([key,row])=>({key,expected:row.revision,
+    value:serializeWalletRevision(normalizeWalletState({...row.state,updatedAt:new Date().toISOString()},Boolean(row.party.ownerId)),row.revision)})),
+    notify:()=>{for(const [,row] of changed)notifyCustomWallet(row.party);}};
+}
+
+function saveWalletCustomEdit(current:WalletState, next:WalletState,ownerId?:string,userIdentityId?:string):WalletPaymentResult {
+  try{return {ok:true,state:persistWallet(next,ownerId,userIdentityId,false,true)};}
+  catch(e){return {ok:false,state:current,error:e instanceof Error?e.message:"余额未修改，请重试。"};}
+}
+/** Explicit changes to a single owner's fictional ledger. No conversion to a fiat payment account. */
+export function saveWalletCustomCurrency(draft:WalletCustomDraft, ownerId?:string, userIdentityId?:string, existingId?:string):WalletPaymentResult {
+  const state=loadWalletState(ownerId,userIdentityId), accounts=state.customAccounts ?? [];
+  const currency=normalizeWalletCustomDraft(draft);
+  if(!currency)return {ok:false,state,error:"请检查名称、单位、小数位和参考汇率。"};
+  const old=existingId?accounts.find(c=>c.id===existingId):undefined;
+  if(existingId&&!old)return {ok:false,state,error:"找不到当前账户。"};
+  const name=customNameKey(currency.name);
+  if(isReservedWalletCurrencyName(name)||WALLET_CURRENCIES.some(n=>customNameKey(n)===name)||accounts.some(c=>c.id!==existingId&&customNameKey(c.name)===name))return {ok:false,state,error:"同名货币已存在。"};
+  if(old?.entries.length && (old.digits!==currency.digits || old.name!==currency.name || old.unit!==currency.unit))return {ok:false,state,error:"已有流水的币种不能修改名称、单位或小数位。"};
+  const item={...currency,id:old?.id ?? generateWalletId("custom"),entries:old?.entries ?? [],balanceMinor:old?.balanceMinor ?? 0,generationInitialized:old?.generationInitialized};
+  return saveWalletCustomEdit(state,{...state,customAccounts:old?accounts.map(c=>c.id===old.id?item:c):[...accounts,item]},ownerId,userIdentityId);
+}
+export function recordWalletCustomEntry(id:string,signedAmount:string,note:string,ownerId?:string,userIdentityId?:string):WalletPaymentResult {
+  const state=loadWalletState(ownerId,userIdentityId), accounts=state.customAccounts ?? [];
+  const c=accounts.find(a=>a.id===id), amountMinor=c && parseWalletCustomMinor(signedAmount,c.digits);
+  if(!c || !amountMinor)return {ok:false,state,error:"请输入符合此币种小数位的非零金额。"};
+  const balanceMinor=c.balanceMinor+amountMinor;
+  if(balanceMinor<0 || !Number.isSafeInteger(balanceMinor))return {ok:false,state,error:"金额超出账户范围。"};
+  const entry={id:generateWalletId("entry"),amountMinor,note:note.trim().slice(0,180),createdAt:new Date().toISOString()};
+  const next=accounts.map(a=>a.id===c.id?{...a,balanceMinor,entries:[entry,...a.entries]}:a);
+  return saveWalletCustomEdit(state,{...state,customAccounts:next},ownerId,userIdentityId);
+}
+
+/** One owner-scoped choice. A standard denomination also clears the custom
+ * preference, without deleting its independent funds or changing past receipts. */
+export function setWalletDefaultSettlementCurrency(choice:{standardCurrency:WalletCurrency}|{customId:string},ownerId?:string,userIdentityId?:string):WalletPaymentResult{
+  const state=loadWalletState(ownerId,userIdentityId);
+  if("customId" in choice){
+    if(!state.customAccounts?.some(c=>c.id===choice.customId))return {ok:false,state,error:"未找到这个账户的币种。"};
+    return saveWalletCustomEdit(state,{...state,preferredCustomAccountId:choice.customId},ownerId,userIdentityId);
+  }
+  const currency=choice.standardCurrency;
+  if(!WALLET_CURRENCIES.includes(currency))return {ok:false,state,error:"不支持的结算币种。"};
+  return saveWalletCustomEdit(state,{...state,preferredCustomAccountId:undefined,primaryCurrency:currency,
+    commonCurrencies:state.commonCurrencies?.filter(c=>c!==currency),
+    cards:state.cards.map(c=>({...c,bankLabel:walletBankForCurrencyChange(c.bankLabel,state.primaryCurrency,currency)}))
+  },ownerId,userIdentityId);
+}
+export function setWalletCustomPreference(id:string|null,ownerId?:string,userIdentityId?:string):WalletPaymentResult{
+  const state=loadWalletState(ownerId,userIdentityId);
+  return setWalletDefaultSettlementCurrency(id!==null?{customId:id}:{standardCurrency:state.primaryCurrency},ownerId,userIdentityId);
 }

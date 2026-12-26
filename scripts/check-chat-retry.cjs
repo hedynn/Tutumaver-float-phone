@@ -18,7 +18,8 @@ export { ensureSettingsStorageHydrated, saveApiConfigs, saveBindingConfig, loadB
 export { buildChatPromptMessages, generateChatCompletion, flattenCompletionResult, UnresolvedChatDraftError } from "./lib/chat-engine";
 export { saveStatusRegionConfig } from "./lib/chat-status-region";
 export { parseAIResponse } from "./lib/rich-message-parser";
-export { hydrateChatStorage, loadChatMessages, commitChatRetry, createResponseBatchId, getLatestCharacterStateValues, isSessionStreamingEnabled } from "./lib/chat-storage";`;
+export { isChatCustomMoneyData } from "./lib/chat-custom-money";
+export { hydrateChatStorage, loadChatMessages, pushChatMessageWithCustomWallet, commitChatRetry, createResponseBatchId, getLatestCharacterStateValues, isSessionStreamingEnabled } from "./lib/chat-storage";`;
 const mod = { exports: {} };
 new Function("module", "require", esbuild.buildSync({
   stdin: { contents: fixture, resolveDir: process.cwd() }, jsx: "automatic", bundle: true, platform: "node", write: false,

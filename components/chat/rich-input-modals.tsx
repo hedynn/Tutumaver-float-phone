@@ -6,6 +6,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { CallSttWarningDialog, hideCallSttWarningPermanently, isCallSttWarningHidden } from "./call-stt-warning-dialog";
 import { isAndroidBrowser } from "./voice-input-platform";
 import { loadWalletState } from "@/lib/wallet-storage";
+import { parseWalletCustomMinor } from "@/lib/wallet-custom-currency";
 
 // ── Photo Input Modal ─────────────────────────────
 
@@ -98,15 +99,21 @@ export function PhotoInputModal({ onSend, onClose }: PhotoInputModalProps) {
 interface RedPacketModalProps {
     mode: "red_packet" | "transfer";
     isGroup?: boolean;
-    onSend: (amount: number, label: string, count?: number, currency?: WalletCurrency) => void;
+    allowCustomCurrency?: boolean;
+    userIdentityId?: string;
+    onSend: (amount: number, label: string, count?: number, currency?: WalletCurrency, customCurrencyId?: string) => void;
     onClose: () => void;
 }
 
-export function RedPacketModal({ mode, isGroup, onSend, onClose }: RedPacketModalProps) {
+export function RedPacketModal({ mode, isGroup, allowCustomCurrency, userIdentityId, onSend, onClose }: RedPacketModalProps) {
     const [amount, setAmount] = useState("");
     const [label, setLabel] = useState("");
     const [count, setCount] = useState("1");
-    const [currency, setCurrency] = useState<WalletCurrency>(() => loadWalletState().primaryCurrency);
+    const [wallet] = useState(() => loadWalletState(undefined,userIdentityId));
+    const customAccounts = allowCustomCurrency ? wallet.customAccounts || [] : [];
+    const [currency, setCurrency] = useState<WalletCurrency>(() => customAccounts.find(c => c.id === wallet.preferredCustomAccountId)?.id || wallet.primaryCurrency);
+    const [amountError,setAmountError] = useState("");
+    const selectedCustom = customAccounts.find(c => c.id === currency);
 
     const isRedPacket = mode === "red_packet";
     const title = isRedPacket ? "发红包" : "转账";
@@ -115,6 +122,14 @@ export function RedPacketModal({ mode, isGroup, onSend, onClose }: RedPacketModa
     const color = isRedPacket ? "var(--c-redpacket)" : "var(--c-transfer)";
 
     const handleSend = () => {
+        if (selectedCustom) {
+            const minor = parseWalletCustomMinor(amount,selectedCustom.digits);
+            if (!minor || minor < 0) { setAmountError(`请输入正数，最多 ${selectedCustom.digits} 位小数。`); return; }
+            const countValue=isRedPacket?(isGroup?Math.max(1,parseInt(count,10)||1):1):undefined;
+            if(countValue && minor<countValue){setAmountError("总金额不足，每份至少需要一个最小货币单位。");return;}
+            onSend(minor / 10 ** selectedCustom.digits,label.trim() || defaultLabel,countValue,undefined,selectedCustom.id);
+            return;
+        }
         const parsed = parseFloat(amount);
         const num = currency === "KRW" || currency === "JPY" ? Math.round(parsed) : Math.round(parsed * 100) / 100;
         if (!num || num <= 0) return;
@@ -138,27 +153,30 @@ export function RedPacketModal({ mode, isGroup, onSend, onClose }: RedPacketModa
                 </div>
                 <div className="p-5 flex flex-col gap-3.5">
                     <label className="flex items-center justify-between ts-12">币种
-                        <select data-picker="inline" className="ui-input" value={currency} onChange={e => setCurrency(e.target.value as typeof currency)}>
+                        <select data-picker="inline" className="ui-input" value={currency} onChange={e => { setCurrency(e.target.value); setAmountError(""); }}>
                             <option value="CNY">人民币 CNY</option><option value="KRW">韩元 KRW</option><option value="JPY">日元 JPY</option><option value="USD">美元 USD</option><option value="EUR">欧元 EUR</option><option value="HKD">港币 HKD</option><option value="TWD">新台币 TWD</option><option value="AUD">澳元 AUD</option>
+                            {customAccounts.length > 0 && <optgroup label="自定义货币">{customAccounts.map(c => <option key={c.id} value={c.id}>{c.name}（{c.unit}）</option>)}</optgroup>}
                         </select>
                     </label>
                     <div>
                         <div className="ts-12 text-[var(--c-icon)] mb-1.5">金额</div>
                         <div className="flex items-center gap-2">
-                            <span
-                                className="ts-24 font-bold"
+                            {selectedCustom?.side !== "after" && <span
+                                className={selectedCustom ? "ts-18 font-bold max-w-[45%] break-all" : "ts-24 font-bold"}
                                 style={{ color }}
-                            >{({ CNY: "¥", KRW: "₩", JPY: "¥", USD: "$", EUR: "€", HKD: "HK$", TWD: "NT$", AUD: "A$" } as Record<string, string>)[currency] || currency}</span>
+                            >{selectedCustom?.unit || ({ CNY: "¥", KRW: "₩", JPY: "¥", USD: "$", EUR: "€", HKD: "HK$", TWD: "NT$", AUD: "A$" } as Record<string, string>)[currency] || currency}</span>}
                             <input
                                 value={amount}
-                                onChange={e => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-                                placeholder="0.00"
+                                onChange={e => { setAmount(e.target.value.normalize("NFKC").replace(/[^0-9.]/g, "")); setAmountError(""); }}
+                                placeholder={selectedCustom && !selectedCustom.digits ? "0" : selectedCustom?.digits === 1 ? "0.0" : "0.00"}
                                 type="text"
                                 inputMode="decimal"
-                                className="flex-1 py-2 border-none ts-28 font-bold outline-none text-center bg-transparent"
+                                className={`${selectedCustom ? "min-w-0 " : ""}flex-1 py-2 border-none ts-28 font-bold outline-none text-center bg-transparent`}
                                 style={{ borderBottom: `2px solid ${color}` }}
                                         />
+                            {selectedCustom?.side === "after" && <span className="ts-18 font-bold max-w-[45%] break-all" style={{color}}>{selectedCustom.unit}</span>}
                         </div>
+                        {amountError && <div role="alert" className="ts-12 mt-1 text-[var(--c-icon)]">{amountError}</div>}
                     </div>
                     {isRedPacket && isGroup && (
                         <div>

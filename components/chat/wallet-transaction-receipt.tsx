@@ -2,10 +2,11 @@
 
 import "@/styles/wallet-slips.css";
 import { balancedItems, fuelDetailFields, getReceiptMasthead, resolveFuelReceiptHeading, resolveSlip, slipFields, type Slip } from "@/lib/wallet-slip";
-import { Fragment, type CSSProperties, useEffect, useId, useRef } from "react";
+import { Fragment, type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
 import { splitBilingualText } from "@/lib/bilingual-text";
 import { formatCurrencyAmount } from "@/lib/wallet-storage";
+import { formatWalletCustomAmount, type WalletCustomEntry, type WalletCustomAccount } from "@/lib/wallet-custom-currency";
 import type { WalletCurrency, WalletTransaction } from "@/lib/wallet-types";
 import styles from "./wallet-transaction-receipt.module.css";
 import type { ChatPaymentReceiptProjection } from "@/lib/chat-payment-receipt";
@@ -264,7 +265,7 @@ function isAllowance(t: WalletTransaction) {
 
 function PersonalSlip({ payment, transaction, headingId, date, amount, number, accountName }: {
   payment?: ChatPaymentReceiptProjection;
-  transaction: WalletTransaction;
+  transaction: Pick<WalletTransaction, "amount" | "historicalDay" | "category" | "detail" | "title" | "receipt" | "originalCurrency" | "originalAmount" | "exchangeRate">;
   headingId: string;
   date: Date;
   amount: string;
@@ -317,8 +318,7 @@ function PersonalSlip({ payment, transaction, headingId, date, amount, number, a
   </article>;
 }
 
-export function WalletTransactionReceipt({ transaction, accountName, defaultCurrency, onClose, chatPayment }: Props) {
-  const headingId = useId();
+function ReceiptDialog({ headingId, onClose, paperClass, duo = false, children }: { headingId: string; onClose: () => void; paperClass: string; duo?: boolean; children: ReactNode }) {
   const paperRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const opener = document.activeElement;
@@ -327,7 +327,23 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
+  return (
+    <div className={styles.backdrop+" wallet-slips"+(duo?" duo":"")} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <section ref={paperRef} className={"paper "+paperClass} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={headingId} onKeyDown={event => {
+        if (event.key === "Escape") { event.stopPropagation(); onClose(); }
+        if (event.key !== "Tab") return;
+        const focusable = event.currentTarget.querySelectorAll<HTMLElement>("button, [tabindex='0']");
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.target === event.currentTarget || (event.shiftKey ? event.target === first : event.target === last)) {
+          event.preventDefault(); (event.shiftKey ? last : first)?.focus();
+        }
+      }}>{children}</section>
+    </div>
+  );
+}
 
+export function WalletTransactionReceipt({ transaction, accountName, defaultCurrency, onClose, chatPayment }: Props) {
+  const headingId = useId();
   const date = new Date(transaction.createdAt);
   const number = transaction.historicalDay ? transaction.id : transactionNumber(transaction.id, date);
   const currency = transaction.currency || defaultCurrency;
@@ -339,35 +355,49 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
   const sign = transaction.amount === 0 ? "" : transaction.amount > 0 && !creditCharge ? "+" : "−";
   const amount = `${sign}${absolute}`;
 
-  return (
-    <div
-      className={styles.backdrop+" wallet-slips"+(!personal && ["toll","florist"].includes(slip.type)?" duo":"")}
-      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
-    >
-      <section
-        ref={paperRef}
-        className={"paper "+(personal ? styles.personalPaper : paperTypes[slip.type])}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={headingId}
-        onKeyDown={event => {
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            onClose();
-          }
-          if (event.key !== "Tab") return;
-          const focusable = event.currentTarget.querySelectorAll<HTMLElement>("button, [tabindex='0']");
-          const first = focusable[0];
-          const last = focusable[focusable.length - 1];
-          if (event.target === event.currentTarget || (event.shiftKey ? event.target === first : event.target === last)) {
-            event.preventDefault();
-            (event.shiftKey ? last : first)?.focus();
-          }
-        }}
-      >
-        {personal ? <PersonalSlip payment={chatPayment} {...{transaction, headingId, date, amount, number, accountName}}/> : <PrintedSlip {...{slip, transaction, currency, number, accountName, headingId, amount}} time={transaction.historicalDay || (Number.isNaN(date.getTime())?"—":date.toLocaleString("zh-CN",{hour12:false}))}/>}
-      </section>
-    </div>
-  );
+  return <ReceiptDialog headingId={headingId} onClose={onClose} paperClass={personal ? styles.personalPaper : paperTypes[slip.type]} duo={!personal && ["toll","florist"].includes(slip.type)}>
+    {personal ? <PersonalSlip payment={chatPayment} {...{transaction, headingId, date, amount, number, accountName}}/> : <PrintedSlip {...{slip, transaction, currency, number, accountName, headingId, amount}} time={transaction.historicalDay || (Number.isNaN(date.getTime())?"—":date.toLocaleString("zh-CN",{hour12:false}))}/>}
+  </ReceiptDialog>;
+}
+
+/** Render a proven custom chat ledger row without creating a synthetic fiat transaction. */
+export function WalletCustomEntryReceipt({ entry, account, onClose }: { entry: WalletCustomEntry; account: WalletCustomAccount; onClose: () => void }) {
+  const headingId = useId();
+  const metadata = entry.chat;
+  const money = metadata?.money || account;
+  const date = new Date(entry.createdAt);
+  const number = entry.historicalDay ? entry.id : transactionNumber(entry.id, date);
+  const amount = (entry.amountMinor > 0 ? "+" : "−") + formatWalletCustomAmount(money, Math.abs(entry.amountMinor));
+  // Only use chat styling when an actual ledger reference records its media kind and denomination.
+  if (metadata?.money && metadata.mediaType) {
+    const awardCount = metadata.groupAwards?.length || 0;
+    const groupStatus = metadata.money.groupId && metadata.action === "send"
+      ? metadata.groupReturned ? (awardCount ? "余额已退回" : "已退回")
+        : awardCount === (metadata.money.groupCount || 1) ? "已领取"
+        : awardCount ? "部分领取" : "已发出"
+      : undefined;
+    const payment: ChatPaymentReceiptProjection = {
+      type: metadata.mediaType, sender: metadata.payerName, recipient: metadata.recipientName, note: metadata.note,
+      status: groupStatus || (metadata.action === "refund" ? "已退回" : metadata.action === "claim" ? (metadata.mediaType === "red_packet" ? "已领取" : "已收款") : "已支出"),
+    };
+    const display = { amount: entry.amountMinor, title: entry.title || "", category: entry.category || "", detail: entry.note };
+    return <ReceiptDialog headingId={headingId} onClose={onClose} paperClass={styles.personalPaper}>
+      <PersonalSlip payment={payment} transaction={display} headingId={headingId} date={date} amount={amount} number={number} accountName={money.name}/>
+    </ReceiptDialog>;
+  }
+  const title = entry.title || (entry.amountMinor > 0 ? "收入记录" : "支出记录");
+  const receipt = entry.receipt;
+  const fields = receipt ? Object.entries(slipFields[receipt.type] || {}).filter(([key]) => typeof receipt[key] === "string" && !!String(receipt[key]).trim()) : [];
+  const time = entry.historicalDay || (Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN", {hour12:false}));
+  const row = (label:string, value:string) => <div className="line"><span>{label}</span><span>{value}</span></div>;
+  return <ReceiptDialog headingId={headingId} onClose={onClose} paperClass="general">
+    <article className="ticket"><h2 id={headingId}>{title}</h2>
+      {entry.category && row("分类", entry.category)}{row("交易时间",time)}{row("关联账户",account.name)}
+      {fields.map(([key,label]) => <Fragment key={key}>{row(label, String(receipt?.[key]))}</Fragment>)}
+      {entry.note && <p className={styles.customEntryNote}>{entry.note}</p>}
+      {entry.detail && entry.detail !== entry.note && <p className={styles.customEntryNote}>{entry.detail}</p>}
+      <div className="sum">{row("交易金额",amount)}</div>
+      {row("交易单号", number)}
+    </article>
+  </ReceiptDialog>;
 }

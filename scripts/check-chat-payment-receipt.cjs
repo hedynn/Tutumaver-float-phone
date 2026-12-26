@@ -7,6 +7,13 @@ new Function("require", "module", "exports", ts.transpileModule(fs.readFileSync(
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
 }).outputText)(id=>id==="./wallet-storage"?{roundWalletMoney:(value,currency)=>Math.round(value*(["JPY","KRW"].includes(currency)?1:100))/(["JPY","KRW"].includes(currency)?1:100)}:require(id),moduleShim,moduleShim.exports);
 const { chatPaymentReceiptKind, buildChatPaymentReceipt: project } = moduleShim.exports;
+function loadReal(file, mappings = {}) {
+  const m = {exports:{}};
+  new Function("require", "module", "exports", ts.transpileModule(fs.readFileSync(path.join(__dirname,"../",file),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id => Object.hasOwn(mappings,id) ? mappings[id] : require(id),m,m.exports);
+  return m.exports;
+}
+const customMoney = loadReal("lib/chat-custom-money.ts",{"./wallet-custom-currency":loadReal("lib/wallet-custom-currency.ts",{"./wallet-slip":loadReal("lib/wallet-slip.ts")})});
+
 
 const tx = { id:"debit", cardId:"original", title:"发转账", amount:-520, kind:"payment", category:"转账", currency:"CNY", relatedMessageId:"message", source:"app" };
 const session = {id:"s", contactId:"character"};
@@ -72,6 +79,7 @@ console.log("Chat payment receipts: exact linked transfer and group red-packet d
     resolveUserIdentity:()=>({id:activeId}), chatContactDisplayName:()=>"原角色名",
     isChatWalletRetryBusy:()=>false, isCanceledChatWalletCard:()=>false, loadChatMessages:()=>[current],
     sameChatValue:Object.is, walletCurrency:x=>x, formatCurrencyAmount:String,
+    chatCustomMoneyAmountLabel:customMoney.chatCustomMoneyAmountLabel,isChatCustomMoneyData:customMoney.isChatCustomMoneyData,
     updateMessageMediaData:write,updateMessageMediaStatus:write,
   };
   const show = new Function(...Object.keys(scope),modal+"\nreturn MediaDetailModal;")(...Object.values(scope));

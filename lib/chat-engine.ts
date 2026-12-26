@@ -21,6 +21,7 @@ import { translateGeneratedContent } from "./content-translation";
 import { createSseJsonParser } from "./sse-json";
 import { loadCharacters } from "./character-storage";
 import { loadWalletState, formatCurrencyAmount, getWalletCurrencyBalance, getWalletVisibleCurrencies } from "./wallet-storage";
+import { chatCustomMoneyPrompt } from "./chat-custom-money";
 import { loadSms } from "./sms-storage";
 import { buildScreenEffectPromptHint } from "./chat-screen-effects";
 import { emitChatPluginEvent, runChatPluginTransform } from "./chat-plugin-hooks";
@@ -2376,8 +2377,10 @@ export async function buildChatPromptMessages(
         });
     }
     const senderWallet = loadWalletState(character.id);
-    llmMessages.push({ role: "system", content: `如果自然聊天中发送转账或红包，使用角色的钱包设定：默认结算币种 ${senderWallet.primaryCurrency}，其他常用币种 ${(senderWallet.commonCurrencies || []).join("、") || "无"}。发送时务必在富媒体金额中写出实际币种 ISO（例如 [转账:KRW 1000:留言]），金额与币种必须对应真实扣款，绝不省略 ISO 或默认假定人民币。角色当前可用资金：${getWalletVisibleCurrencies(senderWallet).map(currency => `${currency} ${formatCurrencyAmount(getWalletCurrencyBalance(senderWallet, currency), currency)}`).join("；")}。币种随人物所在地和场景选择，不得超过可用余额。` });
+    llmMessages.push({ role: "system", content: `如果自然聊天中发送法币转账或红包，钱包的法币默认是 ${senderWallet.primaryCurrency}，其他常用币种 ${(senderWallet.commonCurrencies || []).join("、") || "无"}。使用法币时务必在富媒体金额中写出实际币种 ISO（例如 [转账:KRW 1000:留言]）；若下方已设定默认自定义货币，遵守该设定，不把这里的法币默认当成允许替换的备选。金额与币种必须对应实际扣款，绝不省略币种或默认假定人民币。角色当前可用法币：${getWalletVisibleCurrencies(senderWallet).map(currency => `${currency} ${formatCurrencyAmount(getWalletCurrencyBalance(senderWallet, currency), currency)}`).join("；")}。币种随人物所在地和场景选择，不得超过可用余额。` });
     if (!session.isGroup && resolvedAppId === "chat" && !(effectiveAppTags ?? []).includes("voice") && !(effectiveAppTags ?? []).includes("video")) {
+        const customCurrencyPrompt = chatCustomMoneyPrompt(senderWallet);
+        if (customCurrencyPrompt) llmMessages.push({role:"system",content:customCurrencyPrompt});
         llmMessages.push({ role: "system", content: [
             "若确实自发给用户送礼，必须输出 [礼物:具体商品名:ISO 币种金额]，例如 [礼物:Samsung 笔记本电脑:KRW 1300000]。收到即送达；价格应符合人物消费能力且会从角色钱包实际扣款。品牌可用当地名称，商品描述用中文。不要输出没有价格的旧礼物格式。",
             session.allowCharacterTakeout && session.userTakeoutLocation?.trim() && session.characterTakeoutLocation?.trim()

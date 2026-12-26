@@ -7,16 +7,18 @@ const editor=load('components/chat/wallet-fixed-rule-editor.tsx',{'@/lib/wallet-
 const reset=load('components/chat/wallet-reset-control.tsx',{'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-tools.module.css':css});
 const banks=load('lib/wallet-bank-labels.ts',{});
 const bankCard=load('components/chat/wallet-bank-card.tsx',{'./wallet-bank-card.module.css':css});
-const role=load('components/chat/wallet-role-setup.tsx',{'@/lib/wallet-bank-labels':banks,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-fixed-rule-editor':editor});
+const customCurrency=load('lib/wallet-custom-currency.ts',{'./wallet-slip':load('lib/wallet-slip.ts',{})});
+const custom=load('components/chat/wallet-custom-currencies.tsx',{'./wallet-bank-card':bankCard,'./wallet-custom-currencies.module.css':css,'@/lib/wallet-custom-currency':customCurrency,'@/lib/wallet-currency-recommendations':{suggestWalletCurrencies:()=>[]},'@/lib/wallet-storage':storage});
+const role=load('components/chat/wallet-role-setup.tsx',{'@/lib/wallet-bank-labels':banks,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-fixed-rule-editor':editor,'./wallet-custom-currencies':custom});
 const receipt=load('components/chat/wallet-transaction-receipt.tsx', {
   '@/styles/wallet-slips.css':{}, '@/lib/wallet-slip':load('lib/wallet-slip.ts',{}),
   '@/lib/bilingual-text':load('lib/bilingual-text.ts',{}),
-  '@/lib/wallet-storage':storage,
+  '@/lib/wallet-storage':storage,'@/lib/wallet-custom-currency':customCurrency,
   '@/components/checkphone/checkphone-bilingual-text':{CheckPhoneBilingualText:({text})=>React.createElement('span',null,text)},
   './wallet-transaction-receipt.module.css':css,
 });
 const paymentReceipt=load('lib/chat-payment-receipt.ts',{'./wallet-storage':{roundWalletMoney:(n,c)=>Math.round(n*100)/100}});
-const panel=load('components/chat/wallet-panel.tsx',{'@/lib/chat-storage':{projectLegacyChatPaymentDetail:async tx=>{legacyDetailCalls++;return tx.detail;},projectChatPaymentReceipt:async tx=>receiptDeferred?await receiptDeferred:paymentReceipt.chatPaymentReceiptKind(tx)?{type:paymentReceipt.chatPaymentReceiptKind(tx)}:undefined},'@/lib/chat-payment-receipt':paymentReceipt,'@/lib/settings-storage':{peekGlobalWalletIdentityId:()=> 'user-one'},'./wallet-card-snap':load('components/chat/wallet-card-snap.ts',{}),'@/lib/wallet-bank-labels':banks,'./wallet-transaction-receipt':receipt,'./wallet-ledger.module.css':css,'./wallet-bank-card':bankCard,'./wallet-bank-card.module.css':css,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'@/lib/character-storage':{CHARACTERS_UPDATED_EVENT:'chars',loadCharacters:()=>[{id:'a',name:'角色A'}]},'@/lib/ytb-runtime':{withdrawYtbIncome(){}},'./wallet-role-setup':role,'./wallet-fixed-rule-editor':editor,'./wallet-reset-control':reset});
+const panel=load('components/chat/wallet-panel.tsx',{'@/lib/chat-storage':{projectLegacyChatPaymentDetail:async tx=>{legacyDetailCalls++;return tx.detail;},projectChatPaymentReceipt:async tx=>receiptDeferred?await receiptDeferred:paymentReceipt.chatPaymentReceiptKind(tx)?{type:paymentReceipt.chatPaymentReceiptKind(tx)}:undefined},'@/lib/chat-payment-receipt':paymentReceipt,'@/lib/settings-storage':{peekGlobalWalletIdentityId:()=> 'user-one'},'./wallet-card-snap':load('components/chat/wallet-card-snap.ts',{}),'@/lib/wallet-bank-labels':banks,'./wallet-transaction-receipt':receipt,'./wallet-ledger.module.css':css,'./wallet-bank-card':bankCard,'./wallet-custom-currencies':custom,'./wallet-bank-card.module.css':css,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'@/lib/character-storage':{CHARACTERS_UPDATED_EVENT:'chars',loadCharacters:()=>[{id:'a',name:'角色A'}]},'@/lib/ytb-runtime':{withdrawYtbIncome(){}},'./wallet-role-setup':role,'./wallet-fixed-rule-editor':editor,'./wallet-reset-control':reset});
 const app=createRoot(document.getElementById('root'));const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text);const click=el=>React.act(()=>el.click());
 (async()=>{
  React.act(()=>app.render(React.createElement(panel.WalletPanel,{onBack(){}})));click(document.querySelector('[aria-label="钱包设置"]'));

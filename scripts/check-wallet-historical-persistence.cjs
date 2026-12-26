@@ -11,14 +11,14 @@ window.addEventListener("local-storage-failure",()=>notices++);
 function load(file,mocks){const m={exports:{}};new Function("require","module","exports",ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(id=>Object.hasOwn(mocks,id)?mocks[id]:require(id),m,m.exports);return m.exports;}
 let apiCalls=0, withdrawals=0;
 const names=[{id:"role",name:"程野",persona:"独立虚构账户"}];
-const settings={loadBindingConfig:()=>({globalDefaults:{userIdentityId:"user"}}),loadUserIdentities:()=>[{id:"user",name:"小嘉"}],resolveUserIdentity:()=>({id:"user",name:"小嘉"}),loadApiConfigs:()=>[],loadPresets:()=>[],resolveBinding:()=>({})};
+const settings={loadWorldBooks:()=>[],loadBindingConfig:()=>({globalDefaults:{userIdentityId:"user"}}),loadUserIdentities:()=>[{id:"user",name:"小嘉"}],resolveUserIdentity:()=>({id:"user",name:"小嘉"}),loadApiConfigs:()=>[],loadPresets:()=>[],resolveBinding:()=>({})};
 const kvBundle=require("esbuild").buildSync({stdin:{resolveDir:process.cwd(),contents:'export * from "./lib/kv-db";'},bundle:true,platform:"node",packages:"external",write:false}).outputFiles[0].text;
 function instance(){
   const kvModule={exports:{}};
   new Function("module","require",kvBundle)(kvModule,require);
   const kv=kvModule.exports,rules=load("lib/wallet-fixed-rules.ts",{}),slip=load("lib/wallet-slip.ts",{});
-  const storage=load("lib/wallet-storage.ts",{"./wallet-slip":slip,"./wallet-bank-labels":load("lib/wallet-bank-labels.ts",{}),"./wallet-fixed-rules":rules,"./kv-db":kv,"./settings-storage":settings});
-  const life=load("lib/wallet-life-generation.ts",{"./wallet-slip":slip,"./wallet-storage":storage,"./wallet-fixed-rules":rules,"./settings-storage":settings,"./character-storage":{loadCharacters:()=>names},"./chat-storage":{loadChatSessions:()=>[],loadChatContacts:()=>[],loadChatMessages:()=>[],getChatMessagePreview:()=>""},"./calendar-storage":{loadCalendarWeekPlan:()=>({items:[]})},"./calendar-utils":{getWeekStartIso:()=>""},"./ytb-runtime":{withdrawYtbIncome(){withdrawals++}},"./chat-engine":{sendLLMRequest(){apiCalls++;throw Error("unexpected network")}}});
+  const storage=load("lib/wallet-storage.ts",{"./wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),"./wallet-slip":slip,"./wallet-bank-labels":load("lib/wallet-bank-labels.ts",{}),"./wallet-fixed-rules":rules,"./kv-db":kv,"./settings-storage":settings});
+  const life=load("lib/wallet-life-generation.ts",{"./wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),"./llm-prompt-assembler":{isWorldBookEntryActivated(){throw Error("Unexpected worldbook activation in unbound fixture");}},"./wallet-slip":slip,"./wallet-storage":storage,"./wallet-fixed-rules":rules,"./settings-storage":settings,"./character-storage":{loadCharacters:()=>names},"./chat-storage":{loadChatSessions:()=>[],loadChatContacts:()=>[],loadChatMessages:()=>[],getChatMessagePreview:()=>""},"./calendar-storage":{loadCalendarWeekPlan:()=>({items:[]})},"./calendar-utils":{getWeekStartIso:()=>""},"./ytb-runtime":{withdrawYtbIncome(){withdrawals++}},"./chat-engine":{sendLLMRequest(){apiCalls++;throw Error("unexpected network")}}});
   return {kv,storage,life};
 }
 const day=n=>{const dt=new Date();dt.setDate(dt.getDate()+n);return [dt.getFullYear(),String(dt.getMonth()+1).padStart(2,"0"),String(dt.getDate()).padStart(2,"0")].join("-");};

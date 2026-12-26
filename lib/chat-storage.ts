@@ -20,13 +20,15 @@ import {
     initChatDb,
     dbPutMessage, dbDeleteMessage, dbDeleteMessagesBySession, dbDeleteMessagesByIds,
     dbPutMessages, dbPutSessions, dbPutContacts, dbDeleteSession,
-    dbReplaceContacts, dbReplaceSessions, dbBulkPutMessages, dbCommitReplyEdit, StaleChatRetryError, sameChatValue, isChatWalletRecoveryRequired, waitForChatWalletRetry,
+    dbReplaceContacts, dbReplaceSessions, dbBulkPutMessages, dbCommitReplyEdit, dbCommitCustomWalletCard, flushPendingChatMessages, StaleChatRetryError, sameChatValue, isChatWalletRecoveryRequired, waitForChatWalletRetry,
 } from "./chat-db";
 import { loadUserIdentities, resolveUserIdentity } from "./settings-storage";
 import { loadCharacters } from "./character-storage";
 import { updateChatCharacterProfile } from "./chat-profile-storage";
 import { kvGet, kvSet, registerKvMigration, WalletRetryRecoveryRequiredError } from "./kv-db";
-import { assertRetryCardsUnsettled, createChatRetryWalletPlan, isCanceledChatWalletCard, recordWalletPayment, walletCurrency, formatCurrencyAmount, WALLET_CURRENCIES } from "./wallet-storage";
+import { assertRetryCardsUnsettled, createChatRetryWalletPlan, isCanceledChatWalletCard, loadWalletState, recordWalletPayment, stageChatCustomPayment, planCustomCardSettlement, walletCurrency, formatCurrencyAmount, WALLET_CURRENCIES, type ChatCustomDebitInput } from "./wallet-storage";
+import { chatWalletPartyKey, isChatCustomMoneyData, type ChatWalletParty } from "./chat-custom-money";
+import { chatWalletPartyFromKey, normalizeWalletCustomMoney, type WalletCustomMoney } from "./wallet-custom-currency";
 import { currentLetters, TimeLettersReplyRejectedError } from "./time-letters-events";
 import { emitChatPluginEvent, runChatPluginTransformSync } from "./chat-plugin-hooks";
 import { parseAIResponse } from "./rich-message-parser";
@@ -239,6 +241,10 @@ export type ChatMessage = {
         walletRefundTransactionId?: string; // 被拒收/退回时退款流水
         walletDepositTransactionId?: string; // 领取红包/转账时入账流水
         currency?: WalletCurrency;
+        walletExpectedIdentity?: string | null; // In-flight requesting persona, not a model-supplied field.
+        currencyUnspecified?: true; // Historical bare-number marker; never default to fiat over an explicit custom preference.
+        customCurrencyId?: string; // Untrusted choice; resolved against sender wallet before debit.
+        walletCustomMoney?: WalletCustomMoney; // Frozen minor units and bound wallet parties.
         giftSource?: "shopping" | "takeout" | "warehouse";
         shoppingGiftId?: string; // 购物订单中的可送礼物实例 ID
         giftOrderId?: string;    // 礼物来源订单 ID
@@ -1551,6 +1557,7 @@ export function createGroupSession(groupName: string, participantIds: string[], 
 
 export function deleteChatSession(sessionId: string) {
     assertChatWalletSessionWritable(sessionId);
+    assertChatSessionCanRemovePendingPayments(sessionId);
     const sessions = loadChatSessions();
     const filtered = sessions.filter(s => s.id !== sessionId);
     saveChatSessions(filtered);
@@ -1701,8 +1708,11 @@ function prepareChatMessage(msg: ChatMessageDraft, order: number, history?: read
     if (paymentSession?.isGroup && newMsg.mediaType === "transfer" && newMsg.role === "assistant") {
         const identity = resolveUserIdentity(undefined, "group_chat");
         const name = newMsg.mediaData?.recipientName;
-        const recipient = loadCharacters().find(c => paymentSession.participantIds?.includes(c.id) && c.name === name);
+        const matching = loadCharacters().filter(c => paymentSession.participantIds?.includes(c.id) && c.name === name);
+        const recipient = matching[0];
         const toUser = !paymentSession.isSpectator && !!name && [identity?.name, "你", "用户", "{{user}}"].includes(name);
+        if (isChatCustomMoneyData(newMsg.mediaData) && matching.length + Number(toUser) !== 1)
+            return { message: { ...newMsg, content: "转账未成功：请明确唯一的群收款人。", mediaType: undefined, mediaData: undefined } };
         if (!recipient && !toUser) return { message: { ...newMsg, content: "", mediaType: undefined, mediaData: undefined, status: "rejected" }, discard: true };
         newMsg.mediaData = { ...newMsg.mediaData, senderName: newMsg.senderName,
             recipientId: recipient?.id || `user:${identity?.id || "default"}`, recipientName: recipient?.name || identity?.name || "你" };
@@ -1860,10 +1870,80 @@ export async function projectLegacyChatPaymentDetail(transaction: WalletTransact
     } catch { return fallback; }
 }
 
-function chargeAssistantCard(newMsg: ChatMessage, paymentSession: ChatSession | undefined, pay: typeof recordWalletPayment): void {
+type CustomChatCharge=(input:ChatCustomDebitInput)=>Pick<ReturnType<typeof stageChatCustomPayment>,"ok"|"error"|"debitId"|"money">;
+
+function chargeCustomChatCard(message: ChatMessage, session: ChatSession | undefined, pay: CustomChatCharge): boolean {
+    const d = message.mediaData;
+    if (!d || !isChatCustomMoneyData(d)) return false;
+    const userSends = message.role === "user";
+    const packet = message.mediaType === "red_packet";
+    const cardName = packet ? "红包" : "转账";
+    const fail = (error: string) => {
+        if (userSends) throw new Error(error);
+        message.content = `${message.content ? message.content + "\n" : ""}${cardName}未成功：${error}`;
+        message.mediaType = undefined;
+        message.mediaData = undefined;
+        return true;
+    };
+    if (!session || (message.role !== "user" && message.role !== "assistant") || (message.mediaType !== "transfer" && !packet) || (packet && !session.isGroup && (d.count ?? 1) !== 1))
+        return fail("无法核对这张自定义货币聊天卡片。");
+    if (message.status === "rejected") return true;
+    const roleId = userSends ? session.contactId : message.senderCharacterId || session.contactId;
+    if (session.isGroup ? (!userSends && !session.participantIds?.includes(roleId)) || (userSends && session.isSpectator) : roleId !== session.contactId)
+        return fail("无法核对付款身份。");
+    const identity = resolveUserIdentity(session.isGroup ? undefined : session.contactId, session.isGroup ? "group_chat" : "chat");
+    if(d.walletExpectedIdentity!==undefined&&d.walletExpectedIdentity!==(identity?.id??null))return fail("聊天身份已切换，款项未发送。");
+    const user = {userIdentityId: userSends ? d.userIdentityId || identity?.id : identity?.id};
+    if (userSends && user.userIdentityId !== identity?.id) return fail("聊天身份已变化，请重新打开聊天。");
+    const role = {ownerId: roleId};
+    const payer = userSends ? user : role;
+    const receiver = userSends ? role : user;
+    const characters = loadCharacters();
+    const roleName = characters.find(c => c.id === roleId)?.name || "角色";
+    const userName = identity?.name || "用户";
+    if (d.walletTransactionId || d.walletCustomMoney || !d.customCurrencyId) return fail("不能重放自定义货币卡片。");
+    const userKey=chatWalletPartyKey(user);
+    let recipient=chatWalletPartyKey(receiver);
+    let recipientName=userSends ? roleName : userName;
+    let group:Pick<WalletCustomMoney,"groupId"|"groupRecipients"|"groupCount">|undefined;
+    if (session.isGroup) {
+        const members=[...new Set(session.participantIds || [])];
+        if (packet) {
+            group={groupId:session.id,groupCount:d.count??1,groupRecipients:[...members.map(ownerId=>chatWalletPartyKey({ownerId})),...(session.isSpectator?[]:[userKey])]};
+            recipient="";
+            recipientName=session.groupName || "群聊";
+        } else {
+            group={groupId:session.id};
+            const target=d.recipientId;
+            if (!target) return fail("请指定实际的群收款人。");
+            if (target===userKey&&!session.isSpectator) { recipient=userKey;recipientName=userName; }
+            else if(members.includes(target)) { recipient=chatWalletPartyKey({ownerId:target});recipientName=characters.find(c=>c.id===target)?.name||d.recipientName||"群成员"; }
+            else return fail("收款人不属于这个群聊。");
+        }
+    }
+    const payerName=userSends ? userName : roleName;
+    const result = pay({...payer, accountId:d.customCurrencyId, amount:Number(d.amount), messageId:message.id,
+        recipient:recipient||undefined, note:`${payerName}向${recipientName}${packet ? "发红包" : "转账"}`, createdAt:message.createdAt,
+        mediaType:packet?"red_packet":"transfer",payerName,recipientName,cardNote:d.label,group});
+    if (!result.ok || !result.debitId || !result.money) return fail(result.error || "自定义货币扣款失败。");
+    const {walletExpectedIdentity: _identityGuard,...boundData}=d;
+    message.mediaData = {...boundData, currency:undefined, walletCustomMoney:result.money, walletTransactionId:result.debitId};
+    return true;
+}
+
+function chargeAssistantCard(newMsg: ChatMessage, paymentSession: ChatSession | undefined, pay: typeof recordWalletPayment, payCustom: CustomChatCharge): void {
     const moneyCard = newMsg.role === "assistant" && ["transfer", "red_packet", "gift"].includes(newMsg.mediaType || "");
     if (moneyCard && isCanceledChatWalletCard(newMsg.senderCharacterId || paymentSession?.contactId, newMsg.id, newMsg.mediaData?.walletTransactionId)) {
         newMsg.content = "这张聊天卡片已经重回撤销。";
+        newMsg.mediaType = undefined;
+        newMsg.mediaData = undefined;
+        return;
+    }
+    if (chargeCustomChatCard(newMsg, paymentSession, payCustom)) return;
+    if (newMsg.role === "assistant" && paymentSession && newMsg.status !== "rejected"
+        && (newMsg.mediaType === "transfer" || newMsg.mediaType === "red_packet") && newMsg.mediaData?.currencyUnspecified
+        && loadWalletState(newMsg.senderCharacterId || paymentSession.contactId).preferredCustomAccountId) {
+        newMsg.content = `${newMsg.mediaType === "red_packet" ? "红包" : "转账"}未成功：已设置自定义货币，请明确币种。`;
         newMsg.mediaType = undefined;
         newMsg.mediaData = undefined;
         return;
@@ -1919,21 +1999,26 @@ export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
     const { message: newMsg, discard } = prepareChatMessage(msg, getNextMessageOrder(msg.sessionId));
     if (discard) return newMsg;
     const paymentSession = _sessionsCache.find(item => item.id === newMsg.sessionId);
-    chargeAssistantCard(newMsg, paymentSession, recordWalletPayment);
+    chargeAssistantCard(newMsg, paymentSession, recordWalletPayment, () => ({ok:false,error:"此入口不能安全结算自定义货币。"}));
+    return publishPreparedMessage(newMsg, paymentSession);
+}
 
+function publishPreparedMessage(newMsg:ChatMessage,paymentSession?:ChatSession,alreadyCommitted=false):ChatMessage {
     if (newMsg.role === "user" && newMsg.mediaType === "sticker" && newMsg.status !== "rejected" && paymentSession) {
         const recipients = paymentSession.isGroup ? paymentSession.participantIds || [] : [paymentSession.contactId];
         rememberReceivedSticker(recipients, newMsg.mediaData?.label || newMsg.content, newMsg.mediaData?.stickerUrl);
     }
     const { memoryPrevious, memoryUser } = memoryContext(newMsg.sessionId, _messagesCache);
     appendCachedMessage(newMsg);
-    dbPutMessage(newMsg,()=>commitChatMemory(newMsg,_sessionsCache.find(s=>s.id===newMsg.sessionId),memoryPrevious,memoryUser?.id));
+    const commitMemory=()=>commitChatMemory(newMsg,_sessionsCache.find(s=>s.id===newMsg.sessionId),memoryPrevious,memoryUser?.id);
+    if(alreadyCommitted)commitMemory();
+    else dbPutMessage(newMsg,commitMemory);
     applyCommittedMessageEffects(newMsg);
     // Auto update session last message only for records that can produce a list preview.
     // 优化：直接增量更新内存会话缓存并异步写单条，避免每次发送都走 loadChatSessions +
     // saveChatSessions 触发全量会话预览重算（会话/消息多了以后会明显卡顿）。
     const preview = getChatMessagePreview(newMsg);
-    const sessIdx = _sessionsCache.findIndex(s => s.id === msg.sessionId);
+    const sessIdx = _sessionsCache.findIndex(s => s.id === newMsg.sessionId);
     if (sessIdx !== -1 && isSessionPreviewCandidate(newMsg)) {
         const target = _sessionsCache[sessIdx];
         target.lastMessageId = newMsg.id;
@@ -1950,7 +2035,7 @@ export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
     } else if (sessIdx === -1) {
         // 缓存未命中（极端情况）：回退全量路径，保证列表预览仍会刷新
         const sessions = loadChatSessions();
-        const idx2 = sessions.findIndex(s => s.id === msg.sessionId);
+        const idx2 = sessions.findIndex(s => s.id === newMsg.sessionId);
         if (idx2 !== -1 && isSessionPreviewCandidate(newMsg)) {
             sessions[idx2].lastMessageId = newMsg.id;
             if (preview) sessions[idx2].lastMessagePreview = preview;
@@ -1969,6 +2054,106 @@ export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
     dispatchPersistedMessage(newMsg);
     return newMsg;
 }
+
+let customWalletQueue:Promise<unknown>=Promise.resolve();
+
+/** Only these custom money cards use the durable chat/ledger insert path. */
+export async function pushChatMessageWithCustomWallet(draft:ChatMessageDraft,isActive:()=>boolean=()=>true):Promise<ChatMessage> {
+    if(!isChatCustomMoneyData(draft.mediaData))return pushChatMessage(draft);
+    const next=customWalletQueue.then(async()=>{
+        if(!isActive())throw new Error("本轮生成已停止，款项未发送。");
+        assertChatWalletSessionWritable(draft.sessionId);
+        const order=getNextMessageOrder(draft.sessionId);
+        const {message,discard}=prepareChatMessage(draft,order);
+        if(discard)return message;
+        const session=_sessionsCache.find(row=>row.id===draft.sessionId);
+        const resolveIdentity=()=>resolveUserIdentity(session?.isGroup?undefined:session?.contactId,session?.isGroup?"group_chat":"chat")?.id;
+        const identity=resolveIdentity();
+        const boundIdentity=draft.mediaData?.walletExpectedIdentity;
+        if(boundIdentity!==undefined&&boundIdentity!==(identity??null))throw new Error("聊天身份已切换，款项未发送。");
+        let staged:ReturnType<typeof stageChatCustomPayment>|undefined;
+        // A preset or plugin may rewrite a draft during preparation. A request
+        // to send custom money must never fall through to fiat settlement.
+        if(draft.mediaData?.customCurrencyId!==message.mediaData?.customCurrencyId ||
+            !chargeCustomChatCard(message,session,input=>{staged=stageChatCustomPayment(input);return staged;})){
+            const error="自定义货币标识已变化，款项未发送。";
+            if(message.role==="user")throw new Error(error);
+            if(message.mediaType||!message.content.trim())message.content=error;
+            message.mediaType=undefined;message.mediaData=undefined;
+        }
+        if(!staged?.edit || !session)return publishPreparedMessage(message,session);
+        const planned=staged;
+        committingWalletSessions.set(session.id,structuredClone(session));
+        try {
+            const assertCurrent=()=>{
+                const current=_sessionsCache.find(row=>row.id===session.id);
+                if(!isActive()||!current||current.contactId!==session.contactId||current.isGroup!==session.isGroup||current.isSpectator!==session.isSpectator||
+                    !sameChatValue(current.participantIds,session.participantIds)||getNextMessageOrder(session.id)!==order||resolveIdentity()!==identity)
+                    throw new Error("聊天或身份已变化，款项未发送。");
+            };
+            await dbCommitCustomWalletCard(null,message,[planned.edit!],assertCurrent,()=>{
+                try{publishPreparedMessage(message,session,true);}catch(error){console.warn("[Chat] custom card post-commit notification failed",error);}
+                planned.notify?.();
+            });
+            return message;
+        } finally {committingWalletSessions.delete(session.id);}
+    });
+    customWalletQueue=next.catch(()=>{});
+    return next;
+}
+
+/** Re-read in each queued operation; browser-wide exclusivity and exact disk
+ * revisions ensure no partial award, stale refund, or repeated claim. */
+export function settleCustomMoneyCard(message:ChatMessage,actor:ChatWalletParty,action:"claim"|"refund",actorName:string):Promise<{message?:ChatMessage;error?:string;amount?:number}> {
+    const next=customWalletQueue.then(async()=>{
+        let locked=false;
+        try {
+            assertChatWalletSessionWritable(message.sessionId);
+            const session=_sessionsCache.find(row=>row.id===message.sessionId);
+            const latest=_messagesCache.find(row=>row.id===message.id&&row.sessionId===message.sessionId);
+            const data=latest?.mediaData, money=data?.walletCustomMoney;
+            if(!session||!latest||!data||!money||(session.isGroup?money.groupId!==session.id:!!money.groupId)||!data.walletTransactionId||
+                latest.status==="rejected"||latest.isRetracted||data.status!=="pending"||
+                (latest.mediaType!=="red_packet"&&latest.mediaType!=="transfer")) return {error:"这笔群款项不存在或已经处理。"};
+            const canAct=(scope:ChatSession)=>scope.isGroup
+                ? (actor.ownerId ? scope.participantIds?.includes(actor.ownerId) : !scope.isSpectator&&actor.userIdentityId===resolveUserIdentity(undefined,"group_chat")?.id)
+                : (latest.role==="user" ? actor.ownerId===scope.contactId : latest.role==="assistant"&&!actor.ownerId&&actor.userIdentityId===resolveUserIdentity(scope.contactId,"chat")?.id);
+            if(!canAct(session))return {error:"当前身份不能处理这笔款项。"};
+            const expected=structuredClone(latest);
+            committingWalletSessions.set(session.id,structuredClone(session));locked=true;
+            const assertCurrent=()=>{
+                const fresh=_messagesCache.find(row=>row.id===expected.id);
+                const currentSession=_sessionsCache.find(row=>row.id===session.id);
+                if(!sameChatValue(fresh,expected)||!currentSession||currentSession.isGroup!==session.isGroup||!canAct(currentSession))
+                    throw new Error("聊天或收款身份已变化，请重新打开卡片。");
+            };
+            await flushPendingChatMessages();
+            assertCurrent();
+            const staged=planCustomCardSettlement({...actor,money,action,actorName,createdAt:latest.createdAt,messageId:latest.id,debitId:data.walletTransactionId,mediaType:latest.mediaType});
+            const packet=latest.mediaType==="red_packet", units=10**money.digits;
+            const partyId=(key:string)=>key.startsWith("role:")?key.slice(5):key;
+            const amount=staged.amountMinor/units;
+            const updated:ChatMessage={...expected,mediaData:{...data,
+                status:action==="refund"?"declined":packet?(staged.awards.length>=(money.groupCount||1)?"opened":"pending"):"received",
+                ...(action==="refund"?{walletRefundTransactionId:staged.entryId}:packet?{
+                    packetClaims:staged.awards.map(a=>({recipientId:partyId(a.party),name:a.name,amount:a.amountMinor/units,transactionId:a.entryId})),
+                    claimedBy:staged.awards.map(a=>a.name),claimedAmounts:Object.fromEntries(staged.awards.map(a=>[a.name,a.amountMinor/units])),
+                }:{walletDepositTransactionId:staged.entryId}),
+            }};
+            await dbCommitCustomWalletCard(expected,updated,staged.edits,assertCurrent,()=>{
+                const idx=_messagesCache.findIndex(row=>row.id===expected.id);
+                if(idx!==-1)replaceCachedMessage(idx,updated);
+                staged.notify();
+            });
+            return {message:updated,amount};
+        } catch(error) { return {error:error instanceof Error?error.message:"无法保存群钱包。"}; }
+        finally { if(locked)committingWalletSessions.delete(message.sessionId); }
+    });
+    customWalletQueue=next;
+    return next;
+}
+
+export const settleGroupCustomMoneyCard=settleCustomMoneyCard;
 
 export function upsertImportedChatMessage(msg: ChatMessage): { message: ChatMessage; inserted: boolean } {
     assertChatWalletSessionWritable(msg.sessionId);
@@ -2287,6 +2472,7 @@ export function deleteChatMessage(messageId: string) {
     const sessionId = targetMsg.sessionId;
 
     const deletedMessages = expandToolExecutionDeleteSet([targetMsg]);
+    assertChatMessagesCanRemovePendingPayments(deletedMessages);
     const deletedIds = new Set(deletedMessages.map(message => message.id));
     _messagesCache = _messagesCache.filter(message => !deletedIds.has(message.id));
     syncDeletedResponseBatchMetadata(deletedMessages);
@@ -2322,6 +2508,7 @@ export function deleteChatMessagesFrom(messageId: string, options?: { suppressLe
     const deletedMessages = expandToolExecutionDeleteSet(
         _messagesCache.filter(m => m.sessionId === sessionId && compareChatMessages(m, targetMsg) >= 0),
     );
+    assertChatMessagesCanRemovePendingPayments(deletedMessages);
     const deletedIds = deletedMessages.map(m => m.id);
     const deletedIdSet = new Set(deletedIds);
 
@@ -2356,6 +2543,7 @@ export function deleteChatMessagesByIds(sessionId: string, messageIds: string[])
     const deletedMessages = expandToolExecutionDeleteSet(
         _messagesCache.filter(m => m.sessionId === sessionId && targetIds.has(m.id)),
     );
+    assertChatMessagesCanRemovePendingPayments(deletedMessages);
     const deletedIds = deletedMessages.map(m => m.id);
     if (deletedIds.length === 0) return 0;
 
@@ -2407,6 +2595,7 @@ export function retractChatMessage(messageId: string) {
     assertChatWalletMessageWritable(messageId);
     const msgIdx = _messagesCache.findIndex(m => m.id === messageId);
     if (msgIdx !== -1) {
+        assertChatMessagesCanRemovePendingPayments([_messagesCache[msgIdx]]);
         replaceCachedMessage(msgIdx, { ..._messagesCache[msgIdx], isRetracted: true });
         dbPutMessage(_messagesCache[msgIdx]);
 
@@ -2425,6 +2614,7 @@ export function retractChatMessage(messageId: string) {
 export function clearChatSessionMessages(sessionId: string) {
     assertChatWalletSessionWritable(sessionId);
     const deletedMessages = _messagesCache.filter(m => m.sessionId === sessionId);
+    assertChatMessagesCanRemovePendingPayments(deletedMessages);
     _messagesCache = _messagesCache.filter(m => m.sessionId !== sessionId);
     dbDeleteMessagesBySession(sessionId);
 
@@ -2609,12 +2799,74 @@ export function clearFollowUpSchedule(sessionId: string): void {
     saveAllFollowUpSchedules(loadAllFollowUpSchedules().filter(s => s.sessionId !== sessionId));
 }
 
+// A custom payment is a transaction-linked message, not an editable sticker.
+// Keep even incomplete/imported proofs protected. Only the wallet journal may
+// change its financial media data; ordinary text edits and legacy cards retain
+// their existing behavior.
+function hasCustomMoneyProof(row: {mediaData?: ChatMessage["mediaData"]}): boolean {
+    const d = row.mediaData;
+    return isChatCustomMoneyData(d) || (typeof d?.walletTransactionId === "string" && d.walletTransactionId.startsWith("custom_chat_"));
+}
+
+/** A pending custom debit still needs its actual card for receipt/refund.
+ * Preflight the whole deletion set before changing any message, session or
+ * metadata. Completed custom payments and legacy fiat remain deletable. */
+export function assertChatMessagesCanRemovePendingPayments(rows: readonly ChatMessage[]): void {
+    const customId = (value: unknown) => typeof value === "string" && value.startsWith("custom_chat_");
+    if (rows.some(row => {
+        const d = row.mediaData;
+        if (!d || !hasCustomMoneyProof(row) || (!d.walletCustomMoney && !customId(d.walletTransactionId))) return false;
+        if (d.status === "received" && customId(d.walletDepositTransactionId)) return false;
+        if (d.status === "declined" && customId(d.walletRefundTransactionId)) return false;
+        if (d.status === "opened" && (customId(d.walletDepositTransactionId) ||
+            (d.packetClaims?.length && d.packetClaims.length >= (d.count || 1) && d.packetClaims.every(claim => customId(claim.transactionId))))) return false;
+        // An explicit reset or a successful retry can permanently invalidate an
+        // old restored card. Permit its removal only with the exact original
+        // payer/debit technical proof and no live debit; never infer from a
+        // missing or malformed wallet, or the currently selected user persona.
+        const money = normalizeWalletCustomMoney(d.walletCustomMoney);
+        const payer = money && chatWalletPartyFromKey(money.payer);
+        if (payer && customId(d.walletTransactionId)) {
+            const key = payer.ownerId ? `ai_phone_character_wallet_v1_${payer.ownerId}` : payer.userIdentityId
+                ? `ai_phone_user_wallet_v1_${encodeURIComponent(payer.userIdentityId)}` : "ai_phone_wallet_state_v1";
+            try {
+                const wallet = JSON.parse(kvGet(key) || "null");
+                const ledgers = wallet?.customAccounts ?? [];
+                if (wallet && Array.isArray(ledgers) && ledgers.every(account => Array.isArray(account?.entries)) &&
+                    !ledgers.some(account => account.entries.some((entry: { id?: unknown } | null) => entry?.id === d.walletTransactionId))) {
+                    const canceled = wallet.processedReferences?.[`canceled:message:${row.id}`];
+                    const reset = wallet.processedReferences?.[`custom-send:message:${row.id}`];
+                    if ((canceled?.id === d.walletTransactionId && canceled.cardId === money.accountId) ||
+                        (reset?.id === d.walletTransactionId && reset.cardId === money.accountId && Array.isArray(wallet.blockedMessageIds) &&
+                            wallet.blockedMessageIds.includes(row.id) && Date.parse(wallet.resetAt) >= Date.parse(row.createdAt))) return false;
+                }
+            } catch { /* unverified/corrupt proof: retain the card */ }
+        }
+        return true;
+    })) throw new Error("还有未结算的自定义货币款项，请先领取、退回或通过重回撤销原款项，再删除或撤回消息。");
+}
+export function assertChatSessionCanRemovePendingPayments(sessionId: string): void {
+    assertChatMessagesCanRemovePendingPayments(_messagesCache.filter(row => row.sessionId === sessionId));
+}
+function assertCustomMoneyMediaUnchanged(previous: ChatMessage, next: ChatMessage): void {
+    if ((hasCustomMoneyProof(previous) || hasCustomMoneyProof(next)) &&
+        (previous.mediaType !== next.mediaType || !sameChatValue(previous.mediaData, next.mediaData)))
+        throw new Error("自定义货币卡片的交易内容不能通过编辑修改，请使用原卡片的领取或退回操作。");
+}
+function assertNoCustomMoneyReplacement(previous: readonly {mediaData?: ChatMessage["mediaData"]}[], replacement: readonly {mediaData?: ChatMessage["mediaData"]}[]): void {
+    if (previous.some(hasCustomMoneyProof) || replacement.some(hasCustomMoneyProof))
+        throw new Error("含自定义货币卡片的回复不能通过编辑重新生成，原消息和钱包流水已保留。");
+}
+
 /** Update the mediaData.status of a message (for red packet / transfer interactions). */
 export function updateMessageMediaStatus(messageId: string, newStatus: "pending" | "opened" | "received" | "declined") {
     assertChatWalletMessageWritable(messageId);
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx !== -1) {
-        replaceCachedMessage(idx, { ..._messagesCache[idx], mediaData: { ..._messagesCache[idx].mediaData, status: newStatus } });
+        const previous = _messagesCache[idx];
+        const next = { ...previous, mediaData: { ...previous.mediaData, status: newStatus } };
+        assertCustomMoneyMediaUnchanged(previous, next);
+        replaceCachedMessage(idx, next);
         dbPutMessage(_messagesCache[idx]);
     }
 }
@@ -2636,6 +2888,7 @@ export function updateMessageMediaData(messageId: string, data: ChatMessage["med
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx !== -1) {
         const updated = { ..._messagesCache[idx], mediaData: data };
+        assertCustomMoneyMediaUnchanged(_messagesCache[idx], updated);
         replaceCachedMessage(idx, updated);
         dbPutMessage(_messagesCache[idx]);
     }
@@ -2690,6 +2943,7 @@ export function updateChatMessage(
     if (idx === -1) return null;
 
     const merged = { ..._messagesCache[idx], ...patch };
+    assertCustomMoneyMediaUnchanged(_messagesCache[idx], merged);
     replaceCachedMessage(idx, merged);
     const updated = _messagesCache[idx];
     dbPutMessage(updated);
@@ -2802,6 +3056,7 @@ export function replaceMessageWithParts(
     if (idx === -1 || parts.length === 0) return [];
 
     const original = _messagesCache[idx];
+    assertNoCustomMoneyReplacement([original], parts);
     const baseOrder = getStableMessageOrder(original) ?? getNextMessageOrder(original.sessionId);
 
     // Remove original
@@ -2941,6 +3196,11 @@ export async function commitChatRetry(
         const current = getSortedSessionMessages(sessionId);
         if (!isActive() || current.length !== baseline.length || current.some((row, index) => row !== baseline[index] || !sameChatValue(row, snapshot[index]))
             || !_sessionsCache.some(row => row.id === sessionId)) throw new StaleChatRetryError();
+        const guardedCustom=drafts.filter(d=>isChatCustomMoneyData(d.mediaData)&&d.mediaData?.walletExpectedIdentity!==undefined);
+        if(guardedCustom.length){
+            const identity=resolveUserIdentity(session.isGroup?undefined:session.contactId,session.isGroup?"group_chat":"chat")?.id??null;
+            if(guardedCustom.some(d=>d.mediaData?.walletExpectedIdentity!==identity))throw new Error("聊天身份已切换，已保留原回复和钱包流水。");
+        }
     };
 
     editingReplySessions.add(sessionId);
@@ -2970,7 +3230,8 @@ export async function commitChatRetry(
                 || (data.status && data.status !== "pending"))
                 throw new Error("原回复包含已处理的交易或关联订单，已保留原回复和流水。");
             if (session.isGroup && data.walletTransactionId && !row.senderCharacterId) throw new Error("无法核对群聊付款人，原回复已保留。");
-            if (data.walletTransactionId) wallet.refund(row.senderCharacterId || session.contactId, row.id, data.walletTransactionId);
+            if (isChatCustomMoneyData(data) && !data.walletCustomMoney && row.status !== "rejected") throw new Error("无法核对自定义货币原扣款，原回复已保留。");
+            if (data.walletTransactionId) wallet.refund(row.senderCharacterId || session.contactId, row.id, data.walletTransactionId, data.walletCustomMoney);
             else if (row.status !== "rejected" && row.mediaType !== "payment_request" && Number(data.amount) > 0)
                 throw new Error("未找到原扣款凭据，为保护账本已保留原回复。");
         }
@@ -2989,6 +3250,8 @@ export async function commitChatRetry(
             const { message, discard } = prepareChatMessage(draft, order, history, historical);
             if (["transfer", "red_packet", "gift", "payment_request"].includes(draft.mediaType || "") && draft.mediaType !== message.mediaType)
                 throw new Error("新卡片无法生成，原回复已保留。");
+            if(isChatCustomMoneyData(draft.mediaData)&&(!isChatCustomMoneyData(message.mediaData)||draft.mediaData?.customCurrencyId!==message.mediaData?.customCurrencyId))
+                throw new Error("新卡片的自定义货币已变化，原回复已保留。");
             const card = message.mediaData;
             if (card?.walletTransactionId || card?.takeoutOrderId || card?.shoppingGiftId || card?.giftOrderId || card?.shoppingOrderId
                 || card?.walletRefundTransactionId || card?.walletDepositTransactionId || card?.paymentWalletTransactionId
@@ -3012,7 +3275,7 @@ export async function commitChatRetry(
             const paidCard = ["transfer", "red_packet", "gift"].includes(message.mediaType || "") && message.status !== "rejected";
             if (paidCard && !(session.isGroup ? message.senderCharacterId : message.senderCharacterId || session.contactId))
                 throw new Error("无法核对付款人，原回复已保留。");
-            chargeAssistantCard(message, session, wallet.pay);
+            chargeAssistantCard(message, session, wallet.pay, wallet.payCustom);
             if (paidCard && !message.mediaData?.walletTransactionId)
                 throw new Error("新卡片扣款信息无效，原回复已保留。");
             history.push(message);
@@ -3086,6 +3349,7 @@ async function commitReplyEdit(
     previous: ChatMessage[],
     replacement: ChatMessage[],
 ): Promise<ChatMessage[]> {
+    assertNoCustomMoneyReplacement(previous, replacement);
     // Rebuild sequence and preview without exposing an uncommitted edit in the memory cache.
     const session = _sessionsCache.find(row => row.id === sessionId);
     if (!_hydrated || !session || editingReplySessions.has(sessionId)) throw new Error("暂时无法保存这次编辑");

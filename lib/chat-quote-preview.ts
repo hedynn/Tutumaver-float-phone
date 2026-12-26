@@ -3,6 +3,7 @@ import { splitBilingualText } from "./bilingual-text";
 import { displayCallSpeech, originalCallSpeech } from "./call-transcript";
 
 import { formatCurrencyAmount, walletCurrency } from "./wallet-storage";
+import { chatCustomMoneyAmountLabel } from "./chat-custom-money";
 
 /** Kakao's opt-in is a CSS property, so a saved skin also works without its plugin. */
 export type KakaoQuoteSkin = "flat" | "glass";
@@ -41,7 +42,7 @@ export function chatQuotePreview(message: ChatMessage): string {
         case "transfer":
         case "payment_request": {
             const amount = typeof d?.amount === "number" && Number.isFinite(d.amount)
-                ? formatCurrencyAmount(d.amount, walletCurrency(d.currency)) : "";
+                ? chatCustomMoneyAmountLabel(d) ?? formatCurrencyAmount(d.amount, walletCurrency(d.currency)) : "";
             return tagged(labels[kind], [amount, d?.label].filter(Boolean).join(" · "));
         }
         case "audio": {

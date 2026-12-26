@@ -1,4 +1,5 @@
-import {commitChatWalletRetry, ensureChatWalletReady, reportStorageFailure, WalletRetryRecoveryRequiredError} from "./kv-db";
+import {chatWalletPartyFromKey, normalizeWalletCustomMoney, sameChatCustomMoney} from "./wallet-custom-currency";
+import {commitChatWalletRetry, commitCustomChatWallet, ensureChatWalletReady, reportStorageFailure, WalletRetryRecoveryRequiredError} from "./kv-db";
 import type { WalletRetryEdit, WalletRetryJournal } from "./kv-db";
 import { ChatWalletRetryBlockedError, withExclusiveChatWalletRetry } from "./chat-wallet-retry-lock";
 export { isChatWalletRetryBusy, isChatWalletRecoveryRequired, waitForChatWalletRetry } from "./chat-wallet-retry-lock";
@@ -125,6 +126,53 @@ export function sameChatValue(left: unknown, right: unknown): boolean {
 
 export class StaleChatRetryError extends Error {
     constructor() { super("聊天已变化或重回已停止，请重新选择要重回的消息。"); }
+}
+
+/** The journal protects a newly sent custom card and its private/group settlement. Only the frozen participants' own ledgers are permitted. */
+export async function dbCommitCustomWalletCard(expected:ChatMessage|null,updated:ChatMessage,edits:readonly WalletRetryEdit[],assertCurrent:()=>void,publish:()=>void):Promise<void>{
+    const money=normalizeWalletCustomMoney(updated.mediaData?.walletCustomMoney);
+    const debitId=updated.mediaData?.walletTransactionId;
+    if(!money || typeof debitId!=="string" || !debitId.startsWith("custom_chat_") || (updated.mediaType!=="red_packet"&&updated.mediaType!=="transfer"))
+        throw new ChatWalletRetryBlockedError("自定义金钱卡片凭据无效。");
+    if(expected){
+        const {mediaData:_old,...oldMessage}=expected;
+        const {mediaData:_next,...nextMessage}=updated;
+        const original=normalizeWalletCustomMoney(expected.mediaData?.walletCustomMoney);
+        if(!original || !sameChatCustomMoney(original,money) || expected.mediaData?.walletTransactionId!==debitId || !sameChatValue(oldMessage,nextMessage))throw new StaleChatRetryError();
+    }
+    const keyFor=(party:string)=>{
+        const account=chatWalletPartyFromKey(party);
+        if(!account)throw new ChatWalletRetryBlockedError("自定义货币账本归属无效。");
+        return account.ownerId?"ai_phone_character_wallet_v1_"+account.ownerId:account.userIdentityId?"ai_phone_user_wallet_v1_"+encodeURIComponent(account.userIdentityId):"ai_phone_wallet_state_v1";
+    };
+    const payer=keyFor(money.payer);
+    const parties=[money.payer,...(money.recipient?[money.recipient]:money.groupRecipients||[])];
+    const keys=new Set(parties.map(keyFor));
+    if(edits.some(e=>!keys.has(e.key))||(!expected&&(edits.length!==1||edits[0]?.key!==payer)))throw new ChatWalletRetryBlockedError("自定义货币账本归属不匹配。");
+    try{
+        await commitCustomChatWallet(edits,async journal=>{
+            await chatDb.transaction("rw",[chatDb.messages,chatDb.sessions,chatDb.walletRetryJournal],async()=>{
+                const session=await chatDb.sessions.get(updated.sessionId);
+                if(!session || Boolean(session.isGroup)!==Boolean(money.groupId) || (money.groupId && money.groupId!==session.id))throw new StaleChatRetryError();
+                // On insertion every frozen party must belong to this session. Existing
+                // group packets survive unrelated member departures; current acting party
+                // is checked by the caller, and other edited recipients must still belong.
+                const relevant=expected && session.isGroup
+                    ? parties.filter(p=>p!==money.payer&&edits.some(e=>e.key===keyFor(p))) : parties;
+                const roleIds=relevant.flatMap(p=>p.startsWith("role:")?[p.slice(5)]:[]);
+                if(roleIds.some(id=>session.isGroup?!session.participantIds?.includes(id):id!==session.contactId))throw new StaleChatRetryError();
+                const persisted=await chatDb.messages.get(updated.id);
+                if(expected?!sameChatValue(persisted,expected):!!persisted)throw new StaleChatRetryError();
+                assertCurrent();
+                if(expected)await chatDb.messages.put(updated);else await chatDb.messages.add(updated);
+                await chatDb.walletRetryJournal.add(journal);
+                assertCurrent();
+            });
+        },publish);
+    }catch(error){
+        if(!(error instanceof StaleChatRetryError || error instanceof ChatWalletRetryBlockedError || error instanceof WalletRetryRecoveryRequiredError))reportStorageFailure(error);
+        throw error;
+    }
 }
 
 /** A reply and its list preview move together, or both stay unchanged. */

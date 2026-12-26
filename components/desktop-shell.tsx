@@ -172,7 +172,8 @@ import { DebugPromptPanel } from "@/components/debug-prompt-panel";
 import { QuickActionFloat } from "@/components/quick-action-float";
 import { ErrorDiagnosticsFloat } from "@/components/error-diagnostics-float";
 import { readCallVisual, useCallAppearanceSettings } from "@/lib/chat-call-appearance";
-import { CHAT_MESSAGE_PUSHED_EVENT, CHAT_REQUEST_REPLY_EVENT, createOrGetSession, findChatSessionById, hydrateChatStorage, loadChatSessions, loadChatMessages, pushChatMessage, type ChatMessage, type ChatSession } from "@/lib/chat-storage";
+import { CHAT_MESSAGE_PUSHED_EVENT, CHAT_REQUEST_REPLY_EVENT, createOrGetSession, findChatSessionById, hydrateChatStorage, loadChatSessions, loadChatMessages, pushChatMessage, pushChatMessageWithCustomWallet, type ChatMessage, type ChatSession } from "@/lib/chat-storage";
+import { isChatCustomMoneyData } from "@/lib/chat-custom-money";
 import { ensureGlobalBindingDefaults, resolveUserIdentity } from "@/lib/settings-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { generateChatCompletion, flattenCompletionResult } from "@/lib/chat-engine";
@@ -4873,11 +4874,15 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                           kvSet("chat-generating:" + sid, JSON.stringify({ startedAt: Date.now() }));
                           const msgs = loadChatMessages(sid);
                           const face = sess.faceToFaceEnabled && !sess.isGroup && !sess.isSpectator ? { actions: !!sess.faceToFaceActions } : undefined;
-                          generateChatCompletion(sess, msgs, { appTags: ["chat", "text"] }).then(cr => { const text = flattenCompletionResult(cr);
+                          const walletExpectedIdentity = resolveUserIdentity(sess.isGroup ? undefined : sess.contactId, sess.isGroup ? "group_chat" : "chat")?.id ?? null;
+                          generateChatCompletion(sess, msgs, { appTags: ["chat", "text"] }).then(async cr => { const text = flattenCompletionResult(cr);
                             const { parts, stateValues } = parseAIResponse(text, [], face);
                             for (const p of parts) {
                               if (p.mediaType === "voice_call" || p.mediaType === "video_call") continue;
-                              pushChatMessage({ sessionId: sid, role: "assistant", content: p.content, mediaType: p.mediaType, mediaData: p.mediaData, faceToFaceMode: face ? true : undefined, faceToFaceKind: face ? (p.faceToFaceAction ? "action" : "speech") : undefined });
+                              const draft = { sessionId: sid, role: "assistant" as const, content: p.content, mediaType: p.mediaType, mediaData: p.mediaData, faceToFaceMode: face ? true as const : undefined, faceToFaceKind: face ? (p.faceToFaceAction ? "action" as const : "speech" as const) : undefined };
+                              if (isChatCustomMoneyData(p.mediaData)) {
+                                await pushChatMessageWithCustomWallet({ ...draft, mediaData: { ...p.mediaData, walletExpectedIdentity } });
+                              } else pushChatMessage(draft);
                             }
                             scheduleFollowUp(sid, 0, stateValues);
                           }).catch(() => {}).finally(() => {

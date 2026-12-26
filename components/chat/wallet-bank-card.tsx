@@ -1,7 +1,7 @@
 import { Landmark, Wifi } from "lucide-react";
 import styles from "./wallet-bank-card.module.css";
 
-export function WalletBankCard({ id, active, kind, accountKind, bank, localBank, holder, account, number, currency }: {
+export function WalletBankCard({ id, active, kind, accountKind, bank, localBank, holder, account, number, currency, customFinish, settlementLabel }: {
   id?: string;
   active?: boolean;
   accountKind?: "cash" | "savings" | "investment";
@@ -12,13 +12,15 @@ export function WalletBankCard({ id, active, kind, accountKind, bank, localBank,
   account?: string;
   number: string;
   currency: string;
+  customFinish?: "black" | "green" | "red" | "white";
+  settlementLabel?: string;
 }) {
   const tail = number.match(/\d{4}\s*$/)?.[0].trim();
   const isCredit = kind === "credit";
   const cardType = isCredit ? "信用卡" : accountKind === "investment" ? "投资账户" : accountKind === "cash" ? "流动账户" : "储蓄卡";
 
   return (
-    <article className={styles.card} data-card-kind={kind} data-account-id={id} data-account-kind={accountKind} data-active={active}>
+    <article className={styles.card} data-card-kind={kind} data-account-id={id} data-account-kind={accountKind} data-active={active} data-custom-finish={customFinish}>
       <div className={styles.heading}>
         <div className={styles.issuer}>
           <span className={styles.issuerMark} aria-hidden="true"><Landmark size={19} strokeWidth={1.5} /></span>
@@ -45,7 +47,7 @@ export function WalletBankCard({ id, active, kind, accountKind, bank, localBank,
           <strong>{accountKind && account ? account : holder || account || cardType}</strong>
         </div>
         <div className={styles.settlement}>
-          <span>{isCredit ? "按币种还款" : "默认结算"}</span>
+          <span>{settlementLabel ?? (isCredit ? "按币种还款" : "默认结算")}</span>
           <strong>{currency}</strong>
         </div>
       </div>

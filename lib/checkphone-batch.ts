@@ -24,7 +24,7 @@ export function generateCheckPhoneSelection(activeCharacter: Character, selected
     try {
       const nativeSections = new Map<CheckPhoneAppId, {
         prompt: string;
-        apply: (section: string) => string | void;
+        apply: (section: string) => string | void | Promise<string | void>;
       }>();
       const runnable: CheckPhoneAppId[] = [];
       for (const id of selectedBatchAppIds) {
@@ -56,7 +56,7 @@ export function generateCheckPhoneSelection(activeCharacter: Character, selected
             const native = nativeSections.get(id);
             if (native) {
               if (typeof item.payload !== "string") throw new Error("返回格式有误");
-              const warning = native.apply(item.payload);
+              const warning = await native.apply(item.payload);
               if (warning) errors.push(warning);
             } else {
               // Compare against the snapshot that actually supplied the prompt.

@@ -98,6 +98,37 @@
   --chip-seam: #50442e98;
 }
 
+/* Custom currencies alone use these four finishes. Existing fiat cards keep
+   their original debit/credit styling and geometry. */
+.card[data-custom-finish="black"] {
+  --metal: linear-gradient(133deg, #4b4b4a, #272725 48%, #131514 77%, #292825);
+  --glint: #bec6d736; --card-ink: #f3dec0; --card-subtle: #e4d1b2;
+  --card-dot: #fff1; --card-border: #a9acb868;
+  --emboss: 0 -1px #ffffff28, 0 1px 2px #000b;
+  --chip-metal: linear-gradient(145deg, #f6e7bd, #d4c39d 47%, #8f7e58);
+}
+.card[data-custom-finish="green"] {
+  --metal: linear-gradient(122deg, #27584e, #15463e 48%, #0b302b 75%, #194035);
+  --glint: #acd9bd65; --card-ink: #fff9e6; --card-subtle: #e2e9da;
+  --card-dot: #dfead02b; --card-border: #a9acb868;
+  --emboss: 0 -1px #ffffff28, 0 1px 2px #0008;
+  --chip-metal: linear-gradient(145deg, #f6e7bd, #d4c39d 47%, #8f7e58);
+}
+.card[data-custom-finish="red"] {
+  --metal: linear-gradient(132deg, #98676a, #6e333e 53%, #4a212e);
+  --glint: #eddab532; --card-ink: #fff0dc; --card-subtle: #e5cec4;
+  --card-dot: #e6c1bb25; --card-border: #a9acb868;
+  --emboss: 0 -1px #ffffff28, 0 1px 2px #0006;
+  --chip-metal: linear-gradient(145deg, #faedca, #ccb893 55%, #8f735e);
+}
+.card[data-custom-finish="white"] {
+  --metal: linear-gradient(135deg, #f9f9f6, #e8e9e6 47%, #c9cdcc);
+  --glint: #fff9; --card-ink: #242b2a; --card-subtle: #4a5551;
+  --card-dot: #546b621d; --card-border: #ffffff6b;
+  --emboss: 0 1px 1px #fffc, 0 -1px #20211d48;
+  --chip-metal: linear-gradient(145deg, #faf8ef, #cbc9bf 43%, #868782);
+}
+
 .card::before {
   content: "";
   position: absolute;
@@ -205,3 +236,12 @@
   letter-spacing: .07em;
   text-shadow: var(--emboss);
 }
+
+/* Keep custom cards inside narrow sheets; the original fiat card is unchanged. */
+.card[data-custom-finish] {
+  width: 100%; max-width: 100%; min-height: 0;
+  padding: clamp(12px, 4vw, 20px);
+}
+/* A fictional unit may be a name rather than a short ISO code. */
+.card[data-custom-finish] .settlement { min-width: 0; max-width: 48%; flex-shrink: 1; }
+.card[data-custom-finish] .settlement strong { overflow-wrap: anywhere; font-style: normal; letter-spacing: .025em; }
