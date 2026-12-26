@@ -3,7 +3,7 @@
 // 还要把按 sessionId 散落在各处的状态一并收走，避免留下僵尸数据。
 // 单独成文件是因为 chat-storage 不能反向依赖 chat-offline-storage / follow-up-service。
 
-import { deleteChatSession } from "./chat-storage";
+import { deleteChatSession, isChatWalletSessionCommitBusy } from "./chat-storage";
 import { clearChatOfflineTurns } from "./chat-offline-storage";
 import { cancelBackgroundGeneration, cancelFollowUp } from "./follow-up-service";
 import { clearTimedWakeSchedule } from "./timed-wake-storage";
@@ -21,6 +21,7 @@ const CHAT_THEATER_MODE_PREFIX = "chat-theater-mode:";
 const CHAT_UNREAD_KKT_PREFIX = "chat_unread_kkt_v1_";
 
 export function removeChatSessionCompletely(sessionId: string): void {
+    if (isChatWalletSessionCommitBusy(sessionId)) throw new Error("重回结算中，请稍后再试。");
     // 先掐掉可能还在往会话里写消息的后台任务
     cancelBackgroundGeneration(sessionId);
     cancelFollowUp(sessionId);

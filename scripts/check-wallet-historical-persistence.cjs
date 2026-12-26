@@ -12,8 +12,11 @@ function load(file,mocks){const m={exports:{}};new Function("require","module","
 let apiCalls=0, withdrawals=0;
 const names=[{id:"role",name:"程野",persona:"独立虚构账户"}];
 const settings={loadBindingConfig:()=>({globalDefaults:{userIdentityId:"user"}}),loadUserIdentities:()=>[{id:"user",name:"小嘉"}],resolveUserIdentity:()=>({id:"user",name:"小嘉"}),loadApiConfigs:()=>[],loadPresets:()=>[],resolveBinding:()=>({})};
+const kvBundle=require("esbuild").buildSync({stdin:{resolveDir:process.cwd(),contents:'export * from "./lib/kv-db";'},bundle:true,platform:"node",packages:"external",write:false}).outputFiles[0].text;
 function instance(){
-  const kv=load("lib/kv-db.ts",{dexie:Dexie}),rules=load("lib/wallet-fixed-rules.ts",{}),slip=load("lib/wallet-slip.ts",{});
+  const kvModule={exports:{}};
+  new Function("module","require",kvBundle)(kvModule,require);
+  const kv=kvModule.exports,rules=load("lib/wallet-fixed-rules.ts",{}),slip=load("lib/wallet-slip.ts",{});
   const storage=load("lib/wallet-storage.ts",{"./wallet-slip":slip,"./wallet-bank-labels":load("lib/wallet-bank-labels.ts",{}),"./wallet-fixed-rules":rules,"./kv-db":kv,"./settings-storage":settings});
   const life=load("lib/wallet-life-generation.ts",{"./wallet-slip":slip,"./wallet-storage":storage,"./wallet-fixed-rules":rules,"./settings-storage":settings,"./character-storage":{loadCharacters:()=>names},"./chat-storage":{loadChatSessions:()=>[],loadChatContacts:()=>[],loadChatMessages:()=>[],getChatMessagePreview:()=>""},"./calendar-storage":{loadCalendarWeekPlan:()=>({items:[]})},"./calendar-utils":{getWeekStartIso:()=>""},"./ytb-runtime":{withdrawYtbIncome(){withdrawals++}},"./chat-engine":{sendLLMRequest(){apiCalls++;throw Error("unexpected network")}}});
   return {kv,storage,life};

@@ -3,6 +3,7 @@
 // Replaces all localStorage usage to avoid the ~5-10MB quota limit.
 
 import Dexie from "dexie";
+import { ChatWalletRetryBlockedError, tryInitialChatWalletLease, isChatWalletRecoveryRequired, requireChatWalletRecovery, WalletRetryRecoveryRequiredError, withExclusiveChatWalletRetry } from "./chat-wallet-retry-lock";
 
 class KvDatabase extends Dexie {
     entries!: Dexie.Table<{ key: string; value: string }, string>;
@@ -129,6 +130,7 @@ export function hydrateKvDb(): Promise<void> {
     if (_hydrated || typeof window === "undefined") return Promise.resolve();
     if (_hydratePromise) return _hydratePromise;
     _hydratePromise = (async () => {
+        await ensureChatWalletReady();
         // Load existing IDB data into cache
         const all = await kvDb.entries.toArray();
         _cache.clear();
@@ -209,6 +211,9 @@ const dirtyWrites = new Map<string, PendingWrite>();
 const durableCommitKeys = new Set<string>();
 let clearingKvKeys: ((key: string) => boolean) | undefined;
 function assertKvKeyWritable(key: string): void {
+    if (isChatWalletRecoveryRequired() && (key === "ai_phone_wallet_state_v1" || key.startsWith("ai_phone_character_wallet_v1_") || key.startsWith("ai_phone_user_wallet_v1_"))) {
+        throw new WalletRetryRecoveryRequiredError();
+    }
     if (durableCommitKeys.has(key)) throw new Error("该账本正在确认保存，请稍后重试。");
     if (clearingKvKeys?.(key)) throw new Error("该数据正在清除，请稍后重试。");
 }
@@ -298,6 +303,147 @@ export async function kvCommitIfUnchanged(key: string, expected: string | null, 
     } finally {
         durableCommitKeys.delete(key);
     }
+}
+
+// The journal row is committed with its chat replacement, not with the
+// wallet. Therefore no wallet bytes are ever changed for an aborted retry.
+export type WalletRetryEdit = {key:string;expected:string|null;value:string};
+export type WalletRetryJournal = {id:string;edits:readonly WalletRetryEdit[]};
+export { WalletRetryRecoveryRequiredError, ChatWalletRetryBlockedError } from "./chat-wallet-retry-lock";
+
+const CHARACTER_WALLET_RETRY_PREFIX = "ai_phone_character_wallet_v1_";
+const retryLedgerConflict = "钱包在其他页面已变更，不能覆盖，请重新打开应用后重试。";
+function validateRetryWalletEdits(edits: readonly WalletRetryEdit[]): void {
+    const keys = new Set<string>();
+    if (!edits.length) throw new Error("没有要结算的聊天钱包。");
+    for (const {key, expected, value} of edits) {
+        if (!key.startsWith(CHARACTER_WALLET_RETRY_PREFIX) || key === CHARACTER_WALLET_RETRY_PREFIX
+            || keys.has(key) || typeof value !== "string"
+            || (expected !== null && typeof expected !== "string") || expected === value) {
+            throw new Error("聊天钱包的结算记录无效。");
+        }
+        keys.add(key);
+    }
+}
+/** Used by retry preflight to disambiguate a pending card whose receiver
+ * transaction may already be durable after a previous interrupted claim. */
+export async function readPersistedWalletRecords(): Promise<Array<{key:string;value:string}>> {
+    const legacyKey = "ai_phone_wallet_state_v1";
+    const prefixes = [CHARACTER_WALLET_RETRY_PREFIX, "ai_phone_user_wallet_v1_"];
+    const isWallet = (key: string) => key === legacyKey || prefixes.some(prefix => key.startsWith(prefix));
+    // Ordinary wallet writes are optimistic, so include existing recipient
+    // writes before authorizing a refund. A failed write is never ignored.
+    for (const write of [...dirtyWrites.values()]) {
+        if (isWallet(write.key)) await persistWrite(write);
+    }
+    if ([...dirtyWrites.keys()].some(isWallet)) throw new ChatWalletRetryBlockedError("钱包尚未完成保存，请稍后重试。");
+    return kvDb.transaction("r", kvDb.entries, async () => {
+        const [legacy, scoped] = await Promise.all([
+            kvDb.entries.get(legacyKey),
+            kvDb.entries.where("key").startsWithAnyOf(prefixes).toArray(),
+        ]);
+        return legacy ? [legacy,...scoped] : scoped;
+    });
+}
+async function walletRetryRevisions(edits: readonly WalletRetryEdit[]): Promise<(string|null)[]> {
+    const rows = await kvDb.entries.bulkGet(edits.map(({key}) => key));
+    return rows.map(row => row?.value ?? null);
+}
+function assertWalletRetryMirrors(edits: readonly WalletRetryEdit[]): void {
+    if (typeof window !== "undefined") for (const {key,expected,value} of edits) {
+        const mirror = localStorage.getItem(key);
+        if (mirror !== null && mirror !== expected && mirror !== value) throw new ChatWalletRetryBlockedError(retryLedgerConflict);
+    }
+}
+async function applyWalletRetryJournal(journal: WalletRetryJournal): Promise<void> {
+    validateRetryWalletEdits(journal.edits);
+    assertWalletRetryMirrors(journal.edits);
+    await kvDb.transaction("rw", kvDb.entries, async () => {
+        const actual = await walletRetryRevisions(journal.edits);
+        if (journal.edits.every(({value}, i) => actual[i] === value)) return; // Already applied before interruption.
+        if (!journal.edits.every(({expected}, i) => actual[i] === expected)) throw new ChatWalletRetryBlockedError(retryLedgerConflict);
+        await kvDb.entries.bulkPut(journal.edits.map(({key,value}) => ({key,value})));
+    });
+    // On startup legacy migration has not yet run. Do not leave an old
+    // fallback mirror that could later overwrite an already-settled ledger.
+    for (const {key,expected} of journal.edits) if (expected !== null) removeLegacyLocalStorageKeyIfValue(key,expected);
+    const {chatDb} = await import("./chat-db");
+    await chatDb.walletRetryJournal.delete(journal.id);
+    if (_hydrated) for (const {key,value} of journal.edits) _cache.set(key,value);
+}
+
+let walletReady: Promise<void> | undefined;
+/** Gate both independent startup paths before reading cached chat or wallet. */
+export function ensureChatWalletReady(): Promise<void> {
+    if (typeof window === "undefined") return Promise.resolve();
+    if (isChatWalletRecoveryRequired()) return Promise.reject(new WalletRetryRecoveryRequiredError());
+    return walletReady ??= (async () => {
+        const {chatDb} = await import("./chat-db");
+        const pending = async () => (await chatDb.walletRetryJournal.limit(1).count()) > 0;
+        const recover = async () => {
+            await withExclusiveChatWalletRetry(async () => {
+                for (const row of await chatDb.walletRetryJournal.toArray()) await applyWalletRetryJournal(row);
+            });
+        };
+        // Check after acquiring the shared lease. If Web Locks is unavailable
+        // an ordinary startup is still allowed, but a pending redo must not
+        // be exposed to any reader without first recovering it.
+        const leased = await tryInitialChatWalletLease();
+        if (await pending()) {
+            if (!leased) throw new ChatWalletRetryBlockedError("当前浏览器无法安全恢复待结算的聊天钱包，请重新打开支持 Web Locks 的页面。");
+            await recover();
+        }
+    })().catch(error => { walletReady = undefined; throw error; });
+}
+
+export async function commitChatWalletRetry(
+    edits: readonly WalletRetryEdit[],
+    commitChat: (journal: WalletRetryJournal) => Promise<void>,
+    publish?: () => void,
+    assertWalletCurrent?: () => Promise<void>,
+    onSettled?: () => void,
+): Promise<void> {
+    if (!_hydrated || _hydrateError) throw new Error("本地钱包尚未成功读取，请重试启动。");
+    validateRetryWalletEdits(edits);
+    await withExclusiveChatWalletRetry(async () => {
+        for (const {key,expected} of edits) {
+            assertKvKeyWritable(key);
+            if (kvGet(key) !== expected) throw new ChatWalletRetryBlockedError(retryLedgerConflict);
+        }
+        for (const {key} of edits) durableCommitKeys.add(key);
+        let recoveryNeeded = false;
+        try {
+            for (const {key} of edits) {
+                const pending = dirtyWrites.get(key);
+                if (pending) await persistWrite(pending);
+                if (dirtyWrites.has(key)) throw new Error("钱包尚未完成保存，请稍后重试。");
+            }
+            const actual = await walletRetryRevisions(edits);
+            if (!edits.every(({expected},i) => actual[i] === expected)) throw new ChatWalletRetryBlockedError(retryLedgerConflict);
+            await assertWalletCurrent?.();
+            assertWalletRetryMirrors(edits);
+            const journal = {id:crypto.randomUUID(), edits};
+            await commitChat(journal);
+            // Non-cancellable after the chat transaction's commit point.
+            for (let attempt = 0; ; attempt++) {
+                try { await applyWalletRetryJournal(journal); break; }
+                catch (error) {
+                    if (attempt < 2) continue;
+                    recoveryNeeded = true;
+                    requireChatWalletRecovery();
+                    const failure = new WalletRetryRecoveryRequiredError();
+                    _hydrateError = failure;
+                    reportStorageFailure(error);
+                    throw failure;
+                }
+            }
+            publish?.();
+        } finally {
+            // Release key locks while the shared retry gate is still closed;
+            // deferred ordinary senders may write as soon as that gate opens.
+            if (!recoveryNeeded) for (const {key} of edits) durableCommitKeys.delete(key);
+        }
+    }, onSettled);
 }
 
 /** Data-management clear uses the same lock as historical settlement, held

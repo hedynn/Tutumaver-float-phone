@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, Plus, RefreshCw, Settings2 } from "lucide-react";
+import { projectLegacyChatPaymentDetail } from "@/lib/chat-storage";
 import { CHARACTERS_UPDATED_EVENT, loadCharacters } from "@/lib/character-storage";
 import {WalletFixedRuleEditor} from "./wallet-fixed-rule-editor";
 import {WalletResetControl} from "./wallet-reset-control";
@@ -14,6 +15,7 @@ import { walletBankCardNames, walletBankForCurrencyChange } from "@/lib/wallet-b
 import { WalletBankCard } from "./wallet-bank-card";
 import { bindWalletCardSnap } from "./wallet-card-snap";
 import { WalletTransactionReceipt } from "./wallet-transaction-receipt";
+import { WalletLegacyRepair } from "./wallet-legacy-repair";
 import cardStyles from "./wallet-bank-card.module.css";
 import styles from "./wallet-ledger.module.css";
 import type { WalletCurrency, WalletState, WalletTransaction } from "@/lib/wallet-types";
@@ -62,6 +64,14 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
   const [characters, setCharacters] = useState(() => loadCharacters());
   const [entryOpen, setEntryOpen] = useState(false);
   const [selected, setSelected] = useState<WalletTransaction | null>(null);
+  useEffect(() => {
+    if (!selected || !ownerId || !selected.detail.startsWith("Chat 发给用户 ")) return;
+    let active = true;
+    void projectLegacyChatPaymentDetail(selected, ownerId).then(detail => {
+      if (active && detail !== selected.detail) setSelected(current => current === selected ? { ...current, detail } : current);
+    });
+    return () => { active = false; };
+  }, [selected, ownerId]);
   const [direction, setDirection] = useState<"in" | "out">("in");
   const [entryCardId, setEntryCardId] = useState("");
   const [entryRepay, setEntryRepay] = useState(false);
@@ -312,6 +322,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
           )}
         </div>
       </div>
+      {ownerId && <WalletLegacyRepair key={ownerId} ownerId={ownerId} wallet={wallet} onRepaired={state => {setWallet(state); setSelected(null);}} />}
       <section className={styles.ledger} aria-label="账单流水">
         {groups.size ? [...groups].map(([key, { date, entries }]) => (
           <div key={key} className={styles.billGroup}>

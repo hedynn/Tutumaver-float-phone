@@ -1,9 +1,11 @@
-require('fake-indexeddb/auto');const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),ts=require('typescript'),Dexie=require('dexie');
+require('fake-indexeddb/auto');const assert=require('node:assert/strict'),Dexie=require('dexie');
 const local=new Map(),events=[];
-const context={exports:{},require:n=>n==='dexie'?Dexie:require(n),Map,Set,Promise,Date,console,CustomEvent,window:{dispatchEvent:e=>events.push(e)},localStorage:{getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k),get length(){return local.size},key:i=>[...local.keys()][i]}};
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/kv-db.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,context);
+Object.assign(global,{window:{dispatchEvent:e=>events.push(e)},localStorage:{getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k),get length(){return local.size},key:i=>[...local.keys()][i]}});
+const kvSource=require('esbuild').buildSync({stdin:{resolveDir:process.cwd(),contents:'export * from "./lib/kv-db";'},bundle:true,platform:'node',packages:'external',write:false}).outputFiles[0].text;
+const kvModule={exports:{}};
+new Function('module','require',kvSource)(kvModule,require);
 (async()=>{const db=new Dexie('AiPhoneKvDB');db.version(1).stores({entries:'key'});await db.table('entries').put({key:'characters',value:'IMPORTANT'});
-const api=context.exports;api.registerKvMigration('characters');api.kvSet('characters','[]');await api.hydrateKvDb();assert(api.isKvHydrated());assert.equal(api.kvGet('characters'),'IMPORTANT','startup default must not overwrite disk');assert.equal((await db.table('entries').get('characters')).value,'IMPORTANT');
+const api=kvModule.exports;api.registerKvMigration('characters');api.kvSet('characters','[]');await api.hydrateKvDb();assert(api.isKvHydrated());assert.equal(api.kvGet('characters'),'IMPORTANT','startup default must not overwrite disk');assert.equal((await db.table('entries').get('characters')).value,'IMPORTANT');
 const recovery=new Dexie('AiPhoneRecoveryDB');recovery.version(1).stores({snapshots:'id,createdAt'});assert.equal((await recovery.table('snapshots').get('float-1.0.1')).entries[0].value,'IMPORTANT');
 await api.kvSetAsync('characters','NEW');assert.equal((await db.table('entries').get('characters')).value,'NEW');
 // Late legacy migration does not delete the only surviving bytes on failed commit.

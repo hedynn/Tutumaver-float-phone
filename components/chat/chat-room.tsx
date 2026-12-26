@@ -39,9 +39,10 @@ import { chooseBusyResumeAt, clearBusyHoldPending, getActiveCalendarBusy, loadBu
 
 import { forwardRef, Fragment, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { afterChatCommit, planChatRetry, type ChatRetry } from "@/lib/chat-retry";
-import { commitChatRetry, ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, replaceGroupResponseRound, isReadingDiscussMessage, isSystemInstructionMessage, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, resolveChatBackgroundImage, resolveChatUserAvatar } from "@/lib/chat-storage";
+import { isChatWalletSessionCommitBusy, commitChatRetry, ChatSession, ChatMessage, CHAT_APP_SETTINGS_UPDATED_EVENT, CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT, CHAT_REQUEST_REPLY_EVENT, loadChatAppSettings, loadChatMessages, loadChatContacts, loadChatSessions, saveChatSessions, pushChatMessage, deleteChatMessage, deleteChatMessagesFrom, deleteChatMessagesByIds, retractChatMessage, editChatMessage, updateMessageMediaData, replaceResponseBatchWithParts, replaceGroupResponseRound, isReadingDiscussMessage, isSystemInstructionMessage, createResponseBatchId, createResponseRoundId, getLatestStateValues, getLatestCharacterStateValues, compareChatMessages, isSessionStreamingEnabled, resolveChatBackgroundImage, resolveChatUserAvatar } from "@/lib/chat-storage";
 import { cleanStreamText, splitStreamPreviewSegments, stripLiteralTexts, stripXmlTagBlocks } from "@/lib/stream-preview";
 import type { StateValue } from "@/lib/chat-storage";
+import { isChatWalletRetryBusy, waitForChatWalletRetry } from "@/lib/chat-db";
 import { parseAIResponse, type ParsedMessagePart } from "@/lib/rich-message-parser";
 import { isKnownStickerLabel, findStickerByName } from "@/lib/sticker-data";
 import { subscribeChatMessageRefresh } from "@/lib/chat-message-refresh";
@@ -128,9 +129,9 @@ import { replyStickerLabel, restoreMissingReplyStickerDirectives } from "@/lib/c
 import { findTextImage, saveTextImage } from "@/lib/text-image-storage";
 import { getSavedMomentsScreenName } from "@/lib/moments-profile";
 import { parseActionTags } from "@/lib/action-parser";
-import { kvGet, kvSet, kvRemove } from "@/lib/kv-db";
+import { kvGet, kvSet, kvRemove, WalletRetryRecoveryRequiredError } from "@/lib/kv-db";
 import { claimGroupPacket, moneyUnits } from "@/lib/group-red-packet";
-import { loadWalletState, recordWalletPayment, recordWalletCredit, formatCurrencyAmount, walletCurrency, findUserWalletIdentityByTransaction, getActiveUserWalletIdentityId } from "@/lib/wallet-storage";
+import { isCanceledChatWalletCard, loadWalletState, recordWalletPayment, recordWalletCredit, formatCurrencyAmount, walletCurrency, findUserWalletIdentityByTransaction, getActiveUserWalletIdentityId } from "@/lib/wallet-storage";
 import { loadDeliveredShoppingGifts, type ShoppingGiftCandidate } from "@/lib/shopping-gift-utils";
 import { syncShoppingDeliveries } from "@/lib/shopping-delivery";
 import { settleShoppingPaymentRequest } from "@/lib/shopping-payment-request";
@@ -2583,11 +2584,12 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     });
 
     const handleAIMediaAction = (actionType: string, charN: string, userN: string) => {
+        if (isChatWalletRetryBusy()) return;
         // Find the target message in current messages (most recent matching user message with pending status)
         const targetMediaType = actionType.includes("payment_request")
             ? "payment_request"
             : actionType.includes("red_packet") ? "red_packet" : "transfer";
-        const targetMsg = [...messages].reverse().find(
+        const targetMsg = [...loadChatMessages(session.id)].reverse().find(
             m => m.role === "user" && m.mediaType === targetMediaType && m.mediaData?.status === "pending"
         );
         if (!targetMsg) return;
@@ -2678,6 +2680,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
     // All group claims (human or AI) go through the same wallet-and-message ledger.
     const handleGroupRedPacketAction = (action: "accept" | "decline", claimerName: string, ownerName?: string, actorId?: string) => {
+        if (isChatWalletRetryBusy()) return;
         if (action !== "accept") return;
         const recipient = groupCharacters.find(c => c.id === actorId) || groupCharacters.find(c => c.name === claimerName);
         if (!recipient) return;
@@ -2698,6 +2701,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
     // 转账：按 ownerName 匹配发送人，且验证 claimerName === recipientName
     const handleGroupTransferAction = (action: "accept" | "decline", claimerName: string, ownerName?: string) => {
+        if (isChatWalletRetryBusy()) return;
         const freshMessages = loadChatMessages(session.id);
         const targetMsg = [...freshMessages].reverse().find(m => {
             if (m.mediaType !== "transfer" || m.mediaData?.status !== "pending") return false;
@@ -2706,6 +2710,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             return sender === ownerName;
         });
         if (!targetMsg) return;
+        if (targetMsg.role === "assistant" && isCanceledChatWalletCard(targetMsg.senderCharacterId, targetMsg.id, targetMsg.mediaData?.walletTransactionId)) return;
         // 验证：只有收款人才能接受/拒收
         const recipient = targetMsg.mediaData?.recipientName;
         if (recipient && recipient !== claimerName) return; // 非收款人，操作无效
@@ -2793,6 +2798,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         // 否则预览流完一遍后消息又逐条「重播」一遍，观感像两次流式
         revealOptions?: { instantReveal?: boolean; recoveredDraft?: string; retry?: ChatRetry },
     ) => {
+        if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
         throwIfGenerationStopped(guard);
         const responseRoundId = createResponseRoundId();
         const retry = revealOptions?.retry;
@@ -2829,6 +2835,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         };
         let isFirst = true;
         for (const r of results) {
+            if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
             throwIfGenerationStopped(guard);
             if(r.characterId===FACE_SCENE_ID){if(session.faceToFaceEnabled&&session.faceToFaceActions){publish({sessionId:session.id,role:"assistant",content:r.responseText,faceToFaceMode:true,faceToFaceKind:"action",responseBatchId:createResponseBatchId(),responseRoundId,editableResponseText,rawResponseText:r.responseText});}continue;}
             // 被踢出或禁言中的角色本轮不再发声
@@ -2846,6 +2853,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             const parts = stripInvalidStickerParts(rawParts, r.characterId);
             let attachedState = false;
             for (const part of parts) {
+                if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
                 throwIfGenerationStopped(guard);
                 if (part.mediaType === "meeting_invite") continue;
                 if (part.mediaType === "gift" || part.mediaType === "payment_request" || part.mediaType === "accept_payment_request" || part.mediaType === "decline_payment_request") continue; // 礼物、外卖及代付仅单聊
@@ -2888,6 +2896,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 }
                 if (part.mediaType === "group_admin_notice") {
                     if (!isFirst && !revealOptions?.instantReveal) await abortableDelay(800, guard?.signal);
+                    if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
                     throwIfGenerationStopped(guard);
                     const applied = applyAIGroupAdminAction(r.characterId, part.mediaData, retry);
                     if (!applied) continue; // 无权限/名字不合法：整个标签静默丢弃
@@ -2915,6 +2924,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     const pokeSender = (part.mediaData?.pokeSender === "我" ? r.characterName : part.mediaData?.pokeSender) || r.characterName;
                     const pokeTarget = part.mediaData?.pokeTarget || "某人";
                     if (!isFirst && !revealOptions?.instantReveal) await abortableDelay(800, guard?.signal);
+                    if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
                     throwIfGenerationStopped(guard);
                     isFirst = false;
                     publish({
@@ -2940,6 +2950,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                     continue;
                 }
                 if (!isFirst && !revealOptions?.instantReveal) await abortableDelay(800, guard?.signal);
+                if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
                 throwIfGenerationStopped(guard);
                 isFirst = false;
                 const attachHere = !attachedState && canCarryFoldedPanel(part);
@@ -3233,6 +3244,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             instantReveal?: boolean;
         } & GenerationRunGuard,
     ): Promise<{ hasVisible: boolean; stateValues: StateValue[]; triggerCall?: "phone" | "voice" | "video"; hasDecline?: boolean }> => {
+        if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
         throwIfGenerationStopped(options);
         const retry = options?.retry;
         const responseBatchId = options?.responseBatchId || createResponseBatchId();
@@ -3479,6 +3491,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
             publishVisibleMessage(messageDrafts[0]);
             for (let i = 1; i < messageDrafts.length; i++) {
                 await abortableDelay(800, options?.signal);
+                if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
                 throwIfGenerationStopped(options);
                 publishVisibleMessage(messageDrafts[i]);
             }
@@ -3796,6 +3809,10 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
                 shouldRunDeclineReply = Boolean(result.hasDecline);
             }
         } catch (error: any) {
+            if (retry && error instanceof WalletRetryRecoveryRequiredError) {
+                showChatToast("重回已写入，钱包结算待恢复。请重新打开应用，不要重复重回。", 5000);
+                return;
+            }
             if (!isCurrentGeneration() || isAbortLikeError(error)) return;
             if (retry) {
                 if (error instanceof UnresolvedChatDraftError && mountedRef.current && isChatRoomElementVisible(wrapperRef.current)) {
@@ -3924,6 +3941,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
     const creditIncomingMoneyMessage = (msg: ChatMessage, actionType: string): ChatMessage => {
         if (actionType !== "accept_red_packet" && actionType !== "accept_transfer") return msg;
+        if (isCanceledChatWalletCard(msg.senderCharacterId || session.contactId, msg.id, msg.mediaData?.walletTransactionId)) return msg;
         const data = msg.mediaData;
         if (data?.walletDepositTransactionId) return msg;
         const userName = userIdentity?.name || "你";
@@ -3947,6 +3965,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
 
     const refundIncomingMoneyMessage = (msg: ChatMessage, actionType: string): ChatMessage => {
         if (actionType !== "decline_red_packet" && actionType !== "decline_transfer") return msg;
+        if (isCanceledChatWalletCard(msg.senderCharacterId || session.contactId, msg.id, msg.mediaData?.walletTransactionId)) return msg;
         const data = msg.mediaData;
         if (!data?.walletTransactionId || data.walletRefundTransactionId || (session.isGroup && (data.count || 1) > 1)) return msg;
         const ownerId = msg.senderCharacterId || session.contactId;
@@ -3962,6 +3981,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     };
 
     const sendRichMessage = (mediaType: ChatMessage["mediaType"], mediaData: ChatMessage["mediaData"], content: string = "", mediaUrl?: string, onSent?: (message: ChatMessage) => void): boolean => {
+        if (isChatWalletSessionCommitBusy(session.id)) { showChatToast("重回结算中，请稍后再试"); return false; }
         if (isReverseActive()&&!activeReverse()?.paused) { showChatToast("先点抢回来，再编辑或发送"); return false; }
         if (!ensureGroupSpeakPermission()) return false;
         if (isGenerating) {
@@ -4601,6 +4621,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     };
 
     const handleSendText = (text: string, options?: { autoReply?: boolean }): boolean => {
+        if (isChatWalletSessionCommitBusy(session.id)) { showChatToast("重回结算中，请稍后再试"); return false; }
         if (!ensureGroupSpeakPermission()) return false;
         if (isGenerating) {
             showChatToast("请先等待对方回复");
@@ -5043,6 +5064,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     };
 
     const handleRetractMessage = (msgId: string) => {
+        if (isChatWalletSessionCommitBusy(session.id)) { showChatToast("重回结算中，请稍后再试"); return; }
         retractChatMessage(msgId);
         setMessages(prev => prev.map(m => m.id === msgId ? { ...m, isRetracted: true } : m));
         setActiveMessageId(null);
@@ -5059,6 +5081,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     };
 
     const handleEditMessageSave = (generatePhoto = false) => {
+        if (isChatWalletSessionCommitBusy(session.id)) { showChatToast("重回结算中，请稍后再试"); return; }
         if (!editingMessageId || !editingContent.trim()) {
             setEditingMessageId(null);
             setEditingContent("");
@@ -5221,6 +5244,7 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
     };
 
     const saveEditedReply = async (commit: () => Promise<ChatMessage[]>) => {
+        if (isChatWalletSessionCommitBusy(session.id)) { showChatToast("重回结算中，请稍后再试"); return; }
         if (savingEditedResponseRef.current) return;
         savingEditedResponseRef.current = true;
         setSavingEditedResponse(true);
@@ -5510,7 +5534,11 @@ export function ChatRoom({ session, onBack, onDeleted, isActive = true }: ChatRo
         }
     };
 
-    const deleteLocalMessages = async (_messages:ChatMessage[], applyLocalDelete:()=>void, successText?:string) => { applyLocalDelete(); if(successText)showChatToast(successText); };
+    const deleteLocalMessages = async (_messages:ChatMessage[], applyLocalDelete:()=>void, successText?:string) => {
+        if (isChatWalletSessionCommitBusy(session.id)) { showChatToast("重回结算中，请稍后再试"); return; }
+        applyLocalDelete();
+        if(successText)showChatToast(successText);
+    };
 
     const handleDeleteMessage = (msgId: string) => {
         if (isTransientMessage(msgId)) {

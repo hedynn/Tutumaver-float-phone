@@ -8,6 +8,7 @@ import { getLastChatOfflineTurn, loadChatOfflineTurns, saveChatOfflineTurns, mer
 import { removeChatSessionCompletely } from "./chat-session-remove";
 import {
     getLastVisibleSessionMessage,
+    isChatWalletSessionCommitBusy,
     loadChatSessions,
     reassignChatSessionMessages,
     saveChatSessions,
@@ -124,6 +125,9 @@ export function findPromptableDuplicateSessionGroups(): DuplicateSessionGroup[] 
 export function mergeDuplicateSessionGroup(group: DuplicateSessionGroup): void {
     const [target, ...rest] = group.sessions;
     if (!target || rest.length === 0) return;
+    if (group.sessions.some(session => isChatWalletSessionCommitBusy(session.id))) {
+        throw new Error("正在保存重回和钱包流水，请稍后合并会话。");
+    }
 
     for (const source of rest) {
         // 线上消息挪过去（目标会话按时间重排序号）

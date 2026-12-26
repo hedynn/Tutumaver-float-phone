@@ -1,3 +1,4 @@
+import { withChatWalletStorageMaintenance } from "../chat-wallet-retry-lock";
 import type {
   ClearResult,
   DataSource,
@@ -261,8 +262,18 @@ function formatImportError(error: unknown): string {
   return String(error);
 }
 
+const chatArchiveStores = new Set(["messages","sessions","contacts"]);
+function isArchivableStore(dbName: string, storeName: string): boolean {
+  return dbName !== "AiPhoneChatDB" || chatArchiveStores.has(storeName);
+}
+export function assertArchivableSource(payload: SourceBackup): void {
+  if (payload.type === "indexeddb" && payload.stores.some(store => !isArchivableStore(payload.dbName,store.name))) {
+    throw new Error("备份含内部聊天结算记录，未导入该数据源。");
+  }
+}
+
 function getStoreNames(db: IDBDatabase, source: IndexedDbSource): string[] {
-  const all = Array.from(db.objectStoreNames);
+  const all = Array.from(db.objectStoreNames).filter(store => isArchivableStore(source.dbName,store));
   return source.stores?.filter((store) => all.includes(store)) ?? all;
 }
 
@@ -493,7 +504,10 @@ async function exportLocalStorageSource(source: LocalStorageSource, collector?: 
   return { type: "localStorage", records };
 }
 
-export async function exportSource(
+export function exportSource(...args: Parameters<typeof exportSourceAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => exportSourceAfterWalletGuard(...args));
+}
+async function exportSourceAfterWalletGuard(
   source: DataSource,
   collector?: MediaCollector,
   excludeMedia = false,
@@ -656,7 +670,10 @@ async function ensureStores(dbName: string, specs: StoreSpec[]): Promise<IDBData
   return db;
 }
 
-export async function importSource(
+export function importSource(...args: Parameters<typeof importSourceAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => importSourceAfterWalletGuard(...args));
+}
+async function importSourceAfterWalletGuard(
   payload: SourceBackup,
   overwrite = false,
   resolver?: MediaResolver,
@@ -739,6 +756,9 @@ export async function importSource(
     result.errors.push("键值数据库必须通过键值存档格式导入，不能直接覆盖底层数据库。");
     return result;
   }
+
+  try { assertArchivableSource(payload); }
+  catch (error) { result.errors.push(formatImportError(error)); return result; }
 
   // Create every store the payload needs in ONE version bump, then write each.
   const db = await ensureStores(
@@ -847,7 +867,10 @@ export async function importSource(
   return result;
 }
 
-export async function clearSource(source: DataSource): Promise<ClearResult> {
+export function clearSource(...args: Parameters<typeof clearSourceAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => clearSourceAfterWalletGuard(...args));
+}
+async function clearSourceAfterWalletGuard(source: DataSource): Promise<ClearResult> {
   const result: ClearResult = { removed: 0, errors: [] };
 
   if (source.type === "localStorage") {
@@ -906,7 +929,7 @@ function matchExactSource(source: DataSource, archive: SourceBackup): boolean {
   if (source.type !== archive.type) return false;
   if (source.type === "indexeddb" && archive.type === "indexeddb") {
     return source.dbName === archive.dbName && archive.dbName !== "AiPhoneKvDB"
-      && archive.stores.every(store => !source.stores || source.stores.includes(store.name));
+      && archive.stores.every(store => isArchivableStore(archive.dbName,store.name) && (!source.stores || source.stores.includes(store.name)));
   }
   if (source.type !== "indexeddb" && archive.type !== "indexeddb") {
     return archive.records.every(row => matchesKey(row.key,source));
@@ -1054,7 +1077,10 @@ async function replaceExactDb(db:IDBDatabase, source:IndexedDbSource, incoming:E
     throw error;
   }finally{for(const fn of release)fn();}
 }
-export async function replaceAppSources(sources:DataSource[], payloads:SourceBackup[], resolver:MediaResolver) {
+export function replaceAppSources(...args: Parameters<typeof replaceAppSourcesAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => replaceAppSourcesAfterWalletGuard(...args));
+}
+async function replaceAppSourcesAfterWalletGuard(sources:DataSource[], payloads:SourceBackup[], resolver:MediaResolver) {
   const result={added:0,merged:0,skipped:0,overwritten:0,errors:[] as string[]};
   const prepared=await prepareExactSources(sources,payloads,resolver);
   const undos:Undo[]=[];

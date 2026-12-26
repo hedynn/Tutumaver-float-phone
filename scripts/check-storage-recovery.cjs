@@ -10,7 +10,7 @@ window.indexedDB = indexedDB;
 const bundle = require("esbuild").buildSync({
   stdin: { resolveDir: process.cwd(), contents: [
     "kv-db", "settings-db", "chat-db", "moments-db", "moments-storage",
-    "data-management/backup", "data-management/idb", "data-management/modules",
+    "data-management/backup", "data-management/idb", "data-management/modules", "local-data-fs",
   ].map(file => `export * from "./lib/${file}";`).join("\n") },
   bundle: true, platform: "node", packages: "external", write: false, jsx: "automatic",
 });
@@ -282,6 +282,43 @@ async function checkHistoricalClearConflict() {
   }
 }
 
+async function checkWalletJournalExclusion() {
+  const source={type:"indexeddb",dbName:"AiPhoneChatDB"};
+  const journal={id:"fixture-private-journal",edits:[{key:"ai_phone_character_wallet_v1_test",expected:null,value:"fixture-secret-wallet"}]};
+  const table=api.chatDb.walletRetryJournal;
+  await table.put(journal);
+  try {
+    const exported=await api.exportSource(source);
+    assert.deepEqual(exported.stores.map(store=>store.name).sort(),["contacts","messages","sessions"]);
+    assert.ok(!JSON.stringify(exported).includes("fixture-secret-wallet"));
+    assert.ok((await api.inspectSource(source)).details.every(row=>!row.id.includes("walletRetryJournal")));
+    const hiddenPath="/chat/indexeddb/AiPhoneChatDB/walletRetryJournal";
+    await assert.rejects(api.readLocalDataFile({path:hiddenPath}), /不在该模块/);
+    await assert.rejects(api.readLocalDataRecord({path:hiddenPath,key:journal.id}), /不在该模块/);
+    assert.ok(!JSON.stringify(await api.listLocalDataDirectory({path:"/chat/indexeddb/AiPhoneChatDB"})).includes("walletRetryJournal"));
+    const forged={...source,stores:[{name:"walletRetryJournal",keyPath:"id",autoIncrement:false,records:[{key:"forged",value:{...journal,id:"forged"}}]}]};
+    assert.match((await api.importSource(forged,true)).errors[0],/内部聊天结算记录/);
+    await assert.rejects(api.replaceAppSources([source],[forged],async()=>undefined),/范围不明确/);
+    assert.deepEqual(await api.clearSource({...source,stores:["walletRetryJournal"]}),{removed:0,errors:[]});
+
+    const zip=new Zip();
+    zip.file("manifest.json",JSON.stringify({
+      format:"ai-phone-backup",version:2,createdAt:new Date().toISOString(),totalBytes:200,totalRecords:2,
+      modules:[{id:"characters",label:"角色",records:1,bytes:100},{id:"chat",label:"聊天",records:1,bytes:100}],
+    }));
+    const testKey="fixture-maintenance-not-written";
+    zip.file("modules/characters/000.json",JSON.stringify({moduleId:"characters",sources:[{type:"kv",records:[{key:testKey,value:"other source"}]}]}));
+    zip.file("modules/chat/000.json",JSON.stringify({moduleId:"chat",sources:[forged]}));
+    const bytes=await zip.generateAsync({type:"uint8array"});
+    await assert.rejects(api.importBackupBlob(bytes,["characters","chat"],{overwrite:true}),/内部聊天结算记录/);
+    assert.equal(api.kvGet(testKey),null,"a forged journal rejects the complete ZIP before writing any source");
+    assert.deepEqual(await table.toArray(),[journal]);
+    await api.clearSource(source);
+    assert.equal(await api.chatDb.messages.count(),0);
+    assert.deepEqual(await table.toArray(),[journal],"full chat clear never touches the private journal");
+  } finally {await table.delete(journal.id);}
+}
+
 (async () => {
   const legacy = ["ai_phone_black_market_state_v1", "ai_phone_black_market_user_id_v1",
     "ai_phone_black_market_scene_sessions_v1", "ai_phone_black_market_theater_events_example"];
@@ -294,5 +331,6 @@ async function checkHistoricalClearConflict() {
   await checkAppOwnership();
   await checkBackups();
   await checkHistoricalClearConflict();
+  await checkWalletJournalExclusion();
   console.log("PASS atomic chat migration, settings and Moments recovery, retry ordering, cache ownership and ZIP import");
 })().catch(error => { console.error(error); process.exitCode = 1; });

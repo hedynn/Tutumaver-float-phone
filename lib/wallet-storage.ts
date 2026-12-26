@@ -1,7 +1,7 @@
 import { parseSlip } from "./wallet-slip";
 import { DEFAULT_WALLET_BANKS, localWalletBankName } from "./wallet-bank-labels";
 import {normalizeWalletFixedRules, walletAllocatedBalance} from "./wallet-fixed-rules";
-import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration, isKvHydrated, kvCommitIfUnchanged } from "./kv-db";
+import { kvGet, kvRemove, kvSet, registerDynamicPrefix, registerKvMigration, isKvHydrated, kvCommitIfUnchanged, readPersistedWalletRecords, ChatWalletRetryBlockedError } from "./kv-db";
 import { loadBindingConfig, loadUserIdentities, resolveUserIdentity } from "./settings-storage";
 import type { WalletAccountType, WalletCard, WalletCurrency, WalletPaymentInput, WalletPaymentResult, WalletState, WalletTransaction } from "./wallet-types";
 
@@ -428,6 +428,83 @@ export async function saveHistoricalWalletState(state:WalletState,ownerId:string
   return next;
 }
 
+/** Stage all affected character ledgers without publishing a partial retry. */
+/** Reconcile old pending cards against durable ledger evidence, including a
+ * credit that survived before its corresponding message status was saved. */
+export async function assertRetryCardsUnsettled(cards: readonly { id: string; mediaType?: string }[]): Promise<void> {
+  if (!cards.length) return;
+  const refs = new Map(cards.map(card => [card.id, card.mediaType]));
+  const settled = (ref: unknown, payment: boolean) => {
+    if (typeof ref !== "string") return false;
+    if (payment) return refs.get(ref) === "payment_request";
+    return refs.has(ref) || [...refs.keys()].some(id => ref === id + ":refund" || ref.startsWith(id + ":claim:"));
+  };
+  for (const { value } of await readPersistedWalletRecords()) {
+    let state: Pick<WalletState, "transactions" | "processedReferences">;
+    try { state = JSON.parse(value); } catch { throw new ChatWalletRetryBlockedError("无法读取钱包交易凭据，原回复已保留。"); }
+    if (!state || !Array.isArray(state.transactions)) throw new ChatWalletRetryBlockedError("无法读取钱包交易凭据，原回复已保留。");
+    if (state.transactions.some(tx => tx && (
+        (tx.kind === "payment" && settled(tx.relatedMessageId, true))
+        || (tx.amount > 0 && !tx.credit && settled(tx.relatedMessageId, false))))
+      || Object.keys(state.processedReferences || {}).some(key => key.startsWith("credit:message:")
+        ? settled(key.slice("credit:message:".length), false)
+        : key.startsWith("payment:message:") && settled(key.slice("payment:message:".length), true)))
+      throw new ChatWalletRetryBlockedError("原回复已有领取、退款或代付流水，已保留原回复和流水。");
+  }
+}
+
+export function createChatRetryWalletPlan() {
+  const ledgers = new Map<string, {state: WalletState; revision: string}>();
+  function ledger(ownerId?: string) {
+    if (!ownerId) throw new Error("找不到付款角色，原回复已保留。");
+    let entry = ledgers.get(ownerId);
+    if (!entry) {
+      entry = loadHistoricalWalletRevision(ownerId);
+      ledgers.set(ownerId, entry);
+    }
+    return entry;
+  }
+  return {
+    pay(input: WalletLedgerInput) {
+      const entry = ledger(input.ownerId);
+      const result = planWalletPayment(entry.state, input);
+      if (!result.ok || !result.transaction || !result.changed) throw new Error(result.error || "新卡片交易已存在，请重新尝试。");
+      entry.state = result.state;
+      return result;
+    },
+    refund(ownerId: string, messageId: string, debitId: string) {
+      const entry = ledger(ownerId);
+      const state = entry.state;
+      const debit = state.transactions.find(tx => tx.id === debitId && tx.relatedMessageId === messageId && tx.kind === "payment");
+      if (!debit || debit.credit || !(debit.amount < 0) || !debit.currency || !state.cards.some(card => card.id === debit.cardId))
+        throw new Error("无法核对原扣款账户，原回复已保留。");
+      const result = planWalletCredit(state, {ownerId, amount: -debit.amount, currency: debit.currency,
+        sourceCurrency: debit.currency, accountId: debit.cardId, relatedMessageId: messageId + ":refund",
+        title: "撤销", kind: "refund"});
+      if (!result.ok || !result.transaction || !result.changed) throw new Error(result.error || "该笔款项已处理，请刷新后重试。");
+      // A replaced, unclaimed virtual card no longer happened in chat. Restore
+      // its actual debit balance but never expose either canceled ledger row.
+      // Keep only the existing minimal dedup receipt format so a retry/replay
+      // cannot pay or cancel the same original transaction twice.
+      const reversal = result.transaction;
+      const receipts = walletResetReceipts({ ...state, transactions: [debit, reversal] });
+      receipts["canceled:message:" + messageId] = receipts["payment:message:" + messageId];
+      entry.state = {
+        ...result.state,
+        transactions: state.transactions.filter(tx => tx.id !== debit.id),
+        processedReferences: receipts,
+      };
+    },
+    edits() { return Array.from(ledgers, ([ownerId, {revision, state}]) => {
+      const value = normalizeWalletState({...state, updatedAt: new Date().toISOString()}, true);
+      return {key: walletKey(ownerId), expected: revision, value: JSON.stringify(value)};
+    }); },
+    notify() {
+      for (const [ownerId] of ledgers) window.dispatchEvent(new CustomEvent(WALLET_UPDATED_EVENT, {detail: {ownerId, state: loadWalletState(ownerId)}}));
+    }
+  };
+}
+
 export function saveWalletState(state: WalletState, ownerId?: string, userIdentityId?: string, replaceEpoch = false): WalletState {
   const raw=kvGet(walletKey(ownerId,userIdentityId));
   if(raw&&!replaceEpoch){let epoch:string|undefined;try{epoch=JSON.parse(raw).financeEpoch;}catch{}if(epoch&&epoch!==state.financeEpoch)throw new Error("钱包已重置，旧操作没有写入，请重新打开后重试。");}
@@ -697,8 +774,37 @@ export type WalletLedgerInput = {
   credit?: boolean;
 };
 
+function isCanceledWalletReference(state: Pick<WalletState,"processedReferences">, reference: string | undefined): boolean {
+  if (!reference) return false;
+  const receipts=state.processedReferences;
+  if (!receipts) return false;
+  const messageId=reference.endsWith(":refund") ? reference.slice(0,-":refund".length) : reference.split(":claim:")[0];
+  return Boolean(receipts["canceled:message:" + reference] || receipts["canceled:message:" + messageId]);
+}
+
+/** Read the original character's technical cancellation marker without
+ * initializing a wallet or adding a visible record. Restoring an old chat
+ * backup cannot make its canceled card collectible again. */
+export function isCanceledChatWalletCard(ownerId: string | undefined, messageId: string, debitId?: string): boolean {
+  if (!ownerId) return false;
+  const raw=kvGet(walletKey(ownerId));
+  if (!raw) return false;
+  try {
+    const state=JSON.parse(raw) as Pick<WalletState,"processedReferences">;
+    return isCanceledWalletReference(state, messageId) || Boolean(debitId && Object.entries(state.processedReferences || {})
+      .some(([key,receipt])=>key.startsWith("canceled:message:") && receipt.id===debitId));
+  } catch { return true; }
+}
+
 export function recordWalletPayment(input: WalletLedgerInput): WalletPaymentResult {
-  const state = loadWalletState(input.ownerId, input.userIdentityId);
+  const result = planWalletPayment(loadWalletState(input.ownerId, input.userIdentityId), input);
+  if (!result.ok || !result.transaction || !result.changed) return result;
+  return { ok: true, transaction: result.transaction, state: saveWalletState(result.state, input.ownerId, input.userIdentityId) };
+}
+
+/** Calculate on an isolated ledger; callers decide when to publish the result. */
+export function planWalletPayment(state: WalletState, input: WalletLedgerInput): WalletPaymentResult & {changed?: boolean} {
+  if (isCanceledWalletReference(state,input.relatedMessageId)) return {ok:false,state,error:"这张聊天卡片已经重回撤销。"};
   const receipt=findWalletReceipt(state,input,"payment");if(receipt)return {ok:true,state,transaction:receipt};
   const obsolete=walletObsoleteInput(state,input);if(obsolete)return {ok:false,state,error:obsolete};
   const originalAmount = roundWalletMoney(input.amount, input.currency);
@@ -720,7 +826,7 @@ export function recordWalletPayment(input: WalletLedgerInput): WalletPaymentResu
   if (input.credit && state.creditEnabled) {
     const debt = roundWalletMoney((state.creditDebts?.[input.currency] || 0) + originalAmount, input.currency);
     const transaction: WalletTransaction = { id: generateWalletId("wallet_tx"), cardId: "wallet_credit_card", accountType: "card", title: input.title, amount: originalAmount, currency: input.currency, credit: true, source: input.source || "app", kind: "payment", category: input.category || "信用卡消费", createdAt: validWalletDate(input.createdAt), detail: input.detail || "", balanceAfter: debt, relatedOrderId: input.relatedOrderId, relatedMessageId: input.relatedMessageId };
-    return { ok: true, ...{ state: saveWalletState({ ...state, creditDebts: { ...state.creditDebts, [input.currency]: debt }, transactions: [transaction, ...state.transactions] }, input.ownerId, input.userIdentityId), transaction } };
+    return { ok: true, changed: true, state: { ...state, creditDebts: { ...state.creditDebts, [input.currency]: debt }, transactions: [transaction, ...state.transactions] }, transaction };
   }
   const currencies = [...new Set([input.currency, state.primaryCurrency, ...WALLET_CURRENCIES])];
   const eligible = selected ? [selected] : state.cards;
@@ -740,18 +846,25 @@ export function recordWalletPayment(input: WalletLedgerInput): WalletPaymentResu
     relatedOrderId: input.relatedOrderId, relatedMessageId: input.relatedMessageId,
     ...(source !== input.currency ? { originalCurrency: input.currency, originalAmount, exchangeRate: charged / originalAmount } : {}),
   };
-  const next = saveWalletState({
+  const next = {
     ...state,
     balance: source === "CNY" ? totalAfter : state.balance,
     currencyBalances: source !== "CNY" ? { ...state.currencyBalances, [source]: totalAfter } : state.currencyBalances,
     cards: state.cards.map(item => item.id === card.id && item.id !== state.defaultCardId ? { ...item, balance: balanceAfter } : item),
     transactions: [transaction, ...state.transactions],
-  }, input.ownerId, input.userIdentityId);
-  return { ok: true, state: next, transaction };
+  };
+  return { ok: true, changed: true, state: next, transaction };
 }
 
 export function recordWalletCredit(input: WalletLedgerInput): WalletPaymentResult {
-  const state = loadWalletState(input.ownerId, input.userIdentityId);
+  const result = planWalletCredit(loadWalletState(input.ownerId, input.userIdentityId), input);
+  if (!result.ok || !result.transaction || !result.changed) return result;
+  return { ok: true, transaction: result.transaction, state: saveWalletState(result.state, input.ownerId, input.userIdentityId) };
+}
+
+/** Calculate on an isolated ledger; callers decide when to publish the result. */
+export function planWalletCredit(state: WalletState, input: WalletLedgerInput): WalletPaymentResult & {changed?: boolean} {
+  if (isCanceledWalletReference(state,input.relatedMessageId)) return {ok:false,state,error:"这张聊天卡片已经重回撤销。"};
   const receipt=findWalletReceipt(state,input,"credit");if(receipt)return {ok:true,state,transaction:receipt};
   const obsolete=walletObsoleteInput(state,input);if(obsolete)return {ok:false,state,error:obsolete};
   const originalAmount = roundWalletMoney(input.amount, input.currency);
@@ -776,14 +889,14 @@ export function recordWalletCredit(input: WalletLedgerInput): WalletPaymentResul
     relatedOrderId: input.relatedOrderId, relatedMessageId: input.relatedMessageId,
     ...(target !== input.currency ? { originalCurrency: input.currency, originalAmount, exchangeRate: credited / originalAmount } : {}),
   };
-  const next = saveWalletState({
+  const next = {
     ...state,
     balance: target === "CNY" ? totalAfter : state.balance,
     currencyBalances: target !== "CNY" ? { ...state.currencyBalances, [target]: totalAfter } : state.currencyBalances,
     cards: state.cards.map(item => item.id === card.id && item.id !== state.defaultCardId ? { ...item, balance: balanceAfter } : item),
     transactions: [transaction, ...state.transactions],
-  }, input.ownerId, input.userIdentityId);
-  return { ok: true, state: next, transaction };
+  };
+  return { ok: true, changed: true, state: next, transaction };
 }
 
 export function getWalletExchangeTargets(

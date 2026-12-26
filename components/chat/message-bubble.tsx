@@ -2,6 +2,7 @@
 import { chatQuotePreview, type KakaoQuoteSkin } from "@/lib/chat-quote-preview";
 import {TextImage} from '@/components/media/text-image';
 import {updateChatMessage} from '@/lib/chat-storage';
+import { isChatWalletRetryBusy, sameChatValue } from "@/lib/chat-db";
 
 import { primeSpeechAudioElement, speechPlaybackError } from "@/lib/tts-service";
 import { isSingleEmoji, voiceBubbleWidth } from "@/lib/chat-presentation";
@@ -48,7 +49,7 @@ import { retryChatGeneratedImage, saveChatImageDescription } from "@/lib/generat
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { ScanPayCard } from "@/components/chat/scan-pay-card";
-import { recordWalletPayment, formatCurrencyAmount, walletCurrency } from "@/lib/wallet-storage";
+import { isCanceledChatWalletCard, recordWalletPayment, formatCurrencyAmount, walletCurrency } from "@/lib/wallet-storage";
 import { resolveUserIdentity } from "@/lib/settings-storage";
 import { formatShoppingPaymentRequestHistory } from "@/lib/shopping-payment-request";
 import { toCustomAppIconId } from "@/lib/custom-app-types";
@@ -1984,7 +1985,29 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     const canActTransfer = isTransfer && !isFromUser && !transferDone && isRecipient;
     const canActPaymentRequest = isPaymentRequest && groupSize == null && !isFromUser && !paymentDone;
 
+    // An already-open detail sheet may reference a card removed by a successful
+    // retry. Reject before touching either wallet or message status.
+    const canActOnCurrentCard = () => {
+        if (isChatWalletRetryBusy()) {
+            setPaymentError("重回结算中，请稍后再试。");
+            return false;
+        }
+        const latest = loadChatMessages(msg.sessionId).find(row => row.id === msg.id);
+        if (!latest || latest.mediaType !== msg.mediaType || latest.role !== msg.role
+            || latest.senderCharacterId !== msg.senderCharacterId || !sameChatValue(latest.mediaData, d)) {
+            setPaymentError("该款项已变化，请关闭后重新打开。");
+            return false;
+        }
+        if (latest.role === "assistant" && (isRedPacket || isTransfer)
+            && isCanceledChatWalletCard(latest.senderCharacterId || characterId, latest.id, latest.mediaData?.walletTransactionId)) {
+            setPaymentError("该款项已撤销，不能再次领取或退回。");
+            return false;
+        }
+        return true;
+    };
+
     const handleRedPacketAccept = () => {
+        if (!canClaimRedPacket || !canActOnCurrentCard()) return;
         if (groupSize != null) {
             const result = claimGroupPacket(msg, { id: `user:${userIdentityId || "default"}`, name: userName, userIdentityId });
             if (!result.message) { setPaymentError(result.error || "领取失败"); return; }
@@ -2000,24 +2023,28 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     };
 
     const handleRedPacketDecline = () => {
+        if (!canClaimRedPacket || !canActOnCurrentCard()) return;
         const updatedData = { ...d, status: "declined" as const };
         updateMessageMediaStatus(msg.id, "declined");
         onAccept({ ...msg, mediaData: updatedData }, `${userName}退回了${senderDisplay}的红包`, "decline_red_packet");
     };
 
     const handleTransferAccept = () => {
+        if (!canActTransfer || !canActOnCurrentCard()) return;
         updateMessageMediaStatus(msg.id, "received");
         const updatedData = { ...d, status: "received" as const };
         onAccept({ ...msg, mediaData: updatedData }, `${userName}领取了${senderDisplay}的转账`, "accept_transfer");
     };
 
     const handleTransferDecline = () => {
+        if (!canActTransfer || !canActOnCurrentCard()) return;
         updateMessageMediaStatus(msg.id, "declined");
         const updatedData = { ...d, status: "declined" as const };
         onAccept({ ...msg, mediaData: updatedData }, `${userName}拒收了${senderDisplay}的转账`, "decline_transfer");
     };
 
     const handlePaymentRequestAccept = () => {
+        if (!canActPaymentRequest || !canActOnCurrentCard() || d?.paymentWalletTransactionId) return;
         const amount = Number(d?.amount ?? d?.paymentRequestAmountLabel ?? 0);
         const safeAmount = Number.isFinite(amount) ? Math.max(0, Math.round(amount * 100) / 100) : 0;
         if (safeAmount <= 0) {
@@ -2037,6 +2064,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
             }),
             category: "代付",
             relatedOrderId: d?.shoppingOrderId,
+            ...(!d?.shoppingOrderId && { relatedMessageId: msg.id }),
         });
         if (!result.ok || !result.transaction) {
             setPaymentError(result.error ?? "余额不足，无法代付。");
@@ -2054,6 +2082,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     };
 
     const handlePaymentRequestDecline = () => {
+        if (!canActPaymentRequest || !canActOnCurrentCard() || d?.paymentWalletTransactionId) return;
         const updatedData = {
             ...d,
             status: "declined" as const,

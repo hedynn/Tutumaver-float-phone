@@ -3,6 +3,7 @@ import { createKvReader, importSource } from "../data-management/idb";
 import { createMediaCollector, utf8Bytes, type MediaResolver } from "../data-management/serializers";
 import type { DataModuleId, ModulePayload } from "../data-management/types";
 import { kvGet, kvSet, registerKvMigration } from "../kv-db";
+import { withChatWalletStorageMaintenance } from "../chat-wallet-retry-lock";
 import { sha256BlobHex, sha256TextHex } from "../sha256-stream";
 import type { CloudBackupConfig } from "./config";
 import { ensureBucket, getObject, listObjects, putObject, removeObject } from "./storage-client";
@@ -379,7 +380,7 @@ export async function runCloudBackup(
   options: CloudBackupOptions = {},
 ): Promise<CloudBackupRunResult> {
   try {
-    return await withCloudOperationLock("backup", () => runCloudBackupInternal(config, options));
+    return await withChatWalletStorageMaintenance(() => withCloudOperationLock("backup", () => runCloudBackupInternal(config, options)));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const state = loadCloudBackupState();
@@ -672,7 +673,7 @@ export async function restoreFromCloudManifest(
   manifestName: string,
   options: { overwrite?: boolean; moduleIds?: DataModuleId[]; onProgress?: (p: CloudProgress) => void } = {},
 ): Promise<{ added: number; skipped: number; overwritten: number; merged: number; errors: string[] }> {
-  return withCloudOperationLock("restore", () => restoreFromCloudManifestInternal(config, manifestName, options));
+  return withChatWalletStorageMaintenance(() => withCloudOperationLock("restore", () => restoreFromCloudManifestInternal(config, manifestName, options)));
 }
 
 async function restoreFromCloudManifestInternal(

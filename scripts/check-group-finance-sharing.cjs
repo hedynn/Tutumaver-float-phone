@@ -1,10 +1,13 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 function load(file,stubs){const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const module={exports:{}};new Function('require','module','exports',code)(name=>{if(name in stubs)return stubs[name];throw Error('Unexpected dependency '+name)},module,module.exports);return module.exports;}
-const wallet={walletCurrency:c=>c||'CNY'};
+let canceledId;
+const wallet={walletCurrency:c=>c||'CNY',isCanceledChatWalletCard:(_owner,id)=>id===canceledId};
 let messages=[],ledger=[],fail=false;
 const storage={loadChatMessages:()=>messages,updateMessageMediaData:(id,d)=>{messages=messages.map(m=>m.id===id?{...m,mediaData:d}:m)}};
 wallet.recordWalletCredit=input=>{if(fail)return{ok:false,error:'failed'};let transaction=ledger.find(t=>t.relatedMessageId===input.relatedMessageId);if(!transaction){transaction={...input,id:'tx'+ledger.length};ledger.push(transaction)}return{ok:true,transaction}};
-const money=load('lib/group-red-packet.ts',{'./chat-storage':storage,'./wallet-storage':wallet});
+let busy=false;
+const money=load('lib/group-red-packet.ts',{'./chat-storage':storage,'./wallet-storage':wallet,'./chat-wallet-retry-lock':{isChatWalletRetryBusy:()=>busy}});
+busy=true;assert.match(money.claimGroupPacket({sessionId:'s'}, {id:'c',name:'成员'}).error,/钱包正在保存/);busy=false;
 for(const currency of ['CNY','USD','KRW','JPY']){
  const units=money.moneyUnits(currency);
  for(let trial=0;trial<200;trial++){
@@ -21,7 +24,8 @@ for(const currency of ['CNY','USD','KRW','JPY']){
  assert.equal(ledger.length,4);assert.equal(messages[0].mediaData.status,'opened');
  assert.equal(ledger.reduce((s,t)=>s+Math.round(t.amount*units),0),100*units);
 }
-messages=[{id:'same',sessionId:'s',role:'assistant',mediaType:'red_packet',mediaData:{amount:10,count:2,status:'pending',currency:'CNY'}}];ledger=[];
+messages=[{id:'same',sessionId:'s',role:'assistant',senderCharacterId:'sender',mediaType:'red_packet',mediaData:{amount:10,count:2,status:'pending',currency:'CNY'}}];ledger=[];
+canceledId='same';assert.equal(money.claimGroupPacket(messages[0],{id:'c1',characterId:'c1',name:'成员'}).error,'红包已失效');assert.equal(ledger.length,0);canceledId=undefined;
 for(const id of ['c1','c2'])assert(money.claimGroupPacket(messages[0],{id,characterId:id,name:'同名'}).message);
 assert.equal(messages[0].mediaData.packetClaims.length,2);assert.equal(ledger.length,2);
 messages=[{id:'failed',sessionId:'s',mediaType:'red_packet',mediaData:{amount:10,count:2,status:'pending'}}];fail=true;
@@ -31,7 +35,8 @@ const format=load('lib/music-share-format.ts',{}),state=load('lib/state-value-pa
 assert.deepEqual(format.parseMusicShareFields('我爱你|王菲'),{musicTitle:'我爱你',musicArtist:'王菲',label:'我爱你|王菲'});
 assert.equal(state.parseStateValues('[音乐分享:1999]').cleanText,'[音乐分享:1999]');
 assert.equal(state.parseStateValues('[好感:50]').stateValues[0].value,50);
-const parser=load('lib/rich-message-parser.ts',{'./chat-face-to-face':load('lib/chat-face-to-face.ts',{}),'./music-share-format':format,'./state-value-parser':state,'./action-parser':{stripActionShells:s=>s},'./text-tool-protocol':{stripTextToolDirectives:s=>s},'./wallet-storage':{...wallet,formatCurrencyAmount:(n,c)=>c+n,WALLET_CURRENCIES:['CNY','KRW','JPY','USD']},'./custom-app-chat-directives':{loadCustomAppChatDirectives:()=>[]}});
+const quote=load('lib/chat-quote-protocol.ts',{}),literal=load('lib/chat-literal-regions.ts',{'./chat-quote-protocol':quote});
+const parser=load('lib/rich-message-parser.ts',{'./chat-quote-protocol':quote,'./chat-literal-regions':literal,'./chat-avatar-intent':load('lib/chat-avatar-intent.ts',{'./chat-literal-regions':literal}),'./chat-face-to-face':load('lib/chat-face-to-face.ts',{}),'./music-share-format':format,'./state-value-parser':state,'./action-parser':{stripActionShells:s=>s},'./text-tool-protocol':{stripTextToolDirectives:s=>s},'./wallet-storage':{...wallet,formatCurrencyAmount:(n,c)=>c+n,WALLET_CURRENCIES:['CNY','KRW','JPY','USD']},'./custom-app-chat-directives':{loadCustomAppChatDirectives:()=>[]}});
 let result=parser.parseAIResponse('[音乐分享:我爱你|王菲]',[]);assert.equal(result.parts[0].mediaData.musicArtist,'王菲');
 result=parser.parseAIResponse('[音乐:我爱你-王菲]',[]);assert.equal(result.parts[0].mediaType,'music');
 console.log('PASS canonical music format, numeric titles and old music directive');

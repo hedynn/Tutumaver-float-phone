@@ -12,7 +12,7 @@ import { chatGiftSourceLabel } from './chat-gift-label';
 import type { SocialMedia } from './social-media';
 import {restoreChatListEntry} from './chat-list-entry';
 import type { ForwardedChatRecord } from "./chat-forward";
-import type { WalletCurrency } from "./wallet-types";
+import type { WalletCurrency, WalletTransaction } from "./wallet-types";
 // lib/chat-storage.ts
 
 import {
@@ -20,13 +20,13 @@ import {
     initChatDb,
     dbPutMessage, dbDeleteMessage, dbDeleteMessagesBySession, dbDeleteMessagesByIds,
     dbPutMessages, dbPutSessions, dbPutContacts, dbDeleteSession,
-    dbReplaceContacts, dbReplaceSessions, dbBulkPutMessages, dbCommitReplyEdit, StaleChatRetryError, sameChatValue,
+    dbReplaceContacts, dbReplaceSessions, dbBulkPutMessages, dbCommitReplyEdit, StaleChatRetryError, sameChatValue, isChatWalletRecoveryRequired, waitForChatWalletRetry,
 } from "./chat-db";
-import { resolveUserIdentity } from "./settings-storage";
+import { loadUserIdentities, resolveUserIdentity } from "./settings-storage";
 import { loadCharacters } from "./character-storage";
 import { updateChatCharacterProfile } from "./chat-profile-storage";
-import { kvGet, kvSet, registerKvMigration } from "./kv-db";
-import { recordWalletPayment, walletCurrency, WALLET_CURRENCIES } from "./wallet-storage";
+import { kvGet, kvSet, registerKvMigration, WalletRetryRecoveryRequiredError } from "./kv-db";
+import { assertRetryCardsUnsettled, createChatRetryWalletPlan, isCanceledChatWalletCard, recordWalletPayment, walletCurrency, formatCurrencyAmount, WALLET_CURRENCIES } from "./wallet-storage";
 import { currentLetters, TimeLettersReplyRejectedError } from "./time-letters-events";
 import { emitChatPluginEvent, runChatPluginTransformSync } from "./chat-plugin-hooks";
 import { parseAIResponse } from "./rich-message-parser";
@@ -577,6 +577,7 @@ export function getActiveChatSessionId(): string | null {
 }
 
 export function markChatSessionRead(sessionId: string): void {
+    if (isChatWalletSessionCommitBusy(sessionId) || isChatWalletRecoveryRequired()) return;
     const session = _sessionsCache.find(item => item.id === sessionId);
     if (!session || session.unreadCount === 0) return;
     session.unreadCount = 0;
@@ -897,6 +898,7 @@ function reindexSessionMessageOrders(sessionId: string): void {
 }
 
 export function reindexSessionMessageOrdersByTime(sessionId: string): void {
+    assertChatWalletSessionWritable(sessionId);
     const ordered = _loadAllMessages()
         .filter(m => m.sessionId === sessionId)
         .sort((a, b) => {
@@ -1383,6 +1385,26 @@ function _loadAllMessages(): ChatMessage[] {
     return _messagesCache;
 }
 
+/** Only check the targeted legacy debit references; never expose chat contents. */
+export function hasCachedChatWalletReference(messageIds: ReadonlySet<string>, debitIds: ReadonlySet<string>): boolean {
+    if (!_hydrated || isChatWalletRecoveryRequired()) throw new Error("聊天记录尚未成功读取，请重新打开应用。");
+    return _messagesCache.some(row => messageIds.has(row.id) || debitIds.has(row.mediaData?.walletTransactionId || ""));
+}
+
+const legacyWalletRepairIds = new Set<string>();
+export function reserveLegacyChatWalletRepair(messageIds: ReadonlySet<string>, debitIds: ReadonlySet<string>): () => void {
+    if (hasCachedChatWalletReference(messageIds, debitIds)) throw new Error("聊天卡片仍存在，未修复钱包。");
+    const ids = [...messageIds, ...debitIds];
+    if (ids.some(id => legacyWalletRepairIds.has(id))) throw new Error("该款项正在核对中。");
+    for (const id of ids) legacyWalletRepairIds.add(id);
+    return () => { for (const id of ids) legacyWalletRepairIds.delete(id); };
+}
+function assertLegacyChatWalletReferenceWritable(row: Pick<ChatMessage, "id" | "mediaData">): void {
+    if (legacyWalletRepairIds.has(row.id) || legacyWalletRepairIds.has(row.mediaData?.walletTransactionId || "")) {
+        throw new Error("该旧款项正在核对，请稍后重试。");
+    }
+}
+
 // ── CRUD for Contacts ─────────────────────────
 export function loadChatContacts(): ChatContact[] {
     let normalized = normalizeChatContacts(_contactsCache);
@@ -1436,6 +1458,9 @@ export function getChatDirectory() {
 }
 
 export function loadChatSessions(): ChatSession[] {
+    // Cache still contains the original reply until wallet settlement completes.
+    // Do not refresh/persist preview metadata from that transitional snapshot.
+    if (committingWalletSessions.size || isChatWalletRecoveryRequired()) return _sessionsCache;
     const normalized = normalizeChatSessions(_sessionsCache);
     const redirectedMessages = redirectMessagesToPreferredSessions(normalized.redirects);
     const refreshed = refreshSessionPreviewMetadata(normalized.items);
@@ -1447,18 +1472,32 @@ export function loadChatSessions(): ChatSession[] {
 }
 
 export function saveChatSessions(sessions: ChatSession[]) {
+    assertChatWalletRecoverySafe();
+    if (committingWalletSessions.size) {
+        for (const [id, locked] of committingWalletSessions) {
+            if (!sameChatValue(sessions.find(row => row.id === id), locked)) {
+                _sessionsCache = _sessionsCache.map(row => row.id === id ? locked : row);
+                throw new Error("正在保存重回和钱包流水，请稍后修改会话。");
+            }
+        }
+    }
     const normalized = normalizeChatSessions(sessions);
+    for (const [from, to] of normalized.redirects) {
+        assertChatWalletSessionWritable(from); assertChatWalletSessionWritable(to);
+    }
     const redirectedMessages = redirectMessagesToPreferredSessions(normalized.redirects);
     const refreshed = refreshSessionPreviewMetadata(normalized.items);
-    _sessionsCache = refreshed.items;
+    const protectedIds = [...committingWalletSessions.keys()];
+    const writable = refreshed.items.filter(row => !committingWalletSessions.has(row.id));
+    _sessionsCache = refreshed.items.map(row => committingWalletSessions.get(row.id) || row);
     if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("chat-sessions-updated"));
     if (!_hydrated && typeof window !== "undefined") {
         console.warn("[ChatStorage] saveChatSessions before hydration; using additive write to avoid replacing existing sessions.");
-        dbPutSessions(refreshed.items);
+        dbPutSessions(writable);
         return;
     }
-    if (normalized.changed || redirectedMessages > 0 || refreshed.changed) dbReplaceSessions(refreshed.items);
-    else dbPutSessions(refreshed.items);
+    if (normalized.changed || redirectedMessages > 0 || refreshed.changed) dbReplaceSessions(writable, protectedIds);
+    else dbPutSessions(writable);
 }
 
 export function createOrGetSession(contactId: string): ChatSession {
@@ -1503,6 +1542,7 @@ export function createGroupSession(groupName: string, participantIds: string[], 
 }
 
 export function deleteChatSession(sessionId: string) {
+    assertChatWalletSessionWritable(sessionId);
     const sessions = loadChatSessions();
     const filtered = sessions.filter(s => s.id !== sessionId);
     saveChatSessions(filtered);
@@ -1513,6 +1553,8 @@ export function deleteChatSession(sessionId: string) {
 // 把一个会话的全部消息挪到另一个会话名下（重复会话合并用）。
 // 两边的 order 序号各自从 0 起，直接混排会串位，挪完后按时间重排目标会话。
 export function reassignChatSessionMessages(fromSessionId: string, toSessionId: string): number {
+    assertChatWalletSessionWritable(fromSessionId);
+    assertChatWalletSessionWritable(toSessionId);
     if (fromSessionId === toSessionId) return 0;
     const changed: ChatMessage[] = [];
     _messagesCache = _messagesCache.map(message => {
@@ -1707,10 +1749,68 @@ function dispatchPersistedMessage(newMsg: ChatMessage) {
     emitChatPluginEvent("message.persisted", { message: newMsg });
 }
 
-export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
-    const { message: newMsg, discard } = prepareChatMessage(msg, getNextMessageOrder(msg.sessionId));
-    if (discard) return newMsg;
-    const paymentSession = _sessionsCache.find(item => item.id === newMsg.sessionId);
+/** Ledger description follows the actual bound participants, not prompt names. */
+function assistantCardPaymentDetail(message: ChatMessage, session: ChatSession | undefined, senderId: string, amount: number, currency: WalletCurrency, recipientOverride?: string): string {
+    const sender = loadCharacters().find(character => character.id === senderId)?.name?.trim()
+        || message.senderName?.trim() || "角色";
+    const amountLabel = formatCurrencyAmount(amount, currency);
+    if (session?.isGroup && message.mediaType === "red_packet") {
+        return `${sender}在${session.groupName?.trim() || "群聊"}发送红包（${amountLabel}）`;
+    }
+    // Group transfer recipients were already validated/resolved by
+    // prepareChatMessage; private cards use the same identity as Chat.
+    const recipient = recipientOverride || (session?.isGroup
+        ? message.mediaData?.recipientName?.trim() || "群成员"
+        : resolveUserIdentity(session?.contactId || senderId, "chat")?.name?.trim() || "对方");
+    const action = message.mediaType === "red_packet" ? "发送红包" : message.mediaType === "transfer" ? "转账" : "送出礼物";
+    return `${sender}向${recipient}${action}（${amountLabel}）`;
+}
+
+/** Display-only upgrade for old Chat ledger details; never saves history. */
+export async function projectLegacyChatPaymentDetail(transaction: WalletTransaction, ownerId?: string): Promise<string> {
+    const generic = /^Chat 发给用户 -?\d+(?:\.\d+)?$/.test(transaction.detail);
+    if (!ownerId || !generic || transaction.kind !== "payment" || transaction.amount >= 0) return transaction.detail;
+    const categoryAction: Record<string, string> = { "红包": "发送红包", "转账": "转账", "礼物": "送出礼物" };
+    const action = categoryAction[transaction.category];
+    if (!action) return transaction.detail;
+    const amount = transaction.originalAmount ?? Math.abs(transaction.amount);
+    const currency = transaction.originalCurrency ?? transaction.currency ?? "CNY";
+    const fallback = `${action}（${formatCurrencyAmount(amount, currency)}）`;
+    const messageId = transaction.relatedMessageId;
+    if (!messageId || isChatWalletRecoveryRequired()) return fallback;
+    try {
+        // No full-chat hydration or scan for each bill. Only this opened
+        // receipt resolves its exact linked row and session.
+        const message = _hydrated ? _messagesCache.find(row => row.id === messageId) : await chatDb.messages.get(messageId);
+        if (!message || message.role !== "assistant" || message.mediaData?.walletTransactionId !== transaction.id
+            || !["transfer", "red_packet", "gift"].includes(message.mediaType || "") || message.mediaData.takeoutOrderId) return fallback;
+        const session = _hydrated ? _sessionsCache.find(row => row.id === message.sessionId) : await chatDb.sessions.get(message.sessionId);
+        if (!session || (message.senderCharacterId || session.contactId) !== ownerId) return fallback;
+        if (!loadCharacters().some(character => character.id === ownerId && character.name?.trim()) && !message.senderName?.trim()) return fallback;
+        let recipient: string | undefined;
+        if (!session.isGroup) {
+            const prior = (_hydrated ? getSortedSessionMessages(session.id) : (await chatDb.messages.where("sessionId").equals(session.id).toArray()).sort(compareChatMessages))
+                .filter(row => row.role === "user" && !row.isRetracted && compareChatMessages(row, message) < 0).at(-1);
+            // Prefer the identity saved with the actual preceding message,
+            // rather than silently using a different current persona.
+            const priorIdentityId = prior?.mediaData?.userIdentityId;
+            recipient = priorIdentityId
+                ? loadUserIdentities().find(identity => identity.id === priorIdentityId)?.name?.trim()
+                : undefined;
+            if (!recipient) return fallback;
+        } else if (message.mediaType !== "red_packet" && !message.mediaData.recipientName?.trim()) return fallback;
+        return assistantCardPaymentDetail(message, session, ownerId, amount, currency, recipient);
+    } catch { return fallback; }
+}
+
+function chargeAssistantCard(newMsg: ChatMessage, paymentSession: ChatSession | undefined, pay: typeof recordWalletPayment): void {
+    const moneyCard = newMsg.role === "assistant" && ["transfer", "red_packet", "gift"].includes(newMsg.mediaType || "");
+    if (moneyCard && isCanceledChatWalletCard(newMsg.senderCharacterId || paymentSession?.contactId, newMsg.id, newMsg.mediaData?.walletTransactionId)) {
+        newMsg.content = "这张聊天卡片已经重回撤销。";
+        newMsg.mediaType = undefined;
+        newMsg.mediaData = undefined;
+        return;
+    }
     // AI-created money cards and priced gifts/food use the same character ledger.
     if (typeof window !== "undefined" && newMsg.role === "assistant" && newMsg.status !== "rejected"
         && (newMsg.mediaType === "red_packet" || newMsg.mediaType === "transfer" || newMsg.mediaType === "gift") && !newMsg.mediaData?.walletTransactionId) {
@@ -1723,10 +1823,12 @@ export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
             newMsg.mediaData = undefined;
         } else if (senderId && Number.isFinite(amount) && amount > 0) {
             const isTakeout = Boolean(newMsg.mediaData?.takeoutOrderId);
-            const result = recordWalletPayment({ ownerId: senderId, amount, currency: walletCurrency(newMsg.mediaData?.currency),
+            const currency = walletCurrency(newMsg.mediaData?.currency);
+            const result = pay({ ownerId: senderId, amount, currency,
                 title: isTakeout ? `为用户点外卖 · ${newMsg.mediaData?.takeoutShop || "外卖"}` : newMsg.mediaType === "gift" ? `送礼 · ${newMsg.mediaData?.giftName || "礼物"}` : newMsg.mediaType === "red_packet" ? "发红包" : "发转账",
                 category: isTakeout ? "外卖" : newMsg.mediaType === "gift" ? "礼物" : newMsg.mediaType === "red_packet" ? "红包" : "转账",
-                detail: `${isTakeout ? `送到 ${newMsg.mediaData?.takeoutDestination || "用户所在地"}` : "Chat 发给用户"} ${amount}`, relatedMessageId: newMsg.id });
+                detail: isTakeout ? `送到 ${newMsg.mediaData?.takeoutDestination || "用户所在地"} ${amount}`
+                    : assistantCardPaymentDetail(newMsg, paymentSession, senderId, amount, currency), relatedMessageId: newMsg.id });
             if (result.ok && result.transaction) {
                 newMsg.mediaData = { ...newMsg.mediaData, walletTransactionId: result.transaction.id };
             } else {
@@ -1736,6 +1838,32 @@ export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
             }
         }
     }
+
+}
+
+const committingWalletSessions = new Map<string, ChatSession>();
+export function isChatWalletSessionCommitBusy(sessionId: string): boolean {
+    return committingWalletSessions.has(sessionId);
+}
+function assertChatWalletSessionWritable(sessionId: string | undefined): void {
+    assertChatWalletRecoverySafe();
+    if (sessionId && isChatWalletSessionCommitBusy(sessionId)) throw new Error("正在保存重回和钱包流水，请稍后再操作。");
+}
+function assertChatWalletMessageWritable(messageId: string): void {
+    assertChatWalletSessionWritable(_messagesCache.find(row => row.id === messageId)?.sessionId);
+}
+
+function assertChatWalletRecoverySafe(): void {
+    if (isChatWalletRecoveryRequired()) throw new WalletRetryRecoveryRequiredError();
+}
+
+export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
+    assertChatWalletSessionWritable(msg.sessionId);
+    const { message: newMsg, discard } = prepareChatMessage(msg, getNextMessageOrder(msg.sessionId));
+    if (discard) return newMsg;
+    const paymentSession = _sessionsCache.find(item => item.id === newMsg.sessionId);
+    assertLegacyChatWalletReferenceWritable(newMsg);
+    chargeAssistantCard(newMsg, paymentSession, recordWalletPayment);
 
     if (newMsg.role === "user" && newMsg.mediaType === "sticker" && newMsg.status !== "rejected" && paymentSession) {
         const recipients = paymentSession.isGroup ? paymentSession.participantIds || [] : [paymentSession.contactId];
@@ -1787,6 +1915,8 @@ export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
 }
 
 export function upsertImportedChatMessage(msg: ChatMessage): { message: ChatMessage; inserted: boolean } {
+    assertLegacyChatWalletReferenceWritable(msg);
+    assertChatWalletSessionWritable(msg.sessionId);
     const existing = _messagesCache.find(item => item.id === msg.id);
     if (existing) return { message: existing, inserted: false };
 
@@ -1825,6 +1955,8 @@ export function upsertImportedChatMessage(msg: ChatMessage): { message: ChatMess
 export async function bulkUpsertImportedMessages(
     messages: ChatMessage[],
 ): Promise<{ insertedCount: number; skippedCount: number }> {
+    assertChatWalletRecoverySafe();
+    for (const message of messages) { assertLegacyChatWalletReferenceWritable(message); assertChatWalletSessionWritable(message.sessionId); }
     if (messages.length === 0) return { insertedCount: 0, skippedCount: 0 };
 
     const existingIds = new Set(_messagesCache.map(item => item.id));
@@ -2094,6 +2226,7 @@ function expandToolExecutionDeleteSet(messages: ChatMessage[]): ChatMessage[] {
 }
 
 export function deleteChatMessage(messageId: string) {
+    assertChatWalletMessageWritable(messageId);
     const targetMsg = _messagesCache.find(m => m.id === messageId);
     if (!targetMsg) return;
     const sessionId = targetMsg.sessionId;
@@ -2126,6 +2259,7 @@ export function deleteChatMessage(messageId: string) {
 
 /** Delete a message and all messages after it in the same session. */
 export function deleteChatMessagesFrom(messageId: string, options?: { suppressLettersReplay?: boolean }) {
+    assertChatWalletMessageWritable(messageId);
     const targetMsg = _messagesCache.find(m => m.id === messageId);
     if (!targetMsg) return;
     const sessionId = targetMsg.sessionId;
@@ -2160,6 +2294,7 @@ export function deleteChatMessagesFrom(messageId: string, options?: { suppressLe
 }
 
 export function deleteChatMessagesByIds(sessionId: string, messageIds: string[]): number {
+    assertChatWalletSessionWritable(sessionId);
     const targetIds = new Set(messageIds);
     if (targetIds.size === 0) return 0;
 
@@ -2195,6 +2330,7 @@ export function deleteChatMessagesByIds(sessionId: string, messageIds: string[])
 }
 
 export function editChatMessage(messageId: string, newContent: string) {
+    assertChatWalletMessageWritable(messageId);
     const msgIdx = _messagesCache.findIndex(m => m.id === messageId);
     if (msgIdx !== -1) {
         replaceCachedMessage(msgIdx, { ..._messagesCache[msgIdx], content: newContent });
@@ -2213,6 +2349,7 @@ export function editChatMessage(messageId: string, newContent: string) {
 }
 
 export function retractChatMessage(messageId: string) {
+    assertChatWalletMessageWritable(messageId);
     const msgIdx = _messagesCache.findIndex(m => m.id === messageId);
     if (msgIdx !== -1) {
         replaceCachedMessage(msgIdx, { ..._messagesCache[msgIdx], isRetracted: true });
@@ -2231,6 +2368,7 @@ export function retractChatMessage(messageId: string) {
 }
 
 export function clearChatSessionMessages(sessionId: string) {
+    assertChatWalletSessionWritable(sessionId);
     const deletedMessages = _messagesCache.filter(m => m.sessionId === sessionId);
     _messagesCache = _messagesCache.filter(m => m.sessionId !== sessionId);
     dbDeleteMessagesBySession(sessionId);
@@ -2297,6 +2435,7 @@ function hasVisibleMessagePayload(msg: ChatMessage): boolean {
 }
 
 export function clearChatSessionToolHistory(sessionId: string): ClearChatSessionToolHistoryResult {
+    assertChatWalletSessionWritable(sessionId);
     const sessionMessages = getSortedSessionMessages(sessionId);
     const deletedIds = new Set<string>();
     const cleanedMessages: ChatMessage[] = [];
@@ -2417,6 +2556,7 @@ export function clearFollowUpSchedule(sessionId: string): void {
 
 /** Update the mediaData.status of a message (for red packet / transfer interactions). */
 export function updateMessageMediaStatus(messageId: string, newStatus: "pending" | "opened" | "received" | "declined") {
+    assertChatWalletMessageWritable(messageId);
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx !== -1) {
         replaceCachedMessage(idx, { ..._messagesCache[idx], mediaData: { ..._messagesCache[idx].mediaData, status: newStatus } });
@@ -2426,9 +2566,9 @@ export function updateMessageMediaStatus(messageId: string, newStatus: "pending"
 
 /** Persist the last valid position on each fixed-song message, including unmounted cards. */
 export function syncSharedMusicPosition(trackId: string, position: number, duration: number) {
-    if (!trackId || !Number.isFinite(position) || position < 0) return;
+    if (!trackId || !Number.isFinite(position) || position < 0 || isChatWalletRecoveryRequired()) return;
     for (const message of _messagesCache) {
-        if (message.mediaType !== "music_share" || message.mediaData?.musicTrackId !== trackId) continue;
+        if (message.mediaType !== "music_share" || message.mediaData?.musicTrackId !== trackId || isChatWalletSessionCommitBusy(message.sessionId)) continue;
         message.mediaData = { ...message.mediaData, musicLastPosition: position,
             ...(Number.isFinite(duration) && duration > 0 ? { musicDuration: duration } : {}) };
         dbPutMessage(message);
@@ -2437,14 +2577,18 @@ export function syncSharedMusicPosition(trackId: string, position: number, durat
 
 /** Update the full mediaData of a message (for group red packet claims, etc.). */
 export function updateMessageMediaData(messageId: string, data: ChatMessage["mediaData"]) {
+    assertChatWalletMessageWritable(messageId);
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx !== -1) {
-        replaceCachedMessage(idx, { ..._messagesCache[idx], mediaData: data });
+        const updated = { ..._messagesCache[idx], mediaData: data };
+        assertLegacyChatWalletReferenceWritable(updated);
+        replaceCachedMessage(idx, updated);
         dbPutMessage(_messagesCache[idx]);
     }
 }
 
 export function updateMessageMediaUrl(messageId: string, mediaUrl: string) {
+    assertChatWalletMessageWritable(messageId);
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx !== -1) {
         replaceCachedMessage(idx, { ..._messagesCache[idx], mediaUrl });
@@ -2464,6 +2608,7 @@ export async function persistMessageVoiceAudio(
     voiceDuration?: number,
 ): Promise<void> {
     // All hydrated messages are cached across sessions. Never recreate a deleted message.
+    assertChatWalletMessageWritable(messageId);
     const original = _messagesCache.find(m => m.id === messageId);
     if (!original || original.mediaType !== "audio" || original.isRetracted) throw new Error("语音消息已不存在");
     const withAudio = (m: ChatMessage): ChatMessage => ({
@@ -2472,6 +2617,8 @@ export async function persistMessageVoiceAudio(
     // Await the actual write before replacing the old audio in memory.
     const next = withAudio(original);
     await chatDb.messages.put(next);
+    if (isChatWalletSessionCommitBusy(original.sessionId)) await waitForChatWalletRetry();
+    assertChatWalletRecoverySafe();
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx < 0 || _messagesCache[idx].isRetracted || _messagesCache[idx].mediaType !== "audio") throw new Error("语音消息已不存在");
     const current = _messagesCache[idx];
@@ -2484,10 +2631,13 @@ export function updateChatMessage(
     messageId: string,
     patch: Partial<Pick<ChatMessage, "content" | "mediaType" | "mediaUrl" | "mediaData">>,
 ): ChatMessage | null {
+    assertChatWalletMessageWritable(messageId);
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx === -1) return null;
 
-    replaceCachedMessage(idx, { ..._messagesCache[idx], ...patch });
+    const merged = { ..._messagesCache[idx], ...patch };
+    assertLegacyChatWalletReferenceWritable(merged);
+    replaceCachedMessage(idx, merged);
     const updated = _messagesCache[idx];
     dbPutMessage(updated);
 
@@ -2547,6 +2697,7 @@ export function syncChatGeneratedImagePromptText(
     nextDescription: string,
     nextUseReferenceImage?: boolean,
 ): ChatMessage[] {
+    assertChatWalletMessageWritable(messageId);
     const target = _messagesCache.find(m => m.id === messageId);
     if (!target) return [];
 
@@ -2593,6 +2744,7 @@ export function replaceMessageWithParts(
     originalId: string,
     parts: { content: string; mediaType?: ChatMessage["mediaType"]; mediaData?: ChatMessage["mediaData"] }[],
 ): ChatMessage[] {
+    assertChatWalletMessageWritable(originalId);
     const idx = _messagesCache.findIndex(m => m.id === originalId);
     if (idx === -1 || parts.length === 0) return [];
 
@@ -2666,6 +2818,7 @@ function makeEditedVoiceReuse(previous: ChatMessage[]) {
  * Reject ambiguous repeated text rather than replacing another bubble.
  */
 export function updateChatMessageTranslation(messageId: string, expected: string, translated: string): ChatMessage[] {
+    assertChatWalletMessageWritable(messageId);
     const target = _messagesCache.find(m => m.id === messageId);
     if (!target || target.isRetracted) throw new Error("消息已不存在");
     const current = target.mediaType === "audio" ? target.mediaData?.label || target.content : target.content;
@@ -2717,6 +2870,7 @@ export async function commitChatRetry(
     isActive: () => boolean,
     lastMessageId: string,
 ): Promise<ChatMessage[]> {
+    assertChatWalletRecoverySafe();
     const session = _sessionsCache.find(row => row.id === sessionId);
     const start = snapshot.findIndex(row => row.id === startMessageId);
     const end = snapshot.findIndex(row => row.id === lastMessageId);
@@ -2750,13 +2904,23 @@ export async function commitChatRetry(
         const before = baseline.slice(0, start).filter(row => !removed.has(row.id));
         const after = baseline.slice(start).filter(row => !removed.has(row.id));
         const historical = isHistoricalChatRetry(baseline, end);
-        // Wallet settlement and chat use separate databases. A retry must never
-        // publish an unpaid card, or debit a wallet for a rolled-back replacement.
-        const assertRetryCard = (row: Pick<ChatMessage, "mediaType">) => {
-            if (["gift", "red_packet", "transfer", "payment_request"].includes(row.mediaType || "")) {
-                throw new Error("重回不能重新发起收付款或送礼，原消息已保留。");
-            }
-        };
+        const wallet = createChatRetryWalletPlan();
+        const cardsToCheck: ChatMessage[] = [];
+        for (const row of deleted) {
+            const data = row.mediaData;
+            if (!data || !["transfer", "red_packet", "gift", "payment_request"].includes(row.mediaType || "")) continue;
+            cardsToCheck.push(row);
+            if (row.role !== "assistant" || data.takeoutOrderId || data.shoppingGiftId || data.giftOrderId
+                || data.shoppingOrderId || data.paymentResolvedAt || data.paymentWalletTransactionId
+                || data.walletDepositTransactionId || data.walletRefundTransactionId || data.packetClaims?.length
+                || data.claimedBy?.length || Object.keys(data.claimedAmounts ?? {}).length
+                || (data.status && data.status !== "pending"))
+                throw new Error("原回复包含已处理的交易或关联订单，已保留原回复和流水。");
+            if (session.isGroup && data.walletTransactionId && !row.senderCharacterId) throw new Error("无法核对群聊付款人，原回复已保留。");
+            if (data.walletTransactionId) wallet.refund(row.senderCharacterId || session.contactId, row.id, data.walletTransactionId);
+            else if (row.status !== "rejected" && row.mediaType !== "payment_request" && Number(data.amount) > 0)
+                throw new Error("未找到原扣款凭据，为保护账本已保留原回复。");
+        }
         const metadata = deletedResponseMetadataChanges(deleted, [...before, ...after]);
         const history = before.map(row => metadata.get(row.id) ?? row);
         const startOrder = getStableMessageOrder(anchor);
@@ -2768,9 +2932,16 @@ export async function commitChatRetry(
         const replacement: ChatMessage[] = [];
         for (const draft of drafts) {
             const order = useSlots ? startOrder! + step * replacement.length : history.length;
-            assertRetryCard(draft);
+
             const { message, discard } = prepareChatMessage(draft, order, history, historical);
-            assertRetryCard(message);
+            if (["transfer", "red_packet", "gift", "payment_request"].includes(draft.mediaType || "") && draft.mediaType !== message.mediaType)
+                throw new Error("新卡片无法生成，原回复已保留。");
+            const card = message.mediaData;
+            if (card?.walletTransactionId || card?.takeoutOrderId || card?.shoppingGiftId || card?.giftOrderId || card?.shoppingOrderId
+                || card?.walletRefundTransactionId || card?.walletDepositTransactionId || card?.paymentWalletTransactionId
+                || card?.paymentResolvedAt || card?.packetClaims?.length || card?.claimedBy?.length || Object.keys(card?.claimedAmounts ?? {}).length
+                || (["transfer", "red_packet", "gift", "payment_request"].includes(message.mediaType || "") && card?.status && card.status !== "pending"))
+                throw new Error("重回不能重放关联订单或已结算的交易。");
             if (usedIds.has(message.id)) throw new Error("消息标识已被使用，请重试。");
             usedIds.add(message.id);
             if (discard) throw new Error("重回回复包含无效消息。");
@@ -2782,6 +2953,15 @@ export async function commitChatRetry(
                 message.lettersRequestId = original.lettersRequestId;
                 message.pluginRequestId = original.pluginRequestId;
             }
+            if (["transfer", "red_packet", "gift"].includes(message.mediaType || "") && message.status !== "rejected"
+                && (!Number.isFinite(Number(card?.amount)) || Number(card?.amount) <= 0))
+                throw new Error("新卡片缺少有效金额，原回复已保留。");
+            const paidCard = ["transfer", "red_packet", "gift"].includes(message.mediaType || "") && message.status !== "rejected";
+            if (paidCard && !(session.isGroup ? message.senderCharacterId : message.senderCharacterId || session.contactId))
+                throw new Error("无法核对付款人，原回复已保留。");
+            chargeAssistantCard(message, session, wallet.pay);
+            if (paidCard && !message.mediaData?.walletTransactionId)
+                throw new Error("新卡片扣款信息无效，原回复已保留。");
             history.push(message);
             replacement.push(message);
         }
@@ -2801,14 +2981,28 @@ export async function commitChatRetry(
             }),
         };
         assertCurrent();
-        await dbCommitReplyEdit(sessionId, [...removed], [...changes.values()], preview, { snapshot, assertCurrent });
+        const walletCards = [...deleted, ...replacement].some(row =>
+            ["transfer", "red_packet", "gift", "payment_request"].includes(row.mediaType || ""));
+        if (walletCards) committingWalletSessions.set(sessionId, structuredClone(_sessionsCache.find(row => row.id === sessionId)!));
+        try {
+            await dbCommitReplyEdit(sessionId, [...removed], [...changes.values()], preview, {
+                snapshot, assertCurrent, walletCards,
+                release: () => { committingWalletSessions.delete(sessionId); },
+                assertWalletCurrent: () => assertRetryCardsUnsettled(cardsToCheck),
+                publish: () => {
+                    _messagesCache = _messagesCache.flatMap(row => {
+                        if (row.id === startMessageId) return replacement;
+                        return removed.has(row.id) ? [] : [changes.get(row.id) ?? row];
+                    });
+                    _sessionsCache = _sessionsCache.map(row => row.id === sessionId ? { ...row, ...preview } : row);
+                    committingWalletSessions.delete(sessionId);
+                },
+            }, wallet.edits());
+        } finally {
+            committingWalletSessions.delete(sessionId);
+        }
 
-        _messagesCache = _messagesCache.flatMap(row => {
-            if (row.id === startMessageId) return replacement;
-            return removed.has(row.id) ? [] : [changes.get(row.id) ?? row];
-        });
-        _sessionsCache = _sessionsCache.map(row => row.id === sessionId ? { ...row, ...preview } : row);
-
+        try { wallet.notify(); } catch (error) { console.warn("[Wallet] retry notification failed", error); }
         if (historical) {
             dispatchResponseBatchReplaced(sessionId, replacement, replacement[0].editableResponseText ?? replacement[0].rawResponseText ?? "");
             window.dispatchEvent(new CustomEvent("chat-sessions-updated"));
@@ -2915,6 +3109,7 @@ export async function replaceResponseBatchWithParts(
         toolCallContent?: string;
     },
 ): Promise<ChatMessage[]> {
+    assertChatWalletSessionWritable(sessionId);
     parts = parts.filter(part => !isChatReplyPhoto(part));
     if (parts.length === 0) return [];
     const batchMessages = _loadAllMessages()
@@ -3034,6 +3229,7 @@ export async function replaceGroupResponseRound(
         senderName?: string;
     }>,
 ): Promise<ChatMessage[]> {
+    assertChatWalletSessionWritable(sessionId);
     messages = messages.filter(message => !isChatReplyPhoto(message));
     if (messages.length === 0) return [];
     const roundMessages = _loadAllMessages()

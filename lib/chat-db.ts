@@ -1,4 +1,7 @@
-import {reportStorageFailure} from "./kv-db";
+import {commitChatWalletRetry, ensureChatWalletReady, reportStorageFailure, WalletRetryRecoveryRequiredError} from "./kv-db";
+import type { WalletRetryEdit, WalletRetryJournal } from "./kv-db";
+import { ChatWalletRetryBlockedError, withExclusiveChatWalletRetry } from "./chat-wallet-retry-lock";
+export { isChatWalletRetryBusy, isChatWalletRecoveryRequired, waitForChatWalletRetry } from "./chat-wallet-retry-lock";
 // lib/chat-db.ts
 // IndexedDB persistence layer for chat data using Dexie.js.
 // Provides async persistence behind the synchronous in-memory cache in chat-storage.ts.
@@ -13,6 +16,7 @@ class ChatDatabase extends Dexie {
     messages!: Dexie.Table<ChatMessage, string>;
     sessions!: Dexie.Table<ChatSession, string>;
     contacts!: Dexie.Table<ChatContact, string>;
+    walletRetryJournal!: Dexie.Table<WalletRetryJournal, string>;
 
     constructor() {
         super("AiPhoneChatDB");
@@ -21,6 +25,7 @@ class ChatDatabase extends Dexie {
             sessions: "id, contactId",
             contacts: "id, characterId",
         });
+        this.version(2).stores({ walletRetryJournal: "id" });
     }
 }
 
@@ -58,6 +63,7 @@ export async function initChatDb(): Promise<{
         return { messages: [], sessions: [], contacts: [] };
     }
 
+    await ensureChatWalletReady();
     await prepareChatMigration();
     const loaded = await loadFromIndexedDbWithRetries();
     if (!loaded) {
@@ -127,10 +133,11 @@ export async function dbCommitReplyEdit(
     deletedIds: string[],
     messages: ChatMessage[],
     preview: Pick<ChatSession, "lastMessageId" | "lastMessagePreview" | "updatedAt"> & Partial<Pick<ChatSession, "unreadCount">>,
-    retry?: { snapshot: readonly ChatMessage[]; assertCurrent: () => void },
+    retry?: { snapshot: readonly ChatMessage[]; assertCurrent: () => void; walletCards?: boolean; publish?: () => void; assertWalletCurrent?: () => Promise<void>; release?: () => void },
+    walletEdits?: readonly WalletRetryEdit[],
 ): Promise<void> {
-    try {
-        await chatDb.transaction("rw", chatDb.messages, chatDb.sessions, async () => {
+    const commit = async (journal?: WalletRetryJournal) => {
+        await chatDb.transaction("rw", [chatDb.messages, chatDb.sessions, ...(journal ? [chatDb.walletRetryJournal] : [])], async () => {
             const expected = retry && new Map(retry.snapshot.map(row => [row.id, row]));
             if (retry && expected) {
                 const persisted = await chatDb.messages.where("sessionId").equals(sessionId).toArray();
@@ -149,10 +156,22 @@ export async function dbCommitReplyEdit(
                 await chatDb.messages.bulkPut(messages);
             }
             if (!await chatDb.sessions.update(sessionId, preview)) throw new Error("会话已不存在");
+            if (journal) await chatDb.walletRetryJournal.add(journal);
             retry?.assertCurrent();
         });
+    };
+    try {
+        if (walletEdits?.length) {
+            if (!retry) throw new Error("只有重回可以执行聊天钱包同步。");
+            await commitChatWalletRetry(walletEdits, commit, retry.publish, retry.assertWalletCurrent, retry.release);
+        } else {
+            const commitAndPublish = async () => { await retry?.assertWalletCurrent?.(); await commit(); retry?.publish?.(); };
+            if (retry?.walletCards) await withExclusiveChatWalletRetry(commitAndPublish, retry.release);
+            else await commitAndPublish();
+        }
     } catch (error) {
-        if (!(error instanceof StaleChatRetryError)) reportStorageFailure(error);
+        if (!(error instanceof StaleChatRetryError || error instanceof ChatWalletRetryBlockedError
+            || error instanceof WalletRetryRecoveryRequiredError)) reportStorageFailure(error);
         throw error;
     }
     for (const id of deletedIds) pendingMessages.delete(id);
@@ -193,9 +212,13 @@ export function dbPutSessions(sessions: ChatSession[]): void {
     chatDb.sessions.bulkPut(sessions).catch(err => { console.warn("[ChatDB] bulkPut sessions failed:",err);reportStorageFailure(err); });
 }
 
-export function dbReplaceSessions(sessions: ChatSession[]): void {
+export function dbReplaceSessions(sessions: ChatSession[], preserveSessionIds: readonly string[] = []): void {
     chatDb.transaction("rw", chatDb.sessions, async () => {
-        await chatDb.sessions.clear();
+        if (preserveSessionIds.length) {
+            const preserve = new Set(preserveSessionIds);
+            const keys = await chatDb.sessions.toCollection().primaryKeys();
+            await chatDb.sessions.bulkDelete(keys.filter(id => !preserve.has(id)));
+        } else await chatDb.sessions.clear();
         await chatDb.sessions.bulkPut(sessions);
     }).catch(err => { console.warn("[ChatDB] replace sessions failed:",err);reportStorageFailure(err); });
 }

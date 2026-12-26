@@ -35,7 +35,7 @@ app("chat", "qa", "答疑助手", [
   { type: "indexeddb", dbName: "AiPhoneQaDB", label: "答疑助手会话" },
 ]);
 app("chat", "chat", "聊天", [
-  { type: "indexeddb", dbName: "AiPhoneChatDB", label: "聊天记录" },
+  { type: "indexeddb", dbName: "AiPhoneChatDB", stores: ["messages", "sessions", "contacts"], label: "聊天记录" },
   { type: "kv",
     keys: [
       "ai_phone_chat_settings_v1", "ai_phone_manual_call_groups_v1",

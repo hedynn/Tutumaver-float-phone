@@ -1,8 +1,9 @@
+import { withChatWalletStorageMaintenance } from "../chat-wallet-retry-lock";
 import JSZip from "jszip";
 import { downloadFile, type DownloadFileOptions } from "../download-utils";
 import { sha256BlobHex } from "../sha256-stream";
 import { APP_DATA, CLOUD_CREDENTIAL_KV_KEYS, DATA_MODULES, getAppExport, getLegacyAppExportCandidates } from "./modules";
-import { clearSource, createKvReader, exportSource, importSource, inspectSource, replaceAppSources, matchAppSourceScope, type KvReader } from "./idb";
+import { assertArchivableSource, clearSource, createKvReader, exportSource, importSource, inspectSource, replaceAppSources, matchAppSourceScope, type KvReader } from "./idb";
 import { createMediaCollector, estimateValueBytes, utf8Bytes, type MediaCollector, type MediaResolver } from "./serializers";
 import type {
   BackupEnvelope,
@@ -253,7 +254,10 @@ export async function buildSingleSourcePayload(
   return { payload, records, warnings };
 }
 
-export async function buildBackupEnvelope(moduleIds?: DataModuleId[], options: BackupOptions = {}): Promise<BackupEnvelope> {
+export function buildBackupEnvelope(...args: Parameters<typeof buildBackupEnvelopeAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => buildBackupEnvelopeAfterWalletGuard(...args));
+}
+async function buildBackupEnvelopeAfterWalletGuard(moduleIds?: DataModuleId[], options: BackupOptions = {}): Promise<BackupEnvelope> {
   return buildEnvelope(moduleIds, options);
 }
 
@@ -269,7 +273,10 @@ export function getBackupModules(moduleIds?: DataModuleId[]) {
  * WebKit (page reload) on large libraries. Counts records from the payload
  * itself so callers don't need the double full read of inspectData().
  */
-export async function buildSingleModulePayload(
+export function buildSingleModulePayload(...args: Parameters<typeof buildSingleModulePayloadAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => buildSingleModulePayloadAfterWalletGuard(...args));
+}
+async function buildSingleModulePayloadAfterWalletGuard(
   dataModule: ReturnType<typeof getSelectedModules>[number],
   options: BackupOptions = {},
   collector?: MediaCollector,
@@ -335,7 +342,10 @@ async function buildEnvelope(moduleIds?: DataModuleId[], options: BackupOptions 
  *    否则所有模块的 JSON 会一直堆在堆里直到 generateAsync；
  *  - 媒体每模块写完即从 collector 里松手（zip 自己持有引用），不攒到最后。
  */
-export async function createBackupBlob(moduleIds?: DataModuleId[], options: BackupOptions & { appId?: string } = {}): Promise<{ blob: Blob; manifest: BackupManifest; warnings: string[] }> {
+export function createBackupBlob(...args: Parameters<typeof createBackupBlobAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => createBackupBlobAfterWalletGuard(...args));
+}
+async function createBackupBlobAfterWalletGuard(moduleIds?: DataModuleId[], options: BackupOptions & { appId?: string } = {}): Promise<{ blob: Blob; manifest: BackupManifest; warnings: string[] }> {
   const zip = new JSZip();
   const selectedModules = options.appId === undefined ? getSelectedModules(moduleIds) : [getAppExport(options.appId)];
   const readKv = createKvReader(selectedModules);
@@ -507,7 +517,10 @@ export async function downloadBackupBlob(blob: Blob, manifest: BackupManifest, o
   await downloadFile(zipBlob, `ai-phone-backup-${scope ? scope + "-" : ""}${date}.zip`, options);
 }
 
-export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], options: ImportOptions = {}): Promise<ImportResult> {
+export function importBackupBlob(...args: Parameters<typeof importBackupBlobAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => importBackupBlobAfterWalletGuard(...args));
+}
+async function importBackupBlobAfterWalletGuard(blob: Blob, moduleIds?: DataModuleId[], options: ImportOptions = {}): Promise<ImportResult> {
   const zip = await JSZip.loadAsync(blob);
   const manifestFile = zip.file("manifest.json");
   if (!manifestFile) throw new Error("备份文件缺少 manifest.json");
@@ -524,6 +537,7 @@ export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], o
     if (!file) throw new Error(`备份缺少 ${name}`);
     const parsed: unknown = JSON.parse(await file.async("string"));
     if (!isModulePayload(parsed)) throw new Error(`${name} 数据结构损坏`);
+    for (const source of parsed.sources) assertArchivableSource(source);
     return parsed;
   };
   for (const name of Object.keys(zip.files)) {
@@ -604,7 +618,10 @@ export async function importBackupBlob(blob: Blob, moduleIds?: DataModuleId[], o
   return total;
 }
 
-export async function clearModules(moduleIds: DataModuleId[]): Promise<ClearResult> {
+export function clearModules(...args: Parameters<typeof clearModulesAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => clearModulesAfterWalletGuard(...args));
+}
+async function clearModulesAfterWalletGuard(moduleIds: DataModuleId[]): Promise<ClearResult> {
   const selected = getSelectedModules(moduleIds);
   const total: ClearResult = { removed: 0, errors: [] };
 

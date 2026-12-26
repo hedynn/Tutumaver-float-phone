@@ -200,3 +200,29 @@ button.currency:active, .billRow:active { background: var(--wallet-soft, #efede8
 .exchangeHint { margin: 0; line-height: 1.5; }
 .exchangeActions { margin-top: 18px; }
 .exchangeActions button:disabled { opacity: .5; }
+
+/* Only legacy-shaped role wallet debits expose the explicit, scoped repair. */
+.legacyRepairAction {
+  display: block; margin: 0 0 2px auto; padding: 3px 0;
+  border: 0; background: none; color: var(--wallet-secondary, #777);
+  font-size: calc(11px * var(--app-text-scale, 1));
+}
+.legacyRepairBody { font-size: calc(12px * var(--app-text-scale, 1)); line-height: 1.55; }
+.legacyRepairBody p { margin: 0 0 10px; }
+.legacyRepairList { max-height: min(42vh, 350px); overflow-y: auto; scrollbar-width: none; }
+.legacyRepairList::-webkit-scrollbar { display: none; }
+.legacyRepairRow {
+  width: 100%; display: flex; gap: 9px; align-items: center;
+  border: 0; border-top: 1px solid var(--wallet-border, #e6e1da);
+  padding: 10px 0; background: none; color: inherit; text-align: left; font: inherit;
+}
+.legacyRepairCheck {
+  flex: 0 0 17px; height: 17px; display: grid; place-items: center;
+  border: 1px solid var(--wallet-border, #d2d2d2); border-radius: 4px;
+  color: var(--wallet-text, #222); font-weight: 600;
+}
+.legacyRepairRow[aria-pressed="true"] .legacyRepairCheck { background: var(--wallet-soft, #eee); }
+.legacyRepairInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.legacyRepairInfo small { font-size: calc(10px * var(--app-text-scale, 1)); color: var(--wallet-secondary, #777); }
+.legacyRepairRow > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.legacyRepairSummary { padding-top: 10px; border-top: 1px solid var(--wallet-border, #e6e1da); font-weight: 600; }

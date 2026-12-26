@@ -11,8 +11,8 @@ for (const name of ["document", "localStorage", "CustomEvent", "StorageEvent", "
 Object.assign(window, { indexedDB, IDBKeyRange });
 const fixture = `
 export * from "./lib/chat-retry";
-export { chatDb } from "./lib/chat-db";
-export { hydrateKvDb } from "./lib/kv-db";
+export { chatDb, isChatWalletRetryBusy, waitForChatWalletRetry } from "./lib/chat-db";
+export { hydrateKvDb, WalletRetryRecoveryRequiredError } from "./lib/kv-db";
 export { saveCharacters } from "./lib/character-storage";
 export { ensureSettingsStorageHydrated, saveApiConfigs, saveBindingConfig, loadBindingConfig, createPreset, savePresets } from "./lib/settings-storage";
 export { buildChatPromptMessages, generateChatCompletion, flattenCompletionResult, UnresolvedChatDraftError } from "./lib/chat-engine";
@@ -87,6 +87,10 @@ const handlers = esbuild.transformSync([
   const noop = () => {};
   const scope = {
     ...a, session, character, userIdentity: {}, customStatusActive: true, theaterMode: false,
+    commitChatRetry: (...args) => {
+      if (mode === "recovery") throw new a.WalletRetryRecoveryRequiredError();
+      return a.commitChatRetry(...args);
+    },
     activeGenerationRuns: new Map(), isGeneratingRef: { current: false }, mountedRef: { current: true },
     pendingReplyRequestRef: { current: null }, isBackgroundReplyGenerating: () => blocked,
     setActiveMessageId: noop, triggerReply: noop, setIsGenerating: noop, setGenerationLock: noop, clearGenerationLock: noop,
@@ -107,9 +111,14 @@ const handlers = esbuild.transformSync([
     assert.deepEqual(a.loadChatMessages(session.id), rows);
     assert.equal(followUps.length, 0);
   }
+  mode = "recovery";
+  await retry("4");
+  assert.match(notices.at(-1), /钱包结算待恢复/);
+  assert.doesNotMatch(notices.at(-1), /原回复已保留/);
+  assert.equal(followUps.length, 0);
   mode = "ok";
   await retry("4");
-  assert.equal(requests.length, 3, JSON.stringify(notices));
+  assert.equal(requests.length, 4, JSON.stringify(notices));
   for (const body of requests) {
     assert.match(body, /到家了吗/);
     assert.doesNotMatch(body, /旧气泡|本次请求由你主动联系用户/);

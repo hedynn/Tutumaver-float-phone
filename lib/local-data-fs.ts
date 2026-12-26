@@ -177,7 +177,11 @@ function parseSourcePath(path?: string): SourcePath | { kind: "missing"; message
         );
         if (!source) return { kind: "missing", message: `IndexedDB 不在该模块中：${dbName}` };
         if (segments.length === 3) return { kind: "indexeddb", module, source, dbName };
-        return { kind: "indexeddbStore", module, source, dbName, storeName: segments[3] };
+        const storeName = segments[3];
+        if (source.stores && !source.stores.includes(storeName)) {
+            return { kind: "missing", message: `对象仓库不在该模块中：${storeName}` };
+        }
+        return { kind: "indexeddbStore", module, source, dbName, storeName };
     }
 
     const fileName = segments[2];
@@ -629,6 +633,7 @@ async function listIndexedDbStores(module: DataModuleDefinition, source: Indexed
     if (db) {
         try {
             for (const storeName of Array.from(db.objectStoreNames)) {
+                if (source.stores && !source.stores.includes(storeName)) continue;
                 records += await countStore(source.dbName, storeName);
             }
         } finally {

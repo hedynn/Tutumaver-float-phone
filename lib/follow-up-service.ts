@@ -1,3 +1,4 @@
+import { waitForChatWalletRetry, isChatWalletRetryBusy } from "./chat-db";
 import { currentLetters } from "./time-letters-events";
 import { lettersEnabled, LETTERS_CHANGED_EVENT } from "./time-letters-storage";
 import {takeFollowUpIntent} from "./follow-up-intent";
@@ -895,9 +896,11 @@ export function handleFollowUpMediaAction(
     const targetMediaType = actionType.includes("payment_request")
         ? "payment_request"
         : actionType.includes("red_packet") ? "red_packet" : "transfer";
-    const targetMsg = [...contextMessages].reverse().find(
+    const target = [...contextMessages].reverse().find(
         m => m.role === "user" && m.mediaType === targetMediaType && m.mediaData?.status === "pending"
     );
+    if (!target || isChatWalletRetryBusy()) return;
+    const targetMsg = loadChatMessages(sessionId).find(m => m.id === target.id && m.role === "user" && m.mediaType === targetMediaType && m.mediaData?.status === "pending");
     if (!targetMsg) return;
 
     const charName = resolveFollowUpSenderName(sessionId);
@@ -1029,6 +1032,9 @@ export async function parseAndSaveResponse(
         shortcutMarker?: { text: string; insertAt: number; name: string };
     },
 ): Promise<{ hasVisible: boolean; newCount: number; stateValues: StateValue[] }> {
+    // Saving, including any money-card effects, is synchronous until the first
+    // notification await. Let the exclusive retry finish before that section.
+    if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
     const responseBatchId = options?.responseBatchId || createResponseBatchId();
     const rawResponseText = options?.rawResponseText ?? rawText;
     const reasoningText = options?.reasoningText;

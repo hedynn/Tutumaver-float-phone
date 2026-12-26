@@ -13,6 +13,7 @@ import {
     CHAT_INITIAL_VISIBLE_MESSAGE_COUNT,
     CHAT_LOAD_MORE_MESSAGE_COUNT,
     ChatSession,
+    isChatWalletSessionCommitBusy,
     clearChatSessionMessages,
     clearChatSessionToolHistory,
     saveChatSessions,
@@ -1003,6 +1004,7 @@ export function ChatSettingsPanel({
     };
 
     const handleClearHistory = () => {
+        if (isChatWalletSessionCommitBusy(session.id)) { alert("重回结算中，请稍后再试"); return; }
         clearChatSessionMessages(session.id);
         setShowConfirmClear(false);
     };
@@ -1015,12 +1017,14 @@ export function ChatSettingsPanel({
     };
 
     const handleClearToolHistory = () => {
+        if (isChatWalletSessionCommitBusy(session.id)) { alert("重回结算中，请稍后再试"); return; }
         clearChatSessionToolHistory(session.id);
         onToolHistoryCleared?.();
         setShowConfirmClearTools(false);
     };
 
     const handleDeleteSession = () => {
+        if (isChatWalletSessionCommitBusy(session.id)) { alert("重回结算中，请稍后再试"); return; }
         if (offlineHistoryBusy) return;
         removeChatSessionCompletely(session.id);
         setShowConfirmDeleteSession(false);

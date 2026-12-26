@@ -1,5 +1,6 @@
 import {
     hydrateChatStorage,
+    isChatWalletSessionCommitBusy,
     loadChatSessions,
     removeChatContact,
     saveChatSessions,
@@ -61,6 +62,11 @@ export async function removeCharacterChatReferences(characterId: string): Promis
         .map(session => session.id);
     const nextSessions = sessions.map(session => removeCharacterFromGroupSession(session, characterId));
 
+    // Preflight every affected session before changing contacts or groups.
+    if (sessions.some((session, index) => isChatWalletSessionCommitBusy(session.id)
+        && (privateSessionIds.includes(session.id) || nextSessions[index] !== session))) {
+        throw new Error("正在保存重回和钱包流水，请稍后删除角色。");
+    }
     if (nextSessions.some((session, index) => session !== sessions[index])) {
         saveChatSessions(nextSessions);
     }
