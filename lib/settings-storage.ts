@@ -1318,6 +1318,17 @@ export const USER_IDENTITIES_UPDATED_EVENT = "user-identities-updated";
  *   global defaults → APP defaults → character defaults → character APP overrides.
  * Falls back to first identity if binding has no userIdentityId set.
  */
+/** Wallet receipt owner check only; no binding migration or knowledge freeze. */
+export function peekGlobalWalletIdentityId(): string | undefined {
+    const identities = loadUserIdentities();
+    if (!Array.isArray(identities)) return undefined;
+    try {
+        const raw = kvGet(BINDINGS_KEY);
+        const bound = raw ? (JSON.parse(raw) as Partial<BindingConfig>).globalDefaults?.userIdentityId : undefined;
+        return (identities.find(item => item.id === bound) || identities[0])?.id;
+    } catch { return identities[0]?.id; }
+}
+
 export function resolveUserIdentity(characterId?: string, appId?: string): UserIdentity | null {
     const identities = loadUserIdentities();
     if (identities.length === 0) return null;

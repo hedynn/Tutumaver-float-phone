@@ -8,12 +8,14 @@ import { splitBilingualText } from "@/lib/bilingual-text";
 import { formatCurrencyAmount } from "@/lib/wallet-storage";
 import type { WalletCurrency, WalletTransaction } from "@/lib/wallet-types";
 import styles from "./wallet-transaction-receipt.module.css";
+import type { ChatPaymentReceiptProjection } from "@/lib/chat-payment-receipt";
 
 type Props = {
   transaction: WalletTransaction;
   accountName: string;
   defaultCurrency: WalletCurrency;
   onClose: () => void;
+  chatPayment?: ChatPaymentReceiptProjection;
 };
 
 function transactionNumber(id: string, date: Date): string {
@@ -206,7 +208,63 @@ function PrintedSlip({slip,transaction:t,currency,number,accountName,headingId,a
   </div>;
 }
 
-export function WalletTransactionReceipt({ transaction, accountName, defaultCurrency, onClose }: Props) {
+// These are personal paper receipts, selected only by the verified chat-payment
+// projection. The generic printed receipt stays available for all other ledger rows.
+function ChatPaymentSlip({ payment, transaction, headingId, date, amount, number, accountName }: {
+  payment: ChatPaymentReceiptProjection;
+  transaction: WalletTransaction;
+  headingId: string;
+  date: Date;
+  amount: string;
+  number: string;
+  accountName: string;
+}) {
+  const isPacket = payment.type === "red_packet";
+  const sender = payment.sender;
+  const recipient = payment.recipient || payment.groupName;
+  const distinctGroup = payment.groupName && payment.groupName !== recipient ? payment.groupName : undefined;
+  const validDate = !Number.isNaN(date.getTime());
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const day = transaction.historicalDay || (validDate ? [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join(".") : "");
+  const time = !transaction.historicalDay && validDate ? [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(":") : "";
+  const direction = transaction.amount === 0 ? "" : transaction.amount > 0 && !(transaction.credit && transaction.kind === "payment") ? "收入" : "支出";
+  const row = (label: string, value: string, extraClass?: string) => <div className={styles.personalRow}>
+    <span>{label}</span><span className={extraClass}>{value}</span>
+  </div>;
+  return <article className={styles.personalSlip + " " + (isPacket ? styles.packetSlip : styles.transferSlip)}>
+    <div className={styles.personalBody}>
+      <header className={styles.personalHeader}>
+        <h2 id={headingId}>{isPacket ? "红包" : "转账"}</h2>
+        {day && <span className={styles.personalDate}>{day}</span>}
+      </header>
+      {isPacket ? <div className={styles.packetLetter}>
+        {recipient && <div className={styles.packetRecipient}>{recipient}，</div>}
+        {payment.note && <div className={styles.packetNote}>{payment.note}</div>}
+        {sender && <div className={styles.packetSignature}>{sender} 赠</div>}
+      </div> : <>
+        {(sender || recipient) && <div className={styles.transferParties}>
+          {sender && recipient ? <>
+            <span>{sender}</span><span className={styles.transferArrow}>→</span><span>{recipient}</span>
+          </> : <span className={styles.singleParty}>{sender ? `来自 ${sender}` : `给 ${recipient}`}</span>}
+        </div>}
+        {payment.note && <div className={styles.transferNote}>{payment.note}</div>}
+      </>}
+      {distinctGroup && <div className={styles.personalGroup}>{distinctGroup}</div>}
+      <div className={styles.personalAmountGroup}>
+        <div className={styles.personalAmount}>{amount}</div>
+        {(direction || payment.status) && <div className={styles.personalDirection}>{[direction, payment.status].filter(Boolean).join(" · ")}</div>}
+      </div>
+    </div>
+    <footer className={styles.personalFooter}>
+      {row(accountName, time, styles.personalTime)}
+      {transaction.originalCurrency && transaction.originalAmount !== undefined && row("原币金额", formatCurrencyAmount(transaction.originalAmount, transaction.originalCurrency))}
+      {transaction.exchangeRate !== undefined && row("参考汇率", transaction.exchangeRate.toFixed(4))}
+      {row("交易单号", number, styles.personalNumber)}
+    </footer>
+  </article>;
+}
+
+export function WalletTransactionReceipt({ transaction, accountName, defaultCurrency, onClose, chatPayment }: Props) {
   const headingId = useId();
   const paperRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -232,12 +290,12 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
 
   return (
     <div
-      className={styles.backdrop+" wallet-slips"+(["toll","florist"].includes(slip.type)?" duo":"")}
+      className={styles.backdrop+" wallet-slips"+(!chatPayment && ["toll","florist"].includes(slip.type)?" duo":"")}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
         ref={paperRef}
-        className={"paper "+paperTypes[slip.type]}
+        className={"paper "+(chatPayment ? styles.personalPaper : paperTypes[slip.type])}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
@@ -257,7 +315,7 @@ export function WalletTransactionReceipt({ transaction, accountName, defaultCurr
           }
         }}
       >
-        <PrintedSlip {...{slip, transaction, currency, number, accountName, headingId, amount}} time={transaction.historicalDay || (Number.isNaN(date.getTime())?"—":date.toLocaleString("zh-CN",{hour12:false}))}/>
+        {chatPayment ? <ChatPaymentSlip payment={chatPayment} {...{transaction, headingId, date, amount, number, accountName}}/> : <PrintedSlip {...{slip, transaction, currency, number, accountName, headingId, amount}} time={transaction.historicalDay || (Number.isNaN(date.getTime())?"—":date.toLocaleString("zh-CN",{hour12:false}))}/>}
       </section>
     </div>
   );

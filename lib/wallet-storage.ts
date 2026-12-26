@@ -135,6 +135,21 @@ function walletKey(ownerId?: string, userIdentityId?: string): string {
   return key;
 }
 
+/** Inspect a positively identified ledger without initialization, migration,
+ * dispatch, or persistence. Used only for receipt evidence. */
+export function readChatReceiptWalletTransactions(owner: { ownerId?: string; userIdentityId?: string }): readonly WalletTransaction[] | undefined {
+  if (!owner.ownerId && !owner.userIdentityId) return undefined;
+  try {
+    const key = owner.ownerId ? `${CHARACTER_WALLET_PREFIX}${owner.ownerId}` : userWalletKey(owner.userIdentityId!);
+    const raw = kvGet(key);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as Pick<WalletState, "transactions">;
+    return Array.isArray(parsed.transactions) && parsed.transactions.every(row =>
+      row && typeof row.id === "string" && typeof row.kind === "string" && Number.isFinite(row.amount))
+      ? parsed.transactions : undefined;
+  } catch { return undefined; }
+}
+
 export function findUserWalletIdentityByTransaction(transactionId: string): string | null {
   if (!transactionId || typeof window === "undefined") return null;
   const ids = new Set([getActiveUserWalletIdentityId(), kvGet(LEGACY_USER_WALLET_OWNER_KEY), ...loadUserIdentities().map(identity => identity.id)]);

@@ -233,6 +233,8 @@ export type ChatMessage = {
         packetClaims?: { recipientId: string; name: string; amount: number; transactionId: string }[];
         claimedBy?: string[];     // 群红包已领取人名列表
         claimedAmounts?: Record<string, number>; // 拼手气红包：每人领取金额
+        /** Event-time names bound by Chat (not the model's free-form card text). */
+        paymentParties?: { senderId?: string; senderName?: string; recipientId?: string; recipientName?: string; groupName?: string };
         walletTransactionId?: string; // 发送红包/转账时扣款流水
         walletRefundTransactionId?: string; // 被拒收/退回时退款流水
         walletDepositTransactionId?: string; // 领取红包/转账时入账流水
@@ -828,8 +830,22 @@ export function compareChatMessages(a: ChatMessage, b: ChatMessage): number {
 let indexedMessages: ChatMessage[] | undefined;
 type MessageBucket = { rows: ChatMessage[]; sorted?: ChatMessage[] };
 const messagesBySession = new Map<string, MessageBucket>();
+const paymentDebitsById = new Map<string, Set<ChatMessage>>();
+
+function paymentDebitId(message: ChatMessage): string | undefined {
+    return message.mediaType === "transfer" || message.mediaType === "red_packet" ? message.mediaData?.walletTransactionId : undefined;
+}
+
+function indexPaymentDebit(message: ChatMessage) {
+    const id = paymentDebitId(message);
+    if (!id) return;
+    const bucket = paymentDebitsById.get(id) || new Set<ChatMessage>();
+    bucket.add(message);
+    paymentDebitsById.set(id, bucket);
+}
 
 function indexMessage(message: ChatMessage) {
+    indexPaymentDebit(message);
     const bucket = messagesBySession.get(message.sessionId);
     if (!bucket) {
         messagesBySession.set(message.sessionId, { rows: [message] });
@@ -851,6 +867,13 @@ function replaceCachedMessage(index: number, message: ChatMessage) {
     const bucket = messagesBySession.get(previous.sessionId);
     const offset = bucket?.rows.indexOf(previous) ?? -1;
     if (bucket && offset >= 0 && previous.sessionId === message.sessionId) {
+        const oldDebit = paymentDebitId(previous);
+        if (oldDebit) {
+            const oldBucket = paymentDebitsById.get(oldDebit);
+            oldBucket?.delete(previous);
+            if (!oldBucket?.size) paymentDebitsById.delete(oldDebit);
+        }
+        indexPaymentDebit(message);
         bucket.rows[offset] = message;
         bucket.sorted = undefined;
     } else {
@@ -858,12 +881,17 @@ function replaceCachedMessage(index: number, message: ChatMessage) {
     }
 }
 
-function sessionMessageBucket(sessionId: string): MessageBucket | undefined {
+function ensureChatMessageIndex() {
     if (indexedMessages !== _messagesCache) {
         messagesBySession.clear();
+        paymentDebitsById.clear();
         for (const message of _messagesCache) indexMessage(message);
         indexedMessages = _messagesCache;
     }
+}
+
+function sessionMessageBucket(sessionId: string): MessageBucket | undefined {
+    ensureChatMessageIndex();
     return messagesBySession.get(sessionId);
 }
 
@@ -1385,26 +1413,6 @@ function _loadAllMessages(): ChatMessage[] {
     return _messagesCache;
 }
 
-/** Only check the targeted legacy debit references; never expose chat contents. */
-export function hasCachedChatWalletReference(messageIds: ReadonlySet<string>, debitIds: ReadonlySet<string>): boolean {
-    if (!_hydrated || isChatWalletRecoveryRequired()) throw new Error("聊天记录尚未成功读取，请重新打开应用。");
-    return _messagesCache.some(row => messageIds.has(row.id) || debitIds.has(row.mediaData?.walletTransactionId || ""));
-}
-
-const legacyWalletRepairIds = new Set<string>();
-export function reserveLegacyChatWalletRepair(messageIds: ReadonlySet<string>, debitIds: ReadonlySet<string>): () => void {
-    if (hasCachedChatWalletReference(messageIds, debitIds)) throw new Error("聊天卡片仍存在，未修复钱包。");
-    const ids = [...messageIds, ...debitIds];
-    if (ids.some(id => legacyWalletRepairIds.has(id))) throw new Error("该款项正在核对中。");
-    for (const id of ids) legacyWalletRepairIds.add(id);
-    return () => { for (const id of ids) legacyWalletRepairIds.delete(id); };
-}
-function assertLegacyChatWalletReferenceWritable(row: Pick<ChatMessage, "id" | "mediaData">): void {
-    if (legacyWalletRepairIds.has(row.id) || legacyWalletRepairIds.has(row.mediaData?.walletTransactionId || "")) {
-        throw new Error("该旧款项正在核对，请稍后重试。");
-    }
-}
-
 // ── CRUD for Contacts ─────────────────────────
 export function loadChatContacts(): ChatContact[] {
     let normalized = normalizeChatContacts(_contactsCache);
@@ -1709,6 +1717,30 @@ function prepareChatMessage(msg: ChatMessageDraft, order: number, history?: read
         }
     }
 
+    // Store the actual bound chat identities at card creation, separately from
+    // model-provided names used by existing card rendering. No additional write.
+    if (!historical && paymentSession && (newMsg.mediaType === "transfer" || newMsg.mediaType === "red_packet")
+        && (newMsg.role === "assistant" || newMsg.role === "user")) {
+        const user = newMsg.role === "user";
+        const identity = resolveUserIdentity(paymentSession.isGroup ? undefined : paymentSession.contactId,
+            paymentSession.isGroup ? "group_chat" : "chat");
+        const senderId = user ? identity?.id && `user:${identity.id}`
+            : newMsg.senderCharacterId || (!paymentSession.isGroup ? paymentSession.contactId : undefined);
+        const senderName = user ? identity?.name : loadCharacters().find(character => character.id === senderId)?.name;
+        let recipientId: string | undefined, recipientName: string | undefined;
+        if (!(paymentSession.isGroup && newMsg.mediaType === "red_packet")) {
+            recipientId = paymentSession.isGroup ? newMsg.mediaData?.recipientId
+                : user ? paymentSession.contactId : identity?.id && `user:${identity.id}`;
+            if (recipientId && recipientId === (identity?.id && `user:${identity.id}`)) recipientName = identity?.name;
+            else if (recipientId && (!paymentSession.isGroup || paymentSession.participantIds?.includes(recipientId))) {
+                recipientName = loadCharacters().find(character => character.id === recipientId)?.name;
+            } else recipientId = undefined;
+        }
+        newMsg.mediaData = { ...newMsg.mediaData, paymentParties: {
+            senderId, senderName, recipientId, recipientName,
+            groupName: paymentSession.isGroup ? paymentSession.groupName : undefined,
+        } };
+    }
     return { message: newMsg };
 }
 
@@ -1764,6 +1796,31 @@ function assistantCardPaymentDetail(message: ChatMessage, session: ChatSession |
         : resolveUserIdentity(session?.contactId || senderId, "chat")?.name?.trim() || "对方");
     const action = message.mediaType === "red_packet" ? "发送红包" : message.mediaType === "transfer" ? "转账" : "送出礼物";
     return `${sender}向${recipient}${action}（${amountLabel}）`;
+}
+
+/** Display-only receipt lookup. Never migrate a wallet or scan unrelated chats. */
+export async function projectChatPaymentReceipt(transaction: WalletTransaction, ownerId?: string, userIdentityId?: string): Promise<import("./chat-payment-receipt").ChatPaymentReceiptProjection | undefined> {
+    const { chatPaymentReceiptKind, buildChatPaymentReceipt } = await import("./chat-payment-receipt");
+    const type = chatPaymentReceiptKind(transaction);
+    if (!type) return;
+    const fallback = { type };
+    if (isChatWalletRecoveryRequired()) return fallback;
+    const messageId = transaction.relatedMessageId?.split(":claim:")[0];
+    try {
+        let message: ChatMessage | undefined;
+        if (messageId) message = _hydrated ? _messagesCache.find(row => row.id === messageId) : await chatDb.messages.get(messageId);
+        else if (_hydrated && !ownerId && transaction.amount < 0) {
+            // User sends historically debit before allocating the message ID.
+            // Reuse the normal cache index, never hydrate/scan disk on receipt open.
+            ensureChatMessageIndex();
+            const candidates = paymentDebitsById.get(transaction.id);
+            if (candidates?.size === 1) message = [...candidates][0];
+        }
+        if (!message) return fallback;
+        const session = _hydrated ? _sessionsCache.find(row => row.id === message.sessionId) : await chatDb.sessions.get(message.sessionId);
+        const { readChatReceiptWalletTransactions } = await import("./wallet-storage");
+        return buildChatPaymentReceipt(transaction, { ownerId, userIdentityId }, message, session, readChatReceiptWalletTransactions);
+    } catch { return fallback; }
 }
 
 /** Display-only upgrade for old Chat ledger details; never saves history. */
@@ -1862,7 +1919,6 @@ export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
     const { message: newMsg, discard } = prepareChatMessage(msg, getNextMessageOrder(msg.sessionId));
     if (discard) return newMsg;
     const paymentSession = _sessionsCache.find(item => item.id === newMsg.sessionId);
-    assertLegacyChatWalletReferenceWritable(newMsg);
     chargeAssistantCard(newMsg, paymentSession, recordWalletPayment);
 
     if (newMsg.role === "user" && newMsg.mediaType === "sticker" && newMsg.status !== "rejected" && paymentSession) {
@@ -1915,7 +1971,6 @@ export function pushChatMessage(msg: ChatMessageDraft): ChatMessage {
 }
 
 export function upsertImportedChatMessage(msg: ChatMessage): { message: ChatMessage; inserted: boolean } {
-    assertLegacyChatWalletReferenceWritable(msg);
     assertChatWalletSessionWritable(msg.sessionId);
     const existing = _messagesCache.find(item => item.id === msg.id);
     if (existing) return { message: existing, inserted: false };
@@ -1956,7 +2011,7 @@ export async function bulkUpsertImportedMessages(
     messages: ChatMessage[],
 ): Promise<{ insertedCount: number; skippedCount: number }> {
     assertChatWalletRecoverySafe();
-    for (const message of messages) { assertLegacyChatWalletReferenceWritable(message); assertChatWalletSessionWritable(message.sessionId); }
+    for (const message of messages) assertChatWalletSessionWritable(message.sessionId);
     if (messages.length === 0) return { insertedCount: 0, skippedCount: 0 };
 
     const existingIds = new Set(_messagesCache.map(item => item.id));
@@ -2581,7 +2636,6 @@ export function updateMessageMediaData(messageId: string, data: ChatMessage["med
     const idx = _messagesCache.findIndex(m => m.id === messageId);
     if (idx !== -1) {
         const updated = { ..._messagesCache[idx], mediaData: data };
-        assertLegacyChatWalletReferenceWritable(updated);
         replaceCachedMessage(idx, updated);
         dbPutMessage(_messagesCache[idx]);
     }
@@ -2636,7 +2690,6 @@ export function updateChatMessage(
     if (idx === -1) return null;
 
     const merged = { ..._messagesCache[idx], ...patch };
-    assertLegacyChatWalletReferenceWritable(merged);
     replaceCachedMessage(idx, merged);
     const updated = _messagesCache[idx];
     dbPutMessage(updated);

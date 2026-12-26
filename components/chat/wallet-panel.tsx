@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, Plus, RefreshCw, Settings2 } from "lucide-react";
-import { projectLegacyChatPaymentDetail } from "@/lib/chat-storage";
+import { projectChatPaymentReceipt, projectLegacyChatPaymentDetail } from "@/lib/chat-storage";
+import { chatPaymentReceiptKind, type ChatPaymentReceiptProjection } from "@/lib/chat-payment-receipt";
+import { peekGlobalWalletIdentityId } from "@/lib/settings-storage";
 import { CHARACTERS_UPDATED_EVENT, loadCharacters } from "@/lib/character-storage";
 import {WalletFixedRuleEditor} from "./wallet-fixed-rule-editor";
 import {WalletResetControl} from "./wallet-reset-control";
@@ -15,7 +17,6 @@ import { walletBankCardNames, walletBankForCurrencyChange } from "@/lib/wallet-b
 import { WalletBankCard } from "./wallet-bank-card";
 import { bindWalletCardSnap } from "./wallet-card-snap";
 import { WalletTransactionReceipt } from "./wallet-transaction-receipt";
-import { WalletLegacyRepair } from "./wallet-legacy-repair";
 import cardStyles from "./wallet-bank-card.module.css";
 import styles from "./wallet-ledger.module.css";
 import type { WalletCurrency, WalletState, WalletTransaction } from "@/lib/wallet-types";
@@ -63,15 +64,32 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [characters, setCharacters] = useState(() => loadCharacters());
   const [entryOpen, setEntryOpen] = useState(false);
-  const [selected, setSelected] = useState<WalletTransaction | null>(null);
+  const userIdentityId = ownerId ? undefined : peekGlobalWalletIdentityId();
+  const [walletOwner, setWalletOwner] = useState({ ownerId, userIdentityId });
+  const [selection, setSelection] = useState<{ transactionId: string; ownerId?: string; userIdentityId?: string } | null>(null);
+  const sameWallet = walletOwner.ownerId === ownerId && walletOwner.userIdentityId === userIdentityId;
+  const selected = sameWallet && selection && selection.ownerId === ownerId && selection.userIdentityId === userIdentityId
+    ? wallet.transactions.find(tx => tx.id === selection.transactionId) ?? null : null;
+  const [receiptProjection, setReceiptProjection] = useState<{ selection: typeof selection; wallet: WalletState; value?: ChatPaymentReceiptProjection; detail?: string } | null>(null);
+  const currentProjection = receiptProjection?.selection === selection && receiptProjection?.wallet === wallet ? receiptProjection : null;
+  const receiptKind = selected && chatPaymentReceiptKind(selected);
+  const chatPayment = receiptKind ? currentProjection?.value ?? { type: receiptKind } : undefined;
+  const displayedTransaction = selected && currentProjection?.detail !== undefined
+    ? { ...selected, detail: currentProjection.detail } : selected;
   useEffect(() => {
-    if (!selected || !ownerId || !selected.detail.startsWith("Chat 发给用户 ")) return;
+    if (!selected || !selection) {
+      if (selection) setSelection(null);
+      return;
+    }
     let active = true;
-    void projectLegacyChatPaymentDetail(selected, ownerId).then(detail => {
-      if (active && detail !== selected.detail) setSelected(current => current === selected ? { ...current, detail } : current);
-    });
+    const pending = receiptKind
+      ? projectChatPaymentReceipt(selected, ownerId, userIdentityId).then(value => ({ value }))
+      : projectLegacyChatPaymentDetail(selected, ownerId).then(detail => ({ detail }));
+    void pending.then(projected => {
+      if (active) setReceiptProjection({ selection, wallet, ...projected });
+    }).catch(() => { /* Keep the original receipt if local evidence is unavailable. */ });
     return () => { active = false; };
-  }, [selected, ownerId]);
+  }, [selected, selection, ownerId, userIdentityId, wallet, receiptKind]);
   const [direction, setDirection] = useState<"in" | "out">("in");
   const [entryCardId, setEntryCardId] = useState("");
   const [entryRepay, setEntryRepay] = useState(false);
@@ -106,9 +124,13 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
   useEffect(() => {
     const initial = settleWalletFixedRules(ownerId);
     setWallet(initial);
+    setWalletOwner({ ownerId, userIdentityId: ownerId ? undefined : peekGlobalWalletIdentityId() });
     if (cardStripRef.current) cardStripRef.current.scrollLeft = 0;
     setActiveCard(initial.cards[0]?.id);
-    const sync = () => setWallet(loadWalletState(ownerId));
+    const sync = () => {
+      setWallet(loadWalletState(ownerId));
+      setWalletOwner({ ownerId, userIdentityId: ownerId ? undefined : peekGlobalWalletIdentityId() });
+    };
     window.addEventListener(WALLET_UPDATED_EVENT, sync);
     if (!ownerId) {
       window.addEventListener("settings-bindings-updated", sync);
@@ -322,7 +344,6 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
           )}
         </div>
       </div>
-      {ownerId && <WalletLegacyRepair key={ownerId} ownerId={ownerId} wallet={wallet} onRepaired={state => {setWallet(state); setSelected(null);}} />}
       <section className={styles.ledger} aria-label="账单流水">
         {groups.size ? [...groups].map(([key, { date, entries }]) => (
           <div key={key} className={styles.billGroup}>
@@ -340,7 +361,7 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
               const time = new Date(tx.createdAt);
               const hour = tx.historicalDay ? "回忆入账" : Number.isNaN(time.getTime()) ? "" : time.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
               return (
-                <button type="button" className={styles.billRow} key={tx.id} onClick={() => setSelected(tx)}>
+                <button type="button" className={styles.billRow} key={tx.id} onClick={() => { if (sameWallet) setSelection({ transactionId: tx.id, ownerId, userIdentityId }); }}>
                   <span className={styles.billIcon}><Icon size={15} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span className={styles.billInfo}>
                     <strong>{tx.title}</strong>
@@ -468,16 +489,17 @@ export function WalletPanel({ onBack, ownerId, ownerName, cardholderName, readOn
       </div>
     )}
     {editCurrency && <div onClick={() => setEditCurrency(null)} style={{ position: "absolute", inset: 0, zIndex: 51, background: "#0008", display: "flex", alignItems: "flex-end" }}><div onClick={e => e.stopPropagation()} data-keyboard-bar data-keyboard-sheet role="dialog" aria-label="设置基础余额" style={{ background: "var(--wallet-surface, #fff)", padding: 23, borderRadius: "25px 25px 0 0", width: "100%" }}><h2>{names[editCurrency]} · 基础余额</h2><p style={{ color: "var(--wallet-secondary, #888)", fontSize: 12, margin: "4px 0 16px" }}>调整储蓄卡基础余额，会在流水里保留一条调整记录。</p><input className={inputClass} type="number" min="0" value={editAmount} onChange={e => setEditAmount(e.target.value)}/>{error && <p style={{ color: "var(--wallet-expense, #b33)" }}>{error}</p>}<button type="button" onClick={saveBase} style={{ ...button, width: "100%", marginTop: 15 }}>保存</button></div></div>}
-    {selected && (
+    {selected && displayedTransaction && (
       <WalletTransactionReceipt
-        transaction={selected}
+        transaction={displayedTransaction}
+        chatPayment={chatPayment}
         accountName={isCreditBill(selected)
           ? "信用卡"
           : wallet.cards.find(item => item.id === selected.cardId)?.title
-            || wallet.cards.find(item => item.id === wallet.defaultCardId)?.title
-            || "日常账户"}
+            || (chatPayment ? selected.accountType === "balance" ? "余额账户" : "账户已不存在"
+              : wallet.cards.find(item => item.id === wallet.defaultCardId)?.title || "日常账户")}
         defaultCurrency={wallet.primaryCurrency}
-        onClose={() => setSelected(null)}
+        onClose={() => setSelection(null)}
       />
     )}
   </div>;
