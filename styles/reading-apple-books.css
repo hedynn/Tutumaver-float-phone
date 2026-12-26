@@ -43,7 +43,8 @@
 .reading-app-surface .reading-footer-inner { padding-top: 12px !important; gap: 10px !important; }
 .reading-app-surface .reading-footer-actions:not(:has(> button:nth-child(4))) { gap: 24px; }
 .reading-app-surface .reading-footer-actions:not(:has(> button:nth-child(4))) > button { flex: 1; }
-.reading-app-surface .reading-footer-icon-btn svg { opacity: .82; transform: scale(.8); }
+.reading-app-surface .reading-footer-icon-btn svg { opacity: .82; }
+.reading-app-surface .reading-footer-icon-btn .lucide-rocket { transform: scale(.8); }
 .reading-app-surface .reading-annotation {
   border-left: 2px solid var(--ab-accent);
   border-radius: 0 5px 5px 0;
@@ -52,7 +53,7 @@
   padding: 10px 13px;
 }
 .reading-app-surface .reading-nav-drawer { box-shadow: -8px 0 28px rgb(0 0 0 / 12%); }
-.reading-app-surface .reading-nav-chapter-item.is-active { border-radius: 8px; }
+.reading-app-surface .reading-nav-chapter-item.is-active { border-radius: 0; }
 .reading-app-surface :is(.reading-settings-group,.reading-option-card,.reading-debug-card,.reading-import-error-card) {
   box-shadow: 0 3px 12px rgb(0 0 0 / 4%);
   border-radius: 13px;
@@ -317,11 +318,21 @@
   left: 0;
   width: 100%;
   padding: 10px;
+  display: flex;
+  flex-direction: column;
   background: var(--ab-panel);
   color: var(--ab-text-color);
   border-radius: 20px;
   box-shadow: 0 4px 20px #0002;
 }
-.reading-char-picker .chat-contact-list { max-height: min(170px, 25dvh); overflow-y: auto; }
-.reading-char-picker .chat-contact-item { min-width: 0; }
+.reading-char-picker .chat-contact-list { min-height: 0; max-height: min(170px, 25dvh); overflow-y: auto; }
+.reading-char-picker .chat-contact-item { width: 100%; min-width: 0; color: inherit; text-align: left; }
+.reading-char-picker-empty,
+.reading-companion-clear {
+  padding: 8px 10px;
+  font-size: calc(13px * var(--app-text-scale, 1));
+  color: var(--ab-secondary);
+}
+.reading-companion-clear { width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px solid var(--ab-border); }
+.reading-companion-clear:active { color: var(--ab-text-color); }
 .reading-char-picker .chat-contact-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

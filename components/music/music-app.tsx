@@ -5,7 +5,7 @@ import {getMusicControlBridge} from "@/lib/music-control-bridge";
 import {loadOpenMusicConfig,saveOpenMusicConfig,openMusicEnabled,openMusicProfile,openMusicRequest,openMusicLibrary} from "@/lib/openmusic-service";
 import {loadQQMusicConfig,MUSIC_SOURCE_UPDATED,qqTracks,qqPlaylistSongs,searchQQMusic} from "@/lib/qq-music-service";
 import {MusicToast,PhoneMusicCollection,MusicTrackRows,MusicSourceDialog,MusicSourceSwitch,MusicSourceBadge,MusicSearchIcon,MusicSearchEmpty,QQMusicSearch,QQMusicSettings,QQMusicMine,useMusicSource,MusicDisplaySettings,useMusicDisplayProfile} from "./music-sources";
-import {LoaderCircle,RefreshCw,ListMusic} from "lucide-react";
+import {LoaderCircle,RefreshCw,ListMusic,Settings} from "lucide-react";
 import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
 import {
     loadAllTracks, saveTrack, deleteTrack,
@@ -291,7 +291,7 @@ export default function MusicApp({ onClose }: Props) {
                         else if (activePlaylist) { setActivePlaylist(null); }
                         else { onClose(); }
                     }} title="返回">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+                        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="15 18 9 12 15 6" />
                         </svg>
                     </button>
@@ -300,11 +300,9 @@ export default function MusicApp({ onClose }: Props) {
                     {qqDetail ? qqDetail.name : dailyView ? "每日推荐" : activePlaylist && tab === "recommend" ? "歌单详情" : tab === "recommend" ? "" : tab === "search" ? "搜索" : tab === "mine" ? "我的" : "本地音乐"}
                 </div>
                 <div className="music-header-right">
-                    {(tab==='mine'||(tab==='recommend'&&openMusicEnabled()))&&<><button className="music-header-action" aria-label="切换音乐平台" title="切换音乐平台" onClick={()=>setShowSourceMode(true)}><RefreshCw size={19}/></button>{tab==="mine"&&<button className="music-header-action" aria-label="小手机歌单" title="小手机歌单" onClick={()=>setShowPhoneMusic(true)}><ListMusic size={20}/></button>}</>}
+                    {(tab==='mine'||(tab==='recommend'&&openMusicEnabled()))&&<><button className="music-header-action" aria-label="切换音乐平台" title="切换音乐平台" onClick={()=>setShowSourceMode(true)}><RefreshCw size={21} strokeWidth={1.7} /></button>{tab==="mine"&&<button className="music-header-action" aria-label="小手机歌单" title="小手机歌单" onClick={()=>setShowPhoneMusic(true)}><ListMusic size={21} strokeWidth={1.7} /></button>}</>}
                     <button className="music-header-action" onClick={() => setShowSettings(true)} title="设置">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                        </svg>
+                        <Settings size={21} strokeWidth={1.7} />
                     </button>
                 </div>
             </div>

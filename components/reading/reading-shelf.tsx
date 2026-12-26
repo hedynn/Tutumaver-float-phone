@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState, useRef, useEffect } from "react";
-import { BookOpen, Check, ChevronLeft, LayoutGrid, List, Palette, Plus, Search, Settings, Trash2, X } from "lucide-react";
+import { Check, LayoutGrid, LibraryBig, List, Search, Trash2, X } from "lucide-react";
 import { loadBooks, addBook, deleteBook, saveChapters, loadProgress, saveRawFile } from "@/lib/reading-storage";
 import { decodeTxtArrayBuffer, parseTxtContent, parseEpubFile, PDF_PAGES_PER_CHAPTER } from "@/lib/reading-parser";
 import { loadReadingInteractionConfig } from "@/lib/reading-storage";
 import type { Book, BookChapter } from "@/lib/reading-types";
 import type { ReadingAppearance } from "@/lib/reading-appearance";
+import { ReadingIcon } from "./reading-icons";
 import { ReadingAppearanceDialog } from "./reading-appearance-dialog";
 import { ReadingInteractionDialog } from "./reading-interaction-dialog";
 import { kvGet, kvSet, kvRemove } from "@/lib/kv-db";
@@ -450,17 +451,17 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                 ) : (
                     <>
                         <button type="button" onClick={onClose} aria-label="返回">
-                            <ChevronLeft size={27} strokeWidth={2.2} />
+                            <ReadingIcon name="back" size={22} strokeWidth={2} />
                         </button>
                         <div className="reading-shelf-actions">
                             <button type="button" onClick={() => setShowInteractionDialog(true)} aria-label="阅读设置">
-                                <Settings size={21} />
+                                <ReadingIcon name="gear" size={21} strokeWidth={1.65} />
                             </button>
                             <button type="button" onClick={() => setShowAppearanceDialog(true)} aria-label="阅读外观">
-                                <Palette size={22} />
+                                <ReadingIcon name="palette" size={21} strokeWidth={1.65} />
                             </button>
                             <button type="button" onClick={openImporter} disabled={importing} aria-label="导入图书">
-                                <Plus size={25} />
+                                <ReadingIcon name="plus" size={22} strokeWidth={1.75} />
                             </button>
                         </div>
                         <input ref={fileRef} type="file" multiple accept=".txt,.epub,.pdf,.docx,.doc" onChange={handleFileUpload} hidden disabled={importing} />
@@ -478,7 +479,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                     )}
                 </div>
                 <div className="reading-search-bar">
-                    <Search size={17} aria-hidden="true" />
+                    <ReadingIcon name="search" size={16} strokeWidth={1.75} />
                     <input
                         value={search} disabled={!!selection}
                         onChange={e => setSearch(e.target.value)}
@@ -513,7 +514,7 @@ export function ReadingShelf({ onOpenBook, onClose, appearance, backgroundUrl, o
                     <div className="reading-shelf-empty">
                         {books.length === 0 ? (
                             <>
-                                <BookOpen size={88} strokeWidth={1.35} color="var(--library-text)" aria-hidden="true" />
+                                <LibraryBig size={60} strokeWidth={1.5} color="var(--library-secondary)" aria-hidden="true" />
                                 <h2>书库中还没有图书</h2>
                                 <p>可多选 EPUB、PDF、TXT 和 Word（DOCX、DOC）</p>
                             </>

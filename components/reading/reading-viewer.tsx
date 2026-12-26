@@ -4,7 +4,7 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { placeChatContextMenu } from "../chat/chat-context-menu-position";
 
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from "react";
-import { Bot, ChevronDown, ChevronRight, Languages, Menu, Minus, PenLine, Rocket, SendHorizontal, X, ZoomIn } from "lucide-react";
+import { ChevronDown, ChevronRight, Minus, Rocket, SendHorizontal, X, ZoomIn } from "lucide-react";
 import {
     loadChapters,
     loadProgress,
@@ -21,13 +21,15 @@ import {
     DEFAULT_READING_INTERACTION_CONFIG,
 } from "@/lib/reading-storage";
 import { generateAnnotationBatch, generateReadingChat, parseReadingDiscussResponse, type ReadingDiscussAction, type ReadingDiscussContext } from "@/lib/reading-engine";
-import { loadChatMessages, pushChatMessage, deleteChatMessage, editChatMessage, loadChatContacts, createOrGetSession, isReadingDiscussMessage } from "@/lib/chat-storage";
+import { loadChatMessages, pushChatMessage, deleteChatMessage, editChatMessage, hydrateChatStorage, loadChatContacts, createOrGetSession, isReadingDiscussMessage } from "@/lib/chat-storage";
 import type { ChatMessage, ChatSession } from "@/lib/chat-storage";
-import { loadCharacters } from "@/lib/character-storage";
+import { CHARACTERS_UPDATED_EVENT, loadCharacters } from "@/lib/character-storage";
 import { parseAIResponse } from "@/lib/rich-message-parser";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { ContentDialog } from "@/components/ui/modal";
 import { Toggle } from "@/components/ui/form";
+import { ReadingIcon } from "./reading-icons";
+import { useReadingChatFloat } from "./use-reading-chat-float";
 import { PdfPageRenderer } from "./reading-pdf-viewer";
 import { ReadingFoldStage, type ReadingFoldDirection, type ReadingFoldTarget } from "./reading-fold-stage";
 import { decodeTxtArrayBuffer, parsePdfPageRange, PDF_PAGES_PER_CHAPTER, parseTxtContent, parseEpubFile } from "@/lib/reading-parser";
@@ -64,10 +66,6 @@ const DISCUSS_MIN_CHARS = 700;
 const DISCUSS_MAX_CHARS = 1600;
 const DISCUSS_MAX_PARAGRAPHS = 16;
 const MAX_MANUAL_PDF_PREFETCH_PAGES = 30;
-
-/** 聊天悬浮球/悬浮条/悬浮窗的位置记忆键 */
-const CHAT_FLOAT_POS_KEY = "reading-chat-float-pos-v1";
-const CHAT_FLOAT_MARGIN = 12;
 
 function toCanvasFont(style: CSSStyleDeclaration): string {
     return [
@@ -264,20 +262,7 @@ export function ReadingViewer({ book, onBack }: Props) {
     }, [showCharPicker, charPickerClosing]);
     const [showChat, setShowChat] = useState(false);
     const [chatExpanded, setChatExpanded] = useState(false);
-    const [chatOffset, setChatOffset] = useState<{ x: number; y: number }>(() => {
-        try {
-            const raw = localStorage.getItem(CHAT_FLOAT_POS_KEY);
-            if (!raw) return { x: 0, y: 0 };
-            const parsed = JSON.parse(raw) as { x?: unknown; y?: unknown };
-            if (typeof parsed.x === "number" && typeof parsed.y === "number" && Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
-                return { x: parsed.x, y: parsed.y };
-            }
-        } catch {
-            // ignore storage errors
-        }
-        return { x: 0, y: 0 };
-    });
-    const [isDragging, setIsDragging] = useState(false);
+    const chatFloat = useReadingChatFloat(showChat, chatExpanded, immersive);
     const [chatInput, setChatInput] = useState("");
     const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
     const [chatting, setChatting] = useState(false);
@@ -307,8 +292,6 @@ export function ReadingViewer({ book, onBack }: Props) {
     const [annotationTranslationOverrides, setAnnotationTranslationOverrides] = useState<Record<string, boolean>>({});
     const longPressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const readingMessagePressStartRef = useRef<{ x: number; y: number } | null>(null);
-    const chatDragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
-    const chatMovedRef = useRef(false);
     const scrollRef = useRef<HTMLDivElement>(null);
     const chatListRef = useRef<HTMLDivElement>(null); // 共读讨论悬浮窗消息列表（滚动容器）
     const txtMeasureLineRef = useRef<HTMLParagraphElement>(null);
@@ -340,12 +323,24 @@ export function ReadingViewer({ book, onBack }: Props) {
     const [enrichedContacts, setEnrichedContacts] = useState<(ReturnType<typeof loadChatContacts>[number] & { char: Character })[]>([]);
 
     useEffect(() => {
-        const chars = loadCharacters();
-        const contacts = loadChatContacts();
-        const enriched = contacts
-            .map(c => ({ ...c, char: chars.find(ch => ch.id === c.characterId) }))
-            .filter(c => c.char) as (typeof contacts[number] & { char: Character })[];
-        setEnrichedContacts(enriched);
+        let active = true;
+        const refresh = () => {
+            if (!active) return;
+            const characters = new Map(loadCharacters().map(character => [character.id, character]));
+            setEnrichedContacts(loadChatContacts().flatMap(contact => {
+                const char = characters.get(contact.characterId);
+                return char ? [{ ...contact, char }] : [];
+            }));
+        };
+        refresh();
+        void hydrateChatStorage().then(refresh);
+        window.addEventListener("chat-contacts-updated", refresh);
+        window.addEventListener(CHARACTERS_UPDATED_EVENT, refresh);
+        return () => {
+            active = false;
+            window.removeEventListener("chat-contacts-updated", refresh);
+            window.removeEventListener(CHARACTERS_UPDATED_EVENT, refresh);
+        };
     }, []);
 
     useEffect(() => {
@@ -483,7 +478,6 @@ export function ReadingViewer({ book, onBack }: Props) {
         () => chapters.reduce((sum, chapter) => sum + chapter.paragraphs.length, 0),
         [chapters],
     );
-    const pickerBelow = showCharPicker && -chatOffset.y > window.innerHeight / 2;
     const paragraphRefs = useMemo(() => buildParagraphRefsFromChapters(chapters), [chapters]);
     const pdfRenderAnnotations = useMemo(() => {
         if (!isPdf) return annotations;
@@ -554,6 +548,7 @@ export function ReadingViewer({ book, onBack }: Props) {
         shiftCooldownRef.current = false;
         scrollPositionedKeyRef.current = "";
         setChaptersLoaded(false);
+        let cancelled = false;
         (async () => {
             let chs = await loadChapters(book.id);
             if (!isPdf && chs.length === 0) {
@@ -585,14 +580,16 @@ export function ReadingViewer({ book, onBack }: Props) {
                     }
                 }
             }
-            setChapters(chs);
+            if (cancelled) return;
             const progress = await loadProgress(book.id);
+            if (cancelled) return;
+            setChapters(chs);
+            setCompanionId(progress?.companionCharacterId || null);
             if (progress) {
                 const safeChapterIndex = chs.length > 0
                     ? Math.max(0, Math.min(chs.length - 1, progress.chapterIndex))
                     : 0;
                 setChapterIndex(safeChapterIndex);
-                setCompanionId(progress.companionCharacterId || null);
                 if (isPdf) {
                     // PDF 恢复：scrollPosition 存的是「当前页 - 1」。
                     // 同时设置 pdfCurrentPage（避免跳转前保存逻辑把它覆盖回第 1 页）
@@ -607,13 +604,10 @@ export function ReadingViewer({ book, onBack }: Props) {
                     setTxtPage(Math.max(0, progress.scrollPosition || 0));
                 }
             }
-            // Default companion: first contact
-            if (!progress?.companionCharacterId && enrichedContacts.length > 0) {
-                setCompanionId(enrichedContacts[0].characterId);
-            }
             if (!progress && !isPdf) setTxtPage(0);
             setChaptersLoaded(true);
         })();
+        return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [book.id]);
 
@@ -1521,10 +1515,13 @@ export function ReadingViewer({ book, onBack }: Props) {
         setAnnotations(nextAnnotations);
     }, [annotations, book.id, chapterIndex, companion, companionId, currentChapter]);
 
-    const handleOpenChat = () => {
+    const handleChatLaunchClick = (detail: number) => {
+        if (chatFloat.consumeDockDragClick(detail) || !chaptersLoaded) return;
+        chatFloat.alignPopupToDock();
         setShowChat(true);
         setChatExpanded(false);
-        closeCharPicker();
+        setCharPickerClosing(false);
+        setShowCharPicker(!companionId);
     };
 
     const [chatClosing, setChatClosing] = useState(false);
@@ -1539,153 +1536,19 @@ export function ReadingViewer({ book, onBack }: Props) {
         }, 200);
     };
 
-    const shouldIgnoreChatAction = () => {
-        if (!chatMovedRef.current) return false;
-        chatMovedRef.current = false;
-        return true;
-    };
-
-    const handleChatDragStart = (e: React.PointerEvent<HTMLElement>) => {
-        if (e.pointerType === "mouse" && e.button !== 0) return;
-        // 悬浮球自身就是一个 button，点击与拖拽靠 chatMovedRef 区分，必须允许拖拽；
-        // 悬浮条/窗内部的交互元素（按钮/输入框/正文滚动区等）不参与拖拽，避免抢占点击。
-        const target = e.target as HTMLElement;
-        if (!target.closest(".reading-chat-launch") && target.closest("button, input, textarea, select, a, .reading-chat-float-body, .reading-char-picker")) return;
-        setIsDragging(true);
-        chatDragRef.current = {
-            pointerId: e.pointerId,
-            startX: e.clientX,
-            startY: e.clientY,
-            originX: chatOffset.x,
-            originY: chatOffset.y,
-        };
-        chatMovedRef.current = false;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-    };
-
-    const handleChatDragMove = (e: React.PointerEvent<HTMLElement>) => {
-        const drag = chatDragRef.current;
-        if (!drag || drag.pointerId !== e.pointerId) return;
-        const nextX = drag.originX + (e.clientX - drag.startX);
-        const nextY = drag.originY + (e.clientY - drag.startY);
-        const dragThreshold = e.pointerType === "touch" ? 12 : 6;
-        if (!chatMovedRef.current && (Math.abs(nextX - drag.originX) > dragThreshold || Math.abs(nextY - drag.originY) > dragThreshold)) {
-            chatMovedRef.current = true;
-        }
-        if (chatMovedRef.current) {
-            // 拖拽过程中就约束在屏幕内，悬浮元素永不滑出屏幕外
-            setChatOffset(clampChatOffset({ x: nextX, y: nextY }));
-        }
-    };
-
-    // 悬浮元素尺寸（按当前形态估算，用于边界约束/贴边吸附）
-    const getChatFloatSize = () => {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        if (!showChat) return { width: 56, height: 56 };                                    // 悬浮球
-        if (!chatExpanded) return { width: Math.min(280, w - CHAT_FLOAT_MARGIN * 2), height: 56 }; // 悬浮条
-        return { width: Math.min(300, w - CHAT_FLOAT_MARGIN * 2), height: Math.min(380, h * 0.55) }; // 悬浮窗
-    };
-
-    // 把偏移量约束在可视范围内。CSS 基础位置为 left:12px / bottom:12px，
-    // 偏移是相对该基础位置的 translate3d，正 Y 向下。
-    const clampChatOffset = (offset: { x: number; y: number }): { x: number; y: number } => {
-        const { width, height } = getChatFloatSize();
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        const maxX = w - CHAT_FLOAT_MARGIN * 2 - width;
-        const maxY = height + CHAT_FLOAT_MARGIN * 2 - h; // 允许向上拖到接近顶边（负值表示可上移）
-        return {
-            x: Math.max(0, Math.min(maxX, offset.x)),
-            y: Math.max(maxY, Math.min(0, offset.y)),
-        };
-    };
-
-    const persistChatFloatPos = (offset: { x: number; y: number }) => {
-        try {
-            localStorage.setItem(CHAT_FLOAT_POS_KEY, JSON.stringify(clampChatOffset(offset)));
-        } catch {
-            // ignore storage errors
-        }
-    };
-
-    // 悬浮形态切换（球→条→窗 / 收起）后把位置约束回可视范围，防止越界丢失
-    useEffect(() => {
-        setChatOffset((prev) => {
-            const clamped = clampChatOffset(prev);
-            return clamped.x === prev.x && clamped.y === prev.y ? prev : clamped;
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showChat, chatExpanded]);
-
-    // 始终指向最新版本的 clampChatOffset（供一次性挂载的监听器使用）
-    const clampChatOffsetRef = useRef(clampChatOffset);
-    clampChatOffsetRef.current = clampChatOffset;
-
-    // 窗口尺寸变化（旋转/分屏）后把悬浮元素约束回屏幕内；书架设置里的「重置位置」事件
-    useEffect(() => {
-        const onResize = () => {
-            setChatOffset((prev) => {
-                const clamped = clampChatOffsetRef.current(prev);
-                return clamped.x === prev.x && clamped.y === prev.y ? prev : clamped;
-            });
-        };
-        const onResetPos = () => {
-            setChatOffset({ x: 0, y: 0 });
-            try {
-                localStorage.setItem(CHAT_FLOAT_POS_KEY, JSON.stringify({ x: 0, y: 0 }));
-            } catch {
-                // ignore storage errors
-            }
-        };
-        window.addEventListener("resize", onResize);
-        window.addEventListener("reading-chat-float-reset", onResetPos);
-        return () => {
-            window.removeEventListener("resize", onResize);
-            window.removeEventListener("reading-chat-float-reset", onResetPos);
-        };
-    }, []);
-
-    const handleChatDragEnd = (e: React.PointerEvent<HTMLElement>) => {
-        const drag = chatDragRef.current;
-        if (!drag || drag.pointerId !== e.pointerId) return;
-        chatDragRef.current = null;
-        e.currentTarget.releasePointerCapture?.(e.pointerId);
-        setIsDragging(false);
-
-        // 纯点击（没拖动）不吸附、不改位置
-        if (!chatMovedRef.current) {
-            chatMovedRef.current = false;
-            return;
-        }
-        chatMovedRef.current = false;
-
-        let target = clampChatOffset({ x: chatOffset.x, y: chatOffset.y });
-        if (!chatExpanded) {
-            // 悬浮球/悬浮条：横向吸附到最近的边缘（贴左或贴右）
-            const { width } = getChatFloatSize();
-            const maxX = window.innerWidth - CHAT_FLOAT_MARGIN * 2 - width;
-            const leftDist = target.x;
-            const rightDist = maxX - target.x;
-            target = { x: leftDist <= rightDist ? 0 : maxX, y: target.y };
-        }
-        setChatOffset(target);
-        persistChatFloatPos(target);
-    };
-
-    const handleChatLaunchClick = () => {
-        if (chatMovedRef.current) {
-            chatMovedRef.current = false;
-            return;
-        }
-        handleOpenChat();
+    const handleSelectCompanion = (id: string | null) => {
+        if (!chaptersLoaded) return;
+        setCompanionId(id);
+        if (!id) setAutoAnnotate(false);
+        generatedBatchesRef.current.clear();
+        prefetchedBatchStartRef.current = -1;
+        handleCloseChat();
     };
 
     const chatFloatingStyle = {
-        transform: `translate3d(${chatOffset.x}px, ${chatOffset.y}px, 0)`,
-        transition: isDragging ? 'none' : 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), width 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), height 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), border-radius 0.3s ease-out',
+        transform: `translate3d(${chatFloat.popup.x}px, ${chatFloat.popup.y}px, 0)`,
+        transition: chatFloat.dragging ? "none" : "transform 0.3s ease-out",
     };
-
     useEffect(() => {
         if (isPdf || !scrollRef.current) return;
 
@@ -2083,14 +1946,12 @@ export function ReadingViewer({ book, onBack }: Props) {
     };
 
     return (
-        <div data-reverse-book-id={book.id} className="reading-app-surface absolute inset-0 z-[100] flex flex-col bg-[var(--c-page-body-bg)]" data-immersive={immersive}>
-            <button type="button" className="reading-corner reading-back" aria-label="返回书库" onClick={onBack}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="15 18 9 12 15 6" />
-                </svg>
+        <div ref={chatFloat.surfaceRef} data-reverse-book-id={book.id} className="reading-app-surface absolute inset-0 z-[100] flex flex-col bg-[var(--c-page-body-bg)]" data-immersive={immersive}>
+            <button ref={chatFloat.controlsRef} type="button" className="reading-corner reading-back" aria-label="返回书库" onClick={onBack}>
+                <ReadingIcon name="back" size={20} strokeWidth={1.8} />
             </button>
             <button type="button" className="reading-corner reading-menu" aria-label="目录" onClick={openNavigationDialog}>
-                <Menu size={20} strokeWidth={1.7} />
+                <ReadingIcon name="contents" size={20} strokeWidth={1.7} />
             </button>
             {annotationError && <div role="alert" className="reading-status-float">{annotationError}</div>}
 
@@ -2213,7 +2074,7 @@ export function ReadingViewer({ book, onBack }: Props) {
             </span>
 
             {/* Bottom bar */}
-            <footer className="reading-footer">
+            <footer ref={chatFloat.footerRef} className="reading-footer">
                 <div className="reading-footer-inner">
                     <div className="reading-footer-slider-row">
                         <button
@@ -2257,7 +2118,7 @@ export function ReadingViewer({ book, onBack }: Props) {
                             className={`reading-footer-icon-btn ${autoAnnotate ? "is-active" : ""}`}
                             onClick={() => openAnnotationDialog("auto")}
                         >
-                            <Bot size={22} strokeWidth={1.7} />
+                            <ReadingIcon name="wand" size={18} strokeWidth={1.6} />
                             <span>自动批注</span>
                         </button>
                         <button
@@ -2266,7 +2127,7 @@ export function ReadingViewer({ book, onBack }: Props) {
                             onClick={() => openAnnotationDialog("manual")}
                             disabled={generating || !companionId}
                         >
-                            <PenLine size={22} strokeWidth={1.7} />
+                            <ReadingIcon name="pencil" size={18} strokeWidth={1.6} />
                             <span>写批注</span>
                         </button>
                         {isPdf && (
@@ -2285,55 +2146,66 @@ export function ReadingViewer({ book, onBack }: Props) {
                             className="reading-footer-icon-btn"
                             onClick={openReadingSettings}
                         >
-                            <Languages size={22} strokeWidth={1.7} />
+                            <ReadingIcon name="gear" size={18} strokeWidth={1.6} />
                             <span>设置</span>
                         </button>
                     </div>
                 </div>
             </footer>
 
-            {!showChat && (
-                <button
-                    onClick={handleChatLaunchClick}
-                    className="reading-chat-launch"
-                    aria-label="打开聊天悬浮窗"
-                    title="打开聊天悬浮窗"
-                    style={chatFloatingStyle}
-                    onPointerDown={handleChatDragStart}
-                    onPointerMove={handleChatDragMove}
-                    onPointerUp={handleChatDragEnd}
-                    onPointerCancel={handleChatDragEnd}
-                >
-                    {companion?.avatar ? (
-                        <img src={companion.avatar} alt="" className="w-full h-full object-cover rounded-full" />
-                    ) : (
-                        <span className="ts-13">{companion?.name?.[0] || "?"}</span>
-                    )}
-                </button>
-            )}
+            <div ref={chatFloat.railRef} className="reading-chat-dock-rail" style={{ bottom: chatFloat.railBottom }}>
+                {!showChat && (
+                    <button
+                        type="button"
+                        onClick={(event) => handleChatLaunchClick(event.detail)}
+                        className="reading-chat-launch"
+                        aria-label={companionId ? `打开陪看讨论${companion?.name ? `：${companion.name}` : ""}` : "选择陪读角色"}
+                        disabled={!chaptersLoaded}
+                        data-side={chatFloat.side}
+                        data-selected={Boolean(companionId)}
+                        style={{ translate: `0 ${chatFloat.dockY}px` }}
+                        {...chatFloat.dragEvents}
+                    >
+                        <span className="reading-chat-dock-mask" aria-hidden="true">
+                            <span className="reading-chat-dock-disc">
+                                <span className="reading-chat-dock-mark">
+                                    {companionId ? (
+                                        <span className="reading-chat-dock-avatar">
+                                            {companion?.avatar ? <img src={companion.avatar} alt="" /> : companion?.name?.[0] || "?"}
+                                        </span>
+                                    ) : chatFloat.side === "left" ? "›" : "‹"}
+                                </span>
+                            </span>
+                        </span>
+                    </button>
+                )}
+            </div>
 
             {showChat && (
                 <div
+                    ref={chatFloat.popupRef}
                     className={`reading-chat-float ${chatExpanded ? "reading-chat-float-expanded" : ""}${chatClosing ? " reading-chat-float--closing" : ""}`}
                     style={chatFloatingStyle}
-                    onPointerDown={handleChatDragStart}
-                    onPointerMove={handleChatDragMove}
-                    onPointerUp={handleChatDragEnd}
-                    onPointerCancel={handleChatDragEnd}
+                    {...chatFloat.dragEvents}
                 >
                     {showCharPicker && !chatExpanded && (
                         <div
                             className={`reading-char-picker ${charPickerClosing ? "reading-char-picker--closing" : ""}`}
-                            style={pickerBelow ? { top: "calc(100% + 10px)" } : { bottom: "calc(100% + 10px)" }}
+                            style={{
+                                ...(chatFloat.pickerBelow ? { top: "calc(100% + 10px)" } : { bottom: "calc(100% + 10px)" }),
+                                maxHeight: chatFloat.pickerRoom,
+                            }}
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
                         >
                             <div className="chat-contact-list" style={{ padding: "4px 6px" }}>
                                 {enrichedContacts.map(c => (
-                                    <div
+                                    <button
                                         key={c.characterId}
+                                        type="button"
                                         className="chat-contact-item"
-                                        onClick={() => { setCompanionId(c.characterId); closeCharPicker(); generatedBatchesRef.current.clear(); prefetchedBatchStartRef.current = -1; }}
+                                        aria-pressed={companionId === c.characterId}
+                                        onClick={() => handleSelectCompanion(c.characterId)}
                                     >
                                         <div className="chat-contact-avatar"
                                             style={companionId === c.characterId ? { outline: "3px solid var(--c-success)", outlineOffset: "2px" } : undefined}
@@ -2341,8 +2213,10 @@ export function ReadingViewer({ book, onBack }: Props) {
                                             {c.char.avatar ? <img src={c.char.avatar} alt="" /> : <span className="chat-contact-avatar-fallback">{c.char.name[0]}</span>}
                                         </div>
                                         <span className="chat-contact-name">{c.char.name}</span>
-                                    </div>
+                                    </button>
                                 ))}
+                                {!enrichedContacts.length && <p className="reading-char-picker-empty">暂无可选的陪读联系人</p>}
+                                {companionId && <button type="button" className="reading-companion-clear" onClick={() => handleSelectCompanion(null)}>取消陪看</button>}
                             </div>
                         </div>
                     )}
@@ -2352,7 +2226,7 @@ export function ReadingViewer({ book, onBack }: Props) {
                             <button
                                 type="button"
                                 aria-label="选择陪读角色" aria-expanded={showCharPicker}
-                                onClick={() => { if (shouldIgnoreChatAction()) return; setShowCharPicker(!showCharPicker); }}
+                                onClick={() => { setShowCharPicker(!showCharPicker); }}
                                 className="reading-bottom-avatar"
                             >
                                 {companion?.avatar ? (
@@ -2364,12 +2238,12 @@ export function ReadingViewer({ book, onBack }: Props) {
                             <button
                                 type="button"
                                 className="reading-chat-float-trigger"
-                                onClick={() => { if (shouldIgnoreChatAction()) return; if (!companionId) return setShowCharPicker(!showCharPicker); setChatExpanded(true); closeCharPicker(); }}
+                                onClick={() => { if (!companionId) return setShowCharPicker(!showCharPicker); setChatExpanded(true); closeCharPicker(); }}
                             >
                                 {companion ? `和${companion.name}讨论该章节...` : "选择陪读角色"}
                                 {chatMessages.length > 0 && <span className="ml-1 ts-11 text-[var(--c-icon-active)]">({chatMessages.length})</span>}
                             </button>
-                            <button type="button" onClick={() => { if (shouldIgnoreChatAction()) return; handleCloseChat(); }} className="reading-chat-float-close" aria-label="关闭聊天悬浮窗"><ChevronRight size={16} strokeWidth={2} /></button>
+                            <button type="button" onClick={() => { handleCloseChat(); }} className="reading-chat-float-close" aria-label="关闭聊天悬浮窗"><ChevronRight size={16} strokeWidth={2} /></button>
                         </div>
                     ) : (
                         <>
@@ -2385,8 +2259,8 @@ export function ReadingViewer({ book, onBack }: Props) {
                                     <span className="reading-chat-float-title">和{companion?.name || "AI"}讨论该章节</span>
                                     <span className="reading-chat-float-subtitle">拖拽任意位置移动</span>
                                 </div>
-                                <button type="button" onClick={() => { if (shouldIgnoreChatAction()) return; setChatExpanded(false); }} className="reading-chat-float-close" aria-label="收起聊天窗口"><ChevronDown size={18} strokeWidth={2} /></button>
-                                <button type="button" onClick={() => { if (shouldIgnoreChatAction()) return; handleCloseChat(); }} className="reading-chat-float-close" aria-label="关闭聊天悬浮窗"><Minus size={18} strokeWidth={2} /></button>
+                                <button type="button" onClick={() => { setChatExpanded(false); }} className="reading-chat-float-close" aria-label="收起聊天窗口"><ChevronDown size={18} strokeWidth={2} /></button>
+                                <button type="button" onClick={() => { handleCloseChat(); }} className="reading-chat-float-close" aria-label="关闭聊天悬浮窗"><Minus size={18} strokeWidth={2} /></button>
                             </div>
                             <div ref={chatListRef} className="reading-chat-float-body" onClick={() => {
                                 if (activeMessageId || readingMessageMenu) closeReadingMessageMenu();
@@ -2725,8 +2599,8 @@ export function ReadingViewer({ book, onBack }: Props) {
                     <aside className="reading-nav-drawer">
                         <header className="reading-nav-header">
                             <span className="reading-nav-title">导航</span>
-                            <button type="button" className="reading-nav-close" onClick={() => setShowNavigationDialog(false)} aria-label="关闭">
-                                <X size={18} strokeWidth={2} />
+                            <button type="button" className="reading-nav-close" onClick={() => setShowNavigationDialog(false)} aria-label="关闭目录">
+                                <ReadingIcon name="close" size={18} strokeWidth={1.7} />
                             </button>
                         </header>
                         <div className="reading-nav-chapter-count">共{chapters.length}章</div>
