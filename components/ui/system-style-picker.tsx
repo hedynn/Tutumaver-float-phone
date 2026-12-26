@@ -4,12 +4,12 @@ import { useContext } from "react";
 import { Blend, ChevronDown } from "lucide-react";
 import { SystemStyleContext } from "@/lib/system-style";
 
-export function SystemStylePicker() {
+export function SystemStylePicker({ rowStyles }: { rowStyles?: Readonly<Record<string, string>> }) {
   const {identity, style, personal, change} = useContext(SystemStyleContext);
   return (
-    <section className="system-style-picker" aria-label="界面风格">
-      <span className="system-style-symbol"><Blend size={21} strokeWidth={1.8}/></span>
-      <div className="system-style-title">界面风格
+    <section className={rowStyles?.row ?? "system-style-picker"} aria-label="界面风格">
+      <span className={rowStyles?.rowIcon ?? "system-style-symbol"}><Blend size={rowStyles ? 19 : 21} strokeWidth={rowStyles ? 1.65 : 1.8} aria-hidden/></span>
+      <div className={rowStyles?.rowLabel ?? "system-style-title"}>界面风格
         {identity ? (
           <label className="system-style-owner">
             <span>{personal ? (identity.name || "当前身份") + " 专用" : "全局共享"}</span>

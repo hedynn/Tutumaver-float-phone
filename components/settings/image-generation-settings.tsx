@@ -72,6 +72,58 @@ const imageGenerationIconStyle = { "--icon-color": "#0EA5E9" } as CSSProperties;
 
 type Status = { success: boolean; message: string };
 
+function ModelField({ model, options, onChange, busy, onFetch, novel = false, status }: {
+    model: string;
+    options: string[];
+    onChange: (model: string) => void;
+    busy: boolean;
+    onFetch: () => void;
+    novel?: boolean;
+    status?: Status | null;
+}) {
+    const ios = useNativeSettings();
+    const title = novel ? "验证 Token" : "拉取模型";
+    const pickerLabel = novel ? "选择常见 NAI 模型" : "选择拉取到的模型";
+    const action = (
+        <button type="button" onClick={onFetch} disabled={busy} aria-busy={busy}
+            className={ios ? "image-model-action" : "ui-btn ui-btn-soft-action shrink-0 min-h-11"}>
+            <RefreshCw size={16} aria-hidden className={busy ? "animate-spin" : ""} />
+            {busy ? (novel ? "验证中" : "拉取中") : title}
+        </button>
+    );
+    return (
+        <div className="image-api-field image-model-field flex flex-col gap-1">
+            <div className="image-model-heading">
+                <label className="menu-desc ml-1" htmlFor="image-model-name">{novel && !ios ? "模型 (Model)" : "模型名"}</label>
+                {ios && action}
+            </div>
+            <div className="flex gap-2">
+                <div className="relative flex-1">
+                    <Input id="image-model-name" type="text" value={model} onChange={e => onChange(e.target.value)}
+                        placeholder={novel ? "nai-diffusion-4-curated-preview" : "gpt-image-2 / nai-diffusion-4"}
+                        className={!ios && options.length ? "w-full pr-9" : "w-full"} />
+                    {options.length > 0 && (
+                        <>
+                            {!ios && <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 opacity-60" />}
+                            <select aria-label={pickerLabel} value=""
+                                onChange={e => { if (e.target.value) onChange(e.target.value); }}
+                                className={ios ? "ui-select image-model-list" : "absolute inset-y-0 right-0 w-10 cursor-pointer opacity-0"}>
+                                <option value="">{ios ? `从 ${options.length} 个${novel ? "常用" : ""}模型中选择` : pickerLabel + "..."}</option>
+                                {options.map(item => <option key={item} value={item}>{item}</option>)}
+                            </select>
+                        </>
+                    )}
+                </div>
+                {!ios && action}
+            </div>
+            {ios && status && (!status.success || !options.length) && (
+                <span className="menu-desc" role={status.success ? "status" : "alert"}>{status.message}</span>
+            )}
+            {novel && <span className="menu-desc ml-1 opacity-70">模型列表内置于应用，验证 Token 不会发起生图。</span>}
+        </div>
+    );
+}
+
 export function ImageGenerationSettings() {
     const ios = useNativeSettings();
     const [settings, setSettings] = useState<ImageGenerationSettingsType>(DEFAULT_IMAGE_GENERATION_SETTINGS);
@@ -93,7 +145,7 @@ export function ImageGenerationSettings() {
     const test = useSyncExternalStore(subscribeImageTestRun, getImageTestRun, getInitialImageTestRun);
     const isTesting = test.busy;
     const [status, setStatus] = useState<Status | null>(null);
-    const shownStatus = status ?? test.status;
+    const shownStatus = ios ? test.status : status ?? test.status;
     const [naiTokenStatus, setNaiTokenStatus] = useState<Status | null>(null);
     const [testPreviewUrl, setTestPreviewUrl] = useState<string | null>(null);
     const [pendingDeletePresetId, setPendingDeletePresetId] = useState<string | null>(null);
@@ -115,6 +167,15 @@ export function ImageGenerationSettings() {
         ? settings.activeOpenAiPresetId
         : openaiPresets[0].id;
     const activeOpenAiPreset = openaiPresets.find(p => p.id === activeOpenAiPresetId) || openaiPresets[0];
+
+    // A model list belongs to one connection, even while a fetch is in flight.
+    const modelRequest = useRef(0);
+    useEffect(() => {
+        setModels([]);
+        setStatus(null);
+        setIsFetchingModels(false);
+        return () => { modelRequest.current++; };
+    }, [settings.provider, activeOpenAiPresetId, activeOpenAiPreset.baseUrl, activeOpenAiPreset.apiKey, activeOpenAiPreset.requestMode]);
 
     useEffect(() => {
         // Sync the ratio hint to the saved size on load, so the hint is present
@@ -301,9 +362,11 @@ export function ImageGenerationSettings() {
             setStatus({ success: false, message: "请先填写 Base URL 和 API Key。" });
             return;
         }
+        const request = ++modelRequest.current;
         setIsFetchingModels(true);
         try {
             const fetched = await fetchImageGenerationModels(activeOpenAiPreset);
+            if (request !== modelRequest.current) return;
             const available = filterImageModels(fetched);
             setModels(available);
             setStatus({
@@ -312,10 +375,11 @@ export function ImageGenerationSettings() {
                     : "未找到 GPT Image 或 NAI 模型，可手动填写模型名。",
             });
         } catch (err) {
+            if (request !== modelRequest.current) return;
             setModels([]);
             setStatus({ success: false, message: err instanceof Error ? err.message : String(err) });
         } finally {
-            setIsFetchingModels(false);
+            if (request === modelRequest.current) setIsFetchingModels(false);
         }
     };
 
@@ -603,48 +667,8 @@ export function ImageGenerationSettings() {
                         </div>
 
                         {/* 预设详细参数 */}
-                        <div className="image-api-field flex flex-col gap-1">
-                            <label className="menu-desc ml-1">模型 (Model)</label>
-                            <div className="flex gap-2">
-                                <div className="relative flex-1">
-                                    <Input
-                                        type="text"
-                                        value={naiSettings.activePreset.model}
-                                        onChange={(event) => updateActivePreset({ model: event.target.value })}
-                                        placeholder="nai-diffusion-4-curated-preview"
-                                        className={naiModels.length > 0 ? "w-full pr-9" : "w-full"}
-                                    />
-                                    {naiModels.length > 0 && (
-                                        <>
-                                            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 opacity-60" />
-                                            <select
-                                                aria-label="选择常见 NAI 模型"
-                                                value=""
-                                                onChange={(event) => {
-                                                    if (event.target.value) updateActivePreset({ model: event.target.value });
-                                                }}
-                                                className="absolute inset-y-0 right-0 w-10 cursor-pointer opacity-0"
-                                            >
-                                                <option value="">快速选择模型...</option>
-                                                {naiModels.map(m => (
-                                                    <option key={m} value={m}>{m}</option>
-                                                ))}
-                                            </select>
-                                        </>
-                                    )}
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={fetchNaiModels}
-                                    disabled={isFetchingNaiModels}
-                                    className="ui-btn ui-btn-soft-action min-h-11 shrink-0"
-                                >
-                                    <RefreshCw size={16} className={isFetchingNaiModels ? "animate-spin" : ""} />
-                                    {isFetchingNaiModels ? "验证中" : "验证 Token"}
-                                </button>
-                            </div>
-                            <span className="menu-desc ml-1 opacity-70">模型下拉列表内置于应用；“验证 Token”只检查凭证，不会发起生图。</span>
-                        </div>
+                        <ModelField novel model={naiSettings.activePreset.model} options={naiModels}
+                            onChange={model => updateActivePreset({ model })} busy={isFetchingNaiModels} onFetch={fetchNaiModels} />
 
                         <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">分辨率 (Resolution)</label>
@@ -786,7 +810,7 @@ export function ImageGenerationSettings() {
                                     )}
                                 </div>
                                 <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">预设备注</span>
+                                    <span className="menu-desc ml-1">{ios ? "预设名称" : "预设备注"}</span>
                                     <Input type="text" value={activeOpenAiPreset.name} onChange={(event) => updateOpenAiPreset({ name: event.target.value })} placeholder="未命名预设" />
                                 </div>
                             </div>
@@ -798,7 +822,6 @@ export function ImageGenerationSettings() {
                                 <option value="server">{ios ? "服务端转发（推荐）" : "服务端转发（推荐，可避免跨域报错）"}</option>
                                 <option value="direct">{ios ? "浏览器直连" : "浏览器直连（需接口允许 CORS 跨域）"}</option>
                             </Select>
-                            {ios && <p className="menu-desc">浏览器直连需要接口支持跨域请求。</p>}
                         </div>}
 
                         <div className="image-api-field flex flex-col gap-1">
@@ -821,47 +844,13 @@ export function ImageGenerationSettings() {
                             />
                         </div>
 
-                        <div className="image-api-field flex flex-col gap-1">
-                            <label className="menu-desc ml-1">模型名</label>
-                            <div className="flex gap-2">
-                                <div className="relative flex-1">
-                                    <Input
-                                        type="text"
-                                        value={activeOpenAiPreset.model}
-                                        onChange={(event) => updateOpenAiPreset({ model: event.target.value })}
-                                        placeholder="gpt-image-2 / nai-diffusion-4"
-                                        className={models.length > 0 ? "w-full pr-9" : "w-full"}
-                                    />
-                                    {models.length > 0 && (
-                                        <>
-                                            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 opacity-60" />
-                                            <select
-                                                aria-label="选择拉取到的模型"
-                                                value=""
-                                                onChange={(event) => {
-                                                    if (event.target.value) updateOpenAiPreset({ model: event.target.value });
-                                                }}
-                                                className="absolute inset-y-0 right-0 w-10 cursor-pointer opacity-0"
-                                            >
-                                                <option value="">选择拉取到的模型...</option>
-                                                {models.map(model => <option key={model} value={model}>{model}</option>)}
-                                            </select>
-                                        </>
-                                    )}
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={fetchModels}
-                                    disabled={isFetchingModels}
-                                    className="ui-btn ui-btn-soft-action shrink-0"
-                                >
-                                    <RefreshCw size={16} className={isFetchingModels ? "animate-spin" : ""} />
-                                    {isFetchingModels ? "拉取中" : "拉取模型"}
-                                </button>
-                            </div>
-                        </div>
+                        {ios && !isAndroidApp() && activeOpenAiPreset.requestMode === "direct" && (
+                            <p className="menu-desc image-connection-note">浏览器直连需要接口支持跨域请求。</p>
+                        )}
+                        <ModelField model={activeOpenAiPreset.model} options={models} status={status}
+                            onChange={model => updateOpenAiPreset({ model })} busy={isFetchingModels} onFetch={fetchModels} />
 
-                        <div className="image-api-field grid grid-cols-2 gap-3">
+                        <div className="image-api-field image-output grid grid-cols-2 gap-3">
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">尺寸</label>
                                 <Select value={activeOpenAiPreset.size} onChange={(event) => {
@@ -879,7 +868,7 @@ export function ImageGenerationSettings() {
                             </div>
                         </div>
 
-                        <div className="image-api-field flex flex-col gap-1">
+                        <div className="image-api-field image-prompt flex flex-col gap-1">
                             <label className="menu-desc ml-1">补充提示词</label>
                             <Textarea
                                 value={activeOpenAiPreset.extraPrompt}
@@ -888,7 +877,7 @@ export function ImageGenerationSettings() {
                                 rows={4}
                             />
                             <p className="menu-desc ml-1 opacity-70">
-                                选择尺寸后会自动在末尾追加一句「{RATIO_HINT_MARKER}…」构图提示，用于纠正部分不认 size 参数的接口（如 gpt-image-2）。可手动修改或删除。
+                                {ios ? "更改尺寸会附加构图提示，可自行修改或删除。" : <>选择尺寸后会自动在末尾追加一句「{RATIO_HINT_MARKER}…」构图提示，用于纠正部分不认 size 参数的接口（如 gpt-image-2）。可手动修改或删除。</>}
                             </p>
                         </div>
                     </>

@@ -566,7 +566,7 @@ export function PhoneThemeApp({
                   );
                 })}
               </div>
-              <SystemStylePicker />
+              <SystemStylePicker rowStyles={styles} />
               <details className={styles.material}>
                 <summary className={styles.row}>
                   <ThemeRowContent icon={Layers} label="玻璃材质" desc="实时预览与细节调整" navigate />

@@ -157,25 +157,35 @@ function KeepAliveDiagnostics({ onClose }: { onClose: () => void }) {
     const [rows, setRows] = useState(readKeepAliveStatus);
     const ios = useIOSControls();
     if (ios) {
+        const groups = [
+            { title: "本机状态", entries: rows.slice(0, 3) },
+            { title: "云端与排期", entries: rows.slice(3, 7) },
+            { title: "恢复与错误", entries: rows.slice(7) },
+        ];
         return (
-            <BottomSheet title="保活运行诊断" compact closeLabel="完成" onClose={onClose}>
-                <div className="diagnostic-report">
-                    <div className="diagnostic-heading">
-                        <span>本机状态</span>
-                        <button type="button" aria-label="刷新保活运行诊断" onClick={() => setRows(readKeepAliveStatus())}>
-                            <RefreshCw size={15} aria-hidden />刷新
+            <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={onClose}>
+                <section className="modal-sheet native-settings-editor diagnostic-sheet" role="dialog" aria-modal="true"
+                    aria-label="保活运行诊断" onClick={event => event.stopPropagation()}>
+                    <div className="modal-header">
+                        <button type="button" className="modal-header-btn" aria-label="刷新保活运行诊断"
+                            onClick={() => setRows(readKeepAliveStatus())}>
+                            <RefreshCw size={19} aria-hidden />
                         </button>
+                        <h3 className="modal-title">保活运行诊断</h3>
+                        <button type="button" className="modal-header-btn modal-header-btn-action" onClick={onClose}>完成</button>
                     </div>
-                    {[rows.slice(0, 3), rows.slice(3, 7), rows.slice(7)].map((group, index) =>
-                        <div key={index}>
-                            {index > 0 && <p>{index === 1 ? "云端与排期" : "恢复与错误"}</p>}
-                            <dl>
-                                {group.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
-                            </dl>
-                        </div>
-                    )}
-                </div>
-            </BottomSheet>
+                    <div className="modal-body diagnostic-report" aria-live="polite">
+                        {groups.map(({title, entries}) => (
+                            <section key={title}>
+                                <h4>{title}</h4>
+                                <dl>
+                                    {entries.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+                                </dl>
+                            </section>
+                        ))}
+                    </div>
+                </section>
+            </div>
         );
     }
     return (

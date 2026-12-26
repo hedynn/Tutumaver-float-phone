@@ -38,7 +38,7 @@
   box-shadow: 0 9px 36px rgb(0 0 0 / 17%);
 }
 .native-confirm-dialog.modal-dialog > .modal-header { padding: 17px 17px 10px; text-align: center; }
-.native-confirm-dialog .modal-title { color: var(--native-system-ink); font-size: calc(17px * var(--app-text-scale,1)); font-weight: 660; }
+.native-confirm-dialog .modal-title { color: var(--native-system-ink); font-size:calc(15.3px * var(--app-text-scale,1)); font-weight: 660; }
 .native-confirm-dialog .modal-header .ui-icon-circle {
   width: 31px;
   height: 31px;
@@ -64,7 +64,7 @@
   padding: 8px 10px;
   background: transparent;
   color: var(--native-system-action);
-  font-size: calc(15px * var(--app-text-scale,1));
+  font-size:calc(13.5px * var(--app-text-scale,1));
   box-shadow: none;
 }
 .native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn + .ui-btn { border-inline-start: 1px solid var(--native-system-hair); }
@@ -81,7 +81,7 @@
   box-shadow: 0 10px 30px rgb(0 0 0 / 14%);
 }
 .native-action-sheet > .modal-header { border-color: var(--native-system-hair); }
-.native-action-sheet .modal-title { color: var(--native-system-ink); font-size: calc(16px * var(--app-text-scale,1)); }
+.native-action-sheet .modal-title { color: var(--native-system-ink); font-size:calc(13.5px * var(--app-text-scale,1)); }
 .native-action-sheet > .modal-body { min-height: 0; overscroll-behavior: contain; }
 /* Shared one-level Settings groups. Heading/description remain outside the surface. */
 .native-settings-group { min-width: 0; }
@@ -93,7 +93,7 @@
   margin: 0 12px 6px;
   color: var(--native-system-muted);
 }
-.native-settings-group-heading h3 { margin: 0; font-size: calc(13px * var(--app-text-scale,1)); font-weight: 540; }
+.native-settings-group-heading h3 { margin: 0; font-size: calc(13px * var(--app-text-scale,1)); font-weight: 400; }
 .native-settings-list {
   display: flex;
   flex-direction: column;
@@ -144,7 +144,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   align-items: start;
   gap: 3px;
 }
-.native-settings-label { font-size: calc(15px * var(--app-text-scale,1)); font-weight: 560; line-height: 1.25; overflow-wrap: anywhere; }
+.native-settings-label { font-size:calc(13.5px * var(--app-text-scale,1)); font-weight: 400; line-height: 1.25; overflow-wrap: anywhere; }
 .native-settings-description { font-size: calc(12px * var(--app-text-scale,1)); color: var(--native-system-muted); line-height: 1.4; overflow-wrap: anywhere; }
 .native-settings-value {
   max-width: 38%;
@@ -213,7 +213,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .native-settings-row[data-variant="profile"] { min-height:86px; gap:13px; }
 .ios-settings .native-settings-row[data-variant="profile"] .native-settings-icon { width:55px; height:55px; flex-basis:55px; }
 .ios-settings .native-settings-row[data-variant="profile"] .native-settings-label {
-  font-size:calc(20px * var(--app-text-scale,1)); font-weight:650;
+  font-size:calc(17px * var(--app-text-scale,1)); font-weight:400;
 }
 .settings-profile-avatar, .native-identity-avatar {
   display:grid; place-items:center; overflow:hidden; border-radius:50%;
@@ -249,7 +249,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   margin: 2px 2px 0;
   font-size: calc(31px * var(--app-text-scale,1));
   line-height: 1.2;
-  font-weight: 720;
+  font-weight: 500;
   letter-spacing: -.035em;
   color: var(--settings-ink);
 }
@@ -296,7 +296,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .settings-menu-section-title{margin:0 0 10px 4px;font-size:calc(12px * var(--app-text-scale,1));letter-spacing:.02em}
 .ios-settings :is(.ui-input,.ui-select,select,textarea){background:var(--settings-field);color:var(--settings-ink);border:1px solid var(--settings-border);border-radius:var(--ui-picker-radius);box-shadow:none}
 .ios-settings .settings-option-group{overflow:hidden}
-.ios-settings .ai-media-row{padding:15px 16px;min-height:52px;border-bottom:1px solid var(--settings-border);background:transparent;color:var(--settings-ink);font-size:calc(14.4px * var(--app-text-scale,1));font-weight:700}
+.ios-settings .ai-media-row{padding:15px 16px;min-height:52px;border-bottom:1px solid var(--settings-border);background:transparent;color:var(--settings-ink);font-size:calc(14.4px * var(--app-text-scale,1));font-weight:400}
 .ios-settings .ai-media-row:last-child{border-bottom:0}
 .ios-settings .ai-media-row select{max-width:53%;padding:7px 9px}
 .ios-settings .ai-media-note{line-height:1.65;margin:9px 4px 0;opacity:1}
@@ -307,7 +307,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .binding-sheet-option[data-selected=true]{background:var(--settings-field)}
 .ios-settings .settings-prompt-dialog{display:flex;flex-direction:column;gap:14px;padding:20px;overflow:hidden}
 .ios-settings .settings-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.ios-settings .settings-dialog-heading h3{margin:0;font-size:calc(17px * var(--app-text-scale,1));font-weight:650}
+.ios-settings .settings-dialog-heading h3{margin:0;font-size:calc(15.3px * var(--app-text-scale,1));font-weight:400}
 .ios-settings .settings-dialog-heading button{padding:6px;border:0;border-radius:50%;background:var(--settings-field);color:inherit}
 .ios-settings .settings-prompt-text{width:100%;min-height:160px;height:36vh;max-height:360px;resize:vertical;overflow:auto;padding:13px;line-height:1.7;font-size:calc(14px * var(--app-text-scale,1));box-sizing:border-box}
 .ios-settings .settings-prompt-actions{display:flex;justify-content:space-between;gap:12px;flex:none}
@@ -376,7 +376,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .content-quantity-settings{font-family:inherit;color:var(--settings-ink)}
 .ios-settings .content-quantity-row{display:flex;flex-direction:column;gap:10px;padding:14px 16px;font-family:inherit;font-size:calc(14.4px * var(--app-text-scale,1));line-height:1.5;border-bottom:1px solid var(--settings-border);min-width:0}
 .ios-settings .content-quantity-row:last-child{border-bottom:0}
-.ios-settings .content-quantity-row>strong{font-size:inherit;font-weight:700;overflow-wrap:anywhere}
+.ios-settings .content-quantity-row>strong{font-size:inherit;font-weight:400;overflow-wrap:anywhere}
 .ios-settings .content-quantity-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
 .ios-settings .content-quantity-fields label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:calc(12px * var(--app-text-scale,1));font-weight:500;line-height:1.5;overflow-wrap:anywhere}
 .ios-settings .content-quantity-fields input{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:9px 10px;font-family:inherit;font-size:inherit;line-height:1.4}
@@ -430,8 +430,8 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   box-shadow:inset 0 -.5px var(--native-system-hair);
 }
 .ios-settings .page-header :is(.page-header-safe-area,.page-header-content) {background:transparent}
-.ios-settings .page-header .page-title {font-size:calc(17px * var(--app-text-scale,1));font-weight:600;letter-spacing:0;color:var(--settings-ink)}
-.ios-settings .page-back-btn:has(>span) {font-size:calc(16px * var(--app-text-scale,1));margin-left:-6px}
+.ios-settings .page-header .page-title {font-size:calc(15.3px * var(--app-text-scale,1));font-weight:400;letter-spacing:0;color:var(--settings-ink)}
+.ios-settings .page-back-btn:has(>span) {font-size:calc(13.5px * var(--app-text-scale,1));margin-left:-6px}
 .ios-settings .settings-detail-actions button:not(.settings-detail-delete) {color:var(--native-system-action)}
 .ios-settings :is(.settings-main-menu,.native-settings-detail) {
   padding-inline:clamp(15px,5%,21px);
@@ -440,7 +440,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   margin-inline:auto;
 }
 .ios-settings .settings-main-menu {gap:21px}
-.ios-settings .native-settings-page-title {font-size:calc(33px * var(--app-text-scale,1));font-weight:700;margin:0 0 -5px;letter-spacing:-.025em}
+.ios-settings .native-settings-page-title {font-size:calc(28px * var(--app-text-scale,1));font-weight:500;margin:0 0 -5px;letter-spacing:-.025em}
 .native-settings-group-heading {margin:0 15px 6px;min-height:18px}
 .native-settings-group-heading h3 {font-weight:400}
 .native-settings-list > :is(.native-settings-row,.native-settings-record) {position:relative}
@@ -451,8 +451,8 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 }
 .native-settings-list > :is(.native-settings-row,.native-settings-record):has(.native-settings-icon)::before {left:56px}
 .native-settings-row {min-height:46px;padding:9px 15px;gap:12px}
-.native-settings-label {font-size:calc(16px * var(--app-text-scale,1));font-weight:400;line-height:1.35}
-.native-settings-value {font-size:calc(15px * var(--app-text-scale,1))}
+.native-settings-label {font-size:calc(13.5px * var(--app-text-scale,1));font-weight:400;line-height:1.35}
+.native-settings-value {font-size:calc(13.5px * var(--app-text-scale,1))}
 .native-settings-copy {gap:2px}
 .native-settings-chevron {opacity:.46;stroke-width:2.7;width:15px}
 .native-settings-icon {width:29px;height:29px;flex-basis:29px}
@@ -470,16 +470,16 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .settings-main-menu .native-settings-row:has(.lucide-activity) {--tile:#ff453a}
 .ios-settings .native-settings-row[data-variant="profile"] {min-height:88px;gap:15px}
 .ios-settings .native-settings-row[data-variant="profile"] :is(.native-settings-icon,.settings-profile-avatar) {width:60px;height:60px;flex-basis:60px}
-.ios-settings .native-settings-row[data-variant="profile"] .native-settings-label {font-weight:550;font-size:calc(21px * var(--app-text-scale,1))}
+.ios-settings .native-settings-row[data-variant="profile"] .native-settings-label {font-weight:400;font-size:calc(17px * var(--app-text-scale,1))}
 .ios-settings .native-settings-row[data-variant="profile"] .native-settings-description {font-size:calc(13px * var(--app-text-scale,1))}
 .ios-settings :is(.menu-group,.ui-config-card,.ui-entry-card,.ui-group-card,.settings-option-group,.ui-collapsible) {border-radius:var(--native-system-radius)}
-.ios-settings :is(.menu-label,.ai-media-row,.modal-header-title,.binding-picker-title) {font-size:calc(16px * var(--app-text-scale,1));font-weight:450;letter-spacing:0}
+.ios-settings :is(.menu-label,.ai-media-row,.modal-header-title,.binding-picker-title) {font-size:calc(13.5px * var(--app-text-scale,1));font-weight:400;letter-spacing:0}
 .ios-settings .ai-media-row {min-height:48px;padding:11px 15px;border-bottom-width:.5px}
 .ios-settings .ai-media-row select {background:transparent;border:0;color:var(--settings-muted)}
 .ios-settings :is(.ui-input,.ui-textarea,.ui-select) {border-color:transparent;border-radius:10px}
 .ios-settings :is(.ui-input,.ui-textarea,.ui-select):focus-visible {outline:2px solid var(--native-system-action);outline-offset:1px}
 .ios-settings :is(.ui-empty,.native-settings-editor,.settings-prompt-dialog,.ui-config-card,.ui-entry-card) .ui-btn-primary {
-  color:white;background:var(--native-system-action);border:0;box-shadow:none;border-radius:12px;min-height:44px;font-size:calc(16px * var(--app-text-scale,1));font-weight:550;
+  color:white;background:var(--native-system-action);border:0;box-shadow:none;border-radius:12px;min-height:44px;font-size:calc(13.5px * var(--app-text-scale,1));font-weight:400;
 }
 .ios-settings .ui-empty .ui-icon-circle {background:none;color:var(--settings-muted);box-shadow:none}
 .ios-settings :is(.ui-toggle,.text-image-mask-toggle) {width:49px;min-width:49px;height:30px;background:var(--native-switch-track);transition:background-color .2s}
@@ -503,10 +503,10 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   color:var(--native-system-action);border:none;box-shadow:none;background:none;min-width:36px;min-height:36px;
 }
 :is(.ios-settings .modal-sheet,.native-action-sheet,.modal-expand) .modal-header :is(.modal-header-title,.modal-title) {
-  color:var(--native-system-ink);font-weight:600;font-size:calc(16px * var(--app-text-scale,1));
+  color:var(--native-system-ink);font-weight:400;font-size:calc(13.5px * var(--app-text-scale,1));
 }
 .ios-settings .binding-sheet-list {gap:0}
-.ios-settings .binding-sheet-list .binding-sheet-option {background:transparent;border-radius:0;padding:12px 15px;font-size:calc(16px * var(--app-text-scale,1))}
+.ios-settings .binding-sheet-list .binding-sheet-option {background:transparent;border-radius:0;padding:12px 15px;font-size:calc(13.5px * var(--app-text-scale,1))}
 .ios-settings .binding-sheet-option + .binding-sheet-option {border-top:.5px solid var(--native-system-hair)}
 .ios-settings .binding-sheet-option .binding-sheet-check {order:1;margin-left:auto;color:var(--native-system-action);background:none}
 .ios-settings .binding-sheet-option:active,.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn:active {background:var(--native-system-pressed)}
@@ -517,7 +517,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .native-confirm-dialog.modal-dialog > .modal-body {overflow-y:auto}
 .native-confirm-dialog.modal-dialog > .modal-body p {color:var(--native-system-ink);line-height:1.45;text-align:center}
 .native-confirm-dialog.modal-dialog > .modal-footer {width:100%;border-top-width:.5px}
-.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn {font-size:calc(16px * var(--app-text-scale,1));min-width:0;white-space:normal}
+.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn {font-size:calc(13.5px * var(--app-text-scale,1));min-width:0;white-space:normal}
 .native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn + .ui-btn {border-inline-start-width:.5px}
 @supports (-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px)) {
   .modal-dialog.native-confirm-dialog,.modal-sheet.native-action-sheet {
@@ -535,9 +535,9 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 
 /* Settings hierarchy. Only the landing screen uses a large title. */
 .ios-settings {
-  --pref-title: calc(17px * var(--app-text-scale,1));
-  --pref-row: calc(16px * var(--app-text-scale,1));
-  --pref-note: calc(13px * var(--app-text-scale,1));
+  --pref-title: calc(15.3px * var(--app-text-scale,1));
+  --pref-row: var(--sys-body,calc(13.5px * var(--app-text-scale,1)));
+  --pref-note: var(--sys-caption,calc(12px * var(--app-text-scale,1)));
   --pref-rule: .5px solid var(--settings-border);
   --pref-space: clamp(16px,5%,21px);
 }
@@ -569,7 +569,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 }
 .ios-settings .native-settings-detail :is(.ui-group-card,.menu-group,.ui-entry-card,.ui-collapsible,.g-card,.app-card) {animation:none;opacity:1;transform:none}
 .ios-settings .native-settings-detail :is(.ui-input,.ui-select,.ui-textarea,textarea,select,.content-quantity-fields input) {
-  font-size:max(16px,var(--pref-row));font-family:inherit;font-weight:400;line-height:1.35;min-width:0;box-shadow:none;letter-spacing:normal
+  font-size:var(--pref-row);font-family:inherit;font-weight:400;line-height:1.35;min-width:0;box-shadow:none;letter-spacing:normal
 }
 .ios-settings .native-settings-detail :is(.ui-input,.ui-select,.ui-textarea) {min-height:44px;border:0}
 .ios-settings .native-settings-detail :is(.ui-input,.ui-textarea)::placeholder {color:var(--settings-muted);opacity:.65;font-size:inherit}
@@ -627,9 +627,9 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .native-settings-editor.modal-sheet .modal-header .modal-header-btn {
   width:auto;min-width:44px;min-height:44px;padding:0;font-family:inherit;font-size:var(--pref-row);font-weight:400;justify-self:start;justify-content:start
 }
-.ios-settings .native-settings-editor.modal-sheet .modal-header .modal-header-btn-action {justify-self:end;justify-content:end;font-weight:600}
+.ios-settings .native-settings-editor.modal-sheet .modal-header .modal-header-btn-action {justify-self:end;justify-content:end;font-weight:400}
 .ios-settings :is(.native-settings-editor.modal-sheet .modal-header,.binding-picker-header,.settings-dialog-heading,.modal-dialog,.modal-expand) :is(.modal-header-title,.binding-picker-title,.modal-title,h3) {
-  color:var(--settings-ink);font-size:var(--pref-title);font-weight:600;line-height:1.3;letter-spacing:normal;margin:0
+  color:var(--settings-ink);font-size:var(--pref-title);font-weight:400;line-height:1.3;letter-spacing:normal;margin:0
 }
 .ios-settings .native-settings-editor.modal-sheet > .modal-body {
   min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;
@@ -677,12 +677,11 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .native-settings-detail .ui-btn:active {opacity:.6;transform:none}
 .ios-settings .native-settings-detail .ui-btn:disabled {opacity:.4}
 .ios-settings .native-settings-detail .native-confirm-dialog .modal-footer > .ui-btn {border-radius:0;flex:1;min-height:46px}
-.ios-settings .native-settings-detail .native-confirm-dialog .modal-footer > .ui-btn + .ui-btn {border-left:var(--pref-rule);font-weight:600}
+.ios-settings .native-settings-detail .native-confirm-dialog .modal-footer > .ui-btn + .ui-btn {border-left:var(--pref-rule);font-weight:400}
 .ios-settings .native-settings-detail .settings-prompt-dialog {padding:18px;gap:15px}
 .ios-settings .settings-dialog-heading {justify-content:center;text-align:center}
 .ios-settings .settings-prompt-actions {display:flex;gap:0;justify-content:space-evenly;border-top:var(--pref-rule)}
 .ios-settings .native-settings-detail .settings-prompt-actions > .ui-btn {padding:8px 6px;font-size:var(--pref-row)}
-.ios-settings .settings-prompt-actions > .ui-btn-primary {font-weight:600}
 .ios-settings .native-settings-detail .settings-prompt-dialog .settings-prompt-text {border:0;background:var(--settings-field);line-height:1.55;padding:12px}
 .ios-settings .native-settings-detail .ui-entry-card > :is(.ui-input,.ui-textarea) {background:var(--settings-field)}
 .ios-settings .native-settings-detail .menu-group > .menu-item {background:transparent;border:0}
@@ -694,7 +693,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .native-settings-detail :is(.ui-collapsible-header,.ui-entry-card,.ui-group-card) .ui-btn {padding-inline:8px}
 .ios-settings .native-settings-detail :is(.ui-entry-card,.ui-group-card,.ui-collapsible) :is(.ui-btn,.ui-link-btn) svg {flex:none}
 .ios-settings .native-settings-detail .ui-empty {gap:10px;padding:36px 14px}
-.ios-settings .native-settings-detail .ui-empty .menu-label {font-size:var(--pref-title);font-weight:600}
+.ios-settings .native-settings-detail .ui-empty .menu-label {font-size:var(--pref-title);font-weight:400}
 .ios-settings .native-settings-detail .ui-empty .ui-btn {background:transparent}
 .ios-settings .native-settings-detail .voice-favorite-card p {font-size:var(--pref-row);line-height:1.45}
 .ios-settings .native-settings-detail .voice-favorite-card small {opacity:1}
@@ -703,7 +702,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .settings-voice-form > div:has(> .menu-desc) > .menu-desc,.ios-settings .user-identity-dialog label.menu-desc {margin-left:12px}
 .ios-settings .settings-model-group .model-combobox-options {background:var(--settings-card);color:var(--settings-ink)}
 @media (max-width:360px) {
-  .ios-settings .native-settings-detail .settings-prompt-actions > .ui-btn {font-size:calc(15px * var(--app-text-scale,1));padding-inline:4px}
+  .ios-settings .native-settings-detail .settings-prompt-actions > .ui-btn {font-size:calc(13.5px * var(--app-text-scale,1));padding-inline:4px}
   .ios-settings .settings-fields > div {gap:8px;margin-left:12px;padding-right:12px}
 }
 
@@ -738,8 +737,8 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 }
 .modal-overlay > .native-confirm-dialog > .modal-header:not(:has(+ .modal-body)) {padding-bottom:18px}
 .modal-overlay > :is(.native-confirm-dialog,.native-content-dialog,.native-compact-panel) > .modal-header .modal-title {
-  margin:0;color:var(--native-system-ink);font-size:calc(17px * var(--app-text-scale,1));
-  letter-spacing:0;font-weight:600;line-height:1.3;overflow-wrap:anywhere;text-align:center
+  margin:0;color:var(--native-system-ink);font-size:calc(15.3px * var(--app-text-scale,1));
+  letter-spacing:0;font-weight:400;line-height:1.3;overflow-wrap:anywhere;text-align:center
 }
 .modal-overlay > :is(.native-confirm-dialog,.native-content-dialog,.native-compact-panel) > .modal-body {
   min-height:0;overflow-y:auto;overscroll-behavior:contain;flex:0 1 auto;padding:0 16px 17px;box-sizing:border-box
@@ -757,17 +756,17 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .modal-overlay > .native-compact-panel > .native-panel-close {
   position:static;display:flex;justify-content:center;align-items:center;min-height:44px;
   padding:10px 6px;border:0;border-radius:0;box-shadow:none;background:transparent;
-  color:var(--native-system-action);font:inherit;font-size:calc(17px * var(--app-text-scale,1));
+  color:var(--native-system-action);font:inherit;font-size:calc(15.3px * var(--app-text-scale,1));
   line-height:1.25;font-weight:400;white-space:normal;overflow-wrap:anywhere;cursor:pointer;
 }
 .modal-overlay > :is(.native-confirm-dialog,.native-content-dialog) > .modal-footer > .ui-btn + .ui-btn {border-left:var(--alert-rule)}
-.modal-overlay > .native-compact-panel > .native-panel-close {border-top:var(--alert-rule);font-weight:600;flex:none}
+.modal-overlay > .native-compact-panel > .native-panel-close {border-top:var(--alert-rule);font-weight:400;flex:none}
 .modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-danger,
 .ios-settings .native-settings-detail .modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-danger {
   color:var(--native-system-danger);background:transparent;font-weight:400
 }
 .modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer:has(.ui-btn-danger) > .ui-btn-ghost,
-.modal-overlay > :is(.native-confirm-dialog,.native-content-dialog) > .modal-footer > .ui-btn-primary {font-weight:600}
+.modal-overlay > :is(.native-confirm-dialog,.native-content-dialog) > .modal-footer > .ui-btn-primary {font-weight:400}
 .modal-overlay > .native-compact-panel[data-single-action] > .modal-header > :not(.modal-title) {display:none}
 .modal-overlay > .native-compact-panel:not([data-single-action]) > .modal-header {justify-content:space-between;padding:10px 14px}
 .modal-overlay > .native-compact-panel > .modal-body,
@@ -791,7 +790,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 /* Grouped settings and field notes */
 .ios-settings .settings-main-menu .native-settings-group-heading {gap:5px}
 .ios-settings .settings-main-menu .native-settings-description {font-size:var(--pref-note);line-height:1.38}
-.ios-settings .settings-main-menu .native-settings-row[data-variant="profile"] .native-settings-label {font-weight:600;font-size:calc(20px * var(--app-text-scale,1))}
+
 .ios-settings .native-settings-list > .native-settings-record .ui-swipe-actions {clip-path:inset(.5px .5px .5px 0)}
 .ios-settings .settings-api-form .settings-model-group .settings-model-hint {
   margin:0;padding:0 15px 12px;color:var(--settings-muted);font-size:var(--pref-note);
@@ -812,7 +811,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   border-radius:8px;font-size:var(--pref-note);font-weight:400;line-height:1.25;color:var(--settings-ink)
 }
 .ios-settings .native-settings-detail .voice-favorite-filters button[aria-pressed="true"] {
-  background:var(--settings-card);box-shadow:0 1px 3px #0002,0 0 0 .5px #00000008;font-weight:600
+  background:var(--settings-card);box-shadow:0 1px 3px #0002,0 0 0 .5px #00000008;font-weight:400
 }
 .ios-settings .voice-favorite-filters button[aria-pressed="false"] + button[aria-pressed="false"]::before {
   content:"";position:absolute;left:0;top:24%;bottom:24%;border-left:var(--pref-rule)
@@ -849,7 +848,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .native-text-prompt .settings-dialog-heading {padding:16px 16px 12px}
 .ios-settings .native-settings-detail .modal-dialog.native-text-prompt .settings-prompt-text {
   flex:1 1 auto;min-height:76px;width:calc(100% - 30px);margin:0 15px 15px;
-  font-size:max(16px,var(--pref-row));line-height:1.45;resize:none
+  font-size:var(--pref-row);line-height:1.45;resize:none
 }
 .ios-settings .native-text-prompt .settings-prompt-actions {
   display:grid;grid-template-columns:1.25fr 1fr 1fr;align-self:stretch;width:100%;gap:0;margin:0;padding:0
@@ -895,20 +894,20 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 }
 .modal-overlay > .modal-dialog:not(.native-confirm-dialog):has(> .modal-header + .modal-body) > .modal-footer > .ui-btn {
   flex:1;box-shadow:none;background:none;border-radius:0;border:0;
-  font-size:calc(16px * var(--app-text-scale,1));color:var(--native-system-action);min-height:44px
+  font-size:calc(13.5px * var(--app-text-scale,1));color:var(--native-system-action);min-height:44px
 }
 .modal-overlay > .modal-dialog:not(.native-confirm-dialog):has(> .modal-header + .modal-body) > .modal-footer > .ui-btn + .ui-btn {border-left:.5px solid var(--native-system-hair)}
 .modal-overlay > .modal-dialog:not(.native-confirm-dialog):has(> .modal-header + .modal-body) > .modal-footer > .ui-btn-danger {color:var(--native-system-danger)}
 :where(.ios-settings) .modal-overlay .modal-expand {border-radius:16px;box-shadow:0 4px 18px #0002}
 :where(.ios-settings) .modal-overlay .modal-expand .modal-header-btn {border:0;background:none;box-shadow:none;color:var(--native-system-action)}
-:where(.ios-settings) .modal-overlay .modal-expand .modal-header-title {font-size:calc(17px * var(--app-text-scale,1));font-weight:600}
+:where(.ios-settings) .modal-overlay .modal-expand .modal-header-title {font-size:calc(15.3px * var(--app-text-scale,1));font-weight:400}
 .ios-settings .modal-overlay > .native-compact-panel .native-settings-row {gap:10px;font-size:var(--pref-row)}
 .ios-settings .native-settings-detail .modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer .ui-btn {font-size:var(--pref-title);min-height:44px}
-.ios-settings .modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-ghost {font-weight:600}
+.ios-settings .modal-overlay > .native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-ghost {font-weight:400}
 .ios-settings .native-settings-detail .settings-record-fields > .ui-collapsible {border-radius:0}
 
 /* 每个应用的配图倾向和来源策略共用一组。 */
-.ios-settings .ai-media-row > .native-picker{margin-inline-start:auto;flex:0 0 auto;font-size:calc(15px * var(--app-text-scale,1));font-weight:400}
+.ios-settings .ai-media-row > .native-picker{margin-inline-start:auto;flex:0 0 auto;font-size:calc(13.5px * var(--app-text-scale,1));font-weight:400}
 .ios-settings .image-settings-page .ai-media-row:has(> .native-picker){flex-wrap:wrap;row-gap:2px;padding-block:10px}
 .ios-settings .image-settings-page .ai-media-row:has(.settings-row-description){flex-wrap:nowrap;padding-block:15px}
 .ios-settings .image-settings-page details > .ai-media-platform-settings > .ai-media-row{border-bottom:0}
@@ -959,20 +958,40 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .user-identity-dialog textarea.ui-textarea {padding:11px 14px;line-height:1.45}
 .ios-settings .user-identity-dialog select.ui-select {height:44px;width:100%;padding-inline:10px}
 :root[data-system-style=ios]:has(.ios-settings [aria-modal=true]) .prompt-viewer-float-button {visibility:hidden}
-.ios-settings .dock-preference,.ios-settings .diagnostic-report :is(.diagnostic-heading,dl > div) {
-  display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding-inline:12px
+.ios-settings .modal-overlay > .native-compact-panel:has(.dock-preference) {
+  background:var(--settings-card);backdrop-filter:none;-webkit-backdrop-filter:none;width:min(100%,294px)
 }
-.ios-settings .dock-preference {padding-inline:6px;font-size:var(--pref-row)}
-.ios-settings .diagnostic-report {font-size:var(--pref-note);color:var(--settings-muted);text-align:start}
-.ios-settings .diagnostic-heading button {
-  display:flex;align-items:center;gap:5px;min-height:44px;color:var(--native-system-action);background:none;border:0;padding:0
+.ios-settings .dock-preference,.ios-settings .diagnostic-report dl > div {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding-inline:6px
 }
-.ios-settings .diagnostic-report p {margin:15px 12px 6px}
-.ios-settings .diagnostic-report dl {background:var(--settings-card);border-radius:12px;margin:0}
+.ios-settings .dock-preference {font-size:var(--pref-row)}
+.ios-settings .modal-overlay-bottom > .modal-sheet.diagnostic-sheet {
+  border-radius:20px 20px 0 0!important;background:var(--settings-card);backdrop-filter:none;-webkit-backdrop-filter:none
+}
+.ios-settings .modal-sheet.diagnostic-sheet > :is(.modal-header,.diagnostic-report) {background:var(--settings-card)}
+.ios-settings .modal-sheet.diagnostic-sheet > .diagnostic-report {
+  padding:15px var(--pref-space) max(16px,env(safe-area-inset-bottom,0px));font-size:var(--pref-note);
+  color:var(--settings-muted);text-align:start;display:block
+}
+.ios-settings .diagnostic-report section + section {margin-top:16px}
+.ios-settings .diagnostic-report h4 {margin:0 6px 4px;font-size:inherit;font-weight:400}
+.ios-settings .diagnostic-report dl {margin:0}
 .ios-settings .diagnostic-report dl > div + div {border-top:var(--pref-rule)}
-.ios-settings .diagnostic-report dt {color:var(--settings-ink);flex-shrink:0}
-.ios-settings .diagnostic-report dd {margin:0;text-align:end;overflow-wrap:anywhere;padding-block:8px}
+.ios-settings .diagnostic-report dt {color:var(--settings-ink);max-width:65%}
+.ios-settings .diagnostic-report dd {margin:0;text-align:end;overflow-wrap:anywhere;padding-block:8px;min-width:0}
+.ios-settings .modal-sheet.diagnostic-sheet {animation:modalSlideUp .3s cubic-bezier(.22,.78,.25,1)}
+@media (prefers-reduced-motion:reduce) {
+  .ios-settings .modal-sheet.diagnostic-sheet {animation:none}
+}
 
+.ios-settings .data-management-menu .cleanup-note {
+  display:flex;align-items:baseline;gap:7px;margin:0 15px 6px;color:var(--settings-muted);
+  font-size:var(--pref-note);line-height:1.5
+}
+.ios-settings .cleanup-note svg {flex:none;align-self:flex-start;margin-top:2px;color:var(--native-system-danger)}
+.ios-settings .native-settings-detail .data-management-menu .data-chip-label {font-size:calc(12.6px * var(--app-text-scale,1));line-height:1.3}
+.ios-settings .data-management-menu .data-module-chip {padding:6px 9px}
+.ios-settings .data-management-menu .data-cleanup-section .data-inline-actions button {padding-inline:0;white-space:nowrap}
 /* The bar describes only measured Tutuma data, independent of browser quota. */
 .ios-settings .data-management-menu .data-section {gap:7px}
 .ios-settings .data-management-menu .data-section > .flex > .settings-menu-section-title {margin:0 15px}
@@ -1035,6 +1054,7 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .image-api-field:has(+ .image-api-field) {border-bottom-left-radius:0;border-bottom-right-radius:0}
 .ios-settings .image-api-field + .image-api-field {border-top-left-radius:0;border-top-right-radius:0;border-top:var(--pref-rule)}
 .ios-settings .native-settings-detail .image-api-field .menu-desc {margin:0;white-space:normal;line-height:1.4}
+.ios-settings .native-settings-detail .image-api-field .ui-textarea {font-size:calc(12.6px * var(--app-text-scale,1))}
 .ios-settings .image-api-presets {margin-block:18px 24px}
 .ios-settings .image-api-presets > div:first-child {
   flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-inline:15px 4px;gap:0
@@ -1053,6 +1073,24 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 }
 .ios-settings .image-api-fields > .flex:has(> button:only-child) {margin-top:16px}
 .ios-settings .image-api-fields > :is([role=status],[role=alert],img,p) {margin-block:8px}
+.ios-settings .image-api-fields .image-api-field:has(> :is(select,input):nth-child(2)),.ios-settings .image-output > div {
+  display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;padding-block:2px
+}
+.ios-settings .image-api-field > :is(p,span,[role]) {grid-column:1/-1;padding-bottom:8px}
+.ios-settings .image-api-field > .ui-input {text-align:end;padding-right:0}
+.ios-settings .image-api-fields .image-output {display:block;padding-block:0}
+.ios-settings .image-output > div + div {border-top:var(--pref-rule)}
+.ios-settings .image-model-heading {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ios-settings .image-api-fields .image-model-field {padding-block:0}
+.ios-settings .image-model-action:disabled {opacity:.55}
+.ios-settings .image-model-field [role=alert] {color:var(--native-system-danger);overflow-wrap:anywhere}
+.ios-settings .native-settings-detail .image-api-page .image-model-field select.image-model-list {
+  color:var(--native-system-action);text-align:start;text-align-last:start;border-top:var(--pref-rule)
+}
+.ios-settings .image-api-fields > .image-connection-note {margin:6px 15px 16px;white-space:normal}
+.ios-settings .image-api-field:has(+ :is(.image-prompt,.image-model-field)) {border-end-start-radius:12px;border-end-end-radius:12px}
+.ios-settings .image-api-field + :is(.image-prompt,.image-model-field) {margin-top:20px;border-radius:12px 12px 0 0;border-top:0}
+.ios-settings .image-api-field + .image-prompt {border-radius:12px}
 .ios-settings .image-api-secondary.menu-group {gap:0;padding:0 15px}
 .ios-settings .image-api-secondary > * {padding-block:10px}
 .ios-settings .image-api-secondary > * + * {border-top:var(--pref-rule)}
@@ -1080,13 +1118,13 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings .preset-native-list > * + * {border-top:var(--pref-rule)}
 .ios-settings .native-settings-detail .preset-native-list .ui-entry-card {padding:12px 15px}
 .ios-settings .preset-native-list .ui-entry-icon {display:none}
-.ios-settings .preset-native-list [data-app-match="1"] .menu-label {color:var(--native-system-action)}
+.ios-settings .native-settings-detail .preset-native-list [data-app-match="1"] .menu-label {color:var(--native-system-action)}
 .ios-settings .preset-native-list .preset-summary {align-items:center}
 .ios-settings .preset-native-list .preset-summary .flex-1 {min-width:0}
 .ios-settings .preset-native-list .preset-summary .menu-label {overflow-wrap:anywhere}
 .ios-settings .preset-native-list .preset-grip {color:var(--settings-muted)}
 .ios-settings .preset-native-list .prompt-editor {border-top:var(--pref-rule);padding-top:0;margin-top:0;gap:0;cursor:default}
-.ios-settings .prompt-editor > div:first-child,.ios-settings .prompt-fields > .grid > div:not(.prompt-scope),.ios-settings .prompt-scope > .grid {
+.ios-settings .prompt-fields > .grid > div:not(.prompt-scope),.ios-settings .prompt-scope > .grid {
   display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);gap:0 14px
 }
 .ios-settings .prompt-fields > .grid {display:block}
@@ -1099,7 +1137,34 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   margin:0;min-height:44px;width:100%;padding-block:10px;padding-inline-start:0;
   border:none;box-shadow:none;background-color:transparent;border-radius:0;text-align:end
 }
-.ios-settings .native-settings-detail .prompt-editor .relative textarea {text-align:start;padding-inline-end:36px}
+.ios-settings .native-settings-detail .prompt-editor .relative textarea {
+  display:block;text-align:start;line-height:1.5;font-size:calc(12.6px * var(--app-text-scale,1));height:9em;padding:0;margin:0 0 12px;resize:none;overflow-y:auto
+}
+.ios-settings .native-settings-detail .settings-record-fields .ui-collapsible-header {padding-inline:0}
+.ios-settings .preset-summary .prompt-name {flex:1;min-width:0}
+.ios-settings .native-settings-detail .preset-summary .prompt-title-input {
+  display:block;width:100%;border:0;background:transparent;color:inherit;padding:0;resize:none;line-height:1.35
+}
+.ios-settings .native-settings-detail .preset-summary .ui-status-tag {
+  padding:0;color:var(--settings-muted);font-weight:400;background:none;border:0;font-size:var(--pref-note)
+}
+.ios-settings .preset-summary .ui-status-tag + .ui-status-tag::before {content:"·";margin-right:6px}
+.ios-settings .prompt-toolbar,.ios-settings .prompt-marker {
+  display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;gap:8px
+}
+.ios-settings :is(.prompt-toolbar button,.prompt-collapse,.image-model-action) {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;background:none;border:none;
+  min-height:44px;padding:0;font:inherit;font-size:var(--pref-row);color:var(--native-system-action);white-space:nowrap
+}
+.ios-settings .preset-summary .prompt-collapse {width:34px;margin:-9px 0 -9px -10px}
+.ios-settings .prompt-toolbar .menu-desc {margin:0}
+.ios-settings .prompt-scope > .grid {position:relative}
+.ios-settings .prompt-scope > .grid::after {content:"";position:absolute;inset:50% 0 auto;border-top:var(--pref-rule)}
+.ios-settings .native-settings-detail :is(.prompt-editor,.image-api-page) select.ui-select {
+  height:auto;min-height:44px;text-align:end;text-align-last:end;padding-inline-end:20px;
+  appearance:none;-webkit-appearance:none;background-image:var(--ui-picker-chevron);background-repeat:no-repeat;
+  background-position:right center;background-size:12px
+}
 .ios-settings .prompt-editor > div:last-child {justify-content:space-between;min-height:44px;flex-wrap:wrap}
 .ios-settings .prompt-editor > div:last-child > span {white-space:normal;overflow-wrap:anywhere}
 .ios-settings .native-settings-detail :is(.image-api-page,.prompt-editor) select.ui-select {text-overflow:ellipsis}

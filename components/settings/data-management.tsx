@@ -1230,25 +1230,32 @@ export function DataManagement({ onNotice }: DataManagementProps) {
 
       <div className="data-section data-cleanup-section">
         <DataSectionTitle>{ios ? "按模块清理" : "Module Cleanup"}</DataSectionTitle>
-        <div className="data-danger-alert" role="note" aria-label="危险操作提示">
-          <span className="data-danger-icon" aria-hidden="true">
-            <AlertTriangle size={17} strokeWidth={2.1} />
-          </span>
-          <div className="data-danger-copy">
-            <span>危险操作</span>
-            <p>清理会删除所选模块的本地数据。执行前请先导出备份，误删后只能通过备份文件恢复。</p>
+        {ios ? (
+          <p className="cleanup-note" role="note">
+            <AlertTriangle size={15} aria-hidden />
+            <span>清理会删除所选模块的本地数据，只能通过备份恢复。请先导出备份。</span>
+          </p>
+        ) : (
+          <div className="data-danger-alert" role="note" aria-label="危险操作提示">
+            <span className="data-danger-icon" aria-hidden="true">
+              <AlertTriangle size={17} strokeWidth={2.1} />
+            </span>
+            <div className="data-danger-copy">
+              <span>危险操作</span>
+              <p>清理会删除所选模块的本地数据。执行前请先导出备份，误删后只能通过备份文件恢复。</p>
+            </div>
           </div>
-        </div>
+        )}
         <div className="menu-group">
           <div className="menu-item data-readonly-item">
             <DataSettingsIcon icon={Trash2} color="#E5484D" />
             <div className="menu-label-group">
               <span className="menu-label">清理模块</span>
-              <span className="menu-desc">已选择 {selectedClearModules.length} / {PRIMARY_DATA_MODULES.length} 个模块，清理前会先尝试备份</span>
+              <span className="menu-desc">已选择 {selectedClearModules.length} / {PRIMARY_DATA_MODULES.length} 个模块{!ios && "，清理前会先尝试备份"}</span>
             </div>
             <div className="menu-right data-inline-actions">
               <button type="button" className="ui-btn ui-btn-outline py-1 px-3 ts-12" onClick={() => setSelectedClearModules([])}>
-                清空
+                {ios ? "取消选择" : "清空"}
               </button>
             </div>
           </div>

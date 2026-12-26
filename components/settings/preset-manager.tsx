@@ -1,5 +1,6 @@
 "use client";
 import { useNativeSettings } from "@/lib/system-style";
+import { Toggle } from "@/components/ui/form";
 import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
 
 import { createPortal } from "react-dom";
@@ -1501,6 +1502,51 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                             const selectedTagGroup = matchedTagGroup ?? tagGroups[0];
                                             const selectedTagMinor = matchedTagGroup ? getPromptTagMinor(prompt, selectedTagGroup) : selectedTagGroup.minors[0];
 
+                                            const nameEditor = isEditing && (
+                                                <AutoResizeTextarea
+                                                    value={prompt.name}
+                                                    onChange={(e) => {
+                                                        const nextName = e.target.value;
+                                                        // 名称命中 marker 固定名时自动补齐 identifier + marker（与桌宠填表同逻辑）
+                                                        const markerId = matchMarkerByName(nextName);
+                                                        if (
+                                                            markerId
+                                                            && markerId !== prompt.identifier
+                                                            && !preset.prompts.some(p => p.identifier === markerId)
+                                                        ) {
+                                                            const newOrder = preset.prompt_order?.map(entry =>
+                                                                entry.identifier === prompt.identifier
+                                                                    ? { ...entry, identifier: markerId }
+                                                                    : entry
+                                                            );
+                                                            updatePrompt(
+                                                                preset,
+                                                                prompt.identifier,
+                                                                current => ({
+                                                                    ...current,
+                                                                    name: nextName,
+                                                                    identifier: markerId,
+                                                                    marker: true,
+                                                                    content: "",
+                                                                    injection_depth: 0,
+                                                                }),
+                                                                newOrder ? { prompt_order: newOrder } : {},
+                                                            );
+                                                            setEditingPromptId(markerId);
+                                                            return;
+                                                        }
+                                                        updatePrompt(
+                                                            preset,
+                                                            prompt.identifier,
+                                                            current => ({ ...current, name: nextName }),
+                                                        );
+                                                    }}
+                                                    placeholder="提示词名称 (例如: 主力 Prompt)"
+                                                    rows={1}
+                                                    className={ios ? "prompt-title-input" : "border-none bg-transparent ts-16 font-semibold outline-none flex-1 min-w-0 font-[inherit] py-1 px-[14px] text-[var(--c-text)]"}
+                                                />
+                                            );
+
                                             return (
                                                 <SwipeActionRow
                                                     key={prompt.identifier}
@@ -1579,7 +1625,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                             cancelHold();
                                                             held.current = false;
                                                             if (!e.isPrimary || e.button !== 0 || selectMode || swipe.openId ||
-                                                                (e.target as Element).closest("label,button,input,.preset-grip")) return;
+                                                                (e.target as Element).closest("label,button,input,textarea,.preset-grip")) return;
                                                             hold.current = {
                                                                 x: e.clientX, y: e.clientY,
                                                                 timer: window.setTimeout(() => {
@@ -1596,7 +1642,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                         onPointerUp={cancelHold}
                                                         onPointerCancel={cancelHold}
                                                         onPointerLeave={cancelHold}
-                                                        onContextMenu={e => e.preventDefault()}
+                                                        onContextMenu={e => { if (!isEditing) e.preventDefault(); }}
                                                         onClick={() => {
                                                             if (held.current || swipe.consumeClickSuppression()) return;
                                                             if (swipe.openId || swipe.swipingId) {
@@ -1625,16 +1671,30 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                             )}
                                                             <div className="flex flex-col gap-1 flex-1">
                                                                 <div className="flex items-center gap-[6px]">
-                                                                    {/* Drag Handle shown subtly */}
-                                                                    <span className="preset-grip" style={{ visibility: isEditing ? "hidden" : undefined }}
-                                                                        onPointerDown={e => e.stopPropagation()}
-                                                                        onClick={e => e.stopPropagation()}
-                                                                        onTouchStart={e => onPromptTouchStart(_flatIndex, e)}>
-                                                                        <GripVertical size={14} />
-                                                                    </span>
-                                                                    <span className="menu-label ts-15 font-semibold break-all">
-                                                                        {prompt.name || "未命名提示词"}
-                                                                    </span>
+                                                                    {ios && isEditing ? (
+                                                                        <>
+                                                                            <button type="button" className="prompt-collapse" aria-label="收起条目">
+                                                                                <ChevronDown size={16} />
+                                                                            </button>
+                                                                            <label className="prompt-name" onClick={e => e.stopPropagation()}>
+                                                                                <span className="sr-only">提示词名称</span>
+                                                                                {nameEditor}
+                                                                            </label>
+                                                                        </>
+                                                                    ) : (
+                                                                        <>
+                                                                            {/* Drag Handle shown subtly */}
+                                                                            <span className="preset-grip" style={{ visibility: isEditing ? "hidden" : undefined }}
+                                                                                onPointerDown={e => e.stopPropagation()}
+                                                                                onClick={e => e.stopPropagation()}
+                                                                                onTouchStart={e => onPromptTouchStart(_flatIndex, e)}>
+                                                                                <GripVertical size={14} />
+                                                                            </span>
+                                                                            <span className="menu-label ts-15 font-semibold break-all">
+                                                                                {prompt.name || "未命名提示词"}
+                                                                            </span>
+                                                                        </>
+                                                                    )}
                                                                 </div>
                                                                 {!isEditing && (
                                                                     <div className="ts-12 flex items-center gap-[6px] flex-wrap mt-[2px]">
@@ -1653,7 +1713,8 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                         )}
                                                                         {/* System/User badge — shown for all entries */}
                                                                         <span className="ui-status-tag">
-                                                                            {prompt.role === "system" ? "系统 (System)" : prompt.role === "assistant" ? "助手 (Assistant)" : "用户 (User)"}
+                                                                            {ios ? (prompt.role === "system" ? "系统" : prompt.role === "assistant" ? "助手" : "用户")
+                                                                                : prompt.role === "system" ? "系统 (System)" : prompt.role === "assistant" ? "助手 (Assistant)" : "用户 (User)"}
                                                                         </span>
                                                                         {!prompt.marker && (
                                                                             /* Depth badge — only for non-marker entries */
@@ -1701,54 +1762,19 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                     {/* Detail Expanded Content */}
                                                     {isEditing && (
                                                         <div className="prompt-editor ui-entry-separator flex flex-col gap-3">
-                                                            <div className="flex justify-between items-start gap-2">
-                                                                {ios && <span className="menu-desc">名称</span>}
-                                                                <AutoResizeTextarea
-                                                                    value={prompt.name}
-                                                                    onChange={(e) => {
-                                                                        const nextName = e.target.value;
-                                                                        // 名称命中 marker 固定名时自动补齐 identifier + marker（与桌宠填表同逻辑）
-                                                                        const markerId = matchMarkerByName(nextName);
-                                                                        if (
-                                                                            markerId
-                                                                            && markerId !== prompt.identifier
-                                                                            && !preset.prompts.some(p => p.identifier === markerId)
-                                                                        ) {
-                                                                            const newOrder = preset.prompt_order?.map(entry =>
-                                                                                entry.identifier === prompt.identifier
-                                                                                    ? { ...entry, identifier: markerId }
-                                                                                    : entry
-                                                                            );
-                                                                            updatePrompt(
-                                                                                preset,
-                                                                                prompt.identifier,
-                                                                                current => ({
-                                                                                    ...current,
-                                                                                    name: nextName,
-                                                                                    identifier: markerId,
-                                                                                    marker: true,
-                                                                                    content: "",
-                                                                                    injection_depth: 0,
-                                                                                }),
-                                                                                newOrder ? { prompt_order: newOrder } : {},
-                                                                            );
-                                                                            setEditingPromptId(markerId);
-                                                                            return;
-                                                                        }
-                                                                        updatePrompt(
-                                                                            preset,
-                                                                            prompt.identifier,
-                                                                            current => ({ ...current, name: nextName }),
-                                                                        );
-                                                                    }}
-                                                                    placeholder="提示词名称 (例如: 主力 Prompt)"
-                                                                    rows={1}
-                                                                    className="border-none bg-transparent ts-16 font-semibold outline-none flex-1 min-w-0 font-[inherit] py-1 px-[14px] text-[var(--c-text)]"
-                                                                />
-                                                            </div>
+                                                            {!ios && <div className="flex justify-between items-start gap-2">{nameEditor}</div>}
                                                             {!prompt.marker && (
                                                             <div className="relative">
+                                                                {ios && (
+                                                                    <div className="prompt-toolbar">
+                                                                        <span className="menu-desc">提示词内容</span>
+                                                                        <button type="button" onClick={() => setExpandTarget({ identifier: prompt.identifier, field: "content" })}>
+                                                                            <Maximize2 size={13} />放大编辑
+                                                                        </button>
+                                                                    </div>
+                                                                )}
                                                                 <textarea
+                                                                    aria-label="提示词内容"
                                                                     value={prompt.content}
                                                                     onChange={(e) => {
                                                                         updatePrompt(
@@ -1761,7 +1787,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                     rows={6}
                                                                     className="ui-textarea resize-y"
                                                                 />
-                                                                <button onClick={() => setExpandTarget({ identifier: prompt.identifier, field: "content" })} className="absolute top-2 right-2 bg-none border-none cursor-pointer p-0" style={{ color: "var(--c-icon)" }}><Maximize2 size={14} /></button>
+                                                                {!ios && <button onClick={() => setExpandTarget({ identifier: prompt.identifier, field: "content" })} className="absolute top-2 right-2 bg-none border-none cursor-pointer p-0" style={{ color: "var(--c-icon)" }}><Maximize2 size={14} /></button>}
                                                             </div>
                                                             )}
                                                             <div className={ios ? "prompt-fields" : "flex flex-col gap-3 p-[10px] rounded-lg bg-[var(--c-input)]"}>
@@ -1866,19 +1892,29 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                 </div>
                                                             </div>
                                                             <div className="flex gap-[10px] pt-1 flex-wrap items-center">
-                                                                <label className="ui-checkbox-label whitespace-nowrap">
-                                                                    <input type="checkbox" checked={Boolean(prompt.marker)} onChange={e => {
-                                                                        updatePrompt(
-                                                                            preset,
-                                                                            prompt.identifier,
-                                                                            current => ({ ...current, marker: e.target.checked }),
-                                                                        );
-                                                                    }} />
-                                                                    {ios ? "标记条目" : "Marker"}
-                                                                </label>
-                                                                <span className="menu-desc ts-11 whitespace-nowrap">
-                                                                    实际标签：{getPromptTagsInlineLabel(prompt)}
-                                                                </span>
+                                                                {ios ? (
+                                                                    <label className="prompt-marker">
+                                                                        标记条目
+                                                                        <Toggle checked={Boolean(prompt.marker)} onChange={marker =>
+                                                                            updatePrompt(preset, prompt.identifier, current => ({ ...current, marker }))} />
+                                                                    </label>
+                                                                ) : (
+                                                                    <label className="ui-checkbox-label whitespace-nowrap">
+                                                                        <input type="checkbox" checked={Boolean(prompt.marker)} onChange={e => {
+                                                                            updatePrompt(
+                                                                                preset,
+                                                                                prompt.identifier,
+                                                                                current => ({ ...current, marker: e.target.checked }),
+                                                                            );
+                                                                        }} />
+                                                                        Marker
+                                                                    </label>
+                                                                )}
+                                                                {(!ios || isCustomPromptTags) && (
+                                                                    <span className="menu-desc ts-11 whitespace-nowrap">
+                                                                        实际标签：{getPromptTagsInlineLabel(prompt)}
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     )}

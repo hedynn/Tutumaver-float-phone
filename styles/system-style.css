@@ -26,15 +26,15 @@
   background:transparent; border:0; border-radius:7px; font:inherit;
   font-size:calc(13px * var(--app-text-scale,1));cursor:pointer;
 }
-.system-style-options button[aria-pressed=true] {background:var(--c-panel,#fff);font-weight:600;box-shadow:0 1px 3px #0002,0 0 0 .5px #00000008}
+.system-style-options button[aria-pressed=true] {background:var(--c-panel,#fff);font-weight:400;box-shadow:0 1px 3px #0002,0 0 0 .5px #00000008}
 [data-phone-appearance=night] .system-style-options button[aria-pressed=true] {background:#636366}
 
 :root[data-system-style=ios] {
   --sys-ground:#f2f2f7; --sys-paper:#fff; --sys-ink:#141416;
   --sys-hint:#696970; --sys-rule:rgb(60 60 67 / 21%); --sys-field:#ededf1;
   --sys-blue:#0073eb; --sys-red:#e52924; --sys-press:#e4e4ea;
-  --sys-body:calc(16px * var(--app-text-scale,1));
-  --sys-caption:calc(13px * var(--app-text-scale,1));
+  --sys-body:calc(13.5px * var(--app-text-scale,1));
+  --sys-caption:calc(12px * var(--app-text-scale,1));
 }
 :root[data-system-style=ios][data-phone-appearance=night],
 :root[data-system-style=ios] [data-chat-theme=dark] {
@@ -67,7 +67,7 @@
 }
 [data-system-style=ios] [data-system-dialog] > .modal-header {padding:19px 16px 6px;border:0;gap:0}
 [data-system-style=ios] [data-system-dialog] .ui-icon-circle {display:none}
-[data-system-style=ios] [data-system-dialog] .modal-title {color:inherit;font-size:calc(17px * var(--app-text-scale,1));font-weight:600;text-align:center}
+[data-system-style=ios] [data-system-dialog] .modal-title {color:inherit;font-size:calc(15.3px * var(--app-text-scale,1));font-weight:500;text-align:center}
 [data-system-style=ios] [data-system-dialog] > .modal-body {padding:0 16px 6px;overflow:auto;min-height:0}
 [data-system-style=ios] [data-system-dialog] > .modal-body > p {font-size:var(--sys-caption);line-height:1.45;color:inherit;margin:0;opacity:1}
 [data-system-style=ios] [data-system-dialog] > .modal-footer {margin:12px 0 0;gap:0;padding:0;border-top:.5px solid var(--sys-rule);width:100%;flex:none}
@@ -75,7 +75,7 @@
   flex:1;padding:9px 6px;min-height:45px;border:0;border-radius:0;background:transparent;box-shadow:none;
   color:var(--sys-blue);font-size:var(--sys-body);font-weight:400;white-space:normal;
 }
-[data-system-style=ios] .modal-dialog[data-system-dialog] > .modal-footer .ui-btn + .ui-btn {border-left:.5px solid var(--sys-rule);font-weight:600}
+[data-system-style=ios] .modal-dialog[data-system-dialog] > .modal-footer .ui-btn + .ui-btn {border-left:.5px solid var(--sys-rule);font-weight:400}
 [data-system-style=ios] .modal-dialog[data-system-dialog] > .modal-footer .ui-btn.ui-btn-danger {color:var(--sys-red)}
 [data-system-style=ios] .modal-dialog[data-system-dialog] > .modal-footer .ui-btn:active {background:var(--sys-press)}
 
@@ -89,7 +89,7 @@
 }
 [data-system-style=ios] [data-system-settings] > .page-body {background:var(--sys-ground)}
 [data-system-style=ios] [data-system-settings] > .page-header :is(.page-header-content,.page-header-safe-area) {background:var(--sys-ground);box-shadow:none}
-[data-system-style=ios] [data-system-settings] > .page-header .page-title {font-size:calc(17px * var(--app-text-scale,1));font-weight:600;color:var(--sys-ink)}
+[data-system-style=ios] [data-system-settings] > .page-header .page-title {font-size:calc(15.3px * var(--app-text-scale,1));font-weight:500;color:var(--sys-ink)}
 [data-system-style=ios] [data-system-settings] > .page-header :is(.page-back-btn,.page-header-right button:not(.settings-detail-delete)) {color:var(--sys-blue);box-shadow:none;background:transparent}
 [data-system-style=ios] [data-system-settings] .page-menu {padding:16px 16px calc(34px + env(safe-area-inset-bottom,0px));gap:23px}
 [data-system-style=ios] [data-system-settings] :is(.settings-menu-section-title,.appearance-menu-section-title) {
@@ -99,8 +99,7 @@
 [data-system-style=ios] [data-system-settings] :is(.settings-account-card,.menu-group,.settings-option-group,.ui-entry-card,.ui-config-card,.g-card) {
   background:var(--sys-paper);border:0;border-radius:12px;box-shadow:none;backdrop-filter:none;animation:none;opacity:1;
 }
-[data-system-style=ios] .system-style-title {font-size:var(--sys-body);font-weight:400}
-[data-system-style=ios] .system-style-symbol {width:30px;height:30px;border-radius:7px}
+[data-system-style=ios] .system-style-owner {margin-top:3px}
 [data-system-style=ios] [data-system-settings] :is(.menu-group) {padding:0}
 [data-system-style=ios] [data-system-settings] :is(.menu-group > .menu-item,.ai-media-row) {
   position:relative;min-height:47px;padding:11px 15px;gap:11px;border:0;box-shadow:none;color:var(--sys-ink);
@@ -117,7 +116,7 @@
 [data-system-style=ios] [data-system-settings] :is(.menu-item:has(> :is(.menu-icon,.chat-info-icon,.card-icon)))::after {left:57px}
 [data-system-style=ios] [data-system-settings] .modal-sheet[data-ui=modal-sheet] {border-radius:18px 18px 0 0;background:var(--sys-ground);box-shadow:none}
 [data-system-style=ios] [data-system-settings] :is(.modal-header-btn,.ui-link-btn:not([data-variant=danger])) {color:var(--sys-blue);background:none}
-[data-system-style=ios] [data-system-settings] :is(.ui-select,.native-picker) {color:var(--sys-hint);font-size:calc(15px * var(--app-text-scale,1))}
+[data-system-style=ios] [data-system-settings] :is(.ui-select,.native-picker) {color:var(--sys-hint);font-size:var(--sys-body)}
 [data-system-style=ios] [data-system-settings] .api-log-menu .log-source-label {
   font-size:var(--sys-caption);color:var(--sys-ink);background:var(--sys-field);font-weight:500;padding:2px 6px;
 }
