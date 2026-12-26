@@ -1433,7 +1433,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                 </div>
 
                                 {/* Prompts Section */}
-                                <div className="flex flex-col gap-4 mt-3">
+                                <div className="preset-entries flex flex-col gap-4 mt-3">
                                     <div className="preset-entries-head">
                                         {ios ? (
                                         <h2 className="ts-20 font-bold leading-none">提示词条目（{preset.prompts?.length || 0}）</h2>
@@ -1462,7 +1462,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                         </section>, sheetHost
                                     )}
 
-                                    <div ref={promptListRef} className="flex flex-col gap-2" data-preset-selecting={selectMode || undefined}
+                                    <div ref={promptListRef} className={ios ? "preset-native-list" : "flex flex-col gap-2"} data-preset-selecting={selectMode || undefined}
                                         onTouchMove={onPromptTouchMove}
                                         onTouchEnd={onPromptTouchEnd}
                                         onTouchCancel={onPromptTouchEnd}
@@ -1640,7 +1640,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                     <div className="ts-12 flex items-center gap-[6px] flex-wrap mt-[2px]">
                                                                         {prompt.marker && (
                                                                             <span className="ui-status-tag" data-variant="warning">
-                                                                                Marker
+                                                                                {ios ? "标记" : "Marker"}
                                                                             </span>
                                                                         )}
                                                                         {!prompt.marker && (
@@ -1700,8 +1700,9 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
 
                                                     {/* Detail Expanded Content */}
                                                     {isEditing && (
-                                                        <div className="ui-entry-separator flex flex-col gap-3">
+                                                        <div className="prompt-editor ui-entry-separator flex flex-col gap-3">
                                                             <div className="flex justify-between items-start gap-2">
+                                                                {ios && <span className="menu-desc">名称</span>}
                                                                 <AutoResizeTextarea
                                                                     value={prompt.name}
                                                                     onChange={(e) => {
@@ -1763,13 +1764,13 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                 <button onClick={() => setExpandTarget({ identifier: prompt.identifier, field: "content" })} className="absolute top-2 right-2 bg-none border-none cursor-pointer p-0" style={{ color: "var(--c-icon)" }}><Maximize2 size={14} /></button>
                                                             </div>
                                                             )}
-                                                            <div className="flex flex-col gap-3 p-[10px] rounded-lg bg-[var(--c-input)]">
+                                                            <div className={ios ? "prompt-fields" : "flex flex-col gap-3 p-[10px] rounded-lg bg-[var(--c-input)]"}>
                                                                 {prompt.marker && (
                                                                     <div className="menu-desc ts-11">
-                                                                        标记条目的位置由排序与「短期记忆」分界决定，Role 固定为 System——以下「注入方式 / Inject Depth / Role」对标记条目不生效
+                                                                        {ios ? "标记条目固定使用 System，位置由排序和「短期记忆」分界决定。" : "标记条目的位置由排序与「短期记忆」分界决定，Role 固定为 System——以下「注入方式 / Inject Depth / Role」对标记条目不生效"}
                                                                     </div>
                                                                 )}
-                                                                <div className="grid grid-cols-2 gap-3">
+                                                                {(!ios || !prompt.marker) && <div className="grid grid-cols-2 gap-3">
                                                                     <div className={`flex flex-col gap-1 min-w-0${prompt.marker ? " opacity-40 pointer-events-none" : ""}`}>
                                                                         <label className="menu-desc ts-11">注入方式</label>
                                                                         <select disabled={!!prompt.marker} value={(prompt.injection_position ?? 0) === 0 ? "0" : "1"} onChange={e => {
@@ -1784,7 +1785,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                         </select>
                                                                     </div>
                                                                     <div className={`flex flex-col gap-1 min-w-0${prompt.marker ? " opacity-40 pointer-events-none" : ""}`}>
-                                                                        <label className="menu-desc ts-11">Inject Depth</label>
+                                                                        <label className="menu-desc ts-11">{ios ? "注入深度" : "Inject Depth"}</label>
                                                                         <input type="number" disabled={!!prompt.marker} value={prompt.injection_depth ?? 0} onChange={e => {
                                                                             updatePrompt(
                                                                                 preset,
@@ -1793,10 +1794,10 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                             );
                                                                         }} className="ui-input ts-13 px-2 py-[6px] rounded-[6px]" />
                                                                     </div>
-                                                                </div>
+                                                                </div>}
                                                                 <div className="grid grid-cols-2 gap-3">
-                                                                    <div className={`flex flex-col gap-[2px] min-w-0${prompt.marker ? " opacity-40 pointer-events-none" : ""}`}>
-                                                                        <label className="menu-desc ts-11 ml-[2px]">Role</label>
+                                                                    {(!ios || !prompt.marker) && <div className={`flex flex-col gap-[2px] min-w-0${prompt.marker ? " opacity-40 pointer-events-none" : ""}`}>
+                                                                        <label className="menu-desc ts-11 ml-[2px]">{ios ? "消息角色" : "Role"}</label>
                                                                         <select
                                                                             disabled={!!prompt.marker}
                                                                             value={prompt.role}
@@ -1813,11 +1814,12 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                             <option value="user">User</option>
                                                                             <option value="assistant">Assistant</option>
                                                                         </select>
-                                                                    </div>
-                                                                    <div className="flex flex-col gap-[2px] min-w-0">
+                                                                    </div>}
+                                                                    <div className="prompt-scope flex flex-col gap-[2px] min-w-0">
                                                                         <label className="menu-desc ts-11 ml-[2px]">适用范围</label>
                                                                         <div className="grid grid-cols-2 gap-2">
-                                                                            <select
+                                                                            {ios && <span className="menu-desc">适用 App</span>}
+                                                                            <select aria-label="适用 App"
                                                                                 value={isCustomPromptTags ? "__custom__" : selectedTagGroup.id}
                                                                                 onChange={(e) => {
                                                                                     const group = tagGroups.find(item => item.id === e.target.value);
@@ -1838,7 +1840,8 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                                     <option key={group.id} value={group.id}>{group.label}</option>
                                                                                 ))}
                                                                             </select>
-                                                                            <select
+                                                                            {ios && <span className="menu-desc">场景</span>}
+                                                                            <select aria-label="场景"
                                                                                 value={isCustomPromptTags ? "__custom__" : selectedTagMinor.id}
                                                                                 onChange={(e) => {
                                                                                     const minor = selectedTagGroup.minors.find(item => item.id === e.target.value);
@@ -1871,7 +1874,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                                                             current => ({ ...current, marker: e.target.checked }),
                                                                         );
                                                                     }} />
-                                                                    Marker
+                                                                    {ios ? "标记条目" : "Marker"}
                                                                 </label>
                                                                 <span className="menu-desc ts-11 whitespace-nowrap">
                                                                     实际标签：{getPromptTagsInlineLabel(prompt)}
@@ -2039,31 +2042,31 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
             })()}
 
             {parameterPickerOpen && activePreset && (
-                <BottomSheet title="选择发送的参数" onClose={() => setParameterPickerOpen(false)}>
-                    <div className="generation-parameter-picker">
+                <BottomSheet compact={ios || undefined} closeLabel={ios ? "完成" : "取消"} title="选择发送的参数" onClose={() => setParameterPickerOpen(false)}>
+                    <div className={ios ? "parameter-checklist" : "generation-parameter-picker"}>
                         <p className="menu-desc generation-parameter-picker-desc">
-                            高亮参数允许随请求发送；未选择的参数会从请求中移除，并在设置中置灰。接口不适用的参数会自动忽略。
+                            {ios ? "勾选的参数会随请求发送，接口不支持的参数会自动忽略。更改即时生效。" : "高亮参数允许随请求发送；未选择的参数会从请求中移除，并在设置中置灰。接口不适用的参数会自动忽略。"}
                         </p>
-                        <div className="generation-parameter-chips" role="group" aria-label="选择发送的生成参数">
+                        <div className={ios ? "parameter-rows" : "generation-parameter-chips"} role="group" aria-label="选择发送的生成参数">
                             {GENERATION_PARAMETER_OPTIONS.map(option => {
                                 const selected = resolveEnabledGenerationParameters(activePreset).has(option.key);
                                 return (
                                     <button
                                         key={option.key}
                                         type="button"
-                                        className="generation-parameter-chip"
+                                        className={ios ? undefined : "generation-parameter-chip"}
                                         data-selected={selected ? "" : undefined}
                                         aria-pressed={selected}
                                         title={option.title}
                                         onClick={() => toggleGenerationParameter(activePreset, option.key)}
                                     >
-                                        {option.label}
+                                        {option.label}{ios && selected && <Check size={18} strokeWidth={2.4} aria-hidden />}
                                     </button>
                                 );
                             })}
                         </div>
                         <p className="ui-slider-hint generation-parameter-picker-note">
-                            原生 Anthropic 接口要求 Max Tokens 必须存在；关闭后仍会使用安全默认值，其余接口会正常省略。
+                            {ios ? "原生 Anthropic 接口要求发送 Max Tokens，关闭时会采用安全默认值。" : "原生 Anthropic 接口要求 Max Tokens 必须存在；关闭后仍会使用安全默认值，其余接口会正常省略。"}
                         </p>
                     </div>
                 </BottomSheet>

@@ -951,3 +951,156 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .ios-settings[data-system-settings] .menu-item .menu-label.menu-label-danger {color:var(--native-system-danger)}
 .ios-settings[data-system-settings] .menu-item .menu-right > svg.lucide-chevron-right {color:var(--settings-muted);opacity:.6}
 .ios-settings[data-system-settings] .menu-item select {max-width:48%;width:auto;text-align:end;background:transparent;color:var(--settings-muted)}
+
+/* The editor sits on the grouped page background, as do its single-line fields. */
+.ios-settings .native-settings-detail .native-settings-editor.user-identity-dialog :is(textarea.ui-textarea,select.ui-select,input.ui-input) {
+  background:var(--settings-card);border:0;min-height:44px;box-sizing:border-box
+}
+.ios-settings .user-identity-dialog textarea.ui-textarea {padding:11px 14px;line-height:1.45}
+.ios-settings .user-identity-dialog select.ui-select {height:44px;width:100%;padding-inline:10px}
+:root[data-system-style=ios]:has(.ios-settings [aria-modal=true]) .prompt-viewer-float-button {visibility:hidden}
+.ios-settings .dock-preference,.ios-settings .diagnostic-report :is(.diagnostic-heading,dl > div) {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding-inline:12px
+}
+.ios-settings .dock-preference {padding-inline:6px;font-size:var(--pref-row)}
+.ios-settings .diagnostic-report {font-size:var(--pref-note);color:var(--settings-muted);text-align:start}
+.ios-settings .diagnostic-heading button {
+  display:flex;align-items:center;gap:5px;min-height:44px;color:var(--native-system-action);background:none;border:0;padding:0
+}
+.ios-settings .diagnostic-report p {margin:15px 12px 6px}
+.ios-settings .diagnostic-report dl {background:var(--settings-card);border-radius:12px;margin:0}
+.ios-settings .diagnostic-report dl > div + div {border-top:var(--pref-rule)}
+.ios-settings .diagnostic-report dt {color:var(--settings-ink);flex-shrink:0}
+.ios-settings .diagnostic-report dd {margin:0;text-align:end;overflow-wrap:anywhere;padding-block:8px}
+
+/* The bar describes only measured Tutuma data, independent of browser quota. */
+.ios-settings .data-management-menu .data-section {gap:7px}
+.ios-settings .data-management-menu .data-section > .flex > .settings-menu-section-title {margin:0 15px}
+.ios-settings .native-settings-detail .data-management-menu .menu-group > .menu-item {padding:12px 15px}
+.ios-settings .storage-breakdown {padding-inline:15px;font-size:var(--pref-row);font-variant-numeric:tabular-nums}
+.ios-settings .storage-overview {padding-block:16px}
+.ios-settings .storage-overview > div,.ios-settings .storage-breakdown :is(summary,.storage-static,dl > div) {
+  display:flex;align-items:center;justify-content:space-between
+}
+.ios-settings .storage-overview span,.ios-settings .storage-breakdown :is(summary,.storage-static) span:last-child {
+  color:var(--settings-muted);white-space:nowrap
+}
+.ios-settings .storage-strip {margin-top:12px;height:14px;border-radius:4px;overflow:hidden;background:var(--settings-field)}
+.ios-settings .storage-strip span {height:100%}
+.ios-settings .storage-breakdown > * + * {border-top:var(--pref-rule)}
+.ios-settings .storage-breakdown :is(summary,.storage-static) {min-height:46px;gap:10px;list-style:none}
+.ios-settings .storage-breakdown summary::-webkit-details-marker {display:none}
+.ios-settings .storage-breakdown summary::after {
+  content:"";width:7px;height:7px;transform:rotate(45deg);border:solid var(--settings-muted);border-width:1.5px 1.5px 0 0
+}
+.ios-settings .storage-breakdown details[open] summary::after {transform:rotate(135deg)}
+.ios-settings .storage-static {padding-right:17px}
+.ios-settings .storage-breakdown i {flex:none;width:10px;height:10px;border-radius:50%}
+.ios-settings .storage-breakdown i + span {margin-right:auto}
+.ios-settings .storage-breakdown dl {margin:0 0 10px 20px;color:var(--settings-muted);font-size:var(--pref-note)}
+.ios-settings .storage-breakdown dl > div {padding:4px 0;gap:10px}
+.ios-settings .storage-breakdown dt {overflow-wrap:anywhere}
+.ios-settings .storage-breakdown dd {margin:0;white-space:nowrap}
+.ios-settings .storage-breakdown > button {width:100%;background:none;min-height:46px;text-align:left;color:var(--native-system-action)}
+.ios-settings .native-toolbox {display:flex;flex-direction:column;gap:8px}
+.ios-settings .native-toolbox > * {flex-shrink:0}
+.ios-settings .tool-help {margin:0 15px;color:var(--settings-muted);font-size:var(--pref-note)}
+.ios-settings .native-toolbox .tool-heading {margin:12px 12px 0 15px;gap:6px;flex-wrap:wrap}
+.ios-settings .native-settings-detail .native-toolbox .tool-heading .settings-menu-section-title {margin:0}
+.ios-settings .native-toolbox .tool-heading button {
+  padding:0 3px;min-height:44px;font-weight:400;font-size:var(--pref-note);background:none;
+  box-shadow:none;color:var(--native-system-action);border:none
+}
+.ios-settings .native-settings-detail .tool-list .ui-group-card {border-radius:0;padding:7px 15px;gap:10px}
+.ios-settings .tool-list .settings-swipe-face {border-radius:0}
+.ios-settings .tool-list {overflow:hidden}
+.ios-settings .tool-list > * + * {border-top:var(--pref-rule)}
+.ios-settings .tool-list > .native-settings-record + .native-settings-record::before {display:none}
+
+/* Image providers share the same field layout and use the existing swipe picker. */
+.ios-settings .image-api-page .settings-tools-menu-desc {
+  display:block;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.4;-webkit-line-clamp:unset
+}
+.ios-settings .image-api-page .menu-item {padding:12px 15px;gap:12px}
+.ios-settings :is(.image-api-page,.data-management-menu) .menu-item > .card-icon {
+  width:30px;height:30px;flex:none;border-radius:7px
+}
+.ios-settings .image-api-fields {display:flex;flex-direction:column;min-width:0}
+.ios-settings .image-api-fields > * {min-width:0}
+.ios-settings .image-api-field {
+  padding:9px 15px;gap:1px;background:var(--settings-card);border-radius:12px
+}
+.ios-settings .image-api-field.grid {gap:10px}
+.ios-settings .image-api-field.grid > *,.ios-settings .image-api-field .relative {min-width:0}
+.ios-settings .image-api-field:has(+ .image-api-field) {border-bottom-left-radius:0;border-bottom-right-radius:0}
+.ios-settings .image-api-field + .image-api-field {border-top-left-radius:0;border-top-right-radius:0;border-top:var(--pref-rule)}
+.ios-settings .native-settings-detail .image-api-field .menu-desc {margin:0;white-space:normal;line-height:1.4}
+.ios-settings .image-api-presets {margin-block:18px 24px}
+.ios-settings .image-api-presets > div:first-child {
+  flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding-inline:15px 4px;gap:0
+}
+.ios-settings .image-api-presets > div:first-child .menu-label {color:var(--settings-muted);font-size:var(--pref-note);font-weight:400}
+.ios-settings .native-settings-detail .image-api-presets .ui-btn {background:none;border:0;font-size:var(--pref-note);gap:3px}
+.ios-settings .image-api-presets > .grid {display:flex;flex-direction:column;gap:0;overflow:hidden;border-radius:12px;background:var(--settings-card)}
+.ios-settings .image-api-presets > .grid > div:last-child {
+  padding:3px 15px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;border-top:var(--pref-rule)
+}
+.ios-settings .image-api-presets > .grid > div:last-child > span {margin:0}
+.ios-settings .native-settings-detail .image-api-presets .settings-preset-options {border-radius:0}
+.ios-settings .image-api-presets .ui-input {text-align:end}
+.ios-settings .native-settings-detail .image-api-page :is(.ui-input:not([type=range]),.ui-select,.ui-textarea) {
+  padding-block:7px;padding-inline-start:0;background-color:transparent;box-shadow:none;border:0;border-radius:0;min-width:0;width:100%
+}
+.ios-settings .image-api-fields > .flex:has(> button:only-child) {margin-top:16px}
+.ios-settings .image-api-fields > :is([role=status],[role=alert],img,p) {margin-block:8px}
+.ios-settings .image-api-secondary.menu-group {gap:0;padding:0 15px}
+.ios-settings .image-api-secondary > * {padding-block:10px}
+.ios-settings .image-api-secondary > * + * {border-top:var(--pref-rule)}
+.ios-settings .image-api-secondary .menu-desc {margin-left:0;white-space:normal}
+@media(max-width:375px) {
+  .ios-settings .image-api-field.grid,.ios-settings .image-api-secondary > .grid {grid-template-columns:minmax(0,1fr)}
+}
+
+/* Parameter selection is immediate. Leave the close action outside the scroll area. */
+.ios-settings .parameter-checklist p {font-size:var(--pref-note);line-height:1.45;color:var(--settings-muted);margin:0 4px;white-space:normal}
+.ios-settings .parameter-rows {overflow:hidden;border-radius:12px;background:var(--settings-card);margin-block:12px}
+.ios-settings .parameter-rows button {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+  min-height:44px;padding:8px 14px;background:none;color:var(--settings-ink);border:0;font:inherit;font-size:var(--pref-row)
+}
+.ios-settings .parameter-rows button + button {border-top:var(--pref-rule)}
+.ios-settings .parameter-rows svg,.ios-settings .generation-parameter-picker-btn {color:var(--native-system-action)}
+.ios-settings .parameter-rows button:active {background:var(--native-system-pressed)}
+.ios-settings .preset-entries {gap:4px;margin-top:0}
+.ios-settings .preset-entries-head {padding:0 15px;margin:0;gap:8px;flex-wrap:wrap}
+.ios-settings .native-settings-detail .preset-entries-head h2.ts-20 {margin:0}
+.ios-settings .preset-entries-head button {padding:0;min-height:44px;color:var(--native-system-action);font-weight:400;box-shadow:none;background:none}
+.ios-settings .preset-native-list {background:var(--settings-card);border-radius:12px;overflow:hidden}
+.ios-settings .native-settings-detail .preset-native-list :is(.ui-swipe-wrap,.ui-entry-card) {border-radius:0}
+.ios-settings .preset-native-list > * + * {border-top:var(--pref-rule)}
+.ios-settings .native-settings-detail .preset-native-list .ui-entry-card {padding:12px 15px}
+.ios-settings .preset-native-list .ui-entry-icon {display:none}
+.ios-settings .preset-native-list [data-app-match="1"] .menu-label {color:var(--native-system-action)}
+.ios-settings .preset-native-list .preset-summary {align-items:center}
+.ios-settings .preset-native-list .preset-summary .flex-1 {min-width:0}
+.ios-settings .preset-native-list .preset-summary .menu-label {overflow-wrap:anywhere}
+.ios-settings .preset-native-list .preset-grip {color:var(--settings-muted)}
+.ios-settings .preset-native-list .prompt-editor {border-top:var(--pref-rule);padding-top:0;margin-top:0;gap:0;cursor:default}
+.ios-settings .prompt-editor > div:first-child,.ios-settings .prompt-fields > .grid > div:not(.prompt-scope),.ios-settings .prompt-scope > .grid {
+  display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);gap:0 14px
+}
+.ios-settings .prompt-fields > .grid {display:block}
+.ios-settings .prompt-editor > div + div,.ios-settings .prompt-fields > .grid > div {border-top:var(--pref-rule)}
+.ios-settings .prompt-fields > .grid:first-child > div:first-child {border-top:0}
+.ios-settings .prompt-fields > .menu-desc {padding-block:10px;white-space:normal}
+.ios-settings .native-settings-detail .prompt-fields .menu-desc {margin:0;color:var(--settings-muted)}
+.ios-settings .prompt-scope > label {display:none}
+.ios-settings .native-settings-detail .prompt-editor :is(textarea,.ui-input,.ui-select) {
+  margin:0;min-height:44px;width:100%;padding-block:10px;padding-inline-start:0;
+  border:none;box-shadow:none;background-color:transparent;border-radius:0;text-align:end
+}
+.ios-settings .native-settings-detail .prompt-editor .relative textarea {text-align:start;padding-inline-end:36px}
+.ios-settings .prompt-editor > div:last-child {justify-content:space-between;min-height:44px;flex-wrap:wrap}
+.ios-settings .prompt-editor > div:last-child > span {white-space:normal;overflow-wrap:anywhere}
+.ios-settings .native-settings-detail :is(.image-api-page,.prompt-editor) select.ui-select {text-overflow:ellipsis}
+[data-phone-appearance=night] .ios-settings .native-settings-detail :is(.image-api-page,.prompt-editor) :is(input.ui-input,textarea,select.ui-select) {background-color:transparent}

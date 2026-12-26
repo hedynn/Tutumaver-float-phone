@@ -1,5 +1,6 @@
 "use client";
 
+import { useNativeSettings } from "@/lib/system-style";
 import { AndroidLocalBackupSettings } from "./android-local-backup";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -197,6 +198,52 @@ function ModuleChipSelector({
   );
 }
 
+// Several modules share an app accent. Give each segment a distinct, stable key.
+const STORAGE_COLORS = {
+  ...MODULE_ACCENTS,
+  desktop: "#ff9f0a", media: "#ff375f", creative: "#af52de",
+  library: "#5ac8fa", temporary: "#8e8e93", resource_hub: "#c69564",
+};
+
+function StorageBreakdown({ modules, totalBytes }: { modules: ModuleStats[]; totalBytes: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const sorted = [...modules].sort((a, b) => b.bytes - a.bytes);
+  const limit = 5;
+  const visible = expanded ? sorted : sorted.slice(0, limit);
+  return (
+    <div className="storage-breakdown">
+      <div className="storage-overview">
+        <div><strong>Tutuma</strong><span>已用 {formatBytes(totalBytes)}</span></div>
+        <div className="storage-strip" aria-hidden="true">
+          {sorted.filter(item => item.bytes > 0).map(item =>
+            <span key={item.moduleId} style={{ flex: item.bytes, background: STORAGE_COLORS[item.moduleId] }} />
+          )}
+        </div>
+      </div>
+      {visible.map(item => {
+        const row = <>
+          <i style={{ background: STORAGE_COLORS[item.moduleId] }} />
+          <span>{item.label}</span>
+          <span>{formatBytes(item.bytes)}</span>
+        </>;
+        return item.details?.length ? (
+          <details key={item.moduleId}>
+            <summary>{row}</summary>
+            <dl>{item.details.map((detail, index) =>
+              <div key={index}><dt>{detail.label}</dt><dd>{formatBytes(detail.bytes)}</dd></div>
+            )}</dl>
+          </details>
+        ) : <div key={item.moduleId} className="storage-static">{row}</div>;
+      })}
+      {sorted.length > limit && (
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+          {expanded ? "收起" : `显示全部 ${sorted.length} 项`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ModulePieChart({ modules, totalBytes }: { modules: ModuleStats[]; totalBytes: number }) {
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
@@ -291,6 +338,7 @@ function buildRestartMessage(summary: string): string {
 }
 
 export function DataManagement({ onNotice }: DataManagementProps) {
+  const ios = useNativeSettings();
   const [snapshot, setSnapshot] = useState<DataSnapshot | null>(null);
   const [exportAppId, setExportAppId] = useState("");
   const exportApp = APP_DATA.find(app => app.id === exportAppId);
@@ -642,12 +690,27 @@ export function DataManagement({ onNotice }: DataManagementProps) {
     void executeClearSelected(request.moduleIds);
   };
 
+  const retrySaveRow = (
+    <button type="button" className="menu-item" disabled={Boolean(busy)} onClick={()=>void runAction("重试本地保存",async()=>{
+      const [{ flushKvWrites }, { flushPendingChatMessages }, { flushPhoneSnapshots }, { isCheckPhoneRefreshing }] = await Promise.all([
+        import("@/lib/kv-db"), import("@/lib/chat-db"), import("@/lib/checkphone-storage"), import("@/lib/checkphone-refresh-tracker"),
+      ]);
+      await Promise.all([flushKvWrites(), flushPendingChatMessages(), flushPhoneSnapshots(isCheckPhoneRefreshing)]);
+      return "待保存数据已重试写入。";
+    })}>
+      <DataSettingsIcon icon={Database} color={BINDING_ACCENTS.api}/>
+      <div className="menu-label-group"><span className="menu-label">重试本地保存</span><span className="menu-desc">尝试写入尚未保存的数据，不会清除现有数据。</span></div>
+    </button>
+  );
+
   return (
     <div className="page-menu data-management-menu" style={{ padding: 0 }}>
       <div className="data-section">
-        <DataSectionTitle>Module Breakdown</DataSectionTitle>
+        <DataSectionTitle>{ios ? "本地数据占用" : "Module Breakdown"}</DataSectionTitle>
         <div className="menu-group">
-          {snapshot?.modules.length ? (
+          {snapshot?.modules.length ? ios ? (
+            <StorageBreakdown modules={snapshot.modules} totalBytes={snapshot.totalBytes} />
+          ) : (
             <div className="menu-item data-readonly-item data-pie-item">
               <ModulePieChart modules={snapshot.modules} totalBytes={snapshot.totalBytes} />
             </div>
@@ -664,7 +727,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       </div>
 
       <div className="data-section">
-        <DataSectionTitle>Local Protection</DataSectionTitle>
+        <DataSectionTitle>{ios ? "本地保护" : "Local Protection"}</DataSectionTitle>
         <div className="menu-group">
           <div className="menu-item data-readonly-item">
             <DataSettingsIcon icon={ShieldCheck} color={persisted ? BINDING_ACCENTS.embedding : BINDING_ACCENTS.regex} />
@@ -676,27 +739,14 @@ export function DataManagement({ onNotice }: DataManagementProps) {
               <Toggle checked={Boolean(persisted)} onChange={handlePersistToggle} disabled={!persistSupported || Boolean(busy && !persisted)} />
             </span>
           </div>
+          {ios && retrySaveRow}
         </div>
       </div>
-
-      <div className="data-section">
-        <div className="menu-group">
-          <button type="button" className="menu-item" disabled={Boolean(busy)} onClick={()=>void runAction("重试本地保存",async()=>{
-            const [{ flushKvWrites }, { flushPendingChatMessages }, { flushPhoneSnapshots }, { isCheckPhoneRefreshing }] = await Promise.all([
-              import("@/lib/kv-db"), import("@/lib/chat-db"), import("@/lib/checkphone-storage"), import("@/lib/checkphone-refresh-tracker"),
-            ]);
-            await Promise.all([flushKvWrites(), flushPendingChatMessages(), flushPhoneSnapshots(isCheckPhoneRefreshing)]);
-            return "待保存数据已重试写入。";
-          })}>
-            <DataSettingsIcon icon={Database} color={BINDING_ACCENTS.api}/>
-            <div className="menu-label-group"><span className="menu-label">重试本地保存</span><span className="menu-desc">尝试写入尚未保存的数据，不会清除现有数据。</span></div>
-          </button>
-        </div>
-      </div>
+      {!ios && <div className="data-section"><div className="menu-group">{retrySaveRow}</div></div>}
       <AndroidLocalBackupSettings />
 
       <div className="data-section">
-        <DataSectionTitle>Media Cleanup</DataSectionTitle>
+        <DataSectionTitle>{ios ? "媒体清理" : "Media Cleanup"}</DataSectionTitle>
         <div className="menu-group">
           <div className="menu-item data-readonly-item">
             <DataSettingsIcon icon={Archive} color={CONTENT_APP_ACCENTS.moments} />
@@ -768,7 +818,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       </div>
 
       <div className="data-section">
-        <DataSectionTitle>Storage Space</DataSectionTitle>
+        <DataSectionTitle>{ios ? "浏览器存储空间" : "Storage Space"}</DataSectionTitle>
         <div className="menu-group">
           <div className="menu-item data-readonly-item">
             <DataSettingsIcon icon={HardDrive} color={BINDING_ACCENTS.api} />
@@ -820,7 +870,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       </div>
 
       <div className="data-section">
-        <DataSectionTitle>Export & Import</DataSectionTitle>
+        <DataSectionTitle>{ios ? "导出与导入" : "Export & Import"}</DataSectionTitle>
         <div className="menu-group">
           <div className="menu-item data-readonly-item">
             <div className="menu-label-group">
@@ -899,7 +949,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       </div>
 
       <div className="data-section">
-        <DataSectionTitle>Cloud Backup</DataSectionTitle>
+        <DataSectionTitle>{ios ? "云端备份" : "Cloud Backup"}</DataSectionTitle>
         <div className="menu-group">
           <div className="menu-item data-readonly-item">
             <DataSettingsIcon icon={CloudUpload} color={BINDING_ACCENTS.api} />
@@ -1179,7 +1229,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       )}
 
       <div className="data-section data-cleanup-section">
-        <DataSectionTitle>Module Cleanup</DataSectionTitle>
+        <DataSectionTitle>{ios ? "按模块清理" : "Module Cleanup"}</DataSectionTitle>
         <div className="data-danger-alert" role="note" aria-label="危险操作提示">
           <span className="data-danger-icon" aria-hidden="true">
             <AlertTriangle size={17} strokeWidth={2.1} />

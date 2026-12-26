@@ -461,7 +461,7 @@ export function ImageGenerationSettings() {
     const selectedCharacter = referenceSubjects.find(character => character.id === selectedCharacterId) || null;
     const selectedReference = selectedCharacter ? referenceFor(selectedCharacter.id) : undefined;
     return (
-        <div className="flex flex-col gap-6 pb-8">
+        <div className="image-api-page flex flex-col gap-6 pb-8">
             {!ios && (
             <div className="flex items-center">
                 <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">Image Generation</h2>
@@ -483,23 +483,24 @@ export function ImageGenerationSettings() {
                 </div>
             </div>
 
-            <div className="menu-group p-4 flex flex-col gap-4">
-                <div className="flex flex-col gap-1">
-                    <label className="menu-desc ml-1">生图提供方 / 引擎</label>
+            <div className={ios ? "image-api-fields" : "menu-group p-4 flex flex-col gap-4"}>
+                <div className="image-api-field flex flex-col gap-1">
+                    <label className="menu-desc ml-1">{ios ? "生图引擎" : "生图提供方 / 引擎"}</label>
                     <Select
                         value={settings.provider || "openai"}
                         onChange={(event) => updateSettings({
                             provider: event.target.value as "openai" | "novelai",
                         })}
                     >
-                        <option value="openai">OpenAI 兼容 (通用模型 / DALL-E / Flux / SD 中转等)</option>
-                        <option value="novelai">NovelAI 原生接口 (官方 API)</option>
+                        <option value="openai">{ios ? "OpenAI 兼容" : "OpenAI 兼容 (通用模型 / DALL-E / Flux / SD 中转等)"}</option>
+                        <option value="novelai">{ios ? "NovelAI 官方接口" : "NovelAI 原生接口 (官方 API)"}</option>
                     </Select>
+                    {ios && settings.provider !== "novelai" && <p className="menu-desc">支持通用模型、DALL-E、Flux 和 SD 中转等接口。</p>}
                 </div>
 
                 {isAndroidApp() && <p className="menu-desc">安卓版直接连接当前生图 API，无需填写网站服务地址；请求方式选项只在网页端使用。</p>}
                 {settings.provider === "novelai" && !isAndroidApp() && (
-                    <div className="flex flex-col gap-1">
+                    <div className="image-api-field flex flex-col gap-1">
                         <label className="menu-desc ml-1">请求方式</label>
                         <Select
                             value={naiSettings.requestMode}
@@ -507,16 +508,17 @@ export function ImageGenerationSettings() {
                                 requestMode: event.target.value as ImageGenerationSettingsType["requestMode"],
                             })}
                         >
-                            <option value="server">服务端转发（推荐，可避免跨域报错）</option>
-                            <option value="direct">浏览器直连（需接口允许 CORS 跨域）</option>
+                            <option value="server">{ios ? "服务端转发（推荐）" : "服务端转发（推荐，可避免跨域报错）"}</option>
+                            <option value="direct">{ios ? "浏览器直连" : "浏览器直连（需接口允许 CORS 跨域）"}</option>
                         </Select>
+                        {ios && <p className="menu-desc">浏览器直连需要接口支持跨域请求。</p>}
                     </div>
                 )}
 
                 {settings.provider === "novelai" ? (
                     /* --- NovelAI 配置面板 --- */
                     <>
-                        <div className="flex flex-col gap-1">
+                        <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">NovelAI API Token</label>
                             <Input
                                 type="password"
@@ -539,7 +541,7 @@ export function ImageGenerationSettings() {
                         </div>
 
                         {/* 预设管理栏 */}
-                        <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
+                        <div className={ios ? "image-api-presets" : "flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]"}>
                             <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
                                 <label className="menu-label text-sm font-semibold">NovelAI 参数预设</label>
                                 <div className={ios ? "flex gap-2 sm:items-center" : "grid grid-cols-2 gap-2 sm:flex sm:items-center"}>
@@ -568,7 +570,7 @@ export function ImageGenerationSettings() {
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">切换当前预设</span>
+                                    {!ios && <span className="menu-desc ml-1">切换当前预设</span>}
                                     {ios ? (
                                     <div className="settings-preset-options">
                                         {naiSettings.presets.map(p => (
@@ -601,7 +603,7 @@ export function ImageGenerationSettings() {
                         </div>
 
                         {/* 预设详细参数 */}
-                        <div className="flex flex-col gap-1">
+                        <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">模型 (Model)</label>
                             <div className="flex gap-2">
                                 <div className="relative flex-1">
@@ -644,7 +646,7 @@ export function ImageGenerationSettings() {
                             <span className="menu-desc ml-1 opacity-70">模型下拉列表内置于应用；“验证 Token”只检查凭证，不会发起生图。</span>
                         </div>
 
-                        <div className="flex flex-col gap-1">
+                        <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">分辨率 (Resolution)</label>
                             <Select
                                 value={naiSettings.activePreset.resolution}
@@ -656,7 +658,7 @@ export function ImageGenerationSettings() {
                             </Select>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="image-api-field grid grid-cols-2 gap-3">
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">采样器 (Sampler)</label>
                                 <Select
@@ -682,7 +684,7 @@ export function ImageGenerationSettings() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="image-api-field grid grid-cols-2 gap-3">
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">步数 (Steps: {naiSettings.activePreset.steps})</label>
                                 <Input
@@ -711,7 +713,7 @@ export function ImageGenerationSettings() {
                             </div>
                         </div>
 
-                        <div className="flex flex-col gap-1">
+                        <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">画师串 / 正面质量提示词 (Positive / Quality)</label>
                             <Textarea
                                 value={naiSettings.activePreset.positivePrompt}
@@ -724,7 +726,7 @@ export function ImageGenerationSettings() {
                             </span>
                         </div>
 
-                        <div className="flex flex-col gap-1">
+                        <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">负面提示词 (Undesired Content / Negative)</label>
                             <Textarea
                                 value={naiSettings.activePreset.negativePrompt}
@@ -734,7 +736,7 @@ export function ImageGenerationSettings() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 pt-1">
+                        <div className="image-api-field grid grid-cols-2 gap-2 pt-1">
                             <label className="flex min-h-11 items-center gap-2 cursor-pointer">
                                 <input
                                     type="checkbox"
@@ -758,9 +760,9 @@ export function ImageGenerationSettings() {
                 ) : (
                     /* --- OpenAI 模式配置面板 --- */
                     <>
-                        <div className="flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]">
+                        <div className={ios ? "image-api-presets" : "flex flex-col gap-2 rounded-xl bg-[var(--c-input)]/40 p-3 border border-[var(--c-card-border)]"}>
                             <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <label className="menu-label text-sm font-semibold">OpenAI API 配置预设</label>
+                                <label className="menu-label text-sm font-semibold">{ios ? "OpenAI 配置预设" : "OpenAI API 配置预设"}</label>
                                 <div className={ios ? "flex gap-2" : "grid grid-cols-2 gap-2 sm:flex"}>
                                     <button type="button" onClick={addOpenAiPreset} className="ui-btn ui-btn-soft-action min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"><Plus size={14} />新建预设</button>
                                     {!ios && openaiPresets.length > 1 && <button type="button" onClick={() => setPendingDeleteOpenAiPresetId(activeOpenAiPresetId)} className="ui-btn ui-btn-danger min-h-11 !px-3 !py-2 text-xs flex items-center gap-1"><Trash2 size={14} />删除预设</button>}
@@ -768,7 +770,7 @@ export function ImageGenerationSettings() {
                             </div>
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 <div className="flex flex-col gap-1">
-                                    <span className="menu-desc ml-1">当前预设</span>
+                                    {!ios && <span className="menu-desc ml-1">当前预设</span>}
                                     {ios ? (
                                     <div className="settings-preset-options">
                                         {openaiPresets.map(p => (
@@ -790,15 +792,16 @@ export function ImageGenerationSettings() {
                             </div>
                         </div>
 
-                        {!isAndroidApp() && <div className="flex flex-col gap-1">
+                        {!isAndroidApp() && <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">请求方式</label>
                             <Select value={activeOpenAiPreset.requestMode} onChange={(event) => updateOpenAiPreset({ requestMode: event.target.value as ImageGenerationSettingsType["requestMode"] })}>
-                                <option value="server">服务端转发（推荐，可避免跨域报错）</option>
-                                <option value="direct">浏览器直连（需接口允许 CORS 跨域）</option>
+                                <option value="server">{ios ? "服务端转发（推荐）" : "服务端转发（推荐，可避免跨域报错）"}</option>
+                                <option value="direct">{ios ? "浏览器直连" : "浏览器直连（需接口允许 CORS 跨域）"}</option>
                             </Select>
+                            {ios && <p className="menu-desc">浏览器直连需要接口支持跨域请求。</p>}
                         </div>}
 
-                        <div className="flex flex-col gap-1">
+                        <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">Base URL</label>
                             <Input
                                 type="url"
@@ -808,7 +811,7 @@ export function ImageGenerationSettings() {
                             />
                         </div>
 
-                        <div className="flex flex-col gap-1">
+                        <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">API Key</label>
                             <Input
                                 type="password"
@@ -818,7 +821,7 @@ export function ImageGenerationSettings() {
                             />
                         </div>
 
-                        <div className="flex flex-col gap-1">
+                        <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">模型名</label>
                             <div className="flex gap-2">
                                 <div className="relative flex-1">
@@ -858,7 +861,7 @@ export function ImageGenerationSettings() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="image-api-field grid grid-cols-2 gap-3">
                             <div className="flex flex-col gap-1">
                                 <label className="menu-desc ml-1">尺寸</label>
                                 <Select value={activeOpenAiPreset.size} onChange={(event) => {
@@ -876,7 +879,7 @@ export function ImageGenerationSettings() {
                             </div>
                         </div>
 
-                        <div className="flex flex-col gap-1">
+                        <div className="image-api-field flex flex-col gap-1">
                             <label className="menu-desc ml-1">补充提示词</label>
                             <Textarea
                                 value={activeOpenAiPreset.extraPrompt}
@@ -921,7 +924,7 @@ export function ImageGenerationSettings() {
             </div>
 
             <div className="flex flex-col gap-2">
-                <p className="settings-menu-section-title">Image Hosting</p>
+                <p className="settings-menu-section-title">{ios ? "图床" : "Image Hosting"}</p>
                 <div className="menu-group">
                     <div className="menu-item">
                         <span className="card-icon" style={imageGenerationIconStyle}>
@@ -941,7 +944,7 @@ export function ImageGenerationSettings() {
                     </div>
                 </div>
 
-                <div className="menu-group p-4 flex flex-col gap-4">
+                <div className="image-api-secondary menu-group p-4 flex flex-col gap-4">
                     <div className="flex flex-col gap-1">
                         <label className="menu-desc ml-1">图床提供方</label>
                         <Select
@@ -1017,7 +1020,7 @@ export function ImageGenerationSettings() {
             </div>
 
             <div className="flex flex-col gap-2">
-                <p className="settings-menu-section-title">Character Identity</p>
+                <p className="settings-menu-section-title">{ios ? "角色外貌与参考图" : "Character Identity"}</p>
                 {isNaiImageModel(settings) && (
                     <Alert variant="info">
                         <Info size={16} className="mt-[2px] shrink-0" />
@@ -1076,7 +1079,7 @@ export function ImageGenerationSettings() {
                 </div>
 
                 {selectedCharacter && (
-                    <div className="menu-group p-4 flex flex-col gap-4">
+                    <div className="image-api-secondary menu-group p-4 flex flex-col gap-4">
                         <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0">
                                 <div className="menu-label truncate">{selectedCharacter.name} · 专属生图设定</div>

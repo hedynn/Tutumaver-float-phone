@@ -2,8 +2,8 @@
    feeds and list pages have no system-settings marker. */
 .system-style-picker {
   display:flex; align-items:center; gap:12px; padding:14px 16px;
-  border-radius:var(--ui-radius-card,18px); background:var(--settings-card);
-  color:var(--settings-ink); font-family:inherit;
+  background:transparent;
+  color:var(--theme-ink,inherit); font-family:inherit;
 }
 .system-style-symbol {
   display:grid; place-items:center; flex:none; width:34px; height:34px;
@@ -12,7 +12,7 @@
 .system-style-title {flex:1;min-width:0;font-size:calc(15px * var(--app-text-scale,1));font-weight:600}
 .system-style-owner {
   position:relative;display:flex;width:fit-content;max-width:100%;align-items:center;gap:3px;
-  color:var(--settings-muted);font-size:calc(12px * var(--app-text-scale,1));font-weight:400;margin-top:2px;
+  color:var(--theme-muted,var(--c-text-secondary));font-size:calc(12px * var(--app-text-scale,1));font-weight:400;margin-top:2px;
 }
 .system-style-owner span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .system-style-owner svg {flex:none}
@@ -96,10 +96,9 @@
   font-size:var(--sys-caption);line-height:1.35;letter-spacing:0;font-weight:400;
   margin:0 16px 7px;text-transform:none;color:var(--sys-hint);opacity:1;animation:none;
 }
-[data-system-style=ios] [data-system-settings] :is(.settings-account-card,.system-style-picker,.menu-group,.settings-option-group,.ui-entry-card,.ui-config-card,.g-card) {
+[data-system-style=ios] [data-system-settings] :is(.settings-account-card,.menu-group,.settings-option-group,.ui-entry-card,.ui-config-card,.g-card) {
   background:var(--sys-paper);border:0;border-radius:12px;box-shadow:none;backdrop-filter:none;animation:none;opacity:1;
 }
-[data-system-style=ios] .settings-main-menu .system-style-picker {padding:11px 15px}
 [data-system-style=ios] .system-style-title {font-size:var(--sys-body);font-weight:400}
 [data-system-style=ios] .system-style-symbol {width:30px;height:30px;border-radius:7px}
 [data-system-style=ios] [data-system-settings] :is(.menu-group) {padding:0}
@@ -161,6 +160,9 @@
 [data-system-style=ios] [data-system-settings] .menu-group > .menu-item:not(:last-child)::after {border:0}
 [data-system-style=ios] [data-system-settings] .menu-item .menu-icon {border-radius:7px;flex:none}
 [data-system-style=ios] [data-system-settings] .menu-item .menu-label-group {min-width:0;overflow-wrap:anywhere}
+/* The slot and hidden file input are siblings, not additional list rows. */
+[data-system-style=ios] [data-system-settings] .plugin-settings-menu .menu-group > .menu-item:not(:last-child)::after {display:none}
+[data-system-style=ios] [data-system-settings] .plugin-settings-menu .chat-plugin-settings-section:not(:has(> :not(:empty))) {padding-block:0}
 [data-system-style=ios] [data-system-settings] .plugin-controls {padding:0;gap:0;border-top:.5px solid var(--sys-rule)}
 [data-system-style=ios] [data-system-settings] .plugin-controls > .ui-btn {
   position:relative;min-height:44px;padding:6px 8px;border:0;border-radius:0;box-shadow:none;

@@ -794,7 +794,7 @@ export function ToolboxSettings() {
     const exportEntries = buildExportEntries();
 
     return (
-        <div className="flex flex-col gap-[24px] h-full">
+        <div className={ios ? "native-toolbox" : "flex flex-col gap-[24px] h-full"}>
             <input
                 ref={importFileRef}
                 type="file"
@@ -806,7 +806,7 @@ export function ToolboxSettings() {
             <div className="ui-group-card !flex-row !items-center">
                 <div className="flex-1 flex flex-col gap-1 min-w-0">
                     <span className="menu-label">工具轮数上限</span>
-                    <span className="menu-desc !mt-0 !whitespace-normal">单条消息最多进行几轮工具调用（每轮一次模型请求，轮内条数不限）。连续干活的任务（如角色电脑跑命令）可调高</span>
+                    {!ios && <span className="menu-desc !mt-0 !whitespace-normal">单条消息最多进行几轮工具调用（每轮一次模型请求，轮内条数不限）。连续干活的任务（如角色电脑跑命令）可调高</span>}
                 </div>
                 <div className="shrink-0 w-[112px]">
                     <Select data-picker="inline"
@@ -817,9 +817,10 @@ export function ToolboxSettings() {
                     </Select>
                 </div>
             </div>
+            {ios && <p className="tool-help">每轮调用会请求一次模型，轮内工具数量不限。执行连续任务时可调高上限。</p>}
             {/* REST Tools */}
-            <div className="flex justify-between items-center gap-3">
-                <p className="settings-menu-section-title">Tools</p>
+            <div className="tool-heading flex justify-between items-center gap-3">
+                <p className="settings-menu-section-title">{ios ? "工具" : "Tools"}</p>
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
@@ -847,7 +848,7 @@ export function ToolboxSettings() {
                     <span className="menu-desc max-w-[240px]">可以创建单件 REST 工具，也可以创建套件后添加多个子工具。</span>
                 </div>
             ) : (
-                <div className="flex flex-col gap-2">
+                <div className={ios ? "tool-list native-settings-list" : "flex flex-col gap-2"}>
                     {singleRestTools.map(t => (
                         <SettingsSwipeRow key={t.id} label="工具" onRemove={t.builtIn ? undefined : () => { setConfirmDeleteId(t.id); setConfirmDeleteType("rest"); }}>
                         <div className="ui-group-card !flex-row !items-center">
@@ -945,8 +946,8 @@ export function ToolboxSettings() {
             )}
 
             {/* Workflows */}
-            <div className="flex justify-between items-center gap-3">
-                <p className="settings-menu-section-title">Workflows</p>
+            <div className="tool-heading flex justify-between items-center gap-3">
+                <p className="settings-menu-section-title">{ios ? "工作流" : "Workflows"}</p>
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
@@ -970,7 +971,7 @@ export function ToolboxSettings() {
             {compositeTools.length === 0 && compositePackages.length === 0 ? (
                 <div className="ui-empty-compact mt-2"><span className="menu-desc">暂无 Workflows</span></div>
             ) : (
-                <div className="flex flex-col gap-2">
+                <div className={ios ? "tool-list native-settings-list" : "flex flex-col gap-2"}>
                     {singleCompositeTools.map(t => (
                         <SettingsSwipeRow key={t.id} label="工具" onRemove={t.builtIn ? undefined : () => { setConfirmDeleteId(t.id); setConfirmDeleteType("composite"); }}>
                         <div className="ui-group-card !flex-row !items-center">
@@ -1086,11 +1087,11 @@ export function ToolboxSettings() {
             )}
 
             {/* Internal Capabilities */}
-            <div className="flex justify-between items-center">
-                <p className="settings-menu-section-title">Internal Capabilities</p>
+            <div className="tool-heading flex justify-between items-center">
+                <p className="settings-menu-section-title">{ios ? "内置能力" : "Internal Capabilities"}</p>
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className={ios ? "tool-list native-settings-list" : "flex flex-col gap-2"}>
                 {/* 角色电脑的开关收进 设置 → 角色电脑，与小坊的开关放在一处 */}
                 {internalCapabilities.filter(item => item.id !== AGENT_COMPUTER_CAPABILITY_ID).map(item => {
                     const summary = (
@@ -1126,8 +1127,8 @@ export function ToolboxSettings() {
             </div>
 
             {/* Custom APP Tools */}
-            <div className="flex justify-between items-center">
-                <p className="settings-menu-section-title">Custom APP Tools</p>
+            <div className="tool-heading flex justify-between items-center">
+                <p className="settings-menu-section-title">{ios ? "自定义 App 工具" : "Custom APP Tools"}</p>
             </div>
 
             {customAppTools.length === 0 ? (
@@ -1220,8 +1221,8 @@ export function ToolboxSettings() {
             )}
 
             {/* MCP Servers */}
-            <div className="flex justify-between items-center gap-3">
-                <p className="settings-menu-section-title">MCP Servers</p>
+            <div className="tool-heading flex justify-between items-center gap-3">
+                <p className="settings-menu-section-title">{ios ? "MCP 服务器" : "MCP Servers"}</p>
                 <button
                     onClick={addMcpServer}
                     className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[18px] bg-black px-3 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"

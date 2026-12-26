@@ -1,4 +1,5 @@
 "use client";
+import { SystemStylePicker } from "./ui/system-style-picker";
 import { PhoneLockSettings } from "@/components/chat/phone-lock-settings";
 import {glassMaterialFill} from "@/lib/glass-material";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type ReactNode } from "react";
@@ -565,6 +566,7 @@ export function PhoneThemeApp({
                   );
                 })}
               </div>
+              <SystemStylePicker />
               <details className={styles.material}>
                 <summary className={styles.row}>
                   <ThemeRowContent icon={Layers} label="玻璃材质" desc="实时预览与细节调整" navigate />
@@ -732,6 +734,7 @@ export function PhoneThemeApp({
                     })}
                   </div>
                 </section>
+                <SystemStylePicker />
                 <details className="menu-item appearance-glass-settings">
                   <summary className="menu-item glass-material-summary">
                     <span className="card-icon card-icon-glass"><Layers size={20} aria-hidden="true" /></span>

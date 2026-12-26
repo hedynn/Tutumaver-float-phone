@@ -40,7 +40,6 @@ import { SettingsControlRow, SettingsGroup, SettingsRow } from "./ui/settings-gr
 import { CardGrid, FeaturedCard, type CardItem, type FeaturedCardItem } from "./ui/card-grid";
 import { GlassIcon } from "./ui/glass-icon";
 import { useIOSControls, NativeSettingsContext } from "@/lib/system-style";
-import { SystemStylePicker } from "./ui/system-style-picker";
 import { Toggle } from "./ui/form";
 import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
@@ -156,6 +155,29 @@ function SettingsInfoButton({ label, onClick }: { label: string; onClick: () => 
 
 function KeepAliveDiagnostics({ onClose }: { onClose: () => void }) {
     const [rows, setRows] = useState(readKeepAliveStatus);
+    const ios = useIOSControls();
+    if (ios) {
+        return (
+            <BottomSheet title="保活运行诊断" compact closeLabel="完成" onClose={onClose}>
+                <div className="diagnostic-report">
+                    <div className="diagnostic-heading">
+                        <span>本机状态</span>
+                        <button type="button" aria-label="刷新保活运行诊断" onClick={() => setRows(readKeepAliveStatus())}>
+                            <RefreshCw size={15} aria-hidden />刷新
+                        </button>
+                    </div>
+                    {[rows.slice(0, 3), rows.slice(3, 7), rows.slice(7)].map((group, index) =>
+                        <div key={index}>
+                            {index > 0 && <p>{index === 1 ? "云端与排期" : "恢复与错误"}</p>}
+                            <dl>
+                                {group.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+                            </dl>
+                        </div>
+                    )}
+                </div>
+            </BottomSheet>
+        );
+    }
     return (
         <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={onClose}>
             <div className="modal-sheet" data-ui="modal-sheet" role="dialog" aria-modal="true"
@@ -317,38 +339,38 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     const handleTimeAwareChange = useCallback((next: boolean) => {
         setTimeAware(next);
         saveChatAppSettings({ ...loadChatAppSettings(), timeAware: next });
-        onNotice(next ? "已开启全局真实时间感知" : "已关闭全局真实时间感知");
-    }, [onNotice]);
+        if (!ios) onNotice(next ? "已开启全局真实时间感知" : "已关闭全局真实时间感知");
+    }, [ios, onNotice]);
 
     const handlePromptViewerChange = useCallback((next: boolean) => {
         setPromptViewerEnabled(next);
         saveChatAppSettings({ ...loadChatAppSettings(), promptViewerEnabled: next });
-        onNotice(next ? "已开启提示词查看器" : "已关闭提示词查看器");
-    }, [onNotice]);
+        if (!ios) onNotice(next ? "已开启提示词查看器" : "已关闭提示词查看器");
+    }, [ios, onNotice]);
 
     const handleQuickActionChange = useCallback((next: boolean) => {
         setQuickActionEnabled(next);
         saveChatAppSettings({ ...loadChatAppSettings(), quickActionEnabled: next });
-        onNotice(next ? "已开启快捷操作" : "已关闭快捷操作");
-    }, [onNotice]);
+        if (!ios) onNotice(next ? "已开启快捷操作" : "已关闭快捷操作");
+    }, [ios, onNotice]);
 
     const handleErrorDiagnosticsChange = useCallback((next: boolean) => {
         setErrorDiagnosticsEnabled(next);
         saveChatAppSettings({ ...loadChatAppSettings(), errorDiagnosticsEnabled: next });
-        onNotice(next ? "错误诊断已开启，请再试一次刚才的操作" : "错误诊断已关闭");
-    }, [onNotice]);
+        if (!ios) onNotice(next ? "错误诊断已开启，请再试一次刚才的操作" : "错误诊断已关闭");
+    }, [ios, onNotice]);
 
     const handleFloatingDockChange = useCallback((next: boolean) => {
         setFloatingDockEnabled(next);
         saveChatAppSettings({ ...loadChatAppSettings(), floatingDockEnabled: next });
-        onNotice(next ? "已开启悬浮球贴边收拢" : "已关闭悬浮球贴边收拢");
-    }, [onNotice]);
+        if (!ios) onNotice(next ? "已开启悬浮球贴边收拢" : "已关闭悬浮球贴边收拢");
+    }, [ios, onNotice]);
 
     const handleKeepAliveChange = useCallback((next: boolean) => {
         setKeepAlive(next);
         saveKeepAlive(next);
-        onNotice(next ? "已开启后台保活" : "已关闭后台保活");
-    }, [onNotice]);
+        if (!ios) onNotice(next ? "已开启后台保活" : "已关闭后台保活");
+    }, [ios, onNotice]);
 
     const imageGenerationItem = SETTINGS_MENU.find(i => i.id === "imageGeneration")!;
     const imageGenerationFeaturedItem: FeaturedCardItem = {
@@ -559,14 +581,13 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             {isAndroidApp() && <SettingsRow id="android" icon={<Info size={18} />} label="关于与更新" description="版本、导入更新包与网站服务" onClick={() => setCurrentPage("android")} />}
                             {settingRow("about")}
                         </SettingsGroup>
-                        <SystemStylePicker />
                         {diagnosticsOpen && <KeepAliveDiagnostics onClose={() => setDiagnosticsOpen(false)} />}
                         {floatingDockSheetOpen && (
                             <BottomSheet compact closeLabel="完成" title="悬浮球设置" onClose={() => setFloatingDockSheetOpen(false)}>
-                                <SettingsGroup>
-                                    <SettingsControlRow label="贴边时半透明收起"
-                                        control={<Toggle checked={floatingDockEnabled} onChange={handleFloatingDockChange} className="settings-toggle-control" />} />
-                                </SettingsGroup>
+                                <div className="dock-preference">
+                                    <span>贴边时半透明收起</span>
+                                    <Toggle checked={floatingDockEnabled} onChange={handleFloatingDockChange} className="settings-toggle-control" />
+                                </div>
                             </BottomSheet>
                         )}
                     </div>
@@ -621,7 +642,6 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                 <ChevronRight size={18} className="settings-account-chevron" />
                             </button>
                         )}
-                        <SystemStylePicker />
                         <CardGrid
                             label={"API Config"}
                             labelClassName="settings-menu-section-title"

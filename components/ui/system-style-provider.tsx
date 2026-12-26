@@ -33,7 +33,8 @@ export function SystemStyleProvider({children}: {children: ReactNode}) {
   const [value, setValue] = useState(snapshot);
   useEffect(() => {
     let active = true;
-    const refresh = () => { if (active) setValue(snapshot()); };
+    // Binding migrations can emit an update while the preferences page is rendering.
+    const refresh = () => queueMicrotask(() => { if (active) setValue(snapshot()); });
     void hydrateKvDb().then(refresh);
     window.addEventListener(USER_IDENTITIES_UPDATED_EVENT, refresh);
     window.addEventListener("settings-bindings-updated", refresh);
