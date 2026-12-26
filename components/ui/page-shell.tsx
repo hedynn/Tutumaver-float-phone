@@ -14,13 +14,14 @@ type PageShellProps = {
   className?: string;
   bodyRef?: Ref<HTMLDivElement>;
   clearHeader?: boolean;
+  systemSettings?: boolean;
 };
 
-export function PageShell({ title = "", onBack, leftAction, rightAction, children, footer, className, bodyRef, clearHeader = false }: PageShellProps) {
+export function PageShell({ title = "", onBack, leftAction, rightAction, children, footer, className, bodyRef, systemSettings, clearHeader = false }: PageShellProps) {
   const root=useRef<HTMLDivElement>(null);
   useAppBack(()=>onBack?.(),()=>!!onBack&&!!root.current?.getClientRects().length,20);
   return (
-    <div ref={root} className={`page-shell ${className ?? ""}`}>
+    <div ref={root} data-system-settings={systemSettings || undefined} className={`page-shell ${className ?? ""}`}>
       <header
         className={clearHeader ? "moments-clear-header" : "page-header"}
         data-ui={clearHeader ? "moments-header" : "header"}

@@ -1,0 +1,197 @@
+/* Only the picker appears in the original theme. App artwork, chat rooms,
+   feeds and list pages have no system-settings marker. */
+.system-style-picker {
+  display:flex; align-items:center; gap:12px; padding:14px 16px;
+  border-radius:var(--ui-radius-card,18px); background:var(--settings-card);
+  color:var(--settings-ink); font-family:inherit;
+}
+.system-style-symbol {
+  display:grid; place-items:center; flex:none; width:34px; height:34px;
+  background:linear-gradient(#698cf5,#435fdd); color:white; border-radius:10px;
+}
+.system-style-title {flex:1;min-width:0;font-size:calc(15px * var(--app-text-scale,1));font-weight:600}
+.system-style-owner {
+  position:relative;display:flex;width:fit-content;max-width:100%;align-items:center;gap:3px;
+  color:var(--settings-muted);font-size:calc(12px * var(--app-text-scale,1));font-weight:400;margin-top:2px;
+}
+.system-style-owner span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.system-style-owner svg {flex:none}
+.system-style-owner select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.system-style-owner:focus-within {outline:2px solid #007aff;border-radius:4px}
+.system-style-options {
+  display:flex; flex:none; padding:2px; background:rgb(120 120 128 / 14%); border-radius:9px;
+}
+.system-style-options button {
+  padding:0; min-height:29px; width:clamp(48px,15vw,67px); color:inherit;
+  background:transparent; border:0; border-radius:7px; font:inherit;
+  font-size:calc(13px * var(--app-text-scale,1));cursor:pointer;
+}
+.system-style-options button[aria-pressed=true] {background:var(--c-panel,#fff);font-weight:600;box-shadow:0 1px 3px #0002,0 0 0 .5px #00000008}
+[data-phone-appearance=night] .system-style-options button[aria-pressed=true] {background:#636366}
+
+:root[data-system-style=ios] {
+  --sys-ground:#f2f2f7; --sys-paper:#fff; --sys-ink:#141416;
+  --sys-hint:#696970; --sys-rule:rgb(60 60 67 / 21%); --sys-field:#ededf1;
+  --sys-blue:#0073eb; --sys-red:#e52924; --sys-press:#e4e4ea;
+  --sys-body:calc(16px * var(--app-text-scale,1));
+  --sys-caption:calc(13px * var(--app-text-scale,1));
+}
+:root[data-system-style=ios][data-phone-appearance=night],
+:root[data-system-style=ios] [data-chat-theme=dark] {
+  --sys-ground:#000; --sys-paper:#1c1c1e; --sys-ink:#fff; --sys-hint:#adadb5;
+  --sys-rule:rgb(128 128 138 / 45%); --sys-field:#303034; --sys-blue:#409cff;
+  --sys-red:#ff5048; --sys-press:#39393d;
+}
+
+/* Controls explicitly supplied by the shared form and dialog components. */
+[data-system-style=ios] input.system-switch {appearance:auto; width:auto; height:auto; padding:0; flex:none;accent-color:#34c759}
+[data-system-style=ios] button.ui-toggle[data-ui=toggle] {
+  height:29px;width:48px;border:0;box-shadow:none;background:rgb(120 120 128 / 26%);
+}
+[data-system-style=ios] button.ui-toggle[data-ui=toggle][data-checked] {background:#34c759}
+[data-system-style=ios] .ui-toggle[data-ui=toggle] .ui-toggle-knob {width:25px;height:25px;box-shadow:0 2px 4px #0003,0 0 1px #0003}
+[data-system-style=ios] .ui-toggle[data-ui=toggle][data-checked] .ui-toggle-knob {transform:translateX(19px)}
+[data-system-style=ios] [data-ui=toggle]:disabled {opacity:.48}
+[data-system-style=ios] .ui-slider[data-ui=slider] {accent-color:var(--sys-blue);--ui-slider-thumb:white;--ui-slider-track:var(--sys-blue)}
+[data-system-style=ios] :is(input,textarea,select)[data-system-field] {
+  border-radius:10px; color:var(--sys-ink); background-color:var(--sys-field);border-color:transparent;
+  caret-color:var(--sys-blue); font-size:var(--sys-body);
+}
+[data-system-style=ios] .modal-overlay:has(> [data-system-dialog]) {
+  background:rgb(0 0 0 / 36%); align-items:center; justify-content:center;
+}
+[data-system-style=ios] .modal-dialog[data-system-dialog] {
+  align-items:stretch;gap:0;overflow:hidden;padding:0;width:min(88%,286px);max-height:80dvh;
+  border-radius:15px;color:var(--sys-ink);background:color-mix(in srgb,var(--sys-ground) 94%,transparent);
+  backdrop-filter:blur(22px);box-shadow:0 6px 28px #0001;animation:none;
+}
+[data-system-style=ios] [data-system-dialog] > .modal-header {padding:19px 16px 6px;border:0;gap:0}
+[data-system-style=ios] [data-system-dialog] .ui-icon-circle {display:none}
+[data-system-style=ios] [data-system-dialog] .modal-title {color:inherit;font-size:calc(17px * var(--app-text-scale,1));font-weight:600;text-align:center}
+[data-system-style=ios] [data-system-dialog] > .modal-body {padding:0 16px 6px;overflow:auto;min-height:0}
+[data-system-style=ios] [data-system-dialog] > .modal-body > p {font-size:var(--sys-caption);line-height:1.45;color:inherit;margin:0;opacity:1}
+[data-system-style=ios] [data-system-dialog] > .modal-footer {margin:12px 0 0;gap:0;padding:0;border-top:.5px solid var(--sys-rule);width:100%;flex:none}
+[data-system-style=ios] .modal-dialog[data-system-dialog] > .modal-footer .ui-btn {
+  flex:1;padding:9px 6px;min-height:45px;border:0;border-radius:0;background:transparent;box-shadow:none;
+  color:var(--sys-blue);font-size:var(--sys-body);font-weight:400;white-space:normal;
+}
+[data-system-style=ios] .modal-dialog[data-system-dialog] > .modal-footer .ui-btn + .ui-btn {border-left:.5px solid var(--sys-rule);font-weight:600}
+[data-system-style=ios] .modal-dialog[data-system-dialog] > .modal-footer .ui-btn.ui-btn-danger {color:var(--sys-red)}
+[data-system-style=ios] .modal-dialog[data-system-dialog] > .modal-footer .ui-btn:active {background:var(--sys-press)}
+
+/* Opt in by page, never through the chat-app or the phone root. */
+[data-system-style=ios] .page-shell[data-system-settings] {
+  --settings-background:var(--sys-ground);--settings-card:var(--sys-paper);--settings-ink:var(--sys-ink);
+  --settings-muted:var(--sys-hint);--settings-field:var(--sys-field);--settings-border:var(--sys-rule);
+  --c-page-body-bg:var(--sys-ground);--c-header-bg:var(--sys-ground);--c-panel:var(--sys-paper);
+  --c-card:var(--sys-paper);--c-text-title:var(--sys-ink);--c-icon-active:var(--sys-blue);--c-danger:var(--sys-red);
+  background:var(--sys-ground);color:var(--sys-ink);
+}
+[data-system-style=ios] [data-system-settings] > .page-body {background:var(--sys-ground)}
+[data-system-style=ios] [data-system-settings] > .page-header :is(.page-header-content,.page-header-safe-area) {background:var(--sys-ground);box-shadow:none}
+[data-system-style=ios] [data-system-settings] > .page-header .page-title {font-size:calc(17px * var(--app-text-scale,1));font-weight:600;color:var(--sys-ink)}
+[data-system-style=ios] [data-system-settings] > .page-header :is(.page-back-btn,.page-header-right button:not(.settings-detail-delete)) {color:var(--sys-blue);box-shadow:none;background:transparent}
+[data-system-style=ios] .settings-unified .page-body h2.ts-28.italic {display:none}
+[data-system-style=ios] .settings-unified .page-body div:has(> h2.ts-28.italic:only-child) {display:none}
+[data-system-style=ios] [data-system-settings] .page-menu {padding:16px 16px calc(34px + env(safe-area-inset-bottom,0px));gap:23px}
+[data-system-style=ios] [data-system-settings] :is(.settings-menu-section-title,.appearance-menu-section-title) {
+  font-size:var(--sys-caption);line-height:1.35;letter-spacing:0;font-weight:400;
+  margin:0 16px 7px;text-transform:none;color:var(--sys-hint);opacity:1;animation:none;
+}
+[data-system-style=ios] [data-system-settings] :is(.settings-account-card,.system-style-picker,.menu-group,.chat-profile-settings-group,.settings-option-group,.ui-entry-card,.ui-config-card,.g-card) {
+  background:var(--sys-paper);border:0;border-radius:12px;box-shadow:none;backdrop-filter:none;animation:none;opacity:1;
+}
+[data-system-style=ios] .settings-main-menu .system-style-picker {padding:11px 15px}
+[data-system-style=ios] .system-style-title {font-size:var(--sys-body);font-weight:400}
+[data-system-style=ios] .system-style-symbol {width:30px;height:30px;border-radius:7px}
+[data-system-style=ios] [data-system-settings] .settings-account-card {margin:0;padding:15px}
+[data-system-style=ios] [data-system-settings] :is(.settings-main-menu,.appearance-main-menu) .card-grid {
+  display:flex;flex-direction:column;gap:0;margin-top:0 !important;background:var(--sys-paper);border-radius:12px;overflow:hidden;
+}
+[data-system-style=ios] [data-system-settings] :is(.settings-main-menu,.appearance-main-menu) :is(.card-featured,.card-card) {
+  position:relative;display:flex;align-items:center;gap:12px;width:100%;aspect-ratio:auto;
+  min-height:48px;padding:9px 15px;margin:0;border-radius:12px;background:var(--sys-paper);
+  box-shadow:none;border:0;opacity:1;animation:none;backdrop-filter:none;transition:none;
+}
+[data-system-style=ios] [data-system-settings] :is(.settings-main-menu,.appearance-main-menu) .card-grid .card-card {border-radius:0}
+[data-system-style=ios] [data-system-settings] :is(.settings-main-menu,.appearance-main-menu) :is(.card-card-body,.card-featured-body) {flex:1;min-width:0;gap:2px;text-align:left}
+[data-system-style=ios] [data-system-settings] :is(.settings-main-menu,.appearance-main-menu) :is(.card-label,.card-featured-label) {
+  font-size:var(--sys-body);line-height:1.32;font-weight:400;color:var(--sys-ink);
+}
+[data-system-style=ios] [data-system-settings] :is(.settings-main-menu,.appearance-main-menu) :is(.card-card-chevron,.card-featured-chevron) {
+  display:flex;flex:none;align-items:center;color:#b3b3b8;opacity:1;align-self:center;transform:none;
+}
+[data-system-style=ios] [data-system-settings] :is(.settings-main-menu,.appearance-main-menu) :is(.card-desc,button.card-featured .card-featured-desc) {display:none}
+[data-system-style=ios] [data-system-settings] :is(.settings-main-menu,.appearance-main-menu) .card-icon {
+  width:30px;height:30px;flex:none;border-radius:7px;background:var(--icon-color,#e6ecff);color:#fff;
+  display:grid;place-items:center;box-shadow:none;
+}
+[data-system-style=ios] [data-system-settings] .card-icon:not(.card-icon-glass) svg {width:19px;height:19px}
+[data-system-style=ios] [data-system-settings] .card-icon.card-icon-glass {background:transparent;color:var(--sys-blue)}
+[data-system-style=ios] [data-system-settings] :is(.menu-group,.chat-profile-settings-group) {padding:0}
+[data-system-style=ios] [data-system-settings] :is(.menu-group > .menu-item,.chat-profile-settings-row,.ai-media-row) {
+  position:relative;min-height:47px;padding:11px 15px;gap:11px;border:0;box-shadow:none;color:var(--sys-ink);
+}
+[data-system-style=ios] [data-system-settings] :is(.menu-label,.chat-profile-settings-copy > :first-child) {color:var(--sys-ink);font-size:var(--sys-body);font-weight:400;line-height:1.35}
+[data-system-style=ios] [data-system-settings] :is(.menu-desc,.menu-group-desc,.chat-profile-settings-desc,.card-featured-desc,.settings-row-description) {
+  color:var(--sys-hint);font-size:var(--sys-caption);line-height:1.38;font-weight:400;opacity:1;
+}
+[data-system-style=ios] [data-system-settings] :is(.menu-right,.menu-label-group,.chat-profile-settings-copy) {min-width:0}
+[data-system-style=ios] [data-system-settings] :is(.menu-right,.chat-profile-settings-row) > .lucide-chevron-right {color:#b4b4b9}
+[data-system-style=ios] [data-system-settings] :is(.menu-group > .menu-item,.chat-profile-settings-row,.ai-media-row,.card-grid > .card-card):not(:last-child)::after,
+.system-config-list .ui-swipe-wrap:not(:last-child)::after {
+  content:"";position:absolute;bottom:0;right:0;left:16px;height:.5px;background:var(--sys-rule);pointer-events:none;z-index:2;
+}
+[data-system-style=ios] [data-system-settings] :is(.card-grid > .card-card,.chat-profile-settings-row,.menu-item:has(> :is(.menu-icon,.chat-info-icon,.card-icon)))::after {left:57px}
+[data-system-style=ios] [data-system-settings] .modal-sheet[data-ui=modal-sheet] {border-radius:18px 18px 0 0;background:var(--sys-ground);box-shadow:none}
+[data-system-style=ios] [data-system-settings] :is(.modal-header-btn,.ui-link-btn:not([data-variant=danger])) {color:var(--sys-blue);background:none}
+[data-system-style=ios] [data-system-settings] :is(.ui-select,.native-picker) {color:var(--sys-hint);font-size:calc(15px * var(--app-text-scale,1))}
+[data-system-style=ios] [data-system-settings] .api-log-menu .log-source-label {
+  font-size:var(--sys-caption);color:var(--sys-ink);background:var(--sys-field);font-weight:500;padding:2px 6px;
+}
+[data-system-style=ios] [data-system-settings] .api-log-menu .menu-label-group > .menu-desc {
+  display:flex;flex-wrap:wrap;gap:2px 12px;line-height:1.45;
+}
+[data-system-style=ios] [data-system-settings] .api-log-menu .api-log-panel {border-top:.5px solid var(--sys-rule);padding:14px;background:var(--sys-paper)}
+[data-system-style=ios] [data-system-settings] .api-log-menu .menu-desc {overflow-wrap:anywhere}
+[data-system-style=ios] [data-system-settings] .api-log-menu .menu-item {text-align:left}
+[data-system-style=ios] [data-system-settings] .api-log-menu .menu-item > .menu-label-group {flex:1}
+.system-config-list {border-radius:12px;overflow:hidden;background:var(--sys-paper)}
+.system-config-list .ui-swipe-wrap {border-radius:0}
+.system-config-list .ui-swipe-action {width:76px;font-size:var(--sys-body);font-weight:400;background:#ff3b30}
+.system-config-item {
+  display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 16px;
+  border:0;text-align:left;background:var(--sys-paper);color:var(--sys-ink)
+}
+.system-config-item > span.min-w-0 {flex:1;gap:2px}
+.system-config-item > span.min-w-0 > :first-child {font-size:var(--sys-body);font-weight:400}
+.system-config-item > svg {color:#b4b4b9}
+.system-config-item:active {background:var(--sys-press)}
+@media(max-width:355px) {
+  .system-style-picker {gap:8px;padding-inline:10px}
+  .system-style-symbol {display:none}
+}
+[data-system-style=ios] [data-system-settings] .menu-group > .menu-item:not(:last-child)::after {border:0}
+[data-system-style=ios] [data-system-settings] .chat-profile-settings-row::before {display:none}
+[data-system-style=ios] [data-system-settings] .chat-profile-settings-row {grid-template-columns:30px minmax(0,1fr) auto}
+[data-system-style=ios] [data-system-settings] .chat-profile-settings-row > svg:first-child {
+  width:29px;height:29px;padding:5px;border-radius:7px;color:white;background:#007aff;opacity:1;
+}
+[data-system-style=ios] [data-system-settings] .chat-profile-settings-row:nth-child(2) > svg:first-child {background:#5856d6}
+[data-system-style=ios] [data-system-settings] .chat-profile-settings-row:nth-child(3) > svg:first-child {background:#34b755}
+[data-system-style=ios] [data-system-settings] .chat-profile-settings-row > svg.lucide-puzzle {background:#ff9500}
+[data-system-style=ios] [data-system-settings] .chat-profile-settings-row > svg.lucide-file-code-2 {background:#8e8e93}
+[data-system-style=ios] [data-system-settings] .chat-profile-settings-group {overflow:hidden}
+[data-system-style=ios] [data-system-settings] .chat-profile-settings-copy {gap:3px}
+[data-system-style=ios] [data-system-settings] .menu-item .menu-icon {border-radius:7px;flex:none}
+[data-system-style=ios] [data-system-settings] .menu-item .menu-label-group {min-width:0;overflow-wrap:anywhere}
+[data-system-style=ios] [data-system-settings] .plugin-controls {border-top:.5px solid var(--sys-rule)}
+[data-system-style=ios] [data-system-settings] .plugin-controls > .ui-btn {font-size:var(--sys-body);background:transparent;color:var(--sys-blue);border:0;box-shadow:none}
+[data-system-style=ios] [data-system-settings] .plugin-controls > .ui-btn + .ui-btn {border-left:.5px solid var(--sys-rule);border-radius:0}
+[data-system-style=ios] [data-system-settings] .plugin-controls > .ui-btn:last-child,
+[data-system-style=ios] [data-system-settings] .api-log-menu > .ui-btn-danger {background:var(--sys-paper);color:var(--sys-red);font-weight:400;box-shadow:none}
+[data-system-style=ios] [data-system-settings] .settings-toggle-card + .settings-toggle-card {margin-top:8px}
+[data-system-style=ios] [data-system-settings] .settings-tools-menu-desc {white-space:normal}
+[data-system-style=ios] [data-system-settings] .settings-main-menu .card-icon {align-self:center}
+[data-system-style=ios] [data-system-settings] .settings-main-menu .card-grid > .card-card:active {transform:none!important;background:var(--sys-press)}
+[data-system-style=ios] [data-system-settings] .settings-main-menu .settings-toggle-control {margin-left:auto}

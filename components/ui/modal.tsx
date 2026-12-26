@@ -32,7 +32,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <div className={`modal-overlay ${overlayClassName ?? ""}`} data-ui="modal" onClick={onCancel}>
-      <div className={`modal-dialog ${dialogClassName ?? ""}`} data-ui="modal-dialog" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal-dialog ${dialogClassName ?? ""}`} data-system-dialog={dialogClassName || overlayClassName ? undefined : "confirm"} data-ui="modal-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header" data-ui="modal-header">
           {Icon && <div className="ui-icon-circle" data-variant={variant === "default" ? undefined : variant}><Icon size={20} /></div>}
           <h3 className="modal-title">{title}</h3>
@@ -75,7 +75,7 @@ export function ContentDialog({
 }: ContentDialogProps) {
   return (
     <div className="modal-overlay" data-ui="modal" onClick={onCancel}>
-      <div className={className ? `modal-dialog ${className}` : "modal-dialog"} data-ui="modal-dialog" onClick={(e) => e.stopPropagation()}>
+      <div className={className ? `modal-dialog ${className}` : "modal-dialog"} data-system-dialog={className ? undefined : "content"} data-ui="modal-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header" data-ui="modal-header">
           <h3 className="modal-title">{title}</h3>
         </div>

@@ -77,6 +77,7 @@ import { GameHubApp } from "@/components/game/game-hub-app";
 import { AppMarketApp } from "@/components/app-market/app-market-app";
 import { CustomAppRunner } from "@/components/app-market/custom-app-runner";
 import { CustomAppForegroundBoundary } from "@/components/app-market/custom-app-failure";
+import { SystemStyleProvider } from "./ui/system-style-provider";
 import { hydrateKvDb, kvGet, kvSet, kvRemove, kvKeysWithPrefix } from "@/lib/kv-db";
 import { deleteDatabase } from "@/lib/data-management/idb";
 import { hydrateStoryStorage } from "@/lib/story-storage";
@@ -4586,7 +4587,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   }
 
   return (
-    <>
+    <SystemStyleProvider>
       <section
         data-main-shell="1"
         className="phone-shell-wrap"
@@ -5614,7 +5615,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       </section>
       {/* 微信云同步过程可视化：拉取/上传/运行包同步与失败都在这里冒 toast */}
       
-    </>
+    </SystemStyleProvider>
   );
 }
 

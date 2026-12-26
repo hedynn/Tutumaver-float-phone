@@ -327,7 +327,7 @@ export const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_content_languages_v1", "ai_phone_content_language_catalog_v1",
           "ai_phone_media_preferences_v1", "ai_phone_media_scopes_v1", "ai_phone_text_images_v1",
           "ai_phone_theqoo_prompt_v1", "ai_phone_follow_up_config_v1",
-          "ai_phone_chat_send_config_v1", "ai_phone_user_identities_v1", "ai_phone_identity_seed_v1",
+          "ai_phone_chat_send_config_v1", "ai_phone_user_identities_v1", "ai_phone_identity_seed_v1", "ai_phone_system_style_v1",
           "ai_phone_char_settings_v1", "ai_phone_rest_tools_v1", "ai_phone_rest_tool_packages_v1",
           "ai_phone_composite_tools_v1", "ai_phone_composite_tool_packages_v1",
           "ai_phone_mcp_servers_v1", "ai_phone_internal_capabilities_v1", "weixin_bots_v1",

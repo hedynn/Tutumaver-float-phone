@@ -1204,7 +1204,7 @@ export function ChatSettingsPanel({
     const displayedSearchMessages = searchMode ? searchResults : searchHistoryMessages;
 
     return (
-        <PageShell title="聊天信息" onBack={onClose} className="absolute inset-0 z-[100]">
+        <PageShell systemSettings title="聊天信息" onBack={onClose} className="absolute inset-0 z-[100]">
             <div className="page-menu chat-info-menu">
                 {/* Basic Info & Search */}
                 <div className="menu-group">
@@ -2257,7 +2257,7 @@ export function ChatSettingsPanel({
             {editingCSS && (
                 <div style={{ position: "absolute", inset: 0, zIndex: 9999, background: "#ffffff" }}>
                 <div style={{ position: "absolute", inset: 0, background: "var(--c-page-body-bg)" }}>
-                    <PageShell title="自定义 CSS" onBack={() => setEditingCSS(false)}>
+                    <PageShell systemSettings title="自定义 CSS" onBack={() => setEditingCSS(false)}>
                         <div className="theme-section-page">
                             <p className="ts-13 text-[var(--c-text)] mb-3 leading-relaxed">
                                 支持 :root 变量和选择器，仅作用于本会话。填写后只使用本会话 CSS；清空后跟随全局聊天室 CSS。

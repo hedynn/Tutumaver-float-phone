@@ -24,6 +24,8 @@ import { getApiLogs, clearApiLogs, type DebugInfo } from "@/lib/chat-engine";
 import type { FollowUpConfig } from "@/lib/settings-storage";
 import { PageShell } from "@/components/ui/page-shell";
 import { CHAT_APP_CSS_EXAMPLE } from "@/lib/css-examples";
+import { ConfirmDialog } from "@/components/ui/modal";
+import { useIOSControls } from "@/lib/system-style";
 import { Toggle } from "@/components/ui/form";
 import { StickerManager } from "./sticker-manager";
 import { syncLetters, mountLetters } from "@/lib/time-letters-service";
@@ -172,6 +174,7 @@ function isBrowserNotificationGranted(): boolean {
    Main export
    ══════════════════════════════════════════ */
 export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) {
+    const ios = useIOSControls();
     const [showFollowUpEditor, setShowFollowUpEditor] = useState(false);
     const [showApiLog, setShowApiLog] = useState(false);
     const [showStickerManager, setShowStickerManager] = useState(false);
@@ -639,7 +642,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     outline-offset: -2px;
                 }
             `}</style>
-            <PageShell title="" onBack={onClose} className={`user-profile-page-root ${className || ""}`}>
+            <PageShell systemSettings title="" onBack={onClose} className={`user-profile-page-root ${className || ""}`}>
                 <div className="relative z-[1] w-full max-w-2xl mx-auto flex flex-col">
 
                     <section className="chat-profile-overview mx-4 mb-4" aria-labelledby="chat-profile-name">
@@ -842,7 +845,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                         <button type="button" className="chat-profile-settings-row" onClick={() => { setShowApiLog(true); }}>
                             <FileCode2 size={17} strokeWidth={1.65} aria-hidden="true" />
                             <div className="chat-profile-settings-copy">
-                                <span className="ts-14 font-semibold">底层调用大模型日志</span>
+                                <span className="ts-14 font-semibold">{ios ? "后台记录" : "底层调用大模型日志"}</span>
                                 <span className="chat-profile-settings-desc ts-12">查看网络通信中大模型的原始数据流</span>
                             </div>
                             <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
@@ -875,7 +878,7 @@ function ChatCSSEditor({ onBack }: { onBack: () => void }) {
     };
 
     return (
-        <PageShell title="自定义 CSS" onBack={onBack}>
+        <PageShell systemSettings title="自定义 CSS" onBack={onBack}>
             <div className="p-4 flex flex-col gap-3 flex-1">
                 <div className="ts-12 text-[var(--c-text)] opacity-70">
                     在此输入 CSS 自定义聊天页面样式（联系人列表、朋友圈、聊天室默认样式等）。单独聊天室的 CSS 优先级更高。
@@ -963,7 +966,7 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
     };
 
     return (
-        <PageShell title="时间来信与追发" onBack={onBack} className="absolute inset-0 z-[100]">
+        <PageShell systemSettings title="时间来信与追发" onBack={onBack} className="absolute inset-0 z-[100]">
             <div className="page-menu profile-settings-menu followup-menu">
                 <ScheduledMessages key={`scheduled-messages:${resetKey}`}>
                     <div className="menu-item">
@@ -1073,6 +1076,8 @@ function ApiLogRawResponse({ response }: { response: string }) {
 }
 
 function ApiLogViewer({ onBack }: { onBack: () => void }) {
+    const ios = useIOSControls();
+    const [confirmClear, setConfirmClear] = useState(false);
     const [logs, setLogs] = useState<DebugInfo[]>([]);
     const [expandedId, setExpandedId] = useState<string | null>(null);
     // 来源过滤：hiddenSources 里记录被取消勾选的来源；空集 = 全部显示。
@@ -1132,7 +1137,7 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
     };
 
     return (
-        <PageShell
+        <PageShell systemSettings
             title="后台记录"
             onBack={onBack}
             className="absolute inset-0 z-[100] backend-logs"
@@ -1148,6 +1153,9 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                 </button>
             ) : undefined}
         >
+            {confirmClear && <ConfirmDialog title="清空全部后台记录？" message="所有来源的调用记录都会被清空，包括当前筛选隐藏的记录。"
+                variant="danger" confirmLabel="清空" onCancel={() => setConfirmClear(false)}
+                onConfirm={() => {setConfirmClear(false);handleClear();}}/>}
             <div className="page-menu api-log-menu">
                 {logs.length === 0 ? (
                     <div className="ui-empty">
@@ -1278,7 +1286,7 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                         </div>
                         )}
 
-                        <button type="button" className="ui-btn ui-btn-danger w-full" onClick={handleClear}>
+                        <button type="button" className="ui-btn ui-btn-danger w-full" onClick={() => ios ? setConfirmClear(true) : handleClear()}>
                             <Trash2 size={16} aria-hidden="true" /> 清空记录
                         </button>
                     </>
@@ -1356,7 +1364,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
     }, []);
 
     return (
-        <PageShell title="朋友圈互动设置" onBack={onBack} className="absolute inset-0 z-[100]">
+        <PageShell systemSettings title="朋友圈互动设置" onBack={onBack} className="absolute inset-0 z-[100]">
             <div className="page-menu profile-settings-menu followup-menu">
                 <h3>自动发帖</h3>
                 <div className="menu-group">
@@ -1698,7 +1706,7 @@ function OfflinePushSettingsPage({ onBack }: { onBack: () => void }) {
 
     return (
       <>
-        <PageShell title="离线推送" onBack={onBack} className="absolute inset-0 z-[100] lab-chat-settings">
+        <PageShell systemSettings title="离线推送" onBack={onBack} className="absolute inset-0 z-[100] lab-chat-settings">
             <div className="page-menu profile-settings-menu followup-menu">
                 {(
                     <>

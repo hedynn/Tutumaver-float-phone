@@ -471,7 +471,7 @@ export function PhoneThemeApp({
   const title = section === "menu" ? "\u5916\u89C2" : SECTION_TITLES[section];
 
   return (
-    <PageShell title={title} onBack={handleBack} bodyRef={scrollBody}>
+    <PageShell systemSettings title={title} onBack={handleBack} bodyRef={scrollBody}>
         {section === "menu" ? (
           <div className="page-menu appearance-main-menu">
             {/* Section 1: 外观定制 — 2x2 card grid */}

@@ -281,7 +281,7 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
 
     if (editingCSS) {
         return (
-            <PageShell title="全局聊天室 CSS" onBack={() => setEditingCSS(false)} className="absolute inset-0 z-[110]">
+            <PageShell systemSettings title="全局聊天室 CSS" onBack={() => setEditingCSS(false)} className="absolute inset-0 z-[110]">
                 <div className="theme-section-page">
                     <p className="ts-13 text-[var(--c-text)] mb-3 leading-relaxed">仅用于未设置单独 CSS 的私聊和群聊；有单独 CSS 时只使用该会话的 CSS，主页“外观 CSS”仍是独立的基础样式。</p>
                     <textarea className="ui-textarea font-mono ts-13 leading-relaxed flex-1" style={{ minHeight: 320, resize: "none" }} value={draftCSS} onChange={event => setDraftCSS(event.target.value)} spellCheck={false} placeholder={CHAT_SESSION_CSS_EXAMPLE} />
@@ -298,7 +298,7 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
 
     if (editingMeetingInvite) {
         return (
-            <PageShell title="邀请见面卡片" onBack={() => setEditingMeetingInvite(false)} className="absolute inset-0 z-[110]">
+            <PageShell systemSettings title="邀请见面卡片" onBack={() => setEditingMeetingInvite(false)} className="absolute inset-0 z-[110]">
                 <div className="theme-section-page flex flex-col gap-3">
                     <div className="menu-group">
                         <div className="menu-item">
@@ -342,7 +342,7 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
 
     if (editingStatus) {
         return (
-            <PageShell title="全局私聊状态栏" onBack={() => setEditingStatus(false)} className="absolute inset-0 z-[110]">
+            <PageShell systemSettings title="全局私聊状态栏" onBack={() => setEditingStatus(false)} className="absolute inset-0 z-[110]">
                 <div className="theme-section-page flex flex-col gap-3">
                     <div className="menu-group">
                         <div className="menu-item">
@@ -367,7 +367,7 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
     }
 
     return (
-        <PageShell title="全局聊天信息" onBack={onBack} className="absolute inset-0 z-[100]">
+        <PageShell systemSettings title="全局聊天信息" onBack={onBack} className="absolute inset-0 z-[100]">
             <div className="page-menu chat-info-menu">
                 <div className="menu-group">
                     <div className="menu-item cursor-pointer" role="button" tabIndex={0} onClick={() => avatarInputRef.current?.click()} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") avatarInputRef.current?.click(); }}>

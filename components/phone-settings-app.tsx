@@ -38,6 +38,8 @@ import { fetchIsAdmin } from "@/lib/moderation-client";
 import { PageShell } from "./ui/page-shell";
 import { CardGrid, FeaturedCard, type CardItem, type FeaturedCardItem } from "./ui/card-grid";
 import { GlassIcon } from "./ui/glass-icon";
+import { useIOSControls } from "@/lib/system-style";
+import { SystemStylePicker } from "./ui/system-style-picker";
 import { Toggle } from "./ui/form";
 import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
@@ -183,6 +185,7 @@ function KeepAliveDiagnostics({ onClose }: { onClose: () => void }) {
 }
 
 export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
+    const ios = useIOSControls();
     const [currentPage, setCurrentPage] = useState<SubPage>("main");
     const [subpageTitle, setSubpageTitle] = useState<string | null>(null);
     const [subpageRightActions, setSubpageRightActions] = useState<Record<string, ReactNode>>({});
@@ -263,7 +266,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
             : currentPage === "moderation"
                 ? "管理中心"
                 : SETTINGS_MENU.find(m => m.id === currentPage)?.label || "设置";
-    const title = subpageTitle || (currentPage === "android" ? "关于与更新" : defaultTitle);
+    const title = subpageTitle || (currentPage === "android" ? "关于与更新" : defaultTitle || (ios && SETTINGS_MENU.find(m => m.id === currentPage)?.label));
 
     const setSubpageRightAction = useCallback((page: string, action: ReactNode | null) => {
         setSubpageRightActions(prev => {
@@ -294,7 +297,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         label: item.label,
         desc: item.desc,
         iconColor: item.iconColor,
-        glassIcon: item.glass,
+        glassIcon: ios ? undefined : item.glass,
         onClick: () => {
             // 施工中：角色电脑先弹提示，可选择仍要看看
             setCurrentPage(item.id as SubPage);
@@ -344,7 +347,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         label: imageGenerationItem.label,
         desc: imageGenerationItem.desc,
         iconColor: imageGenerationItem.iconColor,
-        glassIcon: imageGenerationItem.glass,
+        glassIcon: ios ? undefined : imageGenerationItem.glass,
         onClick: () => setCurrentPage("imageGeneration"),
     };
 
@@ -365,7 +368,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         label: agentComputerItem.label,
         desc: agentComputerItem.desc,
         iconColor: agentComputerItem.iconColor,
-        glassIcon: agentComputerItem.glass,
+        glassIcon: ios ? undefined : agentComputerItem.glass,
         onClick: () => setCurrentPage("agentComputer"),
     };
 
@@ -376,7 +379,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         label: bindingItem.label,
         desc: bindingItem.desc,
         iconColor: bindingItem.iconColor,
-        glassIcon: bindingItem.glass,
+        glassIcon: ios ? undefined : bindingItem.glass,
         onClick: () => setCurrentPage("binding"),
     };
 
@@ -470,7 +473,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
 
     return (
         <SettingsContext.Provider value={{ setSubpageTitle, setOverrideBack, setSubpageRightAction }}>
-            <PageShell className="settings-unified" title={title} onBack={handleBack} rightAction={currentPage !== "main" ? subpageRightActions[currentPage] : undefined} bodyRef={pageBodyRef}>
+            <PageShell systemSettings className="settings-unified" title={title} onBack={handleBack} rightAction={currentPage !== "main" ? subpageRightActions[currentPage] : undefined} bodyRef={pageBodyRef}>
                 {currentPage === "main" && (
                     <div className="page-menu settings-main-menu">
                         {!selfHostedMode && (
@@ -483,13 +486,15 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                                 <ChevronRight size={18} className="settings-account-chevron" />
                             </button>
                         )}
+                        <SystemStylePicker />
+                        {ios && <CardGrid items={SETTINGS_MENU.filter(item => item.id === "identity").map(makeCardItem)} />}
                         <CardGrid
-                            label="API Config"
+                            label={ios ? "模型与语音" : "API Config"}
                             labelClassName="settings-menu-section-title"
                             items={SETTINGS_MENU.filter(item => ["api", "voice"].includes(item.id)).map(makeCardItem)}
                         />
                         <div className="settings-data-rules-section">
-                            <h3 className="settings-menu-section-title">Data & Rules</h3>
+                            <h3 className="settings-menu-section-title">{ios ? "内容与数据" : "Data & Rules"}</h3>
                             <div className="mt-[10px] flex flex-col gap-3">
                                 <CardGrid
                                     items={SETTINGS_MENU.filter(item => ["presets", "worldbook", "regex", "voiceFavorites", "aiBehavior", "contentPrompts"].includes(item.id)).map(makeCardItem)}
@@ -499,13 +504,13 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             </div>
                         </div>
                         <div className="settings-image-generation-section">
-                            <h3 className="settings-menu-section-title">Image Generation</h3>
+                            <h3 className="settings-menu-section-title">{ios ? "图像生成" : "Image Generation"}</h3>
                             <div className="mt-[10px]">
                                 <FeaturedCard item={imageGenerationFeaturedItem} />
                             </div>
                         </div>
                         <div>
-                            <h3 className="settings-menu-section-title">Connections</h3>
+                            <h3 className="settings-menu-section-title">{ios ? "连接与服务" : "Connections"}</h3>
                             <div className="mt-[10px]">
                                 <FeaturedCard item={cloudFeaturedItem} />
                             </div>
@@ -518,7 +523,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                         </div>
                         {isAndroidApp()&&<FeaturedCard item={{id:"android",icon:Info,label:"关于与更新",desc:"版本、导入更新包与网站服务",iconColor:BINDING_ACCENTS.api,onClick:()=>setCurrentPage("android")}}/>}
                         <div className="settings-realtime-section">
-                            <h3 className="settings-menu-section-title">Runtime</h3>
+                            <h3 className="settings-menu-section-title">{ios ? "运行" : "Runtime"}</h3>
                             <div className="app-card card-featured settings-toggle-card">
                                 <span className="card-icon card-icon-glass">
                                     <GlassIcon name="time-aware" />
@@ -545,7 +550,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                         </div>
                         {isAdmin ? (
                             <div className="settings-moderation-section">
-                                <h3 className="settings-menu-section-title">Moderation</h3>
+                                <h3 className="settings-menu-section-title">{ios ? "管理" : "Moderation"}</h3>
                                 <div className="app-card card-featured settings-toggle-card" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => setCurrentPage("moderation")}>
                                     <span className="card-icon card-icon-glass">
                                         <GlassIcon name="moderation" />
@@ -561,7 +566,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                         <div className="settings-tools-section">
                             <div className="settings-tools-header">
                                 <div className="settings-tools-title-wrap">
-                                    <h3 className="settings-menu-section-title">Tools</h3>
+                                    <h3 className="settings-menu-section-title">{ios ? "工具" : "Tools"}</h3>
                                     <SettingsInfoButton label="悬浮球偏好设置" onClick={() => setFloatingDockSheetOpen(true)} />
                                 </div>
                             </div>
@@ -601,9 +606,9 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             </div>
                         </div>
                         <CardGrid
-                            label="User"
+                            label={ios ? "更多" : "User"}
                             labelClassName="settings-menu-section-title"
-                            items={SETTINGS_MENU.filter(item => ["identity", "about"].includes(item.id)).map(makeCardItem)}
+                            items={SETTINGS_MENU.filter(item => (ios ? ["about"] : ["identity", "about"]).includes(item.id)).map(makeCardItem)}
                         />
                         {diagnosticsOpen && <KeepAliveDiagnostics onClose={() => setDiagnosticsOpen(false)} />}
                         {floatingDockSheetOpen && (
