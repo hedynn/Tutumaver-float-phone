@@ -294,13 +294,18 @@ function PersonalSlip({ payment, transaction, headingId, date, amount, number, a
         <h2 id={headingId}>{isPacket?"红包":"转账"}</h2>
         {day && <span className={styles.personalDate}>{day}</span>}
       </header>
-      {recipient && <div className={styles.recipient}>给{recipient}，</div>}
-      {!payment && <div className={styles.recipient}>{transaction.category}</div>}
-      {note && <div className={styles.personalNote}>{payment ? note : <CheckPhoneBilingualText text={note} tone="assets"/>}</div>}
-      {!payment && transaction.title!==note && transaction.title!==transaction.category &&
-        <div className={styles.signature}><CheckPhoneBilingualText text={transaction.title} tone="assets"/></div>}
-      {sender && <div className={styles.signature}>{sender}</div>}
-      {distinctGroup && <div className={styles.personalGroup}>{distinctGroup}</div>}
+      <div className={styles.personalLetter}>
+        {recipient && <div className={styles.recipient}>给{recipient}，</div>}
+        {!payment && transaction.category && <div className={styles.personalCategory}>{transaction.category}</div>}
+        {note && <div className={styles.personalNote}>{payment ? note : <CheckPhoneBilingualText text={note} tone="assets"/>}</div>}
+        {(!payment && transaction.title!==note && transaction.title!==transaction.category || sender || distinctGroup) &&
+          <div className={styles.personalSignoff}>
+            {!payment && transaction.title!==note && transaction.title!==transaction.category &&
+              <div className={styles.signature}><CheckPhoneBilingualText text={transaction.title} tone="assets"/></div>}
+            {sender && <div className={styles.signature}>{sender}</div>}
+            {distinctGroup && <div className={styles.personalGroup}>{distinctGroup}</div>}
+          </div>}
+      </div>
     </div>
     <footer className={styles.personalFooter}>
       <div className={styles.personalAmount}>

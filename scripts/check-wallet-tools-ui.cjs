@@ -8,7 +8,7 @@ const reset=load('components/chat/wallet-reset-control.tsx',{'@/lib/wallet-life-
 const banks=load('lib/wallet-bank-labels.ts',{});
 const bankCard=load('components/chat/wallet-bank-card.tsx',{'./wallet-bank-card.module.css':css});
 const customCurrency=load('lib/wallet-custom-currency.ts',{'./wallet-slip':load('lib/wallet-slip.ts',{})});
-const custom=load('components/chat/wallet-custom-currencies.tsx',{'./wallet-bank-card':bankCard,'./wallet-custom-currencies.module.css':css,'@/lib/wallet-custom-currency':customCurrency,'@/lib/wallet-currency-recommendations':{suggestWalletCurrencies:()=>[]},'@/lib/wallet-storage':storage});
+const custom=load('components/chat/wallet-custom-currencies.tsx',{'./wallet-bank-card':bankCard,'./wallet-custom-currencies.module.css':css,'@/lib/wallet-custom-currency':customCurrency,'@/lib/wallet-currency-recommendations':{getWalletCurrencySuggestions:()=>({suggestions:[],boundBookCount:0,hasConflicts:false,hasUnsupportedPrecision:false})},'@/lib/wallet-storage':storage});
 const role=load('components/chat/wallet-role-setup.tsx',{'@/lib/wallet-bank-labels':banks,'@/lib/wallet-life-generation':life,'@/lib/wallet-storage':storage,'./wallet-fixed-rule-editor':editor,'./wallet-custom-currencies':custom});
 const receipt=load('components/chat/wallet-transaction-receipt.tsx', {
   '@/styles/wallet-slips.css':{}, '@/lib/wallet-slip':load('lib/wallet-slip.ts',{}),

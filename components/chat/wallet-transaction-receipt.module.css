@@ -71,12 +71,18 @@
   justify-content:space-between;
   gap:6px;
 }
-.personalHeader h2 {line-height:1.35; font-family:inherit; font-size:20px; font-weight:600; margin:0;color:inherit;letter-spacing:.18em}
-.personalDate {font:12px var(--mono)}
-.recipient {margin-top:19px}
-.personalNote {margin:10px 0 6px;text-align:center;font-size:21px;line-height:1.6;letter-spacing:.06em}
-.signature {text-align:right;letter-spacing:.14em;line-height:1.65}
-.personalGroup {text-align:right;font-size:13px}
+.personalHeader h2 {line-height:1.35; font-family:inherit; font-size:20px; font-weight:600; margin:0;color:inherit;letter-spacing:.12em}
+.personalDate {font:12px var(--mono);flex-shrink:0}
+/* Keep the salutation/category and actual message on the same left edge,
+   like a letter rather than three independently centred labels. */
+.personalLetter {display:flex;flex-direction:column;gap:5px;margin-top:14px;min-width:0;padding-bottom:9px}
+.personalLetter:empty {display:none}
+.recipient {font-size:14px;line-height:1.5}
+.personalCategory {font-size:12px;line-height:1.4;opacity:.77;letter-spacing:.05em}
+.personalNote {margin:0;text-align:left;font-size:19px;line-height:1.55;letter-spacing:.035em;overflow-wrap:anywhere}
+.personalSignoff {display:flex;flex-direction:column;gap:1px;align-items:flex-end;margin-top:5px;min-width:0}
+.signature {max-width:100%;text-align:right;font-size:15px;letter-spacing:.07em;line-height:1.55;overflow-wrap:anywhere}
+.personalGroup {max-width:100%;text-align:right;font-size:12px;line-height:1.45;opacity:.78;overflow-wrap:anywhere}
 .personalFooter {
   position:relative;
   margin-top:-25px;

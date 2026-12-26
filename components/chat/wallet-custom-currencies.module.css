@@ -3,6 +3,9 @@
 .heading button, .row button { border: 0; background: transparent; color: var(--wallet-text, #333); padding: 8px 0; }
 .hint, .recommend small { color: var(--wallet-muted, #888); font-size: 11px; line-height: 1.5; }
 .recommend { background: var(--wallet-soft, #f6f6f6); border-radius: 12px; padding: 12px; margin: 12px 0; }
+.recommend .heading button, .recommend .row button { flex: 0 0 auto; }
+.recommendInfo { min-width: 0; overflow-wrap: anywhere; }
+.recommendInfo small { display: block; margin-top: 2px; }
 .recommend .row { border-top: 1px solid var(--wallet-border, #e8e8e8); margin-top: 8px; }
 .accountRow { display: flex; width: 100%; justify-content: space-between; gap: 10px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--wallet-border, #eee); background: transparent; text-align: left; }
 .accountRow button { border: 0; background: transparent; text-align: left; padding: 4px 0; color: inherit; }
@@ -10,8 +13,10 @@
 .editor { display: grid; gap: 12px; margin: 12px 0; }
 .editor label { display: grid; gap: 6px; color: var(--wallet-secondary, #555); font-size: 11.5px; }
 .editor input, .editor select { width: 100%; box-sizing: border-box; }
-.swatches { display: flex; justify-content: flex-end; gap: 7px; }
-.swatches button { width: 36px; height: 36px; border: 0; background: transparent; display: grid; place-items: center; }
+.swatches { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 2px 0 8px; }
+.swatches b { flex: 0 0 auto; font-size: calc(13px * var(--app-text-scale, 1)); font-weight: 550; }
+.swatches > div { display: flex; align-items: center; gap: 2px; }
+.swatches button { width: 36px; height: 40px; border: 0; background: transparent; display: grid; place-items: center; }
 .swatches button span { width: 23px; height: 23px; border-radius: 50%; box-shadow: inset 0 1px 2px #fff7, inset 0 0 1px #131916a1; }
 .swatches button[aria-pressed="true"] span { outline: 1.6px solid #313f39; outline-offset: 2px; }
 .swatches [data-finish="black"] { background: linear-gradient(125deg,#515155,#121412); }
@@ -36,3 +41,5 @@
 .entryRow { width:100%; border:0; background:transparent; color:inherit; text-align:left; }
 .entryRow b { max-width:48%; overflow-wrap:anywhere; text-align:right; }
 .entryRow:active { background:var(--wallet-soft,#efede8); }
+
+@media (max-width: 352px) { .swatches button { width: 30px; } .swatches button span { width: 21px; height: 21px; } }

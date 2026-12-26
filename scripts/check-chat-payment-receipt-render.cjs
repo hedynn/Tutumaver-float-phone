@@ -95,6 +95,17 @@ assert.doesNotMatch(sample("income","收入",300),/报销单/);
 assert.match(sample("service","冬衣洗护",-58,{project:"冬装 2 件",orderNo:"0726",pickup:"12月18日"}),/服务单号.*0726.*取件时间.*送洗衣物/);
 assert.match(sample("dining","面馆",-64,{items:[{name:"鸡丝面",qty:2,unitPrice:32}]}),/鸡丝面.*¥64.00.*合计 2 件/);
 assert.match(sample("repayment","信用卡还款",-50,{to:"信用卡"}),/本次还款合计.*还款对象/);
+// The letter text hierarchy is the only visual change. Keep the established
+// envelope fold, paper texture, amount and footer layout intact.
+for (const html of [transfer, packet, group]) {
+  assert.match(html, /class="personalLetter"/);
+  assert.match(html, /class="personalNote"/);
+  assert.match(html, /class="personalSignoff"/);
+}
+const letterCss = fs.readFileSync(path.join(root,"components/chat/wallet-transaction-receipt.module.css"),"utf8");
+assert.match(letterCss, /\.personalNote\s*\{[^}]*text-align:left;[^}]*font-size:19px/);
+assert.match(letterCss, /\.personalBody\s*\{[^}]*padding:18px 18px 29px;[^}]*linear-gradient\(178deg,transparent 54%,#59442e09 60%,#fff9 61%,transparent 67%\)/);
+assert.match(letterCss, /\.personalFooter\s*\{[^}]*margin-top:-25px;[^}]*clip-path:polygon\(0 0,50% 22px,100% 0,100% 100%,0 100%\)/);
 console.log("Chat payment receipt projection rendering and generic fallback: PASS");
 
 if (process.argv.includes("--browser")) (async () => {
