@@ -7,6 +7,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronRight, ChevronUp, FileText, Puzzle, ScrollText, Settings2, Download } from "lucide-react";
 import { PageShell } from "@/components/ui/page-shell";
+import { ConfirmDialog } from "@/components/ui/modal";
+import { useIOSControls } from "@/lib/system-style";
 import { Toggle } from "@/components/ui/form";
 import type { ChatPluginSettingField, InstalledChatPlugin } from "@/lib/chat-plugin-types";
 import {
@@ -25,6 +27,10 @@ import { ChatPluginSlot } from "@/components/chat/chat-plugin-slot";
 import { CHAT_PLUGIN_FULL_DOC } from "@/lib/chat-plugin-docs";
 
 const INSTALL_WARNING = "插件将与应用本身拥有相同的能力（包括访问你的 API 配置与全部聊天数据）。只安装你信任来源的插件。确认安装吗？";
+
+function uninstallNotice(legacy: boolean) {
+    return legacy ? "仅清除旧插件及其副本，系统中的设置与记录会保留。" : "卸载会清除该插件的配置与数据。如需保留配置，请选择更新。";
+}
 
 function iconWrap(color: string) {
     return { background: `color-mix(in srgb, ${color} 15%, transparent)`, color } as const;
@@ -149,6 +155,8 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
         setConfirmDeleteId(null);
     };
 
+    const ios = useIOSControls();
+    const pending = plugins.find(p => p.manifest.id === confirmDeleteId);
     const statusText = safeMode
         ? "安全模式 · 插件全部未加载"
         : runtimeState.started
@@ -157,8 +165,11 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
     const statusColor = safeMode ? "#f59e0b" : runtimeState.started ? "var(--c-success)" : "var(--c-icon)";
 
     return (
-        <PageShell title="扩展插件" onBack={onBack} className="absolute inset-0 z-[100]">
-            <div className="page-menu" style={{ paddingBottom: 40 }}>
+        <PageShell systemSettings title="扩展插件" onBack={onBack} className="absolute inset-0 z-[100]">
+            {ios && pending && <ConfirmDialog title={`卸载“${pending.manifest.name}”？`}
+                variant="danger" confirmLabel="卸载" message={uninstallNotice(pending.manifest.id === LETTERS_ID)}
+                onCancel={() => setConfirmDeleteId(null)} onConfirm={() => handleDelete(pending.manifest.id)} />}
+            <div className="page-menu plugin-settings-menu" style={{ paddingBottom: 40 }}>
 
                 {/* 安全模式 */}
                 {safeMode && (
@@ -267,17 +278,16 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
                                                 <span className="menu-desc" style={{ color: updateHint.ok ? "var(--c-success)" : "var(--c-danger)" }}>{updateHint.text}</span>
                                             </div>
                                         )}
-                                        {confirmDeleteId === p.manifest.id && (
+                                        {!ios && confirmDeleteId === p.manifest.id && (
                                             <div style={{ padding: "10px 16px 0" }}>
-                                                <span className="menu-desc" style={{ color: "var(--c-danger)" }}>{legacy ? "仅清除旧插件及其副本，系统中的设置与记录会保留。" : "卸载将清除该插件的配置与数据；只是升级请点「更新」，配置会保留"}</span>
+                                                <span className="menu-desc" style={{ color: "var(--c-danger)" }}>{uninstallNotice(legacy)}</span>
                                             </div>
                                         )}
 
                                         {/* 底部：更新 + 卸载，双按钮撑满一排。更新 = 直接选新版 .js 文件 */}
-                                        <div style={{ display: "flex", gap: 10, padding: "12px 16px 14px" }}>
+                                        <div className="plugin-controls">
                                             {!legacy && <button
                                                 className="ui-btn ui-btn-outline"
-                                                style={{ flex: 1, minHeight: 40, fontWeight: 600 }}
                                                 disabled={updating}
                                                 onClick={() => {
                                                     setConfirmDeleteId(null);
@@ -288,13 +298,12 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
                                                 {updating ? "更新中…" : "更新"}
                                             </button>}
                                             <button
-                                                className={`ui-btn ${confirmDeleteId === p.manifest.id ? "ui-btn-danger" : "ui-btn-outline"}`}
-                                                style={{ flex: 1, minHeight: 40, fontWeight: 600, ...(confirmDeleteId === p.manifest.id ? {} : { color: "var(--c-danger)", borderColor: "color-mix(in srgb, var(--c-danger) 45%, transparent)" }) }}
+                                                className={`ui-btn ${!ios && confirmDeleteId === p.manifest.id ? "ui-btn-danger" : "ui-btn-outline"}`}
                                                 disabled={legacy && !lettersConfig()?.migrated}
                                                 onClick={() => handleDelete(p.manifest.id)}
-                                                onBlur={() => setConfirmDeleteId(null)}
+                                                onBlur={ios ? undefined : () => setConfirmDeleteId(null)}
                                             >
-                                                {confirmDeleteId === p.manifest.id ? "确认卸载" : "卸载"}
+                                                {!ios && confirmDeleteId === p.manifest.id ? "确认卸载" : "卸载"}
                                             </button>
                                         </div>
                                     </div>

@@ -1,11 +1,10 @@
 "use client";
+import { ConfigList } from "./config-list";
 
-import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
-import type { ReactNode } from "react";
 import { useState, useEffect, useCallback, useContext } from "react";
-import { Plus, User, AlertCircle, Camera, Link } from "lucide-react";
+import { Plus, User, AlertCircle, Camera, Link, X, Check } from "lucide-react";
 import { SettingsContext } from "../phone-settings-app";
-import { loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
+import { defaultIdentityId, loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
 import { Input } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/modal";
 
@@ -21,9 +20,9 @@ export type UserIdentity = {
     closeSettings?: string;
 };
 
-const DEFAULT_IDENTITIES: UserIdentity[] = [
+const createDefaultIdentities = (): UserIdentity[] => [
     {
-        id: "identity-1",
+        id: defaultIdentityId(1),
         name: "李斯特",
         bio: "一个普通的上班族，喜欢在周末去咖啡馆看书。",
         gender: "男",
@@ -32,7 +31,7 @@ const DEFAULT_IDENTITIES: UserIdentity[] = [
         customSettings: "性格温和，说话带有一点理性逻辑。",
     },
     {
-        id: "identity-2",
+        id: defaultIdentityId(2),
         name: "匿名用户",
         bio: "神秘的过客。",
         gender: "保密",
@@ -64,7 +63,7 @@ function fileToDataUrl(file: File, maxSize = 400, quality = 0.8): Promise<string
     });
 }
 
-export function UserIdentitySettings({ accountSection, accountFooter }: { accountSection?: ReactNode; accountFooter?: ReactNode } = {}) {
+export function UserIdentitySettings() {
     const { setSubpageRightAction } = useContext(SettingsContext);
     const [identities, setIdentitiesRaw] = useState<UserIdentity[]>([]);
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -76,8 +75,9 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
         if (saved.length > 0) {
             setIdentitiesRaw(saved);
         } else {
-            setIdentitiesRaw(DEFAULT_IDENTITIES);
-            saveUserIdentities(DEFAULT_IDENTITIES);
+            const defaults = createDefaultIdentities();
+            setIdentitiesRaw(defaults);
+            saveUserIdentities(defaults);
         }
     }, []);
 
@@ -106,9 +106,10 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
         setSubpageRightAction("identity",
             <button
                 onClick={addIdentity}
-                type="button" className="native-settings-add" title="新增身份" aria-label="新增身份"
+                className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
             >
-                <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
+                <Plus size={15} strokeWidth={1.8} />
+                <span>新增身份</span>
             </button>
         );
         return () => setSubpageRightAction("identity", null);
@@ -129,7 +130,9 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
 
     return (
         <div className="flex flex-col gap-6">
-            {accountSection}
+            <div className="flex items-center">
+                <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">User Identity</h2>
+            </div>
 
             {identities.length === 0 ? (
                 <div className="ui-empty">
@@ -145,24 +148,17 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
                     </button>
                 </div>
             ) : (
-                <SettingsGroup title="身份卡片">
-                    {identities.map(identity => (
-                        <SettingsRecordRow key={identity.id} accessibleLabel={identity.name || "未命名身份"} label={identity.name || "未命名身份"}
-                            description={identity.occupation || identity.bio || identity.gender || "未填写身份信息"} icon={<span className="native-identity-avatar">{identity.avatarUrl ? <img src={identity.avatarUrl} alt="" /> : <User size={19} />}</span>}
-                            onOpen={() => setEditingId(identity.id)} onRemove={() => setConfirmDeleteId(identity.id)} />
-                    ))}
-                </SettingsGroup>
+                <ConfigList edit={setEditingId} requestDelete={setConfirmDeleteId}
+                    items={identities.map(c => ({id:c.id, name:c.name || "未命名身份", detail:c.occupation || c.bio || c.gender || "未填写身份信息", avatar:c.avatarUrl || null}))} />
             )}
-
-            {accountFooter}
 
             {editingId && (
                 <div className="modal-overlay modal-overlay-bottom">
-                    <div className="modal-sheet user-identity-dialog native-settings-editor" role="dialog" aria-modal="true" aria-label={isNewIdentity ? "添加身份" : "编辑身份"} data-ui="modal-sheet">
+                    <div className="modal-sheet user-identity-dialog" data-ui="modal-sheet">
                         <div className="modal-header" data-ui="modal-header">
-                            <button onClick={() => { if (isNewIdentity && editingId) removeIdentity(editingId); setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted" aria-label="取消">取消</button>
+                            <button onClick={() => { if (isNewIdentity && editingId) removeIdentity(editingId); setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted"><X size={18} /></button>
                             <span className="modal-header-title">{isNewIdentity ? "添加身份" : "编辑身份"}</span>
-                            <button onClick={() => { setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action" aria-label="完成">完成</button>
+                            <button onClick={() => { setIsNewIdentity(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action"><Check size={18} /></button>
                         </div>
 
                         <div className="modal-body hide-scrollbar flex flex-col gap-4 pb-10" data-ui="modal-body">
@@ -218,7 +214,7 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
 
                                         <div className="flex gap-3">
                                             <div className="flex flex-col gap-1 flex-1 min-w-0">
-                                                <label className="menu-desc ml-1">名字</label>
+                                                <label className="menu-desc ml-1">名字 (Name)</label>
                                                 <Input
                                                     type="text"
                                                     value={identity.name}
@@ -244,7 +240,7 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
 
                                         <div className="flex gap-3">
                                             <div className="flex flex-col gap-1 flex-1 min-w-0">
-                                                <label className="menu-desc ml-1">年龄</label>
+                                                <label className="menu-desc ml-1">年龄 (Age)</label>
                                                 <input
                                                     type="text"
                                                     value={identity.age}
@@ -254,7 +250,7 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
                                                 />
                                             </div>
                                             <div className="flex flex-col gap-1 flex-1 min-w-0">
-                                                <label className="menu-desc ml-1">职业</label>
+                                                <label className="menu-desc ml-1">职业 (Occupation)</label>
                                                 <input
                                                     type="text"
                                                     value={identity.occupation}
@@ -300,7 +296,7 @@ export function UserIdentitySettings({ accountSection, accountFooter }: { accoun
 
             {confirmDeleteId && (
                 <ConfirmDialog
-                    title={`删除“${identities.find(item => item.id === confirmDeleteId)?.name || "此身份"}”？`}
+                    title="确认删除？"
                     message="删除身份卡片后无法恢复。是否继续？"
                     icon={AlertCircle}
                     variant="danger"

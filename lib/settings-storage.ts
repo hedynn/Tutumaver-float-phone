@@ -90,6 +90,7 @@ const BINDINGS_KEY = "ai_phone_bindings_v1";
 const FOLLOW_UP_CONFIG_KEY = "ai_phone_follow_up_config_v1";
 const CHAT_SEND_CONFIG_KEY = "ai_phone_chat_send_config_v1";
 const USER_IDENTITIES_KEY = "ai_phone_user_identities_v1";
+const IDENTITY_SEED_KEY = "ai_phone_identity_seed_v1";
 
 // Legacy key for migration
 const LEGACY_OVERRIDES_KEY = "ai_phone_char_settings_v1";
@@ -100,6 +101,7 @@ registerKvMigration(BINDINGS_KEY);
 registerKvMigration(FOLLOW_UP_CONFIG_KEY);
 registerKvMigration(CHAT_SEND_CONFIG_KEY);
 registerKvMigration(USER_IDENTITIES_KEY);
+registerKvMigration(IDENTITY_SEED_KEY);
 registerKvMigration(LEGACY_OVERRIDES_KEY);
 
 // --- Helpers ---
@@ -1305,8 +1307,17 @@ export function loadUserIdentities(): UserIdentity[] {
     }
 }
 
+// Settings creates its two example profiles lazily. Once the last identity
+// is deleted, replacement profiles must not reopen that person's records.
+export function defaultIdentityId(slot: 1 | 2 = 1): string {
+    return (kvGet(IDENTITY_SEED_KEY) || "identity") + "-" + slot;
+}
+
 export function saveUserIdentities(identities: UserIdentity[]): void {
     if (typeof window === "undefined") return;
+    if (identities.length === 0 && loadUserIdentities().length > 0) {
+        kvSet(IDENTITY_SEED_KEY, generateId("identity"));
+    }
     kvSet(USER_IDENTITIES_KEY, JSON.stringify(identities));
     window.dispatchEvent(new CustomEvent(USER_IDENTITIES_UPDATED_EVENT));
 }
@@ -1318,6 +1329,21 @@ export const USER_IDENTITIES_UPDATED_EVENT = "user-identities-updated";
  *   global defaults → APP defaults → character defaults → character APP overrides.
  * Falls back to first identity if binding has no userIdentityId set.
  */
+/** Read-only owner lookup without binding migration or knowledge changes. */
+export function peekGlobalIdentity(): UserIdentity | undefined {
+    const identities = loadUserIdentities();
+    if (!Array.isArray(identities)) return undefined;
+    try {
+        const raw = kvGet(BINDINGS_KEY);
+        const bound = raw ? (JSON.parse(raw) as Partial<BindingConfig>).globalDefaults?.userIdentityId : undefined;
+        return identities.find(item => item.id === bound) || identities[0];
+    } catch { return identities[0]; }
+}
+
+export function peekGlobalWalletIdentityId(): string | undefined {
+    return peekGlobalIdentity()?.id;
+}
+
 export function resolveUserIdentity(characterId?: string, appId?: string): UserIdentity | null {
     const identities = loadUserIdentities();
     if (identities.length === 0) return null;

@@ -10,7 +10,7 @@ require("fake-indexeddb/auto");
     plugins: [{ name: "test-entry", setup(build) {
       build.onLoad({ filter: /\/lib\/time-letters\.js$/ }, args => {
         const raw = fs.readFileSync(args.path, "utf8");
-        const contents = raw.replace(/return\s*\{\s*mount,\s*openRoom,/, "return { drainUnifiedTaskQueue, completeNativeReply, releaseFailedNativeReply, mergeDuplicateEvents, hostChatGenerationSessions, mount, openRoom,");
+        const contents = raw.replace(/return\s*\{\s*mount,\s*openRoom,/, "return { drainUnifiedTaskQueue, completeNativeReply, releaseFailedNativeReply, mergeDuplicateEvents, startCommitmentRecovery, hostChatGenerationSessions, mount, openRoom,");
         assert.notEqual(raw, contents);
         return { contents, loader: "js" };
       });
@@ -60,7 +60,7 @@ require("fake-indexeddb/auto");
       sentAt: due + 100, sentMessageId: "p2", followUpStatus: "sent", followUpSentAt: later + 100,
       followUpRequestId: "F", replyDeliveries: deliveries(), ...options
     };
-    state.events.push(event, { ...event, id: "eventB", sessionId: b, status: "sent", followUpStatus: "sent" });
+    state.events.push(event, { ...event, id: "eventB", sessionId: b, status: "sent", followUpStatus: "sent", deletedReplyReplays: undefined });
     const source = make("source", due - 1_800_000);
     const primary = [make("p1", due, "P", "PB"), make("p2", due, "P", "PB")];
     const followup = [make("f1", later, "F", "FB"), make("f2", later, "F", "FB")];
@@ -96,7 +96,7 @@ require("fake-indexeddb/auto");
       for (const t of timers.slice()) if (t.active && t.ms === ms) { t.active = false; t.callback(); }
     }
     function signal(m, suppressReplay = false) { engine.deleted({
-      id: m.id, sessionId: m.sessionId, role: m.role, responseBatchId: m.responseBatchId, lettersRequestId: m.lettersRequestId, suppressReplay
+      id: m.id, sessionId: m.sessionId, role: m.role, createdAt: m.createdAt, responseBatchId: m.responseBatchId, lettersRequestId: m.lettersRequestId, suppressReplay
     }); }
     function eraseWithOptions(ids, suppressReplay = false) {
       const deleted = messages.filter(m => ids.includes(m.id));
@@ -107,10 +107,12 @@ require("fake-indexeddb/auto");
     const erase = (...ids) => eraseWithOptions(ids);
     const retryRemoves = (...ids) => eraseWithOptions(ids, true);
     const drain = () => engine.drainUnifiedTaskQueue("delete test");
-    const finish = () => {
+    const finish = (usePersistHook = false) => {
       const p = read().pendingNativeReplies[a];
       assert(p);
-      const m = make("restored-" + handles.length, p.scheduledAt, p.requestId, "restored-batch-" + handles.length);
+      const proposed = make("restored-" + handles.length, usePersistHook ? clock : p.scheduledAt, p.requestId, "restored-batch-" + handles.length);
+      const m = usePersistHook ? engine.beforePersist({message:proposed}).message : proposed;
+      if (usePersistHook) assert.equal(Date.parse(m.createdAt), p.scheduledAt, "timestamp override must match prompt plan");
       messages.push(m);
       assert(engine.completeNativeReply(m));
       engine.hostChatGenerationSessions.delete(a);
@@ -170,6 +172,108 @@ require("fake-indexeddb/auto");
     assert.deepEqual(x.handles.map(h => h.phase), ["primary","followup"]);
     assert(x.handles[0].scheduledAt < x.handles[1].scheduledAt);
     assert.equal(x.row().followUpStatus, "sent");
+  });
+  // A first deletion can be reconciled before the next manual deletion from
+  // the same suffix. Temporary tail alignment must never erase the original.
+  await scenario("sequentialSuffixDeletion", {}, async x => {
+    x.messages.pop(); // no unrelated later bubble
+    x.erase("p1","p2"); await x.drain();
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt), [later+1]);
+    const restored=x.finish(true);
+    assert.equal(x.row().replyDeliveries.primary.scheduledAt,later+1);
+    assert.equal(x.row().replyDeliveries.primary.originalScheduledAt,due);
+    x.erase(restored.id,"f1","f2");
+    assert.equal(x.row().deletedReplyReplays.primary.originalScheduledAt,due);
+    assert.equal(x.row().deletedReplyReplays.followup.originalScheduledAt,later);
+    await x.drain(); x.finish(true); await x.drain(); x.finish(true); await x.drain();
+    assert.deepEqual(x.handles.map(h=>[h.phase,h.scheduledAt]),
+      [["primary",later+1],["primary",due],["followup",later]]);
+    assert.deepEqual(x.messages.map(m=>Date.parse(m.createdAt)),[due-1_800_000,due,later]);
+    assert.equal(x.row().replyDeliveries.primary.originalScheduledAt,due);
+    assert.equal(x.row().replyDeliveries.followup.originalScheduledAt,later);
+    assert.equal(x.row().dueAt,due);
+    assert(x.seen[1].messages.some(m=>String(m.content).includes("当前系统时间：2026年12月15日10:00")));
+    assert(x.seen[2].messages.some(m=>String(m.content).includes("当前系统时间：2026年12月15日10:30")));
+    x.signal(restored);x.signal(x.followup[0]);x.flush(350);await x.drain();
+    assert.equal(x.handles.length,3,"old deleted-delivery notifications must not cause extra request");
+  });
+  await scenario("sequentialSuffixBeforeDispatch", {}, async x=>{
+    x.messages.pop();
+    x.erase("p1","p2");
+    assert.equal(x.row().deletedReplyReplays.primary.scheduledAt,later+1);
+    x.erase("f1","f2");await x.drain();
+    assert.equal(x.handles.length,0,"recalculate the now-cleared suffix before making a model request");
+    await x.drain();x.finish(true);await x.drain();x.finish(true);await x.drain();
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[due,later]);
+  });
+  await scenario("knownLegacyShiftedPrimary", {
+    replyDeliveries:{
+      primary:{requestId:"P",batchId:"PB",messageIds:["p1","p2"],scheduledAt:later+1},
+      followup:{requestId:"F",batchId:"FB",messageIds:["f1","f2"],scheduledAt:later}
+    }
+  }, async x=>{
+    x.messages.pop();
+    x.primary.forEach(m=>m.createdAt=new Date(later+1).toISOString());
+    x.erase("p1","p2","f1","f2");await x.drain();x.finish(true);await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[due,later]);
+  });
+  await scenario("ambiguousMergedLegacyPrimary", {
+    mergedEventIds:["other"],
+    replyDeliveries:{
+      primary:{requestId:"P",batchId:"PB",messageIds:["p1","p2"],scheduledAt:later+1},
+      followup:{requestId:"F",batchId:"FB",messageIds:["f1","f2"],scheduledAt:later}
+    }
+  }, async x=>{
+    x.messages.pop();x.primary.forEach(m=>m.createdAt=new Date(later+1).toISOString());
+    x.erase("p1","p2","f1","f2");await x.drain();x.finish(true);await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[later+1,later+2],"do not invent primary slot for merged legacy event");
+  });
+  await scenario("legacyFollowupRecordedTime", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();
+    x.read().roleSettings["character:"+x.a+"char"].followUpThresholdMinutes=90;
+    x.erase("f1","f2");await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[later],"legacy exact deleted-bubble time beats today's threshold");
+    assert.equal(x.row().replyDeliveries.followup.originalScheduledAt,later);
+  });
+  await scenario("legacyFollowupAmbiguousTime", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();x.followup[1].createdAt=new Date(later+1).toISOString();
+    x.erase("f1","f2");await x.drain();
+    assert.equal(x.handles.length,0,"conflicting deleted timestamps must not be replaced by a guessed threshold");
+  });
+  await scenario("legacyFollowupPartialThenComplete", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();x.erase("f1");await x.drain();
+    assert.equal(x.handles.length,0);
+    assert.equal(x.row().replyDeliveries.followup.originalScheduledAt,later);
+    x.erase("f2");await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[later]);
+  });
+  await scenario("legacyFollowupPartialAmbiguousTime", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();x.followup[1].createdAt=new Date(later+1).toISOString();
+    x.erase("f1");await x.drain();assert.equal(x.handles.length,0);
+    assert(x.row().replyDeliveries.followup.legacyTimeUnverified);
+    x.erase("f2");await x.drain();
+    assert.equal(x.handles.length,0,"do not forget earlier timestamp conflict when the remaining part is deleted");
+  });
+  await scenario("legacyFollowupUnknownTime", {replyDeliveries:undefined}, async x=>{
+    x.messages.pop();x.followup.forEach(m=>delete m.createdAt);
+    x.erase("f1","f2");await x.drain();
+    assert.equal(x.handles.length,0,"no proven old timestamp means no automatic replay");
+  });
+  await scenario("legacyAlreadyQueuedShiftedPrimary", {
+    replyDeliveries:{
+      primary:{requestId:"P",batchId:"PB",messageIds:["p1","p2"],scheduledAt:later+1},
+      followup:{requestId:"F",batchId:"FB",messageIds:["f1","f2"],scheduledAt:later}
+    },
+    deletedReplyReplays:{
+      primary:{status:"queued",scheduledAt:later+1,originalScheduledAt:later+1},
+      followup:{status:"queued",scheduledAt:later,originalScheduledAt:later}
+    }
+  }, async x=>{
+    x.messages.splice(1);
+    await x.drain();assert.equal(x.handles.length,0,"recompute old shifted queued plan before dispatch");
+    assert.equal(x.row().deletedReplyReplays.primary.originalScheduledAt,due);
+    await x.drain();x.finish(true);await x.drain();x.finish(true);
+    assert.deepEqual(x.handles.map(h=>h.scheduledAt),[due,later]);
   });
   await scenario("legacy", { replyDeliveries: undefined }, async x => {
     x.erase("p2");
@@ -280,6 +384,145 @@ require("fake-indexeddb/auto");
     x.engine.hostChatGenerationSessions.delete(x.a);
     await x.drain();
     assert.equal(x.handles.length,2,"unsent follow-up cannot jump a failed primary reissue");
+  });
+  const undelivered = {
+    status:"pending", sentAt:undefined, sentMessageId:undefined,
+    replyDeliveries:undefined, followUpStatus:"waiting", followUpSentAt:undefined, followUpRequestId:undefined
+  };
+  await scenario("blockedDraft", undelivered, async x => {
+    x.messages.splice(1);
+    await x.drain();
+    assert.equal(x.handles.length,1);
+    const requestId=x.handles[0].id;
+    x.engine.replyBlocked({sessionId:x.a,requestId:"not-this-request"});
+    assert.equal(x.read().pendingNativeReplies[x.a].requestId,requestId);
+    x.engine.replyBlocked({sessionId:x.a,requestId});
+    assert.equal(x.read().pendingNativeReplies[x.a],undefined);
+    assert.equal(x.row().status,"pending","original event remains available for manual recovery");
+    assert.equal(x.row().replyOutputBlockedAt,Date.now());
+    assert.equal(x.row().retryAfter,0);
+    x.time(later+600_000);
+    await x.drain();
+    assert.equal(x.handles.length,1,"scheduler must not reroll quarantined output");
+    assert.equal(x.engine.startCommitmentRecovery("eventA"),true);
+    assert.equal(x.handles[1].purpose,"commitment_recovery");
+    x.finish();
+    assert.equal(x.row().status,"sent");
+    assert.equal(x.row().replyOutputBlockedAt,undefined,"successful manual recovery clears the old block");
+  });
+  await scenario("blockedDraftAfterDelivery", {...undelivered,followUpStatus:"skipped_disabled"}, async x => {
+    x.messages.splice(1);
+    await x.drain();
+    const requestId=x.handles[0].id;
+    const proposed=x.make("valid-first-bubble",later+300_000,requestId,"mixed-batch");
+    const {message}=x.engine.beforePersist({message:proposed});
+    x.messages.push(message);
+    await x.engine.persisted({message});
+    x.engine.replyBlocked({sessionId:x.a,requestId});
+    assert.equal(x.read().pendingNativeReplies[x.a].lastMessage.id,message.id,"do not abandon a partially delivered turn");
+    x.time(later+306_000); x.flush(5100);
+    assert.equal(x.row().status,"sent");
+    assert.equal(x.row().replyOutputBlockedAt,undefined);
+    await x.drain();
+    assert.equal(x.handles.length,1);
+  });
+  await scenario("transportFailureStillRetries", undelivered, async x => {
+    x.messages.splice(1);
+    await x.drain();
+    const requestId=x.handles[0].id;
+    x.engine.replyFailed({sessionId:x.a,requestId,errorMessageId:"mock-error"});
+    assert.equal(x.row().replyOutputBlockedAt,undefined);
+    assert.ok(x.row().retryAfter>Date.now());
+    x.time(later+600_000);
+    await x.drain();
+    assert.equal(x.handles.length,2,"network and other ordinary failures still retry");
+  });
+  await scenario("blockedDraftFollowup", {
+    followUpStatus:"waiting",followUpSentAt:undefined,followUpRequestId:undefined,
+  }, async x => {
+    x.messages.splice(3);
+    await x.drain();
+    assert.equal(x.handles[0].purpose,"commitment_followup");
+    x.engine.replyBlocked({sessionId:x.a,requestId:x.handles[0].id});
+    assert.equal(x.row().status,"sent","fulfilled primary remains fulfilled");
+    assert.equal(x.row().followUpStatus,"blocked_output");
+    x.time(later+600_000);
+    await x.drain();
+    assert.equal(x.handles.length,1);
+  });
+  await scenario("blockedProactiveNextCycle", {}, async x => {
+    x.read().roleSettings["character:"+x.a+"char"].proactiveIntervalRange="1-1";
+    x.read().sessions[x.a]={proactiveBaseAt:later,lastAssistantActivityAt:later};
+    x.time(later+3_900_000);
+    await x.drain();
+    assert.equal(x.handles[0].purpose,"proactive");
+    const blocked=x.handles[0];
+    const previous=x.read().sessions[x.a].lastAssistantActivityAt;
+    x.engine.replyBlocked({sessionId:x.a,requestId:blocked.id});
+    const scheduled=x.read().sessions[x.a];
+    assert.equal(scheduled.lastAssistantActivityAt,previous,"do not invent a sent bubble");
+    assert.equal(scheduled.proactiveRetryAfter,0);
+    assert.ok(scheduled.nextProactiveAt>blocked.scheduledAt);
+    x.time(scheduled.nextProactiveAt-1);
+    await x.drain();
+    assert.equal(x.handles.length,1,"no catch-up of the quarantined proactive contact");
+    x.time(scheduled.nextProactiveAt+1);
+    await x.drain();
+    assert.equal(x.handles.length,2,"regular scheduling is not disabled");
+    assert.equal(x.handles[1].scheduledAt,scheduled.nextProactiveAt);
+  });
+  for (const offset of [0,60_000]) {
+    await scenario("blockedDuplicate"+offset, undelivered, async x => {
+      x.messages.splice(1);
+      await x.drain();
+      x.engine.replyBlocked({sessionId:x.a,requestId:x.handles[0].id});
+      const state=x.read(), blocked=x.row(), blockedAt=blocked.replyOutputBlockedAt;
+      blocked.createdAt=due-50_000;
+      state.events.push({...blocked,id:"older",createdAt:due-60_000,dueAt:due+offset,
+        replyOutputBlockedAt:undefined,lastError:""});
+      assert.equal(x.engine.mergeDuplicateEvents(state),1);
+      const merged=state.events.find(event=>event.id==="older");
+      assert.equal(merged.dueAt,due,"the newer record still owns the chosen due time");
+      assert.equal(merged.replyOutputBlockedAt,blockedAt,"older canonical ID retains the unresolved draft block");
+      assert.match(merged.lastError,/未自动重试/);
+      await x.drain();
+      assert.equal(x.handles.length,1,"merging old history cannot resubmit the blocked occurrence");
+    });
+  }
+  for (const confirmedRevision of [false,true]) {
+    await scenario("blockedRetiming"+confirmedRevision, undelivered, async x => {
+      x.messages.splice(1);
+      await x.drain();
+      x.engine.replyBlocked({sessionId:x.a,requestId:x.handles[0].id});
+      const state=x.read(), blocked=x.row();
+      blocked.createdAt=due-60_000;
+      state.events.push({...blocked,id:"newer",createdAt:due-40_000,dueAt:due+60_000,
+        previousDueAt:confirmedRevision ? due : undefined,timeRevisionAt:confirmedRevision ? due-30_000 : undefined,
+        replyOutputBlockedAt:undefined,lastError:""});
+      assert.equal(x.engine.mergeDuplicateEvents(state),1);
+      assert.equal(x.row().dueAt,due+60_000);
+      assert.equal(Boolean(x.row().replyOutputBlockedAt),!confirmedRevision);
+      await x.drain();
+      assert.equal(x.handles.length,confirmedRevision ? 2 : 1);
+      if (confirmedRevision) assert.equal(x.handles[1].scheduledAt,due+60_000,"only the new explicitly confirmed time is dispatched");
+    });
+  }
+  await scenario("blockedFollowupDuplicate", {
+    followUpStatus:"waiting",followUpSentAt:undefined,followUpRequestId:undefined
+  }, async x => {
+    x.messages.splice(3);
+    await x.drain();
+    assert.equal(x.handles[0].purpose,"commitment_followup");
+    x.engine.replyBlocked({sessionId:x.a,requestId:x.handles[0].id});
+    const state=x.read(), blocked=x.row();
+    blocked.createdAt=due-50_000;
+    state.events.push({...blocked,id:"older",createdAt:due-60_000,followUpStatus:"waiting",followUpLastError:""});
+    assert.equal(x.engine.mergeDuplicateEvents(state),1);
+    const merged=state.events.find(event=>event.id==="older");
+    assert.equal(merged.status,"sent");
+    assert.equal(merged.followUpStatus,"blocked_output");
+    await x.drain();
+    assert.equal(x.handles.length,1);
   });
   await scenario("retryRemoves", {}, async x => {
     x.retryRemoves("p1","p2","f1","f2");

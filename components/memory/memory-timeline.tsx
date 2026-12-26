@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { memoryTimelineText } from "@/lib/prose-paragraph-display";
 import type { NativeTimelineEntry } from "@/lib/short-term-assembler";
 import { buildTwoLevelMomentThreads } from "@/lib/moments-comment-threading";
 import { findStickerByName } from "@/lib/sticker-data";
@@ -107,7 +108,7 @@ type TimelineCluster = {
    ================================================================ */
 
 function parseEntry(evt: NativeTimelineEntry, userName: string): ParsedEntry | null {
-    const content = evt.content;
+    const content = memoryTimelineText(evt);
     if(evt.dialogue){const d=evt.dialogue;const labels:Record<string,string>={ytb:'YouTube 私信',twitter:'X 私信',sms:'短信',phone:'电话',netflix:'Netflix 观影',xiaohongshu:'小红书私信'};return {type:'chat',id:evt.id,timestamp:evt.timestamp,sender:d.sender,isUser:d.isUser,message:d.original+(d.translated?'\n'+d.translated:''),sourceApp:evt.sourceApp,sourceLabel:labels[evt.sourceApp]||evt.sourceApp,memoryStream:evt.memoryStream};}
 
     // System message: [私聊 ...] message
@@ -123,7 +124,7 @@ function parseEntry(evt: NativeTimelineEntry, userName: string): ParsedEntry | n
 
     // Offline chat projections are summarized events, not raw chat turns.
     if (evt.sourceApp === "chat" && evt.sourceDetail === "chat_offline") {
-        const stripped = content.replace(/^\[(?:事件|线下)(?: [^\]]+)?\]\s*/, "");
+        const stripped = evt.displaySummary !== undefined ? content : content.replace(/^\[(?:事件|线下)(?: [^\]]+)?\]\s*/, "");
         return {
             type: "projection",
             id: evt.id,
@@ -190,7 +191,7 @@ function parseEntry(evt: NativeTimelineEntry, userName: string): ParsedEntry | n
     if (evt.sourceApp === "story" || evt.sourceApp === "vn" || evt.sourceApp === "map" || evt.sourceApp === "game" || evt.sourceApp === "xiaohongshu" || evt.sourceApp === "checkphone" || evt.sourceApp === "interview_magazine" || evt.sourceApp === "cocreate" || (evt.sourceApp === "diary" && (evt.sourceDetail === "diary_entry" || evt.sourceDetail === "notewall"))) {
         const source = evt.sourceApp as "story" | "vn" | "map" | "game" | "diary" | "xiaohongshu" | "interview_magazine" | "cocreate" | "checkphone";
         const label = source === "story" ? "剧情" : source === "vn" ? "漫卷" : source === "map" ? "冒险" : source === "game" ? "小游戏" : source === "xiaohongshu" ? "小红书" : source === "checkphone" ? "查手机" : source === "interview_magazine" ? "访谈" : source === "cocreate" ? "共创" : evt.sourceDetail === "diary_entry" ? "日记" : "便签墙";
-        const stripped = content.replace(/^\[(?:事件|剧情|漫卷|梦境|跑团游戏|小游戏|日记|便签墙|小红书|查手机|访谈|共创)(?: [^\]]+)?\]\s*/, "");
+        const stripped = evt.displaySummary !== undefined ? content : content.replace(/^\[(?:事件|剧情|漫卷|梦境|跑团游戏|小游戏|日记|便签墙|小红书|查手机|访谈|共创)(?: [^\]]+)?\]\s*/, "");
         return {
             type: "projection",
             id: evt.id,
@@ -531,7 +532,7 @@ function ClusterDetail({ cluster }: { cluster: TimelineCluster }) {
                                 return (
                                     <div className="mem-tl-system" style={{ padding: "8px 12px", background: "color-mix(in srgb, var(--c-icon-active) 6%, transparent)", borderRadius: 8, border: "1px solid color-mix(in srgb, var(--c-icon-active) 12%, transparent)" }}>
                                         <span className="ui-status-tag" data-variant="action" style={{ marginRight: 6, fontSize: "calc(10px*var(--app-text-scale,1))" }}>{entry.label}</span>
-                                        <span className="mem-tl-projection-text">{entry.message}</span>
+                                        <span className="mem-tl-projection-text" style={entry.source === "story" || entry.source === "chat_offline" ? { whiteSpace: "pre-wrap" } : undefined}>{entry.message}</span>
                                         <span className="mem-tl-bubble-ts" style={{ marginLeft: 6 }}>{fmtTime(entry.timestamp)}</span>
                                     </div>
                                 );

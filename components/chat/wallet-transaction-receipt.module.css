@@ -13,3 +13,100 @@
   fill: currentColor;
   shape-rendering: crispEdges;
 }
+
+:global(.wallet-slips) .personalPaper {
+  width:min(100%,320px);
+  min-width:0;
+  margin-block:auto;
+  padding-top:8px;
+}
+.personalSlip {
+  --mono:"SFMono-Regular",Menlo,"Liberation Mono",monospace;
+  position:relative;
+  isolation:isolate;
+  background:var(--envelope);
+  color:var(--ink);
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+  text-align:left;
+  font:16px/1.35 "Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif;
+  font-variant-numeric:tabular-nums;
+  border-radius:2px;
+  box-shadow:0 9px 16px #39251729;
+}
+.transferSlip {
+  --envelope:#24594f;
+  --paper:#fffaf0;
+  --ink:#214c42;
+  --text:#fff8e4;
+  --label:#e0e8da;
+}
+.packetSlip {
+  --envelope:#ab392d;
+  --paper:#fff4df;
+  --ink:#842e23;
+  --text:#fff4d9;
+  --label:#ffe5cf;
+}
+.personalSlip::after {
+  content:"";
+  position:absolute;
+  inset:-8px 0 0;
+  opacity:.16;
+  mix-blend-mode:multiply;
+  pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg width='135' height='135' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence baseFrequency='.74' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23g)' d='M0 0h135v135H0z'/%3E%3C/svg%3E");
+}
+.personalBody {
+  position:relative;
+  top:-8px;
+  margin-inline:9px;
+  padding:18px 18px 29px;
+  background:linear-gradient(178deg,transparent 54%,#59442e09 60%,#fff9 61%,transparent 67%),var(--paper);
+  box-shadow:0 1px 4px #39241833;
+}
+.personalHeader,.personalRow {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:6px;
+}
+.personalHeader h2 {line-height:1.35; font-family:inherit; font-size:20px; font-weight:600; margin:0;color:inherit;letter-spacing:.12em}
+.personalDate {font:12px var(--mono);flex-shrink:0}
+/* Keep the salutation/category and actual message on the same left edge,
+   like a letter rather than three independently centred labels. */
+.personalLetter {display:flex;flex-direction:column;gap:5px;margin-top:14px;min-width:0;padding-bottom:9px}
+.personalLetter:empty {display:none}
+.recipient {font-size:14px;line-height:1.5}
+.personalCategory {font-size:12px;line-height:1.4;opacity:.77;letter-spacing:.05em}
+.personalNote {margin:0;text-align:left;font-size:19px;line-height:1.55;letter-spacing:.035em;overflow-wrap:anywhere}
+.personalSignoff {display:flex;flex-direction:column;gap:1px;align-items:flex-end;margin-top:5px;min-width:0}
+.signature {max-width:100%;text-align:right;font-size:15px;letter-spacing:.07em;line-height:1.55;overflow-wrap:anywhere}
+.personalGroup {max-width:100%;text-align:right;font-size:12px;line-height:1.45;opacity:.78;overflow-wrap:anywhere}
+.personalFooter {
+  position:relative;
+  margin-top:-25px;
+  padding:31px 21px 18px;
+  clip-path:polygon(0 0,50% 22px,100% 0,100% 100%,0 100%);
+  background:linear-gradient(143deg,#fff1,transparent 43%,#0001),var(--envelope);
+  color:var(--text);
+  font:13px/1.95 -apple-system,"PingFang SC",sans-serif;
+}
+.personalAmount {
+  font:normal clamp(28px,10vw,39px)/1.15 Georgia,"Times New Roman",serif;
+  text-align:center;
+  letter-spacing:-.035em;
+}
+.personalAmount span {font-size:.62em;margin-right:4px;letter-spacing:0}
+.personalAmount small {font-size:.7em}
+.personalStatus {text-align:center;color:var(--label)}
+.personalAmount+.personalRow,.personalStatus+.personalRow {
+  border-top:1px solid color-mix(in srgb,currentColor 42%,transparent);
+  margin-top:12px;
+  padding-top:9px;
+}
+.personalRow span:first-child {flex:none;color:var(--label)}
+.personalRow span:last-child {min-width:0;text-align:right}
+.personalNumber {font:12px/1.35 var(--mono);letter-spacing:-.03em}
+
+.customEntryNote { overflow-wrap:anywhere; white-space:pre-wrap; margin:12px 0; font-size:12px; }

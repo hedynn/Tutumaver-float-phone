@@ -24,6 +24,7 @@ let archivedParticipants;
 const steps = [];
 const step = data => data.originalSegment ? 'segment' : data.segmentSummaries ? 'merge' : 'direct';
 const api = load('lib/api-helpers.ts', {
+    './chat-timestamp': load('lib/chat-timestamp.ts', {}),
     './error-diagnostics': { recordErrorDiagnostic() {} },
     './api-log-store': { pushApiLog() {} },
     './android-native-api': {

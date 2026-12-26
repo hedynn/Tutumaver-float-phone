@@ -1,5 +1,5 @@
 import { normalizeDesktopGrid, type DesktopGridConfig } from "./widget-types";
-import type { DesktopIconId } from "@/lib/desktop-config";
+import { currentDesktopIconId, type DesktopIconId } from "@/lib/desktop-config";
 
 /* ═══════════════════════════════════════════
    Asset types (wallpaper + icon skin + font)
@@ -228,8 +228,8 @@ function normalizeIconSkins(raw: unknown): Partial<Record<DesktopIconId, string>
   const result: Partial<Record<DesktopIconId, string>> = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof value !== "string" || !value.trim()) continue;
-    const iconId = key === "weibo" ? "game" : key;
-    if (key === "weibo" && iconId in result) continue;
+    const iconId = currentDesktopIconId(key);
+    if (key !== iconId && iconId in result) continue;
     result[iconId as DesktopIconId] = value;
   }
   return result;

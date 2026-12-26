@@ -2,32 +2,6 @@
    Modal / Overlay Classes (.modal-*)
    ══════════════════════════════════════════ */
 
-:root {
-  --native-system-group: #f2f2f7;
-  --native-system-panel: #fff;
-  --native-system-field: #ececf1;
-  --native-system-ink: #1c1c1e;
-  --native-system-muted: #5f6066;
-  --native-system-hair: rgb(60 60 67 / 16%);
-  --native-system-action: #005fc4;
-  --native-system-danger: #c72134;
-  --native-system-green: #2abc60;
-  --native-system-pressed: #f2f2f7;
-  --native-system-radius: 13px;
-}
-[data-phone-appearance="night"] {
-  --native-system-group: #1c1c1e;
-  --native-system-panel: #2c2c2e;
-  --native-system-field: #3a3a3c;
-  --native-system-ink: #f2f2f7;
-  --native-system-muted: #b8b8be;
-  --native-system-hair: rgb(235 235 245 / 18%);
-  --native-system-action: #8bc0ff;
-  --native-system-danger: #ff8089;
-  --native-system-green: #30c664;
-  --native-system-pressed: #3a3a3c;
-}
-
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -159,66 +133,6 @@
   flex: 1;
 }
 
-/* Opt-in material for ordinary shared dialogs only. Caller-owned placement,
-   forms, invites and call windows retain their own geometry. */
-.modal-dialog.native-confirm-dialog {
-  width: min(285px, calc(100% - 42px));
-  max-width: 285px;
-  padding: 0;
-  gap: 0;
-  background: var(--native-system-panel);
-  color: var(--native-system-ink);
-  border: 0;
-  border-radius: 14px;
-  box-shadow: 0 9px 36px rgb(0 0 0 / 17%);
-}
-.native-confirm-dialog.modal-dialog > .modal-header { padding: 17px 17px 10px; text-align: center; }
-.native-confirm-dialog .modal-title { color: var(--native-system-ink); font-size: calc(17px * var(--app-text-scale,1)); font-weight: 660; }
-.native-confirm-dialog .modal-header .ui-icon-circle {
-  width: 31px;
-  height: 31px;
-  border-radius: 50%;
-  background: var(--native-system-field);
-  box-shadow: none;
-}
-.native-confirm-dialog.modal-dialog > .modal-body { flex: 0 1 auto; padding: 0 17px 16px; }
-.native-confirm-dialog.modal-dialog > .modal-body p {
-  color: var(--native-system-muted);
-  font-size: calc(13px * var(--app-text-scale,1));
-  overflow-wrap: anywhere;
-}
-.native-confirm-dialog.modal-dialog > .modal-footer {
-  flex: none;
-  display: flex;
-  gap: 0;
-  border-top: 1px solid var(--native-system-hair);
-}
-.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn {
-  min-height: 47px;
-  border-radius: 0;
-  padding: 8px 10px;
-  background: transparent;
-  color: var(--native-system-action);
-  font-size: calc(15px * var(--app-text-scale,1));
-  box-shadow: none;
-}
-.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn + .ui-btn { border-inline-start: 1px solid var(--native-system-hair); }
-.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-ghost { font-weight: 470; }
-.native-confirm-dialog.modal-dialog > .modal-footer > .ui-btn-danger { color: var(--native-system-danger); }
-.native-sheet-overlay.modal-overlay-bottom { padding: 0 11px max(8px, env(safe-area-inset-bottom, 0px)); }
-.native-action-sheet.modal-sheet {
-  max-width: 442px;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: 17px;
-  color: var(--native-system-ink);
-  background: var(--native-system-panel);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 14%);
-}
-.native-action-sheet > .modal-header { border-color: var(--native-system-hair); }
-.native-action-sheet .modal-title { color: var(--native-system-ink); font-size: calc(16px * var(--app-text-scale,1)); }
-.native-action-sheet > .modal-body { min-height: 0; overscroll-behavior: contain; }
-
 .cloud-deployment-scope-dialog {
   width: min(84%, 340px);
   max-width: 340px;
@@ -325,7 +239,11 @@
 .card-featured,
 .card-hero,
 .ui-collapsible,
-.ui-entry-card {
+.ui-entry-card,
+.settings-account-card,
+.binding-choice-card,
+.binding-aux-select,
+.binding-detail-card {
   background: var(--c-card);
   backdrop-filter: blur(var(--ui-blur)) saturate(var(--ui-saturate));
   -webkit-backdrop-filter: blur(var(--ui-blur)) saturate(var(--ui-saturate));
@@ -344,11 +262,227 @@
   gap: 12px;
 }
 
+.binding-choice-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.binding-global-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.binding-global-primary-row,
+.binding-global-compact-row {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.binding-global-primary-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.binding-global-primary-row[data-count="3"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.binding-global-primary-row[data-count="3"] > :last-child {
+  grid-column: 1 / -1;
+  min-height: 88px;
+}
+
 .binding-priority-note {
   margin: 0;
   color: var(--c-text-muted);
   font-size: calc(11px * var(--app-text-scale, 1));
   line-height: 1.5;
+}
+
+.binding-global-compact-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.binding-global-compact-row[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.binding-app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.binding-app-card {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 10px 6px;
+  border: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--c-text-title);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.binding-app-card:active {
+  transform: scale(0.97);
+  opacity: 0.82;
+}
+
+.binding-app-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--binding-accent);
+  background: color-mix(in srgb, var(--binding-accent) 11%, var(--c-page-body-bg));
+}
+
+.binding-app-icon-glyph {
+  width: 21px;
+  height: 21px;
+  --c-desktop-icon: var(--binding-accent);
+  --c-desktop-icon-bg: transparent;
+  --custom-global-stroke: 2;
+}
+
+.binding-app-icon-image {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  display: block;
+}
+
+.binding-app-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(10.8px*var(--app-text-scale,1));
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--c-text-title);
+}
+
+.binding-app-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--c-danger);
+  color: white;
+  font-size: calc(9px*var(--app-text-scale,1));
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 2px var(--c-card);
+}
+
+.binding-choice-card {
+  min-width: 0;
+  padding: 16px;
+  border: none;
+  border-radius: var(--ui-radius-card);
+  color: var(--c-text-title);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.binding-choice-card-global {
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.binding-choice-card-large {
+  min-height: 112px;
+  padding: 14px;
+}
+
+.binding-choice-card-small {
+  min-height: 134px;
+  padding: 12px;
+  gap: 10px;
+}
+
+.binding-choice-card-wide {
+  min-height: 74px;
+  flex-direction: row;
+  align-items: center;
+  padding: 14px 16px;
+}
+
+.binding-choice-card:active {
+  transform: scale(0.99);
+  opacity: 0.82;
+}
+
+.binding-card-main {
+  min-width: 0;
+  display: flex;
+}
+
+.binding-choice-card-global .binding-card-main {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.binding-choice-card-wide .binding-card-main {
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.binding-choice-card-large .binding-card-main {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.binding-card-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.binding-choice-card-global .binding-card-copy {
+  flex: 0 1 auto;
+}
+
+.binding-choice-card-large .binding-card-copy {
+  order: 1;
+  flex: 1 1 auto;
+}
+
+.binding-choice-card-large .binding-choice-icon {
+  order: 2;
 }
 
 .binding-choice-icon {
@@ -363,9 +497,191 @@
   background: color-mix(in srgb, var(--binding-accent) 10%, var(--c-page-body-bg));
 }
 
+.binding-choice-card-large .binding-choice-icon,
+.binding-choice-card-small .binding-choice-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.binding-choice-card-wide .binding-choice-icon,
 .binding-choice-icon-inline {
   width: 42px;
   height: 42px;
+}
+
+.binding-aux-select {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--ui-radius-card);
+}
+
+.binding-detail-card {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--ui-radius-card);
+}
+
+.binding-aux-trigger,
+.binding-detail-trigger {
+  width: 100%;
+  min-width: 0;
+  padding: 16px;
+  border: none;
+  background: transparent;
+  color: var(--c-text-title);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.binding-aux-trigger {
+  gap: 14px;
+}
+
+.binding-aux-trigger:active,
+.binding-detail-trigger:active {
+  transform: scale(0.99);
+  opacity: 0.82;
+}
+
+.binding-aux-trigger .binding-choice-chevron,
+.binding-detail-trigger .binding-choice-chevron {
+  transition: transform 180ms ease;
+}
+
+.binding-aux-options,
+.binding-detail-options {
+  border-top: 0.5px solid var(--c-panel-border);
+  padding: 4px 8px;
+}
+
+.binding-aux-option,
+.binding-detail-option {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  border: none;
+  border-bottom: 0.5px solid var(--c-panel-border);
+  background: transparent;
+  color: var(--c-text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px;
+  text-align: left;
+  cursor: pointer;
+  font-size: calc(12.6px*var(--app-text-scale,1));
+}
+
+.binding-aux-option:last-child,
+.binding-detail-option:last-child {
+  border-bottom: none;
+}
+
+.binding-choice-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(12.6px*var(--app-text-scale,1));
+  font-weight: 500;
+  color: var(--c-text-title);
+  line-height: 1.25;
+}
+
+.binding-choice-card-global .binding-choice-label {
+  font-size: calc(14.4px*var(--app-text-scale,1));
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.binding-aux-trigger .binding-choice-label {
+  font-size: calc(14.4px*var(--app-text-scale,1));
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.binding-choice-card-small .binding-choice-label {
+  font-size: calc(12.6px*var(--app-text-scale,1));
+}
+
+.binding-choice-desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(10.8px*var(--app-text-scale,1));
+  font-weight: 400;
+  color: var(--c-text);
+  line-height: 1.3;
+}
+
+.binding-choice-row {
+  flex: 0 1 46%;
+  min-width: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.binding-choice-value {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: calc(10.8px*var(--app-text-scale,1));
+  font-weight: 500;
+  color: var(--c-text);
+  line-height: 1.25;
+}
+
+.binding-choice-card-global .binding-choice-row {
+  width: 100%;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  border-top: 0.5px solid var(--c-panel-border);
+  padding-top: 12px;
+}
+
+.binding-choice-card-wide .binding-choice-row {
+  width: auto;
+  min-width: 96px;
+  flex: 0 1 42%;
+  justify-content: flex-end;
+  border-top: none;
+  padding-top: 0;
+}
+
+.binding-choice-card-global .binding-choice-value {
+  text-align: left;
+}
+
+.binding-choice-card-wide .binding-choice-value {
+  text-align: right;
+}
+
+.binding-choice-value.is-empty {
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+.binding-choice-value.is-inherited {
+  opacity: 0.72;
+}
+
+.binding-choice-chevron {
+  flex: 0 0 auto;
+  color: var(--c-icon);
+  opacity: 0.55;
 }
 
 .binding-picker-dialog {
@@ -2056,93 +2372,6 @@
 /* ══════════════════════════════════════════
    Menu Group System (.menu-*)
    ══════════════════════════════════════════ */
-
-/* Shared one-level Settings groups. Heading/description remain outside the surface. */
-.native-settings-group { min-width: 0; }
-.native-settings-group-heading {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 22px;
-  margin: 0 12px 6px;
-  color: var(--native-system-muted);
-}
-.native-settings-group-heading h3 { margin: 0; font-size: calc(13px * var(--app-text-scale,1)); font-weight: 540; }
-.native-settings-list {
-  display: flex;
-  flex-direction: column;
-  background: var(--native-system-panel);
-  color: var(--native-system-ink);
-  border-radius: var(--native-system-radius);
-  overflow: hidden;
-}
-.native-settings-row {
-  min-width: 0;
-  min-height: 49px;
-  width: 100%;
-  padding: 10px 13px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: inherit;
-  background: transparent;
-  text-align: start;
-  border: none;
-  font-family: inherit;
-  -webkit-tap-highlight-color: transparent;
-}
-.native-settings-list > :is(.native-settings-row,.native-settings-record) + :is(.native-settings-row,.native-settings-record) { border-top: 1px solid var(--native-system-hair); }
-button.native-settings-row { cursor: pointer; }
-button.native-settings-row:active { background: var(--native-system-pressed); }
-.native-settings-icon {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 27px;
-  flex: 0 0 26px;
-  color: var(--native-system-action);
-}
-.native-settings-icon > :is(svg,img) { width: 20px; height: 20px; object-fit: contain; }
-.native-settings-icon .binding-choice-icon {
-  color: var(--native-system-action);
-  background: transparent;
-  width: 26px;
-  height: 26px;
-}
-.native-settings-icon .binding-choice-icon svg { width: 19px; height: 19px; }
-.native-settings-copy {
-  min-width: 0;
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 3px;
-}
-.native-settings-label { font-size: calc(15px * var(--app-text-scale,1)); font-weight: 560; line-height: 1.25; overflow-wrap: anywhere; }
-.native-settings-description { font-size: calc(12px * var(--app-text-scale,1)); color: var(--native-system-muted); line-height: 1.4; overflow-wrap: anywhere; }
-.native-settings-value {
-  max-width: 38%;
-  min-width: 0;
-  flex: 0 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: calc(13px * var(--app-text-scale,1));
-  color: var(--native-system-muted);
-}
-.native-settings-chevron { align-self: center; flex: none; color: var(--native-system-muted); opacity: .77; }
-.native-settings-control { flex: none; display: inline-flex; align-items: center; }
-.native-settings-record { display:flex; align-items:stretch; min-width:0; }
-.native-settings-record > .native-settings-row { flex:1 1 0; }
-.native-settings-remove {
-  flex:0 0 44px; border:0; background:transparent; color:var(--native-system-muted);
-  display:grid; place-items:center; cursor:pointer; -webkit-tap-highlight-color:transparent;
-}
-.native-settings-remove:active { background:var(--native-system-pressed); color:var(--c-danger); }
-.native-settings-record > button:focus-visible,
-.native-settings-list > button:focus-visible { outline:2px solid var(--native-system-action); outline-offset:-3px; }
-
-.native-settings-inline { display: inline-flex; align-items: center; gap: 4px; }
 
 .menu-group {
   display: flex;
@@ -3948,8 +4177,11 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 .media-modal {
   width: 80%;
   max-width: 300px;
+  max-height: 80%;
   border-radius: 16px;
-  overflow: hidden;
+  /* Paint the panel once; nested content follows the dialog surface. */
+  background: var(--c-panel);
+  overflow: auto;
   box-shadow: 0 12px 40px rgba(0,0,0,0.25);
   animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -3982,9 +4214,6 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   color: rgba(255,255,255,0.55);
   margin-top: 2px;
 }
-.media-modal-body {
-  background: var(--c-panel);
-}
 .media-modal-list {
   padding: 4px 20px;
 }
@@ -4010,13 +4239,11 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   text-align: center;
   font-size: calc(12.6px*var(--app-text-scale,1));
   color: var(--c-text);
-  background: var(--c-panel);
 }
 .media-modal-actions {
   display: flex;
   gap: 10px;
   padding: 14px 20px 20px;
-  background: var(--c-panel);
 }
 .media-modal-actions .ui-btn {
   flex: 1;
@@ -5525,6 +5752,8 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 }
 
 .mem-tl-card-ex {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   font-size: calc(10.8px*var(--app-text-scale,1));
   line-height: 1.7;
   color: var(--c-text-title);
@@ -5842,6 +6071,62 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
   to { transform: rotate(360deg); }
 }
 
+/* ===== 设置页 · 账号卡片（Apple ID 式入口） =====
+   底色/毛玻璃/阴影统一走上面的 Unified Glass Primitives，这里只写自己的排版，
+   免得同一页里它是块实心白板、别的卡片是磨砂玻璃。 */
+.settings-account-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    border-radius: var(--ui-radius-panel);
+    padding: 18px 20px;
+    color: var(--c-text);
+    transition: all 200ms cubic-bezier(0.2, 0, 0, 1);
+    opacity: 0;
+    animation: cardSlideUp 450ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.settings-account-card:active {
+    transform: scale(0.92) !important;
+    opacity: 0.8 !important;
+}
+/* 账号栏本来就没有真头像，放的是用户名首字母；改成与下面卡片同一套的玻璃图标 */
+.settings-account-avatar {
+    width: 48px;
+    height: 48px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.settings-account-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.settings-account-name {
+    font-size: calc(15.3px*var(--app-text-scale,1));
+    font-weight: 700;
+    color: var(--c-text-title);
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.settings-account-sub {
+    font-size: calc(10.8px*var(--app-text-scale,1));
+    color: var(--c-text);
+    line-height: 1.4;
+}
+.settings-account-chevron {
+    color: var(--c-icon);
+    flex: none;
+}
+
 /* 记忆库时间线：分批加载按钮 */
 .mem-tl-load-more {
   border: none;
@@ -5901,6 +6186,13 @@ button.native-settings-row:active { background: var(--native-system-pressed); }
 }
 .modal-overlay:not(.modal-overlay-bottom) > .modal-sheet > .modal-body {min-height:0;overflow-y:auto}
 .modal-overlay:not(.modal-overlay-bottom) > .modal-sheet {animation:modalFadeIn .18s ease-out}
+
+/* 053 UI follow-up: all independent App binding entries use one neutral palette.
+   Desktop app theme colors and uploaded icon artwork must not recolor the grid. */
+.binding-app-grid .binding-app-card { --binding-accent: var(--c-text-secondary, #747b79) !important; }
+.binding-app-grid .binding-app-icon { color: var(--c-text-secondary, #747b79); background: var(--c-page-body-bg); }
+.binding-app-grid .binding-app-icon-glyph { --c-desktop-icon: var(--c-text-secondary, #747b79) !important; }
+.binding-app-grid .binding-app-icon-image { filter: grayscale(1); opacity: .8; }
 
 /* Shared photo workflow; existing settings dialog typography and spacing are reused. */
 .unified-text-image{display:block;position:relative;width:100%;max-width:262px;aspect-ratio:1;overflow:hidden;border:0;padding:0;border-radius:inherit;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:left}

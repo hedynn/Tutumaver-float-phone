@@ -19,8 +19,10 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneXiaohongshu } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
+import { normalizeBilingualTextInput } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 import { kvGet, kvSet } from "@/lib/kv-db";
+import { checkPhoneRecordDate } from "@/lib/checkphone-record-date";
 
 type CheckPhoneXiaohongshuPageProps = {
   character: Character;
@@ -107,6 +109,16 @@ function formatXiaohongshuRelativeTime(ageMinutes: number): string {
 }
 
 function makeXiaohongshuNoteTimeLabel(note: CheckPhoneXiaohongshuNote): string {
+  if (note.id.startsWith("history-period:")) {
+    // Recall records are associated with a period; we don't know when the
+    // original post was published. Do not apply the regular simulated age.
+    const period = note.id.match(/^history-period:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2}):/);
+    if (!period) return "回忆";
+    const start = checkPhoneRecordDate(period[1]);
+    const end = checkPhoneRecordDate(period[2], `${period[1]}T12:00:00`);
+    if (start.order === null || end.order === null || start.order > end.order) return "回忆";
+    return `回忆 · ${start.label}${start.order === end.order ? "" : ` 至 ${end.label}`}`;
+  }
   const { likeCount, commentCount, saveCount } = getVisibleEngagementCounts(note);
   const engagementScore = likeCount + saveCount + commentCount * 2;
   const seed = makeXiaohongshuHash(`${note.id}:${note.authorName}:${note.title}`);
@@ -135,7 +147,7 @@ function getThreadPreview(thread: CheckPhoneXiaohongshuThread): string {
 
 function getXiaohongshuListPlainText(text: string): string {
   const normalized = normalizeBilingualTextInput(text);
-  return splitBilingualText(normalized)?.original ?? normalized;
+  return splitCheckPhoneBilingualDisplay(normalized)?.original ?? normalized;
 }
 
 function getThreadTime(thread: CheckPhoneXiaohongshuThread): string {
@@ -438,7 +450,7 @@ export function CheckPhoneXiaohongshuPage({ character, onBack }: CheckPhoneXiaoh
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugParseMode(null);

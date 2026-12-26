@@ -15,11 +15,28 @@ function findBottomOverlay(wrapper: HTMLElement): HTMLElement | null {
     return null;
 }
 
+/** Floating glass composers leave a real gap below their border box. Native
+ * and flat composers already account for their inset in their own height. */
+function glassBottomInset(wrapper: HTMLElement, overlay: HTMLElement, style: CSSStyleDeclaration): number | null {
+    if (wrapper.dataset.offlineMode !== "false" || overlay.dataset.ui !== "input"
+        || overlay.dataset.iiKktReady !== "true" || style.position !== "absolute") return null;
+    const skin = getComputedStyle(wrapper);
+    if (skin.getPropertyValue("--ii-kkt-chat-header").trim() !== "1"
+        || skin.getPropertyValue("--ii-kkt-flat-quote").trim() !== "0") return null;
+    // Computed lengths are in layout CSS pixels. If WebKit exposes an unresolved
+    // max()/env() expression, use the same untransformed offset-parent geometry.
+    const bottom = style.bottom.trim();
+    if (/^-?[\d.]+px$/.test(bottom)) return Math.max(0, Number.parseFloat(bottom) || 0);
+    if (overlay.offsetParent === wrapper) return Math.max(0, wrapper.clientHeight - overlay.offsetTop - overlay.offsetHeight);
+    return 0;
+}
+
 export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll extends HTMLElement>(
     wrapperRef: RefObject<TWrapper | null>,
     scrollRef: RefObject<TScroll | null>,
     refreshKey: string,
     nativeOnlineKeyboard = false,
+    effectiveGlassCSS?: string,
 ) {
     useLayoutEffect(() => {
         if (typeof window === "undefined") return;
@@ -30,6 +47,8 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
         let frame = 0;
         let bottomScrollFrame = 0;
         let observer: ResizeObserver | null = null;
+        let attributes: MutationObserver | null = null;
+        let measuredGlass = false;
 
         const scheduleStickToBottom = () => {
             if (bottomScrollFrame) window.cancelAnimationFrame(bottomScrollFrame);
@@ -45,13 +64,18 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
             const overlay = findBottomOverlay(wrapper);
             if (!overlay) {
                 wrapper.style.removeProperty(CHAT_BOTTOM_RESERVE_CSS_VAR);
+                measuredGlass = false;
                 return;
             }
 
-            const focusClearance = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--chat-composer-focus-clearance")) || 0;
-            const height = overlay.offsetHeight + focusClearance;
+            const style = getComputedStyle(overlay);
+            const focusClearance = Number.parseFloat(style.getPropertyValue("--chat-composer-focus-clearance")) || 0;
+            const inset = glassBottomInset(wrapper, overlay, style);
+            const wasGlass = measuredGlass;
+            measuredGlass = inset !== null;
+            const height = overlay.offsetHeight + focusClearance + (inset ?? 0);
             const reserve = height > 0 ? `${height}px` : "";
-            if (useNativeGeometry && wrapper.style.getPropertyValue(CHAT_BOTTOM_RESERVE_CSS_VAR) === reserve) return;
+            if ((useNativeGeometry || wasGlass || measuredGlass) && wrapper.style.getPropertyValue(CHAT_BOTTOM_RESERVE_CSS_VAR) === reserve) return;
 
             const el = scrollRef.current;
             const wasNearBottom = el
@@ -64,7 +88,7 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
                 wrapper.style.removeProperty(CHAT_BOTTOM_RESERVE_CSS_VAR);
             }
 
-            if (wasNearBottom && el) {
+            if (wasNearBottom && el && !wrapper.hasAttribute("data-reply-editor-open")) {
                 // Apply a genuine resize and its scroll-anchor correction in
                 // the same paint; don't chase the native keyboard's panning.
                 if (useNativeGeometry) el.scrollTop = el.scrollHeight;
@@ -86,6 +110,21 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
             else observer.observe(overlay);
         }
 
+        // Toggling the skin/ready/keyboard states may move only the bottom
+        // edge (no ResizeObserver delivery). Remeasure only glass or a room
+        // leaving glass. This never tracks the iOS visual viewport directly.
+        const requestGlassMeasure = () => {
+            const current = findBottomOverlay(wrapper);
+            if (measuredGlass || (current && glassBottomInset(wrapper, current, getComputedStyle(current)) !== null)) {
+                requestMeasure();
+            }
+        };
+        if (typeof MutationObserver !== "undefined") {
+            attributes = new MutationObserver(requestGlassMeasure);
+            attributes.observe(wrapper, { attributes: true, attributeFilter: ["data-ii-kkt-style", "data-online-keyboard-open", "data-offline-notes", "data-offline-mode"] });
+            if (overlay) attributes.observe(overlay, { attributes: true, attributeFilter: ["data-ii-kkt-ready"] });
+        }
+        window.addEventListener("chat-session-css-updated", requestGlassMeasure);
         measure();
         // The native visual viewport moves without necessarily resizing the
         // composer. Only real composer resizes need to move the message list.
@@ -101,11 +140,13 @@ export function useChatBottomReserve<TWrapper extends HTMLElement, TScroll exten
             if (frame) window.cancelAnimationFrame(frame);
             if (bottomScrollFrame) window.cancelAnimationFrame(bottomScrollFrame);
             observer?.disconnect();
+            attributes?.disconnect();
+            window.removeEventListener("chat-session-css-updated", requestGlassMeasure);
             window.removeEventListener("resize", requestMeasure);
             wrapper.removeEventListener("focusin", requestMeasure);
             wrapper.removeEventListener("focusout", requestMeasure);
             window.visualViewport?.removeEventListener("resize", requestMeasure);
             window.visualViewport?.removeEventListener("scroll", requestMeasure);
         };
-    }, [wrapperRef, scrollRef, refreshKey, nativeOnlineKeyboard]);
+    }, [wrapperRef, scrollRef, refreshKey, nativeOnlineKeyboard, effectiveGlassCSS]);
 }

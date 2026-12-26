@@ -1,27 +1,51 @@
 "use client";
 import { useEffect, useLayoutEffect, type CSSProperties, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, Hand, Headphones, Maximize2, MessageSquare, MoreHorizontal, Phone, PhoneOff, Settings, Send, Smile, Sparkles, Users, Video, X } from "lucide-react";
+import { ChevronLeft, Hand, Headphones, Maximize2, MessageSquare, MoreHorizontal, Phone, PhoneOff, Settings, Send, Check, Smile, Sparkles, Users, Video, X } from "lucide-react";
 import { CallTranscriptBubble } from "./call-transcript-bubble";
 import { ChatContextMenuSurface, ChatContextMenuRow, ChatContextMenuButton } from "./chat-context-menu-surface";
-import { bubbleContextAnchor, placeChatContextMenu } from "./chat-context-menu-position";
 
-export function VoiceInputDialog({style, value, onChange, onClose, onSend, busy}: {
-    style: CSSProperties; value: string; onChange: (text: string) => void;
+// Use the card for bounds and the overlay for coordinates, including shell scaling.
+function positionVoiceMenu(menu: HTMLDivElement, target: HTMLElement) {
+    const layer = menu.parentElement;
+    const row = target.closest(".chat-call-line");
+    const card = row?.closest(".chat-call-person-card");
+    if (!layer || !card || !row) return;
+    const bubble = (row.querySelector(".call-speech-bubble") || target).getBoundingClientRect();
+    const bounds = card.getBoundingClientRect();
+    const origin = layer.getBoundingClientRect();
+    const sx = origin.width / layer.offsetWidth || 1;
+    const sy = origin.height / layer.offsetHeight || 1;
+    const inset = 8;
+    menu.style.maxWidth = Math.max(0, bounds.width / sx - 2 * inset) + "px";
+    menu.style.maxHeight = Math.max(0, bounds.height / sy - 2 * inset) + "px";
+    menu.style.overflowY = "auto";
+    const width = menu.offsetWidth * sx, height = menu.offsetHeight * sy;
+    const left = Math.max(bounds.left + inset * sx, Math.min(bubble.left + (bubble.width - width) / 2, bounds.right - inset * sx - width));
+    const min = bounds.top + inset * sy, max = bounds.bottom - inset * sy - height;
+    const above = bubble.top - height - inset * sy, below = bubble.bottom + inset * sy;
+    const top = above >= min ? above : below <= max ? below : above - min > max - below ? min : max;
+    menu.style.left = (left - origin.left) / sx + "px";
+    menu.style.top = (top - origin.top) / sy + "px";
+}
+
+export function VoiceInputDialog({style, value, onChange, onClose, onSend, busy, editing = false}: {
+    editing?: boolean; style?: CSSProperties; value: string; onChange: (text: string) => void;
     onClose: () => void; onSend: () => void; busy: boolean;
 }) {
     const disabled = busy || !value.trim();
     return <div className="chat-call-dialog-backdrop chat-call-input-backdrop" onClick={onClose}>
-        <div className="chat-call-dialog chat-call-input-dialog" style={style} role="dialog" aria-modal="true" aria-label="通话输入" onClick={e=>e.stopPropagation()}>
-            <header><strong>输入消息</strong><button onClick={onClose} aria-label="关闭输入"><X/></button></header>
+        <div className="chat-call-dialog chat-call-input-dialog" style={style} role="dialog" aria-modal="true" aria-label={editing ? "编辑这句" : "通话输入"} onClick={e=>e.stopPropagation()}>
+            <header><strong>{editing ? "编辑这句" : "输入消息"}</strong><button onClick={onClose} aria-label="关闭输入"><X/></button></header>
             <form onSubmit={e=>{e.preventDefault(); if (!disabled) onSend();}}>
                 <textarea autoFocus rows={3} value={value} onChange={e=>onChange(e.target.value)} placeholder="说点什么…"
                     onKeyDown={e=>{
-                        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        if (editing && e.key === "Escape") onClose();
+                        if (!editing && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                             e.preventDefault();
                             if (!disabled) onSend();
                         }
                     }}/>
-                <button type="submit" disabled={disabled}><Send size={16}/>发送</button>
+                <button type="submit" disabled={disabled}>{editing ? <><Check size={16}/>保存</> : <><Send size={16}/>发送</>}</button>
             </form>
         </div>
     </div>;
@@ -90,11 +114,12 @@ export function VoiceCallLayout(props: {
     name: string; avatar: string; userName: string; userAvatar: string; lines: VoiceCallLine[]; playingId: string | null;
     state: string; duration: string; queued: number; error: string | null; onClearError: () => void;
     onMinimize?: () => void; onSummon: () => void; onInput: () => void; onHangup: () => void; onAccept: () => void; onDecline: () => void; incoming: boolean;
-    onPlay: (line: VoiceCallLine) => void; onFavorite?: (id:string) => void; onRetry?: (id: string) => void; onDelete: (id: string) => void; onOutput: () => void; outputName: string;
+    onPlay: (line: VoiceCallLine) => void; onFavorite?: (id:string) => void; onRetry?: (id: string) => void; onEdit?: (id: string, text: string) => void; onDelete: (id: string) => void; onOutput: () => void; outputName: string;
     input: ReactNode; settings: ReactNode; group?: { count: number; title: string; selectedId: string; avatars: ReactNode; onMembers: () => void; positions: Map<string, number> };
 }) {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [selected, setSelected] = useState<Selection | null>(null);
+    const [edit, setEdit] = useState<{id: string; text: string} | null>(null);
     const menu = useRef<HTMLDivElement>(null);
     const line = selected && props.lines.find(item => item.id === selected.id);
     useLayoutEffect(() => {
@@ -102,8 +127,7 @@ export function VoiceCallLayout(props: {
         const {target} = selected;
         const close = () => setSelected(null);
         if (!line || !target.isConnected) { close(); return; }
-        const bubble = target.querySelector<HTMLElement>(".call-speech-bubble") || target;
-        placeChatContextMenu(menu.current, bubbleContextAnchor(bubble), menu.current?.parentElement ?? null);
+        if (menu.current) positionVoiceMenu(menu.current, target);
         const escape = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
         document.addEventListener("keydown", escape);
         window.addEventListener("resize", close);
@@ -130,10 +154,14 @@ export function VoiceCallLayout(props: {
         </nav>
         {settingsOpen && <div className="chat-call-dialog-backdrop" onClick={()=>setSettingsOpen(false)}><div className="chat-call-dialog" role="dialog" aria-modal="true" aria-label="通话设置" onClick={e=>e.stopPropagation()}><header><strong>通话设置</strong><button onClick={()=>setSettingsOpen(false)} aria-label="关闭设置"><X/></button></header>{props.settings}</div></div>}
         {line && <div className="voice-line-menu-layer" onClick={e=>{if (e.target === e.currentTarget) setSelected(null);}}>
-            <ChatContextMenuSurface ref={menu} dataRole={line.role} ariaLabel="台词操作" className="chat-voice-action-menu">
+            <ChatContextMenuSurface ref={menu} dataRole={line.role} ariaLabel="台词操作" className="chat-voice-action-menu" style={{position:"absolute"}}>
                 <ChatContextMenuRow>
                     {line.role === "assistant" && props.onRetry &&
                         <ChatContextMenuButton disabled={busy} onClick={()=>{setSelected(null); props.onRetry?.(line.id);}}>重试以下</ChatContextMenuButton>}
+                    {props.onEdit && <ChatContextMenuButton disabled={busy} onClick={() => {
+                        setSelected(null);
+                        setEdit({id: line.id, text: line.text});
+                    }}>编辑这句</ChatContextMenuButton>}
                     {props.onFavorite &&
                         <ChatContextMenuButton disabled={busy} onClick={()=>{setSelected(null); props.onFavorite?.(line.id);}}>收藏语音</ChatContextMenuButton>}
                     <ChatContextMenuButton danger disabled={!connected || props.state === "PROCESSING" || (!!props.group && busy)}
@@ -141,6 +169,15 @@ export function VoiceCallLayout(props: {
                 </ChatContextMenuRow>
             </ChatContextMenuSurface>
         </div>}
+        {edit && connected && props.lines.some(item => item.id === edit.id) &&
+            <VoiceInputDialog editing value={edit.text} busy={busy}
+                onChange={text => setEdit({...edit, text})}
+                onClose={() => setEdit(null)}
+                onSend={() => {
+                    if (busy || !edit.text.trim()) return;
+                    props.onEdit?.(edit.id, edit.text.trim());
+                    setEdit(null);
+                }}/>}
         {props.input}
     </div>;
 }

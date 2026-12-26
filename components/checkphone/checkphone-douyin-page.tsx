@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {
@@ -114,7 +115,7 @@ function getTabVideos(
       return payload.likedVideos;
     case "works":
     default:
-      return payload.works;
+      return sortCheckPhoneRecords(payload.works, item => checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(item,item.createdAt) || item.createdAt).order);
   }
 }
 
@@ -226,7 +227,7 @@ export function CheckPhoneDouyinPage({
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);
@@ -1357,7 +1358,7 @@ export function CheckPhoneDouyinPage({
                             </strong>
                             <p><CheckPhoneBilingualText text={comment.text} tone="douyin" variant="inline" /></p>
                             <div>
-                              <span>{formatVideoTime(comment.createdAt)}</span>
+                              <span>{checkPhoneHistoricalDisplayDay(comment,comment.createdAt) || formatVideoTime(comment.createdAt)}</span>
                               <button type="button">回复</button>
                             </div>
                           </div>

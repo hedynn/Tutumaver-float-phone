@@ -286,7 +286,7 @@ export function CheckPhoneMusicPage({ character, onBack }: CheckPhoneMusicPagePr
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugParseError(null);

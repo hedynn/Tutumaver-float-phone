@@ -321,9 +321,6 @@
              会连带 fixed 元素与自定义 CSS 层一起抖动/闪烁 */
           overscroll-behavior: contain;
         }
-        .story-stage-empty {
-          padding-bottom: 48px;
-        }
         /* 一整张长卡片：阅读卡与正文都在这张纸上，顶栏底栏悬浮其上 */
         .story-stage-inner {
           max-width: 680px;
@@ -433,23 +430,6 @@
           min-height: 30vh;
           display: flex; flex-direction: column; align-items: center; justify-content: center;
           color: var(--c-story-sub, #94a3b8); text-align: center; gap: 16px;
-        }
-        .story-empty-panel {
-          min-height: 52vh;
-          padding: 28px 20px;
-          box-sizing: border-box;
-        }
-        .story-empty-title {
-          margin-bottom: 6px;
-          color: var(--c-story-heading, #1e293b);
-          font-size: calc(17px*var(--app-text-scale,1));
-          font-weight: 700;
-        }
-        .story-empty-desc {
-          max-width: 240px;
-          color: var(--c-story-sub, #64748b);
-          font-size: calc(13px*var(--app-text-scale,1));
-          line-height: 1.7;
         }
         .story-empty-action {
           min-width: 112px;
@@ -1203,6 +1183,11 @@
         .story-summary-fold__content p {
           text-indent: 0;
         }
+        .story-row[data-role="assistant"] .story-richtext > div[class^="smsg-"] > p + p,
+        .story-fold-block[data-fold-tag="summary"] .story-fold-block__content p + p {
+          margin-top: 1.78em;
+          margin-top: 1lh;
+        }
         /* 单换行(<br>)后一行的缩进占位符（渲染器注入） */
         .story-richtext .story-br-indent {
           display: inline-block;
@@ -1378,6 +1363,10 @@
           line-height: 1.75;
           font-size: calc(12px*var(--app-text-scale,1));
         }
+        /* Use the paper's side space for custom theater canvases only. Text retains its margins. */
+        .story-stage .story-richtext[data-custom-theater] { margin-inline: -14px; padding-inline: 14px; }
+        .story-stage .story-richtext[data-custom-theater] > .story-fold-block[data-fold-tag="小剧场"] > .story-fold-block__content { margin-inline: -14px; padding-inline: 0; }
+        .story-theater-data-note { display: block; margin: 6px 0; color: var(--c-story-sub,#64748b); font: 12px/1.6 var(--story-font, sans-serif); white-space: pre-wrap; }
         .story-fold-block[data-fold-tag="状态栏"],
         .story-fold-block[data-fold-tag="小剧场"] { margin: 1.35em 0; }
         .story-fold-block[data-fold-tag="状态栏"] > summary,

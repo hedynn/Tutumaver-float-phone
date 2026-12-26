@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
+import { normalizeBilingualTextInput } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 import {
   CHECKPHONE_SETTINGS_CHANGED_EVENT,
   loadCheckPhoneSettings,
@@ -60,7 +61,8 @@ export function CheckPhoneBilingualText({
   const normalized = normalizeCheckPhoneText(text);
   const bilingual = translated?.trim() && translated.trim() !== normalized
     ? { original: normalized, translated: translated.trim() }
-    : splitBilingualText(normalized);
+    : splitCheckPhoneBilingualDisplay(normalized);
+  const translationLabel = bilingual && "translationLabel" in bilingual ? bilingual.translationLabel ?? "中文" : "中文";
   const [settingsCollapseBilingualTranslation, setSettingsCollapseBilingualTranslation] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const collapseBilingualTranslation = collapseBilingualTranslationOverride ?? settingsCollapseBilingualTranslation;
@@ -110,7 +112,7 @@ export function CheckPhoneBilingualText({
         onKeyDown={handleKeyDown}
         aria-expanded={expanded}
       >
-        {expanded ? "收起中文" : "中文"}
+        {expanded ? "收起" + translationLabel : translationLabel}
       </span>
       {expanded && variant === "inline" ? (
         <>

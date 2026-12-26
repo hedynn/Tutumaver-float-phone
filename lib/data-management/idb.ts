@@ -1,3 +1,4 @@
+import { withChatWalletStorageMaintenance } from "../chat-wallet-retry-lock";
 import type {
   ClearResult,
   DataSource,
@@ -20,7 +21,13 @@ import {
   type MediaCollector,
   type MediaResolver,
 } from "./serializers";
-import { kvEntries, kvGet, kvRemove, kvSetAsync } from "../kv-db";
+import { kvEntries, kvGet, kvClearMatching, kvSetAsync, kvReplaceMatching } from "../kv-db";
+import { acceptImportedCheckPhoneRecord, reserveCheckPhoneImport, checkPhoneImportKey, invalidateCheckPhoneReplacementCaches, assertCheckPhoneReplacementReady, reserveCheckPhoneReplacement } from "../checkphone-storage";
+import { isCheckPhoneRefreshing, isAnyCheckPhoneRefreshing } from "../checkphone-refresh-tracker";
+import {
+  CHECKPHONE_DB, CHECKPHONE_SNAPSHOTS, keepCheckPhoneControlOnMerge,
+  hasLegacyCheckPhoneIds, mergeCheckPhoneSnapshot, prepareCheckPhoneOrigins, validateCheckPhoneSnapshot, withLegacyCheckPhoneIds,
+} from "./checkphone-merge";
 
 type SourceStats = {
   records: number;
@@ -63,6 +70,44 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function keyPathValue(value: unknown, path: string): unknown {
+  if (path === "") return value;
+  return path.split(".").reduce<unknown>((item, component) => {
+    if (component === "length" && (Array.isArray(item) || typeof item === "string")) return item.length;
+    if (item instanceof Blob && (component === "size" || component === "type")) return item[component];
+    if (typeof File !== "undefined" && item instanceof File && (component === "name" || component === "lastModified")) {
+      return item[component];
+    }
+    return item && typeof item === "object" && Object.hasOwn(item, component)
+      ? (item as Record<string, unknown>)[component] : undefined;
+  }, value);
+}
+
+function checkedImportKey(store: Pick<IDBObjectStore,"keyPath"|"autoIncrement">, archiveKey: unknown, value: unknown): IDBValidKey | undefined {
+  // Older serialized records used null for an omitted outer key too.
+  const explicit = archiveKey !== undefined && archiveKey !== null;
+  const keyPath = store.keyPath;
+  // An inline store resolves its own destination when put(value) runs.
+  // Look up that exact destination even when a legacy ZIP omits record.key.
+  const actual = Array.isArray(keyPath) ? keyPath.map(path => keyPathValue(value, path))
+    : keyPath === null ? (explicit ? archiveKey : undefined) : keyPathValue(value, keyPath);
+  if (actual === undefined) {
+    if (!explicit && store.autoIncrement) return undefined;
+    throw new Error("存档记录缺少可匹配的主键，未导入该记录");
+  }
+  try {
+    indexedDB.cmp(actual as IDBValidKey, actual as IDBValidKey);
+  } catch {
+    throw new Error("存档记录的主键无效，未导入该记录");
+  }
+  if (explicit && keyPath !== null) {
+    let matches = false;
+    try { matches = indexedDB.cmp(archiveKey as IDBValidKey, actual as IDBValidKey) === 0; } catch { /* Reject invalid explicit keys too. */ }
+    if (!matches) throw new Error("存档记录主键与内容中的主键不一致，未导入该记录");
+  }
+  return actual as IDBValidKey;
+}
+
 function getArrayMergeKey(value: unknown): string | null {
   if (!isRecord(value)) return null;
   for (const field of ["id", "key", "characterId", "bookId"]) {
@@ -73,7 +118,7 @@ function getArrayMergeKey(value: unknown): string | null {
   return null;
 }
 
-function tryMergeJsonArrayByKey(existingRaw: string, incomingRaw: string): string | null {
+function tryMergeJsonArrayByKey(existingRaw: string, incomingRaw: string, keepExisting = false): string | null {
   let existing: unknown;
   let incoming: unknown;
   try {
@@ -104,6 +149,7 @@ function tryMergeJsonArrayByKey(existingRaw: string, incomingRaw: string): strin
       changed = true;
       continue;
     }
+    if (keepExisting) continue;
     const before = JSON.stringify(merged[existingIndex]);
     const after = JSON.stringify(item);
     if (before !== after) {
@@ -216,8 +262,18 @@ function formatImportError(error: unknown): string {
   return String(error);
 }
 
+const chatArchiveStores = new Set(["messages","sessions","contacts"]);
+function isArchivableStore(dbName: string, storeName: string): boolean {
+  return dbName !== "AiPhoneChatDB" || chatArchiveStores.has(storeName);
+}
+export function assertArchivableSource(payload: SourceBackup): void {
+  if (payload.type === "indexeddb" && payload.stores.some(store => !isArchivableStore(payload.dbName,store.name))) {
+    throw new Error("备份含内部聊天结算记录，未导入该数据源。");
+  }
+}
+
 function getStoreNames(db: IDBDatabase, source: IndexedDbSource): string[] {
-  const all = Array.from(db.objectStoreNames);
+  const all = Array.from(db.objectStoreNames).filter(store => isArchivableStore(source.dbName,store));
   return source.stores?.filter((store) => all.includes(store)) ?? all;
 }
 
@@ -448,7 +504,10 @@ async function exportLocalStorageSource(source: LocalStorageSource, collector?: 
   return { type: "localStorage", records };
 }
 
-export async function exportSource(
+export function exportSource(...args: Parameters<typeof exportSourceAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => exportSourceAfterWalletGuard(...args));
+}
+async function exportSourceAfterWalletGuard(
   source: DataSource,
   collector?: MediaCollector,
   excludeMedia = false,
@@ -611,13 +670,16 @@ async function ensureStores(dbName: string, specs: StoreSpec[]): Promise<IDBData
   return db;
 }
 
-export async function importSource(
+export function importSource(...args: Parameters<typeof importSourceAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => importSourceAfterWalletGuard(...args));
+}
+async function importSourceAfterWalletGuard(
   payload: SourceBackup,
   overwrite = false,
   resolver?: MediaResolver,
   onProgress?: (done: number, total: number) => void,
-): Promise<{ added: number; skipped: number; overwritten: number; errors: string[] }> {
-  const result = { added: 0, skipped: 0, overwritten: 0, errors: [] as string[] };
+): Promise<{ added: number; merged: number; skipped: number; overwritten: number; errors: string[] }> {
+  const result = { added: 0, merged: 0, skipped: 0, overwritten: 0, errors: [] as string[] };
   const totalRecords = payload.type === "indexeddb"
     ? payload.stores.reduce((sum, store) => sum + store.records.length, 0)
     : payload.records.length;
@@ -654,8 +716,12 @@ export async function importSource(
       // 逐条兜底：以前整个循环包在一个 try 里，第一条出错后剩余记录全部
       // 静默丢弃——正是「恢复内容不全」的来源之一。
       try {
-        const incoming = await deserializeStorageString(record.value, resolver);
         const existing = kvGet(record.key);
+        if (!overwrite && keepCheckPhoneControlOnMerge(record.key, existing)) {
+          result.skipped += 1;
+          continue;
+        }
+        const incoming = await deserializeStorageString(record.value, resolver);
         const exists = existing !== null;
         if (!exists) {
           await kvSetAsync(record.key, incoming);
@@ -667,14 +733,16 @@ export async function importSource(
           result.overwritten += 1;
           continue;
         }
-        const merged = tryMergeJsonArrayByKey(existing, incoming)
-          ?? tryReplaceEmptyJsonValue(existing, incoming);
+        const checkPhoneHistory = record.key.startsWith("ai_phone_checkphone_events_");
+        const merged = tryMergeJsonArrayByKey(existing, incoming, checkPhoneHistory)
+          ?? (checkPhoneHistory ? null : tryReplaceEmptyJsonValue(existing, incoming));
         if (!merged) {
           result.skipped += 1;
           continue;
         }
         await kvSetAsync(record.key, merged);
-        result.overwritten += 1;
+        if (checkPhoneHistory) result.merged += 1;
+        else result.overwritten += 1;
       } catch (error) {
         result.errors.push(`kv.${record.key}: ${formatImportError(error)}`);
       } finally {
@@ -683,6 +751,14 @@ export async function importSource(
     }
     return result;
   }
+
+  if (payload.dbName === "AiPhoneKvDB") {
+    result.errors.push("键值数据库必须通过键值存档格式导入，不能直接覆盖底层数据库。");
+    return result;
+  }
+
+  try { assertArchivableSource(payload); }
+  catch (error) { result.errors.push(formatImportError(error)); return result; }
 
   // Create every store the payload needs in ONE version bump, then write each.
   const db = await ensureStores(
@@ -705,32 +781,81 @@ export async function importSource(
       }
       for (let recordIndex = 0; recordIndex < storePayload.records.length; recordIndex += 1) {
         let done: Promise<void> | null = null;
+        let releasePhoneImport: (() => void) | undefined;
+        let yieldedToPhoneEdit = false;
         try {
           const record = storePayload.records[recordIndex];
-          const key = await deserializeValue(record.key);
-          const value = await deserializeValue(record.value, resolver);
-          const hasKey = key !== undefined && key !== null;
+          const archiveKey = await deserializeValue(record.key);
+          let value = await deserializeValue(record.value, resolver);
+          const checkPhoneSnapshot = payload.dbName === CHECKPHONE_DB && storePayload.name === CHECKPHONE_SNAPSHOTS;
+          let archiveOrigins: Awaited<ReturnType<typeof prepareCheckPhoneOrigins>> | undefined;
+          if (checkPhoneSnapshot) {
+            validateCheckPhoneSnapshot(archiveKey == null && isRecord(value) ? value.id : archiveKey, value);
+            // Derive deterministic collision aliases outside the transaction.
+            // No permanent "already imported" marker: a missing row can be
+            // imported from this exact archive again.
+            if (!overwrite || hasLegacyCheckPhoneIds(value)) archiveOrigins = await prepareCheckPhoneOrigins(value);
+          }
           const transaction = db.transaction(storePayload.name, "readwrite");
+          let publishPhoneCommit = false;
+          if (payload.dbName === CHECKPHONE_DB) transaction.addEventListener("complete", () => {
+            if (!publishPhoneCommit) return;
+            try { acceptImportedCheckPhoneRecord(storePayload.name, value); }
+            finally {
+              releasePhoneImport?.();
+              releasePhoneImport = undefined;
+            }
+          }, { once: true });
           done = transactionDone(transaction);
           const store = transaction.objectStore(storePayload.name);
-          const existing = hasKey ? await runRequest(store.get(key as IDBValidKey)) : undefined;
+          const key = checkedImportKey(store, archiveKey, value);
+          if (checkPhoneSnapshot) validateCheckPhoneSnapshot(key, value);
+          if (payload.dbName === CHECKPHONE_DB && storePayload.name === "manifests"
+            && (!isRecord(value) || key !== value.characterId || typeof key !== "string" || !key)) {
+            throw new Error("查手机桌面与角色 ID 不一致，未导入该记录");
+          }
+          const existing = key !== undefined ? await runRequest(store.get(key)) : undefined;
+          let mergedSnapshot = false;
           if (existing !== undefined && !overwrite) {
-            await done;
-            result.skipped += 1;
-            continue;
+            const merged = checkPhoneSnapshot ? mergeCheckPhoneSnapshot(key, existing, value, archiveOrigins) : undefined;
+            if (!merged) {
+              await done;
+              result.skipped += 1;
+              continue;
+            }
+            value = merged;
+            mergedSnapshot = true;
           }
-          if (store.keyPath === null && hasKey) {
-            await runRequest(store.put(value, key as IDBValidKey));
-          } else {
-            await runRequest(store.put(value));
+          if (checkPhoneSnapshot) {
+            if (!mergedSnapshot) {
+              validateCheckPhoneSnapshot(key, value);
+              value = withLegacyCheckPhoneIds(value, archiveOrigins);
+            }
           }
+          if (payload.dbName === CHECKPHONE_DB && (storePayload.name === CHECKPHONE_SNAPSHOTS || storePayload.name === "manifests")) {
+            if (typeof key === "string" && isCheckPhoneRefreshing(checkPhoneImportKey(storePayload.name,key))) {
+              throw new Error("这项查手机内容正在生成，请等生成结束后再导入。");
+            }
+            releasePhoneImport = reserveCheckPhoneImport(storePayload.name, key, () => {
+              transaction.abort();
+              yieldedToPhoneEdit = true;
+            });
+          }
+          const request = store.keyPath === null && key !== undefined ? store.put(value, key) : store.put(value);
+          publishPhoneCommit = true;
+          await runRequest(request);
           await done;
-          if (existing !== undefined) result.overwritten += 1;
+          if (mergedSnapshot) result.merged += 1;
+          else if (existing !== undefined) result.overwritten += 1;
           else result.added += 1;
         } catch (error) {
           await done?.catch(() => undefined);
-          result.errors.push(`${payload.dbName}.${storePayload.name}#${recordIndex + 1}: ${formatImportError(error)}`);
+          const detail = yieldedToPhoneEdit
+            ? "本机查手机内容正在修改，保留本机修改；请保存后再导入"
+            : formatImportError(error);
+          result.errors.push(`${payload.dbName}.${storePayload.name}#${recordIndex + 1}: ${detail}`);
         } finally {
+          releasePhoneImport?.();
           tick();
         }
       }
@@ -742,7 +867,10 @@ export async function importSource(
   return result;
 }
 
-export async function clearSource(source: DataSource): Promise<ClearResult> {
+export function clearSource(...args: Parameters<typeof clearSourceAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => clearSourceAfterWalletGuard(...args));
+}
+async function clearSourceAfterWalletGuard(source: DataSource): Promise<ClearResult> {
   const result: ClearResult = { removed: 0, errors: [] };
 
   if (source.type === "localStorage") {
@@ -759,30 +887,18 @@ export async function clearSource(source: DataSource): Promise<ClearResult> {
   }
 
   if (source.type === "kv") {
-    const records = await readKvRecords(source);
-    const db = await openDb("AiPhoneKvDB");
-    if (!db || !Array.from(db.objectStoreNames).includes("entries")) return result;
-    const removedKeys: string[] = [];
     try {
-      const transaction = db.transaction("entries", "readwrite");
-      const store = transaction.objectStore("entries");
-      for (const record of records) {
-        store.delete(record.key);
-        removedKeys.push(record.key);
-        result.removed += 1;
-      }
-      await transactionDone(transaction);
-      for (const key of removedKeys) {
-        kvRemove(key);
-      }
+      result.removed = await kvClearMatching(key => matchesKey(key, source));
     } catch (error) {
       result.errors.push(String(error));
-    } finally {
-      db.close();
     }
     return result;
   }
 
+  if (source.dbName === "AiPhoneKvDB") {
+    result.errors.push("键值数据库必须通过键值数据源清除。");
+    return result;
+  }
   const db = await openDb(source.dbName);
   if (!db) return result;
   try {
@@ -801,4 +917,225 @@ export async function clearSource(source: DataSource): Promise<ClearResult> {
     db.close();
   }
   return result;
+}
+
+// Exact replacement is reserved for trusted, standalone app registrations.
+type ExactStore = { spec: StoreSpec; rows: Array<{key:IDBValidKey;value:unknown}> };
+type ExactSource =
+  | { kind:"idb"; source:IndexedDbSource; stores:ExactStore[] }
+  | { kind:"kv"|"localStorage"; source:KvSource|LocalStorageSource; rows:Array<{key:string;value:string}> };
+type Undo = () => Promise<void>;
+function matchExactSource(source: DataSource, archive: SourceBackup): boolean {
+  if (source.type !== archive.type) return false;
+  if (source.type === "indexeddb" && archive.type === "indexeddb") {
+    return source.dbName === archive.dbName && archive.dbName !== "AiPhoneKvDB"
+      && archive.stores.every(store => isArchivableStore(archive.dbName,store.name) && (!source.stores || source.stores.includes(store.name)));
+  }
+  if (source.type !== "indexeddb" && archive.type !== "indexeddb") {
+    return archive.records.every(row => matchesKey(row.key,source));
+  }
+  return false;
+}
+export function matchAppSourceScope(sources: DataSource[], payloads: SourceBackup[]) {
+  if (sources.length !== payloads.length) throw new Error("应用备份的数据源缺失或重复，未导入任何数据");
+  const used = new Set<number>();
+  return sources.map(source => {
+    const matches = payloads.map((payload,index) => ({payload,index})).filter(({payload,index}) => !used.has(index) && matchExactSource(source,payload));
+    if (matches.length !== 1) throw new Error("应用备份的数据源范围不明确，未覆盖任何数据");
+    const {payload,index} = matches[0]; used.add(index);
+    return {source,payload};
+  });
+}
+async function prepareExactSources(sources: DataSource[], payloads: SourceBackup[], resolver: MediaResolver): Promise<ExactSource[]> {
+  const prepared: ExactSource[] = [];
+  for (const {source,payload} of matchAppSourceScope(sources,payloads)) {
+    if (payload.type === "indexeddb" && source.type === "indexeddb") {
+      if (payload.error) throw new Error(payload.error);
+      if (new Set(payload.stores.map(s=>s.name)).size !== payload.stores.length) throw new Error("备份包含重复对象仓库");
+      const stores: ExactStore[] = [];
+      for (const store of payload.stores) {
+        if (!store.name || typeof store.autoIncrement !== "boolean" ||
+          !(store.keyPath === null || typeof store.keyPath === "string" || (Array.isArray(store.keyPath) && store.keyPath.every(x=>typeof x==="string")))) throw new Error("备份对象仓库结构无效");
+        const rows: ExactStore["rows"] = [];
+        for (const row of store.records) {
+          if (!isRecord(row) || !Object.hasOwn(row,"value")) throw new Error("备份记录结构无效");
+          let value = await deserializeValue(row.value, resolver);
+          const key = checkedImportKey(store, await deserializeValue(row.key), value);
+          if (key === undefined) throw new Error("完整覆盖要求每条记录有稳定主键");
+          if (source.dbName === CHECKPHONE_DB && store.name === CHECKPHONE_SNAPSHOTS) {
+            validateCheckPhoneSnapshot(key,value);
+            if (hasLegacyCheckPhoneIds(value)) value = withLegacyCheckPhoneIds(value, await prepareCheckPhoneOrigins(value));
+          }
+          if (source.dbName === CHECKPHONE_DB && store.name === "manifests" && (!isRecord(value) || key !== value.characterId || typeof key !== "string" || !key)) throw new Error("查手机桌面归属不一致");
+          rows.push({key,value});
+        }
+        const keys = rows.map(row=>row.key).sort((a,b)=>indexedDB.cmp(a,b));
+        if(keys.some((key,i)=>i>0&&indexedDB.cmp(key,keys[i-1])===0)) throw new Error("备份记录主键重复");
+        stores.push({spec:{name:store.name,keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:store.indexes},rows});
+      }
+      prepared.push({kind:"idb",source,stores});
+    } else if (source.type !== "indexeddb" && payload.type !== "indexeddb") {
+      if (new Set(payload.records.map(row=>row.key)).size !== payload.records.length) throw new Error("备份键值记录重复");
+      const rows = [];
+      for(const row of payload.records) rows.push({key:row.key,value:await deserializeStorageString(row.value,resolver)});
+      prepared.push({kind:source.type,source,rows});
+    } else throw new Error("应用备份来源不符");
+  }
+  return prepared;
+}
+function localRows(matches:(key:string)=>boolean) {
+  const values: Array<{key:string;value:string}> = [];
+  for(let i=0;i<window.localStorage.length;i++){
+    const key=window.localStorage.key(i);
+    if(key!==null && matches(key)){
+      const value=window.localStorage.getItem(key);
+      if(value!==null) values.push({key,value});
+    }
+  }
+  return values;
+}
+function replaceLocalRows(matches:(key:string)=>boolean, rows:Array<{key:string;value:string}>, expected?:Array<{key:string;value:string}>) {
+  const previous = localRows(matches);
+  if(expected && !equalKeyRows(previous,expected)) throw new Error("本机设置在覆盖后发生修改，保留较新的内容");
+  const apply = (contents:Array<{key:string;value:string}>) => {
+    for(const row of localRows(matches)) window.localStorage.removeItem(row.key);
+    for(const row of contents) window.localStorage.setItem(row.key,row.value);
+  };
+  try { apply(rows); } catch(error) {
+    try { apply(previous); } catch(restoreError) { throw new Error("应用本地设置回滚未成功："+formatImportError(error)+"；"+formatImportError(restoreError)); }
+    throw error;
+  }
+  return previous;
+}
+
+function equalKeyRows(a:Array<{key:string;value:string}>,b:Array<{key:string;value:string}>) {
+  if(a.length!==b.length)return false;
+  const map=new Map(a.map(r=>[r.key,r.value]));
+  return b.every(row=>map.get(row.key)===row.value);
+}
+function equalNative(a:unknown,b:unknown):boolean {
+  if(Object.is(a,b))return true;
+  if(a instanceof Date && b instanceof Date)return a.getTime()===b.getTime();
+  if(a instanceof ArrayBuffer && b instanceof ArrayBuffer)return new Uint8Array(a).every((x,i)=>x===new Uint8Array(b)[i])&&a.byteLength===b.byteLength;
+  if(ArrayBuffer.isView(a)&&ArrayBuffer.isView(b))return a.constructor===b.constructor&&equalNative(a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength),b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
+  if(Array.isArray(a)&&Array.isArray(b))return a.length===b.length&&a.every((x,i)=>equalNative(x,b[i]));
+  if(isRecord(a)&&isRecord(b)&&Object.getPrototypeOf(a)===Object.prototype&&Object.getPrototypeOf(b)===Object.prototype){
+    const keys=Object.keys(a);return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&equalNative(a[k],b[k]));
+  }
+  // Blob/File or any unsupported native value: cannot prove equality inside
+  // the transaction. Stop recovery instead of overwriting a possible edit.
+  return false;
+}
+function equalExactRows(a:ExactStore["rows"],b:ExactStore["rows"]){
+  if(a.length!==b.length)return false;
+  const ordered=[...b].sort((x,y)=>indexedDB.cmp(x.key,y.key));
+  return a.every((row,i)=>indexedDB.cmp(row.key,ordered[i].key)===0&&equalNative(row.value,ordered[i].value));
+}
+
+/** The clear and new records for a dedicated DB commit together, including
+ * unique-index validation. A failed write aborts the entire database scope. */
+async function replaceExactDb(db:IDBDatabase, source:IndexedDbSource, incoming:ExactStore[], checkPhone=true, expected?:ExactStore[]):Promise<ExactStore[]> {
+  const names=getStoreNames(db,source);
+  const cp=db.name===CHECKPHONE_DB;
+  if(cp&&checkPhone){assertCheckPhoneReplacementReady();if(isAnyCheckPhoneRefreshing()) throw new Error("查手机正在生成，请稍后覆盖导入");}
+  if(!names.length) { if(cp) invalidateCheckPhoneReplacementCaches(); return []; }
+  const transaction=db.transaction(names,"readwrite");
+  const done=transactionDone(transaction);
+  const release:Array<()=>void>=[];
+  const previous:ExactStore[]=[];
+  try {
+    if(cp&&checkPhone) release.push(reserveCheckPhoneReplacement(()=>transaction.abort()));
+    for(const name of names){
+      const store=transaction.objectStore(name);
+      const rows:ExactStore["rows"]=[];
+      await new Promise<void>((resolve,reject)=>{
+        const cursor=store.openCursor();
+        cursor.onsuccess=()=>{
+          const entry=cursor.result;
+          if(!entry){resolve();return;}
+          rows.push({key:entry.primaryKey,value:entry.value});entry.continue();
+        };
+        cursor.onerror=()=>reject(cursor.error);
+      });
+      if(expected&&!equalExactRows(rows,expected.find(s=>s.spec.name===name)?.rows??[])) throw new Error("本机应用在覆盖后发生修改或无法安全确认原值，保留当前内容");
+      previous.push({spec:{name,keyPath:store.keyPath as string|string[]|null,autoIncrement:store.autoIncrement},rows});
+      const next=incoming.find(s=>s.spec.name===name);
+      if(next && (JSON.stringify(store.keyPath)!==JSON.stringify(next.spec.keyPath) || store.autoIncrement!==next.spec.autoIncrement)) throw new Error("备份对象仓库与当前应用结构不一致");
+      for(const row of next?.rows??[]) checkedImportKey(store,row.key,row.value);
+      await runRequest(store.clear());
+      for(const row of next?.rows??[]) await runRequest(store.keyPath===null?store.put(row.value,row.key):store.put(row.value));
+    }
+    await done;
+    if(cp){
+      invalidateCheckPhoneReplacementCaches();
+      for(const store of incoming)for(const row of store.rows) acceptImportedCheckPhoneRecord(store.spec.name,row.value);
+    }
+    return previous;
+  } catch(error){
+    try{transaction.abort();}catch{}
+    await done.catch(()=>undefined);
+    throw error;
+  }finally{for(const fn of release)fn();}
+}
+export function replaceAppSources(...args: Parameters<typeof replaceAppSourcesAfterWalletGuard>) {
+  return withChatWalletStorageMaintenance(() => replaceAppSourcesAfterWalletGuard(...args));
+}
+async function replaceAppSourcesAfterWalletGuard(sources:DataSource[], payloads:SourceBackup[], resolver:MediaResolver) {
+  const result={added:0,merged:0,skipped:0,overwritten:0,errors:[] as string[]};
+  const prepared=await prepareExactSources(sources,payloads,resolver);
+  const undos:Undo[]=[];
+  const opened:IDBDatabase[]=[];
+  try {
+    const databases=new Map<ExactSource,IDBDatabase>();
+    for(const entry of prepared)if(entry.kind==="idb"){
+      if(entry.source.dbName===CHECKPHONE_DB){
+        assertCheckPhoneReplacementReady();
+        if(isAnyCheckPhoneRefreshing()) throw new Error("查手机正在生成，请稍后覆盖导入");
+      }
+      const db=await ensureStores(entry.source.dbName,entry.stores.map(s=>s.spec));
+      if(!db) throw new Error("无法打开应用数据库");
+      opened.push(db); databases.set(entry,db);
+      for(const store of entry.stores){
+        if(!db.objectStoreNames.contains(store.spec.name)) throw new Error("应用对象仓库无法创建");
+        const live=db.transaction(store.spec.name,"readonly").objectStore(store.spec.name);
+        if(JSON.stringify(live.keyPath)!==JSON.stringify(store.spec.keyPath)||live.autoIncrement!==store.spec.autoIncrement) throw new Error("备份对象仓库结构不一致");
+      }
+    }
+    const order=[...prepared.filter(entry=>entry.kind!=="idb"),...prepared.filter(entry=>entry.kind==="idb")];
+    for(const entry of order){
+      if(entry.kind==="idb"){
+        const db=databases.get(entry)!;
+        const previous=await replaceExactDb(db,entry.source,entry.stores);
+        undos.push(async()=>{await replaceExactDb(db,entry.source,previous,true,entry.stores);});
+        for(const store of entry.stores){
+          const old=previous.find(s=>s.spec.name===store.spec.name)?.rows??[];
+          const oldKeys=old.map(r=>r.key).sort((a,b)=>indexedDB.cmp(a,b));
+          for(const row of store.rows){
+            let lo=0,hi=oldKeys.length;
+            while(lo<hi){const mid=(lo+hi)>>>1;if(indexedDB.cmp(oldKeys[mid],row.key)<0)lo=mid+1;else hi=mid;}
+            if(lo<oldKeys.length&&indexedDB.cmp(oldKeys[lo],row.key)===0)result.overwritten++;else result.added++;
+          }
+        }
+      }else{
+        const matches=(key:string)=>matchesKey(key,entry.source);
+        let previous:Array<{key:string;value:string}>;
+        if(entry.kind==="kv"){
+          previous=await kvReplaceMatching(matches,entry.rows);
+          undos.push(async()=>{await kvReplaceMatching(matches,previous,entry.rows);});
+        }else{
+          previous=replaceLocalRows(matches,entry.rows);
+          undos.push(async()=>{replaceLocalRows(matches,previous,entry.rows);});
+        }
+        const keys=new Set(previous.map(r=>r.key));
+        for(const row of entry.rows)keys.has(row.key)?result.overwritten++:result.added++;
+      }
+    }
+    return result;
+  }catch(error){
+    const recoveryErrors=[];
+    for(const undo of undos.reverse())try{await undo();}catch(err){recoveryErrors.push(formatImportError(err));}
+    if(recoveryErrors.length) throw new Error("应用覆盖失败，部分数据回滚未成功："+formatImportError(error)+"；"+recoveryErrors.join("；"));
+    if (formatImportError(error).includes("回滚未成功")) throw new Error(formatImportError(error));
+    throw new Error("应用覆盖失败，原数据已保留："+formatImportError(error));
+  }finally{for(const db of opened)db.close();}
 }

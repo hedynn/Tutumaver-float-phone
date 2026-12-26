@@ -3,9 +3,12 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { LanguageIcon } from "@heroicons/react/24/solid";
+import { formatStoryProseDisplay } from "@/lib/prose-paragraph-display";
 import { foldStorySummary } from "@/lib/story-fold-tags";
+import { splitStoryRenderContent as splitContent } from "@/lib/story-render-segments";
 import { marked } from "marked";
 import { translateReasoningText } from "@/lib/reasoning-translate";
+import { StoryTheaterFrame } from "@/components/story/story-theater-frame";
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 
 export type StoryVoiceSegment = {
@@ -39,11 +42,6 @@ function isSafeTag(tag: string) {
 }
 
 // ── Content splitting: separate ```html blocks from regular content ──
-
-type Segment =
-    | { type: "markdown"; content: string }
-    | { type: "html-page"; content: string }
-    | { type: "fold"; label: string; content: string };
 
 /** 折叠块：think/thinking（思维链）带「翻译」按钮与 中文/原文/对照 切换；其余折叠标签（summary、自定义等）不带 */
 function StoryFoldBlock({ label, content, scopeClass, children }: {
@@ -127,65 +125,6 @@ function StoryFoldBlock({ label, content, scopeClass, children }: {
             </div>
         </details>
     );
-}
-
-function splitContent(text: string): Segment[] {
-    if (!text) return [];
-    const segments: Segment[] = [];
-    const foldRx = /<!--RHR-FOLD:([^>]+)-->\s*([\s\S]*?)\s*<!--\/RHR-FOLD-->/g;
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-
-    while ((match = foldRx.exec(text)) !== null) {
-        segments.push(...splitNonFoldContent(text.slice(lastIndex, match.index)));
-        const content = match[2].trim();
-        if (content) segments.push({ type: "fold", label: match[1] || "fold", content });
-        lastIndex = match.index + match[0].length;
-    }
-    segments.push(...splitNonFoldContent(text.slice(lastIndex)));
-    return segments;
-}
-
-function splitNonFoldContent(text: string): Segment[] {
-    const segments: Segment[] = [];
-    const pushUnfenced = (source: string) => {
-        const content = source.trim();
-        if (content) segments.push({ type: /<script\b/i.test(content) ? "html-page" : "markdown", content });
-    };
-
-    // Identify complete fences before looking for scripts. Otherwise a script inside
-    // one HTML fence sends the entire reply, including its Markdown, into the iframe.
-    const openFence = /^[ \t]*(`{3,}|~{3,})[ \t]*([^`\r\n]*)\r?\n/gm;
-    let cursor = 0;
-    let match: RegExpExecArray | null;
-    while ((match = openFence.exec(text)) !== null) {
-        const [delimiter, info] = [match[1], match[2].trim().toLowerCase()];
-        const htmlFence = delimiter.startsWith("`") && info === "html";
-        const marker = `${delimiter[0]}{${delimiter.length},}`;
-        // Keep compatibility with generated HTML whose closing fence is on the
-        // same line as its final tag. Do not match backticks inside script text.
-        const closeFence = new RegExp(
-            htmlFence
-                ? `^[ \\t]*${marker}[ \\t]*(?=\\r?$)|(?<=>)${marker}[ \\t]*(?=\\r?$)`
-                : `^[ \\t]*${marker}[ \\t]*(?=\\r?$)`,
-            "gm",
-        );
-        closeFence.lastIndex = openFence.lastIndex;
-        const end = closeFence.exec(text);
-
-        pushUnfenced(text.slice(cursor, match.index));
-        if (!end) {
-            // An unfinished or non-HTML code example is text, not a runnable page.
-            const content = text.slice(match.index).trim();
-            if (content) segments.push({ type: "markdown", content });
-            return segments;
-        }
-        const content = (htmlFence ? text.slice(openFence.lastIndex, end.index) : text.slice(match.index, closeFence.lastIndex)).trim();
-        if (content) segments.push({ type: htmlFence ? "html-page" : "markdown", content });
-        cursor = openFence.lastIndex = closeFence.lastIndex;
-    }
-    pushUnfenced(text.slice(cursor));
-    return segments;
 }
 
 // ── Markdown segment: marked + scoped HTML rendering ──
@@ -652,15 +591,18 @@ export interface StoryHtmlRendererProps {
     onOptionSelect?: (text: string) => void;
     htmlPageMode?: "auto" | "contained";
     summaryTag?: string;
+    spaceProse?: boolean;
     /** 剧情页的默认字体，保留生成页自定义样式 */
     iframeFontFallback?: "serif" | "sans";
     onVoicePlay?: (segment: StoryVoiceSegment) => void;
     playingVoiceSegmentId?: string | null;
     statusRenderHtml?: string;
     theaterRenderHtml?: string;
+    /** The default plain-text theater uses the same content margins as other folds. */
+    theaterCanvasFullWidth?: boolean;
 }
 
-function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMode = "auto", summaryTag, iframeFontFallback, onVoicePlay, playingVoiceSegmentId, statusRenderHtml, theaterRenderHtml }: StoryHtmlRendererProps) {
+function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMode = "auto", summaryTag, spaceProse, iframeFontFallback, onVoicePlay, playingVoiceSegmentId, statusRenderHtml, theaterRenderHtml, theaterCanvasFullWidth = true }: StoryHtmlRendererProps) {
     const segments = useMemo(() => splitContent(summaryTag ? foldStorySummary(content, summaryTag) : content), [content, summaryTag]);
     const scopeClass = `smsg-${messageId.slice(-8)}`;
     const containerRef = useRef<HTMLDivElement>(null);
@@ -669,12 +611,13 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
     const voicePrefix = (suffix: string) => onVoicePlay ? `${messageId}:${suffix}` : undefined;
 
     return (
-        <div className="story-richtext" ref={containerRef}>
+        <div className="story-richtext" data-custom-theater={theaterCanvasFullWidth && theaterRenderHtml && segments.some(s => s.type === "fold" && s.label.toLowerCase() === "story_theater") ? "" : undefined} ref={containerRef}>
             {segments.map((seg, i) => {
                 if (seg.type === "html-page") {
                     return <HtmlPageSegment key={`hp-${i}`} html={seg.content} onOptionSelect={onOptionSelect} htmlPageMode={htmlPageMode} iframeFontFallback={iframeFontFallback} />;
                 }
                 if (seg.type === "fold") {
+                    const isSummary = seg.label.toLowerCase() === "summary" || seg.label.toLowerCase() === summaryTag?.trim().toLowerCase();
                     const tailKind = seg.label.toLowerCase() === "story_status"
                         ? "status"
                         : seg.label.toLowerCase() === "story_theater"
@@ -682,13 +625,13 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
                             : null;
                     const tailRenderHtml = tailKind === "status" ? statusRenderHtml : tailKind === "theater" ? theaterRenderHtml : "";
                     return (
-                        <StoryFoldBlock key={`fold-${i}`} label={tailKind === "status" ? "状态栏" : tailKind === "theater" ? "小剧场" : seg.label} content={seg.content} scopeClass={scopeClass}>
-                            {tailKind && tailRenderHtml ? (
+                        <StoryFoldBlock key={`fold-${i}`} label={isSummary ? "summary" : tailKind === "status" ? "状态栏" : tailKind === "theater" ? "小剧场" : seg.label} content={seg.content} scopeClass={scopeClass}>
+                            {tailKind === "theater" && tailRenderHtml ? <StoryTheaterFrame html={tailRenderHtml} raw={seg.content} /> : tailKind === "status" && tailRenderHtml ? (
                                 <CustomStatusFrame
                                     html={tailRenderHtml}
                                     raw={seg.content}
                                     kind={tailKind}
-                                    title={tailKind === "status" ? "剧情状态栏" : "剧情小剧场"}
+                                    title="剧情状态栏"
                                 />
                             ) : splitContent(seg.content).map((innerSeg, innerIndex) => {
                                 if (innerSeg.type === "html-page") {
@@ -701,12 +644,13 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
                                         </StoryFoldBlock>
                                     );
                                 }
-                                return <MarkdownSegment key={`fold-md-${i}-${innerIndex}`} content={innerSeg.content} scopeClass={scopeClass} voiceIdPrefix={voicePrefix(`fold:${i}:${innerIndex}`)} playingVoiceSegmentId={playingVoiceSegmentId} />;
+                                const body = isSummary ? formatStoryProseDisplay(innerSeg.content) : innerSeg.content;
+                                return <MarkdownSegment key={`fold-md-${i}-${innerIndex}`} content={body} scopeClass={scopeClass} voiceIdPrefix={voicePrefix(`fold:${i}:${innerIndex}`)} playingVoiceSegmentId={playingVoiceSegmentId} />;
                             })}
                         </StoryFoldBlock>
                     );
                 }
-                return <MarkdownSegment key={`md-${i}`} content={seg.content} scopeClass={scopeClass} voiceIdPrefix={voicePrefix(`md:${i}`)} playingVoiceSegmentId={playingVoiceSegmentId} />;
+                return <MarkdownSegment key={`md-${i}`} content={spaceProse ? formatStoryProseDisplay(seg.content) : seg.content} scopeClass={scopeClass} voiceIdPrefix={voicePrefix(`md:${i}`)} playingVoiceSegmentId={playingVoiceSegmentId} />;
             })}
         </div>
     );

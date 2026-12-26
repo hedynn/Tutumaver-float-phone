@@ -3,6 +3,7 @@ import { createKvReader, importSource } from "../data-management/idb";
 import { createMediaCollector, utf8Bytes, type MediaResolver } from "../data-management/serializers";
 import type { DataModuleId, ModulePayload } from "../data-management/types";
 import { kvGet, kvSet, registerKvMigration } from "../kv-db";
+import { withChatWalletStorageMaintenance } from "../chat-wallet-retry-lock";
 import { sha256BlobHex, sha256TextHex } from "../sha256-stream";
 import type { CloudBackupConfig } from "./config";
 import { ensureBucket, getObject, listObjects, putObject, removeObject } from "./storage-client";
@@ -379,7 +380,7 @@ export async function runCloudBackup(
   options: CloudBackupOptions = {},
 ): Promise<CloudBackupRunResult> {
   try {
-    return await withCloudOperationLock("backup", () => runCloudBackupInternal(config, options));
+    return await withChatWalletStorageMaintenance(() => withCloudOperationLock("backup", () => runCloudBackupInternal(config, options)));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const state = loadCloudBackupState();
@@ -671,15 +672,15 @@ export async function restoreFromCloudManifest(
   config: CloudBackupConfig,
   manifestName: string,
   options: { overwrite?: boolean; moduleIds?: DataModuleId[]; onProgress?: (p: CloudProgress) => void } = {},
-): Promise<{ added: number; skipped: number; overwritten: number; errors: string[] }> {
-  return withCloudOperationLock("restore", () => restoreFromCloudManifestInternal(config, manifestName, options));
+): Promise<{ added: number; skipped: number; overwritten: number; merged: number; errors: string[] }> {
+  return withChatWalletStorageMaintenance(() => withCloudOperationLock("restore", () => restoreFromCloudManifestInternal(config, manifestName, options)));
 }
 
 async function restoreFromCloudManifestInternal(
   config: CloudBackupConfig,
   manifestName: string,
   options: { overwrite?: boolean; moduleIds?: DataModuleId[]; onProgress?: (p: CloudProgress) => void },
-): Promise<{ added: number; skipped: number; overwritten: number; errors: string[] }> {
+): Promise<{ added: number; skipped: number; overwritten: number; merged: number; errors: string[] }> {
   const rawOnProgress = options.onProgress ?? (() => {});
   // Remember the last percent so out-of-band events (media downloads inside the
   // import phase) can refresh the detail text without jumping the bar around.
@@ -692,7 +693,7 @@ async function restoreFromCloudManifestInternal(
   const manifest = await loadManifest(config, manifestName);
   if (!manifest) throw new Error("找不到该备份清单。");
   const selected = options.moduleIds && options.moduleIds.length > 0 ? new Set(options.moduleIds) : null;
-  const total = { added: 0, skipped: 0, overwritten: 0, errors: [] as string[] };
+  const total = { added: 0, skipped: 0, overwritten: 0, merged: 0, errors: [] as string[] };
 
   const mediaByRef = new Map((manifest.media ?? []).map((item) => [item.ref, item] as const));
 
@@ -901,6 +902,7 @@ async function restoreFromCloudManifestInternal(
           total.added += result.added;
           total.skipped += result.skipped;
           total.overwritten += result.overwritten;
+          total.merged += result.merged ?? 0;
           total.errors.push(...result.errors);
         } catch (error) {
           // 一个数据源写崩不该中断整场恢复（否则后面的模块全部丢失）。

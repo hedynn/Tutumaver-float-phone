@@ -1,3 +1,4 @@
+import { chatCustomMoneyAmountLabel } from "./chat-custom-money";
 import { pruneSummarizedRaw } from "./memory-raw-retention";
 import { loadMemoryConfig } from "./memory-storage";
 import type { MemoryEntry } from "./memory-types";
@@ -58,7 +59,9 @@ export type LLMMessage = {
 };
 
 export interface AssemblerInput {
+    separateReplyHistory?: boolean;
     independentStory?: boolean;
+    soloStory?: boolean;
     character: Character;
     history: ChatMessage[];
     preset: PresetConfig | null;
@@ -92,6 +95,7 @@ export interface AssemblerInput {
     musicCloud?: string;                   // netease playlist summary for {{musicCloud}} macro
     musicOnlineHint?: string;              // online search hint for {{musicOnlineHint}} macro
     timeContext?: CharacterTimeContext;     // precomputed system/character local time context
+    referenceTime?: number;                // optional planned narrative time for current-time macros
     promptTimestampOptions?: PromptTimestampOptions; // chat-history timestamp display options
     timeAware?: boolean;                   // when true, inject timestamps into chat history
     enableVision?: boolean;                // when true, image/sticker messages can send actual image data to LLM
@@ -148,6 +152,7 @@ type PromptBlock = {
     order: number;
     marker: string;
     fromHistory?: boolean;
+    replyHistory?: { batch?: string; time: string; prefix: string };
     liveAudio?: string;
     imageUrls?: string[];
     imageUrl?: string;      // vision: image URL/data URL attached to this prompt block
@@ -475,6 +480,7 @@ function getMarkerContent(
 }
 
 function pushChronologicalShortTermBlocks(params: {
+    separateReplyHistory?: boolean;
     blocks: PromptBlock[];
     items: UnifiedRecentItem[];
     history: ChatMessage[];
@@ -579,6 +585,9 @@ function pushChronologicalShortTermBlocks(params: {
         blocks.push({
             text,
             role: isAssistantImage ? "user" : promptRole,
+            replyHistory: params.separateReplyHistory && promptRole === "assistant" && !isAssistantImage
+                ? { batch: msg.responseBatchId || msg.responseRoundId, time: ts, prefix: showTs ? ts + "\n" : "" }
+                : undefined,
             depth,
             order: 999,
             marker: `History [${item.historyIndex}]`,
@@ -637,7 +646,8 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
     }
     const { character, history, preset, worldBooks, regexes, userIdentity: rawUserIdentity, userName = "User",
         longTermMemories, coreMemories, scheduleSummary } = input;
-    const userIdentity = filterUserIdentityForCharacter(rawUserIdentity, character);
+    const userIdentity = input.appId === "story" && input.soloStory
+        ? rawUserIdentity : filterUserIdentityForCharacter(rawUserIdentity, character);
     const appId = input.appId ?? "chat";
     const independentStory = appId === "story" && input.independentStory === true;
     const filterEnabled = input.featureFilterEnabled !== false;
@@ -684,6 +694,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
 
         const engine = new MacroEngine(character.name, resolvedUserName);
         applyTimeContextToMacroEngine(engine, promptTimeContext);
+        engine.referenceTime = input.referenceTime;
         engine.lastUserMessage = history.filter(m => m.role === "user").pop()?.content ?? "";
         engine.lastCharMessage = history.filter(m => m.role === "assistant").pop()?.content ?? "";
         engine.lastMessage = history.length > 0 ? history[history.length - 1].content : "";
@@ -904,6 +915,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
         // 历史注入被关闭：不输出 <shortTermMemory>、近期动态与聊天记录
     } else if (useChronologicalShortTerm) {
         pushChronologicalShortTermBlocks({
+            separateReplyHistory: input.separateReplyHistory,
             blocks,
             items: input.unifiedRecentItems!,
             history,
@@ -1039,6 +1051,9 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
             blocks.push({
                 text,
                 role: isAssistantImage ? "user" : promptRole,
+                replyHistory: input.separateReplyHistory && promptRole === "assistant" && !isAssistantImage
+                    ? { batch: msg.responseBatchId || msg.responseRoundId, time: ts, prefix: showTs ? ts + "\n" : "" }
+                    : undefined,
                 depth: distFromBottom,
                 order: 999,
                 marker: `History [${distFromBottom}]`,
@@ -1096,7 +1111,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
 /** Format a rich-media message as bracket text for LLM context. */
 export function formatRichMediaForHistory(msg: ChatMessage, userName: string, charName: string, isGroup?: boolean): string {
     const d = msg.mediaData;
-    const money = `${d?.currency && d.currency !== "CNY" ? `${d.currency} ` : ""}${d?.amount ?? 0}`;
+    const money = chatCustomMoneyAmountLabel(d) ?? `${d?.currency && d.currency !== "CNY" ? `${d.currency} ` : ""}${d?.amount ?? 0}`;
     switch (msg.mediaType) {
         case "chat_record":
             return d?.forwardRecord ? forwardedChatPrompt(d.forwardRecord) : msg.content;
@@ -2237,11 +2252,35 @@ export function applyEditRegex(text: string, regexGroups: RegexConfig[], placeme
 
 function assembleMessages(blocks: PromptBlock[], regexes: RegexConfig[], activeTags: string[], historyOnly: boolean) {
     const finalPayload: LLMMessage[] = [];
+    let previousReply: PromptBlock["replyHistory"];
     blocks.forEach(b => {
         const inputCtx: RegexContext = b.fromHistory
             ? { depth: b.depth, activeTags, history: true }
             : { activeTags };
-        const processedText = b.role === "tool" ? b.text : applyInputRegex(b.text, regexes, inputCtx);
+        let processedText = b.role === "tool" ? b.text : applyInputRegex(b.text, regexes, inputCtx);
+        // Preserve regex input. Move only the generated prefix out of assistant examples.
+        const reply = b.replyHistory;
+        const prefixKept = reply && (!reply.prefix || processedText.startsWith(reply.prefix));
+        if (reply?.prefix && prefixKept) {
+            processedText = processedText.slice(reply.prefix.length);
+        }
+        if (reply) {
+            if (!processedText.trim() && !b.imageUrl && !b.imageUrls?.length) return;
+            const sameTurn = previousReply && (reply.batch || previousReply.batch
+                ? reply.batch === previousReply.batch
+                : reply.time === previousReply.time);
+            // A system boundary survives both same-role merge passes. Legacy rows
+            // without batch IDs fall back to the displayed minute when available.
+            const clock = prefixKept ? reply.time : "";
+            if (!sameTurn && (clock || previousReply)) {
+                finalPayload.push({
+                    role: "system",
+                    content: clock ? `【历史角色回复时间：${clock.slice(1, -1)}】` : "【另一轮历史角色回复】",
+                    _debugMeta: { marker: "history-reply-boundary", _fromHistory: true },
+                });
+            }
+        }
+        previousReply = reply;
         const carriesNativeToolData = b.role === "tool" || Boolean(b.toolCalls?.length);
 
         const canMerge = historyOnly

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePhoneHistory } from "./checkphone-history";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, Images, LibraryBig, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { CheckPhoneBilingualText } from "@/components/checkphone/checkphone-bilingual-text";
@@ -16,6 +16,7 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhonePhotos } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 
 type CheckPhonePhotosPageProps = {
   character: Character;
@@ -45,6 +46,10 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
   const [debugRawOutput, setDebugRawOutput] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const historyTools = usePhoneHistory(snapshot, setSnapshot, loading);
+  const photoSwipe = useRef<{
+    pointerId: number; x: number; y: number; startedAt: number;
+    photoId: string; owner: typeof snapshot; horizontal: boolean;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,7 +73,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     const {
@@ -120,6 +125,15 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
   const payload = snapshot?.payload ?? null;
   const albums = payload?.albums ?? [];
   const photos = payload?.photos ?? [];
+  const referenceIso = snapshot?.updatedAt ?? snapshot?.generatedAt;
+  const photoDates = useMemo(
+    () => new Map((payload?.photos ?? []).map(photo => [photo.id, checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(photo,photo.shotAtLabel) || photo.shotAtLabel, referenceIso)])),
+    [payload?.photos, referenceIso],
+  );
+  const recentPhotos = useMemo(
+    () => sortCheckPhoneRecords(payload?.photos ?? [], photo => photoDates.get(photo.id)?.order ?? null),
+    [payload?.photos, photoDates],
+  );
   const featuredPhoto = useMemo(
     () => photos.find((photo) => photo.id === payload?.featuredPhotoId) ?? photos[0] ?? null,
     [photos, payload?.featuredPhotoId],
@@ -133,10 +147,53 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
     [photos, selectedPhotoId],
   );
   const albumPhotos = useMemo(
-    () => (selectedAlbum ? photos.filter((photo) => photo.albumId === selectedAlbum.id) : []),
-    [photos, selectedAlbum],
+    () => (selectedAlbum ? recentPhotos.filter((photo) => photo.albumId === selectedAlbum.id) : []),
+    [recentPhotos, selectedAlbum],
   );
   const highlightedPhotos = photos.filter((photo) => photo.id !== featuredPhoto?.id).slice(0, 3);
+  const featuredVisiblePhotos = featuredPhoto
+    ? [featuredPhoto, ...highlightedPhotos.slice(1)]
+    : [];
+  // Navigate the same collection and order shown by the entry grid.
+  const browsingPhotos = selectedAlbum ? albumPhotos
+    : homeSection === "featured" ? featuredVisiblePhotos : recentPhotos;
+
+  function startPhotoSwipe(event: PointerEvent<HTMLDivElement>) {
+    photoSwipe.current = null;
+    if (!event.isPrimary || event.pointerType !== "touch" || !selectedPhoto || browsingPhotos.length < 2) return;
+    photoSwipe.current = {
+      pointerId: event.pointerId, x: event.clientX, y: event.clientY, startedAt: event.timeStamp,
+      photoId: selectedPhoto.id, owner: snapshot, horizontal: false,
+    };
+  }
+
+  function movePhotoSwipe(event: PointerEvent<HTMLDivElement>) {
+    const gesture = photoSwipe.current;
+    if (!gesture || gesture.pointerId !== event.pointerId || gesture.horizontal) return;
+    const dx = Math.abs(event.clientX - gesture.x);
+    const dy = Math.abs(event.clientY - gesture.y);
+    if (Math.hypot(dx, dy) <= 9) return;
+    // Match the existing history long-press threshold; vertical scrolling and
+    // a completed long press must never be interpreted as photo navigation.
+    if (event.timeStamp - gesture.startedAt >= 500 || dx < dy * 1.5) {
+      photoSwipe.current = null;
+      return;
+    }
+    gesture.horizontal = true;
+  }
+
+  function finishPhotoSwipe(event: PointerEvent<HTMLDivElement>) {
+    const gesture = photoSwipe.current;
+    photoSwipe.current = null;
+    if (!gesture || gesture.pointerId !== event.pointerId || !gesture.horizontal ||
+      gesture.owner !== snapshot || gesture.photoId !== selectedPhoto?.id) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const index = browsingPhotos.findIndex(photo => photo.id === gesture.photoId);
+    const adjacent = index < 0 ? undefined : browsingPhotos[index + (dx < 0 ? 1 : -1)];
+    if (adjacent) setSelectedPhotoId(adjacent.id);
+  }
 
   const backAction = selectedPhoto
     ? () => setSelectedPhotoId(null)
@@ -218,7 +275,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                 <div {...historyTools.hold("photos", featuredPhoto.id)} className={`cp-photo-feature-frame ${getToneClass(featuredPhoto.tone)}`}>
                   <PhotoPreviewIcon icon={featuredPhoto.previewIcon} large />
                   <div className="cp-photo-feature-caption">
-                    <span>{featuredPhoto.shotAtLabel}</span>
+                    <span>{photoDates.get(featuredPhoto.id)?.label ?? featuredPhoto.shotAtLabel}</span>
                     <h3><CheckPhoneBilingualText text={featuredPhoto.title} tone="photos" /></h3>
                   </div>
                   <button type="button" className="cp-photo-open-hit" onClick={() => setSelectedPhotoId(featuredPhoto.id)} aria-label="打开精选照片" />
@@ -227,9 +284,9 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                   <span>{featuredPhoto.locationLabel}</span>
                   <b>精选记录</b>
                 </div>
-                {highlightedPhotos.length > 1 ? (
+                {featuredVisiblePhotos.length > 1 ? (
                   <div className="cp-photo-mini-grid">
-                    {highlightedPhotos.slice(1).map((photo) => (
+                    {featuredVisiblePhotos.slice(1).map((photo) => (
                       historyTools.card("photos", photo, <button
                         key={photo.id}
                         data-list-item={photo.id}
@@ -258,7 +315,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
                         </div>
                         <div className="cp-photo-album-meta">
                           <div className="cp-photo-album-facts">
-                            <span>{album.updatedLabel}</span>
+                            <span>{checkPhoneRecordDate(album.updatedLabel, referenceIso).label}</span>
                             <span>共{album.count}</span>
                           </div>
                           <h4><CheckPhoneBilingualText text={album.title} tone="photos" /></h4>
@@ -274,7 +331,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
             {homeSection === "recent" && (
               <section className="cp-photo-grid-wrap">
                 <div className="cp-photo-grid cp-photo-library-grid">
-                  {photos.map((photo) => (
+                  {recentPhotos.map((photo) => (
                     historyTools.card("photos", photo, <button
                       key={photo.id}
                       data-list-item={photo.id}
@@ -300,7 +357,7 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
               <p><CheckPhoneBilingualText text={selectedAlbum.moodLabel} tone="photos" /></p>
               <div className="cp-photo-overview-metrics cp-photo-overview-metrics--compact">
                 <span>{selectedAlbum.count} 张照片</span>
-                <span>{selectedAlbum.updatedLabel}</span>
+                <span>{checkPhoneRecordDate(selectedAlbum.updatedLabel, referenceIso).label}</span>
               </div>
             </section>
             <div className="cp-photo-grid cp-photo-library-grid">
@@ -321,13 +378,18 @@ export function CheckPhonePhotosPage({ character, onBack }: CheckPhonePhotosPage
         )}
 
         {payload && selectedPhoto && (
-          <div className="cp-photos-scroll">
+          <div className="cp-photos-scroll"
+            onPointerDown={startPhotoSwipe}
+            onPointerMove={movePhotoSwipe}
+            onPointerUp={finishPhotoSwipe}
+            onPointerCancel={() => { photoSwipe.current = null; }}
+            onLostPointerCapture={() => { photoSwipe.current = null; }}>
             <article className="cp-photo-detail">
               <div {...historyTools.hold("photos", selectedPhoto.id)} className={`cp-photo-detail-frame ${getToneClass(selectedPhoto.tone)}`}>
                 <PhotoPreviewIcon icon={selectedPhoto.previewIcon} large />
               </div>
               <div className="cp-photo-detail-meta">
-                <div className="cp-photo-detail-kicker">{selectedPhoto.shotAtLabel}</div>
+                <div className="cp-photo-detail-kicker">{photoDates.get(selectedPhoto.id)?.label ?? selectedPhoto.shotAtLabel}</div>
                 <h3><CheckPhoneBilingualText text={selectedPhoto.title} tone="photos" /></h3>
                 <div className="cp-photo-detail-chips">
                   <span className="cp-photo-detail-location">{selectedPhoto.locationLabel}</span>

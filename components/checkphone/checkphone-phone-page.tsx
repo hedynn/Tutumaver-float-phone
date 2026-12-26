@@ -1,4 +1,5 @@
 "use client";
+import { checkPhoneHistoricalDisplayDay } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
@@ -15,7 +16,7 @@ import type {
   CheckPhonePhonePayload,
   CheckPhoneSnapshot,
 } from "@/lib/checkphone-config";
-import { splitBilingualText } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 import { formatChatUiTime } from "@/lib/chat-time";
 import { generateCheckPhonePhone } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
@@ -71,7 +72,7 @@ function getContactInitial(name: string): string {
 }
 
 function PhonePreview({ text }: { text: string }) {
-  const preview = (splitBilingualText(text)?.original ?? text).replace(/\s+/g, " ").trim();
+  const preview = (splitCheckPhoneBilingualDisplay(text)?.original ?? text).replace(/\s+/g, " ").trim();
   return preview ? <p className="cp-phone-row-preview" aria-hidden="true">{preview}</p> : null;
 }
 
@@ -132,52 +133,59 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
-    setError(null);
-    setDebugRawOutput(null);
-    setDebugSanitizedOutput(null);
-    setDebugParseMode(null);
-    setDebugParseError(null);
-    setDebugNormalizeError(null);
-    const {
-      payload,
-      summary,
-      error: nextError,
-      debugRawOutput: nextDebugRawOutput,
-      debugSanitizedOutput: nextDebugSanitizedOutput,
-      debugParseMode: nextDebugParseMode,
-      debugParseError: nextDebugParseError,
-      debugNormalizeError: nextDebugNormalizeError,
-    } = await generateCheckPhonePhone(
-      character.id,
-      snapshot?.payload ?? null,
-      snapshot?.updatedAt,
-    );
-    if (payload) {
-      const now = new Date().toISOString();
-      const nextSnapshot: CheckPhoneSnapshot<CheckPhonePhonePayload> = {
-        id: `${character.id}:phone`,
-        characterId: character.id,
-        appId: "phone",
-        generatedAt: snapshot?.generatedAt ?? now,
-        updatedAt: now,
-        summary,
+    if (!setLoading(true)) return;
+    try {
+      setError(null);
+      setDebugRawOutput(null);
+      setDebugSanitizedOutput(null);
+      setDebugParseMode(null);
+      setDebugParseError(null);
+      setDebugNormalizeError(null);
+      const {
         payload,
-      };
-      await savePhoneSnapshot(nextSnapshot);
-      setSnapshot(nextSnapshot);
-      setSelectedCallId(null);
-      setSelectedContactId(null);
-      setSelectedVoicemailId(null);
+        commit,
+        summary,
+        error: nextError,
+        debugRawOutput: nextDebugRawOutput,
+        debugSanitizedOutput: nextDebugSanitizedOutput,
+        debugParseMode: nextDebugParseMode,
+        debugParseError: nextDebugParseError,
+        debugNormalizeError: nextDebugNormalizeError,
+      } = await generateCheckPhonePhone(
+        character.id,
+        snapshot?.payload ?? null,
+        snapshot?.updatedAt,
+      );
+      let saveFailed = false;
+      if (payload) {
+        const now = new Date().toISOString();
+        const nextSnapshot: CheckPhoneSnapshot<CheckPhonePhonePayload> = {
+          id: `${character.id}:phone`,
+          characterId: character.id,
+          appId: "phone",
+          generatedAt: snapshot?.generatedAt ?? now,
+          updatedAt: now,
+          summary,
+          payload,
+        };
+        saveFailed = !await savePhoneSnapshot(nextSnapshot, false, commit);
+        setSnapshot(nextSnapshot);
+        setSelectedCallId(null);
+        setSelectedContactId(null);
+        setSelectedVoicemailId(null);
+      }
+      setError(saveFailed ? "本地保存或共享同步未完成，请在数据管理中重试本地保存" : nextError ?? null);
+      setDebugRawOutput(nextDebugRawOutput ?? null);
+      setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
+      setDebugParseMode(nextDebugParseMode ?? null);
+      setDebugParseError(nextDebugParseError ?? null);
+      setDebugNormalizeError(nextDebugNormalizeError ?? null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "生成失败");
+    } finally {
+      setLoading(false);
+      setLoaded(true);
     }
-    setError(nextError ?? null);
-    setDebugRawOutput(nextDebugRawOutput ?? null);
-    setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
-    setDebugParseMode(nextDebugParseMode ?? null);
-    setDebugParseError(nextDebugParseError ?? null);
-    setDebugNormalizeError(nextDebugNormalizeError ?? null);
-    setLoading(false);
-    setLoaded(true);
   }
 
   async function handleClear() {
@@ -222,7 +230,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
   const latestCallByName = useMemo(() => {
     const map = new Map<string, string>();
     for (const item of payload?.recents ?? []) {
-      if (!map.has(item.name)) map.set(item.name, item.createdAt);
+      if (!map.has(item.name)) map.set(item.name, checkPhoneHistoricalDisplayDay(item,item.createdAt) || formatChatUiTime(item.createdAt));
     }
     return map;
   }, [payload]);
@@ -336,7 +344,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         <div className="cp-phone-call-meta">
                           <div className="cp-phone-call-top">
                             <strong>{item.name}</strong>
-                            <time>{formatChatUiTime(item.createdAt)}</time>
+                            <time>{checkPhoneHistoricalDisplayDay(item,item.createdAt) || formatChatUiTime(item.createdAt)}</time>
                           </div>
                           <div className={`cp-phone-call-mid ${getDirectionClass(item.direction)}`}>
                             {getDirectionIcon(item.direction)}
@@ -377,7 +385,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         <div className="cp-phone-contact-meta">
                           <div className="cp-phone-call-top">
                             <strong>{item.name}</strong>
-                            <time>{latestCallByName.has(item.name) ? <><span className="cp-cyber-deco">[T]</span> {formatChatUiTime(latestCallByName.get(item.name) || "")}</> : ""}</time>
+                            <time>{latestCallByName.has(item.name) ? <><span className="cp-cyber-deco">[T]</span> {latestCallByName.get(item.name)}</> : ""}</time>
                           </div>
                           <div className="cp-phone-contact-tags">
                             <span>{item.tagLabel}</span>
@@ -413,7 +421,7 @@ export function CheckPhonePhonePage({ character, onBack }: CheckPhonePhonePagePr
                         <div className="cp-phone-call-meta">
                           <div className="cp-phone-call-top">
                             <strong>{item.name}</strong>
-                            <time>{formatChatUiTime(item.createdAt)}</time>
+                            <time>{checkPhoneHistoricalDisplayDay(item,item.createdAt) || formatChatUiTime(item.createdAt)}</time>
                           </div>
                           <div className="cp-phone-call-mid">
                             <Voicemail size={12} strokeWidth={2.2} className="cp-call-flow-icon" />

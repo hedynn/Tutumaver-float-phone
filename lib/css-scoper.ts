@@ -1,3 +1,9 @@
+/** A room's CSS is exclusive: personal settings replace the global room
+ * stylesheet rather than stacking on top of it. Preserve the stored text. */
+export function resolveChatRoomCustomCSS(personal?: string | null, global?: string | null): string {
+  return personal?.trim() ? personal : global?.trim() ? global : "";
+}
+
 /**
  * 把 CSS 里的 @import 抽出来单独返回。
  *

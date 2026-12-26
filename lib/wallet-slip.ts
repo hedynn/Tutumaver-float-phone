@@ -1,8 +1,8 @@
 export const slipFields: Record<string, Record<string,string>> = {
-  "parking": {"place":"停车地点","entered":"入场时间","exited":"出场时间","duration":"停车时长","method":"支付方式","note":"附加项目"},
+  "parking": {"place":"停车地点","entered":"入场时间","exited":"出场时间","duration":"停车时长","method":"支付方式","note":"附加项目","exit":"离场出口"},
   "bond": {"product":"债券名称","term":"债券期限","period":"计息期间","cycle":"付息频率"},
   "fundReturn": {"product":"基金名称","strategy":"基金类别","period":"收益期间","cycle":"分配周期","method":"分配方式"},
-  "maturity": {"product":"理财产品","term":"产品期限","date":"到期日","method":"兑付方式"},
+  "maturity": {"product":"产品名称","term":"产品期限","date":"到期日","method":"兑付方式"},
   "trade": {"product":"证券名称","code":"证券代码","quantity":"成交数量","price":"成交均价","fee":"交易费用"},
   "fuel": {"issuer":"加油品牌或经营单位","station":"加油站点","grade":"油品","volume":"加注量","pump":"油枪号","method":"支付方式"},
   "utility": {"provider":"收费单位","period":"缴费周期","service":"缴费项目","method":"扣费方式"},
@@ -89,10 +89,36 @@ export function getReceiptMasthead(title: string, slip: Slip, bilingual = false)
   return branch && detail === branch ? {heading:name.trim()} : {heading:title};
 }
 
-export const slipPrompt = "每笔流水在该条内附 receipt 对象，type 取以下英文键，按对应字段填写简短文本，未知省略：" +
-  JSON.stringify(slipFields) +
-  "。parking 停车及附带消费，有依据时才填起止时间和时长，混合消费不擅自拆分，fuel 加油：issuer（品牌或经营单位）和 station（具体站点）分开写，不重复；油品、原单位加注量、油枪号和支付方式只填有明确依据的项，未知则省略，不从实付金额推算升数、油价，也不在小票中另造金额、时间、账户或单号。utility 水电燃气及物业，service 洗护等服务。其余支出 general，其他入账 income。market 生鲜超市及小卖部、retail 百货及文体用品、dining 餐饮可附 items 数组，每项 name、qty(正整数)、unitPrice(本币单价)，合计须等于本笔金额。toll 高速只填已知方向，florist 花店仅记本次订金、尾款或全款，interest 存款派息、dividend 股票及证券分红、bond 国债或债券付息、fundReturn 基金收益或分红、maturity 理财到期兑付、trade 证券买卖交割（买入支出、卖出入账），不得将赎回本金计为收益，不推算未提供的持仓、成交价或手续费、repayment 信用卡还款。不要为凑票据新增流水或修改账户。";
+// Titles and detail belong to the ledger. Only supplementary, type-specific
+// information goes into receipt. The same field list drives parsing and prompts.
+const historicalOmissions = new Set(["entered", "exited", "pickup", "orderNo"]);
+function receiptInstructions(historical: boolean) {
+  const fields = historical ? Object.fromEntries(Object.entries(slipFields)
+    .filter(([type]) => type !== "repayment")
+    .map(([type, keys]) => [type, Object.fromEntries(Object.entries(keys).filter(([key]) => !historicalOmissions.has(key)))])
+  ) : slipFields;
+  return [
+    "每笔流水都写 title（简短中文商户、机构或事项）、category（分类）、detail（必填的中文记录说明，交代用途、缘由或结算情况，不能只重复标题）。说明放在流水顶层，不用 receipt.note 替代。",
+    "在同一条流水内附 receipt 对象，type 选下表英文键，只在对象内写该类型对应的英文属性，值为简短文本。未知字段省略，不能编造编号、日期、数量或金额。不要重复写系统已有的时间、账户、交易单号、合计和收入支出符号。",
+    JSON.stringify(fields),
+    "停车用 parking，停车与附加消费合并支付时 note 写附加项目，不拆账。加油用 fuel，issuer 写品牌或经营单位，station 写具体站点，两者不重复；油品、原单位加注量、油枪号和支付方式未知则省略，不从实付金额推算升数、油价。toll 高速仅填已知出入口和通行信息。utility 水电燃气或物业，写收费单位、项目和周期。",
+    "service 洗护等服务，project 写服务内容和件数；general 用于寄存等其他支出，project 可写柜型。florist 只记本次订金、尾款或全款，product 写花材。market 超市、retail 百货、dining 餐饮保留各自门店、专柜或用餐信息；有商品明细时 receipt.items 写数组，每项 name、qty（正整数）、unitPrice（本币单价），数量乘单价的总和须等于本笔 amount。",
+    "interest 存款派息、dividend 证券分红、bond 债券付息、fundReturn 基金收益、maturity 理财到期、trade 证券交割。product 写产品或证券名称，不加凭证标题；买入用 expense，卖出用 income，按实际扣款或到账金额记账，成交数量、均价和费用只填有依据的值，不能把赎回本金算成收益。其他外部入账用 income。",
+    historical
+      ? "回忆只补允许的独立流水。票据不写具体时刻、单号、人名或个人间结算，不生成报销、还款或兑换。"
+      : "洗护和取花的 pickup 写已知取件时间，服务单号或取餐号等用 orderNo。已有依据的家庭零花钱入账用 income，category 写零花钱，title 写来源，detail 写用途；不要把工资、报销、内部划转或真实聊天收款写成零花钱。差旅报销入账用 income，category 写差旅报销，title 写具体费用项目，from 写付款部门，method 写入账方式；repayment 仅用于已有依据的信用卡还款。",
+    "不得为了展示票样新增流水或改账户。真实转账、红包、货币兑换不由这里生成。"
+  ].join("\n");
+}
+export const slipPrompt = receiptInstructions(false);
+export const historicalSlipPrompt = receiptInstructions(true);
 
+export function parseHistoricalSlip(raw: unknown): Slip | undefined {
+  const slip = parseSlip(raw);
+  if (!slip || slip.type === "repayment") return;
+  for (const key of historicalOmissions) delete slip[key];
+  return slip;
+}
 export const fuelDetailFields = ["grade", "volume", "pump"] as const;
 
 // Legacy slips sometimes kept the station only in a structured title like “品牌（某某站）”.

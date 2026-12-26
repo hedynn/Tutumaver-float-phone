@@ -1,4 +1,5 @@
 import type { ChatMessage } from "./chat-storage";
+import { CHAT_QUOTE_PREFIX_SOURCE, quotePreviewCanSerialize } from "./chat-quote-protocol";
 
 type QuotePart = Pick<ChatMessage, "content" | "mediaType" | "mediaData" | "senderCharacterId">;
 type QuoteRow = QuotePart & Pick<ChatMessage, "role" | "senderName">;
@@ -9,7 +10,7 @@ function preview(part: QuotePart): string | undefined {
 
 function quoteMarker(part: QuotePart): string {
     const text = preview(part);
-    if (!text || /[\]\r\n]/.test(text.replace(/^\[(?:语音|图片)\]/, ""))) return "";
+    if (!text || !quotePreviewCanSerialize(text)) return "";
     return `[引用:${text}]`;
 }
 
@@ -18,7 +19,7 @@ export function replyQuoteDirective(part: QuotePart): string {
     return marker && part.content.trim() ? marker + part.content.trim() : "";
 }
 
-const quotePrefix = /^\[引用[ \t]*[:：][ \t]*((?:\[(?:语音|图片)\])?[^\]\r\n]*)\][ \t]*/;
+const quotePrefix = new RegExp("^" + CHAT_QUOTE_PREFIX_SOURCE + "[ \t]*");
 const speakerPrefix = /^\[([^\]\n]{1,32})\]:[ \t]*/;
 
 function draftLines(text: string, group?: ReadonlyMap<string, string>) {

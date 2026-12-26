@@ -7,11 +7,14 @@
 import { useCallback, useEffect, useSyncExternalStore, useRef, type Dispatch, type SetStateAction } from "react";
 
 import type { CheckPhoneAppId, CheckPhoneSnapshot } from "./checkphone-config";
-import { loadPhoneSnapshot } from "./checkphone-storage";
+import { loadPhoneSnapshot, yieldCheckPhoneImportToLocal, isCheckPhoneDesktopClearing, isCheckPhoneSnapshotSaving } from "./checkphone-storage";
 
 type Listener = () => void;
 
 const singleRefresh = Symbol("single refresh");
+// These apps may write canonical records outside their own snapshot. Never
+// supersede an active request while its staged effects are being committed.
+const exclusiveRefreshApps = new Set<CheckPhoneAppId>(["chat", "messages", "phone", "youtube", "assets", "x"]);
 const inFlight = new Map<string, symbol>();
 export type CheckPhoneBatchStatus = { success: boolean; message: string };
 const batches = new Map<string, Promise<CheckPhoneBatchStatus>>();
@@ -21,13 +24,22 @@ export function isAnyCheckPhoneRefreshing(): boolean {
   return inFlight.size > 0;
 }
 
+export function isCheckPhoneCharacterRefreshing(characterId: string): boolean {
+  return [...inFlight.keys()].some(key => key.slice(0, key.lastIndexOf(":")) === characterId);
+}
+
 export function isCheckPhoneRefreshing(key: string): boolean {
   return inFlight.has(key);
 }
 
-export function beginCheckPhoneRefresh(key: string): void {
+export function beginCheckPhoneRefresh(key: string): boolean {
+  // Synchronous ownership acquisition: a stale render or double tap cannot
+  // start a second request and later release the first request’s lock.
+  if (inFlight.has(key) || isCheckPhoneSnapshotSaving(key) || isCheckPhoneDesktopClearing(key.slice(0, key.lastIndexOf(":")))) return false;
+  yieldCheckPhoneImportToLocal(key);
   inFlight.set(key, singleRefresh);
   emit();
+  return true;
 }
 
 export function endCheckPhoneRefresh(key: string): void {
@@ -42,6 +54,7 @@ export function runCheckPhoneBatch(
   appIds: CheckPhoneAppId[],
   execute: (owns: (id: CheckPhoneAppId) => boolean) => Promise<CheckPhoneBatchStatus>,
 ): Promise<CheckPhoneBatchStatus> {
+  if (isCheckPhoneDesktopClearing(characterId)) return Promise.resolve({success:false,message:"正在清空该角色桌面，请稍后重试。"});
   const batchKey = JSON.stringify([characterId, [...appIds].sort()]);
   const existing = batches.get(batchKey);
   if (existing) return existing;
@@ -50,14 +63,17 @@ export function runCheckPhoneBatch(
   for (const id of appIds) {
     const owner = inFlight.get(key(id));
     // Don't supersede single-app refreshes or non-idempotent ledger/post writes.
-    if (owner && (owner === singleRefresh || id === "assets" || id === "x")) {
+    if (isCheckPhoneSnapshotSaving(key(id)) || (owner && (owner === singleRefresh || exclusiveRefreshApps.has(id)))) {
       return Promise.resolve({ success: false, message: "所选应用正在生成，请稍后重试。" });
     }
   }
 
   const owner = Symbol();
   const owns = (id: CheckPhoneAppId) => inFlight.get(key(id)) === owner;
-  for (const id of appIds) inFlight.set(key(id), owner);
+  for (const id of appIds) {
+    yieldCheckPhoneImportToLocal(key(id));
+    inFlight.set(key(id), owner);
+  }
   const task = Promise.resolve().then(() => execute(owns)).finally(() => {
     batches.delete(batchKey);
     for (const id of appIds) if (owns(id)) inFlight.delete(key(id));
@@ -98,7 +114,7 @@ export function useCheckPhoneRefresh<T>(
   characterId: string,
   appId: CheckPhoneAppId,
   onSnapshot?: Dispatch<SetStateAction<CheckPhoneSnapshot<T> | null>>,
-): [boolean, (loading: boolean) => void] {
+): [boolean, (loading: boolean) => boolean] {
   const key = `${characterId}:${appId}`;
   const loading = useSyncExternalStore(
     subscribeCheckPhoneRefresh, () => isCheckPhoneRefreshing(key), () => false,
@@ -117,8 +133,9 @@ export function useCheckPhoneRefresh<T>(
 
   const setLoading = useCallback(
     (next: boolean) => {
-      if (next) beginCheckPhoneRefresh(key);
-      else endCheckPhoneRefresh(key);
+      if (next) return beginCheckPhoneRefresh(key);
+      endCheckPhoneRefresh(key);
+      return true;
     },
     [key],
   );

@@ -572,7 +572,7 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
       <label className={styles.check}><input type="checkbox" checked={state.translationEnabled} onChange={e => setState(s => ({ ...s, translationEnabled: e.target.checked }))} />{t("번역 모드 사용", "开启翻译模式")}</label>
       {!state.translationEnabled && <p className={styles.hint}>{t("번역 모드를 끄면 새 글과 댓글은 중국어만 생성되며 번역 API를 호출하지 않습니다. 표현은 한국 커뮤니티 번역체를 유지합니다.", "关闭后，新帖子直接生成中文，不调用翻译 API；已有帖子及其语言保持不变。")}</p>}
       {state.translationEnabled && <>
-        <label className={styles.languageRow}><span>{t("포럼 언어", "论坛语言")}</span><select aria-label="论坛语言" value={state.forumLanguage} onChange={e => setState(previous => ({...previous,forumLanguage:e.target.value as TheqooForumLanguage}))}><option value="ko">{t("한국어 포럼", "韩语论坛")}</option><option value="ja">{t("일본어 포럼", "日语论坛")}</option></select></label>
+        <label className={styles.languageRow}><span>{t("포럼 언어", "论坛语言")}</span><select data-picker="inline" aria-label="论坛语言" value={state.forumLanguage} onChange={e => setState(previous => ({...previous,forumLanguage:e.target.value as TheqooForumLanguage}))}><option value="ko">{t("한국어 포럼", "韩语论坛")}</option><option value="ja">{t("일본어 포럼", "日语论坛")}</option></select></label>
         <div className={styles.sectionTitle}>{t("게시글 표시 방식", "帖子显示方式")}</div>
         {MODES.map(mode => <button key={mode} className={styles.modeRow} onClick={() => setState(s => ({ ...s, translationMode: mode }))}>{zh ? MODE_ZH[mode] : ja ? mode === "original" ? "原文を表示" : "中国語の翻訳付き" : mode === "original" ? "원문 표시" : MODE_KO[mode]}{state.translationMode === mode && <Check size={18} />}</button>)}
         <div className={styles.sectionTitle}>{t("번역 API", "翻译 API")}</div>
@@ -589,7 +589,7 @@ export function TheqooApp({ onClose, onNotice: externalNotice, visible = true, o
     </main>}
 
     {page === "editor" && <main className={styles.content}><div className={styles.editor}>
-      <label className={styles.languageRow}><span>发布语言</span><select aria-label="发布语言" value={postTranslation} onChange={e => setPostTranslation(e.target.value as "none" | TheqooForumLanguage)}><option value="ko">翻译为韩语</option><option value="ja">翻译为日语</option><option value="none">不翻译</option></select></label>
+      <label className={styles.languageRow}><span>发布语言</span><select data-picker="inline" aria-label="发布语言" value={postTranslation} onChange={e => setPostTranslation(e.target.value as "none" | TheqooForumLanguage)}><option value="ko">翻译为韩语</option><option value="ja">翻译为日语</option><option value="none">不翻译</option></select></label>
       <label>{t("게시판", "分类")}<select value={draft.category} onChange={e => setDraft(s => ({ ...s, category: e.target.value }))}>{CATEGORIES.slice(2).map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}</select></label>
       <label>标题<input value={draft.title} onChange={e => setDraft(s => ({ ...s, title: e.target.value }))} /></label>
       <label>{selected&&postTranslation!=="none"?"正文 · 中文译文":"正文"}<textarea value={draft.body} onChange={e => setDraft(s => ({ ...s, body: e.target.value }))} /></label>

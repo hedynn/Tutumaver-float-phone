@@ -1,8 +1,8 @@
 "use client";
-import { SettingsSwipeRow } from "../ui/settings-group";
+
 import { useState, useEffect, useRef, useContext } from "react";
 import type { ChangeEvent } from "react";
-import { Plus, Search, Wrench, AlertCircle, MoreHorizontal, Upload, Download, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Trash2, Search, Wrench, AlertCircle, MoreHorizontal, Upload, Download, ChevronDown, ChevronRight } from "lucide-react";
 import type {
     CompositeToolConfig,
     CompositeToolPackageConfig,
@@ -807,7 +807,7 @@ export function ToolboxSettings() {
                     <span className="menu-desc !mt-0 !whitespace-normal">单条消息最多进行几轮工具调用（每轮一次模型请求，轮内条数不限）。连续干活的任务（如角色电脑跑命令）可调高</span>
                 </div>
                 <div className="shrink-0 w-[112px]">
-                    <Select
+                    <Select data-picker="inline"
                         value={String(maxToolRounds)}
                         onChange={e => handleMaxToolRoundsChange(Number(e.target.value))}
                     >
@@ -847,8 +847,7 @@ export function ToolboxSettings() {
             ) : (
                 <div className="flex flex-col gap-2">
                     {singleRestTools.map(t => (
-                        <SettingsSwipeRow key={t.id} label="工具" onRemove={t.builtIn ? undefined : () => { setConfirmDeleteId(t.id); setConfirmDeleteType("rest"); }}>
-                        <div className="ui-group-card !flex-row !items-center">
+                        <div key={t.id} className="ui-group-card !flex-row !items-center">
                             <button onClick={() => setEditRestId(t.id)}
                                 className="flex-1 min-w-0 bg-none border-none cursor-pointer py-2 px-0 text-left flex items-center gap-2 overflow-hidden">
                                 <div className="flex-1 flex flex-col gap-1 min-w-0">
@@ -861,18 +860,19 @@ export function ToolboxSettings() {
                                 </div>
                             </button>
                             <div className="flex items-center gap-3 shrink-0">
-
+                                {!t.builtIn && (
+                                    <button onClick={() => { setConfirmDeleteId(t.id); setConfirmDeleteType("rest"); }}
+                                        className="ui-link-btn" data-variant="muted"><Trash2 size={14} /></button>
+                                )}
                                 <Toggle checked={t.enabled} onChange={v => updateRestTool(t.id, { enabled: v })} />
                             </div>
                         </div>
-                        </SettingsSwipeRow>
                     ))}
 
                     {restPackages.map(pkg => {
                         const children = restTools.filter(t => t.packageId === pkg.id);
                         return (
                             <div key={pkg.id} className="flex flex-col gap-1.5">
-                                <SettingsSwipeRow label="套件" onRemove={() => { setConfirmDeleteId(pkg.id); setConfirmDeleteType("restPackage"); }}>
                                 <div className="ui-group-card !flex-row !items-center">
                                     <button onClick={() => setEditRestPackageId(pkg.id)}
                                         className="flex-1 min-w-0 bg-none border-none cursor-pointer py-2 px-0 text-left flex items-center gap-2 overflow-hidden">
@@ -890,14 +890,13 @@ export function ToolboxSettings() {
                                             <>
                                                 <button onClick={() => addRestTool(pkg.id)}
                                                     className="ui-link-btn" data-variant="muted"><Plus size={14} /></button>
-
-
+                                                <button onClick={() => { setConfirmDeleteId(pkg.id); setConfirmDeleteType("restPackage"); }}
+                                                    className="ui-link-btn" data-variant="muted"><Trash2 size={14} /></button>
                                             </>
                                         )}
                                         <Toggle checked={pkg.enabled} onChange={v => updateRestPackage(pkg.id, { enabled: v })} />
                                     </div>
                                 </div>
-                                </SettingsSwipeRow>
 
                                 <div className="ml-3 flex flex-col gap-1.5 border-l border-[var(--c-border)] pl-3">
                                     {children.length === 0 ? (
@@ -905,8 +904,7 @@ export function ToolboxSettings() {
                                             <span className="menu-desc !mt-0">暂无子工具</span>
                                         </div>
                                     ) : children.map(t => (
-                                        <SettingsSwipeRow key={t.id} label="工具" onRemove={t.builtIn ? undefined : () => { setConfirmDeleteId(t.id); setConfirmDeleteType("rest"); }}>
-                                        <div className="ui-group-card !flex-row !items-center py-2">
+                                        <div key={t.id} className="ui-group-card !flex-row !items-center py-2">
                                             <button onClick={() => setEditRestId(t.id)}
                                                 className="flex-1 min-w-0 bg-none border-none cursor-pointer py-1 px-0 text-left flex items-center gap-2 overflow-hidden">
                                                 <div className="flex-1 flex flex-col gap-1 min-w-0">
@@ -919,11 +917,13 @@ export function ToolboxSettings() {
                                                 </div>
                                             </button>
                                             <div className="flex items-center gap-3 shrink-0">
-
+                                                {!t.builtIn && (
+                                                    <button onClick={() => { setConfirmDeleteId(t.id); setConfirmDeleteType("rest"); }}
+                                                        className="ui-link-btn" data-variant="muted"><Trash2 size={14} /></button>
+                                                )}
                                                 <Toggle checked={t.enabled} onChange={v => updateRestTool(t.id, { enabled: v })} />
                                             </div>
                                         </div>
-                                        </SettingsSwipeRow>
                                     ))}
                                 </div>
                             </div>
@@ -960,8 +960,7 @@ export function ToolboxSettings() {
             ) : (
                 <div className="flex flex-col gap-2">
                     {singleCompositeTools.map(t => (
-                        <SettingsSwipeRow key={t.id} label="工具" onRemove={t.builtIn ? undefined : () => { setConfirmDeleteId(t.id); setConfirmDeleteType("composite"); }}>
-                        <div className="ui-group-card !flex-row !items-center">
+                        <div key={t.id} className="ui-group-card !flex-row !items-center">
                             <button onClick={() => setEditCompositeId(t.id)}
                                 className="flex-1 min-w-0 bg-none border-none cursor-pointer py-2 px-0 text-left flex items-center gap-2 overflow-hidden">
                                 <div className="flex-1 flex flex-col gap-1 min-w-0">
@@ -974,11 +973,13 @@ export function ToolboxSettings() {
                                 </div>
                             </button>
                             <div className="flex items-center gap-3 shrink-0">
-
+                                {!t.builtIn && (
+                                    <button onClick={() => { setConfirmDeleteId(t.id); setConfirmDeleteType("composite"); }}
+                                        className="ui-link-btn" data-variant="muted"><Trash2 size={14} /></button>
+                                )}
                                 <Toggle checked={t.enabled} onChange={v => updateCompositeTool(t.id, { enabled: v })} />
                             </div>
                         </div>
-                        </SettingsSwipeRow>
                     ))}
 
                     {compositePackages.map(pkg => {
@@ -986,7 +987,6 @@ export function ToolboxSettings() {
                         const isExpanded = expandedCompositePackageIds.has(pkg.id);
                         return (
                             <div key={pkg.id} className="flex flex-col gap-1.5">
-                                <SettingsSwipeRow label="套件" onRemove={() => { setConfirmDeleteId(pkg.id); setConfirmDeleteType("compositePackage"); }}>
                                 <div className="ui-group-card !flex-row !items-center">
                                     <button
                                         type="button"
@@ -1019,14 +1019,13 @@ export function ToolboxSettings() {
                                             <>
                                                 <button onClick={() => addCompositeTool(pkg.id)}
                                                     className="ui-link-btn" data-variant="muted"><Plus size={14} /></button>
-
-
+                                                <button onClick={() => { setConfirmDeleteId(pkg.id); setConfirmDeleteType("compositePackage"); }}
+                                                    className="ui-link-btn" data-variant="muted"><Trash2 size={14} /></button>
                                             </>
                                         )}
                                         <Toggle checked={pkg.enabled} onChange={v => updateCompositePackage(pkg.id, { enabled: v })} />
                                     </div>
                                 </div>
-                                </SettingsSwipeRow>
 
                                 {isExpanded && (
                                     <div className="ml-3 flex flex-col gap-1.5 border-l border-[var(--c-border)] pl-3">
@@ -1035,8 +1034,7 @@ export function ToolboxSettings() {
                                                 <span className="menu-desc !mt-0">暂无组合工具</span>
                                             </div>
                                         ) : children.map(t => (
-                                            <SettingsSwipeRow key={t.id} label="工具" onRemove={t.builtIn ? undefined : () => { setConfirmDeleteId(t.id); setConfirmDeleteType("composite"); }}>
-                                            <div className="ui-group-card !flex-row !items-center py-2">
+                                            <div key={t.id} className="ui-group-card !flex-row !items-center py-2">
                                                 <button onClick={() => setEditCompositeId(t.id)}
                                                     className="flex-1 min-w-0 bg-none border-none cursor-pointer py-1 px-0 text-left flex items-center gap-2 overflow-hidden">
                                                     <div className="flex-1 flex flex-col gap-1 min-w-0">
@@ -1049,11 +1047,13 @@ export function ToolboxSettings() {
                                                     </div>
                                                 </button>
                                                 <div className="flex items-center gap-3 shrink-0">
-
+                                                    {!t.builtIn && (
+                                                        <button onClick={() => { setConfirmDeleteId(t.id); setConfirmDeleteType("composite"); }}
+                                                            className="ui-link-btn" data-variant="muted"><Trash2 size={14} /></button>
+                                                    )}
                                                     <Toggle checked={t.enabled} onChange={v => updateCompositeTool(t.id, { enabled: v })} />
                                                 </div>
                                             </div>
-                                            </SettingsSwipeRow>
                                         ))}
                                     </div>
                                 )}
@@ -1214,8 +1214,7 @@ export function ToolboxSettings() {
             ) : (
                 <div className="flex flex-col gap-2">
                     {mcpServers.map(s => (
-                        <SettingsSwipeRow key={s.id} label="工具" onRemove={() => { setConfirmDeleteId(s.id); setConfirmDeleteType("mcp"); }}>
-                        <div className="ui-group-card !flex-row !items-center">
+                        <div key={s.id} className="ui-group-card !flex-row !items-center">
                             <button onClick={() => setEditMcpId(s.id)}
                                 className="flex-1 min-w-0 bg-none border-none cursor-pointer py-2 px-0 text-left flex items-center gap-2 overflow-hidden">
                                 <div className="flex-1 flex flex-col gap-1 min-w-0">
@@ -1226,12 +1225,11 @@ export function ToolboxSettings() {
                                 </div>
                             </button>
                             <div className="flex items-center gap-3 shrink-0">
-
-
+                                <button onClick={() => { setConfirmDeleteId(s.id); setConfirmDeleteType("mcp"); }}
+                                    className="ui-link-btn" data-variant="muted"><Trash2 size={14} /></button>
                                 <Toggle checked={s.enabled} onChange={v => updateMcpServer(s.id, { enabled: v })} />
                             </div>
                         </div>
-                        </SettingsSwipeRow>
                     ))}
                 </div>
             )}
@@ -1847,11 +1845,10 @@ function CompositeStepsEditor({
     return (
         <div className="flex flex-col gap-2">
             {steps.map((step, index) => (
-                <SettingsSwipeRow key={step.id || index} label="步骤" onRemove={() => remove(index)}>
-                <div className="ui-group-card gap-2">
+                <div key={step.id || index} className="ui-group-card gap-2">
                     <div className="flex items-center justify-between gap-2">
                         <span className="menu-label">步骤 {index + 1}</span>
-
+                        <button onClick={() => remove(index)} className="ui-link-btn" data-variant="muted"><Trash2 size={13} /></button>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                         <div className="flex flex-col gap-1">
@@ -1912,7 +1909,6 @@ function CompositeStepsEditor({
                         />
                     </div>
                 </div>
-                </SettingsSwipeRow>
             ))}
             <button onClick={add} className="ui-link-btn self-start flex items-center gap-1">
                 <Plus size={14} /> 添加步骤
@@ -1939,16 +1935,14 @@ function FixedParamsEditor({
     return (
         <div className="flex flex-col gap-2">
             {entries.map(([key, value], i) => (
-                <SettingsSwipeRow key={i} label="参数" onRemove={() => remove(key)}>
-                <div className="flex gap-2 items-center">
+                <div key={i} className="flex gap-2 items-center">
                     {/* min-w-0：input 固有最小宽度 ~170px，不放开的话两个输入框会把窄弹窗撑出横向滚动 */}
                     <Input className="flex-1 min-w-0" value={key} placeholder={keyPlaceholder} onChange={e => update(key, e.target.value, value)} />
                     <Input className="flex-[2] min-w-0" value={value} placeholder={valuePlaceholder}
                         type={key.toLowerCase().includes("key") || key.toLowerCase().includes("token") || key.toLowerCase().includes("secret") ? "password" : "text"}
                         onChange={e => update(key, key, e.target.value)} />
-
+                    <button onClick={() => remove(key)} className="ui-link-btn" data-variant="muted"><Trash2 size={13} /></button>
                 </div>
-                </SettingsSwipeRow>
             ))}
             <button onClick={() => onChange({ ...params, [""]: "" })} className="ui-link-btn self-start flex items-center gap-1">
                 <Plus size={14} /> 添加

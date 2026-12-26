@@ -1,3 +1,5 @@
+import { isChatCustomMoneyData } from "./chat-custom-money";
+import { waitForChatWalletRetry, isChatWalletRetryBusy } from "./chat-db";
 import { currentLetters } from "./time-letters-events";
 import { lettersEnabled, LETTERS_CHANGED_EVENT } from "./time-letters-storage";
 import {takeFollowUpIntent} from "./follow-up-intent";
@@ -23,11 +25,13 @@ import {
     clearFollowUpSchedule,
     updateMessageMediaStatus,
     updateMessageMediaData,
+    settleCustomMoneyCard,
+    pushChatMessageWithCustomWallet,
     createResponseBatchId,
     getLatestCharacterStateValues,
 } from "./chat-storage";
 import type { ChatMessage, StateValue } from "./chat-storage";
-import { generateChatCompletion, flattenCompletionResult, TimeLettersReplyRejectedError } from "./chat-engine";
+import { generateChatCompletion, flattenCompletionResult, TimeLettersReplyRejectedError, UnresolvedChatDraftError } from "./chat-engine";
 import { armFollowUpBailout, armIdleReconnectBailout, cancelBailoutKey, cancelBailoutPrefix, cancelFollowUpBailout, startBailoutHeartbeat } from "./push-bailout-client";
 import { isWithinPushQuietHours } from "./push-client";
 import {
@@ -38,7 +42,7 @@ import {
     suppressIdleReconnectUntil,
     type IdleReconnectRule,
 } from "./idle-reconnect-storage";
-import { loadFollowUpConfig } from "./settings-storage";
+import { loadFollowUpConfig, resolveUserIdentity } from "./settings-storage";
 import { parseAIResponse } from "./rich-message-parser";
 import type { ParsedMessagePart } from "./rich-message-parser";
 import { getStatusRegionConfig, isCustomStatusRegionActive } from "./chat-status-region";
@@ -245,6 +249,11 @@ export async function requestBackgroundChatReply(sessionId: string, lettersReque
             window.dispatchEvent(new CustomEvent("followup-fired", { detail: { sessionId: session.id } }));
             return { ok: false, skipped: "letters_reply_rejected" };
         }
+        if (error instanceof UnresolvedChatDraftError) {
+            pushChatMessage({ sessionId, role: "system", mediaType: "tool_notice", content: "未能安全分离模型草稿和正式回复。原文可在 API 日志查看。" });
+            window.dispatchEvent(new CustomEvent("followup-fired", { detail: { sessionId: session.id } }));
+            return { ok: false, skipped: "unresolved_draft" };
+        }
         console.error("[BackgroundReply] Error:", error);
         const errorMsg = pushChatMessage({
             sessionId,
@@ -334,11 +343,13 @@ async function dispatchBackgroundMessagesOneByOne(sessionId: string, messages: C
 }
 
 type BackgroundCompletionRound = {
+    walletExpectedIdentity?: string | null;
     faceToFace?: { actions: boolean };
     text: string;
     responseBatchId?: string;
     rawResponseText?: string;
     reasoningText?: string;
+    recoveredDraftText?: string;
 };
 
 async function generateBackgroundCompletionRounds(
@@ -347,6 +358,7 @@ async function generateBackgroundCompletionRounds(
     options: Parameters<typeof generateChatCompletion>[2],
 ): Promise<BackgroundCompletionRound[]> {
     const rounds: BackgroundCompletionRound[] = [];
+    const walletExpectedIdentity=resolveUserIdentity(session.isGroup?undefined:session.contactId,session.isGroup?"group_chat":"chat")?.id??null;
     // Capture the generation scene before awaiting the model; other APP actions
     // and offline/call output must not inherit the current chat switch on save.
     const faceToFace = !session.isGroup && !session.isSpectator && session.faceToFaceEnabled
@@ -355,24 +367,30 @@ async function generateBackgroundCompletionRounds(
         ? { actions: !!session.faceToFaceActions } : undefined;
     // 每轮 LLM 调用的思维链：onReasoning 先于该轮 onTextPart 触发，挂到该轮文本上
     let pendingReasoning: string | undefined;
-    const result = await generateChatCompletion(session, messages, options, {
+    let nativeFallbackDraft: string | undefined;
+    const result = await generateChatCompletion(session, messages, { ...options, recoverOnlineDraft: true }, {
         onReasoning: (t) => { pendingReasoning = t; },
+        onNativeToolAssistantTurn: ({ content, recoveredDraft }) => {
+            if (content.trim()) nativeFallbackDraft ??= recoveredDraft;
+        },
         onTextPart: (text, _senderInfo, meta) => {
             if (!text.trim()) return;
             const reasoningText = pendingReasoning;
             pendingReasoning = undefined;
             rounds.push({
                 faceToFace,
+                walletExpectedIdentity,
                 text,
                 responseBatchId: meta?.responseBatchId,
                 rawResponseText: meta?.rawResponseText ?? text,
                 reasoningText,
+                recoveredDraftText: meta?.recoveredDraft,
             });
         },
     });
     if (rounds.length === 0) {
         const fallback = flattenCompletionResult(result);
-        if (fallback.trim()) rounds.push({ faceToFace, text: fallback, rawResponseText: fallback, reasoningText: pendingReasoning });
+        if (fallback.trim()) rounds.push({ faceToFace, walletExpectedIdentity, text: fallback, rawResponseText: fallback, reasoningText: pendingReasoning, recoveredDraftText: nativeFallbackDraft });
     }
     return rounds;
 }
@@ -397,10 +415,12 @@ async function saveBackgroundCompletionRounds(
             contextMessages,
             {
                 ...options,
+                walletExpectedIdentity:round.walletExpectedIdentity,
                 faceToFace: round.faceToFace,
                 responseBatchId: round.responseBatchId,
                 rawResponseText: round.rawResponseText,
                 reasoningText: round.reasoningText,
+                recoveredDraftText: round.recoveredDraftText,
             },
         );
         if (result.hasVisible) {
@@ -875,17 +895,35 @@ async function fireMenstrualPeriodCare(input: {
 // ── AI media action handler for follow-up context ──
 // （现实桥的后台生成也复用它：收红包/收转账/收代付在后台同样真执行）
 
-export function handleFollowUpMediaAction(
+export async function handleFollowUpMediaAction(
     actionType: string,
     sessionId: string,
     contextMessages: ChatMessage[],
+    walletOptions?:{actorId?:string;expectedIdentity?:string|null;rejectUnbound?:boolean;ownerName?:string},
 ) {
     const targetMediaType = actionType.includes("payment_request")
         ? "payment_request"
         : actionType.includes("red_packet") ? "red_packet" : "transfer";
-    const targetMsg = [...contextMessages].reverse().find(
+    const session=loadChatSessions().find(s=>s.id===sessionId);
+    if(session?.isGroup&&walletOptions?.actorId&&session.participantIds?.includes(walletOptions.actorId)){
+        const character=loadCharacters().find(c=>c.id===walletOptions.actorId);
+        const userName=resolveUserIdentity(undefined,"group_chat")?.name||"用户";
+        const target=[...loadChatMessages(sessionId)].reverse().find(m=>m.mediaType===targetMediaType&&m.mediaData?.status==="pending"&&
+            (!walletOptions.ownerName||(m.role==="user"?userName:m.senderName)===walletOptions.ownerName));
+        if(target&&isChatCustomMoneyData(target.mediaData)){
+            if(!character||walletOptions.rejectUnbound||(target.mediaType==="red_packet"&&actionType.startsWith("decline")))return;
+            const action=actionType.startsWith("decline")?"refund":"claim";
+            const result=await settleCustomMoneyCard(target,{ownerId:character.id},action,character.name);
+            if(result.message)pushChatMessage({sessionId,role:"assistant",senderCharacterId:character.id,senderName:character.name,
+                content:`${character.name}${action==="claim"?"领取了":"退回了"}${target.role==="user"?userName:target.senderName||"群成员"}的${target.mediaType==="red_packet"?"红包":"转账"}`,mediaType:actionType as ChatMessage["mediaType"]});
+            return;
+        }
+    }
+    const target = [...contextMessages].reverse().find(
         m => m.role === "user" && m.mediaType === targetMediaType && m.mediaData?.status === "pending"
     );
+    if (!target || isChatWalletRetryBusy()) return;
+    const targetMsg = loadChatMessages(sessionId).find(m => m.id === target.id && m.role === "user" && m.mediaType === targetMediaType && m.mediaData?.status === "pending");
     if (!targetMsg) return;
 
     const charName = resolveFollowUpSenderName(sessionId);
@@ -936,6 +974,16 @@ export function handleFollowUpMediaAction(
         rawResponseText = `[${charName}退回了${userName}的转账]`;
     }
 
+    if (isChatCustomMoneyData(targetMsg.mediaData)) {
+        if(walletOptions?.rejectUnbound||session?.isGroup)return;
+        const ownerId = session?.contactId;
+        const identity=ownerId?resolveUserIdentity(ownerId,"chat")?.id??null:null;
+        if(walletOptions?.expectedIdentity!==undefined&&walletOptions.expectedIdentity!==identity)return;
+        if(targetMsg.mediaData?.walletCustomMoney?.payer!==`user:${identity||"default"}`)return;
+        if (!ownerId || !(await settleCustomMoneyCard(targetMsg,{ownerId},newStatus === "declined" ? "refund" : "claim",charName)).message) return;
+        pushChatMessage({sessionId,role:"system",content:sysText,responseBatchId,rawResponseText});
+        return;
+    }
     if ((actionType === "accept_red_packet" || actionType === "accept_transfer") && targetMsg.role === "user") {
         const recipientId = loadChatSessions().find(session => session.id === sessionId)?.contactId;
         if (recipientId) recordWalletCredit({ ownerId: recipientId, amount: Number(targetMsg.mediaData?.amount || 0),
@@ -1002,6 +1050,8 @@ export async function parseAndSaveResponse(
         faceToFace?: { actions: boolean };
         senderCharacterId?: string;
         senderName?: string;
+        walletExpectedIdentity?:string|null;
+        rejectUnboundWallet?:boolean;
         silent?: boolean;
         fromMoment?: boolean;
         lettersRequestId?: string;
@@ -1010,12 +1060,16 @@ export async function parseAndSaveResponse(
         createdAt?: string;
         rawResponseText?: string;
         reasoningText?: string;
+        recoveredDraftText?: string;
         /** 这轮回复实际触发过的快捷动作标记：按 insertAt 在原始位置落一对
          *  tool_call（标记原文，组装器原样进上下文、气泡隐藏）+ tool_notice
          *  （可见灰条），与小手机内直接调用快捷动作的显示一致 */
         shortcutMarker?: { text: string; insertAt: number; name: string };
     },
 ): Promise<{ hasVisible: boolean; newCount: number; stateValues: StateValue[] }> {
+    // Saving, including any money-card effects, is synchronous until the first
+    // notification await. Let the exclusive retry finish before that section.
+    if (isChatWalletRetryBusy()) await waitForChatWalletRetry();
     const responseBatchId = options?.responseBatchId || createResponseBatchId();
     const rawResponseText = options?.rawResponseText ?? rawText;
     const reasoningText = options?.reasoningText;
@@ -1084,7 +1138,8 @@ export async function parseAndSaveResponse(
         if (p.mediaType === "accept_red_packet" || p.mediaType === "decline_red_packet"
             || p.mediaType === "accept_transfer" || p.mediaType === "decline_transfer"
             || p.mediaType === "accept_payment_request" || p.mediaType === "decline_payment_request") {
-            handleFollowUpMediaAction(p.mediaType, sessionId, contextMessages);
+            await handleFollowUpMediaAction(p.mediaType, sessionId, contextMessages,{actorId:options?.senderCharacterId,expectedIdentity:options?.walletExpectedIdentity,
+                rejectUnbound:options?.rejectUnboundWallet&&options.walletExpectedIdentity===undefined,ownerName:p.mediaData?.owner});
             continue;
         }
         if (p.mediaType === "poke") {
@@ -1129,6 +1184,7 @@ export async function parseAndSaveResponse(
                 statusRegionMode,
                 innerMonologue,
                 reasoningText,
+                recoveredDraftText: options?.recoveredDraftText,
                 stateValues: stateValues.length > 0 ? stateValues : undefined,
                 freshStateValues,
                 ...(followUpIndex ? { followUpIndex } : {}),
@@ -1200,23 +1256,27 @@ export async function parseAndSaveResponse(
         if (i === markerPartIdx) saveShortcutMarkerPair();
         const generatedPart = buildGeneratedFollowUpImageMessage(filteredParts[i]);
         const createdAt = nextCreatedAt();
-        const saved = pushChatMessage({
+        const unbound=isChatCustomMoneyData(generatedPart.mediaData)&&options?.rejectUnboundWallet&&options.walletExpectedIdentity===undefined;
+        const guardedData=isChatCustomMoneyData(generatedPart.mediaData)&&options?.walletExpectedIdentity!==undefined
+            ? {...generatedPart.mediaData,walletExpectedIdentity:options.walletExpectedIdentity} : generatedPart.mediaData;
+        const saved = await pushChatMessageWithCustomWallet({
             sessionId,
             role: "assistant",
-            content: generatedPart.content,
+            content: unbound ? "款项未发送：此云端回复未绑定聊天身份。" : generatedPart.content,
             fromMoment: options?.fromMoment, lettersRequestId: options?.lettersRequestId,
             faceToFaceMode: options?.faceToFace ? true : undefined,
             faceToFaceKind: options?.faceToFace ? (filteredParts[i].faceToFaceAction ? "action" : "speech") : undefined,
             createdAt,
-            mediaType: generatedPart.mediaType,
+            mediaType: unbound ? undefined : generatedPart.mediaType,
             mediaUrl: generatedPart.mediaUrl,
-            mediaData: generatedPart.mediaData,
+            mediaData: unbound ? undefined : guardedData,
             responseBatchId,
             rawResponseText,
             statusPanel: i === metaIdx && statusPanel ? statusPanel : undefined,
             statusRegionMode: i === metaIdx && statusPanel ? statusRegionMode : undefined,
             innerMonologue: i === metaIdx && innerMonologue ? innerMonologue : undefined,
             reasoningText: i === metaIdx ? reasoningText : undefined,
+            recoveredDraftText: i === Math.max(0, metaIdx) ? options?.recoveredDraftText : undefined,
             stateValues: i === metaIdx && stateValues.length > 0 ? stateValues : undefined,
             freshStateValues: i === metaIdx ? freshStateValues : undefined,
             senderCharacterId: options?.senderCharacterId,

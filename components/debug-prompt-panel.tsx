@@ -26,7 +26,7 @@ import { loadCharacters } from "@/lib/character-storage";
 import { getAllPosts } from "@/lib/moments-storage";
 import type { LLMMessage } from "@/lib/llm-prompt-assembler";
 import { getWeekStartIso } from "@/lib/calendar-utils";
-import { isStoryGenerationError, loadActiveStorySessionForOwner, loadStoryMessages } from "@/lib/story-storage";
+import { soloStoryId, isStoryGenerationError, loadActiveStorySessionForOwner, loadStoryMessages } from "@/lib/story-storage";
 import { formatStoryPhoneContext, loadStoryPhoneMessages } from "@/lib/story-phone-context";
 import { previewStoryPromptPayload } from "@/lib/story-engine";
 import { loadChatOfflineTurns } from "@/lib/chat-offline-storage";
@@ -428,11 +428,13 @@ export function DebugPromptPanel() {
         setError(null);
         setLoading(true);
         try {
-            const session = loadActiveStorySessionForOwner("single", storyCharacterId);
+            const solo = storyCharacterId === "story-solo";
+            const ownerId = solo ? soloStoryId(resolveUserIdentity(undefined, "story")) : storyCharacterId;
+            const session = loadActiveStorySessionForOwner(solo ? "solo" : "single", ownerId);
             const history = session ? loadStoryMessages(session.id).filter(message => !isStoryGenerationError(message)) : [];
             let floatingChatContext: string | undefined;
             // A character preview follows their selected single-character branch, never a group's chat.
-            if (!session?.independentStory && session?.settings?.floatingPhoneInContext) {
+            if (!solo && !session?.independentStory && session?.settings?.floatingPhoneInContext) {
                 await hydrateChatStorage();
                 const chat = loadChatSessions().find(item => !item.isGroup && item.contactId === storyCharacterId);
                 if (chat) {
@@ -441,7 +443,7 @@ export function DebugPromptPanel() {
                         resolveUserIdentity(storyCharacterId, "chat")?.name || "用户");
                 }
             }
-            const result = await previewStoryPromptPayload(storyCharacterId, history, {
+            const result = await previewStoryPromptPayload(ownerId, history, {
                 sessionContextExcludedTags: session?.contextExcludedTags,
                 settings: session?.settings,
                 floatingChatContext,
@@ -898,9 +900,10 @@ export function DebugPromptPanel() {
         return floatingButton;
     }
 
-    const renderCharSelect = (value: string, onChange: (v: string) => void) => (
+    const renderCharSelect = (value: string, onChange: (v: string) => void, allowSolo = false) => (
         <select value={value} onChange={e => onChange(e.target.value)} className="pv-select">
             <option value="">选择角色...</option>
+            {allowSolo && <option value="story-solo">独自</option>}
             {charOptions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
     );
@@ -1124,7 +1127,7 @@ export function DebugPromptPanel() {
                 )}
                 {mode === "story" && (
                     <>
-                        {renderCharSelect(storyCharacterId, setStoryCharacterId)}
+                        {renderCharSelect(storyCharacterId, setStoryCharacterId, true)}
                         {renderPreviewBtn(handleStoryPreview, loading || !storyCharacterId)}
                     </>
                 )}

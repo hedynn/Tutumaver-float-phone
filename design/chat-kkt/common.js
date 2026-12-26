@@ -4,7 +4,7 @@ export default {
     id: "ii-kkt-chat-header-calls",
     name: "kakao经典键位插件",
     apiVersion: 1,
-    version: "0.13.3",
+    version: "0.13.5",
     description: "共通日夜图标、语音快捷入口、玻璃顶底栏与窄菜单；回车发送和翻译展开遵循原生设置。",
     permissions: ["ui"],
   },
@@ -35,6 +35,13 @@ export default {
   },
 };
 
+// Both skins declare this opt-in flag; an enabled key plugin alone is not a skin.
+function activeSkinKind(host) {
+  const style = getComputedStyle(host);
+  if (style.getPropertyValue("--ii-kkt-chat-header").trim() !== "1") return null;
+  return style.getPropertyValue("--ii-kkt-flat-quote").trim() === "1" ? "flat" : "glass";
+}
+
 function installHeader(ctx) {
     const doc = document;
     const phoneIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.4 2.7a2 2 0 0 1-.6 1.7L7.1 9.9a16 16 0 0 0 7 7l1.8-1.8a2 2 0 0 1 1.7-.6l2.7.4a2 2 0 0 1 1.7 2Z"/></svg>';
@@ -42,9 +49,10 @@ function installHeader(ctx) {
     const menuIcon = '<svg data-ii-kkt-menu="" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>';
     const originals = new Map();
     let queued = false;
+    let stopped = false;
 
     function isSkinned(host) {
-      return getComputedStyle(host).getPropertyValue("--ii-kkt-chat-header").trim() === "1";
+      return activeSkinKind(host) !== null;
     }
 
     function clear(host) {
@@ -66,7 +74,7 @@ function installHeader(ctx) {
       }
       if (!host.querySelector(".chat-plus-menu")) plus.click();
       const selectCall = (attempts) => {
-        if (!host.isConnected) return;
+        if (stopped || !host.isConnected || !activeSkinKind(host)) return;
         const item = [...host.querySelectorAll(".chat-plus-menu-item")]
           .find((node) => node.querySelector("span")?.textContent?.trim() === label);
         if (item) {
@@ -107,9 +115,9 @@ function installHeader(ctx) {
     }
 
     function queueSync() {
-      if (queued) return;
+      if (queued || stopped) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; sync(); });
+      requestAnimationFrame(() => { queued = false; if (!stopped) sync(); });
     }
 
     const observer = new MutationObserver(queueSync);
@@ -117,6 +125,7 @@ function installHeader(ctx) {
     window.addEventListener("chat-session-css-updated", queueSync);
     queueSync();
     return () => {
+      stopped = true;
       observer.disconnect();
       window.removeEventListener("chat-session-css-updated", queueSync);
       for (const host of doc.querySelectorAll(".chat-room-wrapper")) clear(host);
@@ -126,7 +135,6 @@ function installHeader(ctx) {
 
 function installComposer(ctx) {
     const doc = document;
-    const cleanups = new Map();
     const originalIcons = new Map();
     const originalPlaceholders = new Map();
     const messagePlaceholder = "输入一条消息…";
@@ -161,9 +169,10 @@ function installComposer(ctx) {
   }
 };
     let queued = false;
+    let stopped = false;
 
     function skinned(host) {
-      return getComputedStyle(host).getPropertyValue("--ii-kkt-chat-header").trim() === "1";
+      return activeSkinKind(host) !== null;
     }
     function setAttr(el, name, value) {
       if (el.getAttribute(name) !== value) el.setAttribute(name, value);
@@ -173,7 +182,7 @@ function installComposer(ctx) {
       if (!actions) return null;
       const buttons = [...actions.querySelectorAll(":scope > button:not([data-ii-kkt-voice])")];
       const send = buttons.find(b => ["发送", "停止本轮生成"].includes(b.getAttribute("aria-label")));
-      const trigger = buttons.find(b => ["发送输入框内容并触发回复", "触发 AI 主动回复"].includes(b.title));
+      const trigger = buttons.find(b => ["发送输入框内容并触发回复", "触发 AI 主动回复", "用这条导演指令生成下一轮"].includes(b.title));
       const plus = buttons.find(b => b.getAttribute("data-ii-kkt-role") === "plus") || buttons[3];
       if (!plus || !send) return null;
       return { actions, offline: buttons[0], emoji: buttons[1], sticker: buttons[2], plus, send, trigger };
@@ -210,14 +219,14 @@ function installComposer(ctx) {
       const target = native?.[role];
       if (!target || target.disabled) return;
       if (host.querySelector(".chat-plus-menu")) native.plus.click();
-      requestAnimationFrame(() => { if (target.isConnected && !target.disabled) target.click(); });
+      requestAnimationFrame(() => { if (!stopped && activeSkinKind(host) && target.isConnected && !target.disabled) target.click(); });
     }
     function openVoice(host) {
       const native = nativeButtons(host);
       if (!native || native.plus.disabled) return;
       if (!host.querySelector(".chat-plus-menu")) native.plus.click();
       const choose = (remaining) => {
-        if (!host.isConnected) return;
+        if (stopped || !host.isConnected || !activeSkinKind(host)) return;
         const item = [...host.querySelectorAll(".chat-plus-menu-item")].find(node => [...node.querySelectorAll("span")].some(span => span.textContent.trim() === "语音条"));
         if (item) item.click();
         else if (remaining > 0) requestAnimationFrame(() => choose(remaining - 1));
@@ -256,9 +265,12 @@ function installComposer(ctx) {
       const bar = host.querySelector('.chat-input-bar[data-ui="input"]');
       if (!bar) return;
       bar.querySelectorAll("[data-ii-kkt-voice]").forEach(button => button.remove());
-      bar.querySelectorAll(".chat-input-textarea").forEach(restorePlaceholder);
+      bar.querySelectorAll(".chat-input-textarea").forEach(input => {
+        restorePlaceholder(input);
+      });
       bar.removeAttribute("data-ii-kkt-ready");
       bar.removeAttribute("data-ii-kkt-focus");
+      bar.removeAttribute("data-ii-kkt-generating");
       bar.querySelectorAll("[data-ii-kkt-panel]").forEach(p => p.removeAttribute("data-ii-kkt-panel"));
       bar.querySelectorAll("[data-ii-kkt-role]").forEach(b => b.removeAttribute("data-ii-kkt-role"));
       bar.querySelectorAll("[data-ii-kkt-extra]").forEach(b => b.remove());
@@ -285,57 +297,68 @@ function installComposer(ctx) {
         setIcon(native.trigger, "summon");
         setAttr(bar, "data-ii-kkt-ready", "true");
         setAttr(bar, "data-ii-kkt-generating", String(native.send.getAttribute("aria-label") === "停止本轮生成"));
-        if (!cleanups.has(input)) {
-          let blurTimer;
-          const onFocus = () => { clearTimeout(blurTimer); setAttr(bar, "data-ii-kkt-focus", "true"); };
-          const onBlur = () => { blurTimer = setTimeout(() => {
-            if (!input.value.trim() && doc.activeElement !== input) setAttr(bar, "data-ii-kkt-focus", "false");
-          }, 160); };
-          const onInput = () => setAttr(bar, "data-ii-kkt-focus", String(!!input.value.trim() || doc.activeElement === input));
-          input.addEventListener("focus", onFocus);
-          input.addEventListener("blur", onBlur);
-          input.addEventListener("input", onInput);
-          cleanups.set(input, () => { clearTimeout(blurTimer); input.removeEventListener("focus", onFocus); input.removeEventListener("blur", onBlur); input.removeEventListener("input", onInput); });
-        }
-        setAttr(bar, "data-ii-kkt-focus", String(!!input.value.trim() || doc.activeElement === input || bar.getAttribute("data-ii-kkt-focus") === "true"));
+        // The legacy CSS name is a presentation flag: "true" selects the
+        // paper-plane trigger, "false" selects stickers. Keep this contract
+        // so already-applied, customized Kakao CSS needs no replacement.
+        // Use the shared viewport keyboard state (even with a focused draft);
+        // only browsers without that signal fall back to focused input.
+        const keyboardState = host.getAttribute("data-chat-composer-keyboard-state");
+        const keyboardOpen = keyboardState === null ? doc.activeElement === input : keyboardState === "open";
+        // A spectator may edit a director instruction but cannot send stickers.
+        // Never hide their available submit action behind a disabled sticker.
+        const showSticker = keyboardOpen && !!native.sticker && !native.sticker.disabled;
+        setAttr(bar, "data-ii-kkt-focus", String(!showSticker));
         for (const child of bar.children) {
           if (child.classList?.contains("h-[220px]")) setAttr(child, "data-ii-kkt-panel", "true");
         }
         syncMenu(host);
       }
-      for (const [input, cleanup] of cleanups) if (!input.isConnected) { cleanup(); cleanups.delete(input); restorePlaceholder(input); }
+      for (const [input] of originalPlaceholders) if (!input.isConnected) restorePlaceholder(input);
       for (const [button] of originalIcons) if (!button.isConnected) originalIcons.delete(button);
     }
     function queueSync() {
-      if (queued) return;
+      if (queued || stopped) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; sync(); });
+      requestAnimationFrame(() => { queued = false; if (!stopped) sync(); });
     }
     // Keep the mobile keyboard/composer in place until the native click is delivered.
-    // Blurring an empty input swaps the summon button for a sticker after 160ms.
-    // Keyboard dismissal can move that button away before touchend/click arrives.
+    // A keyboard dismissal may replace the touched control before its click.
+    // Hold focus until the native click, then dismiss for the sticker panel.
     const preserveComposerFocus = (event) => {
       if (!event.cancelable || (typeof event.button === "number" && event.button !== 0)) return;
       const button = event.target instanceof Element ? event.target.closest("button") : null;
       const host = button?.closest(".chat-room-wrapper");
       if (!button || button.disabled || !host || !skinned(host)) return;
       const native = nativeButtons(host);
-      if (!native || (button !== native.trigger && button !== native.send)) return;
+      if (!native || (button !== native.trigger && button !== native.send && button !== native.sticker)) return;
       const input = host.querySelector('.chat-input-bar[data-ui="input"] .chat-input-textarea');
       if (doc.activeElement === input) event.preventDefault();
     };
+    function dismissKeyboardForSticker(event) {
+      const button = event.target instanceof Element ? event.target.closest("button") : null;
+      const host = button?.closest(".chat-room-wrapper");
+      if (!button || button.disabled || !host || !skinned(host) || nativeButtons(host)?.sticker !== button) return;
+      const input = host.querySelector('.chat-input-bar[data-ui="input"] .chat-input-textarea');
+      if (doc.activeElement === input) input.blur();
+    }
+    doc.addEventListener("click", dismissKeyboardForSticker, true);
+    doc.addEventListener("focusin", queueSync);
+    doc.addEventListener("focusout", queueSync);
     doc.addEventListener("pointerdown", preserveComposerFocus, { capture: true, passive: false });
     doc.addEventListener("mousedown", preserveComposerFocus, { capture: true, passive: false });
     const observer = new MutationObserver(queueSync);
-    observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-label", "title", "data-chat-theme", "placeholder", "disabled", "readonly"] });
+    observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-label", "title", "data-chat-theme", "placeholder", "disabled", "readonly", "data-chat-composer-keyboard-state"] });
     window.addEventListener("chat-session-css-updated", queueSync);
     queueSync();
     return () => {
+      stopped = true;
       observer.disconnect();
+      doc.removeEventListener("click", dismissKeyboardForSticker, true);
+      doc.removeEventListener("focusin", queueSync);
+      doc.removeEventListener("focusout", queueSync);
       doc.removeEventListener("pointerdown", preserveComposerFocus, true);
       doc.removeEventListener("mousedown", preserveComposerFocus, true);
       window.removeEventListener("chat-session-css-updated", queueSync);
-      for (const [input, cleanup] of cleanups) { cleanup(); cleanups.delete(input); }
       doc.querySelectorAll(".chat-room-wrapper").forEach(clear);
       originalIcons.clear();
       for (const input of originalPlaceholders.keys()) restorePlaceholder(input);
@@ -352,23 +375,38 @@ function installQuoteLabels() {
   const sync = () => {
     queued = false;
     if (stopped) return;
+    const activeHosts = new Set();
+    const activeLabels = new Set();
     for (const host of document.querySelectorAll('.chat-room-wrapper:not(:has(.chat-room-wrapper))')) {
-      const flat = getComputedStyle(host).getPropertyValue('--ii-kkt-flat-quote').trim() === '1';
-      const kind = flat ? 'flat' : 'glass';
+      const kind = activeSkinKind(host);
+      if (!kind) {
+        // The previous implementation marked every room as glass even with no skin.
+        host.removeAttribute('data-ii-kkt-style');
+        continue;
+      }
+      activeHosts.add(host);
       if (host.getAttribute('data-ii-kkt-style') !== kind) host.setAttribute('data-ii-kkt-style', kind);
       markedHosts.add(host);
+      if (kind !== 'flat') continue;
       for (const label of host.querySelectorAll('.chat-quote-message > .chat-quote-preview > strong')) {
-        if (!flat) {
-          label.removeAttribute('data-ii-kkt-reply-name');
-          labelled.delete(label);
-          continue;
-        }
         const name = label.textContent.trim().replace(/[:：]\s*$/, '').trim();
         if (label.getAttribute('data-ii-kkt-reply-name') !== name) label.setAttribute('data-ii-kkt-reply-name', name);
+        activeLabels.add(label);
         labelled.add(label);
       }
     }
-    for (const label of labelled) if (!label.isConnected) labelled.delete(label);
+    for (const host of markedHosts) {
+      if (!activeHosts.has(host)) {
+        host.removeAttribute('data-ii-kkt-style');
+        markedHosts.delete(host);
+      }
+    }
+    for (const label of labelled) {
+      if (!activeLabels.has(label)) {
+        label.removeAttribute('data-ii-kkt-reply-name');
+        labelled.delete(label);
+      }
+    }
   };
   const queue = () => { if (queued || stopped) return; queued = true; requestAnimationFrame(sync); };
   const observer = new MutationObserver(queue);

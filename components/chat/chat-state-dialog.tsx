@@ -58,8 +58,8 @@ export function ChatStateDialog({container,onClose,children}:{container:HTMLElem
         return()=>{cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("scroll",schedule);};
     },[container]);
     return <>
-        {/* Catch taps above and below the dimmed message area without dimming the bars. */}
-        <div aria-hidden="true" style={{position:"absolute", inset:0, zIndex:64, touchAction:"manipulation"}}
+        {/* Catch taps outside the original card. Only glass CSS dims this full-room layer. */}
+        <div className="chat-state-dialog-backdrop" aria-hidden="true" style={{position:"absolute", inset:0, zIndex:64, touchAction:"manipulation"}}
             onClick={event => { event.stopPropagation(); onClose(); }} />
         <div ref={mask} className="chat-state-dialog-mask" style={{touchAction:"manipulation"}}
             onClick={event => {

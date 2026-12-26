@@ -19,7 +19,7 @@ import { resolveVoiceConfig, resolveUserVoiceConfig, synthesizeSpeech, playAudio
 import { parseCallOutput } from "@/lib/call-participation";
 import { displayCallAction, originalCallSpeech, splitCallTranscript, VOICE_CALL_FORMAT, VIDEO_CALL_FORMAT } from "@/lib/call-transcript";
 import { groupMemberAvatar, groupMemberName } from "@/lib/group-chat-profile";
-import {useCallVisual,useCallSessionVisual} from "@/lib/chat-call-appearance";
+import {useCallVisual,useCallSessionVisual,useCallAsset,resolveCallImage} from "@/lib/chat-call-appearance";
 import { useCallKeyboardOffsetStyle } from "./use-call-keyboard-offset";
 import { CallVolumeControl, UploadedVideoVolumeControl } from "./call-volume-control";
 import { useCallScreenSounds } from "@/lib/chat-sound";
@@ -211,11 +211,19 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
         setCallState("IDLE"); }, [minimized, stopAudio, setCallState]);
     const liveCallAssets=useCallSessionVisual(session);
     const [resolvedBgs, setResolvedBgs] = useState<Record<string, string>>({});
-    const [voiceBgResolved, setVoiceBgResolved] = useState<string | null>(null);
-    useEffect(() => { let canceled = false; (async () => { const { getChatImageFromIndexedDB } = await import("@/lib/chat-asset-storage"); const resolve = async (value?: string) => !value ? "" : /^(data:|https?:)/.test(value) ? value : await getChatImageFromIndexedDB(value) || ""; const map = { ...liveCallAssets.groupVideoBackgrounds, self: liveCallAssets.groupVideoBackgrounds?.self || globalCallAppearance }; const pairs = await Promise.all(Object.entries(map).map(async ([id, value]) => [id, await resolve(value)])); const bg = await resolve(liveCallAssets.voiceBackground); if (!canceled) {
-        setResolvedBgs(Object.fromEntries(pairs));
-        setVoiceBgResolved(bg || null);
-    } })(); return () => { canceled = true; }; }, [liveCallAssets.groupVideoBackgrounds, liveCallAssets.voiceBackground, globalCallAppearance]);
+    const voiceBgResolved = useCallAsset(liveCallAssets.voiceBackground);
+    useEffect(() => {
+        let canceled = false;
+        const map = { ...liveCallAssets.groupVideoBackgrounds, self: liveCallAssets.groupVideoBackgrounds?.self || globalCallAppearance };
+        setResolvedBgs({});
+        for (const [id, ref] of Object.entries(map)) {
+            if (!ref) continue;
+            void resolveCallImage(ref).then(url => {
+                if (!canceled && url) setResolvedBgs(prev => ({...prev, [id]: url}));
+            });
+        }
+        return () => { canceled = true; };
+    }, [liveCallAssets.groupVideoBackgrounds, globalCallAppearance]);
     const queueUserText = useCallback((userText: string, kind: "speech" | "action" = "speech") => {
         const text = userText.trim();
         if (!text || !started || !["IDLE", "USER_SPEAKING"].includes(stateRef.current) || minimizedRef.current)
@@ -500,7 +508,7 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
             if (stateRef.current === "USER_SPEAKING") setCallState("IDLE");
         }
     }, [minimized, callState, inputMode, isMuted, holdInput.cancel]);
-    const group039Edit=(line:Call039Line,original:string,translated:string)=>{
+    const group039Edit=(line:Pick<Call039Line, "id">,original:string,translated:string)=>{
         const current=subtitles.find(item=>item.id===line.id);if(!current)return;
         const content=current.kind==="action"?original:original+(translated?" | "+translated:"");
         const stored=current.kind==="action"?"【动作】"+content:content;
@@ -617,5 +625,10 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
     const deleteSubtitle = (id: string) => { if (callState !== "IDLE" || !subtitles.some(line => line.id === id))
         return; deleteChatMessagesByIds(session.id, [id]); messagesRef.current = messagesRef.current.filter(message => message.id !== id); subtitleAudioCacheRef.current.delete(id); setSubtitles(lines => lines.filter(line => line.id !== id)); };
     return <div className="gcall-voice-cards voicecall-cards" data-call-visual={voiceVisual.enabled?"voice":undefined} data-hide-call-toasts={voiceVisual.hideCallToasts || undefined} style={voiceVisual.enabled?{...keyboardOffsetStyle,...voiceVisual.style}:voiceBgResolved ? { ...keyboardOffsetStyle, background: `url(${voiceBgResolved}) center/cover no-repeat` } : keyboardOffsetStyle}>{voiceVisual.enabled&&voiceBgResolved&&<div className="chat-call-visual-background" aria-hidden="true" style={{backgroundImage:`url(${voiceBgResolved})`}}/>}{favoriteLine&&<VoiceFavoriteDialog key={favoriteLine.id} draft={{kind:"call",sourceKey:`${session.id}:group:${favoriteLine.id}`,text:originalCallSpeech(favoriteLine.text),characterId:favoriteLine.senderCharacterId || session.contactId,role:favoriteLine.role,getAudio:async()=>subtitleAudioCacheRef.current.get(favoriteLine.id)}} onClose={()=>setFavoriteLine(null)}/>}{callState !== "ENDED" && <SpeechFailureNotice failure={speechFailure} onClose={clearSpeechFailure} busy={callState !== "IDLE"}/>}<VoiceCallLayout name={selectedCharacter ? groupMemberName(session, selectedCharacter.id, selectedCharacter) : "通话成员"} avatar="" userName={groupMemberName(session, "self", null, userNameRef.current)} userAvatar={effectiveUserAvatar} lines={selectedLines} playingId={playingSubtitleId} state={callState} duration={formatTime(callDuration)} queued={queuedTurns} error={replyError} onClearError={() => setReplyError(null)} onMinimize={onMinimize} onSummon={() => void runConversationTurn()} onInput={() => setInputOpen(true)} onHangup={handleHangup} onAccept={() => setCallState("IDLE")} onDecline={() => endCall(true)} incoming={initiator === "character"} onPlay={line => { const subtitle = subtitles.find(item => item.id === line.id); if (subtitle)
-        void playSubtitle(subtitle); }} onFavorite={id=>setFavoriteLine(subtitles.find(line=>line.id===id)||null)} onDelete={deleteSubtitle} outputName={outputName} onOutput={() => { void selectCallAudioOutput().then(() => setOutputName("已选设备")).catch(error => setReplyError(error instanceof Error ? error.message : "请在系统中选择播放设备")); }} group={{ count: participantIds.length + 1, title: session.groupName || "群聊", selectedId: selectedCharacter?.id || "", avatars: avatarStrip, onMembers: () => setMembersOpen(true), positions: scrollPositions.current }} settings={<><CallVolumeControl /><p>点击头像切换台词 点击喇叭播放原文</p><p>输入后点击召唤生成回复</p></>} input={<>{membersDialog}{inputOpen && <VoiceInputDialog style={keyboardOffsetStyle} value={typedText} onChange={setTypedText} busy={callState !== "IDLE"} onSend={handleTextSubmit} onClose={() => setInputOpen(false)}/>}</>}/></div>;
+        void playSubtitle(subtitle); }} onFavorite={id=>setFavoriteLine(subtitles.find(line=>line.id===id)||null)} onEdit={(id,text)=>{
+            if (stateRef.current !== "IDLE" || !text.trim()) return;
+            group039Edit({id},text,"");
+            subtitleAudioCacheRef.current.delete(id);
+            clearSpeechFailure();
+        }} onDelete={deleteSubtitle} outputName={outputName} onOutput={() => { void selectCallAudioOutput().then(() => setOutputName("已选设备")).catch(error => setReplyError(error instanceof Error ? error.message : "请在系统中选择播放设备")); }} group={{ count: participantIds.length + 1, title: session.groupName || "群聊", selectedId: selectedCharacter?.id || "", avatars: avatarStrip, onMembers: () => setMembersOpen(true), positions: scrollPositions.current }} settings={<><CallVolumeControl /><p>点击头像切换台词 点击喇叭播放原文</p><p>输入后点击召唤生成回复</p></>} input={<>{membersDialog}{inputOpen && <VoiceInputDialog style={keyboardOffsetStyle} value={typedText} onChange={setTypedText} busy={callState !== "IDLE"} onSend={handleTextSubmit} onClose={() => setInputOpen(false)}/>}</>}/></div>;
 }

@@ -15,6 +15,7 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneReading } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 
 type CheckPhoneReadingPageProps = {
   character: Character;
@@ -107,7 +108,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);
@@ -162,6 +163,15 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
   }
 
   const payload = snapshot?.payload ?? null;
+  const referenceIso = snapshot?.updatedAt ?? snapshot?.generatedAt;
+  const noteDates = useMemo(
+    () => new Map((payload?.notes ?? []).map(note => [note.id, checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(note,note.updatedLabel) || note.updatedLabel, referenceIso)])),
+    [payload?.notes, referenceIso],
+  );
+  const recentNotes = useMemo(
+    () => sortCheckPhoneRecords(payload?.notes ?? [], note => noteDates.get(note.id)?.order ?? null),
+    [payload?.notes, noteDates],
+  );
   const allBooks = useMemo(() => {
     const seen = new Set<string>();
     const books = [...(payload?.currentBooks ?? []), ...(payload?.libraryBooks ?? [])];
@@ -180,8 +190,8 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
     [activeBook, payload],
   );
   const activeBookNotes = useMemo(
-    () => activeBook && payload ? payload.notes.filter((item) => item.bookId === activeBook.id).slice(0, 2) : [],
-    [activeBook, payload],
+    () => activeBook ? recentNotes.filter((item) => item.bookId === activeBook.id).slice(0, 2) : [],
+    [activeBook, recentNotes],
   );
 
   const [featuredBook, ...otherCurrentBooks] = payload?.currentBooks ?? [];
@@ -312,8 +322,8 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
 
               {selectedTab === "notes" && (
                 <section className="cp-reading-list">
-                  {!payload.notes.length && <p className="cp-reader-empty">暂无笔记</p>}
-                  {payload.notes.map((item) => {
+                  {!recentNotes.length && <p className="cp-reader-empty">暂无笔记</p>}
+                  {recentNotes.map((item) => {
                     const book = allBooks.find((entry) => entry.id === item.bookId);
                     return (
                       historyTools.row("notes", item, <article
@@ -324,7 +334,7 @@ export function CheckPhoneReadingPage({ character, onBack }: CheckPhoneReadingPa
                         <p><CheckPhoneBilingualText text={item.body} tone="reading" /></p>
                         <div className="cp-reading-meta-row">
                           <span><CheckPhoneBilingualText text={book?.title || "未知书籍"} tone="reading" /></span>
-                          <em>{item.updatedLabel}</em>
+                          <em>{noteDates.get(item.id)?.label ?? item.updatedLabel}</em>
                         </div>
                       </article>)
                     );

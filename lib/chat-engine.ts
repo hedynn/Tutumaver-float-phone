@@ -1,4 +1,7 @@
+import { afterChatCommit, type ChatRetry } from "./chat-retry";
+import {readOnlineThinkingEnvelope, replaceChatProtocol} from "./chat-literal-regions";
 import { createChatReplyFilter } from "./chat-reply-filter";
+import { statusFieldsFromContract } from "./chat-reply-structure";
 import { recordErrorDiagnostic } from "./error-diagnostics";
 import {nativeOnlineVoice} from './native-online-voice';
 import {imagePromptLanguageInstruction} from './image-prompt-language';
@@ -18,6 +21,7 @@ import { translateGeneratedContent } from "./content-translation";
 import { createSseJsonParser } from "./sse-json";
 import { loadCharacters } from "./character-storage";
 import { loadWalletState, formatCurrencyAmount, getWalletCurrencyBalance, getWalletVisibleCurrencies } from "./wallet-storage";
+import { chatCustomMoneyPrompt } from "./chat-custom-money";
 import { loadSms } from "./sms-storage";
 import { buildScreenEffectPromptHint } from "./chat-screen-effects";
 import { emitChatPluginEvent, runChatPluginTransform } from "./chat-plugin-hooks";
@@ -62,7 +66,7 @@ import {
 import {faceToFaceInstruction} from "./chat-face-to-face";
 import { assemblePromptPayload, applyOutputRegex, type LLMMessage, type LLMContentPart } from "./llm-prompt-assembler";
 import { MacroEngine, postProcessTrim } from "./macro-engine";
-import { getStatusRegionConfig, addOnlineStatusFormat, ONLINE_STATUS_MARKER, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
+import { getStatusRegionConfig, isCustomStatusRegionActive, addOnlineTurnReminder, ONLINE_STATUS_MARKER, resolveStatusRegionSection, resolveStatusRegionExampleLine, resolveStatusRegionComposition, resolveStatusRegionFullExample } from "./chat-status-region";
 import {
     buildProviderDebugMessages,
     buildProviderRequest,
@@ -102,7 +106,7 @@ import { buildUserPublicCalendarContext, buildCalendarScheduleMarker, getCurrent
 import { getWeekStartIso } from "./calendar-utils";
 import { routineConversationPrompt } from "./character-routine";
 import { buildCharacterTimeContext } from "./character-time";
-import { getPromptTimestampOptionsForTimeContext } from "./prompt-time";
+import { getPromptTimestampOptionsForTimeContext, resolvePromptTimeAware } from "./prompt-time";
 import { kvGet, kvSet, registerKvMigration } from "./kv-db";
 import { pushApiLog } from "./api-log-store";
 export { getApiLogs, clearApiLogs, type DebugInfo } from "./api-log-store";
@@ -127,6 +131,39 @@ export class ChatEngineError extends Error {
         super(message);
         this.name = "ChatEngineError";
     }
+}
+
+export class UnresolvedChatDraftError extends ChatEngineError {
+    constructor(readonly original: string) {
+        super("未能安全分离模型草稿和正式回复；原文已保留，未作为聊天发送。");
+        this.name = "UnresolvedChatDraftError";
+    }
+}
+
+type ChatReplyFilterScope = { appTags?: string[]; debugSessionId?: string; recoverLocalDraft?: boolean; groupMemberNames?: readonly string[]; lettersRequestId?: string };
+
+function makeChatReplyFilter(purpose: string, options?: ChatReplyFilterScope, meta?: { characterName?: string; userName?: string }) {
+    const groupNames = purpose === "group_chat" && options?.recoverLocalDraft && options.groupMemberNames?.length
+        ? options.groupMemberNames : undefined;
+    const enabled = (purpose === "chat" || !!groupNames) && !options?.appTags?.includes("offline");
+    const config = enabled && options?.debugSessionId ? getStatusRegionConfig(options.debugSessionId, !groupNames) : undefined;
+    const mode = config ? (config.mode === "off" ? "off" : isCustomStatusRegionActive(config) ? "custom" : "native") : undefined;
+    return createChatReplyFilter(enabled, mode, enabled && options?.recoverLocalDraft === true, groupNames, Boolean(options?.lettersRequestId), mode === "custom" && config ? statusFieldsFromContract(config.contract) : undefined, meta);
+}
+
+function checkUnresolvedChatDraft(
+    reply: ReturnType<typeof createChatReplyFilter>,
+    config: ApiConfig,
+    characterName: string | undefined,
+    options: Parameters<typeof apiLogChannelFor>[0],
+    reasoning?: string,
+): void {
+    const text = reply.unresolvedDraft;
+    if (!text) return;
+    // Never round-trip unresolved text through a response plugin, formatter,
+    // renderer, or tool parser. Keep the exact bytes in the existing raw log.
+    pushApiLog({ ...apiLogChannelFor(options), model: config.defaultModel, characterName, messages: [], rawResponse: text, reasoning });
+    throw new UnresolvedChatDraftError(text);
 }
 
 export { TimeLettersReplyRejectedError } from "./time-letters-events";
@@ -412,6 +449,9 @@ export type DebugPromptRequestOptions = {
 };
 
 type ChatPromptBuildOptions = {
+    retry?: ChatRetry;
+    /** Only for the main online chat's local message delivery. Never added to the prompt. */
+    recoverOnlineDraft?: boolean;
     onlineStatusReminder?: boolean;
     lettersRequestId?: string;
     /** Per-call output contract; appended only to this request, never persisted as conversation history. */
@@ -483,10 +523,10 @@ function mergeAppTags(base: string[] | undefined, extra: string[] | undefined, f
 
 /** 从输出正文中剥离思维链标签块（仅标签解析开启时用于清洗展示文本）。 */
 export function stripOnlineThinkingTag(rawOutput: string, tag: string): string {
-    if (!tag.trim()) return rawOutput;
-    return rawOutput
-        .replace(new RegExp(`<${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}>[\\s\\S]*?</${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}>`, "gi"), "")
-        .trim();
+    return readOnlineThinkingEnvelope(rawOutput,tag).text;
+}
+export function extractOnlineThinkingTag(rawOutput:string,tag:string):string {
+    return readOnlineThinkingEnvelope(rawOutput,tag).thinking;
 }
 
 /** 剔除预设配置的文本片段（如 <思考结束> 残留标签）。字面量删除，不走正则，避免编译/回溯开销。 */
@@ -531,6 +571,27 @@ const EMPTY_GENERATE_CONTINUATION_PROMPT = "用户没有发送新消息，本次
 
 function shouldApplyEmptyGenerateGuard(config: ApiConfig): boolean {
     return config.preventEmptyGenerateRambling === true;
+}
+
+// 表情包通常只有 mediaData。检索时保留同一轮的文字，遇到上轮回复即停止。
+function getStickerTurn(history: ChatMessage[]) {
+    const last = history.at(-1);
+    if (!last || last.mediaType !== "sticker" || !isRealUserHistoryMessage(last)) return;
+
+    const describe = (msg: ChatMessage) => `[表情包:${msg.mediaData?.label?.trim() || "表情"}]`;
+    // 限制长串连发对记忆检索的开销，优先保留最近的内容。
+    let query = "";
+    const limit = 1024;
+    for (let i = history.length - 1; i >= 0 && query.length < limit; i--) {
+        const msg = history[i];
+        if (msg.role !== "user") break;
+        if (!isRealUserHistoryMessage(msg)) continue;
+        const body = msg.content.trim();
+        const label = msg.mediaType === "sticker" ? describe(msg) : "";
+        const part = body && body !== label ? `${body} ${label}`.trim() : label;
+        if (part) query = `${part} ${query}`.trim().slice(-limit);
+    }
+    return { id: last.id, description: describe(last), query };
 }
 
 function isRealUserHistoryMessage(message: ChatMessage): boolean {
@@ -757,12 +818,14 @@ export function previewMessagesForApi(
 
 export type ChatCompletionStreamResult = {
     content: string;
+    recoveredDraft?: string;
     rawResponse: string;
     providerKind: LlmProviderKind;
 };
 
 export type ChatCompletionStreamCallbacks = {
     onDelta?: (text: string) => void | Promise<void>;
+    onPreviewReset?: () => void;
     onReasoningDelta?: (text: string) => void | Promise<void>;
     onToolCallStart?: (info: { id: string; name: string; index: number }) => void | Promise<void>;
 };
@@ -812,6 +875,51 @@ function createStreamingTimestampStripper() {
     };
 }
 
+function cleanPreservedProviderText(text: string, providerKind: LlmProviderKind): string {
+    return stripHallucinatedTimestamps(providerKind === "openai-compatible" ? text.trim() : text);
+}
+
+function readCompleteReplyText(reply: ReturnType<typeof createChatReplyFilter>, text: string, preservedSourceKind?: LlmProviderKind): string {
+    const start = reply.push(text);
+    const tail = reply.flush();
+    const accepted = reply.replacement ?? (start + tail);
+    // The filter sees exact provider text. Only the accepted chat is subject
+    // to the same timestamp cleanup, not the local draft or its raw API log.
+    return preservedSourceKind ? cleanPreservedProviderText(accepted, preservedSourceKind) : accepted;
+}
+
+function createStreamingReplyText(
+    reply: ReturnType<typeof createChatReplyFilter>,
+    onDelta: (text: string, final: boolean) => void | Promise<void>,
+    stripTimestamps = true,
+    onPreviewReset?: () => void,
+) {
+    const stripper = stripTimestamps ? createStreamingTimestampStripper() : { push: (text: string) => text, flush: () => "" };
+    let content = "";
+    async function append(text: string, final: boolean) {
+        if (!text) return;
+        content += text;
+        await onDelta(text, final);
+    }
+    return {
+        push: (text: string) => append(stripper.push(reply.push(text)), false),
+        async finish() {
+            const tail = reply.flush();
+            if (reply.replacement !== undefined) {
+                // Provider deltas are only a provisional preview. If the complete
+                // turn supplies a trustworthy boundary, replace the accumulator
+                // before any plugin transform, action parser or message saving.
+                if (content) {
+                    try { onPreviewReset?.(); } catch { /* Display cleanup must not affect delivery. */ }
+                }
+                return stripTimestamps ? stripHallucinatedTimestamps(reply.replacement) : reply.replacement;
+            }
+            await append(stripper.push(tail) + stripper.flush(), true);
+            return content;
+        },
+    };
+}
+
 function emptyResponseDetails(data: unknown): {
     finishReason?: string;
     blockReason?: string;
@@ -829,10 +937,25 @@ function emptyResponseDetails(data: unknown): {
     return { finishReason, blockReason, safetyRatings, message };
 }
 
-function checkChatReply(original: string | undefined, output: string, model: string, characterName?: string, options?: Parameters<typeof apiLogChannelFor>[0]) {
-    if (!original || output.trim()) return;
-    pushApiLog({ ...apiLogChannelFor(options), model, characterName, messages: [], rawResponse: original });
-    throw new ChatEngineError("模型返回了草稿，未能识别正式回复，请重试。");
+type ChatStreamScope = { debugSessionId?: string; lettersRequestId?: string };
+
+function emitChatStreamDelta(chunk: string, purpose: string, options?: ChatStreamScope) {
+    const sessionId = options?.debugSessionId;
+    currentLetters()?.stream({ sessionId, purpose, requestId: options?.lettersRequestId });
+    emitChatPluginEvent("llm.streamChunk", { chunk, sessionId, purpose });
+}
+
+// Draft separation can hold the UI output even while the provider is working.
+// Record the first real delta for Time Letters without sending provider text or tool arguments.
+function observeLettersProviderStream(purpose: string, options?: ChatStreamScope) {
+    if (!options?.debugSessionId || !options.lettersRequestId || purpose !== "chat") return undefined;
+    const { debugSessionId: sessionId, lettersRequestId: requestId } = options;
+    let seen = false;
+    return () => {
+        if (seen) return;
+        seen = true;
+        currentLetters()?.stream({ sessionId, purpose, requestId });
+    };
 }
 
 async function readSseStream(
@@ -842,35 +965,28 @@ async function readSseStream(
     callbacks?: ChatCompletionStreamCallbacks,
     stripTimestamps = true,
     onUsage?: (usage: unknown) => void,
+    onProviderActivity?: () => void,
 ): Promise<{ content: string; rawResponse: string }> {
     if (!response.body) throw new ChatEngineError("流式响应没有 body。");
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    let content = "";
     let rawResponse = "";
     // 时间戳剥离器会一直扣住流尾巴的 64 个字符等括号闭合，流结束才吐出来。
     // 要求“所见即模型所写”的调用方可把它整个关掉：增量来一个字出一个字，
     // 否则模型在末尾写机括标记行（〔记〕这类）时，整行都压在扣留窗里，看起来像卡死。
-    const contentStripper = stripTimestamps
-        ? createStreamingTimestampStripper()
-        : { push: (text: string) => text, flush: () => "" };
+    const replyText = createStreamingReplyText(reply, cleanDelta => callbacks?.onDelta?.(cleanDelta), stripTimestamps, callbacks?.onPreviewReset);
 
     // 容错解析：中转把长 JSON 行切开时做碎片重组，不再静默丢增量（见 sse-json.ts）
     const sseParser = createSseJsonParser();
     const handleParsed = async (parsed: unknown) => {
         onUsage?.(parsed);
         const parts = parseProviderStreamDelta(providerKind, parsed);
+        if (parts.reasoning || parts.content) onProviderActivity?.();
         if (parts.reasoning) {
             await callbacks?.onReasoningDelta?.(parts.reasoning);
         }
-        if (parts.content) {
-            const cleanDelta = contentStripper.push(reply.push(parts.content));
-            if (cleanDelta) {
-                content += cleanDelta;
-                await callbacks?.onDelta?.(cleanDelta);
-            }
-        }
+        if (parts.content) await replyText.push(parts.content);
     };
     const handleEvent = async (eventText: string) => {
         // 原始流只为调试快照保留头部：长输出整条累积会把低内存设备的 WebView 顶爆
@@ -897,12 +1013,7 @@ async function readSseStream(
     for (const parsed of sseParser.flush()) {
         await handleParsed(parsed);
     }
-    const finalContent = contentStripper.push(reply.flush()) + contentStripper.flush();
-    if (finalContent) {
-        content += finalContent;
-        await callbacks?.onDelta?.(finalContent);
-    }
-    return { content, rawResponse };
+    return { content: await replyText.finish(), rawResponse };
 }
 
 export async function sendLLMStreamRequest(
@@ -922,16 +1033,19 @@ export async function sendLLMStreamRequest(
     operation?: string;
         translationCharacterId?: string;
         appTags?: string[];
+        recoverLocalDraft?: boolean;
+        groupMemberNames?: readonly string[];
         followUpCount?: number;
         debugSessionId?: string;
         lettersRequestId?: string;
+        deferPhoneControl?: boolean;
         signal?: AbortSignal;
         
     },
     callbacks?: ChatCompletionStreamCallbacks,
 ): Promise<ChatCompletionStreamResult> {
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = createChatReplyFilter(pluginPurpose === "chat" && !options?.appTags?.includes("offline"));
+    const reply = makeChatReplyFilter(pluginPurpose, options, meta);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -945,8 +1059,7 @@ export async function sendLLMStreamRequest(
     const pluginCallbacks: ChatCompletionStreamCallbacks | undefined = callbacks ? {
         ...callbacks,
         onDelta: (text: string) => {
-            currentLetters()?.stream({ chunk: text, sessionId: options?.debugSessionId, purpose: pluginPurpose });
-            emitChatPluginEvent("llm.streamChunk", { chunk: text, sessionId: options?.debugSessionId, purpose: pluginPurpose });
+            emitChatStreamDelta(text, pluginPurpose, options);
             return originalOnDelta?.(text);
         },
     } : undefined;
@@ -975,15 +1088,15 @@ export async function sendLLMStreamRequest(
             },
         };
         let streamUsage: DebugTokenUsage = {};
-        const { content: streamedContent, rawResponse } = await readSseStream(reply, response, request.providerKind, streamLogCallbacks, !options?.skipTimestampStrip, value => { streamUsage = mergeDebugStreamUsage(streamUsage, value); });
+        const { content: streamedContent, rawResponse } = await readSseStream(reply, response, request.providerKind, streamLogCallbacks, !options?.skipTimestampStrip, value => { streamUsage = mergeDebugStreamUsage(streamUsage, value); }, observeLettersProviderStream(pluginPurpose, options));
         finishDebugTokenRound(tokenSnapshot.id, streamUsage, (reply.original ?? streamedContent) + streamedReasoning);
-        checkChatReply(reply.original, streamedContent, config.defaultModel, meta?.characterName, options);
+        checkUnresolvedChatDraft(reply, config, meta?.characterName, options, streamedReasoning);
         if (!streamedContent.trim()) {
             throw new ChatEngineError("流式响应没有解析到文本增量。");
         }
         let rawOutput = options?.skipTimestampStrip ? streamedContent.trim() : stripHallucinatedTimestamps(streamedContent.trim());
         rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        if(phoneOwner&&!options?.lettersRequestId&&!options?.deferPhoneControl)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
         const matchingCharacters = loadCharacters().filter(character => meta?.characterName === character.name || meta?.characterName === `Weverse:${character.name}` || meta?.characterName === `Weverse LIVE:${character.name}`);
         rawOutput = await translateGeneratedContent(rawOutput, pluginPurpose, options?.translationCharacterId || (options?.debugSessionId ? loadChatSessions().find(session => session.id === options.debugSessionId)?.contactId : undefined) || (matchingCharacters.length === 1 ? matchingCharacters[0].id : undefined), config, options?.signal);
 
@@ -999,7 +1112,7 @@ export async function sendLLMStreamRequest(
             model: config.defaultModel,
             messages: sanitizedMessages,
             rawResponse: reply.original ?? rawOutput,
-            reasoning: streamedReasoning.trim() || undefined,
+            reasoning: streamedReasoning || undefined,
         });
 
         if (!options?.skipOutputRegex) {
@@ -1013,7 +1126,7 @@ export async function sendLLMStreamRequest(
                 protectedText => applyOutputRegex(protectedText, regexes, { macroEngine, activeTags }),
             );
         }
-        return { content: rawOutput, rawResponse, providerKind: request.providerKind };
+        return { content: rawOutput, recoveredDraft: reply.recoveredDraft, rawResponse, providerKind: request.providerKind };
     } catch (error: unknown) {
         failDebugTokenRound(tokenSnapshot.id, options?.signal?.aborted);
         if (error instanceof DOMException && (error as DOMException).name === "AbortError") {
@@ -1046,6 +1159,10 @@ export async function sendLLMRequest(
         includeReasoning?: boolean;
         /** 供调用方捕获模型思维链（reasoning）内容，不影响返回文本 */
         onReasoning?: (text: string) => void;
+        /** 已从供应商正文分离的草稿；仅用于本地显示，不是原生 reasoning。 */
+        onRecoveredDraft?: (text: string) => void;
+        recoverLocalDraft?: boolean;
+        groupMemberNames?: readonly string[];
         /** Optional metadata for structured-output diagnostics; no raw content is exposed. */
         onResponseMeta?: (meta: { finishReason?: string; blockReason?: string; refusal?: boolean }) => void;
         /** Origin for shared generators. Does not change routing or prompt selection. */
@@ -1057,12 +1174,13 @@ export async function sendLLMRequest(
         followUpCount?: number;
         debugSessionId?: string;
         lettersRequestId?: string;
+        deferPhoneControl?: boolean;
         signal?: AbortSignal;
         
     },
 ): Promise<string> {
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = createChatReplyFilter(pluginPurpose === "chat" && !options?.appTags?.includes("offline"));
+    const reply = makeChatReplyFilter(pluginPurpose, options, meta);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner) messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -1125,7 +1243,8 @@ export async function sendLLMRequest(
             diagnosticFailureRecorded = true;
             throw new ChatEngineError("API 返回格式不正确：无法解析 JSON");
         }
-        const parsed = parseProviderResponse(request.providerKind, data);
+        const preserveSource = options?.recoverLocalDraft === true;
+        const parsed = parseProviderResponse(request.providerKind, data, { preserveSourceText: preserveSource });
         finishDebugTokenRound(tokenSnapshot.id, parsed.usage, (parsed.content || "") + (parsed.reasoning || "") + (parsed.toolCalls.length ? JSON.stringify(parsed.toolCalls) : ""));
         if (options?.onResponseMeta) {
             const detail = emptyResponseDetails(parsed.raw);
@@ -1137,11 +1256,14 @@ export async function sendLLMRequest(
                 options.onResponseMeta({ finishReason: detail.finishReason, blockReason: detail.blockReason, refusal: Boolean(message.refusal) });
             } catch { /* Diagnostics must not interrupt generation. */ }
         }
-        let rawOutput = reply.push(parsed.content || "") + reply.flush();
-        checkChatReply(reply.original, rawOutput, config.defaultModel, meta?.characterName, options);
+        let rawOutput = readCompleteReplyText(reply, parsed.content || "", preserveSource ? request.providerKind : undefined);
+        checkUnresolvedChatDraft(reply, config, meta?.characterName, options, parsed.reasoning);
 
         if (parsed.reasoning) {
             try { options?.onReasoning?.(parsed.reasoning); } catch { /* 捕获回调异常，不影响主流程 */ }
+        }
+        if (reply.recoveredDraft) {
+            try { options?.onRecoveredDraft?.(reply.recoveredDraft); } catch { /* Display metadata must not affect delivery. */ }
         }
 
         // Prepend reasoning content as <think> block (only when caller requests it, e.g. story mode)
@@ -1153,7 +1275,7 @@ export async function sendLLMRequest(
         }
 
         rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        if(phoneOwner&&!options?.lettersRequestId&&!options?.deferPhoneControl)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
         const matchingCharacters = loadCharacters().filter(character => meta?.characterName === character.name || meta?.characterName === `Weverse:${character.name}` || meta?.characterName === `Weverse LIVE:${character.name}`);
         rawOutput = await translateGeneratedContent(rawOutput, pluginPurpose, options?.translationCharacterId || (options?.debugSessionId ? loadChatSessions().find(session => session.id === options.debugSessionId)?.contactId : undefined) || (matchingCharacters.length === 1 ? matchingCharacters[0].id : undefined), config, options?.signal);
 
@@ -1228,6 +1350,7 @@ export async function sendLLMRequest(
 export type LLMToolRequestResult = {
     content: string;
     reasoning?: string;
+    recoveredDraft?: string;
     openRouterReasoningDetails?: unknown[];
     toolCalls: LlmToolCall[];
     /** 参数 JSON 被截断（输出上限/连接中断）而丢弃的调用名——调用方据此提示重试/分段 */
@@ -1298,6 +1421,8 @@ export async function sendLLMToolStreamRequest(
         appId?: string;
     operation?: string;
         appTags?: string[];
+        recoverLocalDraft?: boolean;
+        groupMemberNames?: readonly string[];
         followUpCount?: number;
         debugSessionId?: string;
         lettersRequestId?: string;
@@ -1309,7 +1434,7 @@ export async function sendLLMToolStreamRequest(
 ): Promise<LLMToolRequestResult> {
     void regexes;
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = createChatReplyFilter(pluginPurpose === "chat" && !options?.appTags?.includes("offline"));
+    const reply = makeChatReplyFilter(pluginPurpose, options, meta);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -1325,9 +1450,11 @@ export async function sendLLMToolStreamRequest(
     const llmTimeout = setTimeout(() => llmAbort.abort(), 500_000);
     const detachExternalAbort = attachExternalAbort(llmAbort, options?.signal);
     let rawResponse = "";
-    let content = "";
     let reasoning = "";
-    const contentStripper = createStreamingTimestampStripper();
+    const replyText = createStreamingReplyText(reply, async (cleanDelta, final) => {
+        if (!final || reply.original) emitChatStreamDelta(cleanDelta, pluginPurpose, options);
+        await callbacks?.onDelta?.(cleanDelta);
+    }, true, callbacks?.onPreviewReset);
     const toolDrafts = new Map<number, StreamToolCallDraft>();
     const firedToolCallStarts = new Set<number>();
     let streamUsage: DebugTokenUsage = {};
@@ -1347,23 +1474,17 @@ export async function sendLLMToolStreamRequest(
         // 容错解析：中转把超长工具参数 JSON 行切开时做碎片重组，
         // 不再因单行 JSON Parse error 杀掉整条流（写 APP 大参数时高发）
         const sseParser = createSseJsonParser();
+        const onProviderActivity = observeLettersProviderStream(pluginPurpose, options);
         const handleParsedDelta = async (data: unknown) => {
             streamUsage = mergeDebugStreamUsage(streamUsage, data);
             {
                     const delta = parseProviderStreamDelta(request.providerKind, data);
+                    if (delta.reasoning || delta.content || delta.toolCallDeltas?.length) onProviderActivity?.();
                     if (delta.reasoning) {
                         reasoning += delta.reasoning;
                         await callbacks?.onReasoningDelta?.(delta.reasoning);
                     }
-                    if (delta.content) {
-                        const cleanDelta = contentStripper.push(reply.push(delta.content));
-                        if (cleanDelta) {
-                            content += cleanDelta;
-                            currentLetters()?.stream({ chunk: cleanDelta, sessionId: options?.debugSessionId, purpose: pluginPurpose });
-                            emitChatPluginEvent("llm.streamChunk", { chunk: cleanDelta, sessionId: options?.debugSessionId, purpose: pluginPurpose });
-                            await callbacks?.onDelta?.(cleanDelta);
-                        }
-                    }
+                    if (delta.content) await replyText.push(delta.content);
                     for (const toolDelta of delta.toolCallDeltas || []) {
                         mergeToolCallDelta(toolDrafts, toolDelta);
                         if (!firedToolCallStarts.has(toolDelta.index)) {
@@ -1407,25 +1528,21 @@ export async function sendLLMToolStreamRequest(
         for (const data of sseParser.flush()) {
             await handleParsedDelta(data);
         }
-        const finalContent = contentStripper.push(reply.flush()) + contentStripper.flush();
-        if (finalContent) {
-            content += finalContent;
-            if (reply.original) {
-                currentLetters()?.stream({ chunk: finalContent, sessionId: options?.debugSessionId, purpose: pluginPurpose });
-                emitChatPluginEvent("llm.streamChunk", { chunk: finalContent, sessionId: options?.debugSessionId, purpose: pluginPurpose });
-            }
-            await callbacks?.onDelta?.(finalContent);
+        let content = await replyText.finish();
+        const { calls: toolCalls, truncatedNames } = finalizeStreamToolCalls(toolDrafts);
+        finishDebugTokenRound(tokenSnapshot.id, streamUsage, (reply.original ?? content) + reasoning + (toolCalls.length ? JSON.stringify(toolCalls) : ""));
+        if (reply.unresolvedDraft && (!toolCalls.length || options?.lettersRequestId)) {
+            checkUnresolvedChatDraft(reply, config, meta?.characterName, options, reasoning);
         }
-        checkChatReply(reply.original, content, config.defaultModel, meta?.characterName, options);
-        content = await applyChatPluginLlmResponse(content, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)content=applyPhoneControl(phoneOwner,content);
+        if (!reply.unresolvedDraft) {
+            content = await applyChatPluginLlmResponse(content, pluginPurpose, options?.debugSessionId);
+            if(phoneOwner&&!options?.lettersRequestId)content=applyPhoneControl(phoneOwner,content,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
+        }
 
         const sanitizedMessages = request.messagesForLog.map(m => ({
             ...m,
             content: typeof m.content === "string" ? m.content : "[vision: 含图片的多模态消息]",
         }));
-        const { calls: toolCalls, truncatedNames } = finalizeStreamToolCalls(toolDrafts);
-        finishDebugTokenRound(tokenSnapshot.id, streamUsage, (reply.original ?? content) + reasoning + (toolCalls.length ? JSON.stringify(toolCalls) : ""));
         const logEntryRaw = JSON.stringify({ content: reply.original ?? content, reasoning, toolCalls, raw: rawResponse });
         pushApiLog({
             characterName: meta?.characterName,
@@ -1443,6 +1560,7 @@ export async function sendLLMToolStreamRequest(
         return {
             content,
             reasoning,
+            recoveredDraft: reply.recoveredDraft,
             openRouterReasoningDetails: undefined,
             toolCalls,
             truncatedToolCalls: truncatedNames.length ? truncatedNames : undefined,
@@ -1479,6 +1597,8 @@ export async function sendLLMToolRequest(
         appId?: string;
     operation?: string;
         appTags?: string[];
+        recoverLocalDraft?: boolean;
+        groupMemberNames?: readonly string[];
         followUpCount?: number;
         debugSessionId?: string;
         lettersRequestId?: string;
@@ -1486,7 +1606,7 @@ export async function sendLLMToolRequest(
     },
 ): Promise<LLMToolRequestResult> {
     const pluginPurpose = options?.appId ?? "chat";
-    const reply = createChatReplyFilter(pluginPurpose === "chat" && !options?.appTags?.includes("offline"));
+    const reply = makeChatReplyFilter(pluginPurpose, options, meta);
 
     const phoneOwner = pluginPurpose === "chat" ? (options?.debugSessionId ? loadChatSessions().find(x=>x.id===options.debugSessionId&&!x.isGroup)?.contactId : loadCharacters().find(x=>x.name===meta?.characterName)?.id) : undefined;
     if(phoneOwner)messages=[...messages,{role:"system",content:phoneKnowledge(phoneOwner),systemPlacement:"top-level"}];
@@ -1510,15 +1630,20 @@ export async function sendLLMToolRequest(
         }
 
         const data = await response.json();
-        const parsed = parseProviderResponse(request.providerKind, data);
+        const preserveSource = options?.recoverLocalDraft === true;
+        const parsed = parseProviderResponse(request.providerKind, data, { preserveSourceText: preserveSource });
         finishDebugTokenRound(tokenSnapshot.id, parsed.usage, (parsed.content || "") + (parsed.reasoning || "") + (parsed.toolCalls.length ? JSON.stringify(parsed.toolCalls) : ""));
-        let rawOutput = reply.push(parsed.content || "") + reply.flush();
-        checkChatReply(reply.original, rawOutput, config.defaultModel, meta?.characterName, options);
-        if (options?.includeReasoning && parsed.reasoning) {
-            rawOutput = `<think>\n${parsed.reasoning}\n</think>\n\n${rawOutput}`;
+        let rawOutput = readCompleteReplyText(reply, parsed.content || "", preserveSource ? request.providerKind : undefined);
+        if (reply.unresolvedDraft && (!parsed.toolCalls.length || options?.lettersRequestId)) {
+            checkUnresolvedChatDraft(reply, config, meta?.characterName, options, parsed.reasoning);
         }
-        rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
-        if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput);
+        if (!reply.unresolvedDraft) {
+            if (options?.includeReasoning && parsed.reasoning) {
+                rawOutput = `<think>\n${parsed.reasoning}\n</think>\n\n${rawOutput}`;
+            }
+            rawOutput = await applyChatPluginLlmResponse(rawOutput, pluginPurpose, options?.debugSessionId);
+            if(phoneOwner&&!options?.lettersRequestId)rawOutput=applyPhoneControl(phoneOwner,rawOutput,true,effectivePreset?.online_thinking_enabled ? effectivePreset.online_thinking_tag?.trim() || "thinking" : undefined);
+        }
 
         if (!rawOutput && parsed.toolCalls.length === 0) {
             const emptyDetails = emptyResponseDetails(parsed.raw);
@@ -1538,7 +1663,7 @@ export async function sendLLMToolRequest(
             content: typeof m.content === "string" ? m.content : "[vision: 含图片的多模态消息]",
         }));
         const rawResponse = JSON.stringify({
-            content: parsed.content,
+            content: reply.original ?? (preserveSource ? cleanPreservedProviderText(parsed.content, request.providerKind) : parsed.content),
             reasoning: parsed.reasoning,
             openRouterReasoningDetails: parsed.openRouterReasoningDetails,
             toolCalls: parsed.toolCalls,
@@ -1568,6 +1693,7 @@ export async function sendLLMToolRequest(
         return {
             content: rawOutput,
             reasoning: parsed.reasoning,
+            recoveredDraft: reply.recoveredDraft,
             openRouterReasoningDetails: parsed.openRouterReasoningDetails,
             toolCalls: parsed.toolCalls,
             rawResponse,
@@ -2022,6 +2148,7 @@ export async function buildChatPromptMessages(
     regexes: RegexConfig[];
     userIdentity: ReturnType<typeof resolveUserIdentity>;
     toolsEnabled: boolean;
+    refreshLettersPrompt?: () => LLMMessage[];
 }> {
     // 设置页可能在聊天室仍挂载时更新会话对象。每次组装提示词都重新读取落库状态，
     // 避免拉黑/解除拉黑刚切换后仍使用进入聊天室时的旧 session 快照。
@@ -2081,7 +2208,12 @@ export async function buildChatPromptMessages(
         ]
         : history;
 
-    const now = new Date();
+    const readLettersPlan = () => options?.lettersRequestId
+        ? currentLetters()?.replyPromptPlan({ sessionId: session.id, requestId: options.lettersRequestId })
+        : null;
+    const initialPlan = readLettersPlan();
+    const plannedAt = initialPlan?.scheduledAt ?? null;
+    const now = plannedAt ? new Date(plannedAt) : new Date();
     const promptTimeContext = buildCharacterTimeContext(character.timeZone, now);
     promptTimeContext.timeContext += routineConversationPrompt(character.id);
     const promptTimestampOptions = getPromptTimestampOptionsForTimeContext(promptTimeContext);
@@ -2102,7 +2234,8 @@ export async function buildChatPromptMessages(
     const explicitLysnRequest = resolvedAppId === "chat" && !session.isGroup && !recommendationTurnForTools && explicitLysnProfileRequest(historyForPrompt, session.id);
     // 角色资料更新是本地动作；明确要求改 Chat/WVS 资料时不暴露外部工具，避免被误判成生图/搜索。
     // 用户直接发图推荐头像继续沿用原有推荐链，不改它已经稳定的执行方式。
-    const toolsAllowed = options?.toolsAllowed !== false && !isOfflineMode && !explicitChatProfileRequest && !explicitWeverseProfileRequest && !explicitLysnRequest;
+    // A manual rewrite must not re-execute a previous external tool or remote delivery.
+    const toolsAllowed = !options?.retry && options?.toolsAllowed !== false && !isOfflineMode && !explicitChatProfileRequest && !explicitWeverseProfileRequest && !explicitLysnRequest;
     const enabledTools = toolsAllowed ? getEnabledTools(resolvedAppId) : [];
     const toolsEnabled = enabledTools.length > 0
         && (options?.forceEnableTools === true || presetIncludesToolsMacro(preset, resolvedAppId, effectiveAppTags));
@@ -2112,7 +2245,7 @@ export async function buildChatPromptMessages(
         includeDirectChatEntries: isOfflineMode,
         includeNativeToolHistory: usesNativeActions,
         excludeOfflineSessionId: options?.excludeOfflineSessionId,
-        excludeEntryIds: options?.excludeRecentEntryIds,
+        excludeEntryIds: options?.retry?.excludedIds ?? options?.excludeRecentEntryIds,
         promptTimestampOptions,
     });
     const promptHistory = applyVisionImagePromptLimit(
@@ -2126,8 +2259,17 @@ export async function buildChatPromptMessages(
         }
     }
 
+    const ordinaryTextChat = options?.onlineStatusReminder && !options.lettersRequestId && resolvedAppId === "chat" && !session.isGroup && !isOfflineMode
+        && !options.callFormatInstruction && !promptProfile && effectiveAppTags?.includes("text");
+    const stickerTurn = ordinaryTextChat ? getStickerTurn(historyForPrompt) : undefined;
+    const lastPrompt = promptHistory.at(-1);
+    // 只补齐宏读取的正文，保留原始记录和视觉识别使用的图片。
+    if (stickerTurn && lastPrompt && lastPrompt.id === stickerTurn.id && !lastPrompt.content.trim()) {
+        lastPrompt.content = stickerTurn.description;
+    }
+    const userQuery = stickerTurn?.query || [...historyForPrompt].reverse().find(m => m.role === "user")?.content || "";
     const [memResults, coreResults, musicLocal, musicCloud] = await Promise.all([
-        retrieveMemoriesForPrompt(character.id, `本轮用户问题：${[...historyForPrompt].reverse().find(m => m.role === "user")?.content || ""}\n近期背景：${wbActivationContext}`, memConfig).catch(() => null),
+        retrieveMemoriesForPrompt(character.id, `本轮用户问题：${userQuery}\n近期背景：${wbActivationContext}`, memConfig).catch(() => null),
         retrieveCoreMemoriesForPrompt(character.id, memConfig).catch(() => null),
         buildMusicLocalMacro(),
         buildMusicCloudMacro(),
@@ -2135,8 +2277,6 @@ export async function buildChatPromptMessages(
 
     const longTermMemories = memResults ? formatLongTermMemories(memResults) : "";
     const coreMemories = coreResults ? formatCoreMemories(coreResults) : "";
-    const scheduleSummary = [buildCalendarScheduleMarker("character", character.id, getWeekStartIso(now)),buildUserPublicCalendarContext()].filter(Boolean).join("\n");
-    const currentSchedule = getCurrentCalendarScheduleForPrompt("character", character.id, now);
     const musicOnlineHint = isNeteaseConfigured() ? "- 你可以推荐任何歌曲，系统会在线搜索并播放。不局限于用户本地音乐库。\n" : "\n";
     const pluginPrompt = await runChatPluginTransform("prompt.system", {
         sessionId: session.id,
@@ -2160,17 +2300,26 @@ export async function buildChatPromptMessages(
         )
         : "";
 
-    const llmMessages = assemblePromptPayload({
+    // The asynchronous memory, images and plugins above are reused if a queued
+    // request is promoted to a different planned time while this prompt is being prepared.
+    const assembleBase = (referenceAt: number | null) => {
+        const referenceDate = referenceAt ? new Date(referenceAt) : now;
+        const timeContext = referenceAt === plannedAt ? promptTimeContext : buildCharacterTimeContext(character.timeZone, referenceDate);
+        if (timeContext !== promptTimeContext) timeContext.timeContext += routineConversationPrompt(character.id);
+        const scheduleSummary = [buildCalendarScheduleMarker("character", character.id, getWeekStartIso(referenceDate), referenceAt ?? undefined),buildUserPublicCalendarContext(referenceAt ?? undefined)].filter(Boolean).join("\n");
+        const currentSchedule = getCurrentCalendarScheduleForPrompt("character", character.id, referenceDate);
+        return assemblePromptPayload({
         
         character,
         history: promptHistory,
+        separateReplyHistory: ordinaryTextChat || Boolean(plannedAt && !session.isGroup && !isOfflineMode && resolvedAppId === "chat"),
         preset,
         worldBooks,
         regexes,
         userIdentity,
         appId: resolvedAppId,
         appTags: effectiveAppTags,
-        initialStateValues: getLatestCharacterStateValues(character.id),
+        initialStateValues: getLatestCharacterStateValues(character.id, { before: options?.retry?.first }),
         followUpCount: options?.followUpCount,
         followUpDelay: options?.followUpDelay,
         timedWakeElapsedMinutes: options?.timedWakeElapsedMinutes,
@@ -2190,8 +2339,9 @@ export async function buildChatPromptMessages(
         musicLocal,
         musicCloud,
         musicOnlineHint,
-        timeContext: promptTimeContext,
-        promptTimestampOptions,
+        timeContext,
+        referenceTime: referenceAt ?? undefined,
+        promptTimestampOptions: getPromptTimestampOptionsForTimeContext(timeContext),
         enableVision: config.enableImageRecognition,
         timeAware: loadChatAppSettings().timeAware,
         tools: toolsPrompt,
@@ -2204,7 +2354,10 @@ export async function buildChatPromptMessages(
         offlineBilingualInstruction,
         offlineSummaryTag: preset?.story_summary_tag?.trim() || "summary",
         nativeToolHistory: usesNativeActions,
-    });
+        });
+    };
+    const llmMessages = assembleBase(plannedAt);
+    const baseLength = llmMessages.length;
     if (resolvedAppId === "chat") llmMessages.push({role:"system",content:MUSIC_SHARE_FORMAT_INSTRUCTION});
     if (!session.isGroup && (resolvedAppId === "chat" || resolvedAppId === "phone")) {
         llmMessages.push({ role: "system", content: buildCharacterOutputLanguageInstruction(character, session) });
@@ -2224,8 +2377,10 @@ export async function buildChatPromptMessages(
         });
     }
     const senderWallet = loadWalletState(character.id);
-    llmMessages.push({ role: "system", content: `如果自然聊天中发送转账或红包，使用角色的钱包设定：默认结算币种 ${senderWallet.primaryCurrency}，其他常用币种 ${(senderWallet.commonCurrencies || []).join("、") || "无"}。发送时务必在富媒体金额中写出实际币种 ISO（例如 [转账:KRW 1000:留言]），金额与币种必须对应真实扣款，绝不省略 ISO 或默认假定人民币。角色当前可用资金：${getWalletVisibleCurrencies(senderWallet).map(currency => `${currency} ${formatCurrencyAmount(getWalletCurrencyBalance(senderWallet, currency), currency)}`).join("；")}。币种随人物所在地和场景选择，不得超过可用余额。` });
+    llmMessages.push({ role: "system", content: `如果自然聊天中发送法币转账或红包，钱包的法币默认是 ${senderWallet.primaryCurrency}，其他常用币种 ${(senderWallet.commonCurrencies || []).join("、") || "无"}。使用法币时务必在富媒体金额中写出实际币种 ISO（例如 [转账:KRW 1000:留言]）；若下方已设定默认自定义货币，遵守该设定，不把这里的法币默认当成允许替换的备选。金额与币种必须对应实际扣款，绝不省略币种或默认假定人民币。角色当前可用法币：${getWalletVisibleCurrencies(senderWallet).map(currency => `${currency} ${formatCurrencyAmount(getWalletCurrencyBalance(senderWallet, currency), currency)}`).join("；")}。币种随人物所在地和场景选择，不得超过可用余额。` });
     if (!session.isGroup && resolvedAppId === "chat" && !(effectiveAppTags ?? []).includes("voice") && !(effectiveAppTags ?? []).includes("video")) {
+        const customCurrencyPrompt = chatCustomMoneyPrompt(senderWallet);
+        if (customCurrencyPrompt) llmMessages.push({role:"system",content:customCurrencyPrompt});
         llmMessages.push({ role: "system", content: [
             "若确实自发给用户送礼，必须输出 [礼物:具体商品名:ISO 币种金额]，例如 [礼物:Samsung 笔记本电脑:KRW 1300000]。收到即送达；价格应符合人物消费能力且会从角色钱包实际扣款。品牌可用当地名称，商品描述用中文。不要输出没有价格的旧礼物格式。",
             session.allowCharacterTakeout && session.userTakeoutLocation?.trim() && session.characterTakeoutLocation?.trim()
@@ -2338,17 +2493,26 @@ export async function buildChatPromptMessages(
         });
     }
     if(!session.isGroup && (options?.appId??"chat")==="chat"&&!options?.callFormatInstruction && !lettersEnabled()){const instruction=followUpIntentInstruction();if(instruction)llmMessages.push({role:"system",content:instruction});}
-    if((!options?.appId||options.appId==="chat")&&!options?.callFormatInstruction&&!options?.appTags?.some(tag=>["followup","idle_wake","timed_wake","user_timed_wake","busy_resume","voice","video"].includes(tag)))appendEmptyGenerateGuardMessage(llmMessages, config, historyForPrompt);
+    if(!options?.retry&&(!options?.appId||options.appId==="chat")&&!options?.callFormatInstruction&&!options?.appTags?.some(tag=>["followup","idle_wake","timed_wake","user_timed_wake","busy_resume","voice","video"].includes(tag)))appendEmptyGenerateGuardMessage(llmMessages, config, historyForPrompt);
 
     if(!session.isGroup&&(options?.appId??'chat')==='chat'){
         if(!options?.callFormatInstruction){const check=inspectionIntentInstruction(character.id);if(check)llmMessages.push({role:'system',content:check});}
     }
     if(resolvedAppId==="chat"&&!isOfflineMode&&!options?.callFormatInstruction&&!promptProfile&&!(effectiveAppTags??[]).some(tag=>tag==="voice"||tag==="video")){const face=faceToFaceInstruction(session);if(face)llmMessages.push({role:"system",content:face});}
-    if (options?.onlineStatusReminder && !options.lettersRequestId && resolvedAppId === "chat" && !session.isGroup && !isOfflineMode
-        && !options.callFormatInstruction && !promptProfile && effectiveAppTags?.includes("text")) {
-        addOnlineStatusFormat(llmMessages, statusRegionCfg);
+    if (ordinaryTextChat) {
+        const localTime = resolvePromptTimeAware()
+            ? promptTimeContext.characterTime || promptTimeContext.systemTime
+            : "";
+        addOnlineTurnReminder(llmMessages, statusRegionCfg, Boolean(stickerTurn), localTime);
     }
-    return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled };
+    const refreshLettersPrompt = plannedAt !== null ? () => {
+        const latest = readLettersPlan();
+        // Only the correlated planned request can be promoted in place; preserve
+        // the task ID, host acceptance, and async retrieval results. No extra model call.
+        if (!latest || latest.scheduledAt === plannedAt) return llmMessages;
+        return [...assembleBase(latest.scheduledAt), ...llmMessages.slice(baseLength)];
+    } : undefined;
+    return { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled, refreshLettersPrompt };
 }
 
 export type ChatCompletionCallbacks = {
@@ -2360,10 +2524,13 @@ export type ChatCompletionCallbacks = {
     }, options?: {
         responseBatchId?: string;
         rawResponseText?: string;
+        recoveredDraft?: string;
     }) => void | Promise<void>;
     /** 流式生成增量回调（仅在开启流式生成时触发）：每到达一段原文增量就调用一次，
      *  由 UI 层累积后做预览净化显示。delta 为原始增量（可能含未闭合的富媒体/工具标签）。 */
     onStreamDelta?: (delta: string) => void | Promise<void>;
+    /** 收齐原文后更正临时预览；最终正文走既有 onTextPart 落库。 */
+    onStreamPreviewReset?: () => void;
     onToolNotice?: (notice: string) => void;
     onToolResult?: (content: string, options?: { toolExecutionId?: string }) => void;
     /** 每轮 LLM 调用解析出思维链（reasoning）时触发，先于该轮 onTextPart */
@@ -2379,6 +2546,7 @@ export type ChatCompletionCallbacks = {
         content: string;
         rawContent: string;
         reasoning?: string;
+        recoveredDraft?: string;
         openRouterReasoningDetails?: unknown[];
         toolCalls: LlmToolCall[];
     }) => void | Promise<void>;
@@ -2389,6 +2557,12 @@ export type ChatCompletionCallbacks = {
         toolExecutionId?: string;
     }) => void;
 };
+
+function canRecoverLocalDraft(session: ChatSession, options: ChatPromptBuildOptions | undefined, tags: string[] | undefined): boolean {
+    return options?.recoverOnlineDraft === true && !session.isGroup && (options.appId ?? "chat") === "chat"
+        && !options.callFormatInstruction && !options.promptProfile
+        && !tags?.some(tag => tag === "voice" || tag === "video" || tag === "offline");
+}
 
 export type OfflineChatCompletionResult = ParsedOfflineResponse & {
     model: string;
@@ -2508,6 +2682,7 @@ async function generateNativeChatCompletion(
     const { session, llmMessages, character, config, preset, regexes, userIdentity, options, callbacks, bailoutRef } = params;
     const enabledTools = getEnabledTools(options?.appId ?? "chat");
     const requestAppTags = mergeAppTags(options?.appTags, options?.promptProfile?.appTags, options?.appId ?? "chat");
+    const recoverLocalDraft = canRecoverLocalDraft(session, options, requestAppTags);
     const persistedSession = loadChatSessions().find(item => item.id === session.id);
     let expandedSourceIds = normalizeNativeExpandedToolSourceIds(
         persistedSession?.nativeExpandedToolSourceIds || session.nativeExpandedToolSourceIds,
@@ -2542,6 +2717,7 @@ async function generateNativeChatCompletion(
                     {
                         appId: options?.appId ?? "chat",
                         appTags: requestAppTags,
+                        recoverLocalDraft,
                         followUpCount: options?.followUpCount,
                         debugSessionId: session.id,
                         lettersRequestId: options?.lettersRequestId,
@@ -2554,8 +2730,9 @@ async function generateNativeChatCompletion(
                     }),
                         // 流式下 onReasoningDelta 收到的是单段增量：本地累积后再喂 onReasoning，
                         // 保证下游拿到的是完整思维链（与整段请求的 onReasoning 语义一致）。
-                        // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
-                        onReasoningDelta: onlineThinkingEnabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                        // 线上聊天保留接口返回的思考，解析到预设标签时以标签为准。
+                        onReasoningDelta: onlineThinkingEnabled && !recoverLocalDraft ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                        onPreviewReset: callbacks?.onStreamPreviewReset,
                     },
                 );
             } else {
@@ -2569,6 +2746,7 @@ async function generateNativeChatCompletion(
                     {
                         appId: options?.appId ?? "chat",
                         appTags: requestAppTags,
+                        recoverLocalDraft,
                         followUpCount: options?.followUpCount,
                         debugSessionId: session.id,
                         lettersRequestId: options?.lettersRequestId,
@@ -2577,7 +2755,7 @@ async function generateNativeChatCompletion(
                 );
             }
         } catch (err) {
-            if (err instanceof TimeLettersReplyRejectedError) throw err;
+            if (err instanceof TimeLettersReplyRejectedError || err instanceof UnresolvedChatDraftError) throw err;
             const errMsg = `⚠️ 回复生成失败: ${err instanceof Error ? err.message : String(err)}`;
             if (parts.length > 0) {
                 throwIfAborted(options?.signal);
@@ -2590,12 +2768,9 @@ async function generateNativeChatCompletion(
         throwIfAborted(options?.signal);
 
         // 线上思维链标签解析：开启时从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
-        let displayContent = result.content;
-        if (onlineThinkingEnabled) {
-            const tagThinking = extractThinkingTag(displayContent, onlineThinkingTag);
-            if (tagThinking) callbacks?.onReasoning?.(tagThinking);
-            displayContent = stripOnlineThinkingTag(displayContent, onlineThinkingTag);
-        }
+        const envelope = onlineThinkingEnabled ? readOnlineThinkingEnvelope(result.content, onlineThinkingTag) : undefined;
+        const reasoning = envelope?.thinking || (recoverLocalDraft || !onlineThinkingEnabled ? result.reasoning : undefined);
+        let displayContent = envelope?.text ?? result.content;
         // 剔除预设配置的文本片段（<思考结束> 等残留标签）
         displayContent = stripPresetTexts(displayContent, preset);
         displayContent = requireDeliverableLettersReply(session.id, options?.lettersRequestId, displayContent, character.id);
@@ -2608,13 +2783,13 @@ async function generateNativeChatCompletion(
             dispatchActions(actions, actionContext).catch(err => console.warn("[ChatEngine] Action dispatch failed:", err));
         }
         const assistantForToolContext = stripStateAndInnerForPrompt(displayContent);
+        const recoveredDraft = result.recoveredDraft;
 
         if (result.toolCalls.length === 0) {
             throwIfAborted(options?.signal);
             // 无工具调用的最终轮：把解析到的思维链先交给回调（先于 onTextPart，与非原生路径一致）
-            // 标签解析开启时已在上方用标签思维链覆盖，此处不再重复喂原生
-            if (result.reasoning && !onlineThinkingEnabled) callbacks?.onReasoning?.(result.reasoning);
-            await callbacks?.onTextPart?.(afterActionStrip);
+            if (reasoning) callbacks?.onReasoning?.(reasoning);
+            await callbacks?.onTextPart?.(afterActionStrip, undefined, recoveredDraft ? { recoveredDraft } : undefined);
             parts.push({ text: afterActionStrip });
             if (bailoutRef.shortcutHandles.length > 0) bailoutRef.shortcutCompleted = true;
             break;
@@ -2625,7 +2800,8 @@ async function generateNativeChatCompletion(
         await callbacks?.onNativeToolAssistantTurn?.({
             content: afterActionStrip,
             rawContent: displayContent,
-            reasoning: onlineThinkingEnabled ? (extractThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
+            reasoning,
+            recoveredDraft,
             openRouterReasoningDetails: onlineThinkingEnabled ? undefined : result.openRouterReasoningDetails,
             toolCalls: result.toolCalls,
         });
@@ -2908,11 +3084,17 @@ export async function generateChatCompletion(
         const result = await generateChatCompletionCore(session, history, options, deliveryCallbacks, bailoutRef);
         if ((options?.appId || "chat") === "chat" && !options?.callFormatInstruction && !session.isGroup) {
             const text = result.parts.map(part => part.text).join("\n");
-            if (text.trim()) recordMediaDecision("chat", session.contactId, /\[(?:照片|图片)[:：]/.test(text), text);
+            if (text.trim()) afterChatCommit(options?.retry, () => recordMediaDecision("chat", session.contactId, /\[(?:照片|图片)[:：]/.test(text), text));
         }
         return result;
     } catch (err) {
         if (options?.signal?.aborted) bailoutRef.shortcutCancelled = true;
+        else if (err instanceof UnresolvedChatDraftError) {
+            // The provider already answered: do not pay for a fallback/reroll
+            // or classify the quarantined draft as a delivered assistant turn.
+            bailoutRef.shortcutCancelled = true;
+            if (options?.lettersRequestId) currentLetters()?.replyBlocked?.({ sessionId: session.id, requestId: options.lettersRequestId });
+        }
         else if (!bailoutRef.progressed && !bailoutRef.superseded && err instanceof Error) {
             bailoutRef.recover = /failed to fetch|load failed|network|fetch failed|断网|网络连接中断/i.test(err.message);
         }
@@ -2935,14 +3117,18 @@ async function generateChatCompletionCore(
     callbacks: ChatCompletionCallbacks | undefined,
     bailoutRef: ReplyBailoutRef,
 ): Promise<ChatCompletionResult> {
-    const { llmMessages, character, config, preset, regexes, userIdentity, toolsEnabled } = await buildChatPromptMessages(session, history, options);
+    const built = await buildChatPromptMessages(session, history, options);
+    const { character, config, preset, regexes, userIdentity, toolsEnabled } = built;
+    // The next provider handoff is synchronous until beforeRequest verifies ownership.
+    const llmMessages = built.refreshLettersPrompt?.() ?? built.llmMessages;
     const requestAppTags = mergeAppTags(options?.appTags, options?.promptProfile?.appTags, options?.appId ?? "chat");
+    const recoverLocalDraft = canRecoverLocalDraft(session, options, requestAppTags);
 
     // 追问有自己的排期时兜底（followup:key），这里只为普通回复生成挂单。
     // 不 await：挂单失败或慢都不拖累本地生成；生成先结束则通过 closed 标记补撤销。
     // Time Letters has its own retry queue. The ordinary cloud fallback does
     // not run the scheduler's request validation or record its planned time.
-    if (!options?.lettersRequestId && !session.isGroup && (options?.appId ?? "chat") === "chat" && !(requestAppTags ?? []).includes("followup")) {
+    if (!options?.retry && !options?.lettersRequestId && !session.isGroup && (options?.appId ?? "chat") === "chat" && !(requestAppTags ?? []).includes("followup")) {
         // 云端兜底可能在另一台机器上生成并经真实微信发送。把本轮最后一条
         // 用户输入/系统指令作为因果锚点带过去，避免回复拉回本地后因手机与
         // 云服务器存在亚秒级时钟偏差，被按 createdAt 重排到触发消息前面。
@@ -2971,6 +3157,7 @@ async function generateChatCompletionCore(
                 userName: userIdentity?.name,
                 regexes,
                 request: buildProviderRequest(config, preset, toLlmRequestMessages(bailoutMessages)),
+                replyThinkingTag: preset?.online_thinking_enabled ? preset.online_thinking_tag?.trim() || "thinking" : undefined,
                 replyAfter: replyAfterMessage
                     ? { localMessageId: replyAfterMessage.id, createdAt: replyAfterMessage.createdAt }
                     : undefined,
@@ -3007,10 +3194,10 @@ async function generateChatCompletionCore(
     const onlineThinking = {
         enabled: preset?.online_thinking_enabled === true,
         tag: preset?.online_thinking_tag?.trim() || "thinking",
-        reasoning: undefined as string | undefined,
     };
     for (let round = 0; round < maxToolRounds; round++) {
         let filteredOutput: string;
+        let recoveredDraft: string | undefined;
         try {
             if (isSessionStreamingEnabled(session, true)) {
                 // 流式分支：与 sendLLMRequest 走同一套请求构造/日志/正则，仅把「整段等待」换成
@@ -3019,9 +3206,11 @@ async function generateChatCompletionCore(
                 const streamResult = await sendLLMStreamRequest(config, preset, llmMessages, regexes, meta, {
                     appId: options?.appId ?? "chat",
                     appTags: requestAppTags,
+                    recoverLocalDraft,
                     followUpCount: options?.followUpCount,
                     debugSessionId: session.id,
                     lettersRequestId: options?.lettersRequestId,
+                    deferPhoneControl: !!options?.retry,
                     signal: options?.signal,
                 }, {
                     onDelta: inspectionStreamFilter(text => {
@@ -3029,24 +3218,29 @@ async function generateChatCompletionCore(
                         return callbacks?.onStreamDelta?.(text);
                     }),
                     // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
-                    // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
-                    onReasoningDelta: onlineThinking.enabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                    // 线上聊天保留接口返回的思考，解析到预设标签时以标签为准。
+                    onReasoningDelta: onlineThinking.enabled && !recoverLocalDraft ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                    onPreviewReset: callbacks?.onStreamPreviewReset,
                 });
                 filteredOutput = streamResult.content;
+                recoveredDraft = streamResult.recoveredDraft;
             } else {
                 filteredOutput = await sendLLMRequest(config, preset, llmMessages, regexes, meta, {
                     appId: options?.appId ?? "chat",
                     appTags: requestAppTags,
+                    recoverLocalDraft,
                     followUpCount: options?.followUpCount,
                     debugSessionId: session.id,
                     lettersRequestId: options?.lettersRequestId,
+                    deferPhoneControl: !!options?.retry,
                     signal: options?.signal,
-                    // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
-                    onReasoning: onlineThinking.enabled ? undefined : callbacks?.onReasoning,
+                    // 线上聊天保留接口返回的思考，解析到预设标签时以标签为准。
+                    onReasoning: onlineThinking.enabled && !recoverLocalDraft ? undefined : callbacks?.onReasoning,
+                    onRecoveredDraft: (draft) => { recoveredDraft = draft; },
                 });
             }
         } catch (err) {
-            if (err instanceof TimeLettersReplyRejectedError) throw err;
+            if (err instanceof TimeLettersReplyRejectedError || err instanceof UnresolvedChatDraftError) throw err;
             const errMsg = `⚠️ 回复生成失败: ${err instanceof Error ? err.message : String(err)}`;
             if (parts.length > 0) {
                 throwIfAborted(options?.signal);
@@ -3060,24 +3254,32 @@ async function generateChatCompletionCore(
 
         // 线上思维链标签解析：开启时每轮从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
         if (onlineThinking.enabled) {
-            const tagThinking = extractThinkingTag(filteredOutput, onlineThinking.tag);
-            if (tagThinking) {
-                onlineThinking.reasoning = tagThinking;
-                callbacks?.onReasoning?.(tagThinking);
-            }
-            filteredOutput = stripOnlineThinkingTag(filteredOutput, onlineThinking.tag);
+            const envelope = readOnlineThinkingEnvelope(filteredOutput, onlineThinking.tag);
+            if (envelope.thinking) callbacks?.onReasoning?.(envelope.thinking);
+            filteredOutput = envelope.text;
         }
         // 剔除预设配置的文本片段（<思考结束> 等残留标签），不进入消息/提示词
         filteredOutput = stripPresetTexts(filteredOutput, preset);
         filteredOutput = requireDeliverableLettersReply(session.id, options?.lettersRequestId, filteredOutput, character.id);
-        filteredOutput = extractFollowUpIntent(session.id,filteredOutput);
-        filteredOutput = extractInspectionIntent(character.id,session.id,filteredOutput);
+        if (options?.retry) {
+            const pending = filteredOutput;
+            afterChatCommit(options.retry, () => {
+                const cleaned = applyPhoneControl(character.id, pending);
+                extractInspectionIntent(character.id, session.id, extractFollowUpIntent(session.id, cleaned));
+            });
+            filteredOutput = replaceChatProtocol(pending, /<(?:phone-access|phone-reconcile|icity-access|phone_check|followup)\b[^>]*>/gi, () => "");
+        } else {
+            filteredOutput = extractFollowUpIntent(session.id, filteredOutput);
+            filteredOutput = extractInspectionIntent(character.id, session.id, filteredOutput);
+        }
 
         // Parse actions (朋友圈 etc) — strip from display text but keep tool tags
         const { cleanText: afterActionStrip, actions } = parseActionTags(filteredOutput);
         if (actions.length > 0) {
             throwIfAborted(options?.signal);
-            dispatchActions(actions, actionContext).catch(err => console.warn("[ChatEngine] Action dispatch failed:", err));
+            afterChatCommit(options?.retry, () => {
+                void dispatchActions(actions, actionContext).catch(err => console.warn("[ChatEngine] Action dispatch failed:", err));
+            });
         }
 
         // Check for [获取指令:xxx] and [执行动作:xxx({...})]
@@ -3088,7 +3290,7 @@ async function generateChatCompletionCore(
         // No tool activity — final round
         if (toolFetches.length === 0 && toolCalls.length === 0) {
             throwIfAborted(options?.signal);
-            await callbacks?.onTextPart?.(afterActionStrip);
+            await callbacks?.onTextPart?.(afterActionStrip, undefined, recoveredDraft ? { recoveredDraft } : undefined);
             parts.push({ text: afterActionStrip });
             if (bailoutRef.shortcutHandles.length > 0) bailoutRef.shortcutCompleted = true;
             break;
@@ -3103,6 +3305,7 @@ async function generateChatCompletionCore(
         await callbacks?.onTextPart?.(afterActionStrip, undefined, {
             responseBatchId,
             rawResponseText: afterActionStrip,
+            recoveredDraft,
         });
         if (toolDirectiveText) {
             callbacks?.onToolAssistantTurn?.(toolDirectiveText, { responseBatchId });
@@ -3251,11 +3454,13 @@ async function generateChatCompletionCore(
             if (round === maxToolRounds - 1) {
                 try {
                     let finalOutput: string;
+                    let finalRecoveredDraft: string | undefined;
                     if (isSessionStreamingEnabled(session, true)) {
                         let streamReasoning = "";
                         const streamFinal = await sendLLMStreamRequest(config, preset, llmMessages, regexes, meta, {
                             appId: options?.appId ?? "chat",
                             appTags: requestAppTags,
+                            recoverLocalDraft,
                             followUpCount: options?.followUpCount,
                             debugSessionId: session.id,
                             lettersRequestId: options?.lettersRequestId,
@@ -3266,36 +3471,40 @@ async function generateChatCompletionCore(
                         return callbacks?.onStreamDelta?.(text);
                     }),
                             // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）。
-                            // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
-                            onReasoningDelta: onlineThinking.enabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                            // 线上聊天保留接口返回的思考，解析到预设标签时以标签为准。
+                            onReasoningDelta: onlineThinking.enabled && !recoverLocalDraft ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
+                            onPreviewReset: callbacks?.onStreamPreviewReset,
                         });
                         finalOutput = streamFinal.content;
+                        finalRecoveredDraft = streamFinal.recoveredDraft;
                     } else {
                         finalOutput = await sendLLMRequest(config, preset, llmMessages, regexes, meta, {
                             appId: options?.appId ?? "chat",
                             appTags: requestAppTags,
+                            recoverLocalDraft,
                             followUpCount: options?.followUpCount,
                             debugSessionId: session.id,
                             lettersRequestId: options?.lettersRequestId,
                             signal: options?.signal,
-                            onReasoning: onlineThinking.enabled ? undefined : callbacks?.onReasoning,
+                            onReasoning: onlineThinking.enabled && !recoverLocalDraft ? undefined : callbacks?.onReasoning,
+                            onRecoveredDraft: (draft) => { finalRecoveredDraft = draft; },
                         });
                     }
                     throwIfAborted(options?.signal);
                     // 线上思维链标签解析：开启时从正文提取 <tag> 思维链并剥离标签
                     if (onlineThinking.enabled) {
-                        const tagThinking = extractThinkingTag(finalOutput, onlineThinking.tag);
-                        if (tagThinking) callbacks?.onReasoning?.(tagThinking);
-                        finalOutput = stripOnlineThinkingTag(finalOutput, onlineThinking.tag);
+                        const envelope = readOnlineThinkingEnvelope(finalOutput, onlineThinking.tag);
+                        if (envelope.thinking) callbacks?.onReasoning?.(envelope.thinking);
+                        finalOutput = envelope.text;
                     }
                     // 剔除预设配置的文本片段（<思考结束> 等残留标签）
                     finalOutput = requireDeliverableLettersReply(session.id, options?.lettersRequestId, stripPresetTexts(finalOutput, preset), character.id);
                     finalOutput = extractInspectionIntent(character.id,session.id,finalOutput);
-                    await callbacks?.onTextPart?.(finalOutput);
+                    await callbacks?.onTextPart?.(finalOutput, undefined, finalRecoveredDraft ? { recoveredDraft: finalRecoveredDraft } : undefined);
                     parts.push({ text: finalOutput });
                     if (bailoutRef.shortcutHandles.length > 0) bailoutRef.shortcutCompleted = true;
                 } catch (err) {
-                    if (err instanceof TimeLettersReplyRejectedError) throw err;
+                    if (err instanceof TimeLettersReplyRejectedError || err instanceof UnresolvedChatDraftError) throw err;
                     throwIfAborted(options?.signal);
                     const errMsg = `⚠️ 回复生成失败: ${err instanceof Error ? err.message : String(err)}`;
                     callbacks?.onToolNotice?.(errMsg);

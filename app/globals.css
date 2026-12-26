@@ -31,7 +31,7 @@
 @import "../styles/resource077.css";
 @import "../styles/phone-navigation.css";
 @import "../styles/shared-picker.css";
-@import "../styles/ios-system-dialogs.css";
+@import "../styles/system-style.css";
 
 @theme {
   /* 间距 (4px 基准) */

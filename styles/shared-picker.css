@@ -39,6 +39,48 @@ select.chat-user-voice-select {
   border: 0;
 }
 
+/* Important layer wins over legacy app themes, including dark mode. */
+@layer native-pickers {
+  select[data-picker="inline"], .native-picker > select {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    background: transparent var(--ui-picker-chevron) no-repeat right center / 14px 14px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding-inline: 0 18px !important;
+    text-align: right !important;
+    text-align-last: right !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    field-sizing: content;
+  }
+}
+
+.native-picker {
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+  display: inline-grid;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding-inline-end: 18px;
+  box-sizing: border-box;
+  background: var(--ui-picker-chevron) no-repeat right center / 14px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.native-picker > select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
 /* Only the shared component defaults consume this fill. Local transparent
  * controls must keep their existing backgrounds. */
 :root { --ui-field-fill: var(--ui-picker-light); }

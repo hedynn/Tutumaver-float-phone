@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState } from "react";
@@ -113,7 +114,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);
@@ -175,10 +176,13 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
   }
 
   const payload = snapshot?.payload ?? null;
-  const posts = payload?.posts ?? [];
+  const posts = useMemo(
+    () => sortCheckPhoneRecords(payload?.posts ?? [], post => checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(post,post.createdAt) || post.createdAt).order),
+    [payload?.posts],
+  );
   const highlights = payload?.highlights?.length
     ? payload.highlights
-    : posts.slice(0, 5).map((post, index) => ({
+    : (payload?.posts ?? []).slice(0, 5).map((post, index) => ({
       id: `ig_highlight_fallback_${index + 1}`,
       title: post.imageDescription?.split(/\s+/)[0] || post.location || "post",
       coverIcon: post.coverIcon,
@@ -336,7 +340,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
                   <button type="button" onClick={() => setCommentSheetPostId(post.id)}>
                     View all {post.comments.length} comments
                   </button>
-                  <time>{formatInstagramRelativeTime(post.createdAt)}</time>
+                  <time>{checkPhoneHistoricalDisplayDay(post,post.createdAt) || formatInstagramRelativeTime(post.createdAt)}</time>
                 </div>
               </article>)
             ))}
@@ -361,7 +365,7 @@ export function CheckPhoneInstagramPage({ character, onBack }: CheckPhoneInstagr
                   <div className="cp-instagram-comment-main">
                     <div className="cp-instagram-comment-heading">
                       <strong>{comment.authorName}</strong>
-                      <span className="cp-instagram-comment-time">{formatInstagramRelativeTime(comment.createdAt)}</span>
+                      <span className="cp-instagram-comment-time">{checkPhoneHistoricalDisplayDay(comment,comment.createdAt) || formatInstagramRelativeTime(comment.createdAt)}</span>
                     </div>
                     <p>
                       <CheckPhoneBilingualText text={comment.text} tone="instagram" variant="inline" />

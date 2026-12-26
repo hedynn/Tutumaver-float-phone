@@ -26,7 +26,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
-import { APP_DATA, DATA_MODULES, PRIMARY_DATA_MODULES, getLightModuleIds } from "@/lib/data-management/modules";
+import { APP_DATA, DATA_MODULES, PRIMARY_DATA_MODULES, getLightModuleIds, getLegacyAppExportCandidates } from "@/lib/data-management/modules";
 import { BINDING_ACCENTS, CONTENT_APP_ACCENTS } from "@/lib/ui-accent-colors";
 import { Select, Toggle } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/modal";
@@ -83,7 +83,7 @@ type DynamicImageRange = "all" | "7d" | "3d";
 
 type ConfirmRequest =
   | { type: "export"; appId?: string; moduleIds: DataModuleId[]; labels: string; dynamicImageDays?: 3 | 7 }
-  | { type: "import"; moduleIds: DataModuleId[]; labels: string; overwrite: boolean }
+  | { type: "import"; moduleIds: DataModuleId[]; labels: string; overwrite: boolean; standaloneApp?: boolean }
   | { type: "clear"; moduleIds: DataModuleId[]; labels: string }
   | { type: "media-maintenance" }
   | { type: "orphan-theme" };
@@ -388,7 +388,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       if (result.errors.length > 0) {
         console.warn("[DataManagement] cloud restore errors:", result.errors);
       }
-      const restoredCount = result.added + result.overwritten;
+      const restoredCount = result.added + result.overwritten + (result.merged ?? 0);
       if (restoredCount === 0 && result.errors.length > 0) {
         throw new Error(`云端恢复失败：${result.errors[0]}`);
       }
@@ -398,7 +398,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
         : "";
       setRestartNotice({
         title: result.errors.length > 0 ? "恢复部分完成，请彻底重启应用" : "恢复完成，请彻底重启应用",
-        summary: `已从云端恢复：新增 ${result.added}，覆盖 ${result.overwritten}，跳过 ${result.skipped}${errorNote}。${errorDetails}`,
+        summary: `已从云端恢复：新增 ${result.added}，合并项 ${result.merged ?? 0}，覆盖 ${result.overwritten}，跳过 ${result.skipped}${errorNote}。${result.merged ? "合并项按存储记录计数，不等于消息条数。" : ""}${errorDetails}`,
       });
     } finally {
       setCloudProgress(null);
@@ -422,6 +422,8 @@ export function DataManagement({ onNotice }: DataManagementProps) {
     () => PRIMARY_DATA_MODULES.map((module) => ({ id: module.id, label: module.label })),
     [],
   );
+  const pendingImportIsApp = Boolean(pendingImport && (pendingImport.manifest.appId !== undefined ||
+    (pendingImport.manifest.modules.length === 1 && getLegacyAppExportCandidates(pendingImport.manifest.modules[0]).length === 1)));
   const pendingImportItems = useMemo<ModuleChipItem[]>(
     () => pendingImport?.manifest.modules.map((module) => ({
       id: module.id,
@@ -464,7 +466,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       return;
     }
     const full = !exportApp && moduleIds.length === ALL_MODULE_IDS.length;
-    const labels = exportApp?.label ?? (full ? "全部模块（含旧版兼容存档）" : moduleIds.map(moduleLabel).join("、"));
+    const labels = exportApp?.label ?? (full ? "全部模块" : moduleIds.map(moduleLabel).join("、"));
     const dynamicImageDays = cloudConfig.excludeMedia
       ? undefined
       : dynamicImageRange === "3d" ? 3 : dynamicImageRange === "7d" ? 7 : undefined;
@@ -533,22 +535,22 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       return;
     }
     const labels = pendingImport.manifest.modules.filter(item => selectedImportModules.includes(item.id)).map(item => item.label).join("、");
-    setConfirmRequest({ type: "import", moduleIds: selectedImportModules, labels, overwrite });
+    setConfirmRequest({ type: "import", moduleIds: selectedImportModules, labels, overwrite, standaloneApp: pendingImportIsApp });
   };
 
   const executeImport = (moduleIds: DataModuleId[], overwrite = false) => runAction("导入中", async () => {
     if (!pendingImport) return "请先选择备份文件。";
     const result: ImportResult = await importBackupBlob(pendingImport.file, moduleIds, { overwrite });
-    const importedCount = result.added + result.overwritten;
+    const importedCount = result.added + result.overwritten + (result.merged ?? 0);
     if (importedCount === 0 && result.errors.length > 0) {
       throw new Error(`导入失败：${result.errors[0]}`);
     }
     setPendingImport(null);
-    const summary = `导入完成：新增 ${result.added}，跳过 ${result.skipped}，覆盖 ${result.overwritten}`;
+    const summary = `导入完成：新增 ${result.added}，合并项 ${result.merged ?? 0}，跳过 ${result.skipped}，覆盖 ${result.overwritten}`;
     const errorNote = result.errors.length > 0
       ? `，错误 ${result.errors.length} 个${result.errors[0] ? `\n首个错误：${result.errors[0]}` : ""}`
       : "";
-    setRestartNotice({ title: "导入完成，请彻底重启应用", summary: `${summary}${errorNote}。` });
+    setRestartNotice({ title: "导入完成，请彻底重启应用", summary: `${summary}${errorNote}。${result.merged ? "合并项按存储记录计数，不等于消息条数。" : ""}` });
   });
 
   const handlePersist = () => runAction("申请保护", async () => {
@@ -680,10 +682,10 @@ export function DataManagement({ onNotice }: DataManagementProps) {
       <div className="data-section">
         <div className="menu-group">
           <button type="button" className="menu-item" disabled={Boolean(busy)} onClick={()=>void runAction("重试本地保存",async()=>{
-            const [{ flushKvWrites }, { flushPendingChatMessages }, { flushPhoneSnapshots }] = await Promise.all([
-              import("@/lib/kv-db"), import("@/lib/chat-db"), import("@/lib/checkphone-storage"),
+            const [{ flushKvWrites }, { flushPendingChatMessages }, { flushPhoneSnapshots }, { isCheckPhoneRefreshing }] = await Promise.all([
+              import("@/lib/kv-db"), import("@/lib/chat-db"), import("@/lib/checkphone-storage"), import("@/lib/checkphone-refresh-tracker"),
             ]);
-            await Promise.all([flushKvWrites(), flushPendingChatMessages(), flushPhoneSnapshots()]);
+            await Promise.all([flushKvWrites(), flushPendingChatMessages(), flushPhoneSnapshots(isCheckPhoneRefreshing)]);
             return "待保存数据已重试写入。";
           })}>
             <DataSettingsIcon icon={Database} color={BINDING_ACCENTS.api}/>
@@ -831,7 +833,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
           </div>
           <label className="menu-item data-readonly-item data-export-scope">
             <span className="menu-label-group"><span className="menu-label">导出范围</span></span>
-            <Select aria-label="导出范围" value={exportAppId} onChange={event => setExportAppId(event.target.value)} disabled={Boolean(busy)}>
+            <Select data-picker="inline" aria-label="导出范围" value={exportAppId} onChange={event => setExportAppId(event.target.value)} disabled={Boolean(busy)}>
               <option value="">按模块导出</option>
               <optgroup label="单独导出应用">
                 {APP_DATA.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -1148,7 +1150,7 @@ export function DataManagement({ onNotice }: DataManagementProps) {
                 {pendingImport.manifest.dynamicImageDays ? ` · 动态图片最近${pendingImport.manifest.dynamicImageDays}天` : ""}
               </p>
               <div className="data-import-selection">
-                <span className="menu-desc">选择要导入的模块（{selectedImportModules.length} / {pendingImportItems.length}）</span>
+                <span className="menu-desc">选择要导入的{pendingImportIsApp ? "应用" : "模块"}（{selectedImportModules.length} / {pendingImportItems.length}）</span>
                 <div className="data-import-selection-actions">
                   <button type="button" className="ui-btn ui-btn-outline" onClick={() => setSelectedImportModules(pendingImportItems.map((item) => item.id))}>全选</button>
                   <button type="button" className="ui-btn ui-btn-outline" onClick={() => setSelectedImportModules([])}>清空</button>
@@ -1234,8 +1236,10 @@ export function DataManagement({ onNotice }: DataManagementProps) {
               ? `将导出「${confirmRequest.labels}」。${cloudConfig.excludeMedia ? "本次不包含图片/多媒体。" : confirmRequest.dynamicImageDays ? `聊天与朋友圈动态图片仅包含最近${confirmRequest.dynamicImageDays}天，头像与主题资源完整保留。` : "包含所选范围内的图片和多媒体。"}是否继续？`
               : confirmRequest.type === "import"
                 ? confirmRequest.overwrite
-                  ? `将导入「${confirmRequest.labels}」。同一条记录以备份为准。整张列表若存为一条记录，本机新增的列表项可能丢失。建议先备份本机数据。是否继续？`
-                  : `将合并导入「${confirmRequest.labels}」。缺少的记录会补入，已有记录通常保留本机版本。部分列表会用备份替换同 ID 的整项。是否继续？`
+                  ? confirmRequest.standaloneApp
+                    ? `仅完整覆盖「${confirmRequest.labels}」这一个应用。该应用中备份没有的本机数据会删除，其他应用及公共数据不会覆盖。备份中主动排除的媒体不会恢复。建议先备份本机数据。是否继续？`
+                    : `将导入「${confirmRequest.labels}」。同一条记录以备份为准。整张列表若存为一条记录，本机新增的列表项可能丢失；其他未包含的记录保留。建议先备份本机数据。是否继续？`
+                  : `将合并导入「${confirmRequest.labels}」。查手机可合并同一快照内能安全识别的历史，本机冲突内容保留。其他数据中，缺少的记录会补入，部分列表会用备份替换同 ID 的整项。建议先备份本机数据。是否继续？`
                 : confirmRequest.type === "media-maintenance"
                   ? "将按规则压缩/清理过期动态媒体：4 天以上压缩图片，7 天以上清理聊天图片、朋友圈/小红书真实图和本地音乐，并清理确定无引用的旧主题素材。壁纸、图标、dock、字体等仍在引用的常驻资源不会删除。是否继续？"
                   : confirmRequest.type === "orphan-theme"

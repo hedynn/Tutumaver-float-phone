@@ -73,7 +73,7 @@ const MDI_PATHS: Record<IconId, string> = {
   moments: mdiCamera,
   group_chat: mdiAccountGroup,
   theme: mdiPalette,
-  resources: mdiDatabase,
+  memory: mdiDatabase,
   resource_hub: mdiStorefrontOutline,
   characters: mdiAccount,
   dwelling: mdiHome,

@@ -43,7 +43,7 @@
 .banner { height:130px; background:linear-gradient(130deg,#f1f0f1,#e7e4e6); overflow:hidden; border-radius:10px; }
 .profile { display:flex; align-items:center; gap:13px; margin:15px 0; }.profile .avatar { width:68px; height:68px; font-size:calc(24px * var(--app-text-scale,1)); }
 .profile h1 { margin:0 0 3px; font-size:calc(19px * var(--app-text-scale,1)); }.profile p { margin:0 0 4px; font-size:calc(12px * var(--app-text-scale,1)); color:#696a71; }.profile small { font-size:calc(11px * var(--app-text-scale,1)); color:#95959d; }
-.channelButtons { display:flex; gap:7px; overflow-x:auto; }.channelButtons button { flex:1; white-space:nowrap; background:#f1f1f3; border-radius:17px; padding:9px 12px; font-size:calc(12px * var(--app-text-scale,1)); font-weight:650; }
+.channelButtons { display:flex; gap:7px; overflow-x:auto;overflow-y:hidden; scrollbar-width:none; }.channelButtons::-webkit-scrollbar{display:none}.channelButtons button { flex:1; white-space:nowrap; background:#f1f1f3; border-radius:17px; padding:9px 12px; font-size:calc(12px * var(--app-text-scale,1)); font-weight:650; }
 .description { margin:18px 0; font-size:calc(13px * var(--app-text-scale,1)); color:#616269; line-height:1.6; }
 .stats,.activeDeals { margin:15px 0; padding:16px; border-radius:14px; background:#f6f6f7; font-size:calc(12px * var(--app-text-scale,1)); }.stats>div { display:flex; gap:45px; padding:12px 0; }.stats strong { display:block; padding-top:7px; color:#1d1d21; font-size:calc(19px * var(--app-text-scale,1)); }.stats p { color:#a0a0a7; }
 .outline { width:100%; border:1px solid #eac1c7!important; padding:12px; border-radius:12px; color:#e91b35!important; font-size:calc(13px * var(--app-text-scale,1))!important; }

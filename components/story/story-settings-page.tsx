@@ -2,11 +2,13 @@
 
 import type { StorySearchTarget } from "./story-search";
 import { readingCardStyle, readingKeys, readingLabels, type ReadingPalette, type ReadingColors, type ReadingKey } from "@/lib/story-reading-colors";
+import { storyPresetPromptEnabled } from "@/lib/story-preset-selection";
 import { DEFAULT_STORY_FOLD_TAGS } from "@/lib/story-fold-tags";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeftIcon, PhotoIcon, PlusIcon, TrashIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { Maximize2, Play, Download, Upload } from "lucide-react";
 import { TextExpandModal } from "@/components/ui/modal";
+import { StoryTheaterFrame } from "@/components/story/story-theater-frame";
 import { CustomStatusFrame } from "@/components/chat/custom-status-frame";
 import { StoryPaginationManager, type StoryBranchCreateInput } from "@/components/story/story-pagination-manager";
 import { downloadFile } from "@/lib/download-utils";
@@ -40,6 +42,10 @@ type StorySettingsPageProps = {
   foldTags: string;
   contextExcludedTags: string;
   onClose: () => void;
+  solo: boolean;
+  soloName: string;
+  soloAvatar?: string;
+  onSoloSelect: () => void;
   onCharacterChange: (characterId: string) => void;
   onGroupSelect: (groupId: string) => void;
   onGroupCreate: (characterIds: string[], name: string) => void;
@@ -56,6 +62,7 @@ type StorySettingsPageProps = {
   onSettingsChange: (settings: StoryCharacterSettings) => void;
   /** 编辑公用仓库里的方案定义（新增/删除/改名/改内容都在这里落盘）。 */
   onSchemeRepoChange: (repo: StorySchemeRepository) => void;
+  onTailSchemesChange: (kind: "status" | "theater", schemes: StoryTailScheme[], activeId: string, expectedSchemes: StoryTailScheme[]) => Promise<void>;
   onTagsChange: (foldTags: string, contextExcludedTags: string) => void;
   onOpenCss: () => void;
   onRebuildCache: () => void;
@@ -216,10 +223,12 @@ function SchemeEditor({
   activeId: string;
   tag: string;
   contextNote: string;
-  onChange: (schemes: StoryTailScheme[], activeId: string) => void;
+  onChange: (schemes: StoryTailScheme[], activeId: string, expectedSchemes: StoryTailScheme[]) => Promise<void>;
 }) {
   const active = schemes.find((item) => item.id === activeId) || schemes[0];
   const [editorOpen, setEditorOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [expectedSchemes, setExpectedSchemes] = useState(schemes);
   const [draftSchemes, setDraftSchemes] = useState<StoryTailScheme[]>(schemes);
   const [draftId, setDraftId] = useState(active.id);
   const draft = draftSchemes.find((item) => item.id === draftId) || draftSchemes[0] || active;
@@ -236,30 +245,32 @@ function SchemeEditor({
     setDraftSchemes((items) => items.map((item) => item.id === draft.id ? { ...item, ...updates } : item));
   };
   const openEditor = () => {
+    setExpectedSchemes(schemes.map(item => ({ ...item })));
     setDraftSchemes(schemes.map((item) => ({ ...item })));
     setDraftId(active.id);
     setPreviewHtml(active.renderHtml || "");
     setEditorOpen(true);
   };
   const closeEditor = () => {
+    if (saving) return;
     setEditorOpen(false);
     setExpandedField(null);
   };
 
   // ── 方案导入导出 ──────────────────────────────────────────
-  // 导出：当前类型的全部方案打包成一个 JSON 文件（去掉本机 id，导入时重新生成）；
+  // 导出：只保存编辑器当前选中的方案，沿用旧文件结构（导入时重新生成本机 id）；
   // 导入：识别导出文件 / 方案数组 / 单个方案对象，合并进编辑列表，重名自动加序号。
   const kind = tag === "story_theater" ? "theater" : "status";
   const kindLabel = tag === "story_theater" ? "小剧场" : "状态栏";
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const exportSchemes = async () => {
+  const exportDraft = async () => {
     try {
       const payload = {
         type: "ai-phone-story-scheme",
         version: 1,
         kind,
-        schemes: draftSchemes.map((item) => ({ name: item.name, prompt: item.prompt, renderHtml: item.renderHtml || "", preview: item.preview || "" })),
+        schemes: [{ name: draft.name, prompt: draft.prompt, renderHtml: draft.renderHtml || "", preview: draft.preview || "" }],
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       await downloadFile(blob, `剧情${kindLabel}方案.json`);
@@ -353,7 +364,7 @@ function SchemeEditor({
                   setDraftId(next[0].id);
                   setPreviewHtml(next[0].renderHtml || "");
                 }}><TrashIcon width={15} /></button>
-                <button type="button" aria-label={`导出${label}`} title={`导出全部${label}为文件`} onClick={() => void exportSchemes()}><Download size={15} /></button>
+                <button type="button" aria-label={`导出当前${kindLabel}方案`} title={`导出当前${kindLabel}方案`} onClick={() => void exportDraft()}><Download size={15} /></button>
                 <button type="button" aria-label={`导入${label}`} title={`从文件导入${label}`} onClick={() => fileRef.current?.click()}><Upload size={15} /></button>
               </div>
               <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => {
@@ -361,7 +372,7 @@ function SchemeEditor({
                 if (file) void importSchemes(file);
                 event.target.value = "";
               }} />
-              <p className="story-tail-io-note">导出会把全部{kindLabel}方案存成一个 JSON 文件；导入会把文件里的方案追加进列表（重名自动加序号），点「保存并启用」生效。</p>
+              <p className="story-tail-io-note">只导出当前选中的{kindLabel}方案；导入会把文件里的方案追加进列表（重名自动加序号），点「保存并启用」生效。</p>
               <input className="story-tail-name-input" value={draft.name} onChange={(event) => updateDraft({ name: event.target.value })} placeholder="方案名称" />
 
               <div className="story-tail-field-head"><strong>输出契约</strong><small>整节写进提示词</small></div>
@@ -370,6 +381,7 @@ function SchemeEditor({
                 <button type="button" className="story-prompt-expand" onClick={() => setExpandedField("prompt")} aria-label="放大编辑输出契约"><Maximize2 size={14} /></button>
               </div>
 
+              {tag === "story_theater" && !/<story_theater\s*>/i.test(draft.prompt) && <small className="story-theater-data-note">如需在正文后显示，请在契约中要求用 &lt;story_theater&gt;…&lt;/story_theater&gt; 包住小剧场内容。</small>}
               <div className="story-tail-field-head"><strong>输出渲染</strong><small>HTML · 沙盒运行</small></div>
               <div className="story-prompt-textarea-wrap">
                 <textarea className="story-render-textarea" value={draft.renderHtml || ""} onChange={(event) => updateDraft({ renderHtml: event.target.value })} placeholder="填写 HTML/CSS/JS；可用 {{RAW}} 或 window.STORY_RAW 读取输出原文" spellCheck={false} />
@@ -379,13 +391,23 @@ function SchemeEditor({
               <div className="story-settings-preview">
                 <div className="story-tail-preview-head"><span><strong>预览</strong><small>示例数据可改</small></span><button type="button" onClick={() => setPreviewHtml(draft.renderHtml || "")} aria-label="运行预览" title="运行预览"><Play size={15} /></button></div>
                 <textarea value={draft.preview} onChange={(event) => updateDraft({ preview: event.target.value })} placeholder="在这里编辑预览内容" />
-                {previewHtml.trim() ? <div className="story-tail-preview-frame"><CustomStatusFrame key={`${draft.id}:${previewHtml}:${draft.preview}`} html={previewHtml} raw={draft.preview} kind={tag === "story_theater" ? "theater" : "status"} title={`${label}预览`} /></div> : <div className="story-tail-preview-empty">填写输出渲染后点击播放预览</div>}
+                {previewHtml.trim() ? <div className="story-tail-preview-frame">{tag === "story_theater" ? <StoryTheaterFrame key={draft.id} html={previewHtml} raw={draft.preview} preview /> : <CustomStatusFrame key={`${draft.id}:${previewHtml}:${draft.preview}`} html={previewHtml} raw={draft.preview} kind="status" title={`${label}预览`} />}</div> : <div className="story-tail-preview-empty">填写输出渲染后点击播放预览</div>}
               </div>
             </div>
 
             <footer className="story-tail-editor-footer">
               <button type="button" onClick={closeEditor}>取消</button>
-              <button type="button" className="story-tail-editor-save" onClick={() => { onChange(draftSchemes, draft.id); closeEditor(); }}>保存并启用</button>
+              <button type="button" className="story-tail-editor-save" disabled={saving} onClick={async () => {
+                if (saving) return;
+                setSaving(true);
+                try {
+                  await onChange(draftSchemes, draft.id, expectedSchemes);
+                  setEditorOpen(false);
+                  setExpandedField(null);
+                } catch (error) {
+                  alert(error instanceof Error ? error.message : "保存失败，请重试");
+                } finally { setSaving(false); }
+              }}>保存并启用</button>
             </footer>
 
             {expandedField ? <TextExpandModal
@@ -600,7 +622,7 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
     () => (props.boundPreset?.prompts || []).filter((item) => !item.marker && item.content?.trim()),
     [props.boundPreset],
   );
-  const selectedPromptIds = normalized.enabledPresetPromptIds ?? availablePrompts.filter((item) => item.enabled).map((item) => item.identifier);
+  const selectedPromptIds = normalized.enabledPresetPromptIds ?? availablePrompts.filter((item) => props.boundPreset && storyPresetPromptEnabled(props.boundPreset, item)).map((item) => item.identifier);
 
   const patchSettings = (updates: Partial<StoryCharacterSettings>) => {
     props.onSettingsChange({ ...normalized, ...updates });
@@ -648,6 +670,10 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           sessions={props.ownerSessions}
           activeSessionId={props.activeSessionId}
           userName={props.userName}
+          solo={props.solo}
+          soloAvatar={props.soloAvatar}
+          soloName={props.soloName}
+          onSoloSelect={props.onSoloSelect}
           onCharacterChange={props.onCharacterChange}
           onGroupSelect={props.onGroupSelect}
           onGroupCreate={props.onGroupCreate}
@@ -782,16 +808,16 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
         </SettingCard>
 
         <SettingCard title="剧情尾部" hint="状态栏与小剧场方案保存在公用仓库，所有角色共享；每个角色单独选择启用哪一套">
-          <SchemeEditor label="状态栏方案" schemes={repo.statusSchemes} activeId={normalized.activeStatusSchemeId!} tag="story_status" contextNote="进入上下文" onChange={(schemes, activeStatusSchemeId) => { patchRepo({ statusSchemes: schemes }); patchSettings({ activeStatusSchemeId }); }} />
-          <SchemeEditor label="小剧场方案" schemes={repo.theaterSchemes} activeId={normalized.activeTheaterSchemeId!} tag="story_theater" contextNote="默认不进上下文" onChange={(schemes, activeTheaterSchemeId) => { patchRepo({ theaterSchemes: schemes }); patchSettings({ activeTheaterSchemeId }); }} />
+          <SchemeEditor label="状态栏方案" schemes={repo.statusSchemes} activeId={normalized.activeStatusSchemeId!} tag="story_status" contextNote="进入上下文" onChange={(schemes, activeId, expected) => props.onTailSchemesChange("status", schemes, activeId, expected)} />
+          <SchemeEditor label="小剧场方案" schemes={repo.theaterSchemes} activeId={normalized.activeTheaterSchemeId!} tag="story_theater" contextNote="默认不进上下文" onChange={(schemes, activeId, expected) => props.onTailSchemesChange("theater", schemes, activeId, expected)} />
         </SettingCard>
 
-        <SettingCard title="悬浮小手机" hint="开启后剧情正文右侧出现手机悬浮球">
+        {!props.solo && (<SettingCard title="悬浮小手机" hint="开启后剧情正文右侧出现手机悬浮球">
           <ToggleRow title="启用悬浮小手机" detail="居中打开窄版小手机，显示与当前角色的线上聊天记录" checked={Boolean(normalized.floatingPhoneEnabled)} onChange={(value) => patchSettings({ floatingPhoneEnabled: value })} />
           {props.ownerSessions.find(session => session.id === props.activeSessionId)?.independentStory
             ? <p className="story-settings-note">独立剧情不会把小手机的线上消息带入正文。</p>
             : <ToggleRow title="聊天记录衔接剧情上下文" detail="生成剧情时带入小手机最近的线上消息" checked={Boolean(normalized.floatingPhoneInContext)} onChange={(value) => patchSettings({ floatingPhoneInContext: value })} />}
-        </SettingCard>
+        </SettingCard>)}
 
         <SettingCard title="标签与高级设置">
           <label className="story-settings-field"><span>折叠标签</span><input value={props.foldTags} onChange={(event) => props.onTagsChange(event.target.value, props.contextExcludedTags)} placeholder={DEFAULT_STORY_FOLD_TAGS} /></label>

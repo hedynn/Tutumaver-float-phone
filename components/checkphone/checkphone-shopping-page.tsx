@@ -1,6 +1,7 @@
 "use client";
 
 import { usePhoneHistory } from "./checkphone-history";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
 import { ChevronLeft, Heart, RefreshCw, Search, Trash2, Truck, ShoppingCart, Home, Star, Plus, type LucideIcon } from "lucide-react";
@@ -18,7 +19,7 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneShopping } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { splitBilingualText } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 
 type CheckPhoneShoppingPageProps = {
   character: Character;
@@ -40,10 +41,7 @@ type ShoppingProductDetail = {
   quantityLabel?: string;
 };
 
-type ShoppingTranslationPreview = {
-  original: string;
-  translated: string;
-};
+type ShoppingTranslationPreview = NonNullable<ReturnType<typeof splitCheckPhoneBilingualDisplay>>;
 
 const SHOPPING_TABS: Array<{ id: ShoppingTabId; label: string; icon: LucideIcon }> = [
   { id: "home", label: "Home", icon: Home },
@@ -143,7 +141,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     const {
@@ -194,23 +192,38 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
   }
 
   const payload = snapshot?.payload ?? null;
+  const dateOf = (order: CheckPhoneShoppingPayload["orders"][number]) =>
+    checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(order,order.timeLabel) || order.timeLabel, snapshot?.updatedAt || snapshot?.generatedAt);
+  const orders = sortCheckPhoneRecords(payload?.orders ?? [], order => dateOf(order).order);
+  const homeSections = payload ? [
+    { key:"recommendations", title:"Recommended For You", items:payload.recommendations ?? [] },
+    ...((payload.recentlyViewed ?? []).some(item=>item.id?.startsWith("history-period:")) ? [
+      { key:"recentlyViewed", title:"Recently Viewed", items:payload.recentlyViewed },
+    ] : []),
+  ] : [];
   const activeOrder = useMemo(
-    () => payload?.orders.find((order) => order.id === selectedOrderId) ?? null,
+    () => payload?.orders?.find((order) => order.id === selectedOrderId) ?? null,
     [payload, selectedOrderId],
   );
+  const { currentCart, archivedCart } = useMemo(() => {
+    const items = payload?.cartItems ?? [];
+    return {
+      currentCart: items.filter(item => item.historicalCartArchive !== true),
+      archivedCart: items.filter(item => item.historicalCartArchive === true),
+    };
+  }, [payload?.cartItems]);
   const cartTotals = useMemo(() => {
-    const cartItems = payload?.cartItems ?? [];
-    const orderAmount = cartItems.reduce(
+    const orderAmount = currentCart.reduce(
       (sum, item) => sum + parseShoppingAmount(item.priceLabel) * parseShoppingQuantity(item.quantityLabel),
       0,
     );
-    const discount = calculateShoppingDiscount(cartItems, orderAmount);
+    const discount = calculateShoppingDiscount(currentCart, orderAmount);
     return {
       orderAmount,
       discount,
       totalPayment: Math.max(0, orderAmount - discount),
     };
-  }, [payload?.cartItems]);
+  }, [currentCart]);
 
   const backAction = selectedProduct
     ? () => {
@@ -226,7 +239,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
 
   function renderShoppingCardText(text: string) {
     const normalized = normalizeCheckPhoneText(text);
-    const bilingual = splitBilingualText(normalized);
+    const bilingual = splitCheckPhoneBilingualDisplay(normalized);
 
     if (!bilingual) {
       return <span className="cp-shopping-card-title-original">{normalized}</span>;
@@ -253,10 +266,46 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
             openTranslation();
           }}
         >
-          中文
+          {bilingual.translationLabel ?? "中文"}
         </span>
       </span>
     );
+  }
+
+  function renderCartItem(item: CheckPhoneShoppingCartItem, archived = false) {
+    return historyTools.row("cartItems", item, <button
+      key={item.id}
+      data-list-item={"cart:" + item.id}
+      type="button"
+      onClick={() => {
+        setTranslationPreview(null);
+        setSelectedProduct(toProductDetail(item, { detailLabel: "Inner Thoughts" }));
+      }}
+      style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", background: "#fff", borderRadius: "16px", padding: "16px", display: "flex", alignItems: "center", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.03)", gap: "16px", textAlign: "left" }}
+    >
+      <div style={{ width: "80px", height: "80px", background: "#f5f5f5", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "calc(36px*var(--app-text-scale,1))", flexShrink: 0 }}>
+        {item.previewIcon}
+      </div>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", minWidth: 0, gap: "8px" }}>
+          <strong style={{ flex: "1 1 0", fontSize: "calc(13px*var(--app-text-scale,1))", color: "#222", fontWeight: 600, display: "block", minWidth: 0 }}>{renderShoppingCardText(item.title)}</strong>
+          {!archived && <Trash2 size={16} color="#ff6b00" style={{ opacity: 0.8 }} />}
+        </div>
+        <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#888", marginTop: "4px" }}>{item.merchantLabel}</span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px" }}>
+          <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "#222", fontWeight: "bold" }}>{item.priceLabel}</span>
+          {archived ? (
+            <span style={{ color: "#666", fontSize: "calc(12px*var(--app-text-scale,1))" }}>× {parseShoppingQuantity(item.quantityLabel)}</span>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "#f9f9f9", borderRadius: "14px", padding: "4px 8px" }}>
+              <span style={{ color: "#666", fontSize: "calc(12px*var(--app-text-scale,1))" }}>-</span>
+              <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", fontWeight: 500 }}>{item.quantityLabel?.replace(/[^0-9]/g, "") || "1"}</span>
+              <span style={{ color: "#333", fontSize: "calc(12px*var(--app-text-scale,1))" }}>+</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </button>);
   }
 
   return (
@@ -329,15 +378,16 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
             <div className="cp-shopping-scroll" style={{ padding: "0 24px 120px", display: "flex", flexDirection: "column", gap: "32px", marginTop: selectedTab === "home" ? 0 : "8px" }}>
               {selectedTab === "home" && (
                 <>
-                  <section>
+                  {homeSections.map(section=><section key={section.key}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
-                      <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 0 4px" }}>Recommended For You</h2>
+                      <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 0 4px" }}>{section.title}</h2>
                       <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#f46200", fontWeight: 500 }}>See All</span>
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "16px" }}>
-                      {payload.recommendations.map((item) => (
-                        historyTools.card("recommendations", item, <button
+                      {section.items.map((item) => (
+                        historyTools.card(section.key, item, <button
                           key={item.id}
+                          data-list-item={section.key + ":" + item.id}
                           type="button"
                           onClick={() => {
                             setTranslationPreview(null);
@@ -359,43 +409,14 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                         </button>)
                       ))}
                     </div>
-                  </section>
+                  </section>)}
                 </>
               )}
               {selectedTab === "cart" && (
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 8px 4px" }}>Cart</h2>
-                  {payload.cartItems.map((item) => (
-                    historyTools.row("cartItems", item, <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setTranslationPreview(null);
-                        setSelectedProduct(toProductDetail(item, { detailLabel: "Inner Thoughts" }));
-                      }}
-                      style={{ width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", background: "#fff", borderRadius: "16px", padding: "16px", display: "flex", alignItems: "center", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.03)", gap: "16px", textAlign: "left" }}
-                    >
-                      <div style={{ width: "80px", height: "80px", background: "#f5f5f5", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "calc(36px*var(--app-text-scale,1))", flexShrink: 0 }}>
-                        {item.previewIcon}
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", minWidth: 0, gap: "8px" }}>
-                          <strong style={{ flex: "1 1 0", fontSize: "calc(13px*var(--app-text-scale,1))", color: "#222", fontWeight: 600, display: "block", minWidth: 0 }}>{renderShoppingCardText(item.title)}</strong>
-                          <Trash2 size={16} color="#ff6b00" style={{ opacity: 0.8 }} />
-                        </div>
-                        <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#888", marginTop: "4px" }}>{item.merchantLabel}</span>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px" }}>
-                          <span style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "#222", fontWeight: "bold" }}>{item.priceLabel}</span>
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "#f9f9f9", borderRadius: "14px", padding: "4px 8px" }}>
-                            <span style={{ color: "#666", fontSize: "calc(12px*var(--app-text-scale,1))" }}>-</span>
-                            <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", fontWeight: 500 }}>{item.quantityLabel?.replace(/[^0-9]/g, "") || "1"}</span>
-                            <span style={{ color: "#333", fontSize: "calc(12px*var(--app-text-scale,1))" }}>+</span>
-                          </div>
-                        </div>
-                      </div>
-                    </button>)
-                  ))}
-                  {payload.cartItems.length > 0 && (
+                  {currentCart.map(item => renderCartItem(item))}
+                  {currentCart.length > 0 && (
                      <div style={{ marginTop: "16px", background: "#fff", borderRadius: "16px", padding: "20px", boxShadow: "0 4px 20px rgba(0,0,0,0.03)" }}>
                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "calc(12px*var(--app-text-scale,1))", color: "#666", marginBottom: "12px" }}>
                          <span>Order Amount</span>
@@ -412,15 +433,22 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                        <button style={{ width: "100%", background: "#ff6b00", color: "#fff", borderRadius: "24px", padding: "14px 0", fontSize: "calc(14px*var(--app-text-scale,1))", fontWeight: "bold", border: "none" }}>Checkout</button>
                      </div>
                   )}
+                  {archivedCart.length > 0 && (
+                    <section aria-label="历史购物车" style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "16px" }}>
+                      <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 8px 4px" }}>历史购物车</h2>
+                      {archivedCart.map(item => renderCartItem(item, true))}
+                    </section>
+                  )}
                 </section>
               )}
 
               {selectedTab === "orders" && (
                 <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                   <h2 style={{ fontSize: "calc(19px*var(--app-text-scale,1))", fontWeight: "bold", color: "#222", margin: "0 0 8px 4px" }}>Orders</h2>
-                  {payload.orders.map((order) => (
+                  {orders.map((order) => (
                     historyTools.row("orders", order, <button
                       key={order.id}
+                      data-list-item={"order:" + order.id}
                       type="button"
                       onClick={() => {
                         setTranslationPreview(null);
@@ -442,7 +470,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                               <span style={{ flex: 1, minWidth: 0, fontSize: "calc(13px*var(--app-text-scale,1))", color: "#333" }}>{renderShoppingCardText(order.summary)}</span>
                               <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#999", whiteSpace: "nowrap" }}>{order.items.length} items</span>
                             </div>
-                            <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#888", marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{order.timeLabel}</span>
+                            <span style={{ fontSize: "calc(11px*var(--app-text-scale,1))", color: "#888", marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{dateOf(order).label}</span>
                           </div>
                           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "baseline", lineHeight: 1 }}>
                             <strong style={{ fontSize: "calc(14px*var(--app-text-scale,1))", color: "#222", lineHeight: 1 }}>{order.totalLabel}</strong>
@@ -461,6 +489,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                     {payload.savedItems.map((item) => (
                       historyTools.card("savedItems", item, <button
                         key={item.id}
+                        data-list-item={"favorite:" + item.id}
                         type="button"
                         onClick={() => {
                           setTranslationPreview(null);
@@ -561,7 +590,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
           </div>
         )}
 
-        {payload && activeOrder && (
+        {payload && activeOrder && !selectedProduct && (
           <div style={{ position: "absolute", inset: 0, zIndex: 20, background: "#f8f9fa", display: "flex", flexDirection: "column", overflow: "hidden" }}>
             <header style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "var(--cp-appbar-safe-top) 24px 16px", background: "#fff", borderBottom: "1px solid #f0f0f0", zIndex: 1 }}>
                <button type="button" onClick={() => {
@@ -574,7 +603,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                <div style={{ width: "40px" }} />
             </header>
 
-            <div className="cp-scroll-guard" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div className="cp-shopping-order-scroll cp-scroll-guard" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
                <div style={{ background: "#fff", borderRadius: "20px", padding: "20px", boxShadow: "0 4px 20px rgba(0,0,0,0.02)" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "16px" }}>
                     <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#999" }}>Order Status</span>
@@ -586,7 +615,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#999" }}>Order Date</span>
-                    <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#222", fontWeight: 500 }}>{activeOrder.timeLabel}</span>
+                    <span style={{ fontSize: "calc(12px*var(--app-text-scale,1))", color: "#222", fontWeight: 500 }}>{dateOf(activeOrder).label}</span>
                   </div>
                </div>
 
@@ -595,6 +624,7 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
                 {activeOrder.items.map((item) => (
                   <button
                     key={item.id}
+                    data-list-item={"order-item:" + activeOrder.id + ":" + item.id}
                     type="button"
                     onClick={() => {
                       setTranslationPreview(null);
@@ -647,11 +677,11 @@ export function CheckPhoneShoppingPage({ character, onBack }: CheckPhoneShopping
             className="cp-shopping-translation-sheet"
             role="dialog"
             aria-modal="true"
-            aria-label="中文翻译"
+            aria-label={`${translationPreview.translationLabel ?? "中文"}翻译`}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="cp-shopping-translation-head">
-              <span>中文翻译</span>
+              <span>{translationPreview.translationLabel ?? "中文"}翻译</span>
               <button type="button" onClick={() => setTranslationPreview(null)}>
                 Close
               </button>

@@ -14,7 +14,7 @@ const params = common.slice(0, paramsEnd).replace(/(:root\.chat-room-wrapper\s*\
 const body = common.slice(bodyStart);
 for (const [kind, version, name] of [['glass','0.30.4','悬浮玻璃'], ['flat','1.4.4','经典平面']]) {
   const chrome = fs.readFileSync(path.join(root, `${kind}-chrome.css`), 'utf8');
-  const css = `/* ${name} KKT v${version}。JS v0.13.2。单聊/群聊、日间/夜间共用。\n 两版由同一份共通源码生成；只区分顶栏、底栏、引用/回复。完整替换旧 CSS。\n 默认继承消息列表头像轮廓，双方36px；常用参数在下方，隐藏我方身份块可整块删除。 */\n@layer ii-kkt-room-palette.ii-layout, ii-kkt-room-palette.ii-translation;\n/* ===== 00 共通手动参数 BEGIN ===== */\n${params}\n/* ===== 00 共通手动参数 END ===== */\n${assets}\n/* ===== 内部图片资源与图标URL END ===== */\n/* ===== 翻译模块 BEGIN：替换翻译风格时完整替换本区 ===== */\n${translation}\n/* ===== 翻译模块 END ===== */\n/* ===== 共通气泡/布局/语音/卡片 BEGIN：两版逐字一致 ===== */\n${body}\n/* ===== 共通气泡/布局/语音/卡片 END ===== */\n/* ===== ${name}专用：仅顶栏、底栏、引用/回复 BEGIN ===== */\n${chrome}\n/* ===== ${name}专用 END ===== */\n`;
+  const css = `/* ${name} KKT v${version}。JS v0.13.5。单聊/群聊、日间/夜间共用。\n 两版由同一份共通源码生成；只区分顶栏、底栏、引用/回复。完整替换旧 CSS。\n 默认继承消息列表头像轮廓，双方36px；常用参数在下方，隐藏我方身份块可整块删除。 */\n@layer ii-kkt-room-palette.ii-layout, ii-kkt-room-palette.ii-translation;\n/* ===== 00 共通手动参数 BEGIN ===== */\n${params}\n/* ===== 00 共通手动参数 END ===== */\n${assets}\n/* ===== 内部图片资源与图标URL END ===== */\n/* ===== 翻译模块 BEGIN：替换翻译风格时完整替换本区 ===== */\n${translation}\n/* ===== 翻译模块 END ===== */\n/* ===== 共通气泡/布局/语音/卡片 BEGIN：两版逐字一致 ===== */\n${body}\n/* ===== 共通气泡/布局/语音/卡片 END ===== */\n/* ===== ${name}专用：仅顶栏、底栏、引用/回复 BEGIN ===== */\n${chrome}\n/* ===== ${name}专用 END ===== */\n`;
   fs.writeFileSync(path.join(out, `ii-chat-kkt-${kind}-v${version}.css`), css);
 }
 fs.copyFileSync(path.join(root, 'translation-subtitles.css'), path.join(out, 'translation-subtitles.css'));

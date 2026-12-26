@@ -4,6 +4,7 @@ import {hasPlayChats} from "@/lib/checkphone-play";
 import {PhonePlayComposer} from "./checkphone-play-composer";
 import { hydrateMomentsStorage } from "@/lib/moments-storage";
 import { COMMUNICATIONS_UPDATED_EVENT } from "@/lib/checkphone-communications";
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { projectCheckPhoneChat, projectCheckPhoneMoments } from "@/lib/checkphone-engine";
 import { CHAT_INITIAL_VISIBLE_MESSAGE_COUNT, CHAT_LOAD_MORE_MESSAGE_COUNT } from "@/lib/chat-storage";
 
@@ -51,7 +52,7 @@ import {
   savePhoneSnapshot,
 } from "@/lib/checkphone-storage";
 import { CheckPhoneAvatarImage, useCheckPhoneAvatars } from "./checkphone-avatar";
-import { splitBilingualText } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 
 type CheckPhoneChatPageProps = {
   character: Character;
@@ -144,7 +145,7 @@ function formatCheckPhonePreviewText(text: string): string {
 
 function getChatListPlainText(text: string): string {
   const normalized = normalizeCheckPhoneText(text);
-  return formatCheckPhonePreviewText(splitBilingualText(normalized)?.original ?? normalized);
+  return formatCheckPhonePreviewText(splitCheckPhoneBilingualDisplay(normalized)?.original ?? normalized);
 }
 
 function getConversationPreview(item: CheckPhoneChatConversation): string {
@@ -332,31 +333,25 @@ function formatCheckPhoneRelativeTime(timeLabel: string): string {
   return dayDiff === 1 ? "昨天" : `${dayDiff}天前`;
 }
 
-function sortCheckPhoneGroupsByRecent(items: CheckPhoneChatGroup[]): CheckPhoneChatGroup[] {
-  return items
-    .map((item, index) => {
-      const lastMessage = item.messages[item.messages.length - 1];
-      return {
-        item,
-        index,
-        rank: parseCheckPhoneTimeRank(lastMessage?.timeLabel || item.timeLabel),
-      };
-    })
-    .sort((a, b) => Number(b.rank > 0) - Number(a.rank > 0) || b.rank - a.rank || a.index - b.index)
-    .map(({ item }) => item);
+function checkPhoneThreadTimeRank(label:string,referenceIso?:string):number|null {
+  const rank=checkPhoneRecordDate(label,referenceIso||new Date().toISOString()).order;
+  if(rank!==null)return rank;
+  // Preserve existing weekday/relative presentation fallback where the shared
+  // parser cannot resolve a label, using the same local-wall key as date-only rows.
+  const legacy=parseCheckPhoneTimeRank(label);
+  if(legacy<=0)return null;
+  const d=new Date(legacy);
+  return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds(),d.getMilliseconds());
 }
 
-function sortCheckPhoneConversations(items: CheckPhoneChatConversation[]): CheckPhoneChatConversation[] {
-  return items
-    .map((item, index) => ({ item, index, rank: parseCheckPhoneTimeRank(item.timeLabel) }))
-    .sort(
-      (a, b) =>
-        Number(b.item.pinned === true) - Number(a.item.pinned === true) ||
-        Number(b.rank > 0) - Number(a.rank > 0) ||
-        b.rank - a.rank ||
-        a.index - b.index,
-    )
-    .map(({ item }) => item);
+function sortCheckPhoneGroupsByRecent(items: CheckPhoneChatGroup[],referenceIso?:string): CheckPhoneChatGroup[] {
+  return sortCheckPhoneRecords(items,item=>checkPhoneThreadTimeRank(item.timeLabel||item.messages.at(-1)?.timeLabel||"",
+    item.id.startsWith("real_group_")?undefined:referenceIso));
+}
+
+function sortCheckPhoneConversations(items: CheckPhoneChatConversation[],referenceIso?:string): CheckPhoneChatConversation[] {
+  return sortCheckPhoneRecords(items,item=>checkPhoneThreadTimeRank(item.timeLabel,isRealDirectConversation(item)?undefined:referenceIso),
+    item=>item.pinned===true);
 }
 
 function CheckPhoneSticker({
@@ -578,6 +573,9 @@ export function CheckPhoneChatPage({
       "chat-messages-deleted",
       "chat-messages-updated",
       "chat-sessions-updated",
+      "chat-contacts-updated",
+      "chat-character-remark-updated",
+      "chat-character-profiles-updated",
       "phone-reconcile-updated",
     ];
     const sharedEvents = ["characters-updated", "character-worlds-updated", "user-identities-updated", "settings-bindings-updated"];
@@ -633,39 +631,46 @@ export function CheckPhoneChatPage({
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
-    setError(null);
-    setDebugRawOutput(null);
-    const {
-      payload,
-      summary,
-      error: nextError,
-      debugRawOutput: nextDebugRawOutput,
-    } = await generateCheckPhoneChat(
-      character.id,
-      snapshot?.payload ?? null,
-      snapshot?.updatedAt,
-    );
-    if (payload && (!nextError || !snapshot)) {
-      const now = new Date().toISOString();
-      const nextSnapshot: CheckPhoneSnapshot<CheckPhoneChatPayload> = {
-        id: `${character.id}:chat`,
-        characterId: character.id,
-        appId: "chat",
-        generatedAt: snapshot?.generatedAt ?? now,
-        updatedAt: now,
-        summary,
+    if (!setLoading(true)) return;
+    try {
+      setError(null);
+      setDebugRawOutput(null);
+      const {
         payload,
-      };
-      await savePhoneSnapshot(nextSnapshot);
-      setSnapshot(nextSnapshot);
-      setSelectedConversationId(null);
-      setSelectedGroupId(null);
+        commit,
+        summary,
+        error: nextError,
+        debugRawOutput: nextDebugRawOutput,
+      } = await generateCheckPhoneChat(
+        character.id,
+        snapshot?.payload ?? null,
+        snapshot?.updatedAt,
+      );
+      let saveFailed = false;
+      if (payload && (!nextError || !snapshot)) {
+        const now = new Date().toISOString();
+        const nextSnapshot: CheckPhoneSnapshot<CheckPhoneChatPayload> = {
+          id: `${character.id}:chat`,
+          characterId: character.id,
+          appId: "chat",
+          generatedAt: snapshot?.generatedAt ?? now,
+          updatedAt: now,
+          summary,
+          payload,
+        };
+        saveFailed = !await savePhoneSnapshot(nextSnapshot, false, commit);
+        setSnapshot(nextSnapshot);
+        setSelectedConversationId(null);
+        setSelectedGroupId(null);
+      }
+      setError(saveFailed ? "本地保存或共享同步未完成，请在数据管理中重试本地保存" : nextError ?? null);
+      setDebugRawOutput(nextDebugRawOutput ?? null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "生成失败");
+    } finally {
+      setLoading(false);
+      setLoaded(true);
     }
-    setError(nextError ?? null);
-    setDebugRawOutput(nextDebugRawOutput ?? null);
-    setLoading(false);
-    setLoaded(true);
   }
 
   async function handleClear() {
@@ -685,8 +690,7 @@ export function CheckPhoneChatPage({
   const payload = useMemo(() => {
     if (!loaded) return null;
     const cached = snapshot?.payload;
-    if (!cached && !hasPlayChats(character.id)) return null;
-    return projectCheckPhoneChat(character.id, cached ?? {
+    const projected = projectCheckPhoneChat(character.id, cached ?? {
       headerTitle: "聊天",
       headerSubtitle: "",
       conversations: [],
@@ -694,6 +698,7 @@ export function CheckPhoneChatPage({
       momentsFeed: [],
       contacts: [],
     }, false, selectedConversationId ?? selectedGroupId);
+    return cached || hasPlayChats(character.id) || projected.contacts.length > 0 ? projected : null;
   }, [character.id, dataRevision, loaded, snapshot?.payload, selectedConversationId, selectedGroupId]);
   const { findAvatar, phoneOwnerAvatar, userAvatar, checkPhoneUserDisplayName } = useCheckPhoneAvatars(character);
   const avatarByName = (name: string) => findAvatar(name);
@@ -708,12 +713,12 @@ export function CheckPhoneChatPage({
     return isRealDirectConversation(item) ? checkPhoneUserDisplayName : item.name;
   };
   const sortedConversations = useMemo(
-    () => sortCheckPhoneConversations(payload?.conversations ?? []),
-    [payload],
+    () => sortCheckPhoneConversations(payload?.conversations ?? [],snapshot?.updatedAt),
+    [payload,snapshot?.updatedAt],
   );
   const sortedGroups = useMemo(
-    () => sortCheckPhoneGroupsByRecent(payload?.groups ?? []),
-    [payload],
+    () => sortCheckPhoneGroupsByRecent(payload?.groups ?? [],snapshot?.updatedAt),
+    [payload,snapshot?.updatedAt],
   );
   useEffect(() => {
     if (selectedTab !== "moments" || !loaded) return;
@@ -911,6 +916,9 @@ export function CheckPhoneChatPage({
                       padding: "0 18px",
                     }}
                   >
+                  {!snapshot && sortedConversations.length === 0 && !loading && (
+                    <div className="cp-chat-status cp-empty-copy"><p>暂无聊天内容</p><span className="cp-chat-hint">点刷新同步会话群聊朋友圈与联系人</span></div>
+                  )}
                   {sortedConversations.filter((item) => matchesSearch(getConversationDisplayName(item))).map((item) => {
                     const conversationName = getConversationDisplayName(item);
                     return (
@@ -1292,7 +1300,7 @@ export function CheckPhoneChatPage({
                         }}
                         className="cp-kakao-contact-avatar"
                       >
-                        <CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={avatarByName(item.name)} label={item.name} />
+                        <CheckPhoneAvatarImage className="cp-kakao-avatar-image" source={avatarForIdentity(item.personId, item.name)} label={item.name} />
                       </div>
                       <div
                         style={{

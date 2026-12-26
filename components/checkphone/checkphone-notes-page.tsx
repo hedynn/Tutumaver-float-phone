@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -63,7 +64,7 @@ export function CheckPhoneNotesPage({
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     const {
@@ -107,7 +108,14 @@ export function CheckPhoneNotesPage({
   }
 
   const payload = snapshot?.payload ?? null;
-  const notes = useMemo(() => payload?.notes ?? [], [payload]);
+  const noteDates = useMemo(
+    () => new Map((payload?.notes ?? []).map(note => [note.id, checkPhoneRecordDate(note.updatedLabel, snapshot?.updatedAt ?? snapshot?.generatedAt)])),
+    [payload, snapshot?.updatedAt, snapshot?.generatedAt],
+  );
+  const notes = useMemo(
+    () => sortCheckPhoneRecords(payload?.notes ?? [], note => noteDates.get(note.id)?.order ?? null, note => note.pinned === true),
+    [payload, noteDates],
+  );
   const selectedNote = useMemo(
     () => notes.find((note) => note.id === selectedNoteId) ?? null,
     [notes, selectedNoteId],
@@ -176,7 +184,7 @@ export function CheckPhoneNotesPage({
                       <strong><CheckPhoneBilingualText text={note.title || "无标题"} tone="notes" /></strong>
                       <span className="cp-notes-row-preview"><CheckPhoneBilingualText text={note.preview || note.body} tone="notes" /></span>
                       <span className="cp-notes-row-meta">
-                        <span className="cp-notes-row-time">{note.updatedLabel}</span>
+                        <span className="cp-notes-row-time">{noteDates.get(note.id)?.label}</span>
                         {note.tagLabel && <span className="cp-notes-row-tag">{note.tagLabel}</span>}
                       </span>
                     </div>
@@ -190,7 +198,7 @@ export function CheckPhoneNotesPage({
         ) : (
           <article className="cp-notes-native-detail">
             <h1><CheckPhoneBilingualText text={selectedNote.title || "无标题"} tone="notes" /></h1>
-            <div className="cp-notes-detail-date">{selectedNote.updatedLabel}</div>
+            <div className="cp-notes-detail-date">{noteDates.get(selectedNote.id)?.label}</div>
             <div className="cp-notes-detail-body"><CheckPhoneBilingualText text={selectedNote.body} tone="notes" /></div>
             {selectedNote.imageDescription && <div className="cp-notes-detail-image-note"><CheckPhoneBilingualText text={selectedNote.imageDescription} tone="notes" /></div>}
             {(selectedNote.pinned || selectedNote.tagLabel) && (

@@ -1,3 +1,4 @@
+import { afterChatCommit, type ChatRetry } from "./chat-retry";
 import { loadChatSessions, saveChatSessions, type ChatSession } from "./chat-storage";
 import type { Character } from "./character-types";
 import { resolveChatCharacterAvatar, resolveChatCharacterDisplayName } from "./chat-profile-storage";
@@ -25,19 +26,20 @@ export function canSetGroupNickname(session: ChatSession, actor: string, target:
 }
 
 /** Consume a member's explicit self-rename tag before ordinary message parsing. */
-export function applyGroupSelfNicknameTag(session: ChatSession, actorId: string, content: string): string {
+export function applyGroupSelfNicknameTag(session: ChatSession, actorId: string, content: string, retry?: ChatRetry): string {
     if (!canSetGroupNickname(session, actorId, actorId)) return content;
     let updatedName: string | undefined;
     const clean = content.replace(/\[我的群昵称[:：]([^\]\r\n]{1,24})\]/g, (_match, raw: string) => {
         updatedName = raw.trim();
         return "";
     }).trim();
-    if (updatedName) {
-        const next = { ...session.groupNicknames, [actorId]: updatedName };
+    const name = updatedName;
+    if (name) afterChatCommit(retry, () => {
+        const next = { ...session.groupNicknames, [actorId]: name };
         const sessions = loadChatSessions();
         const index = sessions.findIndex(s => s.id === session.id);
         if (index >= 0) { sessions[index] = { ...sessions[index], groupNicknames: next }; saveChatSessions(sessions); }
         session.groupNicknames = next;
-    }
+    });
     return clean;
 }

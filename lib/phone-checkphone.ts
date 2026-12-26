@@ -1,5 +1,5 @@
-import { isUserCommunicationName, sharedCommunicationRows, allowedCheckPhoneContact } from "./checkphone-communications";
-import type { CheckPhonePhonePayload, CheckPhoneCallLog } from "./checkphone-config";
+import { isUserCommunicationName, stageSharedCommunicationRows, allowedCheckPhoneContact } from "./checkphone-communications";
+import type { CheckPhoneCommitCollector, CheckPhonePhonePayload, CheckPhoneCallLog } from "./checkphone-config";
 import { loadPhoneState } from "./phone-storage";
 import { resolveUserIdentity } from "./settings-storage";
 
@@ -10,7 +10,7 @@ function durationLabel(sec: number): string {
 }
 
 /** Merge real Phone-app calls into the character's generated check-phone log. */
-export function mergeNativePhoneIntoCheckPhone(characterId: string, payload: CheckPhonePhonePayload, commit = false): CheckPhonePhonePayload {
+export function mergeNativePhoneIntoCheckPhone(characterId: string, payload: CheckPhonePhonePayload, collect?: CheckPhoneCommitCollector): CheckPhonePhonePayload {
   const userName = resolveUserIdentity(characterId, "chat")?.name || "用户";
   const actual: CheckPhoneCallLog[] = loadPhoneState().calls
     .filter(call => call.characterId === characterId)
@@ -30,7 +30,7 @@ export function mergeNativePhoneIntoCheckPhone(characterId: string, payload: Che
         innerThought: "这是实际发生并同步到本机的通话记录。",
       };
     });
-  const generated = sharedCommunicationRows(characterId, "phone", payload.recents.filter(item => !item.id.startsWith("native:") && !isUserCommunicationName(characterId,item.name)), commit);
+  const generated = stageSharedCommunicationRows(characterId, "phone", payload.recents.filter(item => !item.id.startsWith("native:") && !isUserCommunicationName(characterId,item.name)), collect);
   const recents = [...actual, ...generated].sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { ...payload, recents, contacts:payload.contacts.filter(c => !isUserCommunicationName(characterId,c.name)&&allowedCheckPhoneContact(characterId,c.name)), voicemails:payload.voicemails.filter(c => !isUserCommunicationName(characterId,c.name)&&allowedCheckPhoneContact(characterId,c.name)) };
 }

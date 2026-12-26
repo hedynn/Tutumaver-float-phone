@@ -15,49 +15,33 @@ import type {
 } from "@/lib/checkphone-config";
 import { generateCheckPhoneEmail } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
-import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
+import { normalizeBilingualTextInput } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 
 type CheckPhoneEmailPageProps = {
   character: Character;
   onBack: () => void;
 };
 
-function parseEmailTimeLabel(label: string): Date | null {
-  const match = label.match(/^(\d{1,2})月(\d{1,2})日\s+(\d{1,2}):(\d{2})$/);
-  if (!match) return null;
-  const [, monthRaw, dayRaw, hourRaw, minuteRaw] = match;
+function formatEmailTimeLabel({ label, order }: ReturnType<typeof checkPhoneRecordDate>): string {
+  const time = label.match(/日 (\d{2}:\d{2})$/)?.[1];
+  if (order === null || !time) return label;
   const now = new Date();
-  let year = now.getFullYear();
-  const month = Number(monthRaw);
-  const day = Number(dayRaw);
-  const hour = Number(hourRaw);
-  const minute = Number(minuteRaw);
-  let candidate = new Date(year, month - 1, day, hour, minute, 0, 0);
-  if (Number.isNaN(candidate.getTime())) return null;
-  if (candidate.getTime() - now.getTime() > 36 * 60 * 60 * 1000) {
-    year -= 1;
-    candidate = new Date(year, month - 1, day, hour, minute, 0, 0);
-  }
-  return Number.isNaN(candidate.getTime()) ? null : candidate;
-}
-
-function formatEmailTimeLabel(label: string): string {
-  const parsed = parseEmailTimeLabel(label);
-  if (!parsed) return label;
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterdayStart = new Date(todayStart);
-  yesterdayStart.setDate(todayStart.getDate() - 1);
-  const hh = String(parsed.getHours()).padStart(2, "0");
-  const mm = String(parsed.getMinutes()).padStart(2, "0");
-  if (parsed >= todayStart) return `今天 ${hh}:${mm}`;
-  if (parsed >= yesterdayStart) return `昨天 ${hh}:${mm}`;
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = Math.floor(order / 86_400_000) * 86_400_000;
+  if (day === today) return `今天 ${time}`;
+  if (day === today - 86_400_000) return `昨天 ${time}`;
   return label;
 }
 
 function getEmailListPlainText(text: string): string {
   const normalized = normalizeBilingualTextInput(text);
-  return splitBilingualText(normalized)?.original ?? normalized;
+  return splitCheckPhoneBilingualDisplay(normalized)?.original ?? normalized;
+}
+
+function getEmailAvatarInitial(name: string, fallback = "?"): string {
+  return getEmailListPlainText(name).match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() || fallback;
 }
 
 export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPageProps) {
@@ -90,7 +74,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     const {
@@ -136,23 +120,16 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
   }
 
   const payload = snapshot?.payload ?? null;
-  const emails = useMemo(
-    () =>
-      (payload?.emails ?? [])
-        .map((email, index) => ({
-          ...email,
-          displayTimeLabel: formatEmailTimeLabel(email.timeLabel),
-          sortTimestamp: parseEmailTimeLabel(email.timeLabel)?.getTime() ?? Number.NEGATIVE_INFINITY,
-          originalIndex: index,
-        }))
-        .sort((a, b) => {
-          if (a.sortTimestamp !== b.sortTimestamp) return b.sortTimestamp - a.sortTimestamp;
-          return a.originalIndex - b.originalIndex;
-        }),
-    [payload?.emails],
-  );
+  const referenceIso = snapshot?.updatedAt ?? snapshot?.generatedAt;
+  const emails = useMemo(() => {
+    const dated = (payload?.emails ?? []).map(email => ({
+      email,
+      date: checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(email,email.timeLabel) || email.timeLabel, referenceIso),
+    }));
+    return sortCheckPhoneRecords(dated, item => item.date.order);
+  }, [payload?.emails, referenceIso]);
   const activeEmail = useMemo(
-    () => emails.find((email) => email.id === selectedEmailId) ?? null,
+    () => emails.find(({ email }) => email.id === selectedEmailId)?.email ?? null,
     [emails, selectedEmailId],
   );
 
@@ -202,7 +179,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
                 <Trash2 size={20} color="#444746" />
               </button>
               <div className="cp-email-search-avatar">
-                {character.name ? character.name.charAt(0).toUpperCase() : 'U'}
+                {getEmailAvatarInitial(character.name, 'U')}
               </div>
             </div>
           </header>
@@ -225,7 +202,7 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
 
             {payload && (
               <div className="cp-email-list">
-                {emails.map(email => {
+                {emails.map(({ email, date }) => {
                   const avatarStyle = { background: getAvatarColor(email.senderName), color: "#fff" };
 
                   return (
@@ -236,15 +213,15 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
                       onClick={() => setSelectedEmailId(email.id)}
                     >
                       <div className="cp-email-item-avatar" style={avatarStyle}>
-                        <CheckPhoneAvatarImage label={email.senderName} fallback={email.senderName.charAt(0).toUpperCase()} />
+                        <CheckPhoneAvatarImage label={email.senderName} fallback={getEmailAvatarInitial(email.senderName)} />
                       </div>
                       <div className="cp-email-item-content">
                         <div className="cp-email-item-header">
                           <strong className="cp-email-item-sender">
                             {email.unread && email.senderName.includes("Google") && <span className="cp-email-check-icon">✅</span>}
-                            {getEmailListPlainText(email.senderName)}
+                            <span className="cp-email-item-sender-name">{getEmailListPlainText(email.senderName)}</span>
                           </strong>
-                          <span className="cp-email-item-time">{email.displayTimeLabel}</span>
+                          <span className="cp-email-item-time">{formatEmailTimeLabel(date)}</span>
                         </div>
                         <div className="cp-email-item-subject">
                           {getEmailListPlainText(email.subject)}
@@ -312,12 +289,12 @@ export function CheckPhoneEmailPage({ character, onBack }: CheckPhoneEmailPagePr
 
             <div className="cp-email-detail-sender-row">
               <div className="cp-email-item-avatar" style={{ background: getAvatarColor(activeEmail.senderName), color: "#fff" }}>
-                <CheckPhoneAvatarImage label={activeEmail.senderName} fallback={activeEmail.senderName.charAt(0).toUpperCase()} />
+                <CheckPhoneAvatarImage label={activeEmail.senderName} fallback={getEmailAvatarInitial(activeEmail.senderName)} />
               </div>
               <div className="cp-email-detail-sender-info">
                 <div className="cp-email-sender-name-line">
                   <strong>{activeEmail.senderName}</strong>
-                  <span className="cp-email-detail-time">{activeEmail.displayTimeLabel}</span>
+                  <span className="cp-email-detail-time">{formatEmailTimeLabel(checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(activeEmail,activeEmail.timeLabel) || activeEmail.timeLabel, referenceIso))}</span>
                 </div>
                 <div className="cp-email-detail-to">
                   发给 me <ChevronDown size={14} />

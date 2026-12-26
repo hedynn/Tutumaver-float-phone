@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('n
 const esbuild=require(path.join(process.cwd(),'node_modules/esbuild'));
 require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
 (async()=>{
- const built=await esbuild.build({stdin:{contents:'export {createLettersEngine} from "./lib/time-letters";export {hydrateKvDb,kvGet,kvSet} from "./lib/kv-db";export {openLettersRoom,updateLettersMode,noteLettersOfflineInteraction,getLettersOfflineInteraction} from "./lib/time-letters-events";',resolveDir:process.cwd()},bundle:true,platform:'node',write:false,jsx:'automatic',plugins:[{name:'test-entry',setup(build){build.onLoad({filter:/\/lib\/time-letters\.js$/},args=>{const raw=fs.readFileSync(args.path,'utf8');return {contents:raw.replace(/return\s*\{\s*mount,\s*openRoom,/, 'return { drainUnifiedTaskQueue, reconcilePendingNativeReply, completeNativeReply, releaseFailedNativeReply, hostChatGenerationSessions, mount, openRoom,'),loader:'js'};});}}]});
+ const built=await esbuild.build({stdin:{contents:'export {createLettersEngine} from "./lib/time-letters";export {hydrateKvDb,kvGet,kvSet} from "./lib/kv-db";export {openLettersRoom,updateLettersMode,noteLettersOfflineInteraction,getLettersOfflineInteraction} from "./lib/time-letters-events";',resolveDir:process.cwd()},bundle:true,platform:'node',write:false,jsx:'automatic',plugins:[{name:'test-entry',setup(build){build.onLoad({filter:/\/lib\/time-letters\.js$/},args=>{const raw=fs.readFileSync(args.path,'utf8');return {contents:raw.replace(/return\s*\{\s*mount,\s*openRoom,/, 'return { scanHistoricalCommitments, setRoleSettingByKey, drainUnifiedTaskQueue, reconcilePendingNativeReply, completeNativeReply, releaseFailedNativeReply, hostChatGenerationSessions, mount, openRoom,'),loader:'js'};});}}]});
  const module={exports:{}};new Function('module','require',built.outputFiles[0].text)(module,require);
  const api=module.exports;
  process.env.TZ='UTC';
@@ -12,7 +12,7 @@ require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
  global.window=new EventTarget();window.indexedDB=global.indexedDB;window.localStorage=global.localStorage={getItem:()=>null,setItem(){},removeItem(){},length:0,key(){}};
  global.CustomEvent=class extends Event{constructor(type,opts={}){super(type,opts);this.detail=opts.detail}};
  await api.hydrateKvDb();
- const scenario=(ids,missFirst=false,bases=[])=>{
+ const scenario=(ids,missFirst=false,bases=[],recognize=async()=>{throw Error('unexpected paid request')})=>{
   const timers=new Set();
   const rounds=[],mode=new Set(),sessions=ids.map(id=>({id,contactId:id+'char',isGroup:false})),settings={enableCommitments:false,enableContextFollowups:false},messages={};
   const store={'character-time-state-v2':{activeProactiveSessionId:ids[2],sessions:{},roleSettings:{}}};
@@ -27,7 +27,7 @@ require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
     signal:new AbortController().signal, isRoomOffline:id=>mode.has(id),toast:()=>{},settings:()=>settings,setSetting:(k,v)=>settings[k]=v,
     getChatDirectory:()=>({sessions,contacts:[]}),loadCharacters:()=>sessions.map(s=>({id:s.contactId,name:s.id})),
     loadChatMessages:id=>messages[id]||[],read:k=>structuredClone(store[k]),write:(k,v)=>{store[k]=structuredClone(v)},
-    delay:(fn,ms)=>{const t={fn,ms};timers.add(t);return ()=>timers.delete(t)},every:()=>()=>{},recognize:async()=>{throw Error('unexpected paid request')},
+    delay:(fn,ms)=>{const t={fn,ms};timers.add(t);return ()=>timers.delete(t)},every:()=>()=>{},recognize,
   });
   const captured=[];
   const listener=e=>{
@@ -116,6 +116,24 @@ require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
  quiet.complete('quietB');await quiet.engine.drainUnifiedTaskQueue();
  assert.equal(quiet.rounds[1][0],'quietA');assert(quiet.rounds[1][1]>=at('10:00') && quiet.rounds[1][1]<=at('10:30'));
  quiet.complete('quietA');quiet.close();
+ // 已逾期的计划在夜间被顺延。关闭免打扰应立即复核，且不能越过正在退避的同会话履约。
+ fakeNow=at('22:33');
+ for(const blocked of [false,true]){
+  const id=blocked?'quietBlocked':'quietRelease',key='character:'+id+'char';
+  const room=scenario([id],false,['20:37']);
+  Object.assign(room.data().roleSettings[key],{enableQuietHours:true,quietHoursStart:'22:30',quietHoursEnd:'06:00',proactiveIntervalRange:'0-1'});
+  await room.engine.drainUnifiedTaskQueue();
+  const {quietDeferredFromAt,nextProactiveAt}=room.data().sessions[id];
+  assert(nextProactiveAt>=at('06:00')+86400000 && quietDeferredFromAt<fakeNow);
+  if(blocked)room.data().events.push({id:'earlier',sessionId:id,type:'commitment',status:'pending',dueAt:quietDeferredFromAt,retryAfter:at('23:00')});
+  room.engine.setRoleSettingByKey(key,'enableQuietHours',false);
+  await room.flush(-1);
+  assert.equal(room.data().sessions[id].nextProactiveAt,quietDeferredFromAt);
+  assert.deepEqual(room.rounds,blocked?[]:[[id,quietDeferredFromAt]]);
+  await room.engine.drainUnifiedTaskQueue();
+  assert.equal(room.rounds.length,blocked?0:1);
+  room.close();
+ }
  // A's earlier handoff times out while B has work and A has a context event.
  // A's pending 18:27 proactive clock must not jump ahead during the retry interval.
  fakeNow=at('18:53');
@@ -221,6 +239,42 @@ require(path.join(process.cwd(),'node_modules/fake-indexeddb/auto'));
  fakeNow+=59750;await timeout.engine.drainUnifiedTaskQueue();
  assert.deepEqual(timeout.rounds,[['unaccepted',at('08:00')]]);
  timeout.complete('unaccepted');timeout.close();
+ const promise='我晚上还有点事，大概九点多回屋，陪你聊一会儿。';
+ for(const [label,content,time,mode,expected] of [
+  ['late',promise,'21:50','event','21:55'],
+  ['fallback',promise,'21:50','empty','21:55'],
+  ['deferred',promise,'21:50','deferred','21:55'],
+  ['ignored',promise,'21:50','ignored',null],
+  ['expired',promise,'22:00','event',null],
+  ['around','我今晚九点左右给你打电话。','21:05','event','21:08'],
+  ['exact','我晚上九点整给你打电话。','20:40','event','21:00'],
+  ['cancel','我晚上九点多不联系你了。','20:40','empty',null],
+  ['slow',promise,'21:59','slow','21:59'],
+  ['expiredFallback',promise,'22:10','empty',null],
+  ['duplicate',promise,'20:40','repeat','21:30'],
+  ['question','我晚上九点多回来陪你聊好吗？','20:40','empty',null],
+  ['half','我晚上九点半给你打电话。','20:40','event','21:30'],
+  ['numeric','我晚上9点多给你打电话。','20:40','event','21:30'],
+ ]){
+  fakeNow=at(time);
+  let calls=0;
+  const room=scenario([label],false,['20:37'],async()=>{
+   calls++;
+   if(mode==='slow')fakeNow+=120000;
+   const result={events:[]};
+   if(mode==='event'||mode==='slow')result.events.push({sourceIndex:0,title:'联系',action:'聊天',dueAt:new Date(at('21:00')).toISOString()});
+   if(mode==='repeat')result.events=[0,1].map(i=>({sourceIndex:0,title:'约定',action:'聊天',dueAt:new Date(at(i?'21:40':'21:30')).toISOString()}));
+   if(mode==='deferred'||mode==='ignored')result[mode]=[{sourceIndex:0,reason:'测试'}];
+   return JSON.stringify(result);
+  });
+  room.data().roleSettings['character:'+label+'char'].enableCommitments=true;
+  room.messages[label][1].content=content;
+  await room.engine.scanHistoricalCommitments(label);
+  await room.engine.scanHistoricalCommitments(label);
+  assert.equal(calls,1,label);
+  assert.deepEqual(room.data().events.map(e=>e.dueAt),expected?[at(expected)]:[],label);
+  room.close();
+ }
  Date.now=realNow;
- console.log('PASS due order A/B/A, no parallel requests, disabled session no interference, per-session offline isolation, fresh countdown at offline exit, archive-only visit preserves clock, quiet-window ordering, same-room retry order, threshold, host clock alignment, correlated API failures, prose isolation, retry cooldown and recovery');
+ console.log('PASS approximate and exact commitments, due order A/B/A, no parallel requests, disabled session no interference, per-session offline isolation, fresh countdown at offline exit, archive-only visit preserves clock, quiet-window ordering, same-room retry order, threshold, host clock alignment, correlated API failures, prose isolation, retry cooldown and recovery');
 })().then(()=>process.exit(0)).catch(e=>{console.error(e);process.exit(1)});

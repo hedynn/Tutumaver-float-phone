@@ -1,10 +1,12 @@
+import { readCompleteChatReply, isScheduledPushReply } from "../../../lib/chat-reply-filter.ts";
+import { stripHallucinatedTimestamps } from "../../../lib/chat-timestamp.ts";
+import { chatProtocolRegions,isChatProtocolStart,extractChatDisplayRegions,readOnlineThinkingEnvelope } from "../../../lib/chat-literal-regions.ts";
 // 离线推送·兜底生成执行器（Supabase Edge Function 版）
-// 部署：Dashboard → Edge Functions → 新建函数 push-generate → 粘贴本文件 →
+// 部署：Dashboard → Edge Functions → 新建函数 push-generate → 粘贴 public/ai-phone-push/push-generate.mjs 部署包 →
 //      关闭 JWT 校验（Enforce JWT verification = off，本函数用 cron_secret 自校验）
 // 职责：认领预约 → 解密快照 → 原样重放 LLM 请求 → 原始输出写 push_outbox →
 //      分条推送（800ms 节奏）→ 标记完成。逻辑与 netlify 版一致。
-// 注意：本文件为自包含移植，若改动 lib/llm-provider-adapter 的解析或
-//      lib/push-preview-split 的分条规则，需同步更新这里。
+// 浏览器与推送工作器复用同一份回复边界模块，部署包由构建脚本静态打包。
 
 type ProviderKind = "openai-compatible" | "anthropic" | "gemini";
 
@@ -125,11 +127,6 @@ async function sendWebPushRaw(
 }
 
 // ── 内嵌：lib/llm-provider-adapter 的响应文本提取 ──
-function stripHallucinatedTimestamps(text: string): string {
-  return text
-    .replace(/[（(]\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?(?:\s+[^)）]*)?[)）]\s*/g, "")
-    .replace(/\(system\s*time\s*[:：][^)]*\)\s*/gi, "");
-}
 
 function textFromUnknownContent(content: unknown): string {
   if (typeof content === "string") return content;
@@ -151,7 +148,7 @@ function extractResponseText(providerKind: ProviderKind, data: unknown): string 
       const item = block as { type?: string; text?: string };
       if (item.type === "text") text += item.text ?? "";
     }
-    return stripHallucinatedTimestamps(text);
+    return text;
   }
   if (providerKind === "gemini") {
     const parts = (data as { candidates?: Array<{ content?: { parts?: unknown[] } }> }).candidates?.[0]?.content?.parts || [];
@@ -160,15 +157,22 @@ function extractResponseText(providerKind: ProviderKind, data: unknown): string 
       const item = part as { text?: string; thought?: boolean; functionCall?: unknown };
       if (!item.functionCall && !item.thought) text += item.text ?? "";
     }
-    return stripHallucinatedTimestamps(text);
+    return text;
   }
   const d = data as { choices?: Array<{ message?: { content?: unknown }; text?: string }>; output?: { text?: string }; response?: string };
-  const messageText = textFromUnknownContent(d.choices?.[0]?.message?.content).trim();
-  const text = messageText
+  const messageText = textFromUnknownContent(d.choices?.[0]?.message?.content);
+  const text = (messageText.trim() ? messageText : "")
     || (typeof d.choices?.[0]?.text === "string" ? d.choices[0].text.trim() : "")
     || (typeof d.output?.text === "string" ? d.output.text.trim() : "")
     || (typeof d.response === "string" ? d.response.trim() : "");
-  return stripHallucinatedTimestamps(text);
+  return text;
+}
+
+function extractProviderReasoning(providerKind:ProviderKind,data:unknown):string {
+  const d=data as any;
+  if(providerKind==="anthropic") return (Array.isArray(d.content)?d.content:[]).filter((p:any)=>p?.type==="thinking").map((p:any)=>p.thinking??"").join("\n");
+  if(providerKind==="gemini") return (d.candidates?.[0]?.content?.parts??[]).filter((p:any)=>p.thought===true).map((p:any)=>p.text??"").join("\n");
+  return textFromUnknownContent(d.choices?.[0]?.message?.reasoning_content??d.choices?.[0]?.message?.reasoning??"");
 }
 
 // ── 内嵌：lib/push-preview-split 的弹窗预览分条 ──
@@ -181,11 +185,6 @@ function stripStateValues(text: string): string {
     if (!name || /^\d+$/.test(name) || RICH_MEDIA_NAMES.has(name)) return m;
     return "";
   });
-}
-
-function stripBracketBlock(text: string, tag: string): string {
-  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.replace(new RegExp(`\\[${escaped}\\]([\\s\\S]*?)\\[\\/${escaped}\\]`, "g"), "");
 }
 
 function humanizeSegment(segment: string): string {
@@ -205,9 +204,7 @@ function humanizeSegment(segment: string): string {
 }
 
 function splitResponseForPushPreview(rawText: string): string[] {
-  let text = stripStateValues(rawText);
-  text = stripBracketBlock(text, "状态栏");
-  text = stripBracketBlock(text, "内心");
+  let text = stripStateValues(extractChatDisplayRegions(rawText).cleaned);
   text = text.replace(/\n{3,}/g, "\n\n").trim();
   return text
     .split(/\n\n+/)
@@ -328,6 +325,10 @@ Deno.serve(async (req: Request) => {
     }
     const payload = JSON.parse(await decryptPayload(job.payload, payloadKey)) as JobPayload;
 
+    const subscriptionResponse=await rest(`push_subscriptions?user_id=eq.${encodeURIComponent(job.user_id)}&select=endpoint,p256dh,auth`);
+    if(!subscriptionResponse.ok) throw new Error("Cannot load job subscriptions");
+    const subs=await subscriptionResponse.json() as SubscriptionRow[];
+    if (!Array.isArray(subs)) throw new Error("Invalid subscription response");
     if (subs.length === 0) {
       await finish("done", "no_subscription");
       return;
@@ -364,8 +365,19 @@ Deno.serve(async (req: Request) => {
       return;
     }
     const data = await llmResponse.json();
-    let rawText = extractResponseText(payload.request.providerKind, data).trim();
-    if (!rawText) {
+    const rawProviderText = extractResponseText(payload.request.providerKind,data);
+    const providerReasoning = extractProviderReasoning(payload.request.providerKind,data);
+    const requestedMode=payload.merge?.replyStatusMode;
+    const replyMode=requestedMode==="off"||requestedMode==="native"||requestedMode==="custom"?requestedMode:undefined;
+    const replyFields=Array.isArray(payload.merge?.replyStatusFields)&&payload.merge.replyStatusFields.every((f:unknown)=>typeof f==="string")?payload.merge.replyStatusFields as string[]:undefined;
+    // Claim configured tags first so fallback draft detection cannot consume
+    // the user's chosen thinking field. Still inspect the remaining content.
+    const tagged=typeof payload.merge?.replyThinkingTag==="string"
+        ? readOnlineThinkingEnvelope(rawProviderText,payload.merge.replyThinkingTag) : null;
+    const reply=readCompleteChatReply(tagged?.text ?? rawProviderText,replyMode,replyFields,{characterName:payload.merge?.characterName,userName:payload.merge?.userName}, (job.kind==="timed_task"||job.kind==="followup") && isScheduledPushReply(job.trigger_key));
+    const reasoningText=tagged?tagged.thinking:providerReasoning;
+    let rawText=stripHallucinatedTimestamps(reply.text).trim();
+    if (!rawText && !reply.unresolved) {
       await finish("failed", "empty response");
       return;
     }
@@ -383,10 +395,12 @@ Deno.serve(async (req: Request) => {
     let deliverAsCall = false;
     {
       const head = rawText.slice(0, 200);
+      const regions=chatProtocolRegions(rawText);
       const matched = callMarkers
         .map(pattern => {
-          const match = pattern.exec(head);
-          return match ? { marker: match[0], index: match.index } : null;
+          const matches=head.matchAll(new RegExp(pattern.source,"g"));
+          const match=[...matches].find(m=>isChatProtocolStart(regions,m.index!));
+          return match ? { marker: match[0], index: match.index! } : null;
         })
         .filter((item): item is { marker: string; index: number } => item !== null)
         .sort((a, b) => a.index - b.index)[0];
@@ -414,12 +428,23 @@ Deno.serve(async (req: Request) => {
         meta: {
           ...(payload.merge ?? {}),
           pushGenerated: true,
+          replyBoundaryV1: true,
+          rawProviderText,
+          ...(reasoningText ? { reasoningText } : {}),
+          ...(providerReasoning ? { providerReasoningText:providerReasoning } : {}),
+          ...(reply.draft ? { recoveredDraftText:reply.draft } : {}),
+          ...(reply.unresolved ? { replyBoundaryUnresolved:true } : {}),
+          ...(typeof payload.request.body.model==="string" ? { providerModel:payload.request.body.model } : {}),
         },
       }]),
     });
     if (!outboxResponse.ok) {
       const detail = await outboxResponse.text().catch(() => "");
       await finish("failed", `outbox write failed: ${detail.slice(0, 180) || outboxResponse.status}`);
+      return;
+    }
+    if(reply.unresolved){
+      await finish("done","unresolved draft retained without message or notification");
       return;
     }
     await progress("outbox written, pushing");

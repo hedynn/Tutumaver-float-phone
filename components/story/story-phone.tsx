@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BatteryFull, Signal, Wifi } from "lucide-react";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
-import { loadChatAppSettings, resolveChatBackgroundImage, type ChatSession } from "@/lib/chat-storage";
+import { CHAT_APP_SETTINGS_UPDATED_EVENT, loadChatAppSettings, resolveChatBackgroundImage, type ChatSession } from "@/lib/chat-storage";
+import { resolveChatRoomCustomCSS } from "@/lib/css-scoper";
 
 const positionKey = "story-phone-position";
 type Point = { x: number; y: number };
@@ -205,10 +206,28 @@ export function PhoneSkin({session}: {session: ChatSession | null}) {
     }
     return ()=>{ active=false; };
   },[background]);
-  const global = loadChatAppSettings().globalChatCustomCSS;
+  const [personal, setPersonal] = useState(session?.customCSS || "");
+  const [global, setGlobal] = useState(() => loadChatAppSettings().globalChatCustomCSS || "");
+  useLayoutEffect(() => {
+    setPersonal(session?.customCSS || "");
+  }, [session?.id, session?.customCSS]);
+  useEffect(() => {
+    const refreshGlobal = () => setGlobal(loadChatAppSettings().globalChatCustomCSS || "");
+    const refreshPersonal = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (session && detail?.sessionId === session.id) setPersonal(detail.css || "");
+    };
+    window.addEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, refreshGlobal);
+    window.addEventListener("chat-session-css-updated", refreshPersonal);
+    refreshGlobal();
+    return () => {
+      window.removeEventListener(CHAT_APP_SETTINGS_UPDATED_EVENT, refreshGlobal);
+      window.removeEventListener("chat-session-css-updated", refreshPersonal);
+    };
+  }, [session?.id]);
+  const effectiveCSS = resolveChatRoomCustomCSS(personal, global);
   return <>
     {image && <img className="story-phone-wallpaper" src={image} alt="" />}
-    {global && <SessionCustomCSS css={global} scope=".story-phone-room"/>}
-    {session?.customCSS && <SessionCustomCSS css={session.customCSS} scope=".story-phone-room"/>}
+    {effectiveCSS && <SessionCustomCSS css={effectiveCSS} scope=".story-phone-room" transientImports/>}
   </>;
 }

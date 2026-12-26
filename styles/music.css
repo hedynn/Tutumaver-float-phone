@@ -4514,7 +4514,7 @@
 }
 
 
-.music-source-tabs{flex-wrap:nowrap;gap:5px;overflow-x:auto}.music-source-tabs button{padding:7px 8px;flex:none}
+.music-source-tabs{flex-wrap:nowrap;gap:5px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.music-source-tabs::-webkit-scrollbar{display:none}.music-source-tabs button{padding:7px 8px;flex:none}
 
 .music-source-notice{position:absolute;z-index:125;top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:80%;box-sizing:border-box;padding:12px 18px;border-radius:12px;background:var(--c-music-surface-solid,#29292d);color:var(--c-music-text,#fff);box-shadow:0 4px 24px #0003;font-size:calc(12px * var(--app-text-scale,1));line-height:1.6;text-align:center;overflow-wrap:anywhere;pointer-events:none}.music-qq-status{text-align:center;line-height:1.6}.music-qq-duration{flex:none;margin-left:12px;color:var(--c-music-text-secondary);font-size:calc(10.8px * var(--app-text-scale,1));white-space:nowrap}.music-qq-section{display:flex;align-items:center;gap:10px;padding:14px 20px;font-size:calc(13px * var(--app-text-scale,1))}.music-qq-section small{margin-left:auto;color:var(--c-music-text-secondary);font-size:.8em}.music-qq-mine .music-mine-cover-card{display:grid;place-items:center}.music-qq-mine .music-mine-cover-card>svg{opacity:.45}.music-qq-mine .music-mine-pl-cover{display:grid;place-items:center}.music-qq-mine .music-qq-back{display:inline-flex;align-items:center;gap:8px;width:auto;min-height:36px;padding:6px 0;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;color:inherit;margin:0 0 14px}.music-qq-mine .music-pl-hero-cover{display:grid;place-items:center}.music-qq-mine .music-list{padding-top:0}
 

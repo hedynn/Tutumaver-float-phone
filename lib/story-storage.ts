@@ -1,8 +1,11 @@
+import { defaultIdentityId } from "./settings-storage";
 import { readPalettes, type ReadingColors, type ReadingPalette } from "./story-reading-colors";
 import { storyFoldTags } from "./story-fold-tags";
+import { STORY_DEFAULT_THEATER_RENDER } from "./story-theater-default-render";
+export { STORY_DEFAULT_THEATER_RENDER } from "./story-theater-default-render";
 import Dexie from "dexie";
 import { formatChatTimestamp } from "./llm-prompt-assembler";
-import { hydrateKvDb, kvGet, kvSet, registerKvMigration } from "./kv-db";
+import { hydrateKvDb, kvGet, kvSet, kvCommitIfUnchanged, registerKvMigration } from "./kv-db";
 
 export type StoryUiPrefs = {
   useSerifFont?: boolean;
@@ -98,14 +101,7 @@ const STORY_LEGACY_THEATER_RENDER = `<style>
 <section class="theater"><div class="title">小剧场</div><div id="text" class="text"></div></section>
 <script>document.getElementById('text').textContent=window.STORY_RAW||''</script>`;
 
-export const STORY_DEFAULT_THEATER_RENDER = `<style>
-:root{--text:#3e3934}
-@media(prefers-color-scheme:dark){:root{--text:#e7e1d8}}
-*{box-sizing:border-box}body{margin:0;background:transparent;color:var(--text);font:13px/1.8 Georgia,"Songti SC",serif}
-.theater{padding:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-</style>
-<div id="text" class="theater"></div>
-<script>document.getElementById('text').textContent=window.STORY_RAW||''</script>`;
+
 
 export const STORY_DEFAULT_STATUS_SCHEME: StoryTailScheme = {
   id: "status-default",
@@ -298,12 +294,14 @@ export function loadStoryTailSchemes(settings: StoryCharacterSettings | undefine
 }
 
 /** 解析某角色当前启用的文风/状态栏/小剧场方案（公用仓库 + 旧数据回退）。 */
-export function resolveActiveStorySchemes(settings: StoryCharacterSettings | undefined): {
+export function resolveActiveStorySchemes(
+  settings: StoryCharacterSettings | undefined,
+  repo: StorySchemeRepository = loadStorySchemeRepository(),
+): {
   proseStyle: StoryProseStyleScheme | null;
   status: StoryTailScheme | null;
   theater: StoryTailScheme | null;
 } {
-  const repo = loadStorySchemeRepository();
   const pickProse = settings?.proseStyleSchemes?.find((item) => item.id === settings?.activeProseStyleSchemeId) || null;
   const pickStatus = settings?.statusSchemes?.find((item) => item.id === settings?.activeStatusSchemeId) || null;
   const pickTheater = settings?.theaterSchemes?.find((item) => item.id === settings?.activeTheaterSchemeId) || null;
@@ -314,6 +312,37 @@ export function resolveActiveStorySchemes(settings: StoryCharacterSettings | und
     proseStyle: repo.proseStyleSchemes.find((item) => item.id === settings?.activeProseStyleSchemeId) || pickProse || repo.proseStyleSchemes[0] || null,
     status: repo.statusSchemes.find((item) => item.id === settings?.activeStatusSchemeId) || pickStatus || repo.statusSchemes[0] || null,
     theater: repo.theaterSchemes.find((item) => item.id === settings?.activeTheaterSchemeId) || pickTheater || repo.theaterSchemes[0] || null,
+  };
+}
+
+/** Copy the exact two render templates used by a generation, not references to
+ * the editable global repository. Empty templates deliberately remain empty.
+ * A missing snapshot denotes a legacy reply whose original choice is unknown. */
+export type StoryTailRenderSnapshot = Readonly<{
+  status: Readonly<{ schemeId: string | null; renderHtml: string }>;
+  theater: Readonly<{ schemeId: string | null; renderHtml: string }>;
+}>;
+
+export function snapshotStoryTailRender(schemes: Pick<ReturnType<typeof resolveActiveStorySchemes>, "status" | "theater">): StoryTailRenderSnapshot {
+  const { status, theater } = schemes;
+  return {
+    status: {
+      schemeId: status?.id ?? null,
+      renderHtml: status?.renderHtml ?? (["status-default", "status-html"].includes(status?.id || "") ? STORY_DEFAULT_STATUS_RENDER : ""),
+    },
+    theater: {
+      schemeId: theater?.id ?? null,
+      renderHtml: theater?.renderHtml ?? (["theater-default", "theater-furry"].includes(theater?.id || "") ? STORY_DEFAULT_THEATER_RENDER : ""),
+    },
+  };
+}
+
+/** Legacy rows without historical metadata continue their old display fallback.
+ * Never backfill an invented historic scheme or override a saved empty template. */
+export function resolveStoryTailRender(snapshot: StoryTailRenderSnapshot | undefined, fallback: StoryTailRenderSnapshot, legacy?: Partial<StoryTailRenderSnapshot>) {
+  return {
+    statusRenderHtml: typeof snapshot?.status?.renderHtml === "string" ? snapshot.status.renderHtml : typeof legacy?.status?.renderHtml === "string" ? legacy.status.renderHtml : fallback.status.renderHtml,
+    theaterRenderHtml: typeof snapshot?.theater?.renderHtml === "string" ? snapshot.theater.renderHtml : typeof legacy?.theater?.renderHtml === "string" ? legacy.theater.renderHtml : fallback.theater.renderHtml,
   };
 }
 
@@ -373,7 +402,21 @@ export type StoryCharacterSettings = {
   floatingPhoneInContext?: boolean;
 };
 
-export type StoryOwnerType = "single" | "group";
+// Solo pages use the story app binding. The narrator is never saved as a contact.
+export function soloStoryId(identity: { id: string } | null): string {
+  // Settings creates the initial identity lazily. Keep earlier solo chapters reachable.
+  return "story-solo:user:" + (identity?.id ?? defaultIdentityId());
+}
+
+export function isSoloStoryId(id: string): boolean {
+  return id.startsWith("story-solo:");
+}
+
+export type StoryOwnerType = "single" | "group" | "solo";
+
+function storyOwnerType(value?: StoryOwnerType): StoryOwnerType {
+  return value === "group" || value === "solo" ? value : "single";
+}
 
 /** 多人见面组保存在 KV 中，具体剧情消息仍按 StorySession 分会话存储。 */
 export type StoryGroup = {
@@ -421,6 +464,8 @@ export type StorySession = {
   uiPrefs?: StoryUiPrefs;
   /** 仅人称、流式和字数范围随同一归属的分线同步。 */
   settings?: StoryCharacterSettings;
+  /** Best-known displayed templates at an explicit change, for old replies only. */
+  legacyTailRenderFallback?: Partial<StoryTailRenderSnapshot>;
   lastMessageId?: string;
   lastMessagePreview?: string;
   lastMessageAt?: string;
@@ -429,7 +474,7 @@ export type StorySession = {
 export type StoryMessageRole = "user" | "assistant" | "system";
 
 /** Alternate text is stored with its reply, never as another turn in model history. */
-export type StoryReplyText = Pick<StoryMessage, "illustration" | "rawContent" | "renderedContent" | "storySummary" | "regexSignature" | "parserVersion">;
+export type StoryReplyText = Pick<StoryMessage, "illustration" | "rawContent" | "renderedContent" | "storySummary" | "regexSignature" | "parserVersion" | "tailRenderSnapshot">;
 export type StoryReplyVersion = StoryReplyText & { retry: number };
 export type StoryReplyVersions = { selected: number; nextRetry: number; choices: StoryReplyVersion[] };
 
@@ -437,6 +482,7 @@ export function storyReplyText(message: StoryReplyText): StoryReplyText {
     return {
         illustration: message.illustration, rawContent: message.rawContent, renderedContent: message.renderedContent,
         storySummary: message.storySummary, regexSignature: message.regexSignature, parserVersion: message.parserVersion,
+        tailRenderSnapshot: message.tailRenderSnapshot,
     };
 }
 
@@ -477,6 +523,7 @@ export type StoryMessage = {
   storySummary?: string;
   regexSignature?: string;
   parserVersion?: number;
+  tailRenderSnapshot?: StoryTailRenderSnapshot;
   illustration?: { ref?: string; prompt: string };
   replyVersions?: StoryReplyVersions;
   createdAt: string;
@@ -493,6 +540,7 @@ export function isStoryGenerationError(message: StoryMessage): boolean {
 }
 
 export type StoryProjectionEntry = {
+  displaySummary?: string;
   participantIds?: string[];
   id: string;
   timestamp: string;
@@ -560,17 +608,18 @@ function normalizeStorySessions(sessions: StorySession[]): { items: StorySession
       changed = true;
       continue;
     }
-    const ownerType: StoryOwnerType = session.ownerType === "group" ? "group" : "single";
+    const ownerType: StoryOwnerType = storyOwnerType(session.ownerType);
     const ownerId = session.ownerId?.trim() || characterId;
     const branchId = session.branchId?.trim() || "main";
     const branchName = session.branchName?.trim() || (branchId === "main" ? "主线剧情" : session.title?.trim() || "分线剧情");
     const createdAt = session.createdAt || session.updatedAt || new Date().toISOString();
-    const participantIds = ownerType === "group"
+    const participantIds = ownerType === "solo" ? [] : ownerType === "group"
       ? Array.from(new Set((session.participantIds || [characterId]).map((value) => value.trim()).filter(Boolean)))
       : [characterId];
     const branchOrder = branchId === "main" ? 0 : Math.max(1, session.branchOrder ?? 1);
     const item: StorySession = {
       ...session,
+      ...(ownerType === "solo" && { independentStory: true, inheritRecentMemory: false, inheritRecentMemoryLocked: false }),
       id,
       characterId,
       ownerType,
@@ -841,7 +890,7 @@ export type CreateStorySessionOptions = {
 };
 
 export function getStorySessionOwnerKey(session: Pick<StorySession, "characterId" | "ownerType" | "ownerId">): string {
-  const ownerType: StoryOwnerType = session.ownerType === "group" ? "group" : "single";
+  const ownerType: StoryOwnerType = storyOwnerType(session.ownerType);
   return `${ownerType}:${session.ownerId || session.characterId}`;
 }
 
@@ -857,7 +906,7 @@ export function createOrGetStorySession(characterId: string, options: CreateStor
     _sessionsCache = normalized.items;
     persistStorySessionsSnapshot(normalized.items);
   }
-  const ownerType: StoryOwnerType = options.ownerType === "group" ? "group" : "single";
+  const ownerType: StoryOwnerType = storyOwnerType(options.ownerType);
   const ownerId = options.ownerId?.trim() || characterId;
   const branchId = options.branchId?.trim() || "main";
   const existing = _sessionsCache.find((session) => (
@@ -868,20 +917,20 @@ export function createOrGetStorySession(characterId: string, options: CreateStor
 
   const now = new Date().toISOString();
   const base = options.baseSession;
-  const independent = branchId !== "main" && (options.independentStory ?? !options.inheritRecentMemory);
+  const independent = ownerType === "solo" || (branchId !== "main" && (options.independentStory ?? !options.inheritRecentMemory));
   const ownerSessions = loadStorySessionsForOwner(ownerType, ownerId);
   const session: StorySession = {
     id: generateId("story_sess"),
     characterId,
     ownerType,
     ownerId,
-    participantIds: ownerType === "group"
+    participantIds: ownerType === "solo" ? [] : ownerType === "group"
       ? Array.from(new Set((options.participantIds || [characterId]).filter(Boolean)))
       : [characterId],
     branchId,
     branchName: options.branchName?.trim() || (branchId === "main" ? "主线剧情" : `分线剧情 ${ownerSessions.length}`),
     branchOrder: branchId === "main" ? 0 : options.branchOrder ?? Math.max(0, ...ownerSessions.map((item) => item.branchOrder ?? 0)) + 1,
-    inheritRecentMemory: branchId === "main" || (!independent && Boolean(options.inheritRecentMemory)),
+    inheritRecentMemory: !independent && (branchId === "main" || Boolean(options.inheritRecentMemory)),
     inheritRecentMemoryLocked: branchId !== "main" && !independent && Boolean(options.inheritRecentMemory),
     independentStory: independent,
     createdAt: now,
@@ -987,6 +1036,125 @@ export function deleteStoryGroup(groupId: string): void {
   deleteStorySessions(sessionIds, { allowMain: true });
 }
 
+type StoryTailKind = "status" | "theater";
+type StoryTailSchemeMutation = {
+  sessionId: string;
+  kind: StoryTailKind;
+  schemes: StoryTailScheme[];
+  activeId?: string;
+  expectedSchemes: StoryTailScheme[];
+};
+let pendingTailMutation: Promise<void> = Promise.resolve();
+
+function legacyStoryTailExists(rows: StoryMessage[], kind: StoryTailKind): boolean {
+  const missing = (row: StoryReplyText) => typeof row.tailRenderSnapshot?.[kind]?.renderHtml !== "string";
+  return rows.some(row => row.role === "assistant" && (missing(row)
+    || row.replyVersions?.choices.some(missing)));
+}
+
+/** A deliberate tail editor save (including app assistant operations) is the
+ * only trigger. The old appearance is frozen per affected branch, per kind,
+ * without touching messages. New-generation snapshots always win. */
+export function commitStoryTailSchemes(input: StoryTailSchemeMutation): Promise<void> {
+  const run = pendingTailMutation.then(() => commitStoryTailSchemesInternal(input));
+  pendingTailMutation = run.catch(() => undefined);
+  return run;
+}
+
+async function commitStoryTailSchemesInternal(input: StoryTailSchemeMutation): Promise<void> {
+  await hydrateStoryStorage();
+  const { sessionId, kind, schemes, activeId, expectedSchemes } = input;
+  const repoKey = kind === "status" ? "statusSchemes" : "theaterSchemes";
+  const activeKey = kind === "status" ? "activeStatusSchemeId" : "activeTheaterSchemeId";
+  const previousRaw = kvGet(STORY_SCHEME_REPO_KEY);
+  const previousRepo = loadStorySchemeRepository();
+  if (JSON.stringify(previousRepo[repoKey]) !== JSON.stringify(expectedSchemes)) {
+    throw new Error("方案列表已变化，请重新打开编辑器后重试。");
+  }
+  const sanitized = schemes.map(sanitizeTailScheme).filter((s): s is StoryTailScheme => s !== null)
+    .map(kind === "status" ? withCurrentBuiltInStatusLayout : withCurrentBuiltInTheaterLayout);
+  if (!sanitized.length || new Set(sanitized.map(s => s.id)).size !== sanitized.length
+      || (activeId && !sanitized.some(s => s.id === activeId))) throw new Error("方案无效，未保存。");
+  const nextRepo = { ...previousRepo, [repoKey]: sanitized };
+  const repositoryChanged = JSON.stringify(nextRepo[repoKey]) !== JSON.stringify(previousRepo[repoKey]);
+  const selections = new Map<string, string>();
+  const freezes = new Map<string, NonNullable<StorySession["legacyTailRenderFallback"]>>();
+  const oldDisplay = (session: StorySession) => snapshotStoryTailRender(resolveActiveStorySchemes(session.settings, previousRepo))[kind];
+  // Read the authoritative rows in a real transaction. Legacy detection is
+  // limited to affected branches; no read/rewrite of the full message table.
+  await storyDb.transaction("rw", storyDb.sessions, storyDb.messages, async () => {
+    const sessions = await storyDb.sessions.toArray();
+    if (!sessions.some(s => s.id === sessionId)) throw new Error("剧情分线已不存在，未修改方案。");
+    for (const session of sessions) {
+      const selected = session.settings?.[activeKey];
+      const nextId = session.id === sessionId && activeId ? activeId
+        : selected && previousRepo[repoKey].some(s => s.id === selected) && !sanitized.some(s => s.id === selected)
+          ? sanitized[0].id : selected;
+      const nextSettings = nextId !== selected ? { ...session.settings, [activeKey]: nextId } : session.settings;
+      if (nextId && nextId !== selected) selections.set(session.id, nextId);
+      // Another tab may already have frozen this branch. Bring authoritative
+      // durable metadata into this tab's cache before it displays a new repo.
+      if (session.legacyTailRenderFallback) freezes.set(session.id, session.legacyTailRenderFallback);
+      const old = oldDisplay(session);
+      const next = snapshotStoryTailRender(resolveActiveStorySchemes(nextSettings, nextRepo))[kind];
+      const interim = snapshotStoryTailRender(resolveActiveStorySchemes(session.settings, nextRepo))[kind];
+      if ((old.renderHtml === next.renderHtml && old.renderHtml === interim.renderHtml) || typeof session.legacyTailRenderFallback?.[kind]?.renderHtml === "string") continue;
+      const rows = await storyDb.messages.where("sessionId").equals(session.id).toArray();
+      if (!legacyStoryTailExists(rows, kind)) continue;
+      const freeze = { ...session.legacyTailRenderFallback, [kind]: old };
+      freezes.set(session.id, freeze);
+      await storyDb.sessions.update(session.id, { legacyTailRenderFallback: freeze });
+    }
+    // A pure selection needs only this single transaction: storage failure
+    // leaves both fallback and selection untouched.
+    if (!repositoryChanged) {
+      for (const [id, chosen] of selections) {
+        const row = await storyDb.sessions.get(id);
+        if (row) await storyDb.sessions.update(id, { settings: { ...row.settings, [activeKey]: chosen } });
+      }
+    }
+  });
+  function publishFreezes() {
+    _sessionsCache = _sessionsCache.map(row => {
+      const freeze = freezes.get(row.id);
+      return freeze ? { ...row, legacyTailRenderFallback: freeze } : row;
+    });
+  }
+  function publishSelections() {
+    _sessionsCache = _sessionsCache.map(row => {
+      const chosen = selections.get(row.id);
+      return chosen ? { ...row, settings: { ...row.settings, [activeKey]: chosen } } : row;
+    });
+  }
+  publishFreezes();
+  if (repositoryChanged) {
+    // Story rows and shared KV are separate databases. Never publish a new
+    // repository until historic fallbacks are durable. Never undo a committed
+    // freeze: another tab may already have relied on it to publish its scheme.
+    // A failed repository write leaves the old display unchanged (and retains
+    // the safe, pre-change fallback); it does not publish our new selection.
+    await kvCommitIfUnchanged(STORY_SCHEME_REPO_KEY, previousRaw, JSON.stringify(nextRepo), "公用方案在其他页面已变化，请重新打开后重试。");
+    // The repository is durable. Update selection only after it exists, so an
+    // interruption cannot leave a branch pointing at a not-yet-created scheme.
+    try {
+      await storyDb.transaction("rw", storyDb.sessions, async () => {
+        for (const [id, chosen] of selections) {
+          const row = await storyDb.sessions.get(id);
+          if (row) await storyDb.sessions.update(id, { settings: { ...row.settings, [activeKey]: chosen } });
+        }
+      });
+    } catch (error) {
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(STORY_SCHEME_REPO_EVENT));
+      throw new Error("方案仓库已保存，启用选择未保存，请重新选择。旧剧情样式仍保留。");
+    }
+  }
+  publishSelections();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(STORY_SCHEME_REPO_EVENT));
+    for (const id of selections.keys()) window.dispatchEvent(new CustomEvent("story-session-settings-updated", { detail: { sessionId: id } }));
+  }
+}
+
 export function updateStorySession(sessionId: string, updates: Partial<StorySession>): StorySession | null {
   const idx = _sessionsCache.findIndex((session) => session.id === sessionId);
   if (idx === -1) return null;
@@ -999,6 +1167,25 @@ export function updateStorySession(sessionId: string, updates: Partial<StorySess
     updatedAt: updates.updatedAt || new Date().toISOString(),
   };
   _sessionsCache[idx] = next;
+  const putSession = async () => {
+    const persisted = await storyDb.sessions.get(sessionId);
+    // An unrelated preference/preview write queued during a tail save cannot
+    // erase a newly committed legacy freeze by using the older cache object.
+    if (!persisted) return;
+    const settings = next.settings ? { ...next.settings } : undefined;
+    if (settings) {
+      for (const key of ["activeStatusSchemeId", "activeTheaterSchemeId"] as const) {
+        if (previous.settings?.[key] === next.settings?.[key]) {
+          if (persisted.settings && key in persisted.settings) settings[key] = persisted.settings[key];
+          else delete settings[key];
+        }
+      }
+    }
+    const persistedNext = { ...next, settings: settings ?? persisted.settings };
+    if ("legacyTailRenderFallback" in persisted) persistedNext.legacyTailRenderFallback = persisted.legacyTailRenderFallback;
+    else delete persistedNext.legacyTailRenderFallback;
+    await storyDb.sessions.put(persistedNext);
+  };
   const sharedChanged = (updates.settings && sharedStoryKeys.some(key => previous.settings?.[key] !== next.settings?.[key]))
     || previous.uiPrefs?.useSerifFont !== next.uiPrefs?.useSerifFont;
   if (sharedChanged) {
@@ -1013,13 +1200,17 @@ export function updateStorySession(sessionId: string, updates: Partial<StorySess
     });
     // Avoid changing sibling activity order or replacing concurrent message previews.
     void storyDb.transaction("rw", storyDb.sessions, async () => {
-      await storyDb.sessions.put(next);
-      await storyDb.sessions.bulkUpdate(siblings.map(row => ({
-        key: row.id, changes: { settings: row.settings, uiPrefs: row.uiPrefs },
-      })));
+      await putSession();
+      for (const row of siblings) {
+        const persisted = await storyDb.sessions.get(row.id);
+        if (persisted) await storyDb.sessions.update(row.id, {
+          settings: { ...persisted.settings, ...shared.settings },
+          uiPrefs: { ...persisted.uiPrefs, ...(shared.useSerifFont !== undefined ? { useSerifFont: shared.useSerifFont } : {}) },
+        });
+      }
     }).catch(error => console.error("[StoryStorage] Failed to sync branch preferences", error));
   } else {
-    storyDb.sessions.put(next).catch(() => undefined);
+    void storyDb.transaction("rw", storyDb.sessions, putSession).catch(() => undefined);
   }
   return next;
 }
@@ -1276,6 +1467,7 @@ export async function forkStoryReplyVersion(sessionId: string, messageId: string
             inheritRecentMemory: false, independentStory: true, createdAt: now, updatedAt: now,
             foldTags: original.foldTags, contextExcludedTags: original.contextExcludedTags,
             settings: original.settings, uiPrefs: original.uiPrefs, customCSS: original.customCSS,
+            legacyTailRenderFallback: original.legacyTailRenderFallback,
         };
         let lastTime = 0;
         const copies = rows.slice(0, index + 1).filter(row => row.role !== "system").map(({ replyVersions: _versions, ...row }) => {
@@ -1316,7 +1508,7 @@ export function loadActiveStorySessionForOwner(ownerType: StoryOwnerType, ownerI
 
 /** 把指定分页设为剧情 APP 下次打开的目标页，可由聊天邀请等跨 APP 流程调用。 */
 export function saveStoryLaunchTarget(session: StorySession): void {
-  const ownerType: StoryOwnerType = session.ownerType === "group" ? "group" : "single";
+  const ownerType: StoryOwnerType = storyOwnerType(session.ownerType);
   const ownerId = session.ownerId || session.characterId;
   kvSet(STORY_ACTIVE_PAGE_MAP_KEY, JSON.stringify({ ...loadStoryActivePageMap(), [getStorySessionOwnerKey(session)]: session.id }));
   kvSet("story-last-active-target-v1", JSON.stringify({ ownerType, ownerId }));
@@ -1379,7 +1571,7 @@ export function replaceStoryMessages(sessionId: string, messages: StoryMessage[]
     const merge = (row: StoryMessage) => {
         const next = row.sessionId === sessionId ? rendered.get(row.id) : undefined;
         if (!next || next.rawContent !== row.rawContent) return row;
-        return { ...row, ...storyReplyText(next), illustration: row.illustration };
+        return { ...row, ...storyReplyText(next), illustration: row.illustration, tailRenderSnapshot: row.tailRenderSnapshot };
     };
     _messagesCache = _messagesCache.map(merge);
     void storyDb.transaction("rw", storyDb.messages, async () => {
@@ -1389,12 +1581,12 @@ export function replaceStoryMessages(sessionId: string, messages: StoryMessage[]
     }).catch(() => undefined);
 }
 
-function compactProjectionText(text: string, maxLen = 160): string {
+function compactProjectionText(text: string, maxLen: number, preserveLines = false): string {
   const plain = text
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/[#>*_`-]+/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/\s+/g, space => preserveLines && /[\r\n]/.test(space) ? "\n" : " ")
     .trim();
   if (!plain) return "";
   return plain.length > maxLen ? `${plain.slice(0, maxLen)}...` : plain;
@@ -1402,9 +1594,10 @@ function compactProjectionText(text: string, maxLen = 160): string {
 
 export function loadStoryProjectionEntries(
   characterId: string,
-  options?: { afterTimestamp?: string; userName?: string; charName?: string }
+  options?: { includeDisplaySummaries?: boolean; afterTimestamp?: string; userName?: string; charName?: string }
 ): StoryProjectionEntry[] {
   const sessions = _sessionsCache.filter((item) => {
+    if (item.ownerType === "solo") return false;
     const participants = item.participantIds?.length ? item.participantIds : [item.characterId];
     if (!participants.includes(characterId)) return false;
     return !item.independentStory || Boolean(item.includedInMemoryAt);
@@ -1429,6 +1622,7 @@ export function loadStoryProjectionEntries(
       participantIds: sessions.find(s => s.id === current.sessionId)?.participantIds,
       timestamp: current.createdAt,
       content: `[事件 ${ts}] ${summaryText}`,
+      ...(options?.includeDisplaySummaries && { displaySummary: compactProjectionText(current.storySummary, 500, true) }),
     });
   }
 

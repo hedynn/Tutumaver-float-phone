@@ -70,13 +70,14 @@ import { DwellingApp } from "@/components/dwelling/dwelling-app";
 import { MascotFloat } from "@/components/mascot/mascot-float";
 import { MascotPreviewHost } from "@/components/mascot/mascot-preview-host";
 import { useMusicControlsOptional } from "@/lib/music-context";
-import { PhoneResourcesApp, type ResourceSubPage } from "@/components/phone-resources-app";
+import { PhoneMemoryApp } from "@/components/phone-memory-app";
 import { CheckPhoneApp } from "@/components/checkphone/checkphone-app";
 import { ShoppingApp } from "@/components/shopping/shopping-app";
 import { GameHubApp } from "@/components/game/game-hub-app";
 import { AppMarketApp } from "@/components/app-market/app-market-app";
 import { CustomAppRunner } from "@/components/app-market/custom-app-runner";
 import { CustomAppForegroundBoundary } from "@/components/app-market/custom-app-failure";
+import { SystemStyleProvider } from "./ui/system-style-provider";
 import { hydrateKvDb, kvGet, kvSet, kvRemove, kvKeysWithPrefix } from "@/lib/kv-db";
 import { deleteDatabase } from "@/lib/data-management/idb";
 import { hydrateStoryStorage } from "@/lib/story-storage";
@@ -90,12 +91,13 @@ import {
   PAGE_2_DEFAULT,
   PAGE_3_DEFAULT,
   createFolderIconId,
+  currentDesktopIconId,
   isFolderIconId,
   type DesktopIconId,
   type IconId,
   type IconPosition
 } from "@/lib/desktop-config";
-import { customAppIdFromIconId, isCustomAppIconId, toCustomAppIconId } from "@/lib/custom-app-types";
+import { customAppIdFromIconId, toCustomAppIconId } from "@/lib/custom-app-types";
 import type { InstalledCustomApp } from "@/lib/custom-app-types";
 import {
   registerCustomAppBackgroundToolExecutor,
@@ -147,6 +149,7 @@ import {
   getDesktopPageKeys,
   getDesktopPageNumber,
   loadDockLayout,
+  migrateLegacyDesktopIconId,
   normalizeDock,
   writeDockLayout,
   loadDesktopFolders,
@@ -172,7 +175,8 @@ import { DebugPromptPanel } from "@/components/debug-prompt-panel";
 import { QuickActionFloat } from "@/components/quick-action-float";
 import { ErrorDiagnosticsFloat } from "@/components/error-diagnostics-float";
 import { readCallVisual, useCallAppearanceSettings } from "@/lib/chat-call-appearance";
-import { CHAT_MESSAGE_PUSHED_EVENT, CHAT_REQUEST_REPLY_EVENT, createOrGetSession, findChatSessionById, hydrateChatStorage, loadChatSessions, loadChatMessages, pushChatMessage, type ChatMessage, type ChatSession } from "@/lib/chat-storage";
+import { CHAT_MESSAGE_PUSHED_EVENT, CHAT_REQUEST_REPLY_EVENT, createOrGetSession, findChatSessionById, hydrateChatStorage, loadChatSessions, loadChatMessages, pushChatMessage, pushChatMessageWithCustomWallet, type ChatMessage, type ChatSession } from "@/lib/chat-storage";
+import { isChatCustomMoneyData } from "@/lib/chat-custom-money";
 import { ensureGlobalBindingDefaults, resolveUserIdentity } from "@/lib/settings-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { generateChatCompletion, flattenCompletionResult } from "@/lib/chat-engine";
@@ -443,13 +447,6 @@ function trimEmptyTrailingPages(layout: DesktopLayout, widgets: WidgetInstance[]
 
 function getInstalledCustomIconIds(): Set<string> {
   return new Set(loadInstalledCustomApps().map(app => toCustomAppIconId(app.id)));
-}
-
-function migrateLegacyDesktopIconId(id: string, customIconIds = getInstalledCustomIconIds()): DesktopIconId | null {
-  if (id === "weibo") return "game";
-  if (id === "fortune") return "interview_magazine";
-  if (isCustomAppIconId(id) && customIconIds.has(id)) return id;
-  return id in ICONS ? id as IconId : null;
 }
 
 /** Validate an IconPosition[] page, dedup by id and position */
@@ -1023,7 +1020,7 @@ function useMobileKeyboardLift() {
         restingHeight = layoutHeight;
       }
       if ((!activeEditable && !barWithControls) || !(mobileMq.matches || root.hasAttribute("data-force-mobile")) || !viewport || Math.abs(viewport.scale - 1) > 0.05 ||
-        activeEditable?.closest(".city-editor, .ti-overlay, .call-keyboard-shift, .voicecall-cards")) {
+        activeEditable?.closest(".city-editor, .ti-overlay, .chat-reply-editor, .call-keyboard-shift, .voicecall-cards")) {
         applyLift(0);
         trackBar(null);
         return;
@@ -1325,7 +1322,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   const [customAppBackgroundToolRuns, setCustomAppBackgroundToolRuns] = useState<CustomAppBackgroundToolRun[]>([]);
   const backgroundRunSeqRef = useRef(0);
   const pendingCustomAppBackgroundToolsRef = useRef<Map<string, PendingCustomAppBackgroundTool>>(new Map());
-  const [resourcesInitialPage, setResourcesInitialPage] = useState<ResourceSubPage>("main");
   const [dwellingMounted, setDwellingMounted] = useState(false);
   const [xiaohongshuMounted, setXiaohongshuMounted] = useState(false);
   const [xiaohongshuBusy, setXiaohongshuBusy] = useState(false);
@@ -2307,7 +2303,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       const { app, mode } = (e as CustomEvent).detail ?? {};
       if (app === "desktop") setActiveApp(null);
       else if (app) {
-        setActiveApp(app as DesktopIconId);
+        setActiveApp(currentDesktopIconId(app) as DesktopIconId);
         // Forward mode (e.g. "worldbook") so the target app can jump to the right sub-page
         if (mode) {
           // Store mode for settings page to read on mount (event might miss if component hasn't mounted yet)
@@ -2750,7 +2746,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       return;
     }
     const builtinIconId = iconId as IconId;
-    if (builtinIconId === "resources") setResourcesInitialPage("main");
     if (builtinIconId === "chat" && !recentApps.some(item=>item.id==="chat")) setChatInitSessionId(null);
     setActiveApp(builtinIconId);
   }
@@ -2810,7 +2805,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail?.appId) {
-        const nextAppId = String(detail.appId);
+        const nextAppId = currentDesktopIconId(String(detail.appId));
         const customAppId = customAppIdFromIconId(nextAppId);
         const rawLaunchContext = detail.launchContext;
         const launchContextRecord = rawLaunchContext && typeof rawLaunchContext === "object" && !Array.isArray(rawLaunchContext)
@@ -2830,9 +2825,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
           }
           : null);
         setAppMarketLaunchContext(nextAppId === "appmarket" ? launchContextRecord : null);
-        if (detail.appId === "resources") {
-          setResourcesInitialPage(detail.resourcePage === "memory" ? "memory" : "main");
-        }
         setActiveApp(nextAppId as DesktopIconId);
         if (detail.sessionId) setChatInitSessionId(detail.sessionId);
         else setChatInitSessionId(null);
@@ -4510,14 +4502,8 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       );
     }
 
-    if (activeApp === "resources") {
-      return (
-        <PhoneResourcesApp
-          onClose={() => setActiveApp(null)}
-          onNotice={setNotice}
-          initialPage={resourcesInitialPage}
-        />
-      );
+    if (activeApp === "memory") {
+      return <PhoneMemoryApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
     }
 
     if (activeApp === "music") {
@@ -4601,7 +4587,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   }
 
   return (
-    <>
+    <SystemStyleProvider>
       <section
         data-main-shell="1"
         className="phone-shell-wrap"
@@ -4873,11 +4859,15 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
                           kvSet("chat-generating:" + sid, JSON.stringify({ startedAt: Date.now() }));
                           const msgs = loadChatMessages(sid);
                           const face = sess.faceToFaceEnabled && !sess.isGroup && !sess.isSpectator ? { actions: !!sess.faceToFaceActions } : undefined;
-                          generateChatCompletion(sess, msgs, { appTags: ["chat", "text"] }).then(cr => { const text = flattenCompletionResult(cr);
+                          const walletExpectedIdentity = resolveUserIdentity(sess.isGroup ? undefined : sess.contactId, sess.isGroup ? "group_chat" : "chat")?.id ?? null;
+                          generateChatCompletion(sess, msgs, { appTags: ["chat", "text"] }).then(async cr => { const text = flattenCompletionResult(cr);
                             const { parts, stateValues } = parseAIResponse(text, [], face);
                             for (const p of parts) {
                               if (p.mediaType === "voice_call" || p.mediaType === "video_call") continue;
-                              pushChatMessage({ sessionId: sid, role: "assistant", content: p.content, mediaType: p.mediaType, mediaData: p.mediaData, faceToFaceMode: face ? true : undefined, faceToFaceKind: face ? (p.faceToFaceAction ? "action" : "speech") : undefined });
+                              const draft = { sessionId: sid, role: "assistant" as const, content: p.content, mediaType: p.mediaType, mediaData: p.mediaData, faceToFaceMode: face ? true as const : undefined, faceToFaceKind: face ? (p.faceToFaceAction ? "action" as const : "speech" as const) : undefined };
+                              if (isChatCustomMoneyData(p.mediaData)) {
+                                await pushChatMessageWithCustomWallet({ ...draft, mediaData: { ...p.mediaData, walletExpectedIdentity } });
+                              } else pushChatMessage(draft);
                             }
                             scheduleFollowUp(sid, 0, stateValues);
                           }).catch(() => {}).finally(() => {
@@ -5625,7 +5615,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       </section>
       {/* 微信云同步过程可视化：拉取/上传/运行包同步与失败都在这里冒 toast */}
       
-    </>
+    </SystemStyleProvider>
   );
 }
 

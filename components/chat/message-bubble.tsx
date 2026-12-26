@@ -1,7 +1,8 @@
 "use client";
-import { chatQuotePreview } from "@/lib/chat-quote-preview";
+import { chatQuotePreview, type KakaoQuoteSkin } from "@/lib/chat-quote-preview";
 import {TextImage} from '@/components/media/text-image';
 import {updateChatMessage} from '@/lib/chat-storage';
+import { isChatWalletRetryBusy, sameChatValue } from "@/lib/chat-db";
 
 import { primeSpeechAudioElement, speechPlaybackError } from "@/lib/tts-service";
 import { isSingleEmoji, voiceBubbleWidth } from "@/lib/chat-presentation";
@@ -24,7 +25,8 @@ import { useState, useEffect, useCallback, useRef, useMemo, memo, type ReactNode
 import { findCustomStickerByName, resolveCustomStickerUrl } from "@/lib/custom-sticker-storage";
 import { isMediaStoreRef, loadMediaObjectUrl } from "@/lib/media-cache-storage";
 import { TheqooSnapshotWindow } from "@/components/theqoo/theqoo-snapshot";
-import { ChatMessage, loadChatMessages, createOrGetSession, loadChatAppSettings, resolveMeetingInviteCardConfig, updateMessageMediaStatus, updateMessageMediaData } from "@/lib/chat-storage";
+import { ChatMessage, loadChatMessages, createOrGetSession, loadChatAppSettings, resolveMeetingInviteCardConfig, settleCustomMoneyCard, settleGroupCustomMoneyCard, updateMessageMediaStatus, updateMessageMediaData } from "@/lib/chat-storage";
+import { chatCustomMoneyAmountLabel, isChatCustomMoneyData } from "@/lib/chat-custom-money";
 import { resolveChatCharacterDisplayName } from "@/lib/chat-profile-storage";
 import { resolveContactCard } from "@/lib/contact-card";
 import { loadCharacters } from "@/lib/character-storage";
@@ -48,7 +50,7 @@ import { retryChatGeneratedImage, saveChatImageDescription } from "@/lib/generat
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { ScanPayCard } from "@/components/chat/scan-pay-card";
-import { recordWalletPayment, formatCurrencyAmount, walletCurrency } from "@/lib/wallet-storage";
+import { isCanceledChatWalletCard, recordWalletPayment, formatCurrencyAmount, walletCurrency } from "@/lib/wallet-storage";
 import { resolveUserIdentity } from "@/lib/settings-storage";
 import { formatShoppingPaymentRequestHistory } from "@/lib/shopping-payment-request";
 import { toCustomAppIconId } from "@/lib/custom-app-types";
@@ -65,6 +67,7 @@ interface MessageBubbleProps {
     userName?: string;
     quoteCharacterName?: string;
     separateQuote?: boolean;
+    kakaoQuoteSkin?: KakaoQuoteSkin | null;
     /** Only the regular chat room opts into Float's original bubble layout. */
     floatLayout?: boolean;
     quoteUserName?: string;
@@ -122,7 +125,7 @@ function PluginKindBubble({ msg, kind }: { msg: ChatMessage; kind: string }) {
  * Renders a message bubble based on its mediaType.
  * Falls back to ReactMarkdown for plain text messages.
  */
-export const MessageBubble = memo(function MessageBubble({ floatLayout, separateQuote, msg, photoGroup, onUpdate, charName, userName, quoteCharacterName, quoteUserName, isGroup = false, onSystemMessage, groupSize, onShowDetail, characterId, onMusicPlay, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false, inlineKktMeta }: MessageBubbleProps) {
+export const MessageBubble = memo(function MessageBubble({ floatLayout, separateQuote, kakaoQuoteSkin, msg, photoGroup, onUpdate, charName, userName, quoteCharacterName, quoteUserName, isGroup = false, onSystemMessage, groupSize, onShowDetail, characterId, onMusicPlay, onActionSelect, onMeetingInviteAction, displayContent, defaultTranslationExpanded = false, inlineKktMeta }: MessageBubbleProps) {
     if (msg.mediaData?.liveVideoId || msg.mediaData?.socialMedia) return <LivePhotoBubble msg={msg} />;
     if (photoGroup && photoGroup.length > 1) return <ChatPhotoDeck messages={photoGroup} onUpdate={onUpdate} characterId={characterId} />;
     switch (msg.mediaType) {
@@ -152,6 +155,13 @@ export const MessageBubble = memo(function MessageBubble({ floatLayout, separate
         case "dice":
             return <DiceBubble msg={msg} />;
         case "quote":
+            // Saved Kakao schemes expect the quote preview and reply to be siblings
+            // inside the same bubble (the upstream layout). Native quotes remain
+            // separate outside the bubble with their newer compact media previews.
+            if (kakaoQuoteSkin) return <div className="chat-quote-message max-w-full">
+                <QuoteReference {...{msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup}} kakaoQuoteSkin={kakaoQuoteSkin} />
+                {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} inlineKktMeta={inlineKktMeta} />}
+            </div>;
             return <>
                 {!separateQuote && <QuoteReference {...{msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup}} />}
                 {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} inlineKktMeta={inlineKktMeta} />}
@@ -213,6 +223,10 @@ export const MessageBubble = memo(function MessageBubble({ floatLayout, separate
         if (prev.msg.mediaData?.meetingInviteStatus !== next.msg.mediaData?.meetingInviteStatus) return false;
         if (prev.msg.mediaUrl !== next.msg.mediaUrl) return false;
     }
+    // A skin change moves the quote between the room and the bubble. Keep the
+    // mounted bubble in sync even when the message itself hasn't changed.
+    if (prev.separateQuote !== next.separateQuote || prev.kakaoQuoteSkin !== next.kakaoQuoteSkin) return false;
+    if (prev.quoteCharacterName !== next.quoteCharacterName || prev.quoteUserName !== next.quoteUserName) return false;
     if (prev.charName !== next.charName) return false;
     if (prev.userName !== next.userName) return false;
     if (prev.groupSize !== next.groupSize) return false;
@@ -804,7 +818,7 @@ function RedPacketBubble({ msg, charName, userName, groupSize, onShowDetail }: {
                         {<PaymentNote text={d?.label || "恭喜发财，大吉大利"}/>}
                     </div>
                     {userShare != null && (
-                        <div className="ts-20 font-bold mt-1 ui-text-white-85">{formatCurrencyAmount(userShare, walletCurrency(d?.currency))}</div>
+                        <div className="ts-20 font-bold mt-1 ui-text-white-85">{chatCustomMoneyAmountLabel(d,userShare) ?? formatCurrencyAmount(userShare, walletCurrency(d?.currency))}</div>
                     )}
                     {isDeclined && <div className="ts-12 mt-1 ui-text-white-70">{PAY_UI.returned}</div>}
                 </div>
@@ -842,7 +856,7 @@ function TransferBubble({ msg, charName, userName, onShowDetail }: {
             <div className={`chat-transfer-body p-4 flex items-center gap-3 ${bgClass}`}>
                 <div className="ts-28 shrink-0">💰</div>
                 <div className="flex-1">
-                    <div className="text-white ts-24 font-bold">{formatCurrencyAmount(d?.amount ?? 0, walletCurrency(d?.currency))}</div>
+                    <div className="text-white ts-24 font-bold">{chatCustomMoneyAmountLabel(d) ?? formatCurrencyAmount(d?.amount ?? 0, walletCurrency(d?.currency))}</div>
                     <div className="ts-13 mt-0.5 ui-text-white-85">{<PaymentNote text={d?.label || "转账"}/>}</div>
                 </div>
             </div>
@@ -1866,7 +1880,7 @@ function QuotePhoto({src, fallback}: {src:string; fallback:string}) {
     return url ? <img width={48} height={48} alt={fallback} src={url} style={{display:"block",objectFit:"cover",borderRadius:5,width:48,height:48}} onError={()=>setUrl("")}/> : <span>{fallback}</span>;
 }
 
-export const QuoteReference = memo(function QuoteReference({ msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup }: Pick<MessageBubbleProps, "msg" | "characterId" | "quoteUserName" | "quoteCharacterName" | "userName" | "charName" | "isGroup">) {
+export const QuoteReference = memo(function QuoteReference({ msg, characterId, quoteUserName, quoteCharacterName, userName, charName, isGroup, kakaoQuoteSkin }: Pick<MessageBubbleProps, "msg" | "characterId" | "quoteUserName" | "quoteCharacterName" | "userName" | "charName" | "isGroup" | "kakaoQuoteSkin">) {
     const explicitQuotedName = msg.mediaData?.quoteSenderName?.trim();
     const quotedSenderName = (isGroup ? explicitQuotedName : undefined)
         || (msg.mediaData?.quoteRole === "user"
@@ -1891,6 +1905,20 @@ export const QuoteReference = memo(function QuoteReference({ msg, characterId, q
         ? chatQuotePreview(quotedMessage)
         : splitBilingualText(saved)?.original || saved || "[原消息不可用]";
 
+    if (kakaoQuoteSkin) {
+        // Match the upstream selector contract, including the direct <strong>
+        // used by the flat skin plugin. Flat CSS adds "Reply to" even with the
+        // optional plugin disabled, and the original media preview is text.
+        const preview = <>{sender && <><strong>{sender}:</strong>{" "}</>}{originalPreview}</>;
+        return <div className="chat-quote-preview bg-black/[0.06] border-l-[3px] border-l-black/15 px-2.5 py-1.5 ts-12 text-[var(--c-icon)] mb-1.5 rounded-r-[6px] truncate max-w-full">
+            {kakaoQuoteSkin === "glass" ? (
+                // Keep the original gray padding/fade outside the actual text clip.
+                // Long voice transcripts and media descriptions must not show a third line.
+                <span style={{display:"-webkit-box", WebkitBoxOrient:"vertical", WebkitLineClamp:2,
+                    overflow:"hidden", maxBlockSize:"2lh", overflowWrap:"anywhere", whiteSpace:"normal"}}>{preview}</span>
+            ) : preview}
+        </div>;
+    }
     const right = msg.role === "user";
     return (
         <div className="chat-source-reference" style={{
@@ -1903,8 +1931,10 @@ export const QuoteReference = memo(function QuoteReference({ msg, characterId, q
                 {sourceSticker ? <StickerBubble compact key={sourceSticker.id} msg={sourceSticker}
                     characterId={sourceSticker.senderCharacterId || characterId} /> :
                     photo ? <QuotePhoto key={photo} src={photo} fallback={originalPreview}/> :
-                    <span style={{display:"-webkit-box", WebkitBoxOrient:"vertical", WebkitLineClamp:2, overflow:"hidden",
-                        overflowWrap:"anywhere", whiteSpace:"normal", border:"1px solid #9995", borderRadius:11, padding:"5px 9px"}}>{originalPreview}</span>}
+                    <span style={{display:"block", border:"1px solid #9995", borderRadius:11, padding:"5px 9px"}}>
+                        <span style={{display:"-webkit-box", WebkitBoxOrient:"vertical", WebkitLineClamp:2, overflow:"hidden",
+                            maxBlockSize:"2lh", overflowWrap:"anywhere", whiteSpace:"normal"}}>{originalPreview}</span>
+                    </span>}
             </div>
         </div>
     );
@@ -1939,7 +1969,8 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     const claimedAmounts = d?.claimedAmounts || {};
     const totalRecipients = d?.count || 1;
     const allClaimed = d?.status === "opened" || claimedBy.length >= totalRecipients;
-    const userIdentityId = resolveUserIdentity(groupSize == null ? characterId : undefined, groupSize == null ? "chat" : "group_chat")?.id;
+    const currentWalletIdentity = () => resolveUserIdentity(groupSize == null ? characterId : undefined, groupSize == null ? "chat" : "group_chat")?.id;
+    const userIdentityId = currentWalletIdentity();
     const alreadyClaimed = d?.packetClaims?.some(c => c.recipientId === `user:${userIdentityId || "default"}`) || (!d?.packetClaims?.length && claimedBy.includes(userName));
     const userShare = d?.packetClaims?.length ? d.packetClaims.find(c=>c.recipientId===`user:${userIdentityId || "default"}`)?.amount : claimedAmounts[userName];
     const isDeclined = d?.status === "declined";
@@ -1947,16 +1978,66 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     const isPaid = d?.status === "paid";
 
     // ── Transfer state ──
-    const isRecipient = groupSize != null && d?.recipientId ? d.recipientId === `user:${userIdentityId || "default"}` : !d?.recipientName || d.recipientName === userName;
+    // A name can change or be shared by two personas. Prefer the recipient
+    // captured when the card was sent. Older cards retain their name fallback.
+    const privateRecipient = groupSize == null && !isFromUser && (isRedPacket || isTransfer)
+        && d?.paymentParties?.senderId === senderId && d?.paymentParties?.recipientId?.startsWith("user:")
+        ? d.paymentParties : undefined;
+    const customReceiver = !isFromUser && (isRedPacket || isTransfer) ? d?.walletCustomMoney?.recipient : undefined;
+    const recipientId = groupSize != null ? d?.recipientId : customReceiver || privateRecipient?.recipientId;
+    const recipientName = privateRecipient?.recipientName || d?.recipientName;
+    const isRecipient = recipientId ? recipientId === `user:${userIdentityId || "default"}` : !d?.recipientName || d.recipientName === userName;
+    const differentIdentity = Boolean(privateRecipient || customReceiver) && !isRecipient;
     const transferDone = isReceived || isDeclined;
     const paymentDone = isPaid || isDeclined || d?.status === "canceled";
 
     // Can user act?
-    const canClaimRedPacket = isRedPacket && (groupSize != null || !isFromUser) && !allClaimed && !isDeclined && !alreadyClaimed;
+    const customPacketEligible = !d?.walletCustomMoney?.groupRecipients || d.walletCustomMoney.groupRecipients.includes(`user:${userIdentityId || "default"}`);
+    const canClaimRedPacket = isRedPacket && customPacketEligible && !differentIdentity && (groupSize != null || !isFromUser) && !allClaimed && !isDeclined && !alreadyClaimed;
     const canActTransfer = isTransfer && !isFromUser && !transferDone && isRecipient;
     const canActPaymentRequest = isPaymentRequest && groupSize == null && !isFromUser && !paymentDone;
+    const senderCanReturnCustomPacket = groupSize != null && isRedPacket && isFromUser && d?.status === "pending" &&
+        d.walletCustomMoney?.payer === `user:${userIdentityId || "default"}` && !!d.walletCustomMoney?.groupId;
 
-    const handleRedPacketAccept = () => {
+    // An already-open detail sheet may reference a card removed by a successful
+    // retry. Reject before touching either wallet or message status.
+    const canActOnCurrentCard = () => {
+        if (isChatWalletRetryBusy()) {
+            setPaymentError("重回结算中，请稍后再试。");
+            return false;
+        }
+        if (userIdentityId !== currentWalletIdentity()) {
+            setPaymentError("聊天身份已切换，请重新打开这张卡片。");
+            return false;
+        }
+        const latest = loadChatMessages(msg.sessionId).find(row => row.id === msg.id);
+        if (!latest || latest.mediaType !== msg.mediaType || latest.role !== msg.role
+            || latest.senderCharacterId !== msg.senderCharacterId || !sameChatValue(latest.mediaData, d)) {
+            setPaymentError("该款项已变化，请关闭后重新打开。");
+            return false;
+        }
+        if (latest.role === "assistant" && (isRedPacket || isTransfer)
+            && isCanceledChatWalletCard(latest.senderCharacterId || characterId, latest.id, latest.mediaData?.walletTransactionId)) {
+            setPaymentError("该款项已撤销，不能再次领取或退回。");
+            return false;
+        }
+        return true;
+    };
+
+    const settleCustom = async (action: "claim" | "refund", actionType: string, text: string): Promise<boolean> => {
+        if (!isChatCustomMoneyData(d)) return false;
+        const result = groupSize != null ? await settleGroupCustomMoneyCard(msg,{userIdentityId},action,userName)
+            : await settleCustomMoneyCard(msg,{userIdentityId},action,userName);
+        if (!result.message) { setPaymentError(result.error || "款项未处理"); return true; }
+        if (action === "claim" && groupSize != null && isRedPacket && 'amount' in result && typeof result.amount === "number")
+            text=`${userName}领取了${senderDisplay}的红包，金额:${chatCustomMoneyAmountLabel(d,result.amount)}`;
+        onAccept(result.message,text,actionType);
+        return true;
+    };
+
+    const handleRedPacketAccept = async () => {
+        if (!canClaimRedPacket || !canActOnCurrentCard()) return;
+        if (isChatCustomMoneyData(d)) { await settleCustom("claim","accept_red_packet",`${userName}领取了${senderDisplay}的红包，金额:${chatCustomMoneyAmountLabel(d)}`); return; }
         if (groupSize != null) {
             const result = claimGroupPacket(msg, { id: `user:${userIdentityId || "default"}`, name: userName, userIdentityId });
             if (!result.message) { setPaymentError(result.error || "领取失败"); return; }
@@ -1971,25 +2052,37 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
         onAccept({ ...latest, mediaData: updatedData }, `${userName}领取了${senderDisplay}的红包，金额:${formatCurrencyAmount(share, walletCurrency(d?.currency))}`, "accept_red_packet");
     };
 
-    const handleRedPacketDecline = () => {
+    const handleRedPacketDecline = async () => {
+        if (!canClaimRedPacket || !canActOnCurrentCard()) return;
+        if (isChatCustomMoneyData(d)) { await settleCustom("refund","decline_red_packet",`${userName}退回了${senderDisplay}的红包`); return; }
         const updatedData = { ...d, status: "declined" as const };
         updateMessageMediaStatus(msg.id, "declined");
         onAccept({ ...msg, mediaData: updatedData }, `${userName}退回了${senderDisplay}的红包`, "decline_red_packet");
     };
 
-    const handleTransferAccept = () => {
+    const handleTransferAccept = async () => {
+        if (!canActTransfer || !canActOnCurrentCard()) return;
+        if (isChatCustomMoneyData(d)) { await settleCustom("claim","accept_transfer",`${userName}领取了${senderDisplay}的转账`); return; }
         updateMessageMediaStatus(msg.id, "received");
         const updatedData = { ...d, status: "received" as const };
         onAccept({ ...msg, mediaData: updatedData }, `${userName}领取了${senderDisplay}的转账`, "accept_transfer");
     };
 
-    const handleTransferDecline = () => {
+    const handleTransferDecline = async () => {
+        if (!canActTransfer || !canActOnCurrentCard()) return;
+        if (isChatCustomMoneyData(d)) { await settleCustom("refund","decline_transfer",`${userName}拒收了${senderDisplay}的转账`); return; }
         updateMessageMediaStatus(msg.id, "declined");
         const updatedData = { ...d, status: "declined" as const };
         onAccept({ ...msg, mediaData: updatedData }, `${userName}拒收了${senderDisplay}的转账`, "decline_transfer");
     };
 
+    const handleGroupPacketReturn=async()=>{
+        if(!senderCanReturnCustomPacket||!canActOnCurrentCard())return;
+        await settleCustom("refund","decline_red_packet",`${userName}收回了群红包未领取的金额`);
+    };
+
     const handlePaymentRequestAccept = () => {
+        if (!canActPaymentRequest || !canActOnCurrentCard() || d?.paymentWalletTransactionId) return;
         const amount = Number(d?.amount ?? d?.paymentRequestAmountLabel ?? 0);
         const safeAmount = Number.isFinite(amount) ? Math.max(0, Math.round(amount * 100) / 100) : 0;
         if (safeAmount <= 0) {
@@ -1997,7 +2090,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
             return;
         }
         const result = recordWalletPayment({
-            userIdentityId: resolveUserIdentity(groupSize == null ? characterId : undefined, groupSize == null ? "chat" : "group_chat")?.id,
+            userIdentityId,
             amount: safeAmount,
             currency: walletCurrency(d?.currency),
             title: "代付",
@@ -2009,6 +2102,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
             }),
             category: "代付",
             relatedOrderId: d?.shoppingOrderId,
+            ...(!d?.shoppingOrderId && { relatedMessageId: msg.id }),
         });
         if (!result.ok || !result.transaction) {
             setPaymentError(result.error ?? "余额不足，无法代付。");
@@ -2026,6 +2120,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
     };
 
     const handlePaymentRequestDecline = () => {
+        if (!canActPaymentRequest || !canActOnCurrentCard() || d?.paymentWalletTransactionId) return;
         const updatedData = {
             ...d,
             status: "declined" as const,
@@ -2051,7 +2146,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
             if (isReceived) statusText = PAY_UI.transferReceived;
             else if (isDeclined) statusText = PAY_UI.returned;
             else if (isFromUser) statusText = "你发出的转账";
-            else if (!isRecipient) statusText = `转给 ${d?.recipientName}`;
+            else if (!isRecipient && recipientName) statusText = `转给 ${recipientName}`;
         } else if (isPaymentRequest) {
             if (isPaid) statusText = PAY_UI.paid;
             else if (isDeclined) statusText = PAY_UI.rejected;
@@ -2059,6 +2154,9 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
         }
     }
 
+    if (differentIdentity && !isDeclined && !isReceived && !allClaimed) {
+        statusText = "请切换到原收款身份后再操作";
+    }
     const paymentItemsText = d?.paymentRequestItemsText || (d?.paymentRequestItems || [])
         .map(item => `${item.title}/${item.detail}/${item.priceLabel}/${item.quantityLabel}`)
         .join("; ");
@@ -2072,13 +2170,13 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
                 {/* Header with gradient */}
                 <div className={`media-modal-header ${gradientClass}`}>
                     <div className="media-modal-emoji">{isRedPacket ? "🧧" : isTransfer ? "💰" : "🧾"}</div>
-                    <div className="media-modal-amount">{formatCurrencyAmount(Number(d?.amount ?? modalAmountText), walletCurrency(d?.currency))}</div>
+                    <div className="media-modal-amount">{chatCustomMoneyAmountLabel(d) ?? formatCurrencyAmount(Number(d?.amount ?? modalAmountText), walletCurrency(d?.currency))}</div>
                     <div className="media-modal-label">
                         {isRedPacket ? (d?.label || "恭喜发财，大吉大利") : isTransfer ? (d?.label || "转账") : "代付请求"}
                     </div>
                     <div className="media-modal-sub">来自 {senderUiName}</div>
                     {isTransfer && d?.recipientName && (
-                        <div className="media-modal-sub">转给 {d.recipientName}</div>
+                        <div className="media-modal-sub">转给 {recipientName}</div>
                     )}
                     {isRedPacket && totalRecipients > 1 && (
                         <div className="media-modal-sub">共{totalRecipients}个 · 拼手气红包 · {claimedBy.length}/{totalRecipients} {PAY_UI.claimed}</div>
@@ -2102,7 +2200,7 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
                             {(d?.packetClaims?.length === claimedBy.length ? d.packetClaims.map(c => ({ key: c.recipientId, name: c.name, amount: c.amount })) : claimedBy.map((name, i) => ({ key: `${i}:${name}`, name, amount: claimedAmounts[name] || 0 }))).map(({ key, name, amount }) => (
                                 <div key={key} className="media-modal-list-row">
                                     <span>{name}</span>
-                                    <span className="media-modal-list-amt">{formatCurrencyAmount(amount, walletCurrency(d?.currency))}</span>
+                                    <span className="media-modal-list-amt">{chatCustomMoneyAmountLabel(d,amount) ?? formatCurrencyAmount(amount, walletCurrency(d?.currency))}</span>
                                 </div>
                             ))}
                         </div>
@@ -2113,7 +2211,10 @@ export function MediaDetailModal({ msg, characterId, userName, groupSize, onAcce
                         <div className="media-modal-actions">
                             <button onClick={handleRedPacketAccept} className="ui-btn ui-btn-redpacket">{PAY_UI.receivePacket}</button>
                             {groupSize == null && <button onClick={handleRedPacketDecline} className="ui-btn ui-btn-outline">{PAY_UI.returnPayment}</button>}
+                            {senderCanReturnCustomPacket && <button onClick={handleGroupPacketReturn} className="ui-btn ui-btn-outline">收回未领取金额</button>}
                         </div>
+                    ) : senderCanReturnCustomPacket ? (
+                        <div className="media-modal-actions"><button onClick={handleGroupPacketReturn} className="ui-btn ui-btn-outline">收回未领取金额</button></div>
                     ) : canActTransfer ? (
                         <div className="media-modal-actions">
                             <button onClick={handleTransferAccept} className="ui-btn ui-btn-transfer">{PAY_UI.receiveTransfer}</button>

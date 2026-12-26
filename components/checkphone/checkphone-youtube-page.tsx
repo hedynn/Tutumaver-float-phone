@@ -1,4 +1,5 @@
 "use client";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import {YtbVideoShelf,YtbVideoHub,useYtbVideos} from '@/components/ytb/ytb-videos';
@@ -67,10 +68,14 @@ function formatYoutubeTime(iso: string): string {
   return value.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
-function formatYoutubeDateHeading(iso: string): string {
-  const value = new Date(iso);
-  if (Number.isNaN(value.getTime())) return "";
-  return value.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+function youtubeDateOrder(video: Pick<YoutubeVideo, "id" | "createdAt">) {
+  return checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(video,video.createdAt) || video.createdAt).order;
+}
+
+function formatYoutubeDateHeading(day: number | null): string {
+  if (day === null) return "";
+  // The key is a calendar date, not a real UTC timestamp.
+  return new Date(day).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 function formatYoutubePlayCount(value: number): string {
@@ -138,21 +143,23 @@ function getThumbnailLabel(video: YoutubeVideo): string {
 }
 
 function getYoutubeVideos(payload: CheckPhoneYoutubePayload | null) {
-  const watchHistory = (payload?.watchHistory ?? []).map((item) => ({ ...item, section: "history" as const }));
+  const watchHistory = sortCheckPhoneRecords(payload?.watchHistory ?? [], youtubeDateOrder)
+    .map((item) => ({ ...item, section: "history" as const }));
   const watchLater = (payload?.watchLater ?? []).map((item) => ({ ...item, section: "watchLater" as const }));
   const likedVideos = (payload?.likedVideos ?? []).map((item) => ({ ...item, section: "likedVideos" as const }));
   return { watchHistory, watchLater, likedVideos };
 }
 
 function groupVideosByDate(videos: YoutubeVideo[]) {
-  const groups: Array<{ label: string; videos: YoutubeVideo[] }> = [];
+  const groups: Array<{ day: number | null; label: string; videos: YoutubeVideo[] }> = [];
   for (const video of videos) {
-    const label = formatYoutubeDateHeading(video.createdAt);
+    const order = youtubeDateOrder(video);
+    const day = order === null ? null : Math.floor(order / 86_400_000) * 86_400_000;
     const last = groups[groups.length - 1];
-    if (last && last.label === label) {
+    if (last && last.day === day) {
       last.videos.push(video);
     } else {
-      groups.push({ label, videos: [video] });
+      groups.push({ day, label: formatYoutubeDateHeading(day), videos: [video] });
     }
   }
   return groups;
@@ -217,7 +224,7 @@ function VideoCard({
             <MoreVertical size={17} strokeWidth={2.3} />
           </div>
           <p>{video.channelName} · {formatYoutubePlayCount(video.playCount)}</p>
-          <time>{formatYoutubeTime(video.createdAt)}</time>
+          <time>{checkPhoneHistoricalDisplayDay(video,video.createdAt) || formatYoutubeTime(video.createdAt)}</time>
           {"liveTag" in video&&video.liveTag?<span>{video.liveTag}</span>:null}
           {"progressLabel" in video ? <span>{video.progressLabel}</span> : null}
         </div>
@@ -297,47 +304,54 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
-    setError(null);
-    setDebugRawOutput(null);
-    setDebugSanitizedOutput(null);
-    setDebugParseMode(null);
-    setDebugParseError(null);
-    setDebugNormalizeError(null);
-    const {
-      payload,
-      summary,
-      error: nextError,
-      debugRawOutput: nextDebugRawOutput,
-      debugSanitizedOutput: nextDebugSanitizedOutput,
-      debugParseMode: nextDebugParseMode,
-      debugParseError: nextDebugParseError,
-      debugNormalizeError: nextDebugNormalizeError,
-    } = await generateCheckPhoneYoutube(character.id, snapshot?.payload ?? null, snapshot?.updatedAt);
-    if (payload) {
-      const now = new Date().toISOString();
-      const nextSnapshot: CheckPhoneSnapshot<CheckPhoneYoutubePayload> = {
-        id: `${character.id}:youtube`,
-        characterId: character.id,
-        appId: "youtube",
-        generatedAt: snapshot?.generatedAt ?? now,
-        updatedAt: now,
-        summary,
+    if (!setLoading(true)) return;
+    try {
+      setError(null);
+      setDebugRawOutput(null);
+      setDebugSanitizedOutput(null);
+      setDebugParseMode(null);
+      setDebugParseError(null);
+      setDebugNormalizeError(null);
+      const {
         payload,
-      };
-      await savePhoneSnapshot(nextSnapshot);
-      setSnapshot(nextSnapshot);
-      setExpandedEntryKeys([]);
-      setView("home");
+        commit,
+        summary,
+        error: nextError,
+        debugRawOutput: nextDebugRawOutput,
+        debugSanitizedOutput: nextDebugSanitizedOutput,
+        debugParseMode: nextDebugParseMode,
+        debugParseError: nextDebugParseError,
+        debugNormalizeError: nextDebugNormalizeError,
+      } = await generateCheckPhoneYoutube(character.id, snapshot?.payload ?? null, snapshot?.updatedAt);
+      let saveFailed = false;
+      if (payload) {
+        const now = new Date().toISOString();
+        const nextSnapshot: CheckPhoneSnapshot<CheckPhoneYoutubePayload> = {
+          id: `${character.id}:youtube`,
+          characterId: character.id,
+          appId: "youtube",
+          generatedAt: snapshot?.generatedAt ?? now,
+          updatedAt: now,
+          summary,
+          payload,
+        };
+        saveFailed = !await savePhoneSnapshot(nextSnapshot, false, commit);
+        setSnapshot(nextSnapshot);
+        setExpandedEntryKeys([]);
+        setView("home");
+      }
+      setError(saveFailed ? "本地保存或共享同步未完成，请在数据管理中重试本地保存" : nextError ?? null);
+      setDebugRawOutput(nextDebugRawOutput ?? null);
+      setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
+      setDebugParseMode(nextDebugParseMode ?? null);
+      setDebugParseError(nextDebugParseError ?? null);
+      setDebugNormalizeError(nextDebugNormalizeError ?? null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "生成失败");
+    } finally {
+      setLoading(false);
+      setLoaded(true);
     }
-    setError(nextError ?? null);
-    setDebugRawOutput(nextDebugRawOutput ?? null);
-    setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
-    setDebugParseMode(nextDebugParseMode ?? null);
-    setDebugParseError(nextDebugParseError ?? null);
-    setDebugNormalizeError(nextDebugNormalizeError ?? null);
-    setLoading(false);
-    setLoaded(true);
   }
 
   async function handleClear() {
@@ -523,7 +537,7 @@ export function CheckPhoneYoutubePage({ character, onBack }: CheckPhoneYoutubePa
           <section className="cp-youtube-video-list">
             {view === "history"
               ? groupedHistory.map((group) => (
-                  <div key={group.label || "unknown"} className="cp-youtube-date-group">
+                  <div key={group.day ?? "unknown"} className="cp-youtube-date-group">
                     {group.label ? <h1>{group.label}</h1> : null}
                     {group.videos.map((video) => {
                       const videoKey = getVideoKey(video);

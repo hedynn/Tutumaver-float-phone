@@ -10,7 +10,7 @@ export function CheckPhoneAssetsPage({ character, onBack }: { character: Charact
   const setError = (message:string)=>{if(message)window.dispatchEvent(new CustomEvent("global-notice",{detail:message}));};
   async function refresh() {
     if (loading) return;
-    setLoading(true); setError("");
+    if (!setLoading(true)) return; setError("");
     try {
       const result = await refreshWalletLiving(character.id, "checkphone_assets");
       if (result.skipped) setError(`${result.skipped} 条流水的账户、币种或余额不符合要求，已跳过。`);
@@ -20,7 +20,7 @@ export function CheckPhoneAssetsPage({ character, onBack }: { character: Charact
   }
   return (
     <div style={{ height: "100%", position: "relative" }}>
-      <WalletPanel ownerId={character.id} ownerName={character.name} readOnly onBack={onBack} onRefresh={refresh} refreshLoading={loading}/>
+      <WalletPanel key={character.id} ownerId={character.id} ownerName={character.name} readOnly onBack={onBack} onRefresh={refresh} refreshLoading={loading}/>
     </div>
   );
 }

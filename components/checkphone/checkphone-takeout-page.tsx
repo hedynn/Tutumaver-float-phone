@@ -1,6 +1,8 @@
 "use client";
 
 import { usePhoneHistory } from "./checkphone-history";
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate } from "@/lib/checkphone-record-date";
+import { checkPhoneHistoricalDayFromId } from "@/lib/checkphone-historical-run";
 import { formatCheckPhoneRelativeTime } from "@/lib/checkphone-relative-time";
 import { useEffect, useMemo, useState } from "react";
 import { useCheckPhoneRefresh } from "@/lib/checkphone-refresh-tracker";
@@ -87,7 +89,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);
@@ -336,7 +338,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
                   <div className="cp-takeout-order-price">{formatAmount(order.amount)}</div>
                 </div>
                 <div className="cp-takeout-order-footer">
-                  <div className="cp-takeout-order-time">下单: {formatCheckPhoneRelativeTime(order.createdAt)}</div>
+                  <div className="cp-takeout-order-time">下单: {checkPhoneHistoricalDisplayDay(order,order.createdAt) ? checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(order,order.createdAt)).label : formatCheckPhoneRelativeTime(order.createdAt)}</div>
                   <div className="cp-takeout-order-actions">
                     <div className="cp-takeout-btn">更多</div>
                     <div className="cp-takeout-btn cp-takeout-btn-primary">再来一单</div>
@@ -409,7 +411,7 @@ export function CheckPhoneTakeoutPage({ character, onBack }: CheckPhoneTakeoutPa
                 </div>
 
                 <div className="cp-takeout-detail-total">
-                  实付款 <strong>{formatAmount(activeOrder.amount)}</strong>
+                  {checkPhoneHistoricalDayFromId(activeOrder.id) ? "订单金额" : "实付款"} <strong>{formatAmount(activeOrder.amount)}</strong>
                 </div>
               </div>
 

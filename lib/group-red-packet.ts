@@ -1,5 +1,6 @@
 import { loadChatMessages, updateMessageMediaData, type ChatMessage } from './chat-storage';
-import { recordWalletCredit, walletCurrency } from './wallet-storage';
+import { isCanceledChatWalletCard, recordWalletCredit, walletCurrency } from './wallet-storage';
+import { isChatWalletRetryBusy } from './chat-wallet-retry-lock';
 import type { WalletCurrency } from './wallet-types';
 
 export function moneyUnits(currency: WalletCurrency): number { return currency === 'KRW' || currency === 'JPY' ? 1 : 100; }
@@ -15,10 +16,13 @@ export function calculatePacketShare(total: number, amounts: number[], count: nu
 }
 
 export function claimGroupPacket(message: ChatMessage, recipient: { id: string; name: string; characterId?: string; userIdentityId?: string }): { message?: ChatMessage; error?: string; amount?: number } {
+    if (isChatWalletRetryBusy()) return {error:'钱包正在保存，请稍后重试'};
     // No await between reading current claims, crediting the ledger and saving the award.
     const latest = loadChatMessages(message.sessionId).find(m => m.id === message.id);
     if (!latest || latest.mediaType !== 'red_packet') return { error: '红包不存在' };
+    if (latest.role === 'assistant' && isCanceledChatWalletCard(latest.senderCharacterId, latest.id, latest.mediaData?.walletTransactionId)) return {error:'红包已失效'};
     const d = latest.mediaData || {};
+    if (d.customCurrencyId || d.walletCustomMoney || d.currency?.startsWith('custom_')) return { error: '群聊红包暂不支持自定义货币' };
     const claims = d.packetClaims || [];
     const names = d.claimedBy || [];
     if (claims.some(c => c.recipientId === recipient.id) || (!claims.length && names.includes(recipient.name)) || names.some(name => name === recipient.name && !claims.some(c => c.name === name))) return { error: '你已经领过这个红包了' };

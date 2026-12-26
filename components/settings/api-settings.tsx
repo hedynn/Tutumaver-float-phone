@@ -1,8 +1,8 @@
 "use client";
+import { ConfigList } from "./config-list";
 
-import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
 import { useState, useEffect, useCallback, useContext } from "react";
-import { Plus, RefreshCw, Rss, AlertCircle } from "lucide-react";
+import { Plus, RefreshCw, Rss, AlertCircle, X, Check } from "lucide-react";
 import { SettingsContext } from "../phone-settings-app";
 import type { ApiConfig } from "@/lib/settings-types";
 import { loadApiConfigs, removeApiConfigReferences, saveApiConfigs } from "@/lib/settings-storage";
@@ -88,9 +88,10 @@ export function ApiSettings() {
         setSubpageRightAction("api",
             <button
                 onClick={addConfig}
-                type="button" className="native-settings-add" title="新增 API 方案" aria-label="新增 API 方案"
+                className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
             >
-                <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
+                <Plus size={15} strokeWidth={1.8} />
+                <span>新增API方案</span>
             </button>
         );
         return () => setSubpageRightAction("api", null);
@@ -213,6 +214,9 @@ export function ApiSettings() {
 
     return (
         <div className="flex flex-col gap-6 api-settings-panel">
+            <div className="flex items-center">
+                <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">API Settings</h2>
+            </div>
 
             {configs.length === 0 ? (
                 <div className="ui-empty">
@@ -228,22 +232,17 @@ export function ApiSettings() {
                     </button>
                 </div>
             ) : (
-                <SettingsGroup title="API 配置">
-                    {configs.map(config => (
-                        <SettingsRecordRow key={config.id} accessibleLabel={config.name || config.provider} label={config.name || config.provider}
-                            description={config.defaultModel || config.provider || "未设置模型"} icon={<Rss size={19} />}
-                            onOpen={() => setEditingId(config.id)} onRemove={() => setConfirmDeleteId(config.id)} />
-                    ))}
-                </SettingsGroup>
+                <ConfigList edit={setEditingId} requestDelete={setConfirmDeleteId}
+                    items={configs.map(c => ({id:c.id, name:c.name || c.provider, detail:c.defaultModel || c.provider || "未设置模型"}))} />
             )}
 
             {editingId && (
                 <div className="modal-overlay modal-overlay-bottom">
-                    <div className="modal-sheet api-config-sheet native-settings-editor" role="dialog" aria-modal="true" aria-label={isNewConfig ? "添加配置" : "编辑配置"} data-ui="modal-sheet">
+                    <div className="modal-sheet api-config-sheet" data-ui="modal-sheet">
                         <div className="modal-header" data-ui="modal-header">
-                            <button onClick={() => { if (isNewConfig && editingId) removeConfig(editingId); setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted" aria-label="取消">取消</button>
+                            <button onClick={() => { if (isNewConfig && editingId) removeConfig(editingId); setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted"><X size={18} /></button>
                             <span className="modal-header-title">{isNewConfig ? "添加配置" : "编辑配置"}</span>
-                            <button onClick={() => { setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action" aria-label="完成">完成</button>
+                            <button onClick={() => { setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action"><Check size={18} /></button>
                         </div>
 
                         <div className="modal-body hide-scrollbar pb-10" data-ui="modal-body">
@@ -251,15 +250,19 @@ export function ApiSettings() {
                                 const config = configs.find(c => c.id === editingId);
                                 if (!config) return null;
                                 return (
-                                    <div className="settings-api-form">
-                                        <section className="settings-fields">
-                                            <div><label htmlFor="api-name">配置名称</label><Input id="api-name"
+                                    <div className="flex flex-col gap-4">
+                                        <div className="flex flex-col gap-1">
+                                            <label className="menu-desc ml-1">配置名称 (Name)</label>
+                                            <Input
                                                 type="text"
                                                 value={config.name || ""}
                                                 onChange={(e) => updateConfig(config.id, { name: e.target.value })}
-                                                placeholder="我的 OpenAI"
-                                            /></div>
-                                            <div><label htmlFor="api-provider">服务商</label><select id="api-provider"
+                                                placeholder="例如: 我的 OpenAI"
+                                            />
+                                        </div>
+                                        <div className="flex flex-col gap-1">
+                                            <label className="menu-desc ml-1">服务商 (Provider)</label>
+                                            <select
                                                 value={config.provider}
                                                 onChange={(e) => updateConfig(config.id, { provider: e.target.value })}
                                                 className="ui-select"
@@ -275,12 +278,20 @@ export function ApiSettings() {
                                                 <option value="SiliconFlow">SiliconFlow</option>
                                                 <option value="TogetherAI">Together AI</option>
                                                 <option value="Custom">自定义 (Custom)</option>
-                                            </select></div>
-                                        </section>
-                                        <section>
-                                            <h3>接口</h3>
-                                            <div className="settings-fields">
-                                                <div><label htmlFor="api-endpoint">接口地址</label><Input id="api-endpoint"
+                                            </select>
+                                        </div>
+
+                                        {/* Custom 必填 Base URL；其他 provider 可选填中转站地址 */}
+                                        <div className="flex flex-col gap-1">
+                                            <label className="menu-desc ml-1">
+                                                Base URL {config.provider === "Custom" ? "（必填）" : "（可选，留空用官方端点）"}
+                                                {config.provider === "Google" && (
+                                                    <span style={{ color: "#888", marginLeft: 6, fontSize: "0.85em" }}>
+                                                        中转站填 https://xxx/v1beta 走原生协议
+                                                    </span>
+                                                )}
+                                            </label>
+                                            <Input
                                                 type="url"
                                                 value={config.baseUrl || ""}
                                                 onChange={(e) => updateConfig(config.id, { baseUrl: e.target.value })}
@@ -289,43 +300,50 @@ export function ApiSettings() {
                                                         ? "https://api.example.com/v1"
                                                         : config.provider === "Google"
                                                             ? "https://your-proxy.example.com/v1beta"
-                                                            : "默认官方地址"
+                                                            : "默认用官方端点，留空即可"
                                                 }
-                                            /></div>
-                                                <div><label htmlFor="api-key">API Key</label><Input id="api-key"
+                                            />
+                                        </div>
+
+                                        <div className="flex flex-col gap-1">
+                                            <label className="menu-desc ml-1">API Key</label>
+                                            <Input
                                                 type="password"
                                                 value={config.apiKey}
                                                 onChange={(e) => updateConfig(config.id, { apiKey: e.target.value })}
                                                 placeholder="sk-..."
-                                            /></div>
+                                            />
+                                        </div>
+
+                                        <div className="flex flex-col gap-1">
+                                            <label className="menu-desc ml-1">默认模型 (Default Model)</label>
+                                            <div className="flex gap-2">
+                                                <div className="flex flex-col gap-2 flex-1 min-w-0">
+                                                    <ModelCombobox apiId={config.id} value={config.defaultModel} onChange={defaultModel=>updateConfig(config.id,{defaultModel})}/>
+                                                </div>
                                             </div>
-                                            <p>{config.provider === "Custom" ? "自定义服务商需填写接口地址。" : config.provider === "Google" ? "留空使用官方地址。中转站使用 /v1beta 路径可启用原生协议。" : "使用官方接口时，地址可留空。"}</p>
-                                        </section>
-                                        <section>
-                                            <h3>默认模型</h3>
-                                            <div className="settings-model-group">
-                                                <ModelCombobox grouped apiId={config.id} value={config.defaultModel} onChange={defaultModel=>updateConfig(config.id,{defaultModel})}/>
-                                                <div className="settings-api-actions">
+                                        </div>
+
+                                        <div className="flex gap-3 mt-1">
                                             <button
                                                 onClick={() => fetchModels(config)}
                                                 disabled={isFetching[config.id]}
-                                                type="button"
+                                                className="ui-btn ui-btn ui-btn-soft-action flex-1"
                                             >
-                                                {isFetching[config.id] && <RefreshCw size={16} className="animate-spin" />}
+                                                <RefreshCw size={16} className={isFetching[config.id] ? "animate-spin" : ""} />
                                                 {isFetching[config.id] ? "拉取中..." : "拉取模型列表"}
                                             </button>
 
                                             <button
                                                 onClick={() => testConnection(config)}
                                                 disabled={isTesting[config.id]}
-                                                type="button"
+                                                className="ui-btn ui-btn ui-btn-success flex-1"
                                             >
-                                                {isTesting[config.id] && <Rss size={16} className="animate-spin" />}
+                                                <Rss size={16} className={isTesting[config.id] ? "animate-spin" : ""} />
                                                 {isTesting[config.id] ? "测试中..." : "测试连接"}
                                             </button>
                                         </div>
-                                            </div>
-                                        </section>
+
                                         {testResult[config.id] && testResult[config.id].message && (
                                             <Alert variant={testResult[config.id].success ? "success" : "danger"}>
                                                 <AlertCircle size={16} className="mt-[2px] shrink-0" />
@@ -333,20 +351,26 @@ export function ApiSettings() {
                                             </Alert>
                                         )}
 
-                                        <div className="api-config-options">
-                                            <div className="ui-toggle-row">
-                                                <span className="flex min-w-0 flex-col">
-                                                    <span className="menu-label">原生工具调用</span>
-                                                    <span className="menu-desc">开启后使用 {getNativeToolProtocolLabel(config)}，关闭后使用文本动作协议。</span>
+                                        <div className="api-config-options mt-2">
+                                            <div
+                                                className="ui-toggle-row overflow-visible"
+                                                style={{ display: "block", position: "relative", height: "auto", flexShrink: 0, padding: "14px 76px 14px 16px" }}
+                                            >
+                                                <span className="menu-label font-medium">启用原生工具调用</span>
+                                                <span className="menu-desc whitespace-normal break-words leading-[1.45]">
+                                                    开启后自动选择该服务商可用的原生工具格式（当前：{getNativeToolProtocolLabel(config)}）；关闭后使用文本动作协议。
                                                 </span>
-                                                <Toggle checked={config.enableNativeTools !== false}
+                                                <span style={{ position: "absolute", top: 0, bottom: 0, right: 16, display: "flex", alignItems: "center" }}>
+                                                    <Toggle
+                                                        checked={config.enableNativeTools !== false}
                                                         onChange={(v) => updateConfig(config.id, { enableNativeTools: v })}
                                                     />
+                                                </span>
                                             </div>
 
-                                            <div className="ui-toggle-row"><span className="flex min-w-0 flex-col"><span className="menu-label">实况音频输入</span><span className="menu-desc">仅适用于兼容模型</span></span><Toggle checked={config.enableAudioInput === true} onChange={v=>updateConfig(config.id,{enableAudioInput:v})}/></div>
+                                            <div className="ui-toggle-row"><span className="menu-label font-medium">实况音频输入（仅兼容模型）</span><Toggle checked={config.enableAudioInput === true} onChange={v=>updateConfig(config.id,{enableAudioInput:v})}/></div>
                                             <div className="ui-toggle-row">
-                                                <span className="menu-label font-medium">图像识别</span>
+                                                <span className="menu-label font-medium">启用图像识别</span>
                                                 <Toggle checked={config.enableImageRecognition} onChange={(v) => updateConfig(config.id, { enableImageRecognition: v })} />
                                             </div>
 
@@ -371,8 +395,8 @@ export function ApiSettings() {
 
             {confirmDeleteId && (
                 <ConfirmDialog
-                    title={`删除“${configs.find(item => item.id === confirmDeleteId)?.name || "此配置"}”？`}
-                    message="此操作无法撤销。"
+                    title="确认删除？"
+                    message="删除配置后无法恢复。是否继续？"
                     icon={AlertCircle}
                     variant="danger"
                     confirmLabel="确认删除"

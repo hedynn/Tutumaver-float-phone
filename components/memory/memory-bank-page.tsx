@@ -1,4 +1,5 @@
 "use client";
+import { formatMemoryParagraphDisplay, memoryTimelineText } from "@/lib/prose-paragraph-display";
 import {memoryContentLimit,splitMemoryText,joinMemorySegments,compareMemoryChronology,detectMemoryMergeGroups,planMemoryMerge} from "@/lib/memory-entry-parts";
 import {memoryRunState,pauseMemoryRun,resumeMemoryRun} from "@/lib/memory-runtime";
 import { ChatMemorySelector } from './chat-memory-selector';
@@ -13,7 +14,7 @@ import { Toggle } from "@/components/ui/form";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import type { MemoryEntry, MemoryConfig } from "@/lib/memory-types";
-import { DEFAULT_CORE_MEMORY_PROMPT, DEFAULT_SUMMARIZATION_PROMPT } from "@/lib/memory-types";
+import { DEFAULT_MEMORY_CONFIG, DEFAULT_CORE_MEMORY_PROMPT, DEFAULT_SUMMARIZATION_PROMPT } from "@/lib/memory-types";
 import {
     loadMemoryConfig,
     saveMemoryConfig,
@@ -359,7 +360,7 @@ export function MemoryBankPage({
         }
         // Native timeline is sync (localStorage) — no await needed.
         // 只取最近一段（全量可能几万条），防止解析+渲染把 iOS Safari 内存顶爆
-        const timeline = filterTimelineByAllowedSources(loadNativeTimeline(charId)).slice(-MEMORY_TIMELINE_ENTRY_CAP);
+        const timeline = filterTimelineByAllowedSources(loadNativeTimeline(charId, { includeDisplaySummaries: true })).slice(-MEMORY_TIMELINE_ENTRY_CAP);
         setShortTermEvents(timeline.filter(e => !isSharedMemoryEvent(e)));
         setSharedEvents(timeline.filter(isSharedMemoryEvent));
         setLoading(false);
@@ -690,7 +691,7 @@ export function MemoryBankPage({
                         <p className="ts-12 text-secondary">仅整理现有正文，不重新总结，不调用 API。单条最多 3000 字符。</p>
                     </div>:mergeConfirm?<div className="flex flex-col gap-3">
                         <p className="ts-14">将 {mergeBefore} 条长期记忆合并为 {mergePreview.length} 条。原文及事件来源保留；不调用 API。</p>
-                        {mergePreview.map((e,i)=><div className="g-card" key={e.id} style={{padding:12}}><div className="ts-12 text-secondary">第 {i+1} 条 · {memoryDateLabel(e)||"时间未指定"} · {e.content.length} 字符</div><div className="ts-12" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",marginTop:6,lineHeight:1.65}}>{e.content}</div></div>)}
+                        {mergePreview.map((e,i)=><div className="g-card" key={e.id} style={{padding:12}}><div className="ts-12 text-secondary">第 {i+1} 条 · {memoryDateLabel(e)||"时间未指定"} · {e.content.length} 字符</div><div className="ts-12" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",marginTop:6,lineHeight:1.65}}>{formatMemoryParagraphDisplay(e)}</div></div>)}
                         <button className="ui-btn ui-btn-primary mem-edit-save-btn" disabled={mergeSaving||!mergePreview.length} onClick={executeMemoryMerge}>{mergeSaving?"合并中…":"确认合并"}</button>
                     </div>:<div className="flex flex-col gap-2">
                         <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
@@ -700,8 +701,8 @@ export function MemoryBankPage({
                         </div>
                         {mergeMode==="auto"?detectedMergeGroups.length?detectedMergeGroups.map(g=>{
                             const ids=g.map(e=>e.id),checked=ids.every(id=>mergePicked.has(id)),preview=planMemoryMerge(g),date=memoryDateLabel(preview[0]);
-                            return <button key={g[0].id} className="g-card text-left" role="checkbox" aria-checked={checked} onClick={()=>toggleMergeIds(ids)} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0}}>{check(checked)}<span className="ts-12" style={{flex:1,minWidth:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.65}}>{date||"时间未指定"} · {g.length} 条 → {preview.length} 条<br/>{preview[0].content.slice(0,100)}</span></button>;
-                        }):<p className="ts-12 text-secondary">未发现可以安全自动合并的完整拆分批次。可使用手动选择。</p>:ordered.length?ordered.map(e=><button key={e.id} className="g-card text-left" role="checkbox" aria-checked={mergePicked.has(e.id)} onClick={()=>toggleMergeIds([e.id])} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0}}>{check(mergePicked.has(e.id))}<span className="ts-12" style={{flex:1,minWidth:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.65}}>{memoryDateLabel(e)||`入库 ${relativeTime(e.createdAt)}`} · {e.content.length} 字符<br/>{e.content.length>140?e.content.slice(0,140)+"…":e.content}</span></button>):<p className="ts-12 text-secondary">没有可选的长期记忆。</p>}
+                            return <button key={g[0].id} className="g-card text-left" role="checkbox" aria-checked={checked} onClick={()=>toggleMergeIds(ids)} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0}}>{check(checked)}<span className="ts-12" style={{flex:1,minWidth:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.65}}>{date||"时间未指定"} · {g.length} 条 → {preview.length} 条<br/>{formatMemoryParagraphDisplay(preview[0], 100)}</span></button>;
+                        }):<p className="ts-12 text-secondary">未发现可以安全自动合并的完整拆分批次。可使用手动选择。</p>:ordered.length?ordered.map(e=><button key={e.id} className="g-card text-left" role="checkbox" aria-checked={mergePicked.has(e.id)} onClick={()=>toggleMergeIds([e.id])} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0}}>{check(mergePicked.has(e.id))}<span className="ts-12" style={{flex:1,minWidth:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.65}}>{memoryDateLabel(e)||`入库 ${relativeTime(e.createdAt)}`} · {e.content.length} 字符<br/>{formatMemoryParagraphDisplay(e, 140)}</span></button>):<p className="ts-12 text-secondary">没有可选的长期记忆。</p>}
                         {mergeEligible.length!==longTermEntries.length&&<p className="ts-12 text-secondary">部分记录的关联来源已删除，需先检查原记录，不参与合并。</p>}
                         <div className="mem-edit-footer"><span>已选 {mergeBefore||mergePicked.size} 条</span><span>{mergeChars} 字符 · 预计 {mergePreview.length} 条</span></div>
                         <button className="ui-btn ui-btn-primary mem-edit-save-btn" disabled={!mergePreview.length||mergeBefore<2} onClick={()=>setMergeConfirm(true)}>预览合并</button>
@@ -802,12 +803,7 @@ export function MemoryBankPage({
                                 </div>
                             </div>
                             <div className="ts-12 leading-[1.7]" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                                {expandedId === entry.id
-                                    ? entry.content
-                                    : entry.content.length > 100
-                                        ? entry.content.slice(0, 100) + "..."
-                                        : entry.content
-                                }
+                                {formatMemoryParagraphDisplay(entry, expandedId === entry.id ? undefined : 100)}
                             </div>
                         </div>
                     ))
@@ -846,7 +842,7 @@ export function MemoryBankPage({
         if(!selecting)return <MemoryTimeline events={events} userName={resolveUserIdentity(selectedCharId!)?.name||"用户"} activeTags={activeTimelineTags}/>;
         const groups=new Map<string,NativeTimelineEntry[]>();
         for(const e of events.filter(e=>(e.sourceApp!=="chat"||e.sourceDetail==="chat_offline")&&(!activeTimelineTags.size||activeTimelineTags.has(getMemoryEventSourceTag(e))))){const key=memorySelectionKey(e);groups.set(key,[...(groups.get(key)||[]),e]);}
-        return <div className="flex flex-col gap-2">{[...groups].map(([key,rows])=>{const e=rows[0],checked=pickedEntries.has(key);return <button type="button" key={key} className="g-card text-left" role="checkbox" aria-checked={checked} onClick={()=>setPickedEntries(prev=>{const next=new Set(prev);if(next.has(key))next.delete(key);else next.add(key);return next;})} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0,boxSizing:"border-box"}}><span aria-hidden="true" style={{flexShrink:0,display:"grid",placeItems:"center",width:20,height:20,borderRadius:"50%",border:"1px solid currentColor",background:checked?"var(--c-accent)":"transparent"}}>{checked&&<Check size={14}/>}</span><span className="ts-14" style={{whiteSpace:"pre-wrap",minWidth:0,flex:1,overflowWrap:"anywhere",textAlign:"left",fontWeight:400,lineHeight:1.65}}><small className="ts-12">{e.timestamp.slice(0,10)} · {getMemoryEventSourceTag(e)}{rows.length>1?` · ${rows.length} 条关联记录`:""}</small><br/>{[...rows].sort((a,b)=>a.timestamp.localeCompare(b.timestamp)).map(r=>r.content).join("\n\n")}</span></button>;})}</div>;
+        return <div className="flex flex-col gap-2">{[...groups].map(([key,rows])=>{const e=rows[0],checked=pickedEntries.has(key);return <button type="button" key={key} className="g-card text-left" role="checkbox" aria-checked={checked} onClick={()=>setPickedEntries(prev=>{const next=new Set(prev);if(next.has(key))next.delete(key);else next.add(key);return next;})} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0,boxSizing:"border-box"}}><span aria-hidden="true" style={{flexShrink:0,display:"grid",placeItems:"center",width:20,height:20,borderRadius:"50%",border:"1px solid currentColor",background:checked?"var(--c-accent)":"transparent"}}>{checked&&<Check size={14}/>}</span><span className="ts-14" style={{whiteSpace:"pre-wrap",minWidth:0,flex:1,overflowWrap:"anywhere",textAlign:"left",fontWeight:400,lineHeight:1.65}}><small className="ts-12">{e.timestamp.slice(0,10)} · {getMemoryEventSourceTag(e)}{rows.length>1?` · ${rows.length} 条关联记录`:""}</small><br/>{[...rows].sort((a,b)=>a.timestamp.localeCompare(b.timestamp)).map(memoryTimelineText).join("\n\n")}</span></button>;})}</div>;
     };
 
     // ── Detail View ──
@@ -1312,7 +1308,7 @@ export function MemoryBankPage({
                         color={BINDING_ACCENTS.api}
                         label="总结间隔"
                         desc="每 N 条事件自动触发总结"
-                        value={config.summarizationEventInterval ?? 50}
+                        value={config.summarizationEventInterval ?? DEFAULT_MEMORY_CONFIG.summarizationEventInterval}
                         min={10}
                         max={200}
                         step={10}
@@ -1323,7 +1319,7 @@ export function MemoryBankPage({
                         color={BINDING_ACCENTS.embedding}
                         label="核心记忆总结间隔"
                         desc="每 N 条长期记忆自动触发核心记忆总结"
-                        value={config.coreSummarizationInterval ?? 5}
+                        value={config.coreSummarizationInterval ?? DEFAULT_MEMORY_CONFIG.coreSummarizationInterval}
                         min={1}
                         max={20}
                         step={1}

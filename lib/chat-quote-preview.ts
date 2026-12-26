@@ -3,6 +3,16 @@ import { splitBilingualText } from "./bilingual-text";
 import { displayCallSpeech, originalCallSpeech } from "./call-transcript";
 
 import { formatCurrencyAmount, walletCurrency } from "./wallet-storage";
+import { chatCustomMoneyAmountLabel } from "./chat-custom-money";
+
+/** Kakao's opt-in is a CSS property, so a saved skin also works without its plugin. */
+export type KakaoQuoteSkin = "flat" | "glass";
+
+export function readKakaoQuoteSkin(host: HTMLElement): KakaoQuoteSkin | null {
+    const style = getComputedStyle(host);
+    if (style.getPropertyValue("--ii-kkt-chat-header").trim() !== "1") return null;
+    return style.getPropertyValue("--ii-kkt-flat-quote").trim() === "1" ? "flat" : "glass";
+}
 
 const labels: Record<string,string> = {
     video:"视频", red_packet:"红包", transfer:"转账", poke:"拍了拍", gift:"礼物",
@@ -32,7 +42,7 @@ export function chatQuotePreview(message: ChatMessage): string {
         case "transfer":
         case "payment_request": {
             const amount = typeof d?.amount === "number" && Number.isFinite(d.amount)
-                ? formatCurrencyAmount(d.amount, walletCurrency(d.currency)) : "";
+                ? chatCustomMoneyAmountLabel(d) ?? formatCurrencyAmount(d.amount, walletCurrency(d.currency)) : "";
             return tagged(labels[kind], [amount, d?.label].filter(Boolean).join(" · "));
         }
         case "audio": {

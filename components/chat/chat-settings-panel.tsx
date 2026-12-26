@@ -13,6 +13,7 @@ import {
     CHAT_INITIAL_VISIBLE_MESSAGE_COUNT,
     CHAT_LOAD_MORE_MESSAGE_COUNT,
     ChatSession,
+    isChatWalletSessionCommitBusy,
     clearChatSessionMessages,
     clearChatSessionToolHistory,
     saveChatSessions,
@@ -1003,7 +1004,9 @@ export function ChatSettingsPanel({
     };
 
     const handleClearHistory = () => {
-        clearChatSessionMessages(session.id);
+        if (isChatWalletSessionCommitBusy(session.id)) { alert("重回结算中，请稍后再试"); return; }
+        try { clearChatSessionMessages(session.id); }
+        catch (error) { alert(error instanceof Error ? error.message : "聊天记录未清空，请重试"); return; }
         setShowConfirmClear(false);
     };
 
@@ -1015,14 +1018,17 @@ export function ChatSettingsPanel({
     };
 
     const handleClearToolHistory = () => {
+        if (isChatWalletSessionCommitBusy(session.id)) { alert("重回结算中，请稍后再试"); return; }
         clearChatSessionToolHistory(session.id);
         onToolHistoryCleared?.();
         setShowConfirmClearTools(false);
     };
 
     const handleDeleteSession = () => {
+        if (isChatWalletSessionCommitBusy(session.id)) { alert("重回结算中，请稍后再试"); return; }
         if (offlineHistoryBusy) return;
-        removeChatSessionCompletely(session.id);
+        try { removeChatSessionCompletely(session.id); }
+        catch (error) { alert(error instanceof Error ? error.message : "会话未删除，请重试"); return; }
         setShowConfirmDeleteSession(false);
         onSessionDeleted?.();
     };
@@ -1198,7 +1204,7 @@ export function ChatSettingsPanel({
     const displayedSearchMessages = searchMode ? searchResults : searchHistoryMessages;
 
     return (
-        <PageShell title="聊天信息" onBack={onClose} className="absolute inset-0 z-[100]">
+        <PageShell systemSettings title="聊天信息" onBack={onClose} className="absolute inset-0 z-[100]">
             <div className="page-menu chat-info-menu">
                 {/* Basic Info & Search */}
                 <div className="menu-group">
@@ -1723,7 +1729,7 @@ export function ChatSettingsPanel({
                                 <span className="menu-label">角色语音快捷绑定</span>
                                 <span className="menu-desc">从已添加的语音方案中选择，同步到配置绑定</span>
                             </div>
-                            <select
+                            <select data-picker="inline"
                                 aria-label="角色语音快捷绑定"
                                 className="chat-user-voice-select"
                                 value={selectedCharacterVoiceId}
@@ -1754,7 +1760,7 @@ export function ChatSettingsPanel({
                             <span className="menu-label">通话时谁先开口</span>
                             <span className="menu-desc">{session.isGroup ? "群语音 · 对方先说时从参会角色中选一位" : "适用于此会话的语音和视频通话"}</span>
                         </div>
-                        <select
+                        <select data-picker="inline"
                             className="chat-user-voice-select"
                             value={firstSpeaker}
                             onChange={event => {
@@ -1859,9 +1865,9 @@ export function ChatSettingsPanel({
                     <KeyboardAutoSendDebounceItem sessionId={session.id} />
                     <button className="menu-item" onClick={() => setEditingCSS(true)}>
                         <ChatInfoIcon icon={Code} color={BINDING_ACCENTS.embedding} />
-                        <div className="menu-label-group"><span className="menu-label">自定义 CSS 样式</span><span className="menu-desc">{customCSS ? "本会话覆盖全局" : "跟随全局聊天室 CSS"}</span></div>
+                        <div className="menu-label-group"><span className="menu-label">自定义 CSS 样式</span><span className="menu-desc">{customCSS.trim() ? "仅使用本会话 CSS" : "跟随全局聊天室 CSS"}</span></div>
                         <div className="menu-right">
-                            {customCSS && <span className="menu-desc mr-1">已设置</span>}
+                            {customCSS.trim() && <span className="menu-desc mr-1">已设置</span>}
                             <ChevronRight size={16} />
                         </div>
                     </button>
@@ -2251,10 +2257,10 @@ export function ChatSettingsPanel({
             {editingCSS && (
                 <div style={{ position: "absolute", inset: 0, zIndex: 9999, background: "#ffffff" }}>
                 <div style={{ position: "absolute", inset: 0, background: "var(--c-page-body-bg)" }}>
-                    <PageShell title="自定义 CSS" onBack={() => setEditingCSS(false)}>
+                    <PageShell systemSettings title="自定义 CSS" onBack={() => setEditingCSS(false)}>
                         <div className="theme-section-page">
                             <p className="ts-13 text-[var(--c-text)] mb-3 leading-relaxed">
-                                支持 :root 变量和选择器，仅作用于本会话。
+                                支持 :root 变量和选择器，仅作用于本会话。填写后只使用本会话 CSS；清空后跟随全局聊天室 CSS。
                             </p>
                             <textarea
                                 className="ui-textarea font-mono ts-13 leading-relaxed flex-1"

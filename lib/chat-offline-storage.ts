@@ -141,6 +141,7 @@ export type ChatOfflineTurn = {
 };
 
 export type ChatOfflineProjectionEntry = {
+    displaySummary?: string;
     id: string;
     sessionId: string;
     groupSessionId?: string;
@@ -298,12 +299,12 @@ export function deleteChatOfflineTurnsFrom(sessionId: string, turnId: string): C
     return next;
 }
 
-function compactProjectionText(text: string, maxLen: number): string {
+function compactProjectionText(text: string, maxLen: number, preserveLines = false): string {
     const plain = text
         .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, " ")
         .replace(/<[^>]+>/g, " ")
         .replace(/[#>*_`-]+/g, " ")
-        .replace(/\s+/g, " ")
+        .replace(/\s+/g, space => preserveLines && /[\r\n]/.test(space) ? "\n" : " ")
         .trim();
     if (!plain) return "";
     return plain.length > maxLen ? `${plain.slice(0, maxLen)}...` : plain;
@@ -311,7 +312,7 @@ function compactProjectionText(text: string, maxLen: number): string {
 
 export function loadChatOfflineProjectionEntries(
     characterId: string,
-    options?: { afterTimestamp?: string; excludeSessionId?: string; summaryWatermark?: boolean },
+    options?: { includeDisplaySummaries?: boolean; afterTimestamp?: string; excludeSessionId?: string; summaryWatermark?: boolean },
 ): ChatOfflineProjectionEntry[] {
     const sessions = loadChatSessions().filter((session) => {
         if (session.isGroup) return session.participantIds?.includes(characterId);
@@ -353,6 +354,7 @@ export function loadChatOfflineProjectionEntries(
                 ...(session.isGroup ? { groupSessionId: session.id } : {}),
                 timestamp: turn.createdAt,
                 content: `[事件 ${ts}] ${summaryText}`,
+                ...(options?.includeDisplaySummaries && { displaySummary: compactProjectionText(turn.summary, 500, true) }),
             });
         }
     }

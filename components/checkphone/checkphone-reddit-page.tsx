@@ -1,5 +1,6 @@
 "use client";
 
+import { checkPhoneHistoricalDisplayDay, checkPhoneRecordDate, sortCheckPhoneRecords } from "@/lib/checkphone-record-date";
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
 import { useEffect, useMemo, useState, type UIEvent } from "react";
@@ -131,7 +132,7 @@ function RedditPostCard({ post }: { post: CheckPhoneRedditPost }) {
         <span className="cp-reddit-source-icon">r/</span>
         <div>
           <strong>{post.communityName}</strong>
-          <time>{formatRedditTime(post.createdAt)}</time>
+          <time>{checkPhoneHistoricalDisplayDay(post,post.createdAt) || formatRedditTime(post.createdAt)}</time>
         </div>
         <MoreHorizontal size={18} strokeWidth={2.2} aria-hidden="true" />
       </div>
@@ -175,7 +176,7 @@ function RedditCommentCard({ comment }: { comment: CheckPhoneRedditComment }) {
         <span className="cp-reddit-source-icon cp-reddit-source-icon--comment">u/</span>
         <div>
           <strong>{comment.communityName}</strong>
-          <time>{formatRedditTime(comment.createdAt)}</time>
+          <time>{checkPhoneHistoricalDisplayDay(comment,comment.createdAt) || formatRedditTime(comment.createdAt)}</time>
         </div>
         <MoreHorizontal size={18} strokeWidth={2.2} aria-hidden="true" />
       </div>
@@ -254,7 +255,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     setDebugRawOutput(null);
     setDebugSanitizedOutput(null);
@@ -313,6 +314,14 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
   }
 
   const payload = isRedditPayload(snapshot?.payload ?? null) ? snapshot?.payload ?? null : null;
+  const { posts, comments } = useMemo(() => {
+    const order = (item: { id: string; createdAt: string }) =>
+      checkPhoneRecordDate(checkPhoneHistoricalDisplayDay(item,item.createdAt) || item.createdAt).order;
+    return {
+      posts: sortCheckPhoneRecords(payload?.posts ?? [], order),
+      comments: sortCheckPhoneRecords(payload?.comments ?? [], order),
+    };
+  }, [payload]);
   const displayName = payload?.profile.name || character.name || "Redditor";
   const displayHandle = normalizeRedditHandle(payload?.profile.handle ?? "", displayName);
   const avatarInitial = getProfileInitial(displayName, displayHandle);
@@ -430,7 +439,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
 
             {selectedTab === "posts" && (
               <section className="cp-reddit-feed">
-                {payload.posts.map((post) => (
+                {posts.map((post) => (
                   historyTools.row("posts", post, <RedditPostCard key={post.id} post={post} />)
                 ))}
               </section>
@@ -438,7 +447,7 @@ export function CheckPhoneRedditPage({ character, onBack }: CheckPhoneRedditPage
 
             {selectedTab === "comments" && (
               <section className="cp-reddit-feed">
-                {payload.comments.map((comment) => (
+                {comments.map((comment) => (
                   historyTools.row("comments", comment, <RedditCommentCard key={comment.id} comment={comment} />)
                 ))}
               </section>

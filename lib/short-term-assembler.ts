@@ -85,7 +85,13 @@ export function fitContextText(text: string, budget: number): string {
     return low ? text.slice(0, Math.ceil(low / 2)) + notice + text.slice(text.length - Math.floor(low / 2)) : "[内容超出本轮预算]";
 }
 
+// Coordinates in the exact rendered event. Ephemeral, only requested by Moments;
+// no item contents are copied into provenance or saved in the memory store.
+type MomentBodySpan = {start:number; end:number; commentId?:string};
+
 export type NativeTimelineEntry = {
+    /** Only requested by the memory view. The prompt and source keys use content. */
+    displaySummary?: string;
     transient?: boolean;
     memoryEventGroup?: string;
     memoryCountGroup?: string;
@@ -104,6 +110,7 @@ export type NativeTimelineEntry = {
     timestamp: string; // ISO date
     content: string;   // formatted content for display / summarization
     momentsMeta?: NativeMomentMeta;
+    momentBodySpans?: MomentBodySpan[];
     shared?: boolean;
     sourceKeys?: string[];
     knownByCharacterIds?: string[];
@@ -160,6 +167,7 @@ export type UnifiedRecentItem =
         sourceApp: NativeTimelineEntry["sourceApp"];
         sourceTag: string;
         text: string;
+        momentBodySpans?: MomentBodySpan[];
     }
     | {
         kind: "history";
@@ -226,6 +234,8 @@ export function loadNativeTimeline(
     options?: {
         afterTimestamp?: string;
         summaryWatermark?: boolean;
+        trackMomentBodySpans?: boolean;
+        includeDisplaySummaries?: boolean;
         beforeTimestamp?: string;
         userName?: string;
         appId?: import("./settings-types").ContentAppId;
@@ -511,18 +521,18 @@ export function loadNativeTimeline(
     // ── Moments posts & comments (grouped by post) ──
     // Each post + its comments become ONE timeline entry.
     const posts = loadMomentPosts();
+    const after = options?.afterTimestamp;
+    const before = options?.beforeTimestamp;
+    const interactionInRange = (date: string) => (!after || date > after) && (!before || date <= before);
     for (const post of posts) {
+        if (before && post.createdAt > before) continue;
         if (!canCharacterSeeMomentPost(post, characterId)) continue;
         const isCharPost = post.authorId === characterId;
         const isUserPost = post.authorType === "user";
         const comments = getVisibleMomentCommentsForCharacter(post, characterId, loadMomentComments(post.id));
         const likes = getVisibleMomentLikesForCharacter(post, characterId, post.likes);
-        const filteredComments = options?.afterTimestamp
-            ? comments.filter(c => c.createdAt > options.afterTimestamp!)
-            : comments;
-        const filteredLikes = options?.afterTimestamp
-            ? likes.filter(like => like.createdAt > options.afterTimestamp!)
-            : likes;
+        const filteredComments = after || before ? comments.filter(c => interactionInRange(c.createdAt)) : comments;
+        const filteredLikes = after || before ? likes.filter(like => interactionInRange(like.createdAt)) : likes;
         const didCharacterLike = filteredLikes.some(like => like.authorType === "character" && like.authorId === characterId);
         const didCharacterComment = filteredComments.some(comment => comment.authorType === "character" && comment.authorId === characterId);
         const wasCharacterRepliedTo = filteredComments.some(comment => comment.replyToAuthorType === "character" && comment.replyToAuthorId === characterId);
@@ -546,9 +556,15 @@ export function loadNativeTimeline(
         const locationPart = post.location ? ` 📍${post.location}` : "";
         const photoMode = post.photoUseReferenceImage === true ? "使用参考图" : "不使用参考图";
         const photoPart = post.photoDescription ? `，[照片:${photoMode}:${post.photoDescription}]` : "";
-        const lines: string[] = [
-            `${postLabel} ${authorName}发了一条动态："${post.content}"${photoPart}${locationPart}`,
-        ];
+        const lines: string[] = [];
+        const spans: MomentBodySpan[] | undefined = options?.trackMomentBodySpans ? [] : undefined;
+        let offset=0;
+        const line=(prefix:string,body?:string,suffix="",commentId?:string)=>{
+            if (spans && body) spans.push({ start:offset+prefix.length,end:offset+prefix.length+body.length,commentId });
+            const value=prefix+(body??"")+suffix;
+            lines.push(value); offset+=value.length+1;
+        };
+        line(`${postLabel} ${authorName}发了一条动态："`,post.content,`"${photoPart}${locationPart}`);
         const structuredComments: NativeMomentComment[] = [];
 
         const resolveLikeName = (like: typeof filteredLikes[number]): string => {
@@ -560,7 +576,7 @@ export function loadNativeTimeline(
 
         const likeNames = filteredLikes.map(resolveLikeName).filter(Boolean);
         if (likeNames.length > 0) {
-            lines.push(`♡ 点赞：${likeNames.join("，")}`);
+            line(`♡ 点赞：${likeNames.join("，")}`);
         }
 
         // Resolve comment author name
@@ -589,12 +605,12 @@ export function loadNativeTimeline(
         for (const thread of threads) {
             const rootName = resolveCommentName(thread.root);
             const rootTs = timeAware ? formatPromptTimestamp(thread.root.createdAt, timestampOptions) : "";
-            lines.push(`💬 ${rootTs ? `${rootTs} ` : ""}${rootName}评论："${thread.root.content}"`);
+            line(`💬 ${rootTs ? `${rootTs} ` : ""}${rootName}评论："`,thread.root.content,'"',thread.root.id);
             for (const reply of thread.replies) {
                 const replyName = resolveCommentName(reply);
                 const replyTarget = resolveReplyTarget(reply);
                 const replyTs = timeAware ? formatPromptTimestamp(reply.createdAt, timestampOptions) : "";
-                lines.push(`  ↳ ${replyTs ? `${replyTs} ` : ""}${replyName}→${replyTarget || rootName}："${reply.content}"`);
+                line(`  ↳ ${replyTs ? `${replyTs} ` : ""}${replyName}→${replyTarget || rootName}："`,reply.content,'"',reply.id);
             }
         }
 
@@ -622,6 +638,7 @@ export function loadNativeTimeline(
             postAuthorType,
             timestamp: eventTimestamp,
             content: lines.join("\n"),
+            ...(spans && {momentBodySpans:spans}),
             momentsMeta: {
                 author: authorName,
                 content: post.content,
@@ -639,6 +656,7 @@ export function loadNativeTimeline(
     }
     // ── Story projections ──
     const storyEntries = loadStoryProjectionEntries(characterId, {
+        includeDisplaySummaries: options?.includeDisplaySummaries,
         afterTimestamp: options?.afterTimestamp,
         userName,
         charName,
@@ -646,6 +664,7 @@ export function loadNativeTimeline(
     for (const storyEntry of storyEntries) {
         entries.push({
             id: storyEntry.id,
+            ...(storyEntry.displaySummary && { displaySummary: storyEntry.displaySummary }),
             shared: (storyEntry.participantIds?.filter(id => loadCharacters().some(c => c.id === id)).length || 0) > 1,
             sourceApp: "story",
             sourceDetail: "story",
@@ -661,6 +680,7 @@ export function loadNativeTimeline(
 
     // ── Offline chat projections ──
     const offlineEntries = loadChatOfflineProjectionEntries(characterId, {
+        includeDisplaySummaries: options?.includeDisplaySummaries,
         afterTimestamp: options?.afterTimestamp,
         excludeSessionId: options?.excludeOfflineSessionId,
         summaryWatermark: options?.summaryWatermark,
@@ -668,6 +688,7 @@ export function loadNativeTimeline(
     for (const offlineEntry of offlineEntries) {
         entries.push({
             id: offlineEntry.id,
+            ...(offlineEntry.displaySummary && { displaySummary: offlineEntry.displaySummary }),
             sourceApp: "chat",
             sourceDetail: "chat_offline",
             sessionId: offlineEntry.sessionId,
@@ -1094,6 +1115,8 @@ export function prepareShortTermContext(
         beforeTimestamp?: string;
         /** 只读取该时间之后的跨应用最近事件；剧情分线用它隔离创建前的短期记忆。 */
         afterTimestamp?: string;
+        /** Historical views must not read live activity state. */
+        excludeTransient?: boolean;
         timeAware?: boolean;
         promptTimestampOptions?: PromptTimestampOptions;
         /** Optional per-call cap. SMS uses this to keep short-message history lean even when global memory budgets are very large. */
@@ -1111,6 +1134,7 @@ export function prepareShortTermContext(
     let timeline = loadNativeTimeline(characterId, {
         userName: options?.userName,
         appId: appId as import("./settings-types").ContentAppId,
+        trackMomentBodySpans: appId === "moments",
         excludeOfflineSessionId: options?.excludeOfflineSessionId,
         excludeSmsThreadId: options?.excludeSmsThreadId,
         afterTimestamp: options?.afterTimestamp,
@@ -1120,21 +1144,28 @@ export function prepareShortTermContext(
     });
 
     const memConfig = loadMemoryConfig();
-    const paused=appId!=='netflix'?netflixPausedContext(characterId):null;
+    const paused=appId!=='netflix' && !options?.excludeTransient ? netflixPausedContext(characterId):null;
     if(paused?.id)timeline.push({...paused,sourceApp:'netflix',sourceDetail:'netflix',transient:true});
     if (options?.additionalTimelineEntries?.length) {
         timeline.push(...options.additionalTimelineEntries);
         timeline.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
     }
     timeline = filterTimelineByAllowedSources(timeline, memConfig.shortTermAllowedSources);
+    if (options?.excludeTransient) timeline = timeline.filter(entry => !entry.transient && (!options.afterTimestamp || entry.timestamp > options.afterTimestamp));
     if (options?.beforeTimestamp) timeline = timeline.filter(entry => (entry.recordedAt || entry.timestamp) <= options.beforeTimestamp!);
 
+    // A turn being regenerated is still in storage until its replacement succeeds.
+    // Omit it from world-book activation as well as from visible recent history.
+    if (options?.excludeEntryIds?.length) {
+        const excluded = new Set(options.excludeEntryIds);
+        timeline = timeline.filter(entry => !excluded.has(entry.id));
+    }
     // Activation context: full timeline for keyword matching (not truncated)
     const wbActivationContext = timeline.slice(-10).map(e => e.content).join("\n");
     const budget = options?.tokenBudgetOverride ?? memConfig.shortTermTokenBudget;
     const currentTag = getFeatureTag(appId);
     const history = (options?.history ?? []).filter(m => !options?.beforeTimestamp || m.createdAt <= options.beforeTimestamp).map(m => ({...m, content: fitContextText(m.content, budget > 0 ? Math.max(1,budget - 4) : 0)}));
-    const suppliedIds = new Set([...history.map(m => m.id), ...(options?.excludeEntryIds || [])]);
+    const suppliedIds = new Set(history.map(m => m.id));
     timeline = timeline.filter(e => !suppliedIds.has(e.id));
     const characterName = loadCharacters().find(c => c.id === characterId)?.name ?? "角色";
     const wrapsCurrentHistory = appId === "netflix" || appId === "chat" || appId === "sms" || appId === "group_chat" || appId === "story" || appId === "vn" || appId === "adventure";
@@ -1230,7 +1261,10 @@ export function prepareShortTermContext(
         | { kind: "entry"; timestamp: string; tokens: number; entryId: string; sourceTag: string }
         | { kind: "history"; timestamp: string; tokens: number; msgIdx: number };
 
-    for (const block of raw) block.entries = block.entries.map(e => ({...e, rawVersion: memoryEventVersion(e), content: fitContextText(e.content, budget > 0 ? Math.max(1,budget - 4) : 0)}));
+    for (const block of raw) block.entries = block.entries.map(e => {
+        const content=fitContextText(e.content, budget > 0 ? Math.max(1,budget - 4) : 0);
+        return {...e, rawVersion:memoryEventVersion(e),content,...(e.momentBodySpans && content!==e.content && {momentBodySpans:undefined})};
+    });
     const pool: PoolItem[] = [];
     const entryMeta = new Map<string, { entry: NativeTimelineEntry; sourceTag: string }>();
     for (const r of raw) {
@@ -1307,6 +1341,7 @@ export function prepareShortTermContext(
                 sourceApp: meta.entry.sourceApp,
                 sourceTag: meta.sourceTag,
                 text: meta.entry.content,
+                ...(meta.entry.momentBodySpans && {momentBodySpans:meta.entry.momentBodySpans}),
                 entryId: meta.entry.id,
                 rawKey: timelineEntryKey(meta.entry), rawVersion: memoryEventVersion(meta.entry), daily: isAutomaticMemoryEvent(meta.entry),
                 memoryEventGroup:meta.entry.memoryEventGroup,memoryCountGroup:meta.entry.memoryCountGroup,memoryStream: meta.entry.memoryStream, memorySide: meta.entry.memorySide, memoryUnits: meta.entry.memoryUnits,

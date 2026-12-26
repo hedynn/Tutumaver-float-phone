@@ -1,4 +1,6 @@
+import { afterChatCommit, type ChatRetry } from "./chat-retry";
 import { loadWalletState, getWalletVisibleCurrencies, getWalletCurrencyBalance, formatCurrencyAmount } from "./wallet-storage";
+import { chatCustomMoneyPrompt } from "./chat-custom-money";
 import { MUSIC_SHARE_FORMAT_INSTRUCTION } from "./music-share-format";
 import { offlineSpeechInstruction } from "./offline-dialogue";
 import { loadChatOfflineSceneState } from "./chat-offline-storage";
@@ -41,6 +43,7 @@ import {
     appendEmptyGenerateGuardMessage,
     applyCustomPromptProfileToPreset,
     stripOnlineThinkingTag,
+    extractOnlineThinkingTag,
     stripPresetTexts,
     type ChatCompletionCallbacks,
     type NativeChatToolBundle,
@@ -280,6 +283,7 @@ export function buildEditableGroupRoundText(
  * Shared prompt builder for group chat — used by both generate and preview.
  */
 export type GroupChatPromptBuildOptions = {
+    retry?: ChatRetry;
     appTags?: string[];
     callFormatInstruction?: string;
     excludeOfflineSessionId?: string;
@@ -381,7 +385,7 @@ async function buildGroupChatPromptMessages(
             coreMemories,
             longTermMemories,
             memoryRecallEntries,
-            currentStateValues: getLatestCharacterStateValues(charId),
+            currentStateValues: getLatestCharacterStateValues(charId, { before: options?.retry?.first }),
         };
     });
 
@@ -512,7 +516,12 @@ async function buildGroupChatPromptMessages(
     });
     if (!promptProfile && activeAppTags.includes("group_chat")) {
         llmMessages.push({role:"system",content:MUSIC_SHARE_FORMAT_INSTRUCTION});
-        llmMessages.push({role:"system",content:"红包和转账金额必须标实际ISO币种，不默认人民币；转账必须指明真实收款成员。红包总额至少覆盖份数所需的最小货币单位。各成员实际可用钱包：\\n"+members.map(m=>{const w=loadWalletState(m.character.id);return m.character.name+'：'+getWalletVisibleCurrencies(w).map(c=>c+' '+formatCurrencyAmount(getWalletCurrencyBalance(w,c),c)).join('；');}).join('\\n')});
+        const groupWalletContext=members.map(({character})=>{
+            const wallet=loadWalletState(character.id);
+            const fiat=getWalletVisibleCurrencies(wallet).map(c=>c+' '+formatCurrencyAmount(getWalletCurrencyBalance(wallet,c),c)).join('；');
+            return [character.name+'：'+fiat,chatCustomMoneyPrompt(wallet,true)].filter(Boolean).join('。');
+        }).join('\n');
+        llmMessages.push({role:"system",content:"使用法币时，红包和转账金额必须标实际ISO币种，不默认人民币；使用自定义货币时按该成员的有效钱包标识生成。转账必须指明唯一真实收款成员。红包总额至少覆盖份数所需的最小货币单位。各成员实际可用钱包（只能使用自己的钱包）：\n"+groupWalletContext});
     }
     if (promptProfile?.output === "plain_text") {
         llmMessages.push({
@@ -576,7 +585,7 @@ async function buildGroupChatPromptMessages(
     if (callKnowledge) llmMessages.push({ role: "system", content: callKnowledge });
     if (options?.activeCall) llmMessages.push({ role: "system", content: groupCallInstruction(options.activeCall, members.map(m => ({ id:m.character.id, name:m.character.name }))) });
     if(!isOfflineMode&&!options?.callFormatInstruction&&!promptProfile&&activeAppTags.includes("group_chat")&&!activeAppTags.some(t=>t==="voice"||t==="video")){const face=faceToFaceInstruction(loadChatSessions().find(s=>s.id===session.id)??session);if(face)llmMessages.push({role:"system",content:face});}
-    appendEmptyGenerateGuardMessage(llmMessages, config, publicHistory);
+    if (!options?.retry) appendEmptyGenerateGuardMessage(llmMessages, config, publicHistory);
 
     return { llmMessages, config, preset, regexes, nameToId, memberNames, enabledTools, userName, appTags: activeAppTags };
 }
@@ -636,9 +645,10 @@ async function runNativeGroupToolLoop(params: {
     enabledTools: ReturnType<typeof getEnabledTools>;
     userName: string;
     appTags: string[];
+    draftOptions?: { recoverLocalDraft: true; groupMemberNames: readonly string[] };
     signal?: AbortSignal;
     callbacks?: ChatCompletionCallbacks;
-}): Promise<string> {
+}): Promise<{ text: string; recoveredDraft?: string }> {
     const { session, llmMessages, config, preset, regexes, nameToId, memberNames, enabledTools, appTags, signal, callbacks } = params;
     const MAX_TOOL_ROUNDS = 5;
     const onlineThinkingEnabled = preset?.online_thinking_enabled === true;
@@ -658,6 +668,7 @@ async function runNativeGroupToolLoop(params: {
     const meta = { characterName: `群聊:${session.groupName || "群聊"}`, userName: params.userName };
     const expandableSourceKeys = new Set(enabledTools.filter(tool => !isNativeSingleTool(tool)).map(nativeToolSourceKey));
     let finalRawOutput = "";
+    let finalRecoveredDraft: string | undefined;
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
         let result: Awaited<ReturnType<typeof sendLLMToolRequest>>;
@@ -667,10 +678,12 @@ async function runNativeGroupToolLoop(params: {
                 result = await sendLLMToolStreamRequest(config, preset, requestMessages, nativeBundle.definitions, regexes, meta, {
                     appId: "group_chat",
                     appTags,
+                    ...params.draftOptions,
                     debugSessionId: session.id,
                     signal,
                 }, {
                     onDelta: (text) => callbacks?.onStreamDelta?.(text),
+                    onPreviewReset: callbacks?.onStreamPreviewReset,
                     // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
                     // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                     onReasoningDelta: onlineThinkingEnabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
@@ -679,6 +692,7 @@ async function runNativeGroupToolLoop(params: {
                 result = await sendLLMToolRequest(config, preset, requestMessages, nativeBundle.definitions, regexes, meta, {
                     appId: "group_chat",
                     appTags,
+                    ...params.draftOptions,
                     debugSessionId: session.id,
                     signal,
                 });
@@ -696,7 +710,7 @@ async function runNativeGroupToolLoop(params: {
         // 线上思维链标签解析：开启时每轮从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
         let displayContent = result.content;
         if (onlineThinkingEnabled) {
-            const tagThinking = extractThinkingTag(displayContent, onlineThinkingTag);
+            const tagThinking = extractOnlineThinkingTag(displayContent, onlineThinkingTag);
             if (tagThinking) callbacks?.onReasoning?.(tagThinking);
             displayContent = stripOnlineThinkingTag(displayContent, onlineThinkingTag);
         }
@@ -709,6 +723,7 @@ async function runNativeGroupToolLoop(params: {
             // 标签解析开启时已用标签思维链覆盖，此处不再重复喂原生
             if (result.reasoning && !onlineThinkingEnabled) callbacks?.onReasoning?.(result.reasoning);
             finalRawOutput = displayContent;
+            finalRecoveredDraft = result.recoveredDraft;
             break;
         }
 
@@ -716,7 +731,8 @@ async function runNativeGroupToolLoop(params: {
         await callbacks?.onNativeToolAssistantTurn?.({
             content: displayContent,
             rawContent: displayContent,
-            reasoning: onlineThinkingEnabled ? (extractThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
+            reasoning: onlineThinkingEnabled ? (extractOnlineThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
+            recoveredDraft: result.recoveredDraft,
             openRouterReasoningDetails: onlineThinkingEnabled ? undefined : result.openRouterReasoningDetails,
             toolCalls: result.toolCalls,
         });
@@ -823,7 +839,7 @@ async function runNativeGroupToolLoop(params: {
         requestMessages.push({
             role: "assistant",
             content: assistantForToolContext,
-            reasoning: onlineThinkingEnabled ? (extractThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
+            reasoning: onlineThinkingEnabled ? (extractOnlineThinkingTag(result.content, onlineThinkingTag) || undefined) : result.reasoning,
             openRouterReasoningDetails: onlineThinkingEnabled ? undefined : result.openRouterReasoningDetails,
             toolCalls: result.toolCalls,
         });
@@ -858,8 +874,16 @@ async function runNativeGroupToolLoop(params: {
         }
     }
 
-    return finalRawOutput;
+    return { text: finalRawOutput, recoveredDraft: finalRecoveredDraft };
 }
+
+export type GroupChatCompletionPart = {
+    characterId: string;
+    characterName: string;
+    responseText: string;
+    /** One local display record per generation, not a speaker's status or text. */
+    recoveredDraft?: string;
+};
 
 /**
  * Single API call group chat generation.
@@ -869,18 +893,25 @@ export async function generateGroupChatCompletion(
     session: ChatSession,
     history: ChatMessage[],
     callbacks?: ChatCompletionCallbacks,
-    options?: GroupChatPromptBuildOptions & { signal?: AbortSignal; skipMemorySummarization?: boolean },
-): Promise<{ characterId: string; characterName: string; responseText: string }[]> {
+    options?: GroupChatPromptBuildOptions & { signal?: AbortSignal; skipMemorySummarization?: boolean; recoverOnlineDraft?: boolean },
+): Promise<GroupChatCompletionPart[]> {
     const { llmMessages, config, preset, regexes, nameToId, memberNames, enabledTools, userName, appTags } = await buildGroupChatPromptMessages(session, history, {
         appTags: options?.appTags,
         callFormatInstruction: options?.callFormatInstruction,
-        disableTools: options?.disableTools,
+        retry: options?.retry,
+        excludeRecentEntryIds: options?.retry?.excludedIds ?? options?.excludeRecentEntryIds,
+        disableTools: !!options?.retry || options?.disableTools,
         promptProfile: options?.promptProfile,
         apiConfigId: options?.apiConfigId,
         directorInstruction: options?.directorInstruction,
         activeCall: options?.activeCall,
     });
     const faceForParse = session.faceToFaceEnabled && !session.isSpectator && !options?.promptProfile && !options?.callFormatInstruction && appTags.includes("group_chat") && !appTags.some(tag => ["offline","voice","video"].includes(tag)) ? {actions:!!session.faceToFaceActions} : undefined;
+    // Only the main online chat surface opts in. Story mini-phone, custom
+    // app results and call responses keep their previous parser behavior.
+    const draftOptions = options?.recoverOnlineDraft && session.isGroup && !options.callFormatInstruction && !options.activeCall && !options.promptProfile
+        && !appTags.some(tag => ["offline", "voice", "video"].includes(tag))
+        ? { recoverLocalDraft: true as const, groupMemberNames: memberNames } : undefined;
     // A manually summoned video call may include one temporary camera frame.
     // Only attach it when image recognition is explicitly enabled.
     // Do not save this frame to the group message history.
@@ -896,12 +927,13 @@ export async function generateGroupChatCompletion(
     const MAX_TOOL_ROUNDS = 5;
     const meta = { characterName: `群聊:${session.groupName || "群聊"}` };
     let finalRawOutput = "";
+    let finalRecoveredDraft: string | undefined;
     // 线上思维链标签解析：预设开启时从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
     const onlineThinkingEnabled = preset?.online_thinking_enabled === true;
     const onlineThinkingTag = preset?.online_thinking_tag?.trim() || "thinking";
 
     if (nativeToolProtocolForConfig(config) && enabledTools.length > 0) {
-        finalRawOutput = await runNativeGroupToolLoop({
+        const final = await runNativeGroupToolLoop({
             session,
             llmMessages,
             config,
@@ -912,9 +944,12 @@ export async function generateGroupChatCompletion(
             enabledTools,
             userName,
             appTags,
+            draftOptions,
             signal: options?.signal,
             callbacks,
         });
+        finalRawOutput = final.text;
+        finalRecoveredDraft = final.recoveredDraft;
     } else {
 
     const findInsertIdx = () => {
@@ -926,29 +961,35 @@ export async function generateGroupChatCompletion(
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
         let filteredOutput: string;
+        let recoveredDraft: string | undefined;
         try {
             if (isSessionStreamingEnabled(session, true)) {
                 let streamReasoning = "";
                 const streamResult = await sendLLMStreamRequest(config, preset, llmMessages, regexes, meta, {
                     appId: "group_chat",
                     appTags,
+                    ...draftOptions,
                     debugSessionId: session.id,
                     signal: options?.signal,
                 }, {
                     onDelta: (text) => callbacks?.onStreamDelta?.(text),
+                    onPreviewReset: callbacks?.onStreamPreviewReset,
                     // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
                     // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                     onReasoningDelta: onlineThinkingEnabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
                 });
                 filteredOutput = streamResult.content;
+                recoveredDraft = streamResult.recoveredDraft;
             } else {
                 filteredOutput = await sendLLMRequest(config, preset, llmMessages, regexes, meta, {
                     appId: "group_chat",
                     appTags,
+                    ...draftOptions,
                     debugSessionId: session.id,
                     signal: options?.signal,
                     // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                     onReasoning: onlineThinkingEnabled ? undefined : callbacks?.onReasoning,
+                    onRecoveredDraft: draft => { recoveredDraft = draft; },
                 });
             }
         } catch (err) {
@@ -963,20 +1004,21 @@ export async function generateGroupChatCompletion(
 
         // 线上思维链标签解析：开启时每轮从正文提取 <tag> 思维链（覆盖原生），并剥离标签后再做后续解析
         if (onlineThinkingEnabled) {
-            const tagThinking = extractThinkingTag(filteredOutput, onlineThinkingTag);
+            const tagThinking = extractOnlineThinkingTag(filteredOutput, onlineThinkingTag);
             if (tagThinking) callbacks?.onReasoning?.(tagThinking);
             filteredOutput = stripOnlineThinkingTag(filteredOutput, onlineThinkingTag);
         }
         // 剔除预设配置的文本片段（<思考结束> 等残留标签），不进入消息/提示词
         filteredOutput = stripPresetTexts(filteredOutput, preset);
 
-        const toolFetches = parseToolFetches(filteredOutput);
-        const { toolCalls } = parseToolCalls(filteredOutput);
+        const toolFetches = options?.retry ? [] : parseToolFetches(filteredOutput);
+        const { toolCalls } = options?.retry ? { toolCalls: [] } : parseToolCalls(filteredOutput);
         const assistantForToolContext = stripStateAndInnerForPrompt(filteredOutput);
 
         if (toolFetches.length === 0 && toolCalls.length === 0) {
             throwIfAborted(options?.signal);
             finalRawOutput = filteredOutput;
+            finalRecoveredDraft = recoveredDraft;
             break;
         }
 
@@ -998,6 +1040,7 @@ export async function generateGroupChatCompletion(
                     }, {
                         responseBatchId,
                         rawResponseText: r.responseText,
+                        recoveredDraft,
                     });
                     const directiveText = extractTextToolDirectiveText(r.responseText);
                     if (directiveText) {
@@ -1102,39 +1145,46 @@ export async function generateGroupChatCompletion(
 
             if (round === MAX_TOOL_ROUNDS - 1) {
                 try {
+                    let lastRecoveredDraft: string | undefined;
                     if (isSessionStreamingEnabled(session, true)) {
                         let streamReasoning = "";
                         const streamFinal = await sendLLMStreamRequest(config, preset, llmMessages, regexes, meta, {
                             appId: "group_chat",
                             appTags,
+                            ...draftOptions,
                             debugSessionId: session.id,
                             signal: options?.signal,
                         }, {
                             onDelta: (text) => callbacks?.onStreamDelta?.(text),
+                            onPreviewReset: callbacks?.onStreamPreviewReset,
                             // 流式下 onReasoningDelta 是单段增量：累积后再喂 onReasoning（保持整段请求语义）
                             // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                             onReasoningDelta: onlineThinkingEnabled ? undefined : (text) => { streamReasoning += text; callbacks?.onReasoning?.(streamReasoning); },
                         });
                         finalRawOutput = streamFinal.content;
+                        lastRecoveredDraft = streamFinal.recoveredDraft;
                     } else {
                         finalRawOutput = await sendLLMRequest(config, preset, llmMessages, regexes, meta, {
                             appId: "group_chat",
                             appTags,
+                            ...draftOptions,
                             debugSessionId: session.id,
                             signal: options?.signal,
                             // 预设开启「线上标签解析」时不透传原生思维链（改由下方标签提取）
                             onReasoning: onlineThinkingEnabled ? undefined : callbacks?.onReasoning,
+                            onRecoveredDraft: draft => { lastRecoveredDraft = draft; },
                         });
                     }
                     throwIfAborted(options?.signal);
                     // 线上思维链标签解析：开启时从正文提取 <tag> 思维链并剥离标签
                     if (onlineThinkingEnabled) {
-                        const tagThinking = extractThinkingTag(finalRawOutput, onlineThinkingTag);
+                        const tagThinking = extractOnlineThinkingTag(finalRawOutput, onlineThinkingTag);
                         if (tagThinking) callbacks?.onReasoning?.(tagThinking);
                         finalRawOutput = stripOnlineThinkingTag(finalRawOutput, onlineThinkingTag);
                     }
                     // 剔除预设配置的文本片段（<思考结束> 等残留标签）
                     finalRawOutput = stripPresetTexts(finalRawOutput, preset);
+                    finalRecoveredDraft = lastRecoveredDraft;
                 } catch {
                     throwIfAborted(options?.signal);
                     /* use last output */
@@ -1148,18 +1198,18 @@ export async function generateGroupChatCompletion(
     throwIfAborted(options?.signal);
     const parsed = parseGroupChatResponse(finalRawOutput, nameToId, faceForParse);
 
-    const finalResults: typeof parsed = [];
+    const finalResults: GroupChatCompletionPart[] = [];
     for (const r of parsed) {
         if(r.characterId===FACE_SCENE_ID){finalResults.push(r);continue;}
         const { cleanText, actions } = parseActionTags(r.responseText);
         if (actions.length > 0) {
             throwIfAborted(options?.signal);
-            dispatchActions(actions, {
+            afterChatCommit(options?.retry, () => dispatchActions(actions, {
                 characterId: r.characterId,
                 sessionId: session.id,
                 sourceEngine: "group_chat",
                 signal: options?.signal,
-            }).catch(err => console.warn("[GroupChat] Action dispatch failed:", err));
+            }).catch(err => console.warn("[GroupChat] Action dispatch failed:", err)));
         }
         if (cleanText.trim()) {
             finalResults.push({ ...r, responseText: cleanText });
@@ -1167,6 +1217,9 @@ export async function generateGroupChatCompletion(
     }
 
 
+    if (finalRecoveredDraft && finalResults.length > 0) {
+        finalResults[0] = { ...finalResults[0], recoveredDraft: finalRecoveredDraft };
+    }
     return finalResults;
 }
 

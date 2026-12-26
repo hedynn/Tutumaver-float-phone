@@ -37,7 +37,7 @@ assert.deepEqual(slip.resolveFuelReceiptHeading({ type: "fuel" }, "Bay Energy | 
 assert.deepEqual(slip.resolveFuelReceiptHeading({ type: "fuel", station: "东城站" }, "海湾能源（环城北加油站）"), { heading: "东城站", issuer: "" });
 
 const characters = ["single", "batch"].map((id) => ({ id, name: id, persona: "通勤驾驶" }));
-const settings = {
+const settings = {loadWorldBooks:()=>[],
   loadBindingConfig: () => ({ globalDefaults: { userIdentityId: "u" } }),
   loadUserIdentities: () => [{ id: "u", name: "User" }],
   resolveUserIdentity: () => ({ id: "u", name: "User" }),
@@ -48,11 +48,11 @@ const kv = { kvGet: (k) => memory.get(k) || null, kvSet: (k, v) => memory.set(k,
 global.window = { dispatchEvent() {} };
 global.CustomEvent = class {};
 const rules = load("lib/wallet-fixed-rules.ts");
-const storage = load("lib/wallet-storage.ts", {
+const storage = load("lib/wallet-storage.ts", {"./wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),
   "./wallet-slip": slip, "./wallet-bank-labels": load("lib/wallet-bank-labels.ts"),
   "./wallet-fixed-rules": rules, "./kv-db": kv, "./settings-storage": settings,
 });
-const { WalletTransactionReceipt } = load("components/chat/wallet-transaction-receipt.tsx", {
+const { WalletTransactionReceipt } = load("components/chat/wallet-transaction-receipt.tsx", {"@/lib/wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),
   "@/lib/wallet-slip": slip, "@/lib/wallet-storage": storage,
   "@/lib/bilingual-text": load("lib/bilingual-text.ts"),
   "@/components/checkphone/checkphone-bilingual-text": {
@@ -63,7 +63,7 @@ const when = new Date(Date.now() - 3000).toISOString();
 const entry = { title: "通勤加油", detail: "返程前加注汽油", category: "交通出行", currency: "CNY", amount: 412.6, direction: "expense", createdAt: when, receipt: fuel };
 const response = JSON.stringify({ baseAmount: 2000, entries: [entry] });
 const calls = [];
-const life = load("lib/wallet-life-generation.ts", {
+const life = load("lib/wallet-life-generation.ts", {"./wallet-custom-currency":load("lib/wallet-custom-currency.ts",{"./wallet-slip":load("lib/wallet-slip.ts",{})}),"./llm-prompt-assembler":{isWorldBookEntryActivated(){throw Error("Unexpected worldbook activation in unbound fixture");}},
   "./wallet-slip": slip, "./wallet-storage": storage, "./wallet-fixed-rules": rules, "./settings-storage": settings,
   "./character-storage": { loadCharacters: () => characters },
   "./chat-storage": { loadChatSessions: () => [], loadChatMessages: () => [], getChatMessagePreview: () => "" },
@@ -74,6 +74,9 @@ const life = load("lib/wallet-life-generation.ts", {
 });
 
 function testPrompt(prompt) {
+  assert.match(prompt, /必填的中文记录说明/);
+  assert.match(prompt, /差旅报销入账用 income/);
+  assert.match(prompt, /买入用 expense，卖出用 income/);
   assert.ok(prompt.includes('"fuel":{"issuer":"加油品牌或经营单位","station":"加油站点","grade":"油品","volume":"加注量","pump":"油枪号","method":"支付方式"}'));
   assert.match(prompt, /未知则省略，不从实付金额推算升数、油价/);
 }
@@ -106,12 +109,13 @@ function render(transaction) {
     assert.equal(tx.amount, -412.6);
     assert.equal(tx.createdAt, when);
     const html = render(tx);
-    for (const text of [...Object.values(fuel).slice(1), "加油交易凭条", "实付合计", "日常账户", "−¥412.60", "交易单号", "返程前加注汽油"]) {
+    for (const text of [...Object.values(fuel).slice(1), "记录说明", "实付合计", "日常账户", "−¥412.60", "交易单号", "返程前加注汽油"]) {
       assert.ok(html.includes(text), text);
     }
     assert.ok(html.includes(new Date(when).toLocaleString("zh-CN", { hour12: false })));
     assert.match(html, /class="receipt-barcode bar"/);
-    assert.ok(html.indexOf("实付合计") < html.indexOf("支付方式"));
+    assert.ok(html.indexOf("支付方式") < html.indexOf("实付合计"));
+    assert.match(html,/class="shopmark"/);
     assert.equal((html.match(/海湾能源/g) || []).length, 1);
     const legacy = { ...tx, title: "海湾能源（环城北加油站）", receipt: { type: "fuel", grade: "95号汽油" } };
     const legacyHtml = render(legacy);

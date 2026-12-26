@@ -24,11 +24,6 @@ function resolveDistDir() {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   typedRoutes: true,
-  // Release webpack's heap before checking types on this preview only.
-  ...(process.env.VERCEL_ENV === "preview" &&
-      process.env.VERCEL_GIT_COMMIT_REF === "preview/ios-settings-theme-20261221"
-    ? { experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true, cpus: 1 } }
-    : {}),
   outputFileTracingRoot: projectRoot,
   distDir: resolveDistDir(),
   eslint: {

@@ -17,16 +17,25 @@ import type {
 import { generateCheckPhoneMessages } from "@/lib/checkphone-engine";
 import { clearPhoneSnapshot, loadPhoneSnapshot, savePhoneSnapshot } from "@/lib/checkphone-storage";
 import { formatChatUiTime } from "@/lib/chat-time";
+import { checkPhoneRecordDate } from "@/lib/checkphone-record-date";
 import { checkPhoneSmsDisplay, mergeSmsIntoCheckPhone } from "@/lib/sms-checkphone";
 import { SMS_EVENT } from "@/lib/sms-storage";
 import { CheckPhoneDebugErrorCard } from "./checkphone-debug-error-card";
-import { normalizeBilingualTextInput, splitBilingualText } from "@/lib/bilingual-text";
+import { normalizeBilingualTextInput } from "@/lib/bilingual-text";
+import { splitCheckPhoneBilingualDisplay } from "@/lib/checkphone-bilingual-display";
 
 type CheckPhoneMessagesPageProps = {
   character: Character;
   onBack: () => void;
 };
 
+function formatMessageTime(label: string, referenceIso?:string) {
+  const date=checkPhoneRecordDate(label,referenceIso);
+  // Keep date-only values date-only; a yearless legacy date must not be interpreted
+  // by Date.parse as 2001 or shifted from UTC midnight into yesterday.
+  if (!/\d{1,2}:\d{2}/.test(label) || /^\d{1,2}[-/.月]\d{1,2}/.test(label.trim())) return date.label;
+  return formatChatUiTime(label) || date.label;
+}
 function getThreadKindLabel(kind: CheckPhoneMessageThread["kind"]): string {
   switch (kind) {
     case "verification":
@@ -44,7 +53,7 @@ function getThreadKindLabel(kind: CheckPhoneMessageThread["kind"]): string {
 
 function getMessagesListPlainText(text: string): string {
   const normalized = normalizeBilingualTextInput(text);
-  return splitBilingualText(normalized)?.original ?? normalized;
+  return splitCheckPhoneBilingualDisplay(normalized)?.original ?? normalized;
 }
 
 export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessagesPageProps) {
@@ -82,50 +91,57 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
-    setError(null);
-    setDebugRawOutput(null);
-    setDebugSanitizedOutput(null);
-    setDebugParseMode(null);
-    setDebugParseError(null);
-    setDebugNormalizeError(null);
-    const {
-      payload,
-      summary,
-      error: nextError,
-      debugRawOutput: nextDebugRawOutput,
-      debugSanitizedOutput: nextDebugSanitizedOutput,
-      debugParseMode: nextDebugParseMode,
-      debugParseError: nextDebugParseError,
-      debugNormalizeError: nextDebugNormalizeError,
-    } = await generateCheckPhoneMessages(
-      character.id,
-      snapshot?.payload ?? null,
-      snapshot?.updatedAt,
-    );
-    if (payload) {
-      const now = new Date().toISOString();
-      const nextSnapshot: CheckPhoneSnapshot<CheckPhoneMessagesPayload> = {
-        id: `${character.id}:messages`,
-        characterId: character.id,
-        appId: "messages",
-        generatedAt: snapshot?.generatedAt ?? now,
-        updatedAt: now,
-        summary,
+    if (!setLoading(true)) return;
+    try {
+      setError(null);
+      setDebugRawOutput(null);
+      setDebugSanitizedOutput(null);
+      setDebugParseMode(null);
+      setDebugParseError(null);
+      setDebugNormalizeError(null);
+      const {
         payload,
-      };
-      await savePhoneSnapshot(nextSnapshot);
-      setSnapshot(nextSnapshot);
-      setSelectedThreadId(null);
+        commit,
+        summary,
+        error: nextError,
+        debugRawOutput: nextDebugRawOutput,
+        debugSanitizedOutput: nextDebugSanitizedOutput,
+        debugParseMode: nextDebugParseMode,
+        debugParseError: nextDebugParseError,
+        debugNormalizeError: nextDebugNormalizeError,
+      } = await generateCheckPhoneMessages(
+        character.id,
+        snapshot?.payload ?? null,
+        snapshot?.updatedAt,
+      );
+      let saveFailed = false;
+      if (payload) {
+        const now = new Date().toISOString();
+        const nextSnapshot: CheckPhoneSnapshot<CheckPhoneMessagesPayload> = {
+          id: `${character.id}:messages`,
+          characterId: character.id,
+          appId: "messages",
+          generatedAt: snapshot?.generatedAt ?? now,
+          updatedAt: now,
+          summary,
+          payload,
+        };
+        saveFailed = !await savePhoneSnapshot(nextSnapshot, false, commit);
+        setSnapshot(nextSnapshot);
+        setSelectedThreadId(null);
+      }
+      setError(saveFailed ? "本地保存或共享同步未完成，请在数据管理中重试本地保存" : nextError ?? null);
+      setDebugRawOutput(nextDebugRawOutput ?? null);
+      setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
+      setDebugParseMode(nextDebugParseMode ?? null);
+      setDebugParseError(nextDebugParseError ?? null);
+      setDebugNormalizeError(nextDebugNormalizeError ?? null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "生成失败");
+    } finally {
+      setLoading(false);
+      setLoaded(true);
     }
-    setError(nextError ?? null);
-    setDebugRawOutput(nextDebugRawOutput ?? null);
-    setDebugSanitizedOutput(nextDebugSanitizedOutput ?? null);
-    setDebugParseMode(nextDebugParseMode ?? null);
-    setDebugParseError(nextDebugParseError ?? null);
-    setDebugNormalizeError(nextDebugNormalizeError ?? null);
-    setLoading(false);
-    setLoaded(true);
   }
 
   async function handleClear() {
@@ -162,7 +178,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
         t.messages.some((m) => m.text.toLowerCase().includes(q)),
     );
   }, [allThreads, searchQuery]);
-  const display = useMemo(() => checkPhoneSmsDisplay(threads), [threads]);
+  const display = useMemo(() => checkPhoneSmsDisplay(threads,snapshot?.updatedAt), [threads,snapshot?.updatedAt]);
   const selectedThread = useMemo(
     () => threads.find((thread) => thread.id === selectedThreadId) ?? null,
     [threads, selectedThreadId],
@@ -279,7 +295,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
                 <div className="cp-message-thread-main">
                   <div className="cp-message-thread-topline">
                     <span className="cp-message-thread-sender">{getMessagesListPlainText(thread.sender)}</span>
-                    <span className="cp-message-thread-time">{formatChatUiTime(thread.timeLabel) || thread.timeLabel}</span>
+                    <span className="cp-message-thread-time">{formatMessageTime(thread.timeLabel,snapshot?.updatedAt)}</span>
                   </div>
                   <div className="cp-message-thread-meta">
                     <span className="cp-message-thread-kind">{getThreadKindLabel(thread.kind)}</span>
@@ -310,7 +326,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
               <div className={`cp-message-detail-pill cp-message-detail-pill--${selectedThread.kind}`}>
                 {getThreadKindLabel(selectedThread.kind)}
               </div>
-              <div className="cp-message-detail-stamp">{formatChatUiTime(selectedThread.timeLabel) || selectedThread.timeLabel}</div>
+              <div className="cp-message-detail-stamp">{formatMessageTime(selectedThread.timeLabel,snapshot?.updatedAt)}</div>
             </div>
 
             <div className="cp-message-bubbles">
@@ -324,7 +340,7 @@ export function CheckPhoneMessagesPage({ character, onBack }: CheckPhoneMessages
                     <p><CheckPhoneBilingualText text={message.text} translated={message.translated} tone="messages" variant="inline" /></p>
                   </div>
                   <span className={`cp-message-time cp-message-time--${message.direction}`}>
-                    {formatChatUiTime(message.timeLabel) || message.timeLabel}
+                    {formatMessageTime(message.timeLabel,snapshot?.updatedAt)}
                   </span>
                 </div>
               ))}

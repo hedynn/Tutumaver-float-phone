@@ -1,3 +1,4 @@
+import { protectChatLiterals, replaceChatProtocol } from "./chat-literal-regions";
 import type { ChatMessage } from "./chat-storage";
 
 const AVATAR_INTENT_PATTERNS = [
@@ -126,7 +127,7 @@ export function applyWithProtectedAvatarDecisionMarkers(
     transform: (protectedText: string) => string,
 ): string {
     const markers: string[] = [];
-    const protectedText = text.replace(AVATAR_DECISION_RE, marker => {
+    const protectedText = replaceChatProtocol(text, AVATAR_DECISION_RE, marker => {
         const index = markers.push(marker) - 1;
         return `${AVATAR_DECISION_PLACEHOLDER_PREFIX}${index}${AVATAR_DECISION_PLACEHOLDER_SUFFIX}`;
     });
@@ -136,12 +137,23 @@ export function applyWithProtectedAvatarDecisionMarkers(
     return transformed.replace(placeholderRe, (_placeholder, rawIndex: string) => markers[Number(rawIndex)] || "");
 }
 
+function markersInVisibleText(visible:string):{accepted:boolean;declined:boolean}{
+    return {accepted:/[\[【]\s*接受头像推荐\s*[\]】]/.test(visible),
+        declined:/[\[【]\s*拒绝头像推荐\s*[\]】]/.test(visible)};
+}
+
+/** Only formal reply text may resolve a pending avatar recommendation. */
+export function readAvatarDecisionMarkers(text:string):{accepted:boolean;declined:boolean}{
+    return markersInVisibleText(protectChatLiterals(text,true,true).text);
+}
+
 /** 模型偶尔漏写控制标记时，依据自然回复做保守兜底；拒绝词永远优先。 */
 export function inferAvatarDecisionFromReply(text: string): "accepted" | "declined" | null {
-    const normalized = text.replace(/\s+/g, "").trim();
+    const normalized = protectChatLiterals(text,true,true).text.replace(/\s+/g, "").trim();
     if (!normalized) return null;
-    if (/[\[【]\s*拒绝头像推荐\s*[\]】]/.test(normalized)) return "declined";
-    if (/[\[【]\s*接受头像推荐\s*[\]】]/.test(normalized)) return "accepted";
+    const {accepted,declined}=markersInVisibleText(normalized);
+    if(declined)return "declined";
+    if(accepted)return "accepted";
     if (/(?:不想|不愿|不要|不用|别|不换|算了|拒绝|还是算了).{0,10}(?:头像|这张|照片|图片|它)?/.test(normalized)
         || /(?:头像|这张|照片|图片|它).{0,10}(?:不想|不愿|不要|不用|不换|算了|拒绝)/.test(normalized)) {
         return "declined";

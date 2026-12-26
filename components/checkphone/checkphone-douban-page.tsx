@@ -1,4 +1,5 @@
 "use client";
+import { checkPhoneHistoricalDisplayDay } from "@/lib/checkphone-record-date";
 
 import { usePhoneHistory } from "./checkphone-history";
 import { CheckPhoneAvatarImage } from "./checkphone-avatar";
@@ -120,7 +121,7 @@ function ActivityCard({ item }: { item: CheckPhoneDoubanActivityItem }) {
             <strong>{item.actionLabel}</strong>
             {item.categoryLabel ? <span>{item.categoryLabel}</span> : null}
           </div>
-          <time>{formatAbsoluteTime(item.createdAt)}</time>
+          <time>{checkPhoneHistoricalDisplayDay(item,item.createdAt) || formatAbsoluteTime(item.createdAt)}</time>
           <MoreHorizontal size={17} strokeWidth={1.8} />
         </div>
 
@@ -182,7 +183,7 @@ export function CheckPhoneDoubanPage({ character, onBack }: CheckPhoneDoubanPage
 
   async function handleRefresh() {
     if (loading) return;
-    setLoading(true);
+    if (!setLoading(true)) return;
     setError(null);
     const {
       payload,

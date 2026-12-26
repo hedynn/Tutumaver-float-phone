@@ -1,5 +1,6 @@
 "use client";
 
+import { useIOSControls } from "@/lib/system-style";
 import type { InputHTMLAttributes, TextareaHTMLAttributes, SelectHTMLAttributes, ReactNode } from "react";
 
 /* ── Input ── */
@@ -8,7 +9,7 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
 };
 
 export function Input({ className, ...rest }: InputProps) {
-  return <input className={`ui-input ${className ?? ""}`} {...rest} />;
+  return <input data-system-field="" className={`ui-input ${className ?? ""}`} {...rest} />;
 }
 
 /* ── Textarea ── */
@@ -17,7 +18,7 @@ type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
 };
 
 export function Textarea({ className, ...rest }: TextareaProps) {
-  return <textarea className={`ui-textarea ${className ?? ""}`} {...rest} />;
+  return <textarea data-system-field="" className={`ui-textarea ${className ?? ""}`} {...rest} />;
 }
 
 /* ── Select ── */
@@ -28,7 +29,7 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
 
 export function Select({ className, children, ...rest }: SelectProps) {
   return (
-    <select className={`ui-select ${className ?? ""}`} {...rest}>
+    <select data-system-field="" className={`ui-select ${className ?? ""}`} {...rest}>
       {children}
     </select>
   );
@@ -46,6 +47,12 @@ export function Toggle({
   className?: string;
   disabled?: boolean;
 }) {
+  const ios = useIOSControls();
+  if (ios && typeof HTMLInputElement !== "undefined" && "switch" in HTMLInputElement.prototype) {
+    return <input type="checkbox" {...{switch: ""}} role="switch" data-ui="toggle"
+      className={`system-switch ${className ?? ""}`} disabled={disabled} checked={checked}
+      onChange={e => onChange(e.currentTarget.checked)} />;
+  }
   return (
     <button
       type="button"

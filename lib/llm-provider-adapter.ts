@@ -278,11 +278,15 @@ export function buildProviderDebugMessages(
     return debugMessagesFromRequest(request);
 }
 
-export function parseProviderResponse(providerKind: LlmProviderKind, data: unknown): LlmParsedResponse {
+export function parseProviderResponse(
+    providerKind: LlmProviderKind,
+    data: unknown,
+    options?: { preserveSourceText?: boolean },
+): LlmParsedResponse {
     const result = providerKind === "anthropic" ? parseAnthropicResponse(data)
         : providerKind === "gemini" ? parseGeminiResponse(data)
-        : parseOpenAICompatibleResponse(data);
-    result.content = stripHallucinatedTimestamps(result.content);
+        : parseOpenAICompatibleResponse(data, options?.preserveSourceText);
+    if (!options?.preserveSourceText) result.content = stripHallucinatedTimestamps(result.content);
     return result;
 }
 
@@ -746,7 +750,7 @@ function splitOpenAIContent(content: unknown): { visible: unknown; reasoning: st
     return { visible, reasoning: reasoning.join("") };
 }
 
-function parseOpenAICompatibleResponse(data: unknown): LlmParsedResponse {
+function parseOpenAICompatibleResponse(data: unknown, preserveSourceText?: boolean): LlmParsedResponse {
     const d = data as {
         choices?: Array<{ message?: { content?: unknown; reasoning_content?: string; reasoning?: string; thinking?: string; reasoning_details?: unknown; reasoningDetails?: unknown; tool_calls?: unknown[] }; text?: string }>;
         output?: { text?: string };
@@ -762,7 +766,7 @@ function parseOpenAICompatibleResponse(data: unknown): LlmParsedResponse {
             ? message.reasoningDetails
             : undefined;
     return {
-        content: extractOpenAICompatibleText(d, channels.visible),
+        content: extractOpenAICompatibleText(d, channels.visible, preserveSourceText),
         reasoning: String(message?.reasoning_content ?? message?.reasoning ?? message?.thinking ?? channels.reasoning),
         openRouterReasoningDetails,
         toolCalls,
@@ -775,15 +779,10 @@ function extractOpenAICompatibleText(data: {
     choices?: Array<{ message?: { content?: unknown }; text?: string }>;
     output?: { text?: string };
     response?: string;
-}, messageContent: unknown): string {
-    const messageText = debugTextFromUnknownContent(messageContent).trim();
-    if (messageText) return messageText;
-    const legacyText = data.choices?.[0]?.text;
-    if (typeof legacyText === "string" && legacyText.trim()) return legacyText.trim();
-    const outputText = data.output?.text;
-    if (typeof outputText === "string" && outputText.trim()) return outputText.trim();
-    const responseText = data.response;
-    if (typeof responseText === "string" && responseText.trim()) return responseText.trim();
+}, messageContent: unknown, preserveSourceText?: boolean): string {
+    for (const text of [debugTextFromUnknownContent(messageContent), data.choices?.[0]?.text, data.output?.text, data.response]) {
+        if (typeof text === "string" && text.trim()) return preserveSourceText ? text : text.trim();
+    }
     return "";
 }
 

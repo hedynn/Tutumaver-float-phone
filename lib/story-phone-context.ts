@@ -1,9 +1,10 @@
 import { loadChatMessages } from "./chat-storage";
 
 /** The mini-phone and its prompt preview must use the same visible recent messages. */
-export function loadStoryPhoneMessages(sessionId: string) {
+export function loadStoryPhoneMessages(sessionId: string, beforeTimestamp?: string) {
     return loadChatMessages(sessionId).filter(message =>
-        (message.role === "user" || message.role === "assistant") && !message.isRetracted
+        (!beforeTimestamp || message.createdAt <= beforeTimestamp)
+        && (message.role === "user" || message.role === "assistant") && !message.isRetracted
         && message.mediaType !== "tool_call" && message.mediaType !== "tool_result"
     ).slice(-30);
 }

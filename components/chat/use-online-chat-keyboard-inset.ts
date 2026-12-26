@@ -2,14 +2,17 @@ import { useEffect, type RefObject } from "react";
 import { isIOSBrowser } from "@/lib/download-utils";
 
 const OPEN_ATTRIBUTE = "data-online-keyboard-open";
+const STATE_ATTRIBUTE = "data-chat-composer-keyboard-state";
 
 /** iOS nudges the document itself. Remove the composer's home-indicator
  * allowance only after the text keyboard starts occupying the viewport. */
-export function useOnlineChatKeyboardInset(roomRef: RefObject<HTMLDivElement | null>, enabled: boolean) {
+export function useOnlineChatKeyboardInset(roomRef: RefObject<HTMLDivElement | null>, enabled: boolean, trackWithoutInset = false) {
+    const trimInset = enabled && isIOSBrowser();
+    const observeKeyboard = trimInset || trackWithoutInset;
     useEffect(() => {
         const room = roomRef.current;
         const viewport = window.visualViewport;
-        if (!enabled || !room || !viewport || !isIOSBrowser()) return;
+        if (!observeKeyboard || !room || !viewport) return;
 
         const layoutHeight = () => Math.max(window.innerHeight, document.documentElement.clientHeight);
         let restingHeight = Math.max(layoutHeight(), viewport.height);
@@ -29,8 +32,13 @@ export function useOnlineChatKeyboardInset(roomRef: RefObject<HTMLDivElement | n
                 && Math.max(restingHeight, layoutHeight()) - viewport.height > 80;
             // Keep send/sticker controls stable while focus blurs but the
             // system keyboard is still dismissing. Don't retain it in another field.
-            const keepForDismissal = room.hasAttribute(OPEN_ATTRIBUTE) && !textInput;
-            const shouldTrimInset = keyboardVisible && (inComposer || keepForDismissal);
+            const keepForDismissal = room.getAttribute(STATE_ATTRIBUTE) === "open" && !textInput;
+            const composerKeyboardOpen = keyboardVisible && (inComposer || keepForDismissal);
+            const state = composerKeyboardOpen ? "open" : "closed";
+            if (room.getAttribute(STATE_ATTRIBUTE) !== state) room.setAttribute(STATE_ATTRIBUTE, state);
+            // Kakao groups and non-iOS rooms only observe button state.
+            // Keep their existing geometry; trim the inset only on iOS private chat.
+            const shouldTrimInset = trimInset && composerKeyboardOpen;
             if (room.hasAttribute(OPEN_ATTRIBUTE) !== shouldTrimInset) room.toggleAttribute(OPEN_ATTRIBUTE, shouldTrimInset);
             if (!keyboardVisible && !inComposer) restingHeight = Math.max(layoutHeight(), viewport.height);
         };
@@ -58,6 +66,7 @@ export function useOnlineChatKeyboardInset(roomRef: RefObject<HTMLDivElement | n
             document.removeEventListener("visibilitychange", refresh);
             window.removeEventListener("pageshow", refresh);
             room.removeAttribute(OPEN_ATTRIBUTE);
+            room.removeAttribute(STATE_ATTRIBUTE);
         };
-    }, [enabled, roomRef]);
+    }, [observeKeyboard, trimInset, roomRef]);
 }

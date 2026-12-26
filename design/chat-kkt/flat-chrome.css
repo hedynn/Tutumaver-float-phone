@@ -23,6 +23,12 @@
     -webkit-backdrop-filter: none !important;
   }
 
+  /* The online flat header and composer share exactly the same theme token.
+     The safe area and content stay transparent over this one solid surface. */
+  :root.chat-room-wrapper[data-offline-mode="false"] > header.page-header.chat-room-main-pane[data-ui="header"] {
+    background: var(--ii-flat-bar-surface) !important;
+  }
+
   :root > header.page-header .page-header-content {
     position: relative !important;
     display: grid !important;

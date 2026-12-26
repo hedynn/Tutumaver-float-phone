@@ -10,7 +10,7 @@ window.indexedDB = indexedDB;
 const bundle = require("esbuild").buildSync({
   stdin: { resolveDir: process.cwd(), contents: [
     "kv-db", "settings-db", "chat-db", "moments-db", "moments-storage",
-    "data-management/backup", "data-management/idb", "data-management/modules",
+    "data-management/backup", "data-management/idb", "data-management/modules", "local-data-fs",
   ].map(file => `export * from "./lib/${file}";`).join("\n") },
   bundle: true, platform: "node", packages: "external", write: false, jsx: "automatic",
 });
@@ -199,6 +199,126 @@ async function checkBackups() {
   }
 }
 
+async function checkHistoricalClearConflict() {
+  const key = "ai_phone_character_wallet_v1_race_test";
+  const unrelated = "historical-clear-unrelated";
+  const source = { type: "kv", prefixes: ["ai_phone_character_wallet_v1_race_"] };
+  const db = new Dexie("AiPhoneKvDB");
+  db.version(1).stores({ entries: "key" });
+  const table = db.table("entries"), proto = Object.getPrototypeOf(Object.getPrototypeOf(table));
+  const put = proto.put, bulkDelete = proto.bulkDelete;
+  const raw = '{"balance":100}', settled = '{"balance":80,"historicalDay":"2026-01-01"}';
+  const rawBackup = { type:"indexeddb", dbName:"AiPhoneKvDB", stores:[{name:"entries",keyPath:"key",autoIncrement:false,records:[{key,value:{key,value:raw}}]}] };
+  try {
+    await api.kvSetAsync(key, raw);
+    await api.kvSetAsync(unrelated, "protected");
+    let entered, release;
+    const gate = new Promise(r => release = r), started = new Promise(r => entered = r);
+    proto.put = function(row,...args) {
+      if (this.db.name === "AiPhoneKvDB" && row.key === key && row.value === settled) {
+        entered();
+        return Dexie.waitFor(gate).then(() => put.call(this,row,...args));
+      }
+      return put.call(this,row,...args);
+    };
+    const recall = api.kvCommitIfUnchanged(key, raw, settled);
+    await started;
+    const clear = await api.clearSource(source);
+    assert.equal(clear.removed, 0);
+    assert.match(clear.errors[0], /确认保存/);
+    const restore = await api.importSource({type:"kv",records:[{key,value:raw}]},true);
+    assert.equal(restore.overwritten,0);
+    assert.match(restore.errors[0],/确认保存/);
+    assert.equal((await api.importSource(rawBackup,true)).errors.length,1);
+    assert.equal((await api.clearSource({type:"indexeddb",dbName:"AiPhoneKvDB"})).errors.length,1);
+    release();
+    await recall;
+    proto.put=put;
+    assert.equal((await table.get(key)).value,settled);
+    assert.equal(api.kvGet(key),settled);
+
+    // Clear reservation starts synchronously, before transaction/discovery awaits.
+    // A historical CAS can neither run at that early point nor mid-delete.
+    let deletionEntered, deletionRelease;
+    const deletionGate = new Promise(r => deletionRelease = r), deletionStarted = new Promise(r => deletionEntered = r);
+    proto.bulkDelete = function(keys,...args) {
+      if(this.db.name==="AiPhoneKvDB" && keys.includes(key)) {
+        deletionEntered();
+        return Dexie.waitFor(deletionGate).then(()=>bulkDelete.call(this,keys,...args));
+      }
+      return bulkDelete.call(this,keys,...args);
+    };
+    const deleting=api.clearSource(source);
+    await assert.rejects(api.kvCommitIfUnchanged(key,settled,raw),/清除/);
+    await deletionStarted;
+    await assert.rejects(api.kvCommitIfUnchanged(key,settled,raw),/清除/);
+    await assert.rejects(api.kvSetAsync(key, raw),/清除/);
+    deletionRelease();
+    assert.deepEqual(await deleting,{removed:1,errors:[]});
+    proto.bulkDelete=bulkDelete;
+    assert.equal(await table.get(key),undefined);
+    assert.equal(api.kvGet(key),null);
+    assert.equal(api.kvGet(unrelated),"protected");
+    // On failure, both cache and disk remain unchanged, and normal operations resume.
+    await api.kvSetAsync(key,raw);
+    proto.bulkDelete=async function(keys,...args) {
+      if(this.db.name==="AiPhoneKvDB" && keys.includes(key)) {
+        await bulkDelete.call(this,keys,...args);
+        throw Error("injected bulk delete abort");
+      }
+      return bulkDelete.call(this,keys,...args);
+    };
+    const failed=await api.clearSource(source);
+    assert.equal(failed.removed,0);
+    assert.match(failed.errors[0],/abort/);
+    assert.equal((await table.get(key)).value,raw);
+    assert.equal(api.kvGet(key),raw);
+    proto.bulkDelete=bulkDelete;
+    assert.deepEqual(await api.clearSource(source),{removed:1,errors:[]});
+  } finally {
+    proto.put=put;
+    proto.bulkDelete=bulkDelete;
+    db.close();
+  }
+}
+
+async function checkWalletJournalExclusion() {
+  const source={type:"indexeddb",dbName:"AiPhoneChatDB"};
+  const journal={id:"fixture-private-journal",edits:[{key:"ai_phone_character_wallet_v1_test",expected:null,value:"fixture-secret-wallet"}]};
+  const table=api.chatDb.walletRetryJournal;
+  await table.put(journal);
+  try {
+    const exported=await api.exportSource(source);
+    assert.deepEqual(exported.stores.map(store=>store.name).sort(),["contacts","messages","sessions"]);
+    assert.ok(!JSON.stringify(exported).includes("fixture-secret-wallet"));
+    assert.ok((await api.inspectSource(source)).details.every(row=>!row.id.includes("walletRetryJournal")));
+    const hiddenPath="/chat/indexeddb/AiPhoneChatDB/walletRetryJournal";
+    await assert.rejects(api.readLocalDataFile({path:hiddenPath}), /不在该模块/);
+    await assert.rejects(api.readLocalDataRecord({path:hiddenPath,key:journal.id}), /不在该模块/);
+    assert.ok(!JSON.stringify(await api.listLocalDataDirectory({path:"/chat/indexeddb/AiPhoneChatDB"})).includes("walletRetryJournal"));
+    const forged={...source,stores:[{name:"walletRetryJournal",keyPath:"id",autoIncrement:false,records:[{key:"forged",value:{...journal,id:"forged"}}]}]};
+    assert.match((await api.importSource(forged,true)).errors[0],/内部聊天结算记录/);
+    await assert.rejects(api.replaceAppSources([source],[forged],async()=>undefined),/范围不明确/);
+    assert.deepEqual(await api.clearSource({...source,stores:["walletRetryJournal"]}),{removed:0,errors:[]});
+
+    const zip=new Zip();
+    zip.file("manifest.json",JSON.stringify({
+      format:"ai-phone-backup",version:2,createdAt:new Date().toISOString(),totalBytes:200,totalRecords:2,
+      modules:[{id:"characters",label:"角色",records:1,bytes:100},{id:"chat",label:"聊天",records:1,bytes:100}],
+    }));
+    const testKey="fixture-maintenance-not-written";
+    zip.file("modules/characters/000.json",JSON.stringify({moduleId:"characters",sources:[{type:"kv",records:[{key:testKey,value:"other source"}]}]}));
+    zip.file("modules/chat/000.json",JSON.stringify({moduleId:"chat",sources:[forged]}));
+    const bytes=await zip.generateAsync({type:"uint8array"});
+    await assert.rejects(api.importBackupBlob(bytes,["characters","chat"],{overwrite:true}),/内部聊天结算记录/);
+    assert.equal(api.kvGet(testKey),null,"a forged journal rejects the complete ZIP before writing any source");
+    assert.deepEqual(await table.toArray(),[journal]);
+    await api.clearSource(source);
+    assert.equal(await api.chatDb.messages.count(),0);
+    assert.deepEqual(await table.toArray(),[journal],"full chat clear never touches the private journal");
+  } finally {await table.delete(journal.id);}
+}
+
 (async () => {
   const legacy = ["ai_phone_black_market_state_v1", "ai_phone_black_market_user_id_v1",
     "ai_phone_black_market_scene_sessions_v1", "ai_phone_black_market_theater_events_example"];
@@ -210,5 +330,7 @@ async function checkBackups() {
   await checkRetry();
   await checkAppOwnership();
   await checkBackups();
+  await checkHistoricalClearConflict();
+  await checkWalletJournalExclusion();
   console.log("PASS atomic chat migration, settings and Moments recovery, retry ordering, cache ownership and ZIP import");
 })().catch(error => { console.error(error); process.exitCode = 1; });

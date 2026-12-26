@@ -1,12 +1,14 @@
+import { extractChatDisplayRegions, protectChatLiterals } from "./chat-literal-regions";
+import { readAvatarDecisionMarkers } from "./chat-avatar-intent";
+import { CHAT_QUOTE_PREFIX_SOURCE, CHAT_QUOTE_PREVIEW_SOURCE } from "./chat-quote-protocol";
 import { splitFaceToFaceText } from "./chat-face-to-face";
 import { parseMusicShareFields } from "./music-share-format";
 /**
  * Shared rich-media message parser.
  *
  * Parse order:
- *   1. parseStateValues() → extract [好感度:72] etc.
- *   2. Extract [状态栏]...[/状态栏] display-only status panel
- *   3. Extract [内心]...[/内心] inner monologue
+ *   1. Extract display-only [状态栏] and [内心] envelopes
+ *   2. Parse visible state-value tags and actions without inspecting those envelopes
  *   4. split(/\n\n+/) → split by double newlines
  *   5. Parse each segment for rich-media markers (direct matching, no placeholders)
  */
@@ -62,10 +64,12 @@ export function isInvisibleOrWhitespaceOnly(text: string): boolean {
 }
 
 const C = "\\s*[：:]\\s*"; // half-width or full-width colon, allowing surrounding spaces
-const MONEY = "((?:CNY|KRW|JPY|USD|EUR|HKD|TWD|AUD|HK\\$|NT\\$|A\\$|[¥￥₩$€])?\\s*[\\d,]+(?:\\.\\d+)?)";
+const MONEY = "(custom_[a-zA-Z0-9_-]{1,100}\\s+\\d+(?:\\.\\d+)?|(?:CNY|KRW|JPY|USD|EUR|HKD|TWD|AUD|HK\\$|NT\\$|A\\$|[¥￥₩$€])?\\s*[\\d,]+(?:\\.\\d+)?)";
 function parseMoneyMarker(value: string) {
+    const custom = /^(custom_[a-zA-Z0-9_-]{1,100})\s+(\d+(?:\.\d+)?)$/.exec(value.trim());
+    if (custom) return { amount: Number(custom[2]), customCurrencyId: custom[1] } as const;
     const currency = /KRW|₩/i.test(value) ? "KRW" : /JPY/i.test(value) ? "JPY" : /EUR|€/i.test(value) ? "EUR" : /HKD|HK\$/i.test(value) ? "HKD" : /TWD|NT\$/i.test(value) ? "TWD" : /AUD|A\$/i.test(value) ? "AUD" : /USD|\$/i.test(value) ? "USD" : "CNY";
-    return { amount: Number(value.replace(/[^\d.]/g, "")), currency } as const;
+    return { amount: Number(value.replace(/[^\d.]/g, "")), currency, ...(/^\s*[\d,]+(?:\.\d+)?\s*$/.test(value) ? { currencyUnspecified: true as const } : {}) } as const;
 }
 
 function parseMuteMinutes(num?: string, unit?: string): number {
@@ -260,7 +264,7 @@ const RICH_PATTERNS: {
         },
     },
     {
-        regex: new RegExp(`\\[引用${C}((?:\\[(?:语音|图片)\\])?[^\\]]*)\\](.+)`),
+        regex: new RegExp(`\\[引用${C}(${CHAT_QUOTE_PREVIEW_SOURCE})\\](.+)`),
         build: (m) => ({
             content: m[2].trim(),
             mediaType: "quote" as const,
@@ -600,24 +604,6 @@ function findCustomAppRichCandidate(segment: string): RichPatternCandidate | nul
 
 // ── Structured hidden block extraction ───────────────────
 
-function extractBracketBlock(text: string, tag: string): { cleaned: string; content: string } {
-    let content = "";
-    let cleaned = text;
-    const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const rx = new RegExp(`\\[${escapedTag}\\]([\\s\\S]*?)\\[\\/${escapedTag}\\]`, "g");
-
-    let match;
-    while ((match = rx.exec(cleaned)) !== null) {
-        const block = match[1].trim();
-        if (!block) continue;
-        if (content) content += "\n\n";
-        content += block;
-    }
-    cleaned = cleaned.replace(rx, "").trim();
-
-    return { cleaned, content };
-}
-
 type MeetingInviteExtraction = {
     cleaned: string;
     raw: string;
@@ -714,13 +700,17 @@ function parseSegment(segment: string, parts: ParsedMessagePart[]) {
 // ── Main parser ──────────────────────────────────────────
 
 export function parseAIResponse(rawText: string, previousState: StateValue[], face?:{actions:boolean;streaming?:boolean}): ParsedAIResponse {
-    const acceptedAvatarRecommendation = /[\[【]\s*接受头像推荐\s*[\]】]/.test(rawText);
-    const declinedAvatarRecommendation = /[\[【]\s*拒绝头像推荐\s*[\]】]/.test(rawText);
-    const characterRemarkMatch = rawText.match(/[\[【]\s*(?:给用户备注|给你备注|用户备注)\s*[：:]\s*([^\]】\n]{1,40})\s*[\]】]/);
+    const display = extractChatDisplayRegions(rawText);
+    const literal = protectChatLiterals(display.cleaned, true);
+    // Quote previews are data during all pre-control scans. Restore them
+    // before actual rich parsing, so a genuine quote remains a quote.
+    const controls = protectChatLiterals(literal.text, false, true);
+    const {accepted:acceptedAvatarRecommendation,declined:declinedAvatarRecommendation}=readAvatarDecisionMarkers(controls.text);
+    const characterRemarkMatch = controls.text.match(/[\[【]\s*(?:给用户备注|给你备注|用户备注)\s*[：:]\s*([^\]】\n]{1,40})\s*[\]】]/);
     const characterRemarkForUser = characterRemarkMatch?.[1]?.trim();
     // 0. FIRST: extract ```html blocks and <style>+HTML before any processing
     const htmlBlockPlaceholders: { placeholder: string; original: string }[] = [];
-    let protected_ = rawText;
+    let protected_ = controls.text;
     // Protect ```html...``` blocks
     protected_ = protected_.replace(/```html\s*\n[\s\S]*?```/g, (match) => {
         const placeholder = `\x00HTML_BLOCK_${htmlBlockPlaceholders.length}\x00`;
@@ -728,11 +718,7 @@ export function parseAIResponse(rawText: string, previousState: StateValue[], fa
         return placeholder;
     });
     // Protect <style>...</style> and following HTML until next double-newline + non-HTML,
-    // 或者撞上 [/状态栏]、[/内心] 的闭合标签。
-    // 闭合标签这一支不能省：AI 按契约在 [状态栏] 里直出 HTML 时，HTML 和闭合标签之间
-    // 通常只有单换行、没有空行可停，保护段就会一路吞到 $——把 [/状态栏] 连同它后面的
-    // 聊天正文一起卷进占位符。闭合标签在下面 extractBracketBlock 跑之前就没了，状态栏
-    // 提取不到，整块连标签带 HTML 全泄进气泡。（"要空一行才正常"就是撞的这里。）
+    // Display envelopes are extracted first; remaining HTML is visible content.
     protected_ = protected_.replace(/<style[\s\S]*?<\/style>[\s\S]*?(?=\n\n[^<\x00]|\s*\[\/(?:状态栏|内心)\]|$)/gi, (match) => {
         const placeholder = `\x00HTML_BLOCK_${htmlBlockPlaceholders.length}\x00`;
         htmlBlockPlaceholders.push({ placeholder, original: match });
@@ -745,7 +731,7 @@ export function parseAIResponse(rawText: string, previousState: StateValue[], fa
         for (const { placeholder, original } of htmlBlockPlaceholders) {
             r = r.split(placeholder).join(original);
         }
-        return r;
+        return literal.restore(controls.restore(r));
     };
 
     // 1. Parse state values
@@ -765,15 +751,11 @@ export function parseAIResponse(rawText: string, previousState: StateValue[], fa
     if (!actionCleaned && declinedAvatarRecommendation) actionCleaned = "我想继续使用现在的头像。";
     if (!actionCleaned && characterRemarkForUser) actionCleaned = `以后我给你的备注就是“${characterRemarkForUser}”。`;
 
-    // 2. Extract display-only status panel, then inner monologue
-    const status = extractBracketBlock(actionCleaned, "状态栏");
-    const mono = extractBracketBlock(status.cleaned, "内心");
-
-    // 2.1. Collapse residual blank lines left by tag extraction
-    const postCleaned = mono.cleaned.replace(/\n{3,}/g, "\n\n").trim();
+    // Collapse residual blank lines left by protocol extraction.
+    const postCleaned = controls.restore(actionCleaned).replace(/\n{3,}/g, "\n\n").trim();
 
     // 2.5. Merge [引用:...] with following reply text even if separated by newlines
-    const mergedText = postCleaned.replace(/(\[引用[：:](?:\[(?:语音|图片)\])?[^\]]*\])\s*\n+\s*/g, "$1");
+    const mergedText = postCleaned.replace(new RegExp("(" + CHAT_QUOTE_PREFIX_SOURCE + ")\\s*\\n+\\s*", "g"), "$1");
 
     // 2.6. Collapse blank lines around [表情包:...] so stickers stay in the same segment as adjacent text
     const stickerMerged = mergedText
@@ -811,9 +793,17 @@ export function parseAIResponse(rawText: string, previousState: StateValue[], fa
     //    as an empty bubble after the display layer strips it, and capture the inner
     //    monologue (which then has nowhere to attach). Stripping here makes such a
     //    part empty → filtered out → inner monologue lands on the first real reply.
+    // A legitimate outer media marker can contain inline code in its label or
+    // quote. Restore those values too, not just ordinary text bubbles.
+    const restoreValue = (value: unknown): unknown => {
+        if (typeof value === "string") return restore(value);
+        if (Array.isArray(value)) return value.map(restoreValue);
+        if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, restoreValue(item)]));
+        return value;
+    };
     const cleaned = parts.map(p => {
-        if (p.mediaType) return p;
-        const display = stripTextToolDirectives(restore(p.content));
+        if (p.mediaType) return { ...p, content: restore(p.content), mediaData: p.mediaData ? restoreValue(p.mediaData) as ParsedMessagePart["mediaData"] : p.mediaData };
+        const display = restore(stripTextToolDirectives(p.content));
         return { ...p, content: display };
     }).filter(p => p.mediaType || !isInvisibleOrWhitespaceOnly(p.content));
 
@@ -821,8 +811,8 @@ export function parseAIResponse(rawText: string, previousState: StateValue[], fa
         parts: cleaned,
         stateValues,
         freshStateValues: parsedSV.stateValues,
-        statusPanel: restore(status.content),
-        innerMonologue: restore(mono.content),
-        characterRemarkForUser,
+        statusPanel: display.statusPanel,
+        innerMonologue: display.innerMonologue,
+        characterRemarkForUser: characterRemarkForUser ? restore(characterRemarkForUser) : characterRemarkForUser,
     };
 }

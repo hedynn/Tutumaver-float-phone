@@ -35,6 +35,10 @@ export type CheckPhoneManifest = {
   updatedAt: string;
 };
 
+/** Request-local, non-serialized work allowed only after a snapshot saves. */
+export type CheckPhoneSnapshotCommit = (stillCurrent: () => boolean) => void | Promise<void>;
+export type CheckPhoneCommitCollector = (commit: CheckPhoneSnapshotCommit) => void;
+
 export type CheckPhoneSnapshot<AppPayload = unknown> = {
   id: string;
   characterId: string;
@@ -42,6 +46,8 @@ export type CheckPhoneSnapshot<AppPayload = unknown> = {
   generatedAt: string;
   updatedAt: string;
   summary?: string;
+  /** Last as-of calendar day for recall-generated virtual state; null means ordinary current generation. */
+  historicalStateAt?: string | null;
   payload: AppPayload;
 };
 
@@ -205,6 +211,8 @@ export type CheckPhoneChatMomentItem = {
 
 export type CheckPhoneChatContact = {
   id: string;
+  /** Present only on projected identity-backed directory rows. */
+  personId?: string;
   name: string;
   tagLabel: string;
   relationLabel: string;
@@ -219,6 +227,8 @@ export type CheckPhoneChatPayload = {
   groups: CheckPhoneChatGroup[];
   momentsFeed: CheckPhoneChatMomentItem[];
   contacts: CheckPhoneChatContact[];
+  /** Ordinary generation metadata for verified identities, not simulated contacts. */
+  verifiedContactNotes?: Array<{ key: string; note: string }>;
 };
 
 export type CheckPhoneAssetAccountKind = "cash" | "savings" | "investment" | "credit";
@@ -290,6 +300,8 @@ export type CheckPhoneShoppingProduct = {
 
 export type CheckPhoneShoppingCartItem = CheckPhoneShoppingProduct & {
   quantityLabel: string;
+  /** Read-only recalled cart entry, excluded from the current cart and totals. */
+  historicalCartArchive?: boolean;
 };
 
 export type CheckPhoneShoppingOrderItem = {

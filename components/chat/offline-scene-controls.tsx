@@ -1,4 +1,5 @@
 "use client";
+import { normalizeProseParagraphDisplay } from "@/lib/prose-paragraph-display";
 import type { OfflineHit } from "./offline-record-search";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -263,7 +264,7 @@ export function OfflineSceneControls({ session, turnCount, generating, getContai
             </> : selected ? <>
                 <div className="offline-archive-summary" data-archive-hit={jump?.role === "summary" || undefined}>
                     <h3>线下总结</h3>
-                    <div className="chat-offline-archive-text">{selected.summary}</div>
+                    <div className="chat-offline-archive-text">{normalizeProseParagraphDisplay(selected.summary)}</div>
                     <footer className="offline-archive-summary-actions">
                         <button type="button" onClick={editArchive}>{selected.memoryTarget === "short_term" ? "编辑归档与短期总结" : "编辑归档与长期记忆"}</button>
                     </footer>

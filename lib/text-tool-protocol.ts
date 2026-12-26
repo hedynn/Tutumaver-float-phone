@@ -1,3 +1,4 @@
+import {chatProtocolRegions,isChatProtocolStart} from "./chat-literal-regions";
 export type TextToolDirectiveSpan = {
     start: number;
     end: number;
@@ -61,6 +62,7 @@ function findActionDirectiveSpans(text: string): TextToolDirectiveSpan[] {
 
 export function findTextToolDirectiveSpans(text: string): TextToolDirectiveSpan[] {
     const spans: TextToolDirectiveSpan[] = [];
+    const protectedRegions = chatProtocolRegions(text);
     for (const match of text.matchAll(FETCH_DIRECTIVE_RE)) {
         if (match.index === undefined) continue;
         spans.push({ start: match.index, end: match.index + match[0].length, raw: match[0] });
@@ -68,6 +70,7 @@ export function findTextToolDirectiveSpans(text: string): TextToolDirectiveSpan[
     spans.push(...findActionDirectiveSpans(text));
 
     return spans
+        .filter(span => isChatProtocolStart(protectedRegions,span.start))
         .sort((left, right) => left.start - right.start || right.end - left.end)
         .filter((span, index, all) => index === 0 || span.start >= all[index - 1].end);
 }

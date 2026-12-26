@@ -35,7 +35,7 @@ app("chat", "qa", "答疑助手", [
   { type: "indexeddb", dbName: "AiPhoneQaDB", label: "答疑助手会话" },
 ]);
 app("chat", "chat", "聊天", [
-  { type: "indexeddb", dbName: "AiPhoneChatDB", label: "聊天记录" },
+  { type: "indexeddb", dbName: "AiPhoneChatDB", stores: ["messages", "sessions", "contacts"], label: "聊天记录" },
   { type: "kv",
     keys: [
       "ai_phone_chat_settings_v1", "ai_phone_manual_call_groups_v1",
@@ -327,7 +327,7 @@ export const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_content_languages_v1", "ai_phone_content_language_catalog_v1",
           "ai_phone_media_preferences_v1", "ai_phone_media_scopes_v1", "ai_phone_text_images_v1",
           "ai_phone_theqoo_prompt_v1", "ai_phone_follow_up_config_v1",
-          "ai_phone_chat_send_config_v1", "ai_phone_user_identities_v1",
+          "ai_phone_chat_send_config_v1", "ai_phone_user_identities_v1", "ai_phone_identity_seed_v1", "ai_phone_system_style_v1",
           "ai_phone_char_settings_v1", "ai_phone_rest_tools_v1", "ai_phone_rest_tool_packages_v1",
           "ai_phone_composite_tools_v1", "ai_phone_composite_tool_packages_v1",
           "ai_phone_mcp_servers_v1", "ai_phone_internal_capabilities_v1", "weixin_bots_v1",
@@ -534,6 +534,14 @@ export function getDataModule(id: DataModuleId): DataModuleDefinition | undefine
 
 // Keep the parent module ID for existing importers. Only registered sources
 // are serialized, and the manifest shows the actual app during restore.
+/** A pre-appId archive identifies a standalone app only if its label is
+ * distinct from the registered parent module label. Ambiguous old exports
+ * retain the non-destructive record-by-record import path. */
+export function getLegacyAppExportCandidates(entry: {id: DataModuleId; label: string}) {
+  if (getDataModule(entry.id)?.label === entry.label) return [];
+  return APP_DATA.filter(app => app.module === entry.id && app.label === entry.label);
+}
+
 export function getAppExport(appId: string): DataModuleDefinition {
   const item = APP_DATA.find(entry => entry.id === appId);
   if (!item) throw new Error("未找到可单独导出的应用");
