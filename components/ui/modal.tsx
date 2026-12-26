@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useNativeSettings } from "@/lib/system-style";
 import { type LucideIcon, X, Check } from "lucide-react";
 
 /* ── Confirm Dialog (center) ── */
@@ -30,17 +31,18 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const native = useNativeSettings();
   return (
-    <div className={`modal-overlay ${overlayClassName ?? ""}`} data-ui="modal" onClick={onCancel}>
-      <div className={`modal-dialog ${dialogClassName ?? ""}`} data-system-dialog={dialogClassName || overlayClassName ? undefined : "confirm"} data-ui="modal-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+    <div className={`modal-overlay ${native ? "native-alert-overlay" : ""} ${overlayClassName ?? ""}`} data-ui="modal" onClick={onCancel}>
+      <div className={`modal-dialog ${native ? "native-confirm-dialog" : ""} ${dialogClassName ?? ""}`} data-system-dialog={native || dialogClassName || overlayClassName ? undefined : "confirm"} data-ui="modal-dialog" role={native ? "alertdialog" : "dialog"} aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header" data-ui="modal-header">
-          {Icon && <div className="ui-icon-circle" data-variant={variant === "default" ? undefined : variant}><Icon size={20} /></div>}
+          {!native && Icon && <div className="ui-icon-circle" data-variant={variant === "default" ? undefined : variant}><Icon size={20} /></div>}
           <h3 className="modal-title">{title}</h3>
         </div>
         {message && <div className="modal-body" data-ui="modal-body"><p>{message}</p></div>}
         <div className="modal-footer" data-ui="modal-footer">
           {cancelLabel && <button className="ui-btn ui-btn-ghost" onClick={onCancel}>{cancelLabel}</button>}
-          <button className={`ui-btn ui-btn-${variant === "default" ? "primary" : variant}`} onClick={onConfirm}>{confirmLabel}</button>
+          <button className={`ui-btn ui-btn-${variant === "default" ? "primary" : variant}`} onClick={onConfirm}>{native && variant === "danger" && confirmLabel === "确认删除" ? "删除" : confirmLabel}</button>
         </div>
       </div>
     </div>
@@ -73,9 +75,10 @@ export function ContentDialog({
   cancelButtonDisabled,
   children,
 }: ContentDialogProps) {
+  const native = useNativeSettings();
   return (
     <div className="modal-overlay" data-ui="modal" onClick={onCancel}>
-      <div className={className ? `modal-dialog ${className}` : "modal-dialog"} data-system-dialog={className ? undefined : "content"} data-ui="modal-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className={`modal-dialog ${native ? "native-content-dialog" : ""} ${className ?? ""}`} data-system-dialog={native || className ? undefined : "content"} data-ui="modal-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header" data-ui="modal-header">
           <h3 className="modal-title">{title}</h3>
         </div>
@@ -93,6 +96,8 @@ export function ContentDialog({
 
 /* ── Bottom Sheet ── */
 export type BottomSheetProps = {
+  compact?: boolean;
+  closeLabel?: string;
   title: string;
   onClose: () => void;
   onDone?: () => void;
@@ -101,18 +106,27 @@ export type BottomSheetProps = {
 };
 
 export function BottomSheet({
+  compact,
+  closeLabel = "取消",
   title,
   onClose,
   onDone,
   headerAction,
   children,
 }: BottomSheetProps) {
-  // modal-overlay 默认垂直居中（那是给 modal-dialog 用的）；底部抽屉必须叠加
-  // modal-overlay-bottom 贴到底，否则 .modal-sheet 那套「只有上圆角 + 向上滑入」
-  // 的样式会浮在屏幕中间、下沿方角悬空，看着就像坏了。
+  const native = useNativeSettings();
+  const body = useRef<HTMLDivElement>(null);
+  const [short, setShort] = useState(compact ?? false);
+  useLayoutEffect(() => {
+    const node = body.current;
+    if (!native || !node || compact !== undefined) return;
+    // Decide once per presentation, so expanding a section never moves the dialog.
+    setShort(node.scrollHeight <= 280 && !node.querySelector("textarea, video, canvas"));
+  }, [native, compact, title]);
+  const centered = native && !headerAction && (compact ?? short);
   return (
-    <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={onClose}>
-      <div className="modal-sheet" data-ui="modal-sheet" onClick={(e) => e.stopPropagation()}>
+    <div className={centered ? "modal-overlay native-alert-overlay" : native ? "modal-overlay modal-overlay-bottom native-sheet-overlay" : "modal-overlay modal-overlay-bottom"} data-ui="modal" onClick={onClose}>
+      <div data-single-action={centered && !onDone ? "true" : undefined} className={centered ? "modal-sheet native-compact-panel" : native ? "modal-sheet native-action-sheet" : "modal-sheet"} data-ui="modal-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header" data-ui="modal-header">
           <button className="modal-header-btn modal-header-btn-muted" onClick={onClose}><X size={18} /></button>
           <h3 className="modal-title">{title}</h3>
@@ -122,9 +136,10 @@ export function BottomSheet({
             <span style={{ width: 28 }} />
           ))}
         </div>
-        <div className="modal-body" data-ui="modal-body">
+        <div ref={body} className="modal-body" data-ui="modal-body">
           {children}
         </div>
+        {centered && !onDone && <button type="button" className="native-panel-close" onClick={onClose}>{closeLabel}</button>}
       </div>
     </div>
   );

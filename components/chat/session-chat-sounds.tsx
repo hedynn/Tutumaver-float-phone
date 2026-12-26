@@ -1,4 +1,5 @@
 "use client";
+import { ChatSettingsGroup } from "./chat-settings-layout";
 
 // 私聊聊天信息 → 角色专属提示音。
 // 每种音效三档：跟随全局（默认）/ 专属（该角色用自己的音频）/ 关闭（该角色不播）。
@@ -86,7 +87,7 @@ export function SessionChatSoundsSection({ session, onUpdate }: {
     };
 
     return (
-        <div className="menu-group session-chat-sounds">
+        <ChatSettingsGroup title="消息提示音" className="session-chat-sounds">
             {SOUND_ITEMS.map(({ kind, icon: Icon, label, desc }) => {
                 const own: ChatSoundConfig = sounds[kind] || {};
                 const globalConfig: ChatSoundConfig = withDefaultChatSound(kind, globalSounds[kind]);
@@ -166,7 +167,7 @@ export function SessionChatSoundsSection({ session, onUpdate }: {
                     </div>
                 );
             })}
-        </div>
+        </ChatSettingsGroup>
     );
 }
 

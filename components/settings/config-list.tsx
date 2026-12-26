@@ -1,17 +1,13 @@
 "use client";
 
-import { ChevronRight, FileEdit, Trash2, User } from "lucide-react";
-import { SwipeActionRow, useSwipeActions } from "../ui/swipe-actions";
-import { useIOSControls } from "@/lib/system-style";
+import { FileEdit, Trash2, User } from "lucide-react";
 
 type Item = {id: string; name: string; detail: string; avatar?: string | null};
 
 export function ConfigList({items, edit, requestDelete}: {
   items: Item[]; edit: (id: string) => void; requestDelete: (id: string) => void;
 }) {
-  const ios = useIOSControls();
-  const swipe = useSwipeActions(76, {dismissible:true});
-  return <div className={ios ? "system-config-list" : "grid grid-cols-2 gap-3"}>
+  return <div className="grid grid-cols-2 gap-3">
     {items.map(({id, name, detail, avatar}) => {
       const portrait = avatar !== undefined && (avatar
         ? <img src={avatar} alt="" className="h-9 w-9 rounded-full object-cover shrink-0" />
@@ -20,17 +16,6 @@ export function ConfigList({items, edit, requestDelete}: {
         <span className="truncate text-[calc(14.4px*var(--app-text-scale,1))] font-bold leading-tight text-[var(--c-text-title)]">{name}</span>
         <span className="menu-desc truncate">{detail}</span>
       </span>;
-      if (ios) return (
-        <SwipeActionRow key={id} id={id} controller={swipe}
-          actions={<button type="button" className="ui-swipe-action" data-variant="danger"
-            onClick={() => {swipe.close(); requestDelete(id);}}>删除</button>}>
-          <button type="button" className="system-config-item" aria-label={`编辑 ${name}`}
-            onKeyDown={e => {if (e.key === "Delete") requestDelete(id);}}
-            onClick={() => swipe.isOpen(id) ? swipe.close() : edit(id)}>
-            {portrait}{copy}<ChevronRight size={17}/>
-          </button>
-        </SwipeActionRow>
-      );
       return (
         <div key={id} className="ui-config-card min-w-0 cursor-pointer overflow-hidden"
           style={{aspectRatio:"3 / 2",padding:12,justifyContent:"space-between"}}

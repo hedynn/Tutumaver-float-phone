@@ -82,6 +82,7 @@ const mocks = {
     './moment-comment-confirm.module.css': { overlay: 'fixture-overlay', centered: 'fixture-centered', preview: 'fixture-preview' },
 };
 mocks['@/lib/moments-comment-threading'] = load('lib/moments-comment-threading.ts');
+mocks['@/lib/system-style'] = load('lib/system-style.ts', mocks);
 mocks['@/components/ui/modal'] = load('components/ui/modal.tsx', mocks);
 mocks['@/components/ui/page-shell'] = load('components/ui/page-shell.tsx', mocks);
 mocks['./moment-post-card'] = load('components/chat/moment-post-card.tsx', mocks);

@@ -37,18 +37,20 @@ export function Select({ className, children, ...rest }: SelectProps) {
 
 /* ── Toggle ── */
 export function Toggle({
+  preserveStyle,
   checked,
   onChange,
   className,
   disabled,
 }: {
+  preserveStyle?: boolean;
   checked: boolean;
   onChange: (next: boolean) => void;
   className?: string;
   disabled?: boolean;
 }) {
   const ios = useIOSControls();
-  if (ios && typeof HTMLInputElement !== "undefined" && "switch" in HTMLInputElement.prototype) {
+  if (ios && !preserveStyle && typeof HTMLInputElement !== "undefined" && "switch" in HTMLInputElement.prototype) {
     return <input type="checkbox" {...{switch: ""}} role="switch" data-ui="toggle"
       className={`system-switch ${className ?? ""}`} disabled={disabled} checked={checked}
       onChange={e => onChange(e.currentTarget.checked)} />;
@@ -59,7 +61,7 @@ export function Toggle({
       role="switch"
       aria-checked={checked}
       className={`ui-toggle ${className ?? ""}`}
-      data-ui="toggle"
+      data-ui={preserveStyle ? undefined : "toggle"}
       data-checked={checked ? "" : undefined}
       disabled={disabled}
       onClick={() => onChange(!checked)}

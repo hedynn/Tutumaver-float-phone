@@ -1,4 +1,6 @@
 "use client";
+import { useNativeSettings } from "@/lib/system-style";
+import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
 
 import { createPortal } from "react-dom";
 import { DetailActions } from "./detail-actions";
@@ -291,6 +293,7 @@ const AutoResizeTextarea = ({ value, onChange, placeholder, style, rows = 1, cla
 };
 
 export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) {
+    const ios = useNativeSettings();
     const [presets, setPresets] = useState<PresetConfig[]>([]);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<"list" | "detail">("list");
@@ -675,6 +678,24 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                 />
             )
         ) : (
+            ios ? (
+            <div className="settings-list-actions">
+                <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="native-settings-add" aria-label="导入预设" title="导入预设"
+                >
+                    <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+                <button
+                    type="button"
+                    onClick={addPreset}
+                    className="native-settings-add" aria-label="新建预设" title="新建预设"
+                >
+                    <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+            </div>
+            ) : (
             <div className="flex items-center gap-2">
                 <button
                     type="button"
@@ -693,9 +714,10 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                     <span>新建预设</span>
                 </button>
             </div>
+            )
         ));
         return () => setSubpageRightAction("presets", null);
-    }, [activePreset, addPreset, duplicatePreset, setSubpageRightAction, viewMode]);
+    }, [ios, activePreset, addPreset, duplicatePreset, setSubpageRightAction, viewMode]);
 
     const updatePreset = (id: string, updates: Partial<PresetConfig>) => {
         persist(presets.map(p => p.id === id ? { ...p, ...updates, updatedAt: Date.now() } : p));
@@ -1086,9 +1108,11 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
             <input type="file" accept=".json" className="hidden" ref={entryFileInputRef} onChange={handleEntryImportFile} />
             {viewMode === "list" ? (
                 <>
+                    {!ios && (
                     <div className="flex items-center">
                         <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">Presets</h2>
                     </div>
+                    )}
 
                     {presets.length === 0 ? (
                         <div className="ui-empty mt-5">
@@ -1106,6 +1130,16 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                             </div>
                         </div>
                     ) : (
+                        ios ? (
+                        <SettingsGroup title="预设列表">
+                            {presets.map(preset => (
+                                <SettingsRecordRow key={preset.id}
+                                    onRemove={preset.builtIn ? undefined : () => setConfirmDeleteId(preset.id)} accessibleLabel={preset.name || "未命名预设"} label={preset.name || "未命名预设"}
+                                    description={preset.description} icon={<MessageSquare size={19} />} value={` ${preset.builtIn ? "内置 · " : ""}${preset.prompts?.length || 0} 项`.trim()}
+                                    onOpen={() => { setEditingId(preset.id); setViewMode("detail"); }} />
+                            ))}
+                        </SettingsGroup>
+                        ) : (
                         <div className="flex flex-col gap-3">
                             {presets.map(preset => (
                                 <div
@@ -1141,6 +1175,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                 </div>
                             ))}
                         </div>
+                        )
                     )}
                 </>
             ) : (
@@ -1150,8 +1185,8 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                         const enabledGenerationParameters = resolveEnabledGenerationParameters(preset);
                         return (
                             <div key={preset.id} className="flex flex-col gap-4 pb-[24px]">
-                                <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">Preset Info</h2>
-                                <div className="ui-entry-card" style={{ cursor: "default" }}>
+                                <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">{ios ? "预设信息" : "Preset Info"}</h2>
+                                <div className="ui-entry-card settings-record-fields" style={{ cursor: "default" }}>
                                         <div className="flex flex-col gap-2">
                                             <div className="flex justify-between items-center">
                                                 <label className="menu-label ts-13 font-semibold ml-1">预设名称</label>
@@ -1166,11 +1201,11 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                         </div>
 
                                         <div className="flex flex-col gap-2">
-                                            <label className="menu-label ts-13 font-semibold ml-1">简介描述</label>
+                                            <label className="menu-label ts-13 font-semibold ml-1">{ios ? "简介" : "简介描述"}</label>
                                             <textarea
                                                 value={preset.description || ""}
                                                 onChange={(e) => updatePreset(preset.id, { description: e.target.value })}
-                                                placeholder="在这个预设的描述..."
+                                                placeholder={ios ? "选填" : "在这个预设的描述..."}
                                                 rows={2}
                                                 className="ui-textarea resize-none"
                                             />
@@ -1400,7 +1435,11 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                 {/* Prompts Section */}
                                 <div className="flex flex-col gap-4 mt-3">
                                     <div className="preset-entries-head">
+                                        {ios ? (
+                                        <h2 className="ts-20 font-bold leading-none">提示词条目（{preset.prompts?.length || 0}）</h2>
+                                        ) : (
                                         <h2 className="ts-20 font-bold leading-none">Prompt Entries ({preset.prompts?.length || 0})</h2>
+                                        )}
                                         <button type="button" onClick={() => setAppFilterOpen(true)}
                                             aria-pressed={appFilterTags.size > 0 || appFilterMode !== "highlight"}>
                                             <Filter size={14} strokeWidth={1.8} />按 App
@@ -1854,7 +1893,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                                     <button
                                         type="button"
                                         onClick={() => setAddEntryMenuOpen(true)}
-                                        className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
+                                        className={ios ? "settings-add-entry" : "inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"}
                                     >
                                         <Plus size={15} strokeWidth={1.8} />
                                         添加条目
@@ -1971,7 +2010,7 @@ export function PresetManager({ isActive = true }: { isActive?: boolean } = {}) 
                 const preset = presets.find(p => p.id === editingId);
                 if (!preset) return null;
                 return (
-                    <BottomSheet title="添加条目" onClose={() => setAddEntryMenuOpen(false)}>
+                    <BottomSheet compact title="添加条目" onClose={() => setAddEntryMenuOpen(false)}>
                         <div className="flex flex-col gap-2">
                             <button
                                 type="button"

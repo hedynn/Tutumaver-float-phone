@@ -6,7 +6,8 @@ import { loadVoiceConfigs } from "@/lib/settings-storage";
 import { useEffect, useRef, useState } from "react";
 import { chatFollowsGlobal, restoreChatGlobalAppearance, CHAT_APPEARANCE_UPDATED } from "@/lib/chat-appearance";
 import { BellRing, ChevronRight, Code, Image as ImageIcon, LayoutPanelTop, Play, RotateCcw, SunMoon, User, X } from "lucide-react";
-import { PageShell } from "@/components/ui/page-shell";
+import { ChatSettingsShell, ChatSettingsMenu, ChatSettingsCluster, ChatSettingsGroup } from "./chat-settings-layout";
+import { useIOSControls } from "@/lib/system-style";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
 import { Toggle } from "@/components/ui/form";
 import {
@@ -77,7 +78,7 @@ function ChatSoundsSection() {
     };
 
     return (
-        <div className="menu-group global-chat-sounds">
+        <ChatSettingsGroup title="消息提示音" className="global-chat-sounds">
             {SOUND_ITEMS.map(({ kind, icon: Icon, label, desc }) => {
                 const config: ChatSoundConfig = withDefaultChatSound(kind, sounds[kind]);
                 const enabled = config.enabled === true;
@@ -126,11 +127,12 @@ function ChatSoundsSection() {
                     </div>
                 );
             })}
-        </div>
+        </ChatSettingsGroup>
     );
 }
 
 export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
+    const ios = useIOSControls();
     const [initial] = useState(loadChatAppSettings);
     const [callAppearance, setCallAppearance] = useState(initial.globalUserCallAppearance || "");
     const [userVoiceId, setUserVoiceId] = useState(initial.globalUserVoiceConfigId || "");
@@ -281,8 +283,8 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
 
     if (editingCSS) {
         return (
-            <PageShell systemSettings title="全局聊天室 CSS" onBack={() => setEditingCSS(false)} className="absolute inset-0 z-[110]">
-                <div className="theme-section-page">
+            <ChatSettingsShell title="全局聊天室 CSS" onBack={() => setEditingCSS(false)} className="absolute inset-0 z-[110]">
+                <ChatSettingsMenu className="theme-section-page">
                     <p className="ts-13 text-[var(--c-text)] mb-3 leading-relaxed">仅用于未设置单独 CSS 的私聊和群聊；有单独 CSS 时只使用该会话的 CSS，主页“外观 CSS”仍是独立的基础样式。</p>
                     <textarea className="ui-textarea font-mono ts-13 leading-relaxed flex-1" style={{ minHeight: 320, resize: "none" }} value={draftCSS} onChange={event => setDraftCSS(event.target.value)} spellCheck={false} placeholder={CHAT_SESSION_CSS_EXAMPLE} />
                     <div className="flex gap-2 mt-3 items-center">
@@ -291,15 +293,15 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
                         <button className="ui-btn ui-btn-outline flex-1" onClick={() => setDraftCSS("")}>清除</button>
                         <button className="ui-btn ui-btn-soft-action flex-1" onClick={() => { setCustomCSS(draftCSS); saveSettings({ globalChatCustomCSS: draftCSS }); setEditingCSS(false); }}>应用</button>
                     </div>
-                </div>
-            </PageShell>
+                </ChatSettingsMenu>
+            </ChatSettingsShell>
         );
     }
 
     if (editingMeetingInvite) {
         return (
-            <PageShell systemSettings title="邀请见面卡片" onBack={() => setEditingMeetingInvite(false)} className="absolute inset-0 z-[110]">
-                <div className="theme-section-page flex flex-col gap-3">
+            <ChatSettingsShell title="邀请见面卡片" onBack={() => setEditingMeetingInvite(false)} className="absolute inset-0 z-[110]">
+                <ChatSettingsMenu className="theme-section-page flex flex-col gap-3">
                     <div className="menu-group">
                         <div className="menu-item">
                             <div className="menu-label-group"><span className="menu-label">启用自定义卡片</span><span className="menu-desc">关闭时使用默认邀请卡片</span></div>
@@ -335,15 +337,15 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
                             setEditingMeetingInvite(false);
                         }}>应用</button>
                     </div>
-                </div>
-            </PageShell>
+                </ChatSettingsMenu>
+            </ChatSettingsShell>
         );
     }
 
     if (editingStatus) {
         return (
-            <PageShell systemSettings title="全局私聊状态栏" onBack={() => setEditingStatus(false)} className="absolute inset-0 z-[110]">
-                <div className="theme-section-page flex flex-col gap-3">
+            <ChatSettingsShell title="全局私聊状态栏" onBack={() => setEditingStatus(false)} className="absolute inset-0 z-[110]">
+                <ChatSettingsMenu className="theme-section-page flex flex-col gap-3">
                     <div className="menu-group">
                         <div className="menu-item">
                             <div className="menu-label-group"><span className="menu-label">启用自定义状态栏</span><span className="menu-desc">关闭时使用 Float 原生状态栏</span></div>
@@ -361,103 +363,122 @@ export function GlobalChatInfoSettings({ onBack }: { onBack: () => void }) {
                         <button className="ui-btn ui-btn-outline flex-1" onClick={() => setDraftStatus({ mode: "native", contract: "", renderHtml: "", previewRaw: "" })}>恢复原生</button>
                         <button className="ui-btn ui-btn-soft-action flex-1" onClick={() => { setStatus(draftStatus); saveStatusRegionConfig(GLOBAL_CHAT_STATUS_REGION_ID, draftStatus); setEditingStatus(false); }}>应用</button>
                     </div>
-                </div>
-            </PageShell>
+                </ChatSettingsMenu>
+            </ChatSettingsShell>
         );
     }
 
+    const statusRow = (
+        <>
+            <button className="menu-item" onClick={() => { setDraftStatus(status); setEditingStatus(true); }}>
+                <LayoutPanelTop size={20} className="text-[var(--c-icon)]" />
+                <div className="menu-label-group"><span className="menu-label">私聊状态栏</span><span className="menu-desc">可从状态栏资源方案导入</span></div>
+                <div className="menu-right"><span className="menu-desc mr-1">{isCustomStatusRegionActive(status) ? "自定义" : "原生"}</span><ChevronRight size={16} /></div>
+            </button>
+        </>
+    );
+
     return (
-        <PageShell systemSettings title="全局聊天信息" onBack={onBack} className="absolute inset-0 z-[100]">
-            <div className="page-menu chat-info-menu">
-                <div className="menu-group">
-                    <div className="menu-item cursor-pointer" role="button" tabIndex={0} onClick={() => avatarInputRef.current?.click()} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") avatarInputRef.current?.click(); }}>
-                        <User size={20} className="text-[var(--c-icon)]" />
-                        <div className="menu-label-group"><span className="menu-label">用户头像</span><span className="menu-desc">聊天、联系人及朋友圈默认使用</span></div>
-                        <div className="menu-right gap-2">
-                            {avatar ? <img data-chat-avatar src={avatar} className="h-9 w-9 object-cover" alt="全局聊天头像" /> : <span className="menu-desc">跟随用户资料</span>}
-                            {avatar && <button aria-label="清除全局聊天头像" onClick={event => { event.stopPropagation(); setAvatar(""); saveSettings({ globalChatUserAvatar: "" }); }}><X size={15} /></button>}
-                            <ChevronRight size={16} />
+        <ChatSettingsShell title="全局聊天信息" onBack={onBack} className="absolute inset-0 z-[100]">
+            <ChatSettingsMenu className="page-menu chat-info-menu">
+                <ChatSettingsCluster>
+                    <ChatSettingsGroup split title="我的资料">
+                        <div className="menu-item cursor-pointer" role="button" tabIndex={0} onClick={() => avatarInputRef.current?.click()} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") avatarInputRef.current?.click(); }}>
+                            <User size={20} className="text-[var(--c-icon)]" />
+                            <div className="menu-label-group"><span className="menu-label">用户头像</span><span className="menu-desc">聊天、联系人及朋友圈默认使用</span></div>
+                            <div className="menu-right gap-2">
+                                {avatar ? <img data-chat-avatar src={avatar} className="h-9 w-9 object-cover" alt="全局聊天头像" /> : <span className="menu-desc">跟随用户资料</span>}
+                                {avatar && <button aria-label="清除全局聊天头像" onClick={event => { event.stopPropagation(); setAvatar(""); saveSettings({ globalChatUserAvatar: "" }); }}><X size={15} /></button>}
+                                <ChevronRight size={16} />
+                            </div>
                         </div>
-                    </div>
-                    <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={event => { void changeAvatar(event.target.files?.[0]); event.target.value = ""; }} />
-                    <div className="menu-item cursor-pointer" role="button" tabIndex={0} onClick={() => callAppearanceInputRef.current?.click()} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") callAppearanceInputRef.current?.click(); }}>
-                        <ImageIcon size={20} className="text-[var(--c-icon)]"/>
-                        <div className="menu-label-group"><span className="menu-label">用户通用通话形象</span><span className="menu-desc">视频小画面使用 单独通话形象优先</span></div>
-                        <div className="menu-right gap-2">{callAppearance ? <img src={callAppearance} className="h-9 w-9 rounded-lg object-cover" alt="通用通话形象"/> : <span className="menu-desc">跟随聊天头像</span>}{callAppearance && <button aria-label="清除通用通话形象" onClick={e => { e.stopPropagation(); setCallAppearance(""); saveSettings({ globalUserCallAppearance: "" }); }}><X size={15}/></button>}<ChevronRight size={16}/></div>
-                    </div>
-                    <input ref={callAppearanceInputRef} type="file" accept="image/*" className="hidden" onChange={async e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; try { const value = await fileToUserAvatarDataUrl(file); setCallAppearance(value); saveSettings({ globalUserCallAppearance: value }); } catch { alert("通话形象保存失败，请更换图片"); } }}/>
-                    <div className="menu-item">
-                        <Play size={20} className="text-[var(--c-icon)]"/>
-                        <div className="menu-label-group"><span className="menu-label">用户语音</span><span className="menu-desc">语音条与通话台词共用 首次点击合成</span></div>
-                        <select data-picker="inline" className="ui-input chat-user-voice-select" aria-label="用户语音配置" value={userVoiceId} onChange={e => { setUserVoiceId(e.target.value); saveSettings({ globalUserVoiceConfigId: e.target.value }); }}><option value="">不开启合成</option>{userVoiceId && !voiceConfigs.some(c => c.id === userVoiceId) && <option value={userVoiceId}>配置已删除</option>}{voiceConfigs.map(c => <option key={c.id} value={c.id}>{c.name || c.provider}</option>)}</select>
-                    </div>
-                    <button className="menu-item" onClick={() => { setDraftStatus(status); setEditingStatus(true); }}>
-                        <LayoutPanelTop size={20} className="text-[var(--c-icon)]" />
-                        <div className="menu-label-group"><span className="menu-label">私聊状态栏</span><span className="menu-desc">可从状态栏资源方案导入</span></div>
-                        <div className="menu-right"><span className="menu-desc mr-1">{isCustomStatusRegionActive(status) ? "自定义" : "原生"}</span><ChevronRight size={16} /></div>
-                    </button>
-                    <div className="menu-item">
-                        <LayoutPanelTop size={20} className="text-[var(--c-icon)]" />
-                        <div className="menu-label-group"><span className="menu-label">允许角色主动邀请见面</span><span className="menu-desc">关闭时角色不能主动发出见面邀请；默认关闭</span></div>
-                        <Toggle checked={allowMeetingInvites} onChange={checked => { setAllowMeetingInvites(checked); saveSettings({ allowCharacterMeetingInvites: checked }); }} />
-                    </div>
-                    <button className="menu-item" onClick={() => {
-                        setDraftMeetingInvite(meetingInvite);
-                        setMeetingPreviewHtml(meetingInvite.renderHtml);
-                        setEditingMeetingInvite(true);
-                    }}>
-                        <LayoutPanelTop size={20} className="text-[var(--c-icon)]" />
-                        <div className="menu-label-group"><span className="menu-label">邀请见面卡片样式</span><span className="menu-desc">自定义输出契约、输出渲染与预览</span></div>
-                        <div className="menu-right"><span className="menu-desc mr-1">{meetingInvite.mode === "custom" ? "自定义" : "默认"}</span><ChevronRight size={16} /></div>
-                    </button>
-                    <div className="menu-item cursor-pointer" role="button" tabIndex={0} onClick={() => backgroundInputRef.current?.click()} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") backgroundInputRef.current?.click(); }}>
-                        <ImageIcon size={20} className="text-[var(--c-icon)]" />
-                        <div className="menu-label-group"><span className="menu-label">日间聊天背景</span><span className="menu-desc">所有私聊和群聊默认使用</span></div>
-                        <div className="menu-right gap-2">
-                            {backgroundPreview ? <img src={backgroundPreview} className="h-9 w-9 rounded-lg object-cover" alt="全局聊天背景" /> : <span className="menu-desc">未设置</span>}
-                            {background && <button aria-label="清除全局聊天背景" onClick={event => { event.stopPropagation(); setBackground(""); saveSettings({ globalChatBackgroundImage: "" }); }}><X size={15} /></button>}
-                            <ChevronRight size={16} />
+                        <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={event => { void changeAvatar(event.target.files?.[0]); event.target.value = ""; }} />
+                        <div className="menu-item cursor-pointer" role="button" tabIndex={0} onClick={() => callAppearanceInputRef.current?.click()} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") callAppearanceInputRef.current?.click(); }}>
+                            <ImageIcon size={20} className="text-[var(--c-icon)]"/>
+                            <div className="menu-label-group"><span className="menu-label">用户通用通话形象</span><span className="menu-desc">视频小画面使用 单独通话形象优先</span></div>
+                            <div className="menu-right gap-2">{callAppearance ? <img src={callAppearance} className="h-9 w-9 rounded-lg object-cover" alt="通用通话形象"/> : <span className="menu-desc">跟随聊天头像</span>}{callAppearance && <button aria-label="清除通用通话形象" onClick={e => { e.stopPropagation(); setCallAppearance(""); saveSettings({ globalUserCallAppearance: "" }); }}><X size={15}/></button>}<ChevronRight size={16}/></div>
                         </div>
-                    </div>
-                    <input ref={backgroundInputRef} type="file" accept="image/*" className="hidden" onChange={event => { void changeBackground(event.target.files?.[0]); event.target.value = ""; }} />
-                    <div className="menu-item cursor-pointer" role="button" tabIndex={0} onClick={() => nightBackgroundInputRef.current?.click()} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); nightBackgroundInputRef.current?.click(); } }}>
-                        <ImageIcon size={20} className="text-[var(--c-icon)]" />
-                        <div className="menu-label-group"><span className="menu-label">夜间聊天背景</span><span className="menu-desc">未设置时沿用日间背景</span></div>
-                        <div className="menu-right gap-2">
-                            {nightBackgroundPreview ? <img src={nightBackgroundPreview} className="h-9 w-9 rounded-lg object-cover" alt="夜间聊天背景" /> : <span className="menu-desc">跟随日间</span>}
-                            {nightBackground && <button type="button" aria-label="清除夜间聊天背景" onClick={event => { event.stopPropagation(); setNightBackground(""); saveSettings({ globalChatNightBackgroundImage: "" }); }}><X size={15} /></button>}
-                            <ChevronRight size={16} />
+                        <input ref={callAppearanceInputRef} type="file" accept="image/*" className="hidden" onChange={async e => { const file = e.target.files?.[0]; e.target.value = ""; if (!file) return; try { const value = await fileToUserAvatarDataUrl(file); setCallAppearance(value); saveSettings({ globalUserCallAppearance: value }); } catch { alert("通话形象保存失败，请更换图片"); } }}/>
+                        <div className="menu-item">
+                            <Play size={20} className="text-[var(--c-icon)]"/>
+                            <div className="menu-label-group"><span className="menu-label">用户语音</span><span className="menu-desc">语音条与通话台词共用 首次点击合成</span></div>
+                            <select data-picker="inline" className="ui-input chat-user-voice-select" aria-label="用户语音配置" value={userVoiceId} onChange={e => { setUserVoiceId(e.target.value); saveSettings({ globalUserVoiceConfigId: e.target.value }); }}><option value="">不开启合成</option>{userVoiceId && !voiceConfigs.some(c => c.id === userVoiceId) && <option value={userVoiceId}>配置已删除</option>}{voiceConfigs.map(c => <option key={c.id} value={c.id}>{c.name || c.provider}</option>)}</select>
                         </div>
-                    </div>
-                    <input ref={nightBackgroundInputRef} type="file" accept="image/*" className="hidden" onChange={event => { void changeNightBackground(event.target.files?.[0]); event.target.value = ""; }} />
-                    <div className="menu-item">
-                        <SunMoon size={20} className="text-[var(--c-icon)]"/><div className="menu-label-group"><span className="menu-label">跟随全局外观</span><span className="menu-desc">{followsGlobal?"自动同步日夜间":"当前使用手动选择"}</span></div>
-                        {!followsGlobal&&<button type="button" className="menu-desc" onClick={restoreChatGlobalAppearance}>恢复跟随</button>}
-                    </div>
-                    <CallVisualSettings kind="video"/>
-                    <CallVisualSettings kind="voice"/>
-                    <button className="menu-item" onClick={() => { setDraftCSS(customCSS); setEditingCSS(true); }}>
-                        <Code size={20} className="text-[var(--c-icon)]" />
-                        <div className="menu-label-group"><span className="menu-label">聊天室自定义 CSS 样式</span><span className="menu-desc">与单独私聊共用资源方案</span></div>
-                        <div className="menu-right"><span className="menu-desc mr-1">{customCSS ? "已设置" : "未设置"}</span><ChevronRight size={16} /></div>
-                    </button>
-                    <button className="menu-item" onClick={resetAllSessionCSS}>
-                        <RotateCcw size={20} className="text-[var(--c-icon)]" />
-                        <div className="menu-label-group"><span className="menu-label">全部角色恢复默认</span><span className="menu-desc">清除所有私聊和群聊的单独 CSS，改用全局样式</span></div>
-                        <div className="menu-right" />
-                    </button>
-                    <div className="menu-item">
-                        <ImageIcon size={20} className="text-[var(--c-icon)]" />
-                        <div className="menu-label-group"><span className="menu-label">传入最近图片</span><span className="menu-desc">所有私聊和群聊的默认视觉上下文数量</span></div>
-                        <div className="menu-right gap-2">
-                            <button className="ui-btn ui-btn-ghost h-8 w-8 p-0" onClick={() => changeVisionLimit(visionLimit - 1)} disabled={visionLimit <= 0}>-</button>
-                            <input type="number" min={0} max={MAX_VISION_IMAGE_PROMPT_LIMIT} value={visionLimit} onChange={event => changeVisionLimit(event.target.value)} className="ui-input h-8 w-14 text-center" />
-                            <button className="ui-btn ui-btn-ghost h-8 w-8 p-0" onClick={() => changeVisionLimit(visionLimit + 1)} disabled={visionLimit >= MAX_VISION_IMAGE_PROMPT_LIMIT}>+</button>
+                    </ChatSettingsGroup>
+                    {!ios && statusRow}
+                    <ChatSettingsGroup split title="见面邀请">
+                        <div className="menu-item">
+                            <LayoutPanelTop size={20} className="text-[var(--c-icon)]" />
+                            <div className="menu-label-group"><span className="menu-label">允许角色主动邀请见面</span><span className="menu-desc">关闭时角色不能主动发出见面邀请；默认关闭</span></div>
+                            <Toggle checked={allowMeetingInvites} onChange={checked => { setAllowMeetingInvites(checked); saveSettings({ allowCharacterMeetingInvites: checked }); }} />
                         </div>
-                    </div>
-                </div>
+                        <button className="menu-item" onClick={() => {
+                            setDraftMeetingInvite(meetingInvite);
+                            setMeetingPreviewHtml(meetingInvite.renderHtml);
+                            setEditingMeetingInvite(true);
+                        }}>
+                            <LayoutPanelTop size={20} className="text-[var(--c-icon)]" />
+                            <div className="menu-label-group"><span className="menu-label">邀请见面卡片样式</span><span className="menu-desc">自定义输出契约、输出渲染与预览</span></div>
+                            <div className="menu-right"><span className="menu-desc mr-1">{meetingInvite.mode === "custom" ? "自定义" : "默认"}</span><ChevronRight size={16} /></div>
+                        </button>
+                    </ChatSettingsGroup>
+                    <ChatSettingsGroup split title="聊天背景与显示">
+                        {ios && statusRow}
+                        <div className="menu-item cursor-pointer" role="button" tabIndex={0} onClick={() => backgroundInputRef.current?.click()} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") backgroundInputRef.current?.click(); }}>
+                            <ImageIcon size={20} className="text-[var(--c-icon)]" />
+                            <div className="menu-label-group"><span className="menu-label">日间聊天背景</span><span className="menu-desc">所有私聊和群聊默认使用</span></div>
+                            <div className="menu-right gap-2">
+                                {backgroundPreview ? <img src={backgroundPreview} className="h-9 w-9 rounded-lg object-cover" alt="全局聊天背景" /> : <span className="menu-desc">未设置</span>}
+                                {background && <button aria-label="清除全局聊天背景" onClick={event => { event.stopPropagation(); setBackground(""); saveSettings({ globalChatBackgroundImage: "" }); }}><X size={15} /></button>}
+                                <ChevronRight size={16} />
+                            </div>
+                        </div>
+                        <input ref={backgroundInputRef} type="file" accept="image/*" className="hidden" onChange={event => { void changeBackground(event.target.files?.[0]); event.target.value = ""; }} />
+                        <div className="menu-item cursor-pointer" role="button" tabIndex={0} onClick={() => nightBackgroundInputRef.current?.click()} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); nightBackgroundInputRef.current?.click(); } }}>
+                            <ImageIcon size={20} className="text-[var(--c-icon)]" />
+                            <div className="menu-label-group"><span className="menu-label">夜间聊天背景</span><span className="menu-desc">未设置时沿用日间背景</span></div>
+                            <div className="menu-right gap-2">
+                                {nightBackgroundPreview ? <img src={nightBackgroundPreview} className="h-9 w-9 rounded-lg object-cover" alt="夜间聊天背景" /> : <span className="menu-desc">跟随日间</span>}
+                                {nightBackground && <button type="button" aria-label="清除夜间聊天背景" onClick={event => { event.stopPropagation(); setNightBackground(""); saveSettings({ globalChatNightBackgroundImage: "" }); }}><X size={15} /></button>}
+                                <ChevronRight size={16} />
+                            </div>
+                        </div>
+                        <input ref={nightBackgroundInputRef} type="file" accept="image/*" className="hidden" onChange={event => { void changeNightBackground(event.target.files?.[0]); event.target.value = ""; }} />
+                        <div className="menu-item">
+                            <SunMoon size={20} className="text-[var(--c-icon)]"/><div className="menu-label-group"><span className="menu-label">跟随全局外观</span><span className="menu-desc">{followsGlobal?"自动同步日夜间":"当前使用手动选择"}</span></div>
+                            {!followsGlobal&&<button type="button" className="menu-desc" onClick={restoreChatGlobalAppearance}>恢复跟随</button>}
+                        </div>
+                    </ChatSettingsGroup>
+                    <ChatSettingsGroup split title="通话背景">
+                        <CallVisualSettings kind="video"/>
+                        <CallVisualSettings kind="voice"/>
+                    </ChatSettingsGroup>
+                    <ChatSettingsGroup split title="聊天室样式">
+                        <button className="menu-item" onClick={() => { setDraftCSS(customCSS); setEditingCSS(true); }}>
+                            <Code size={20} className="text-[var(--c-icon)]" />
+                            <div className="menu-label-group"><span className="menu-label">聊天室自定义 CSS 样式</span><span className="menu-desc">与单独私聊共用资源方案</span></div>
+                            <div className="menu-right"><span className="menu-desc mr-1">{customCSS ? "已设置" : "未设置"}</span><ChevronRight size={16} /></div>
+                        </button>
+                        <button className="menu-item" onClick={resetAllSessionCSS}>
+                            <RotateCcw size={20} className="text-[var(--c-icon)]" />
+                            <div className="menu-label-group"><span className="menu-label">全部角色恢复默认</span><span className="menu-desc">清除所有私聊和群聊的单独 CSS，改用全局样式</span></div>
+                            <div className="menu-right" />
+                        </button>
+                    </ChatSettingsGroup>
+                    <ChatSettingsGroup split title="图片识别">
+                        <div className="menu-item">
+                            <ImageIcon size={20} className="text-[var(--c-icon)]" />
+                            <div className="menu-label-group"><span className="menu-label">传入最近图片</span><span className="menu-desc">所有私聊和群聊的默认视觉上下文数量</span></div>
+                            <div className="menu-right gap-2">
+                                <button className="ui-btn ui-btn-ghost h-8 w-8 p-0" onClick={() => changeVisionLimit(visionLimit - 1)} disabled={visionLimit <= 0}>-</button>
+                                <input type="number" min={0} max={MAX_VISION_IMAGE_PROMPT_LIMIT} value={visionLimit} onChange={event => changeVisionLimit(event.target.value)} className="ui-input h-8 w-14 text-center" />
+                                <button className="ui-btn ui-btn-ghost h-8 w-8 p-0" onClick={() => changeVisionLimit(visionLimit + 1)} disabled={visionLimit >= MAX_VISION_IMAGE_PROMPT_LIMIT}>+</button>
+                            </div>
+                        </div>
+                    </ChatSettingsGroup>
+                </ChatSettingsCluster>
                 <ChatSoundsSection />
-            </div>
-        </PageShell>
+            </ChatSettingsMenu>
+        </ChatSettingsShell>
     );
 }

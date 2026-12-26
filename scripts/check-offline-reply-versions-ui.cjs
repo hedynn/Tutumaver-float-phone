@@ -7,7 +7,7 @@ const store=load('lib/chat-offline-storage.ts',{'./kv-db':kv,'./chat-list-entry'
 const fields=text=>({assistantContent:text,rawText:text,summary:'',summaryTag:'summary'});
 const turn=store.appendChatOfflineTurn({sessionId:'s',userContent:'USER',...fields('ORIGINAL')});
 for(let i=1;i<=7;i++)store.commitChatOfflineReplyRetry('s',turn.id,fields('RETRY_'+i),JSON.stringify(store.loadChatOfflineTurns('s')));
-const modal=load('components/ui/modal.tsx',{});
+const modal=load('components/ui/modal.tsx',{'@/lib/system-style':load('lib/system-style.ts',{})});
 const {OfflineReplyVersionDialog}=load('components/chat/offline-reply-version-dialog.tsx',{'@/components/ui/modal':modal,'@/lib/chat-offline-storage':store,'./offline-reply-version-dialog.module.css':new Proxy({},{get:(_,p)=>p})});
 const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost'});global.window=dom.window;global.document=dom.window.document;global.navigator=dom.window.navigator;global.IS_REACT_ACT_ENVIRONMENT=true;
 const {createRoot}=require('react-dom/client'),app=createRoot(document.getElementById('root'));let used=0,closed=0;

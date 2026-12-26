@@ -23,6 +23,7 @@ import type { UserIdentity } from "@/components/settings/user-identity";
 import { getApiLogs, clearApiLogs, type DebugInfo } from "@/lib/chat-engine";
 import type { FollowUpConfig } from "@/lib/settings-storage";
 import { PageShell } from "@/components/ui/page-shell";
+import { ChatSettingsShell, ChatSettingsMenu, ChatSettingsCluster, ChatSettingsGroup } from "./chat-settings-layout";
 import { CHAT_APP_CSS_EXAMPLE } from "@/lib/css-examples";
 import { ConfirmDialog, ContentDialog } from "@/components/ui/modal";
 import { useIOSControls } from "@/lib/system-style";
@@ -174,7 +175,6 @@ function isBrowserNotificationGranted(): boolean {
    Main export
    ══════════════════════════════════════════ */
 export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) {
-    const ios = useIOSControls();
     const [showFollowUpEditor, setShowFollowUpEditor] = useState(false);
     const [showApiLog, setShowApiLog] = useState(false);
     const [showStickerManager, setShowStickerManager] = useState(false);
@@ -642,7 +642,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                     outline-offset: -2px;
                 }
             `}</style>
-            <PageShell systemSettings title="" onBack={onClose} className={`user-profile-page-root ${className || ""}`}>
+            <PageShell title="" onBack={onClose} className={`user-profile-page-root ${className || ""}`}>
                 <div className="relative z-[1] w-full max-w-2xl mx-auto flex flex-col">
 
                     <section className="chat-profile-overview mx-4 mb-4" aria-labelledby="chat-profile-name">
@@ -809,7 +809,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                                 <span className="ts-14 font-semibold">回车发送</span>
                                 <span className="chat-profile-settings-desc ts-12">开启后 Enter 发送，Shift+Enter 换行</span>
                             </div>
-                            <Toggle checked={enterToSendEnabled} onChange={handleEnterToSendToggle} />
+                            <Toggle preserveStyle checked={enterToSendEnabled} onChange={handleEnterToSendToggle} />
                         </div>
 
                         <div className="chat-profile-settings-row">
@@ -818,7 +818,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                                 <span className="ts-14 font-semibold">语音/视频来电振动</span>
                                 <span className="chat-profile-settings-desc ts-12">角色来电等待接听时手机振动（iOS 网页不支持振动）</span>
                             </div>
-                            <Toggle checked={callVibrationEnabled} onChange={handleCallVibrationToggle} />
+                            <Toggle preserveStyle checked={callVibrationEnabled} onChange={handleCallVibrationToggle} />
                         </div>
 
                         <div className="chat-profile-settings-row">
@@ -827,7 +827,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                                 <span className="ts-14 font-semibold">后台通知</span>
                                 <span className="chat-profile-settings-desc ts-12">{notifHint || "允许后台新消息显示系统通知"}</span>
                             </div>
-                            <Toggle checked={notifEnabled} disabled={notifChecking} onChange={handleNotificationToggle} />
+                            <Toggle preserveStyle checked={notifEnabled} disabled={notifChecking} onChange={handleNotificationToggle} />
                         </div>
                     </div>
 
@@ -845,7 +845,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
                         <button type="button" className="chat-profile-settings-row" onClick={() => { setShowApiLog(true); }}>
                             <FileCode2 size={17} strokeWidth={1.65} aria-hidden="true" />
                             <div className="chat-profile-settings-copy">
-                                <span className="ts-14 font-semibold">{ios ? "后台记录" : "底层调用大模型日志"}</span>
+                                <span className="ts-14 font-semibold">底层调用大模型日志</span>
                                 <span className="chat-profile-settings-desc ts-12">查看网络通信中大模型的原始数据流</span>
                             </div>
                             <ChevronRight size={15} strokeWidth={1.5} aria-hidden="true" />
@@ -878,7 +878,7 @@ function ChatCSSEditor({ onBack }: { onBack: () => void }) {
     };
 
     return (
-        <PageShell systemSettings title="自定义 CSS" onBack={onBack}>
+        <ChatSettingsShell title="自定义 CSS" onBack={onBack}>
             <div className="p-4 flex flex-col gap-3 flex-1">
                 <div className="ts-12 text-[var(--c-text)] opacity-70">
                     在此输入 CSS 自定义聊天页面样式（联系人列表、朋友圈、聊天室默认样式等）。单独聊天室的 CSS 优先级更高。
@@ -897,7 +897,7 @@ function ChatCSSEditor({ onBack }: { onBack: () => void }) {
                     <button type="button" className="ui-btn ui-btn-soft-action flex-1" onClick={handleApply}>应用</button>
                 </div>
             </div>
-        </PageShell>
+        </ChatSettingsShell>
     );
 }
 
@@ -966,8 +966,8 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
     };
 
     return (
-        <PageShell systemSettings title="时间来信与追发" onBack={onBack} className="absolute inset-0 z-[100]">
-            <div className="page-menu profile-settings-menu followup-menu">
+        <ChatSettingsShell title="时间来信与追发" onBack={onBack} className="absolute inset-0 z-[100]">
+            <ChatSettingsMenu className="page-menu profile-settings-menu followup-menu">
                 <ScheduledMessages key={`scheduled-messages:${resetKey}`}>
                     <div className="menu-item">
                         <ProfileSettingsIcon icon={Mail} color={BINDING_ACCENTS.api} />
@@ -997,11 +997,11 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
                     <p className="menu-group-desc">在「设置 → 配置绑定 → 时间来信 API」选择识别与扫描模型。发消息仍用聊天模型。</p>
                 </>}
                 {!enabled && config.enabled !== false && <>
-                <div className="menu-group">
+                <ChatSettingsGroup title="普通追发频率">
                     <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最短等待" value={config.anxietyMinDelay} valueLabel={`${config.anxietyMinDelay}秒`} min={5} max={300} step={5} onChange={v=>updateConfig({anxietyMinDelay:v,anxietyMaxDelay:Math.max(v,config.anxietyMaxDelay)})}/>
                     <ProfileSettingsSliderItem icon={Clock} color={BINDING_ACCENTS.voice} label="最长等待" value={config.anxietyMaxDelay} valueLabel={`${config.anxietyMaxDelay}秒`} min={15} max={600} step={15} onChange={v=>updateConfig({anxietyMaxDelay:v,anxietyMinDelay:Math.min(v,config.anxietyMinDelay)})}/>
                     <ProfileSettingsSliderItem icon={Send} color={BINDING_ACCENTS.preset} label="连续追发上限" desc="你回复后重新计数" value={config.maxConsecutive??3} valueLabel={`${config.maxConsecutive??3}次`} min={1} max={10} step={1} onChange={v=>updateConfig({maxConsecutive:v})}/>
-                </div>
+                </ChatSettingsGroup>
 
                 </>}
                 <ContactScheduleSettings key={`contact-schedule:${resetKey}`} />
@@ -1011,8 +1011,8 @@ function FollowUpSettingsEditor({ onBack }: { onBack: () => void }) {
                         <div className="menu-label-group"><span className="menu-label menu-label-danger">恢复默认</span></div>
                     </button>
                 </div>
-            </div>
-        </PageShell>
+            </ChatSettingsMenu>
+        </ChatSettingsShell>
     );
 }
 
@@ -1050,7 +1050,7 @@ function ApiLogRawResponse({ response }: { response: string }) {
     return (
         <>
             <div className="mt-3 mb-[6px] flex items-center justify-between">
-                <span className="api-log-title font-bold text-[var(--c-danger)]">AI 原始回复</span>
+                <span className="font-bold text-[var(--c-danger)]">AI 原始回复</span>
                 <div className="flex items-center gap-1">
                     <span role="status" className={result === "failed" ? "text-[var(--c-warning)]" : "sr-only"}>
                         {result === "copied" ? "已复制 AI 原始回复" : result === "failed" ? "复制失败" : ""}
@@ -1257,7 +1257,7 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
 
                                         {isOpen && (
                                             <div className="api-log-panel">
-                                                <div className="api-log-title font-bold px-1 pt-3 pb-2 text-[var(--c-warning)]">
+                                                <div className="font-bold px-1 pt-3 pb-2 text-[var(--c-warning)]">
                                                     Prompt ({log.messages.length} 条消息)
                                                 </div>
                                                 {log.messages.map((m, i) => (
@@ -1279,7 +1279,7 @@ function ApiLogViewer({ onBack }: { onBack: () => void }) {
                                                 ))}
                                                 {log.reasoning && (
                                                     <>
-                                                        <div className="api-log-title font-bold px-1 pt-3 pb-2 text-[var(--c-warning)]">
+                                                        <div className="font-bold px-1 pt-3 pb-2 text-[var(--c-warning)]">
                                                             思维链（Reasoning）
                                                         </div>
                                                         <div className="api-log-reasoning whitespace-pre-wrap break-all leading-[1.4]">
@@ -1374,8 +1374,8 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
     }, []);
 
     return (
-        <PageShell systemSettings title="朋友圈互动设置" onBack={onBack} className="absolute inset-0 z-[100]">
-            <div className="page-menu profile-settings-menu followup-menu">
+        <ChatSettingsShell title="朋友圈互动设置" onBack={onBack} className="absolute inset-0 z-[100]">
+            <ChatSettingsMenu className="page-menu profile-settings-menu followup-menu">
                 <h3>自动发帖</h3>
                 <div className="menu-group">
                     <ProfileSettingsSliderItem
@@ -1613,7 +1613,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                     </button>
                 </div>
 
-            </div>
+            </ChatSettingsMenu>
             {editingBilingualPrompt && (
                 <div className="modal-overlay">
                     <div className="modal-dialog chat-bilingual-prompt-dialog">
@@ -1640,7 +1640,7 @@ function InlineMomentsSettings({ onBack }: { onBack: () => void }) {
                     </div>
                 </div>
             )}
-        </PageShell>
+        </ChatSettingsShell>
     );
 }
 
@@ -1716,8 +1716,8 @@ function OfflinePushSettingsPage({ onBack }: { onBack: () => void }) {
 
     return (
       <>
-        <PageShell systemSettings title="离线推送" onBack={onBack} className="absolute inset-0 z-[100] lab-chat-settings">
-            <div className="page-menu profile-settings-menu followup-menu">
+        <ChatSettingsShell title="离线推送" onBack={onBack} className="absolute inset-0 z-[100] lab-chat-settings">
+            <ChatSettingsMenu className="page-menu profile-settings-menu followup-menu">
                 {(
                     <>
                         <h3>运行位置</h3>
@@ -1792,8 +1792,8 @@ function OfflinePushSettingsPage({ onBack }: { onBack: () => void }) {
                         </p>
                     </>
                 )}
-            </div>
-        </PageShell>
+            </ChatSettingsMenu>
+        </ChatSettingsShell>
       </>
     );
 }
@@ -2019,20 +2019,24 @@ function ScheduledMessages({children}: {children: ReactNode}) {
     const names = [...new Set(tasks.map(task => task.characterId))]
         .map(id => characters.find(c => c.id === id)?.name ?? "未知角色");
     return <>
-        <div className="menu-group">
-            {children}
-            <button type="button" className="menu-item schedule-summary" aria-expanded={open} onClick={() => {swipe.close();setOpen(!open);}}>
-                <ProfileSettingsIcon icon={Clock} color={BINDING_ACCENTS.voice} />
-                <span className="menu-label-group">
-                    <span className="menu-label">定时主动消息</span>
-                    <span className="menu-desc">{names.length ? names.join("、") : "久未联系或延时发送"}</span>
-                </span>
-                <span className="menu-right">
-                    {tasks.length ? `本机已设 ${tasks.length} 项` : "未设置"}
-                    <ChevronRight size={16} style={open ? { transform: "rotate(90deg)" } : undefined}/>
-                </span>
-            </button>
-        </div>
+        <ChatSettingsCluster>
+            <ChatSettingsGroup split title="主动联系模式">
+                {children}
+            </ChatSettingsGroup>
+            <ChatSettingsGroup split title="定时联系">
+                <button type="button" className="menu-item schedule-summary" aria-expanded={open} onClick={() => {swipe.close();setOpen(!open);}}>
+                    <ProfileSettingsIcon icon={Clock} color={BINDING_ACCENTS.voice} />
+                    <span className="menu-label-group">
+                        <span className="menu-label">定时主动消息</span>
+                        <span className="menu-desc">{names.length ? names.join("、") : "久未联系或延时发送"}</span>
+                    </span>
+                    <span className="menu-right">
+                        {tasks.length ? `本机已设 ${tasks.length} 项` : "未设置"}
+                        <ChevronRight size={16} style={open ? { transform: "rotate(90deg)" } : undefined}/>
+                    </span>
+                </button>
+            </ChatSettingsGroup>
+        </ChatSettingsCluster>
         {open && <>
         <h3>本机排期</h3>
         <div className="menu-group">

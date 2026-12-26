@@ -1,4 +1,6 @@
 "use client";
+import { useNativeSettings } from "@/lib/system-style";
+import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
 import { ConfigList } from "./config-list";
 
 import { useState, useEffect, useRef, useCallback, useContext } from "react";
@@ -257,6 +259,7 @@ function providerSelectValue(config: VoiceApiConfig): string {
 }
 
 export function VoiceSettings() {
+    const ios = useNativeSettings();
     const { setSubpageRightAction } = useContext(SettingsContext);
     const [configs, setConfigs] = useState<VoiceApiConfig[]>([]);
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -339,6 +342,14 @@ export function VoiceSettings() {
 
     useEffect(() => {
         setSubpageRightAction("voice",
+            ios ? (
+            <button
+                onClick={addConfig}
+                type="button" className="native-settings-add" title="新增语音方案" aria-label="新增语音方案"
+            >
+                <Plus size={22} strokeWidth={1.9} aria-hidden="true" />
+            </button>
+            ) : (
             <button
                 onClick={addConfig}
                 className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
@@ -346,9 +357,10 @@ export function VoiceSettings() {
                 <Plus size={15} strokeWidth={1.8} />
                 <span>新增语音方案</span>
             </button>
+            )
         );
         return () => setSubpageRightAction("voice", null);
-    }, [addConfig, setSubpageRightAction]);
+    }, [ios, addConfig, setSubpageRightAction]);
 
     const updateConfig = (id: string, updates: Partial<VoiceApiConfig>) => {
         if ("provider" in updates || "apiKey" in updates || "baseUrl" in updates) {
@@ -633,9 +645,11 @@ export function VoiceSettings() {
 
     return (
         <div className="flex flex-col gap-6">
+            {!ios && (
             <div className="flex items-center">
                 <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">Voice API</h2>
             </div>
+            )}
 
             {configs.length === 0 ? (
                 <div className="ui-empty">
@@ -651,17 +665,27 @@ export function VoiceSettings() {
                     </button>
                 </div>
             ) : (
+            ios ? (
+                <SettingsGroup title="语音配置">
+                    {configs.map(config => (
+                        <SettingsRecordRow key={config.id} accessibleLabel={config.name || config.provider} label={config.name || config.provider}
+                            description={config.defaultVoice || config.model || config.provider || "未设置音色"} icon={<Play size={19} />}
+                            onOpen={() => setEditingId(config.id)} onRemove={() => setConfirmDeleteId(config.id)} />
+                    ))}
+                </SettingsGroup>
+            ) : (
                 <ConfigList edit={setEditingId} requestDelete={setConfirmDeleteId}
                     items={configs.map(c => ({id:c.id, name:c.name || c.provider, detail:c.defaultVoice || c.model || c.provider || "未设置音色"}))} />
+            )
             )}
 
             {editingId && (
                 <div className="modal-overlay modal-overlay-bottom">
-                    <div className="modal-sheet api-config-sheet" data-ui="modal-sheet">
+                    <div className={ios ? "modal-sheet api-config-sheet native-settings-editor" : "modal-sheet api-config-sheet"} role="dialog" aria-modal="true" aria-label={isNewConfig ? "添加语音配置" : "编辑语音配置"} data-ui="modal-sheet">
                         <div className="modal-header" data-ui="modal-header">
-                            <button onClick={() => { if (isNewConfig && editingId) removeConfig(editingId); setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted"><X size={18} /></button>
+                            <button onClick={() => { if (isNewConfig && editingId) removeConfig(editingId); setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-muted" aria-label="取消">{ios ? "取消" : <X size={18} />}</button>
                             <span className="modal-header-title">{isNewConfig ? "添加语音配置" : "编辑语音配置"}</span>
-                            <button onClick={() => { setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action"><Check size={18} /></button>
+                            <button onClick={() => { setIsNewConfig(false); setEditingId(null); }} className="modal-header-btn modal-header-btn-action" aria-label="完成">{ios ? "完成" : <Check size={18} />}</button>
                         </div>
 
                         <div className="modal-body voice-config-body hide-scrollbar pb-10" data-ui="modal-body">
@@ -673,9 +697,10 @@ export function VoiceSettings() {
                                     ? (fetchedModels[config.id] || DEFAULT_ELEVENLABS_MODELS)
                                     : DEFAULT_FISH_AUDIO_MODELS;
                                 return (
-                                    <div className="flex flex-col gap-4">
+                                    <div className="settings-voice-form flex flex-col gap-4">
+                                        <div className="settings-fields">
                                         <div className="flex flex-col gap-1">
-                                            <label className="menu-desc ml-1">配置名称 (Name)</label>
+                                            <label className="menu-desc ml-1">{ios ? "配置名称" : "配置名称 (Name)"}</label>
                                             <Input
                                                 type="text"
                                                 value={config.name || ""}
@@ -684,7 +709,7 @@ export function VoiceSettings() {
                                             />
                                         </div>
                                         <div className="flex flex-col gap-1">
-                                            <label className="menu-desc ml-1">服务商 (Provider)</label>
+                                            <label className="menu-desc ml-1">{ios ? "服务商" : "服务商 (Provider)"}</label>
                                             <select
                                                 value={providerSelectValue(config)}
                                                 onChange={(e) => updateProvider(config.id, e.target.value)}
@@ -705,10 +730,11 @@ export function VoiceSettings() {
                                                 placeholder="输入密钥..."
                                             />
                                         </div>
+                                        </div>
                                         {config.provider === "OpenAI" && (
                                             <>
                                                 <div className="flex flex-col gap-1">
-                                                    <label className="menu-desc ml-1">接口地址 (Base URL)</label>
+                                                    <label className="menu-desc ml-1">{ios ? "接口地址" : "接口地址 (Base URL)"}</label>
                                                     <Input
                                                         type="text"
                                                         value={config.baseUrl || ""}
@@ -717,7 +743,7 @@ export function VoiceSettings() {
                                                     />
                                                 </div>
                                                 <div className="flex flex-col gap-1">
-                                                    <label className="menu-desc ml-1">语音模型 (TTS Model)</label>
+                                                    <label className="menu-desc ml-1">{ios ? "语音模型" : "语音模型 (TTS Model)"}</label>
                                                     {manualModelIds[config.id] ? (
                                                         <div className="flex gap-2">
                                                             <Input
@@ -756,7 +782,7 @@ export function VoiceSettings() {
                                                     )}
                                                 </div>
                                                 <div className="flex flex-col gap-1">
-                                                    <label className="menu-desc ml-1">识别模型 (STT Model)</label>
+                                                    <label className="menu-desc ml-1">{ios ? "识别模型" : "识别模型 (STT Model)"}</label>
                                                     <Input
                                                         type="text"
                                                         value={config.sttModel || ""}
@@ -771,7 +797,7 @@ export function VoiceSettings() {
                                         {(config.provider === "FishAudio" || config.provider === "ElevenLabs") && (
                                             <>
                                                 <div className="flex flex-col gap-1">
-                                                    <label className="menu-desc ml-1">接口地址 (Base URL)</label>
+                                                    <label className="menu-desc ml-1">{ios ? "接口地址" : "接口地址 (Base URL)"}</label>
                                                     <Input
                                                         type="text"
                                                         value={config.baseUrl || (config.provider === "ElevenLabs" ? DEFAULT_ELEVENLABS_BASE_URL : DEFAULT_FISH_AUDIO_BASE_URL)}
@@ -781,7 +807,7 @@ export function VoiceSettings() {
                                                 </div>
                                                 <div className="flex flex-col gap-1">
                                                     <div className="flex items-center justify-between gap-2">
-                                                        <label className="menu-desc ml-1">语音模型 (TTS Model)</label>
+                                                        <label className="menu-desc ml-1">{ios ? "语音模型" : "语音模型 (TTS Model)"}</label>
                                                         {isElevenLabs && (
                                                             <button type="button" className="ui-btn ui-btn-ghost" disabled={modelLoading[config.id]} onClick={() => void syncModels(config)}>
                                                                 <RefreshCw size={14} className={modelLoading[config.id] ? "animate-spin" : ""}/>
@@ -890,7 +916,7 @@ export function VoiceSettings() {
                                                     </select>
                                                 </div>
                                                 <div className="flex flex-col gap-1">
-                                                    <label className="menu-desc ml-1">语音模型 (TTS Model)</label>
+                                                    <label className="menu-desc ml-1">{ios ? "语音模型" : "语音模型 (TTS Model)"}</label>
                                                     <div className="flex flex-col gap-2">
                                                         {manualModelIds[config.id] ? (
                                                             <div className="flex gap-2">
@@ -1124,8 +1150,8 @@ export function VoiceSettings() {
 
             {confirmDeleteId && (
                 <ConfirmDialog
-                    title="确认删除？"
-                    message="删除配置后无法恢复。是否继续？"
+                    title={ios ? `删除“${configs.find(item => item.id === confirmDeleteId)?.name || "此语音配置"}”？` : "确认删除？"}
+                    message={ios ? "此操作无法撤销。" : "删除配置后无法恢复。是否继续？"}
                     icon={AlertCircle}
                     variant="danger"
                     confirmLabel="确认删除"

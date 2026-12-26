@@ -1,4 +1,6 @@
 "use client";
+import { useNativeSettings } from "@/lib/system-style";
+import { SettingsGroup, SettingsRow } from "../ui/settings-group";
 import {PresetModuleControls} from "./preset-module-controls";
 
 import { useState, useEffect, useLayoutEffect, useRef, useContext, type CSSProperties } from "react";
@@ -124,6 +126,7 @@ function BindingPickerHeader({ label, onClose }: { label: string; onClose: () =>
 }
 
 export function BindingManager() {
+    const ios = useNativeSettings();
     const { setSubpageTitle, setOverrideBack } = useContext(SettingsContext);
 
     const [config, setConfig] = useState<BindingConfig>({ globalDefaults: {}, characterBindings: [] });
@@ -656,6 +659,9 @@ export function BindingManager() {
         const selectedOption = options.find(o => o.id === currentValue);
         const displayValue = selectedOption?.name ?? (currentValue ? "配置已失效" : "继承全局");
 
+        if (ios) return <SettingsRow key={field} icon={renderAuxFieldIcon(field)} label={label}
+            description={getAuxFieldDescription(field)} value={displayValue}
+            onClick={() => { reloadData(); setActiveAuxSheetField(field); }} />;
         return (
             <div key={field} className="binding-aux-select">
                 <button
@@ -702,6 +708,22 @@ export function BindingManager() {
             ? ["presetId", "worldBookIds"]
             : ["presetId", "worldBookIds", "regexIds"];
         if (level === "app" && selectedAppId === "twitter") compactFields.push("topicWorldBookIds");
+        if (ios) {
+            const renderBindingRow = (field: BindingField) => (
+                <SettingsRow key={field} icon={renderBindingFieldIcon(field, 19)} label={getBindingFieldLabel(field)}
+                    description={getBindingFieldDescription(field)} value={getSlotFieldDisplay(slot, field, emptyText).text}
+                    onClick={() => { reloadData(); onOpenField(field); }} />
+            );
+            return (
+                <div className="binding-native-slots">
+                    <SettingsGroup title="模型与接口">{primaryFields.map(renderBindingRow)}</SettingsGroup>
+                    {!options?.translationOnly && <SettingsGroup title="对话内容">
+                        {compactFields.map(renderBindingRow)}
+                        {renderBindingRow("userIdentityId")}
+                    </SettingsGroup>}
+                </div>
+            );
+        }
         const renderBindingCard = (field: BindingField, variant: "large" | "small" | "wide") => {
             const display = getSlotFieldDisplay(slot, field, emptyText);
             const valueClassName = [
@@ -1045,6 +1067,37 @@ export function BindingManager() {
             {/* Level 1: Global defaults + character action */}
             {level === "global" && (
                 <>
+                    {ios ? <>
+                    <SettingsGroup>
+                        <SettingsRow icon={<UserPlus size={19} />} label="角色专属绑定" description="为单个角色配置默认设置"
+                            onClick={() => setShowCharacterPicker(true)} />
+                    </SettingsGroup>
+                    {renderGlobalSlotCards()}
+                    <SettingsGroup title="应用绑定">
+                        <SettingsRow id="global-app-binding" icon={<Layers size={19} />} label="全局 APP 绑定"
+                            description="分别设置各 APP 的文本与生图方案"
+                            value={(() => {
+                                const count = appOverrideEntries.filter(app => countOverrides(config.appDefaults?.[app.id], app.id) > 0).length;
+                                return count > 0 ? count + " 个" : "未设置";
+                            })()}
+                            onClick={() => {
+                                setAppBindingScope("global");
+                                setSelectedCharId("");
+                                setSelectedAppId(null);
+                                setActiveSlotSheetField(null);
+                                setLevel("app-list");
+                            }} />
+                    </SettingsGroup>
+                    <SettingsGroup title="辅助接口">
+                        {renderAuxSelect("memorySummaryApiConfigId", "记忆总结 API")}
+                        {renderAuxSelect("timeLettersApiConfigId", "时间来信 API")}
+                        {renderAuxSelect("embeddingApiConfigId", "向量召回 API")}
+                        {renderAuxSelect("photoVisionApiConfigId", "相册识图 API")}
+                        {renderAuxSelect("mascotApiConfigId", "小卷助手 API")}
+                        {renderAuxSelect("qaApiConfigId", "工坊 API")}
+                        {renderAuxSelect("reasoningTranslateApiConfigId", "思维链翻译 API")}
+                    </SettingsGroup>
+                    </> : <>
                     <section className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-3">
                             <p className="settings-menu-section-title min-w-0">Global Defaults</p>
@@ -1107,6 +1160,7 @@ export function BindingManager() {
                             {renderAuxSelect("reasoningTranslateApiConfigId", "思维链翻译 API")}
                         </div>
                     </section>
+                    </>}
                 </>
             )}
             {renderGlobalPickerSheet()}
@@ -1118,6 +1172,23 @@ export function BindingManager() {
             {level === "app-list" && (
                 <section className="flex flex-col gap-3">
                     <p className="binding-priority-note">调用优先级：角色绑定 ＞ APP绑定 ＞ 全局绑定</p>
+                    {ios ? (
+                    <SettingsGroup title="应用">
+                        {appOverrideEntries.map(app => {
+                            const overrideCount = countOverrides(config.appDefaults?.[app.id], app.id);
+                            return <SettingsRow key={app.id} id={app.id} accessibleLabel={app.label + "全局应用绑定"} label={app.label}
+                                icon={app.iconDataUrl ? <img src={app.iconDataUrl} alt="" /> : <IconGlyph id={app.iconId} />}
+                                value={overrideCount ? overrideCount + " 项" : "继承全局"}
+                                onClick={() => {
+                                    setAppBindingScope("global");
+                                    setSelectedCharId("");
+                                    setSelectedAppId(app.id);
+                                    setActiveSlotSheetField(null);
+                                    setLevel("app");
+                                }} />;
+                        })}
+                    </SettingsGroup>
+                    ) : (
                     <div className="binding-app-grid">
                         {appOverrideEntries.map(app => {
                             const overrideCount = countOverrides(config.appDefaults?.[app.id], app.id);
@@ -1150,6 +1221,7 @@ export function BindingManager() {
                             );
                         })}
                     </div>
+                    )}
                 </section>
             )}
 
@@ -1157,11 +1229,28 @@ export function BindingManager() {
             {level === "character" && (
                 <>
                     <section className="flex flex-col gap-3">
-                        <p className="settings-menu-section-title">Character Defaults</p>
+                        <p className="settings-menu-section-title">{ios ? "角色默认配置" : "Character Defaults"}</p>
                         {renderCharacterSlotCards()}
                         <PresetModuleControls characterId={selectedCharId}/>
                     </section>
 
+                    {ios ? (
+                    <SettingsGroup title="角色的应用绑定">
+                        {appOverrideEntries.filter(app => app.id !== "theqoo").map(app => {
+                            const appSlot = getCharacterBinding(config, selectedCharId).appOverrides[app.id];
+                            const overrideCount = countOverrides(appSlot, app.id);
+                            return <SettingsRow key={app.id} id={app.id} accessibleLabel={app.label + "应用绑定"} label={app.label}
+                                icon={app.iconDataUrl ? <img src={app.iconDataUrl} alt="" /> : <IconGlyph id={app.iconId} />}
+                                value={overrideCount ? overrideCount + " 项" : "继承默认"}
+                                onClick={() => {
+                                    setAppBindingScope("character");
+                                    setSelectedAppId(app.id);
+                                    setActiveSlotSheetField(null);
+                                    setLevel("app");
+                                }} />;
+                        })}
+                    </SettingsGroup>
+                    ) : (
                     <section className="flex flex-col gap-3">
                         <p className="settings-menu-section-title">App Bindings</p>
                         <div className="binding-app-grid">
@@ -1203,6 +1292,7 @@ export function BindingManager() {
                             })}
                         </div>
                     </section>
+                    )}
                 </>
             )}
 
@@ -1211,7 +1301,7 @@ export function BindingManager() {
                 <>
                     <section className="flex flex-col gap-3">
                         <div className="flex flex-col gap-1">
-                            <p className="settings-menu-section-title">App Binding</p>
+                            <p className="settings-menu-section-title">{ios ? "应用配置" : "App Binding"}</p>
                             <p className="binding-priority-note">调用优先级：角色绑定 ＞ APP绑定 ＞ 全局绑定</p>
                         </div>
                         {renderBindingSlotCards(currentSlot, inheritLabel, setActiveSlotSheetField, {

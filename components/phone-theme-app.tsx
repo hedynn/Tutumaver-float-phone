@@ -1,12 +1,14 @@
 "use client";
 import { PhoneLockSettings } from "@/components/chat/phone-lock-settings";
 import {glassMaterialFill} from "@/lib/glass-material";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertCircle,
   AppWindow,
   Bookmark,
+  Check,
+  ChevronRight,
   CheckCircle2,
   Code2,
   Download,
@@ -22,9 +24,12 @@ import {
   Type,
   Upload,
   Wallpaper,
+  type LucideIcon,
 } from "lucide-react";
 import CSSSchemeBar from "@/components/ui/css-scheme-picker";
+import styles from "./phone-theme-app.module.css";
 import { GlassIcon } from "@/components/ui/glass-icon";
+import { NativeSettingsContext, useIOSControls, useNativeSettings } from "@/lib/system-style";
 import { DEFAULT_THEME_PROFILE, normalizeThemeProfile, resolveActiveIconSkins, resolveThemeAppearance, captureThemeAppearance, type ThemeProfile } from "@/lib/theme-types";
 import type { DesktopIconId, IconId } from "@/lib/desktop-config";
 import { ICONS } from "@/lib/desktop-config";
@@ -105,6 +110,65 @@ type PhoneThemeAppProps = {
   wallpaperStyle?: CSSProperties;
 };
 
+const APPEARANCES = [
+  {key:"day",label:"日间"},
+  {key:"night",label:"夜间"},
+  {key:"system",label:"跟随系统"},
+] as const;
+const DESIGN_SECTIONS = [
+  {section:"palette",icon:PaintBucket,label:"主题色",desc:"调色板预设"},
+  {section:"wallpaper",icon:Wallpaper,label:"壁纸",desc:"桌面背景"},
+  {section:"icons",icon:LayoutGrid,label:"图标",desc:"应用图标"},
+  {section:"widgets",icon:AppWindow,label:"桌面组件",desc:"小组件"},
+] as const;
+
+function AppearanceThumbnail({ mode }: { mode: typeof APPEARANCES[number]["key"] }) {
+  return <span className={styles.thumbnail} data-mode={mode} aria-hidden="true">
+    <span className={styles.thumbnailStatus}><i/><i/></span>
+    <span className={styles.thumbnailHeading}/>
+    <span className={styles.thumbnailRows}><i/><i/><i/></span>
+    <span className={styles.thumbnailRows}><i/><i/></span>
+    <span className={styles.thumbnailHome}/>
+  </span>;
+}
+
+function ThemeGroup({ title, children }: { title: string; children: ReactNode }) {
+  return <section className={styles.group} aria-label={title}>
+    <h2>{title}</h2><div className={styles.groupSurface}>{children}</div>
+  </section>;
+}
+
+function ThemeRowContent({icon:Icon,label,desc,children,navigate}: {
+  icon:LucideIcon;label:string;desc?:string;children?:ReactNode;navigate?:boolean;
+}) {
+  return <>
+    <span className={styles.rowIcon}><Icon size={19} strokeWidth={1.65} aria-hidden="true"/></span>
+    <span className={styles.rowLabel}><span>{label}</span>{desc&&<small>{desc}</small>}</span>
+    {children}
+    {navigate&&<ChevronRight className={styles.chevron} size={16} aria-hidden="true"/>}
+  </>;
+}
+
+function ThemeAction({icon,label,desc,item,variant,navigate=true,onClick}: {
+  icon:LucideIcon;label:string;desc?:string;item?:ThemeSection;variant?:"danger";navigate?:boolean;onClick:MouseEventHandler<HTMLButtonElement>;
+}) {
+  return <button type="button" className={styles.row} data-list-item={item} data-variant={variant} onClick={onClick}>
+    <ThemeRowContent icon={icon} label={label} desc={desc} navigate={navigate}/>
+  </button>;
+}
+
+function ThemeSwitch({icon,label,checked,onChange}: {
+  icon:LucideIcon;label:string;checked:boolean;onChange:(next:boolean)=>void;
+}) {
+  return <label className={styles.row}>
+    <ThemeRowContent icon={icon} label={label}>
+      <span className={styles.switchControl}>
+        <input type="checkbox" role="switch" checked={checked} onChange={event=>onChange(event.currentTarget.checked)}/>
+        <span aria-hidden="true"/>
+      </span>
+    </ThemeRowContent>
+  </label>;
+}
 function IconChevronRight() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -253,6 +317,7 @@ export function PhoneThemeApp({
   iconSkins,
   wallpaperStyle,
 }: PhoneThemeAppProps) {
+  const ios = useIOSControls();
   const editingNight = effectiveAppearance === "night";
   const draft = useMemo(() => resolveThemeAppearance(rootDraft, editingNight), [rootDraft, editingNight]);
   const mergeEdit = useCallback((next: ThemeProfile): ThemeProfile => {
@@ -301,9 +366,14 @@ export function PhoneThemeApp({
   const [presetPendingDelete, setPresetPendingDelete] = useState<ThemePreset | null>(null);
   const [confirmThemeReset, setConfirmThemeReset] = useState<"night" | "all" | null>(null);
   const scrollBody = useRef<HTMLDivElement>(null);
+  const menuScrollTop = useRef(0);
   useLayoutEffect(() => {
-    if (section !== "menu" && scrollBody.current) scrollBody.current.scrollTop = 0;
-  }, [section]);
+    if (scrollBody.current) scrollBody.current.scrollTop = section === "menu" ? (ios ? menuScrollTop.current : scrollBody.current.scrollTop) : 0;
+  }, [section, ios]);
+  function openSection(next: Exclude<ThemeSection, "menu">) {
+    menuScrollTop.current = scrollBody.current?.scrollTop ?? 0;
+    setSection(next);
+  }
   const resetOrigin = useRef<{ body: HTMLDivElement; trigger: HTMLButtonElement; scrollTop: number } | null>(null);
   const restoreResetOrigin = useRef(false);
   function openThemeReset(trigger: HTMLButtonElement, target: "night" | "all") {
@@ -468,11 +538,138 @@ export function PhoneThemeApp({
     }
   }
 
-  const title = section === "menu" ? "\u5916\u89C2" : SECTION_TITLES[section];
+  const title = section === "menu" ? ios ? "" : "\u5916\u89C2" : SECTION_TITLES[section];
+  const desktopIconScale = Math.max(70, Math.min(120, Math.round((Number(rootDraft.cssOverrides["--desktop-app-icon-scale"]) || 1) * 100)));
 
   return (
-    <PageShell systemSettings title={title} onBack={handleBack} bodyRef={scrollBody}>
-        {section === "menu" ? (
+    <NativeSettingsContext.Provider value={ios}>
+    <PageShell largeTitleKey={ios ? section : undefined} title={title} onBack={handleBack} bodyRef={scrollBody} className={ios ? styles.shell : undefined}>
+        {section === "menu" && ios ? (
+          <section className={styles.menu} aria-label="主题">
+            <header className={styles.heading}><h1>主题</h1></header>
+
+            <ThemeGroup title="显示与外观">
+              <div className={styles.appearances} role="group" aria-label="显示模式">
+                {APPEARANCES.map(({ key, label }) => {
+                  const selected = (rootDraft.cssOverrides["--phone-appearance"] || "day") === key;
+                  return (
+                    <button key={key} type="button" aria-pressed={selected} className={styles.appearance} onClick={() => {
+                      if (selected) return;
+                      const next = { ...rootDraft, cssOverrides: { ...rootDraft.cssOverrides, "--phone-appearance": key } };
+                      void applyGlobal(next);
+                    }}>
+                      <AppearanceThumbnail mode={key} />
+                      <span className={styles.appearanceLabel}>{label}</span>
+                      <span className={styles.selectionMark} aria-hidden="true">{selected && <Check size={12} strokeWidth={2.7}/>}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <details className={styles.material}>
+                <summary className={styles.row}>
+                  <ThemeRowContent icon={Layers} label="玻璃材质" desc="实时预览与细节调整" navigate />
+                </summary>
+                <div className={styles.materialContent}>
+                  <ThemeGlassPreview draft={draft} night={editingNight}/>
+                  <p className={styles.caption}>实时预览 · {editingNight ? "夜间" : "日间"}</p>
+                  {[
+                    {key:"--widget-glass-tint",label:"底色不透明度",min:0,max:80,initial:20,unit:"%"},
+                    {key:"--widget-glass-blur",label:"背景模糊",min:0,max:30,initial:22,unit:"px"},
+                    {key:"--widget-glass-saturation",label:"背景饱和度",min:100,max:200,initial:160,unit:"%"},
+                    {key:"--widget-glass-highlight",label:"边缘高光",min:0,max:100,initial:25,unit:"%"},
+                    {key:"--widget-glass-edge",label:"边缘宽度",min:0,max:2,initial:1,unit:"px"},
+                  ].map(item=>{
+                    const stored=parseFloat(draft.cssOverrides[item.key]??"");
+                    const value=Number.isFinite(stored)?Math.min(item.max,Math.max(item.min,item.key.endsWith("-highlight")?stored*100:stored)):item.initial;
+                    return <label key={item.key} className={styles.materialSlider}>
+                      <span><span>{item.label}</span><span>{Math.round(value)}{item.unit}</span></span>
+                      <input className="ui-slider w-full" aria-label={item.label} type="range" min={item.min} max={item.max} step={1} value={value} onChange={e=>{
+                        const n=Number(e.target.value);
+                        const next={...draft,cssOverrides:{...draft.cssOverrides,[item.key]:item.key.endsWith("-highlight")?String(n/100):n+item.unit}};
+                        onDraftChange(next);
+                      }}/>
+                    </label>;
+                  })}
+                  <div className={styles.materialActions}>
+                    <button type="button" onClick={()=>{
+                      const cssOverrides={...draft.cssOverrides};
+                      for(const key of ["--widget-glass-tint","--widget-glass-blur","--widget-glass-saturation","--widget-glass-highlight","--widget-glass-edge"])delete cssOverrides[key];
+                      const next={...draft,cssOverrides};onDraftChange(next);void onApply(next);
+                    }}>重置玻璃材质</button>
+                    <button type="button" onClick={()=>{void onApply(draft);onNotice("玻璃材质已保存");}}>保存材质</button>
+                  </div>
+                  <p className={styles.caption}>适用于玻璃模式的小组件、图标外罩、文件夹和 Dock。透明样式和自定义皮肤不变。</p>
+                </div>
+              </details>
+              {DESIGN_SECTIONS.map(item => (
+                <ThemeAction key={item.section} item={item.section} icon={item.icon} label={item.label} desc={item.desc} onClick={()=>openSection(item.section)}/>
+              ))}
+            </ThemeGroup>
+
+            <ThemeGroup title="桌面">
+              <div className={styles.row}>
+                <ThemeRowContent icon={LayoutGrid} label="桌面行列">
+                  <div className={styles.selects}>
+                    <select data-picker="inline" aria-label="桌面列数" value={gridConfig.cols} onChange={e=>void changeDesktopGrid({cols:Number(e.target.value)})}>{[3,4,5].map(n=><option key={n} value={n}>{n} 列</option>)}</select>
+                    <select data-picker="inline" aria-label="桌面行数" value={gridConfig.rows} onChange={e=>void changeDesktopGrid({rows:Number(e.target.value)})}>{[4,5,6,7].map(n=><option key={n} value={n}>{n} 行</option>)}</select>
+                  </div>
+                </ThemeRowContent>
+              </div>
+              <label className={styles.row}>
+                <ThemeRowContent icon={LayoutGrid} label="App 图标大小">
+                  <span className={styles.rangeControl}>
+                    <input className="ui-slider" type="range" min={70} max={120} step={1} aria-label="APP 图标大小" value={desktopIconScale} onChange={e=>{const next={...rootDraft,cssOverrides:{...rootDraft.cssOverrides,"--desktop-app-icon-scale":String(Number(e.target.value)/100)}};void applyGlobal(next);}}/>
+                    <span>{desktopIconScale}%</span>
+                  </span>
+                </ThemeRowContent>
+              </label>
+              <ThemeSwitch icon={Type} label="隐藏应用名称" checked={gridConfig.hideLabels} onChange={checked=>void changeDesktopGrid({hideLabels:checked})}/>
+              <ThemeSwitch icon={AppWindow} label="显示底部导航条" checked={rootDraft.showDesktopRecents === true} onChange={checked=>void applyGlobal({...rootDraft,showDesktopRecents:checked})}/>
+              {rootDraft.showDesktopRecents && ([
+                ["desktopHomeBarLift", "导航条位置", -30, 40, 0],
+                ["desktopHomeBarWidth", "导航条长度", 48, 180, 92],
+              ] as const).map(([key, label, min, max, fallback]) => (
+                <label key={key} className={styles.row}>
+                  <ThemeRowContent icon={AppWindow} label={label}>
+                    <span className={styles.rangeControl}>
+                      <input className="ui-slider" type="range" min={min} max={max} step={1} aria-label={label}
+                        value={rootDraft[key] ?? fallback}
+                        onChange={e => onRootDraftChange({...rootDraft, [key]: e.currentTarget.valueAsNumber})}
+                        ref={input => {
+                          // Native change fires on commit. Leave the thumb's drag handling to Safari.
+                          if (input) input.onchange = () => void onRootApply({...rootDraft, [key]: input.valueAsNumber});
+                        }}/>
+                      <span>{rootDraft[key] ?? fallback}px</span>
+                    </span>
+                  </ThemeRowContent>
+                </label>
+              ))}
+            </ThemeGroup>
+
+            <ThemeGroup title="锁屏、文字与显示">
+              <ThemeAction item="lock" icon={LockKeyhole} label="手机锁屏" desc="壁纸、时间样式与密码" onClick={()=>openSection("lock")}/>
+              <ThemeAction icon={Smartphone} label="状态栏" desc="位置、灵动岛与系统状态栏" onClick={()=>{
+                const stored = readPwaDisplayPreference(document.cookie);
+                setScreenPref(stored ?? (shellChannel() === "beta" ? "browser" : "fullscreen"));
+                setShowStatusBarAdjust(true);
+              }}/>
+              <ThemeSwitch icon={Layers} label="显示状态栏" checked={!rootDraft.hideTopBar} onChange={checked=>void applyGlobal({...rootDraft,hideTopBar:!checked})}/>
+              <ThemeAction icon={AppWindow} label="显示形态" onClick={()=>{setShellMode(readShellModeOverride());setShowShellMode(true);}}/>
+              <ThemeAction icon={Type} label="文字" onClick={()=>setShowTextAdjust(true)}/>
+            </ThemeGroup>
+
+            <ThemeGroup title="预设与高级设置">
+              <ThemeAction icon={Bookmark} label="主题预设" desc="保存、切换与管理" onClick={openThemePresets}/>
+              <ThemeAction item="css" icon={Code2} label="CSS 变量" desc="自定义样式" onClick={()=>openSection("css")}/>
+              <ThemeAction icon={Download} label="主题导入 / 导出" desc="备份与迁移" onClick={()=>setShowThemeTransfer(true)}/>
+            </ThemeGroup>
+
+            <ThemeGroup title="恢复默认">
+              <ThemeAction variant="danger" icon={RotateCcw} label="恢复夜间默认" desc="保留日间和当前显示模式" onClick={event=>openThemeReset(event.currentTarget,"night")}/>
+              <ThemeAction variant="danger" icon={RotateCcw} label="恢复默认外观" desc="保留已导入的素材" onClick={event=>openThemeReset(event.currentTarget,"all")}/>
+            </ThemeGroup>
+          </section>
+        ) : section === "menu" ? (
           <div className="page-menu appearance-main-menu">
             {/* Section 1: 外观定制 — 2x2 card grid */}
             <div>
@@ -1117,6 +1314,7 @@ export function PhoneThemeApp({
         document.querySelector(".phone-shell") ?? document.body
       )}
     </PageShell>
+    </NativeSettingsContext.Provider>
   );
 }
 
@@ -1203,6 +1401,53 @@ function PalettePresetPage({
   }
 
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  const ios = useNativeSettings();
+  if (ios) return (
+    <div className={`theme-section-page ${styles.editor}`} data-bottom-reserve>
+      <ThemeGroup title="配色">
+        <div className={styles.swatchGrid}>
+          {COLOR_ITEMS.map((seed) => {
+            const currentValue = draft.cssOverrides[seed.key] || seed.defaultValue;
+            const isActive = activeKey === seed.key;
+            return (
+              <button type="button" key={seed.key} className={styles.swatchOption} aria-pressed={isActive} onClick={() => setActiveKey(isActive ? null : seed.key)}>
+                <span className={styles.swatch}><i style={{ background: currentValue }}/>{isActive && <span aria-hidden="true"><Check size={13} strokeWidth={2.6}/></span>}</span>
+                <span>{seed.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </ThemeGroup>
+      {activeKey && (() => {
+        const seed = COLOR_ITEMS.find(s => s.key === activeKey);
+        if (!seed) return null;
+        const currentValue = draft.cssOverrides[seed.key] || seed.defaultValue;
+        const { hex, alpha } = parseColorAlpha(currentValue);
+        return (
+          <ThemeGroup title={seed.label}>
+            <div className={styles.swatchEditor}>
+              <label className={styles.swatchPreview}>
+                <span style={{ background: currentValue }} />
+                <input aria-label={`选择${seed.label}`} type="color" value={hex}
+                  onChange={(e) => handleColorChange(seed.key, buildColor(e.target.value, alpha))}/>
+              </label>
+              <label className={styles.materialSlider}>
+                <span><span>透明度</span><span>{Math.round(alpha * 100)}%</span></span>
+                <input aria-label="透明度" type="range" min={0} max={100} step="any" value={alpha * 100}
+                  onChange={(e) => handleColorChange(seed.key, buildColor(hex, Number(e.target.value) / 100))}
+                  className="ui-slider" />
+              </label>
+              <code className={styles.caption}>{seed.key}</code>
+            </div>
+          </ThemeGroup>
+        );
+      })()}
+      <ThemeGroup title="主题色设置">
+        <ThemeAction icon={PaintBucket} label="应用" onClick={handleApplyAll} navigate={false}/>
+        <ThemeAction icon={RotateCcw} label="重置" onClick={handleReset} variant="danger" navigate={false}/>
+      </ThemeGroup>
+    </div>
+  );
 
   return (
     <div className="theme-section-page" data-bottom-reserve>
@@ -1791,6 +2036,7 @@ function WallpaperPage({
   onApply: (next: ThemeProfile) => Promise<void> | void;
   onNotice: (text: string) => void;
 }) {
+  const ios = useNativeSettings();
   const fileRef = useRef<HTMLInputElement>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -1933,7 +2179,11 @@ function WallpaperPage({
 
   return (
     <div className="theme-section-page" data-bottom-reserve style={{ gap: 14 }}>
-      {/* Upload button */}
+      {ios ? (
+      <ThemeGroup title="桌面壁纸">
+        <ThemeAction icon={Plus} label="添加壁纸" onClick={()=>fileRef.current?.click()} navigate={false}/>
+      </ThemeGroup>
+      ) : (
       <div className="flex flex-col items-center justify-center pt-2 pb-4 border-b border-black/5">
         <button
           type="button"
@@ -1945,6 +2195,7 @@ function WallpaperPage({
         </button>
         <p className="mt-3 text-[calc(11px*var(--app-text-scale,1))] font-medium text-gray-400">上传并管理个性化桌面壁纸</p>
       </div>
+      )}
       <input
         ref={fileRef}
         type="file"
@@ -2037,10 +2288,30 @@ function WallpaperPage({
       {/* Wallpaper library grid */}
       {library.length > 0 ? (
         <div className="wp-grid">
-          {library.map((assetId) => {
+          {library.map((assetId, index) => {
             const isActive = draft.wallpaperAssetId === assetId;
             const src = thumbs[assetId];
             return (
+              ios ? (
+              <div key={assetId} className={`wp-card${isActive ? " wp-card-active" : ""}`}>
+                <button type="button" className={styles.wallpaperPick} aria-pressed={isActive} aria-label={`壁纸 ${index + 1}`} onClick={()=>handleSelect(assetId)}>
+                  {src ? (
+                    <img className="wp-card-img" src={src} alt="" />
+                  ) : (
+                    <span className="wp-card-img bg-[var(--c-page-body-bg)]" />
+                  )}
+                  {isActive && <span className="wp-card-badge">使用中</span>}
+                </button>
+                <button
+                  type="button"
+                  className="ui-card-delete"
+                  onClick={(e) => handleDeleteClick(assetId, e)}
+                  aria-label={"\u5220\u9664"}
+                >
+                  {"\u00D7"}
+                </button>
+              </div>
+              ) : (
               <div
                 key={assetId}
                 className={`wp-card${isActive ? " wp-card-active" : ""}`}
@@ -2063,6 +2334,7 @@ function WallpaperPage({
                   {"\u00D7"}
                 </button>
               </div>
+              )
             );
           })}
         </div>

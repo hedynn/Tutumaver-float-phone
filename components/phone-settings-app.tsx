@@ -11,8 +11,8 @@ import {isAndroidApp} from "@/lib/android-runtime";
 import {AndroidSettings} from "./settings/android-settings";
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, createContext, type CSSProperties, type ReactNode } from "react";
-import { Activity, Check, ChevronRight, Database, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, Mic, SlidersHorizontal, UserCircle, Wrench, X, RefreshCw, CloudUpload } from "lucide-react";
-import { ConfirmDialog } from "./ui/modal";
+import { Activity, ChevronRight, Check, Database, Fingerprint, Globe, HardDrive, Image, Info, KeyRound, Laptop, Layers, Link2, Loader2, LogOut, Mic, SlidersHorizontal, UserCircle, Wrench, X, RefreshCw, CloudUpload, ChevronLeft, Clock, Timer, Shield, FileText, Zap, Headphones, Images } from "lucide-react";
+import { BottomSheet, ConfirmDialog } from "./ui/modal";
 import { useAccount } from "@/lib/account-context";
 import { isSelfHostedModeEnabled } from "@/lib/self-hosting";
 import { changeAccountPassword } from "@/lib/account-client";
@@ -36,9 +36,10 @@ import { ModerationCenter } from "./settings/moderation-center";
 import { AgentComputerSettings } from "./settings/agent-computer-settings";
 import { fetchIsAdmin } from "@/lib/moderation-client";
 import { PageShell } from "./ui/page-shell";
+import { SettingsControlRow, SettingsGroup, SettingsRow } from "./ui/settings-group";
 import { CardGrid, FeaturedCard, type CardItem, type FeaturedCardItem } from "./ui/card-grid";
 import { GlassIcon } from "./ui/glass-icon";
-import { useIOSControls } from "@/lib/system-style";
+import { useIOSControls, NativeSettingsContext } from "@/lib/system-style";
 import { SystemStylePicker } from "./ui/system-style-picker";
 import { Toggle } from "./ui/form";
 import { loadChatAppSettings, saveChatAppSettings } from "@/lib/chat-storage";
@@ -266,7 +267,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
             : currentPage === "moderation"
                 ? "管理中心"
                 : SETTINGS_MENU.find(m => m.id === currentPage)?.label || "设置";
-    const title = subpageTitle || (currentPage === "android" ? "关于与更新" : defaultTitle || (ios && SETTINGS_MENU.find(m => m.id === currentPage)?.label));
+    const title = subpageTitle || (currentPage === "android" ? "关于与更新" : ios && currentPage === "identity" ? "个人资料" : defaultTitle || (ios && SETTINGS_MENU.find(m => m.id === currentPage)?.label));
 
     const setSubpageRightAction = useCallback((page: string, action: ReactNode | null) => {
         setSubpageRightActions(prev => {
@@ -283,6 +284,8 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         if (overrideBack) {
             overrideBack();
         } else if (currentPage !== "main") {
+            if (pwdModalOpen) { closePwdModal(); return; }
+            if (confirmLogout) { setConfirmLogout(false); return; }
             setCurrentPage("main");
             setSubpageTitle(null);
             setOverrideBack(null);
@@ -291,13 +294,20 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         }
     };
 
+    const settingRow = (id: typeof SETTINGS_MENU[number]["id"], description?: string) => {
+        const item = SETTINGS_MENU.find(entry => entry.id === id)!;
+        const Icon = id === "aiBehavior" ? Images : id === "voiceFavorites" ? Headphones : item.icon;
+        return <SettingsRow key={id} id={id} icon={<Icon size={18} strokeWidth={2} />}
+            label={item.label} accessibleLabel={item.label + "，" + (description ?? item.desc)}
+            onClick={() => setCurrentPage(id)} />;
+    };
     const makeCardItem = (item: typeof SETTINGS_MENU[number]): CardItem => ({
         id: item.id,
         icon: item.icon,
         label: item.label,
         desc: item.desc,
         iconColor: item.iconColor,
-        glassIcon: ios ? undefined : item.glass,
+        glassIcon: item.glass,
         onClick: () => {
             // 施工中：角色电脑先弹提示，可选择仍要看看
             setCurrentPage(item.id as SubPage);
@@ -347,7 +357,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         label: imageGenerationItem.label,
         desc: imageGenerationItem.desc,
         iconColor: imageGenerationItem.iconColor,
-        glassIcon: ios ? undefined : imageGenerationItem.glass,
+        glassIcon: imageGenerationItem.glass,
         onClick: () => setCurrentPage("imageGeneration"),
     };
 
@@ -368,7 +378,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         label: agentComputerItem.label,
         desc: agentComputerItem.desc,
         iconColor: agentComputerItem.iconColor,
-        glassIcon: ios ? undefined : agentComputerItem.glass,
+        glassIcon: agentComputerItem.glass,
         onClick: () => setCurrentPage("agentComputer"),
     };
 
@@ -379,10 +389,13 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         label: bindingItem.label,
         desc: bindingItem.desc,
         iconColor: bindingItem.iconColor,
-        glassIcon: ios ? undefined : bindingItem.glass,
+        glassIcon: bindingItem.glass,
         onClick: () => setCurrentPage("binding"),
     };
 
+    const profileAvatar = ios && <span className="settings-profile-avatar" aria-hidden="true">
+        {(!selfHostedMode && (account?.displayName || account?.username)?.trim() && Array.from((account.displayName || account.username).trim())[0].toUpperCase()) || <UserCircle size={31} strokeWidth={1.5} />}
+    </span>;
     const renderSubPage = () => {
         switch (currentPage) {
             case "android": return <AndroidSettings onNotice={onNotice}/>;
@@ -416,6 +429,21 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
             case "moderation":
                 return <ModerationCenter onNotice={onNotice} />;
             case "identity":
+                if (ios) return <UserIdentitySettings accountSection={!selfHostedMode && account ? <>
+                    <div className="settings-profile-detail">
+                        {profileAvatar}
+                        <strong>{account.displayName || account.username}</strong>
+                        {account.displayName && <span>@{account.username}</span>}
+                    </div>
+                    <SettingsGroup title="登录与安全">
+                        <SettingsControlRow label="用户名" value={`@${account.username}`}
+                            control={<button type="button" className="native-settings-action" onClick={handleCopyUsername}>复制</button>} />
+                        <SettingsRow icon={<KeyRound size={19} />} label="修改密码" onClick={() => setPwdModalOpen(true)} />
+                    </SettingsGroup>
+                </> : null} accountFooter={!selfHostedMode && account ? <SettingsGroup>
+                    <SettingsControlRow label={<button type="button" className="native-settings-action" data-danger
+                        onClick={() => setConfirmLogout(true)}>退出登录</button>} />
+                </SettingsGroup> : null} />;
                 return <UserIdentitySettings />;
             case "about":
                 return <AboutDeclaration />;
@@ -424,9 +452,17 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
         }
     };
 
+    const menuOffset = useRef(0);
     useLayoutEffect(() => {
-        pageBodyRef.current?.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    }, [currentPage]);
+        const body = pageBodyRef.current;
+        if (!body) return;
+        if (!ios) { body.scrollTop = 0; return; }
+        body.scrollTop = currentPage === "main" ? menuOffset.current : 0;
+        if (currentPage !== "main") return;
+        const remember = () => { menuOffset.current = Math.max(0, body.scrollTop); };
+        body.addEventListener("scroll", remember, { passive: true });
+        return () => body.removeEventListener("scroll", remember);
+    }, [currentPage, ios]);
 
     // Check for pending mascot navigation mode on mount (stored by desktop-shell)
     useEffect(() => {
@@ -472,9 +508,108 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
     }, []);
 
     return (
+      <NativeSettingsContext.Provider value={ios}>
         <SettingsContext.Provider value={{ setSubpageTitle, setOverrideBack, setSubpageRightAction }}>
-            <PageShell systemSettings className="settings-unified" title={title} onBack={handleBack} rightAction={currentPage !== "main" ? subpageRightActions[currentPage] : undefined} bodyRef={pageBodyRef}>
-                {currentPage === "main" && (
+            <PageShell className={ios ? "ios-settings" : "settings-unified"} largeTitleKey={ios ? currentPage : undefined} title={ios && currentPage === "main" ? "" : title} onBack={handleBack} backContent={!ios || currentPage === "main" ? undefined : <><ChevronLeft size={23} strokeWidth={2} /><span>{subpageTitle ? "返回" : "设置"}</span></>} rightAction={currentPage !== "main" ? subpageRightActions[currentPage] : undefined} bodyRef={pageBodyRef}>
+                {currentPage === "main" && ios && (
+                    <div className="page-menu settings-main-menu">
+                        <h1 className="native-settings-page-title">设置</h1>
+                        <SettingsGroup>
+                            <SettingsRow id="identity" variant="profile" icon={profileAvatar}
+                                label={(!selfHostedMode && (account?.displayName || account?.username)) || "用户身份"}
+                                description={!selfHostedMode && account ? "用户身份、账号与安全" : "管理身份卡片与个人资料"}
+                                onClick={() => setCurrentPage("identity")} />
+                        </SettingsGroup>
+                        <SettingsGroup title="模型与接口">
+                            {settingRow("api")}
+                            {settingRow("voice")}
+                            {settingRow("imageGeneration")}
+                        </SettingsGroup>
+                        <SettingsGroup title="角色与内容">
+                            {(["binding", "presets", "worldbook", "regex", "contentPrompts", "aiBehavior"] as const).map(id => settingRow(id))}
+                        </SettingsGroup>
+                        <SettingsGroup title="储存与备份">
+                            {settingRow("data", "导入、导出与备份")}
+                            {settingRow("voiceFavorites")}
+                        </SettingsGroup>
+                        <SettingsGroup title="连接与工具">
+                            {settingRow("cloud")}
+                            {settingRow("toolbox")}
+                            {settingRow("agentComputer")}
+                        </SettingsGroup>
+                        <SettingsGroup title="运行设置">
+                            <SettingsControlRow icon={<Clock size={18} />} label="真实时间感知" description="在历史事件中加入时间戳"
+                                control={<Toggle checked={timeAware} onChange={handleTimeAwareChange} className="settings-toggle-control" />} />
+                            <SettingsControlRow icon={<Timer size={18} />} label={<span className="native-settings-inline">后台保活<SettingsInfoButton label="保活运行诊断" onClick={() => setDiagnosticsOpen(true)} /></span>}
+                                description="延长后台运行时间，返回时自动恢复"
+                                control={<Toggle checked={keepAlive} onChange={handleKeepAliveChange} className="settings-toggle-control" />} />
+                        </SettingsGroup>
+                        {isAdmin && <SettingsGroup title="管理">
+                            <SettingsRow icon={<Shield size={18} />} label="管理中心" description="举报队列、应用审核与用户封禁" onClick={() => setCurrentPage("moderation")} />
+                        </SettingsGroup>}
+                        <SettingsGroup title="悬浮工具" trailing={<SettingsInfoButton label="悬浮球偏好设置" onClick={() => setFloatingDockSheetOpen(true)} />}>
+                            <SettingsControlRow icon={<FileText size={18} />} label="提示词查看器" description="查看当前发送的提示词"
+                                control={<Toggle checked={promptViewerEnabled} onChange={handlePromptViewerChange} className="settings-toggle-control" />} />
+                            <SettingsControlRow icon={<Zap size={18} />} label="快捷操作" description="快速切换 API 与世界书"
+                                control={<Toggle checked={quickActionEnabled} onChange={handleQuickActionChange} className="settings-toggle-control" />} />
+                            <SettingsControlRow icon={<Activity size={18} strokeWidth={1.8} />} label="错误诊断悬浮球" description="重试后查看报错原因和建议"
+                                control={<Toggle checked={errorDiagnosticsEnabled} onChange={handleErrorDiagnosticsChange} className="settings-toggle-control" />} />
+                        </SettingsGroup>
+                        <SettingsGroup title="关于">
+                            {isAndroidApp() && <SettingsRow id="android" icon={<Info size={18} />} label="关于与更新" description="版本、导入更新包与网站服务" onClick={() => setCurrentPage("android")} />}
+                            {settingRow("about")}
+                        </SettingsGroup>
+                        <SystemStylePicker />
+                        {diagnosticsOpen && <KeepAliveDiagnostics onClose={() => setDiagnosticsOpen(false)} />}
+                        {floatingDockSheetOpen && (
+                            <BottomSheet compact closeLabel="完成" title="悬浮球设置" onClose={() => setFloatingDockSheetOpen(false)}>
+                                <SettingsGroup>
+                                    <SettingsControlRow label="贴边时半透明收起"
+                                        control={<Toggle checked={floatingDockEnabled} onChange={handleFloatingDockChange} className="settings-toggle-control" />} />
+                                </SettingsGroup>
+                            </BottomSheet>
+                        )}
+                    </div>
+                )}
+                {currentPage === (ios ? "identity" : "main") && <>
+                    {pwdModalOpen && (
+                        <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={closePwdModal}>
+                            <div className={ios ? "modal-sheet native-settings-editor" : "modal-sheet"} data-ui="modal-sheet" role="dialog" aria-modal="true" aria-label="修改密码" onClick={event => event.stopPropagation()}>
+                                <div className="modal-header" data-ui="modal-header">
+                                    <button type="button" aria-label="取消" className="modal-header-btn modal-header-btn-muted" onClick={closePwdModal} disabled={pwdBusy}><X size={18} /></button>
+                                    <h3 className="modal-title">修改密码</h3>
+                                    <button type="button" aria-label="确认修改密码" className="modal-header-btn modal-header-btn-action" onClick={() => void handleChangePassword()} disabled={pwdBusy}>
+                                        {pwdBusy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
+                                    </button>
+                                </div>
+                                <div className="modal-body" data-ui="modal-body">
+                                    <div className="flex flex-col gap-3 px-1">
+                                        <input type="password" className="ui-input" placeholder="当前密码" autoComplete="current-password"
+                                            value={oldPwd} onChange={event => setOldPwd(event.target.value)} />
+                                        <input type="password" className="ui-input" placeholder="新密码（至少 6 位）" autoComplete="new-password"
+                                            value={newPwd} onChange={event => setNewPwd(event.target.value)} />
+                                        <input type="password" className="ui-input" placeholder="确认新密码" autoComplete="new-password"
+                                            value={confirmPwd} onChange={event => setConfirmPwd(event.target.value)} />
+                                        {pwdError ? <p className="ts-12" style={{ color: "var(--c-danger)" }}>{pwdError}</p> : null}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {confirmLogout && (
+                        <ConfirmDialog
+                            title="退出登录"
+                            message={`当前账号 @${account.username}。退出后需要重新输入用户名和密码才能登录，密码无法找回，请确认已牢记。`}
+                            icon={LogOut}
+                            variant="danger"
+                            confirmLabel="退出登录"
+                            onConfirm={() => { setConfirmLogout(false); void logout(); }}
+                            onCancel={() => setConfirmLogout(false)}
+                        />
+                    )}
+                </>}
+                {currentPage === "main" && !ios && (
                     <div className="page-menu settings-main-menu">
                         {!selfHostedMode && (
                             <button type="button" className="settings-account-card" onClick={() => setAccountSheetOpen(true)}>
@@ -487,14 +622,13 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             </button>
                         )}
                         <SystemStylePicker />
-                        {ios && <CardGrid items={SETTINGS_MENU.filter(item => item.id === "identity").map(makeCardItem)} />}
                         <CardGrid
-                            label={ios ? "模型与语音" : "API Config"}
+                            label={"API Config"}
                             labelClassName="settings-menu-section-title"
                             items={SETTINGS_MENU.filter(item => ["api", "voice"].includes(item.id)).map(makeCardItem)}
                         />
                         <div className="settings-data-rules-section">
-                            <h3 className="settings-menu-section-title">{ios ? "内容与数据" : "Data & Rules"}</h3>
+                            <h3 className="settings-menu-section-title">Data & Rules</h3>
                             <div className="mt-[10px] flex flex-col gap-3">
                                 <CardGrid
                                     items={SETTINGS_MENU.filter(item => ["presets", "worldbook", "regex", "voiceFavorites", "aiBehavior", "contentPrompts"].includes(item.id)).map(makeCardItem)}
@@ -504,13 +638,13 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             </div>
                         </div>
                         <div className="settings-image-generation-section">
-                            <h3 className="settings-menu-section-title">{ios ? "图像生成" : "Image Generation"}</h3>
+                            <h3 className="settings-menu-section-title">Image Generation</h3>
                             <div className="mt-[10px]">
                                 <FeaturedCard item={imageGenerationFeaturedItem} />
                             </div>
                         </div>
                         <div>
-                            <h3 className="settings-menu-section-title">{ios ? "连接与服务" : "Connections"}</h3>
+                            <h3 className="settings-menu-section-title">Connections</h3>
                             <div className="mt-[10px]">
                                 <FeaturedCard item={cloudFeaturedItem} />
                             </div>
@@ -523,7 +657,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                         </div>
                         {isAndroidApp()&&<FeaturedCard item={{id:"android",icon:Info,label:"关于与更新",desc:"版本、导入更新包与网站服务",iconColor:BINDING_ACCENTS.api,onClick:()=>setCurrentPage("android")}}/>}
                         <div className="settings-realtime-section">
-                            <h3 className="settings-menu-section-title">{ios ? "运行" : "Runtime"}</h3>
+                            <h3 className="settings-menu-section-title">Runtime</h3>
                             <div className="app-card card-featured settings-toggle-card">
                                 <span className="card-icon card-icon-glass">
                                     <GlassIcon name="time-aware" />
@@ -550,7 +684,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                         </div>
                         {isAdmin ? (
                             <div className="settings-moderation-section">
-                                <h3 className="settings-menu-section-title">{ios ? "管理" : "Moderation"}</h3>
+                                <h3 className="settings-menu-section-title">Moderation</h3>
                                 <div className="app-card card-featured settings-toggle-card" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => setCurrentPage("moderation")}>
                                     <span className="card-icon card-icon-glass">
                                         <GlassIcon name="moderation" />
@@ -566,7 +700,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                         <div className="settings-tools-section">
                             <div className="settings-tools-header">
                                 <div className="settings-tools-title-wrap">
-                                    <h3 className="settings-menu-section-title">{ios ? "工具" : "Tools"}</h3>
+                                    <h3 className="settings-menu-section-title">Tools</h3>
                                     <SettingsInfoButton label="悬浮球偏好设置" onClick={() => setFloatingDockSheetOpen(true)} />
                                 </div>
                             </div>
@@ -606,9 +740,9 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             </div>
                         </div>
                         <CardGrid
-                            label={ios ? "更多" : "User"}
+                            label={"User"}
                             labelClassName="settings-menu-section-title"
-                            items={SETTINGS_MENU.filter(item => (ios ? ["about"] : ["identity", "about"]).includes(item.id)).map(makeCardItem)}
+                            items={SETTINGS_MENU.filter(item => ["identity", "about"].includes(item.id)).map(makeCardItem)}
                         />
                         {diagnosticsOpen && <KeepAliveDiagnostics onClose={() => setDiagnosticsOpen(false)} />}
                         {floatingDockSheetOpen && (
@@ -685,42 +819,6 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                             </div>
                         )}
 
-                        {pwdModalOpen && (
-                            <div className="modal-overlay modal-overlay-bottom" data-ui="modal" onClick={closePwdModal}>
-                                <div className="modal-sheet" data-ui="modal-sheet" onClick={event => event.stopPropagation()}>
-                                    <div className="modal-header" data-ui="modal-header">
-                                        <button className="modal-header-btn modal-header-btn-muted" onClick={closePwdModal} disabled={pwdBusy}><X size={18} /></button>
-                                        <h3 className="modal-title">修改密码</h3>
-                                        <button className="modal-header-btn modal-header-btn-action" onClick={() => void handleChangePassword()} disabled={pwdBusy}>
-                                            {pwdBusy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
-                                        </button>
-                                    </div>
-                                    <div className="modal-body" data-ui="modal-body">
-                                        <div className="flex flex-col gap-3 px-1">
-                                            <input type="password" className="ui-input" placeholder="当前密码" autoComplete="current-password"
-                                                value={oldPwd} onChange={event => setOldPwd(event.target.value)} />
-                                            <input type="password" className="ui-input" placeholder="新密码（至少 6 位）" autoComplete="new-password"
-                                                value={newPwd} onChange={event => setNewPwd(event.target.value)} />
-                                            <input type="password" className="ui-input" placeholder="确认新密码" autoComplete="new-password"
-                                                value={confirmPwd} onChange={event => setConfirmPwd(event.target.value)} />
-                                            {pwdError ? <p className="ts-12" style={{ color: "var(--c-danger)" }}>{pwdError}</p> : null}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {confirmLogout && (
-                            <ConfirmDialog
-                                title="退出登录"
-                                message={`当前账号 @${account.username}。退出后需要重新输入用户名和密码才能登录，密码无法找回，请确认已牢记。`}
-                                icon={LogOut}
-                                variant="danger"
-                                confirmLabel="退出登录"
-                                onConfirm={() => { setConfirmLogout(false); void logout(); }}
-                                onCancel={() => setConfirmLogout(false)}
-                            />
-                        )}
                     </div>
                 )}
 
@@ -728,11 +826,12 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                     // shrink-0：page-body 是 flex 容器，包裹层默认可压缩——内容超一屏时会被压到
                     // 恰好一屏高、卡片从中溢出，底部 padding 落不到内容末尾，最后一张卡贴死滚动边界
                     //（iOS 底部工具栏/安全区一盖就"没放下又滚不动"）。尾部留白 = 原 pb-8 + 安全区。
-                    <div className="block min-h-full shrink-0 p-4 box-border" style={{ paddingBottom: "calc(32px + env(safe-area-inset-bottom, 0px))" }}>
+                    <div className={ios ? "native-settings-detail" : "block min-h-full shrink-0 p-4 box-border"} data-settings-page={ios ? currentPage : undefined} style={ios ? undefined : {paddingBottom:"calc(32px + env(safe-area-inset-bottom, 0px))"}}>
                         {renderSubPage()}
                     </div>
                 )}
             </PageShell>
         </SettingsContext.Provider>
+      </NativeSettingsContext.Provider>
     );
 }

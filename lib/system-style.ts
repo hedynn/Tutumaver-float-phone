@@ -17,3 +17,8 @@ export const SystemStyleContext = createContext<SystemPreference>({
 export function useIOSControls() {
   return useContext(SystemStyleContext).style === "ios";
 }
+
+export const NativeSettingsContext = createContext(false);
+export function useNativeSettings() {
+  return useContext(NativeSettingsContext);
+}

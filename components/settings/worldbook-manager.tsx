@@ -1,4 +1,6 @@
 "use client";
+import { useNativeSettings } from "@/lib/system-style";
+import { SettingsGroup, SettingsRecordRow } from "@/components/ui/settings-group";
 
 import { DetailActions } from "./detail-actions";
 
@@ -28,6 +30,7 @@ async function exportWorldBook(book: WorldBookConfig) {
 }
 
 export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {}) {
+    const ios = useNativeSettings();
     const [books, setBooks] = useState<WorldBookConfig[]>([]);
     const [activeBookId, setActiveBookId] = useState<string>("");
     const [viewMode, setViewMode] = useState<"list" | "detail">("list");
@@ -265,6 +268,24 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                 />
             )
         ) : (
+            ios ? (
+            <div className="settings-list-actions">
+                <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="native-settings-add" aria-label="导入世界书" title="导入世界书"
+                >
+                    <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+                <button
+                    type="button"
+                    onClick={addBook}
+                    className="native-settings-add" aria-label="新建世界书" title="新建世界书"
+                >
+                    <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+            </div>
+            ) : (
             <div className="flex items-center gap-2">
                 <button
                     type="button"
@@ -283,9 +304,10 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                     <span>新建世界书</span>
                 </button>
             </div>
+            )
         ));
         return () => setSubpageRightAction("worldbook", null);
-    }, [activeBook, addBook, setSubpageRightAction, viewMode]);
+    }, [ios, activeBook, addBook, setSubpageRightAction, viewMode]);
 
     const updateBook = (id: string, updates: Partial<WorldBookConfig>) => {
         persist(books.map(b => b.id === id ? { ...b, ...updates, updatedAt: Date.now() } : b));
@@ -480,9 +502,11 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
             <input type="file" accept=".json" className="hidden" ref={entryFileInputRef} onChange={handleEntryImportFile} />
             {viewMode === "list" ? (
                 <>
+                    {!ios && (
                     <div className="flex items-center">
                         <h2 className="m-0 mx-2 ts-28 font-bold italic leading-none text-black">Worldbooks</h2>
                     </div>
+                    )}
 
                     {books.length === 0 ? (
                         <div className="ui-empty mt-2">
@@ -498,6 +522,16 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                             </button>
                         </div>
                     ) : (
+                        ios ? (
+                        <SettingsGroup title="世界书列表">
+                            {books.map(book => (
+                                <SettingsRecordRow key={book.id}
+                                    onRemove={() => setConfirmDeleteTarget({ type: 'book', id: book.id })} accessibleLabel={book.name || "未命名世界书"} label={book.name || "未命名世界书"}
+                                    description={book.description} icon={<BookOpen size={19} />} value={`${book.entries?.length || 0} 个条目`}
+                                    onOpen={() => { setActiveBookId(book.id); setViewMode("detail"); }} />
+                            ))}
+                        </SettingsGroup>
+                        ) : (
                         <div className="grid grid-cols-2 gap-3">
                             {books.map(book => (
                                 <div
@@ -531,6 +565,7 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                                 </div>
                             ))}
                         </div>
+                        )
                     )}
                 </>
             ) : (
@@ -538,8 +573,8 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                     {/* Detail View — matches preset-manager layout */}
                     {activeBook && (
                         <div className="flex flex-col gap-4 pb-6">
-                            <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">Worldbook Info</h2>
-                            <div className="ui-entry-card" style={{ cursor: "default" }}>
+                            <h2 className="mx-2 my-0 ts-20 font-bold leading-none text-[var(--settings-ink)]">{ios ? "世界书信息" : "Worldbook Info"}</h2>
+                            <div className="ui-entry-card settings-record-fields" style={{ cursor: "default" }}>
                                 <div className="flex flex-col gap-2">
                                     <label className="menu-label ts-13 font-semibold ml-1">世界书名称</label>
                                     <input
@@ -552,11 +587,11 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                                 </div>
 
                                 <div className="flex flex-col gap-2">
-                                    <label className="menu-label ts-13 font-semibold ml-1">简介描述</label>
+                                    <label className="menu-label ts-13 font-semibold ml-1">{ios ? "简介" : "简介描述"}</label>
                                     <textarea
                                         value={activeBook.description || ""}
                                         onChange={(e) => updateBook(activeBook.id, { description: e.target.value })}
-                                        placeholder="简介描述..."
+                                        placeholder={ios ? "选填" : "简介描述..."}
                                         rows={2}
                                         className="ui-textarea resize-none"
                                     />
@@ -565,7 +600,11 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
 
                             {/* Entries Section */}
                             <div className="flex flex-col gap-4 mt-2">
+                            {ios ? (
+                            <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-[var(--settings-ink)]">世界书条目（{activeBook.entries?.length || 0}）</h2>
+                            ) : (
                             <h2 className="mx-2 mb-0 mt-2 ts-20 font-bold leading-none text-[var(--settings-ink)]">Worldbook Entries ({activeBook.entries?.length || 0})</h2>
+                            )}
 
                             {/* Entry Cards */}
                             <div ref={worldbookSort.containerRef} className="flex flex-col gap-2">
@@ -834,7 +873,7 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
                             <button
                                 type="button"
                                 onClick={() => setAddEntryMenuOpen(true)}
-                                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"
+                                className={ios ? "settings-add-entry" : "inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[20px] bg-black px-4 text-xs font-bold text-white shadow-sm transition-all hover:bg-gray-800 hover:shadow-md active:scale-95 focus:outline-none"}
                             >
                                 <Plus size={15} strokeWidth={1.8} />
                                 添加条目
@@ -880,7 +919,7 @@ export function WorldBookManager({ isActive = true }: { isActive?: boolean } = {
             )}
 
             {addEntryMenuOpen && activeBook && (
-                <BottomSheet title="添加条目" onClose={() => setAddEntryMenuOpen(false)}>
+                <BottomSheet compact title="添加条目" onClose={() => setAddEntryMenuOpen(false)}>
                     <div className="flex flex-col gap-2">
                         <button
                             type="button"

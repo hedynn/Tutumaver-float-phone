@@ -80,6 +80,8 @@ import { CHAT_SESSION_CSS_EXAMPLE } from "@/lib/css-examples";
 import { Toggle, Input } from "@/components/ui/form";
 import { OfflineRecordSearch, type OfflineHit } from "./offline-record-search";
 import { PageShell } from "@/components/ui/page-shell";
+import { ChatSettingsShell, ChatSettingsMenu, ChatSettingsCluster, ChatSettingsGroup } from "./chat-settings-layout";
+import { useIOSControls } from "@/lib/system-style";
 
 // 自定义状态栏预填模板：微博主页（契约=「状态栏」章节整段正文，含【逻辑】【格式】与包裹要求）
 // 预览用的默认示例数据：契约没有自带示例时兜底，字段与下面的微博模板对应
@@ -347,6 +349,7 @@ export function ChatSettingsPanel({
     onOfflineHistoryCleared,
     offlineHistoryBusy = false,
 }: ChatSettingsPanelProps) {
+    const ios = useIOSControls();
     const callPreferenceId = session.isGroup ? `group:${session.id}` : session.contactId;
     const [firstSpeaker, setFirstSpeaker] = useState(() => loadCallFirstSpeaker(callPreferenceId));
     // Quick voice picker edits the existing per-character binding, not a Chat-only copy.
@@ -1203,122 +1206,198 @@ export function ChatSettingsPanel({
     const searchMode = submittedSearchQuery.trim().length > 0;
     const displayedSearchMessages = searchMode ? searchResults : searchHistoryMessages;
 
-    return (
-        <PageShell systemSettings title="聊天信息" onBack={onClose} className="absolute inset-0 z-[100]">
-            <div className="page-menu chat-info-menu">
-                {/* Basic Info & Search */}
-                <div className="menu-group">
-                    <button className="menu-item" onClick={() => setEditingAlias(true)}>
-                        <ChatInfoIcon icon={MessageSquare} color={CONTENT_APP_ACCENTS.chat} />
-                        <div className="menu-label-group"><span className="menu-label">{session.isGroup ? "群聊名称" : "设置备注"}</span></div>
-                        <div className="menu-right">
-                            <span className="menu-desc mr-1">{session.isGroup ? (groupName || "未设置") : (alias || "无备注")}</span>
-                            <ChevronRight size={16} />
-                        </div>
-                    </button>
-                    {session.isGroup && <>
-                        <button className="menu-item" onClick={() => groupAvatarInputRef.current?.click()}>
-                            <ChatInfoIcon icon={Camera} color={BINDING_ACCENTS.preset} />
-                            <div className="menu-label-group"><span className="menu-label">群头像</span><span className="menu-desc">从手机图片选择，仅用于当前群聊</span></div>
-                            <div className="menu-right gap-2">
-                                {session.groupAvatar && <img src={session.groupAvatar} alt="群头像" className="h-8 w-8 rounded-[34%] object-cover" />}
-                                <ChevronRight size={16} />
-                            </div>
-                        </button>
-                        <input ref={groupAvatarInputRef} type="file" accept="image/*" className="hidden" onChange={event => {
-                            const file = event.target.files?.[0]; event.target.value = "";
-                            if (file) void updateGroupAvatar(file);
-                        }} />
-                        {!session.isSpectator && <button className="menu-item" onClick={() => openGroupNickname(GROUP_SELF_KEY)}>
-                            <ChatInfoIcon icon={Users} color={BINDING_ACCENTS.voice} />
-                            <div className="menu-label-group"><span className="menu-label">我的群昵称</span><span className="menu-desc">仅在当前群聊显示</span></div>
-                            <div className="menu-right"><span className="menu-desc mr-1">{session.groupNicknames?.self || "跟随 Chat 网名"}</span><ChevronRight size={16} /></div>
-                        </button>}
-                        <button className="menu-item" onClick={() => { setGroupIntroductionDraft(session.groupIntroduction || ""); setEditingGroupIntroduction(true); }}>
-                            <ChatInfoIcon icon={MessageSquare} color={BINDING_ACCENTS.preset} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">群介绍</span>
-                                <span className="menu-desc">隐藏的长期补充指令，仅用于决定这个群怎么聊</span>
-                            </div>
-                            <div className="menu-right"><span className="menu-desc mr-1">{session.groupIntroduction?.trim() ? "已设置" : "未设置"}</span><ChevronRight size={16} /></div>
-                        </button>
-                    </>}
-                    {!session.isGroup && (
-                        <button className="menu-item" onClick={requestCharacterRemark} disabled={refreshingCharacterRemark}>
-                            <ChatInfoIcon icon={UserPlus} color={BINDING_ACCENTS.preset} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">TA 给你的备注</span>
-                                <span className="menu-desc">由角色根据人设与最近聊天决定，不可手动修改</span>
-                            </div>
-                            <div className="menu-right gap-2">
-                                <span className="menu-desc mr-1">{characterRemarkForUser || "未设置"}</span>
-                                <RefreshCw size={15} className={refreshingCharacterRemark ? "animate-spin" : ""} />
-                            </div>
-                        </button>
-                    )}
-                    {!session.isGroup && (
-                        <button className="menu-item" onClick={() => setShowAvatarDialog(true)}>
-                            <ChatInfoIcon icon={Camera} color={BINDING_ACCENTS.preset} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">聊天资料</span>
-                                <span className="menu-desc">TA 的聊天昵称 / 头像与我的头像</span>
-                            </div>
-                            <div className="menu-right gap-1.5">
-                                <div className="h-7 w-7 overflow-hidden rounded-full bg-[var(--c-input)] ring-2 ring-[var(--c-card-bg)]">
-                                    {effectiveUserAvatar ? <img src={effectiveUserAvatar} className="h-full w-full object-cover" alt="我的头像" /> : <ChatFallbackAvatar />}
-                                </div>
-                                <div className="-ml-3 h-7 w-7 overflow-hidden rounded-full bg-[var(--c-input)] ring-2 ring-[var(--c-card-bg)]">
-                                    {chatAvatar ? <img src={chatAvatar} className="h-full w-full object-cover" alt="TA 的聊天头像" /> : <ChatFallbackAvatar />}
-                                </div>
-                                <ChevronRight size={16} />
-                            </div>
-                        </button>
-                    )}
-                    {!session.isGroup && <button className="menu-item" onClick={() => setShowTakeoutLocations(true)}>
-                        <ChatInfoIcon icon={UtensilsCrossed} color={BINDING_ACCENTS.voice} />
-                        <div className="menu-label-group"><span className="menu-label">TA 给我点外卖</span><span className="menu-desc">{allowCharacterTakeout ? `${userTakeoutLocation || "未填我的位置"} · ${characterTakeoutLocation || "未填 TA 的位置"}` : "关闭 · 设置双方位置后可开启"}</span></div>
-                        <div className="menu-right"><span className="menu-desc mr-1">{allowCharacterTakeout ? "已开启" : "未开启"}</span><ChevronRight size={16} /></div>
-                    </button>}
-                    <button className="menu-item" onClick={() => setShowCallArchives(true)}>
-                        <ChatInfoIcon icon={Phone} color={BINDING_ACCENTS.voice} />
-                        <div className="menu-label-group"><span className="menu-label">通话记录</span><span className="menu-desc">语音／视频文字归档</span></div>
-                        <div className="menu-right"><ChevronRight size={16} /></div>
-                    </button>
-                    <div className="menu-item call-archive-auto-setting">
-                        <ChatInfoIcon icon={Archive} color={BINDING_ACCENTS.voice} />
-                        <div className="menu-label-group">
-                            <span className="menu-label">自动归档</span>
-                            <span className="menu-desc">通话结束后自动保存文字，不保存声音或视频</span>
-                        </div>
-                        <div className="menu-right shrink-0">
-                            <Toggle checked={autoArchiveCall} onChange={value => { setAutoArchiveCall(value); setAutoCallArchive(session.id, value); }} />
-                        </div>
-                    </div>
-                    <button className="menu-item" onClick={openSearchPanel}>
-                        <ChatInfoIcon icon={Search} color={BINDING_ACCENTS.api} />
-                        <div className="menu-label-group"><span className="menu-label">查找聊天记录</span></div>
-                        <div className="menu-right"><ChevronRight size={16} /></div>
-                    </button>
-                    {onOfflineJump && (
-                        <button className="menu-item" onClick={() => setShowOfflineSearch(true)}>
-                            <ChatInfoIcon icon={Search} color={BINDING_ACCENTS.memory} />
-                            <div className="menu-label-group"><span className="menu-label">查找线下记录</span></div>
-                            <div className="menu-right"><ChevronRight size={16} /></div>
-                        </button>
-                    )}
-                    {!session.isGroup && isAgentComputerConfigured() && (
-                        <button className="menu-item" onClick={() => setShowComputer(true)}>
-                            <ChatInfoIcon icon={Laptop} color={BINDING_ACCENTS.memory} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">TA 的电脑</span>
-                                <span className="menu-desc">看看 TA 在自己电脑上存了什么</span>
-                            </div>
-                            <div className="menu-right"><ChevronRight size={16} /></div>
-                        </button>
-                    )}
+    const searchRows = (
+        <>
+            <button className="menu-item" onClick={openSearchPanel}>
+                <ChatInfoIcon icon={Search} color={BINDING_ACCENTS.api} />
+                <div className="menu-label-group"><span className="menu-label">查找聊天记录</span></div>
+                <div className="menu-right"><ChevronRight size={16} /></div>
+            </button>
+            {onOfflineJump && (
+                <button className="menu-item" onClick={() => setShowOfflineSearch(true)}>
+                    <ChatInfoIcon icon={Search} color={BINDING_ACCENTS.memory} />
+                    <div className="menu-label-group"><span className="menu-label">查找线下记录</span></div>
+                    <div className="menu-right"><ChevronRight size={16} /></div>
+                </button>
+            )}
+        </>
+    );
+    const visionRow = (
+        <>
+            <div className="menu-item chat-vision-limit">
+                <ChatInfoIcon icon={ImageIcon} color={BINDING_ACCENTS.api} />
+                <div className="menu-label-group">
+                    <span className="menu-label">传入最近图片数</span>
+                    <span className="menu-desc">
+                        传给模型的图片数 · {visionLimitUsesGlobal ? "跟随全局" : (
+                            <button type="button" className="chat-vision-limit-reset" onClick={() => {
+                                const next = normalizeVisionImagePromptLimit(loadChatAppSettings().globalVisionImagePromptLimit);
+                                setVisionImagePromptLimit(next);
+                                setVisionLimitUsesGlobal(true);
+                                updateSession({ visionImagePromptLimitUsesGlobal: true });
+                            }}>恢复全局</button>
+                        )}
+                    </span>
                 </div>
+                <div className="menu-right chat-vision-limit-stepper">
+                    <button
+                        type="button"
+                        className="ui-btn ui-btn-ghost" aria-label="减少图片数"
+                        onClick={() => updateVisionImagePromptLimit(visionImagePromptLimit - 1)}
+                        disabled={visionImagePromptLimit <= 0}
+                    >
+                        -
+                    </button>
+                    <input
+                        type="number"
+                        min={0}
+                        max={MAX_VISION_IMAGE_PROMPT_LIMIT}
+                        value={visionImageLimitDraft ?? visionImagePromptLimit}
+                        onChange={e => setVisionImageLimitDraft(e.currentTarget.value)}
+                        onBlur={() => {
+                            const draft = visionImageLimitDraft?.trim();
+                            setVisionImageLimitDraft(null);
+                            if (draft && Number.isFinite(Number(draft))) updateVisionImagePromptLimit(draft);
+                        }}
+                        onKeyDown={e => {
+                            if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                        }}
+                        inputMode="numeric"
+                        className="ui-input" aria-label="传入最近图片数"
+                    />
+                    <button
+                        type="button"
+                        className="ui-btn ui-btn-ghost" aria-label="增加图片数"
+                        onClick={() => updateVisionImagePromptLimit(visionImagePromptLimit + 1)}
+                        disabled={visionImagePromptLimit >= MAX_VISION_IMAGE_PROMPT_LIMIT}
+                    >
+                        +
+                    </button>
+                </div>
+            </div>
+        </>
+    );
+    const effectRow = (
+        <>
+            <button type="button" className="menu-item" onClick={() => setShowScreenEffects(true)}>
+                <div className="menu-label-group"><span className="menu-label">全屏特效</span><span className="menu-desc">总开关、表情雨及内置特效；关闭后不会注入AI提示词</span></div>
+                <div className="menu-right"><ChevronRight size={16} /></div>
+            </button>
+        </>
+    );
 
-                <div className="menu-group">
+    return (
+        <ChatSettingsShell title="聊天信息" onBack={onClose} className="absolute inset-0 z-[100]">
+            <ChatSettingsMenu className="page-menu chat-info-menu">
+                {/* Basic Info & Search */}
+                <ChatSettingsCluster>
+                    <ChatSettingsGroup split title={session.isGroup ? "群资料" : "联系人资料"}>
+                        <button className="menu-item" onClick={() => setEditingAlias(true)}>
+                            <ChatInfoIcon icon={MessageSquare} color={CONTENT_APP_ACCENTS.chat} />
+                            <div className="menu-label-group"><span className="menu-label">{session.isGroup ? "群聊名称" : "设置备注"}</span></div>
+                            <div className="menu-right">
+                                <span className="menu-desc mr-1">{session.isGroup ? (groupName || "未设置") : (alias || "无备注")}</span>
+                                <ChevronRight size={16} />
+                            </div>
+                        </button>
+                        {session.isGroup && <>
+                            <button className="menu-item" onClick={() => groupAvatarInputRef.current?.click()}>
+                                <ChatInfoIcon icon={Camera} color={BINDING_ACCENTS.preset} />
+                                <div className="menu-label-group"><span className="menu-label">群头像</span><span className="menu-desc">从手机图片选择，仅用于当前群聊</span></div>
+                                <div className="menu-right gap-2">
+                                    {session.groupAvatar && <img src={session.groupAvatar} alt="群头像" className="h-8 w-8 rounded-[34%] object-cover" />}
+                                    <ChevronRight size={16} />
+                                </div>
+                            </button>
+                            <input ref={groupAvatarInputRef} type="file" accept="image/*" className="hidden" onChange={event => {
+                                const file = event.target.files?.[0]; event.target.value = "";
+                                if (file) void updateGroupAvatar(file);
+                            }} />
+                            {!session.isSpectator && <button className="menu-item" onClick={() => openGroupNickname(GROUP_SELF_KEY)}>
+                                <ChatInfoIcon icon={Users} color={BINDING_ACCENTS.voice} />
+                                <div className="menu-label-group"><span className="menu-label">我的群昵称</span><span className="menu-desc">仅在当前群聊显示</span></div>
+                                <div className="menu-right"><span className="menu-desc mr-1">{session.groupNicknames?.self || "跟随 Chat 网名"}</span><ChevronRight size={16} /></div>
+                            </button>}
+                            <button className="menu-item" onClick={() => { setGroupIntroductionDraft(session.groupIntroduction || ""); setEditingGroupIntroduction(true); }}>
+                                <ChatInfoIcon icon={MessageSquare} color={BINDING_ACCENTS.preset} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">群介绍</span>
+                                    <span className="menu-desc">隐藏的长期补充指令，仅用于决定这个群怎么聊</span>
+                                </div>
+                                <div className="menu-right"><span className="menu-desc mr-1">{session.groupIntroduction?.trim() ? "已设置" : "未设置"}</span><ChevronRight size={16} /></div>
+                            </button>
+                        </>}
+                        {!session.isGroup && (
+                            <button className="menu-item" onClick={requestCharacterRemark} disabled={refreshingCharacterRemark}>
+                                <ChatInfoIcon icon={UserPlus} color={BINDING_ACCENTS.preset} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">TA 给你的备注</span>
+                                    <span className="menu-desc">由角色根据人设与最近聊天决定，不可手动修改</span>
+                                </div>
+                                <div className="menu-right gap-2">
+                                    <span className="menu-desc mr-1">{characterRemarkForUser || "未设置"}</span>
+                                    <RefreshCw size={15} className={refreshingCharacterRemark ? "animate-spin" : ""} />
+                                </div>
+                            </button>
+                        )}
+                        {!session.isGroup && (
+                            <button className="menu-item" onClick={() => setShowAvatarDialog(true)}>
+                                <ChatInfoIcon icon={Camera} color={BINDING_ACCENTS.preset} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">聊天资料</span>
+                                    <span className="menu-desc">TA 的聊天昵称 / 头像与我的头像</span>
+                                </div>
+                                <div className="menu-right gap-1.5">
+                                    <div className="h-7 w-7 overflow-hidden rounded-full bg-[var(--c-input)] ring-2 ring-[var(--c-card-bg)]">
+                                        {effectiveUserAvatar ? <img src={effectiveUserAvatar} className="h-full w-full object-cover" alt="我的头像" /> : <ChatFallbackAvatar />}
+                                    </div>
+                                    <div className="-ml-3 h-7 w-7 overflow-hidden rounded-full bg-[var(--c-input)] ring-2 ring-[var(--c-card-bg)]">
+                                        {chatAvatar ? <img src={chatAvatar} className="h-full w-full object-cover" alt="TA 的聊天头像" /> : <ChatFallbackAvatar />}
+                                    </div>
+                                    <ChevronRight size={16} />
+                                </div>
+                            </button>
+                        )}
+                        {!session.isGroup && <button className="menu-item" onClick={() => setShowTakeoutLocations(true)}>
+                            <ChatInfoIcon icon={UtensilsCrossed} color={BINDING_ACCENTS.voice} />
+                            <div className="menu-label-group"><span className="menu-label">TA 给我点外卖</span><span className="menu-desc">{allowCharacterTakeout ? `${userTakeoutLocation || "未填我的位置"} · ${characterTakeoutLocation || "未填 TA 的位置"}` : "关闭 · 设置双方位置后可开启"}</span></div>
+                            <div className="menu-right"><span className="menu-desc mr-1">{allowCharacterTakeout ? "已开启" : "未开启"}</span><ChevronRight size={16} /></div>
+                        </button>}
+                    </ChatSettingsGroup>
+                    <ChatSettingsGroup split title="通话与归档">
+                        <button className="menu-item" onClick={() => setShowCallArchives(true)}>
+                            <ChatInfoIcon icon={Phone} color={BINDING_ACCENTS.voice} />
+                            <div className="menu-label-group"><span className="menu-label">通话记录</span><span className="menu-desc">语音／视频文字归档</span></div>
+                            <div className="menu-right"><ChevronRight size={16} /></div>
+                        </button>
+                        <div className="menu-item call-archive-auto-setting">
+                            <ChatInfoIcon icon={Archive} color={BINDING_ACCENTS.voice} />
+                            <div className="menu-label-group">
+                                <span className="menu-label">自动归档</span>
+                                <span className="menu-desc">通话结束后自动保存文字，不保存声音或视频</span>
+                            </div>
+                            <div className="menu-right shrink-0">
+                                <Toggle checked={autoArchiveCall} onChange={value => { setAutoArchiveCall(value); setAutoCallArchive(session.id, value); }} />
+                            </div>
+                        </div>
+                    </ChatSettingsGroup>
+                    {!ios && searchRows}
+                    <ChatSettingsGroup split title="角色设备">
+                        {!session.isGroup && isAgentComputerConfigured() && (
+                            <button className="menu-item" onClick={() => setShowComputer(true)}>
+                                <ChatInfoIcon icon={Laptop} color={BINDING_ACCENTS.memory} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">TA 的电脑</span>
+                                    <span className="menu-desc">看看 TA 在自己电脑上存了什么</span>
+                                </div>
+                                <div className="menu-right"><ChevronRight size={16} /></div>
+                            </button>
+                        )}
+                    </ChatSettingsGroup>
+                </ChatSettingsCluster>
+
+                <ChatSettingsGroup title="聊天记录">
+                    {ios && searchRows}
                     <button className="menu-item" onClick={exportChatRecords} disabled={chatTransferBusy}>
                         <ChatInfoIcon icon={Download} color={BINDING_ACCENTS.preset} />
                         <div className="menu-label-group">
@@ -1348,11 +1427,11 @@ export function ChatSettingsPanel({
                             <span className="menu-desc">{chatTransferStatus.message}</span>
                         </div>
                     )}
-                </div>
+                </ChatSettingsGroup>
 
                 {/* Group member management */}
                 {session.isGroup && (
-                    <div className="menu-group">
+                    <ChatSettingsGroup title="群成员与权限">
                         <div className="menu-item" style={{ cursor: "default" }}>
                             <ChatInfoIcon icon={Users} color={BINDING_ACCENTS.preset} />
                             <div className="menu-label-group">
@@ -1424,11 +1503,11 @@ export function ChatSettingsPanel({
                                 </div>
                             </button>
                         )}
-                    </div>
+                    </ChatSettingsGroup>
                 )}
 
                 {/* 状态栏（状态区）：群聊只提供一个简洁总开关；私聊沿用原生/自定义完整设置。 */}
-                <div className="menu-group">
+                <ChatSettingsGroup title="状态栏">
                     {session.isGroup ? (
                         <div className="menu-item">
                             <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.preset} />
@@ -1510,219 +1589,176 @@ export function ChatSettingsPanel({
                             )}
                         </>
                     )}
-                </div>
+                </ChatSettingsGroup>
 
                 {!session.isGroup&&<InspectionPermissionSettings owner={session.contactId}/>}
                 {/* Toggles */}
-                <div className="menu-group">
+                <ChatSettingsCluster>
 
                     {/* 仿真拉黑：仅私聊提供 */}
-                    {!session.isGroup && (
-                        <div className="menu-item">
-                            <ChatInfoIcon icon={Ban} color="#e5484d" />
-                            <div className="menu-label-group">
-                                <span className="menu-label">拉黑 TA</span>
-                                <span className="menu-desc">拉黑后 TA 会知道被你拉黑并做出反应；TA 发的消息会被你拒收（TA 的消息旁显示红色感叹号），你的消息不受影响</span>
-                            </div>
-                            <div className="menu-right">
-                                <Toggle checked={isBlacklisted} onChange={handleToggleBlacklist} />
-                            </div>
-                        </div>
-                    )}
-                    {!session.isGroup && (
-                        <div className="menu-item">
-                            <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.api} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">忙时挂起</span>
-                                <span className="menu-desc">开启后参考日历与角色作息决定是否延迟回复；关闭时不限制召唤回复。</span>
-                            </div>
-                            <div className="menu-right">
-                                <Toggle checked={busyHoldEnabled} onChange={checked => {
-                                    setBusyHoldEnabled(checked);
-                                    updateSession({ busyHoldEnabled: checked });
-                                }} />
-                            </div>
-                        </div>
-                    )}
-                    <div className="menu-item chat-vision-limit">
-                        <ChatInfoIcon icon={ImageIcon} color={BINDING_ACCENTS.api} />
-                        <div className="menu-label-group">
-                            <span className="menu-label">传入最近图片数</span>
-                            <span className="menu-desc">
-                                传给模型的图片数 · {visionLimitUsesGlobal ? "跟随全局" : (
-                                    <button type="button" className="chat-vision-limit-reset" onClick={() => {
-                                        const next = normalizeVisionImagePromptLimit(loadChatAppSettings().globalVisionImagePromptLimit);
-                                        setVisionImagePromptLimit(next);
-                                        setVisionLimitUsesGlobal(true);
-                                        updateSession({ visionImagePromptLimitUsesGlobal: true });
-                                    }}>恢复全局</button>
-                                )}
-                            </span>
-                        </div>
-                        <div className="menu-right chat-vision-limit-stepper">
-                            <button
-                                type="button"
-                                className="ui-btn ui-btn-ghost" aria-label="减少图片数"
-                                onClick={() => updateVisionImagePromptLimit(visionImagePromptLimit - 1)}
-                                disabled={visionImagePromptLimit <= 0}
-                            >
-                                -
-                            </button>
-                            <input
-                                type="number"
-                                min={0}
-                                max={MAX_VISION_IMAGE_PROMPT_LIMIT}
-                                value={visionImageLimitDraft ?? visionImagePromptLimit}
-                                onChange={e => setVisionImageLimitDraft(e.currentTarget.value)}
-                                onBlur={() => {
-                                    const draft = visionImageLimitDraft?.trim();
-                                    setVisionImageLimitDraft(null);
-                                    if (draft && Number.isFinite(Number(draft))) updateVisionImagePromptLimit(draft);
-                                }}
-                                onKeyDown={e => {
-                                    if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
-                                }}
-                                inputMode="numeric"
-                                className="ui-input" aria-label="传入最近图片数"
-                            />
-                            <button
-                                type="button"
-                                className="ui-btn ui-btn-ghost" aria-label="增加图片数"
-                                onClick={() => updateVisionImagePromptLimit(visionImagePromptLimit + 1)}
-                                disabled={visionImagePromptLimit >= MAX_VISION_IMAGE_PROMPT_LIMIT}
-                            >
-                                +
-                            </button>
-                        </div>
-                    </div>
-                    <>
-
-                        <div className="menu-item">
-                            <ChatInfoIcon icon={MessageSquare} color={CONTENT_APP_ACCENTS.chat} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">双语翻译</span>
-                                <span className="menu-desc">{session.isGroup ? "外语发言自动附中文译文" : "外语回复自动附中文译文"}</span>
-                            </div>
-                            <div className="menu-right">
-                                <Toggle
-                                    checked={bilingualTranslationEnabled}
-                                    onChange={c => {
-                                        setBilingualTranslationEnabled(c);
-                                        updateSession({ bilingualTranslationEnabled: c });
-                                    }}
-                                />
-                            </div>
-                        </div>
-                        {bilingualTranslationEnabled && (
-                            <>
-                                <div className="menu-item">
-                                    <ChatInfoIcon icon={MessageSquare} color={BINDING_ACCENTS.voice} />
-                                    <div className="menu-label-group">
-                                        <span className="menu-label">折叠中文译文</span>
-                                        <span className="menu-desc">关闭后默认直接展开中文</span>
-                                    </div>
-                                    <div className="menu-right">
-                                        <Toggle
-                                            checked={collapseBilingualTranslation}
-                                            onChange={c => {
-                                                setCollapseBilingualTranslation(c);
-                                                updateSession({ collapseBilingualTranslation: c });
-                                            }}
-                                        />
-                                    </div>
+                    <ChatSettingsGroup split title="消息接收">
+                        {!session.isGroup && (
+                            <div className="menu-item">
+                                <ChatInfoIcon icon={Ban} color="#e5484d" />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">拉黑 TA</span>
+                                    <span className="menu-desc">拉黑后 TA 会知道被你拉黑并做出反应；TA 发的消息会被你拒收（TA 的消息旁显示红色感叹号），你的消息不受影响</span>
                                 </div>
-                                <button className="menu-item" onClick={openBilingualPromptEditor}>
-                                    <ChatInfoIcon icon={MessageSquare} color={BINDING_ACCENTS.memory} />
-                                    <div className="menu-label-group">
-                                        <span className="menu-label">双语提示词</span>
-                                    </div>
-                                    <div className="menu-right">
-                                        <span className="menu-desc mr-1">
-                                            {bilingualTranslationPrompt === defaultBilingualPrompt && offlineBilingualTranslationPrompt === defaultOfflineBilingualPrompt ? "默认" : "已自定义"}
-                                        </span>
-                                        <ChevronRight size={16} />
-                                    </div>
-                                </button>
-                            </>
+                                <div className="menu-right">
+                                    <Toggle checked={isBlacklisted} onChange={handleToggleBlacklist} />
+                                </div>
+                            </div>
                         )}
-                        <div className="menu-item">
-                            <ChatInfoIcon icon={Smile} color={BINDING_ACCENTS.preset} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">丢弃无效表情包</span>
-                                <span className="menu-desc">角色发送不存在的表情包时自动丢弃该消息</span>
+                        {!session.isGroup && (
+                            <div className="menu-item">
+                                <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.api} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">忙时挂起</span>
+                                    <span className="menu-desc">开启后参考日历与角色作息决定是否延迟回复；关闭时不限制召唤回复。</span>
+                                </div>
+                                <div className="menu-right">
+                                    <Toggle checked={busyHoldEnabled} onChange={checked => {
+                                        setBusyHoldEnabled(checked);
+                                        updateSession({ busyHoldEnabled: checked });
+                                    }} />
+                                </div>
                             </div>
-                            <div className="menu-right">
-                                <Toggle
-                                    checked={discardInvalidStickers}
-                                    onChange={c => {
-                                        setDiscardInvalidStickers(c);
-                                        updateSession({ discardInvalidStickers: c });
-                                    }}
-                                />
-                            </div>
-                        </div>
-                        <div className="menu-item">
-                            <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.api} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">线上流式生成</span>
-                                <span className="menu-desc">仅当前会话：线上 AI 回复边生成边显示；关闭则整段返回</span>
-                            </div>
-                            <div className="menu-right">
-                                <Toggle
-                                    checked={streamOnline}
-                                    onChange={c => {
-                                        setStreamOnline(c);
-                                        updateSession({ streamOnline: c });
-                                    }}
-                                />
-                            </div>
-                        </div>
-                        <div className="menu-item">
-                            <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.preset} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">线下流式生成</span>
-                                <span className="menu-desc">仅当前会话：线下 AI 回复边生成边显示；关闭则整段返回</span>
-                            </div>
-                            <div className="menu-right">
-                                <Toggle
-                                    checked={streamOffline}
-                                    onChange={c => {
-                                        setStreamOffline(c);
-                                        updateSession({ streamOffline: c });
-                                    }}
-                                />
-                            </div>
-                        </div>
-                        {!session.isSpectator&&<>
-                            <div className="menu-item"><ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.preset}/><div className="menu-label-group"><span className="menu-label">线上走线下动作描写</span><span className="menu-desc">控制TA是否描写动作；你发送【动作正文】不受此开关限制</span></div><div className="menu-right"><Toggle checked={faceActions} onChange={value=>{setFaceActions(value);updateSession({faceToFaceActions:value});}}/></div></div>
-                            {faceActions&&<div className="chat-face-settings"><label className="menu-label">动作字体颜色 <input type="color" value={faceColor||"#909090"} onChange={e=>{setFaceColor(e.target.value);updateSession({faceToFaceActionColor:e.target.value});}}/></label><label className="menu-label">动作字体大小 · {faceSize}%<input type="range" min="70" max="150" step="5" value={faceSize} onChange={e=>{const value=Number(e.target.value);setFaceSize(value);updateSession({faceToFaceActionSize:value});}}/></label><p className="chat-face-to-face-action" style={{color:faceColor||undefined,fontSize:faceSize+"%"}}>他放下手里的杯子，顺手拉开旁边的椅子。</p><button type="button" className="ui-btn ui-btn-outline" onClick={()=>{setFaceColor("");setFaceSize(100);updateSession({faceToFaceActionColor:"",faceToFaceActionSize:100});}}>恢复默认样式</button><label className="menu-label">动作描写提示词<textarea className="ui-input" rows={6} value={facePrompt} onChange={e=>{setFacePrompt(e.target.value);updateSession({faceToFaceActionPrompt:e.target.value});}}/></label><button type="button" className="ui-btn ui-btn-outline" onClick={()=>{setFacePrompt(DEFAULT_FACE_TO_FACE_ACTION_PROMPT);updateSession({faceToFaceActionPrompt:DEFAULT_FACE_TO_FACE_ACTION_PROMPT});}}>恢复默认提示词</button></div>}
-                            {!session.isGroup&&<OfflineMusicIconSetting/>}
-                        </>}
-                        {session.isGroup ? (
-                        <div className="menu-item">
-                            <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.preset} />
-                            <div className="menu-label-group">
-                                <span className="menu-label">线下摘要自动补提</span>
-                                <span className="menu-desc">仅当前会话：模型漏写 &lt;summary&gt; 时再发一次请求让它补；关闭则只调一次 API，漏了那轮就没摘要</span>
-                            </div>
-                            <div className="menu-right">
-                                <Toggle
-                                    checked={offlineSummaryRetry}
-                                    onChange={c => {
-                                        setOfflineSummaryRetry(c);
-                                        updateSession({ offlineSummaryRetry: c });
-                                    }}
-                                />
-                            </div>
-                        </div>
-                        ) : null}
+                        )}
+                    </ChatSettingsGroup>
+                    {!ios && visionRow}
 
-                    </>
-                </div>
+                        <ChatSettingsGroup split title="双语翻译">
+                            <div className="menu-item">
+                                <ChatInfoIcon icon={MessageSquare} color={CONTENT_APP_ACCENTS.chat} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">双语翻译</span>
+                                    <span className="menu-desc">{session.isGroup ? "外语发言自动附中文译文" : "外语回复自动附中文译文"}</span>
+                                </div>
+                                <div className="menu-right">
+                                    <Toggle
+                                        checked={bilingualTranslationEnabled}
+                                        onChange={c => {
+                                            setBilingualTranslationEnabled(c);
+                                            updateSession({ bilingualTranslationEnabled: c });
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                            {bilingualTranslationEnabled && (
+                                <>
+                                    <div className="menu-item">
+                                        <ChatInfoIcon icon={MessageSquare} color={BINDING_ACCENTS.voice} />
+                                        <div className="menu-label-group">
+                                            <span className="menu-label">折叠中文译文</span>
+                                            <span className="menu-desc">关闭后默认直接展开中文</span>
+                                        </div>
+                                        <div className="menu-right">
+                                            <Toggle
+                                                checked={collapseBilingualTranslation}
+                                                onChange={c => {
+                                                    setCollapseBilingualTranslation(c);
+                                                    updateSession({ collapseBilingualTranslation: c });
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
+                                    <button className="menu-item" onClick={openBilingualPromptEditor}>
+                                        <ChatInfoIcon icon={MessageSquare} color={BINDING_ACCENTS.memory} />
+                                        <div className="menu-label-group">
+                                            <span className="menu-label">双语提示词</span>
+                                        </div>
+                                        <div className="menu-right">
+                                            <span className="menu-desc mr-1">
+                                                {bilingualTranslationPrompt === defaultBilingualPrompt && offlineBilingualTranslationPrompt === defaultOfflineBilingualPrompt ? "默认" : "已自定义"}
+                                            </span>
+                                            <ChevronRight size={16} />
+                                        </div>
+                                    </button>
+                                </>
+                            )}
+                        </ChatSettingsGroup>
+                        <ChatSettingsGroup split title="图片与消息生成">
+                            {ios && visionRow}
+                            <div className="menu-item">
+                                <ChatInfoIcon icon={Smile} color={BINDING_ACCENTS.preset} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">丢弃无效表情包</span>
+                                    <span className="menu-desc">角色发送不存在的表情包时自动丢弃该消息</span>
+                                </div>
+                                <div className="menu-right">
+                                    <Toggle
+                                        checked={discardInvalidStickers}
+                                        onChange={c => {
+                                            setDiscardInvalidStickers(c);
+                                            updateSession({ discardInvalidStickers: c });
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                            <div className="menu-item">
+                                <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.api} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">线上流式生成</span>
+                                    <span className="menu-desc">仅当前会话：线上 AI 回复边生成边显示；关闭则整段返回</span>
+                                </div>
+                                <div className="menu-right">
+                                    <Toggle
+                                        checked={streamOnline}
+                                        onChange={c => {
+                                            setStreamOnline(c);
+                                            updateSession({ streamOnline: c });
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                            <div className="menu-item">
+                                <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.preset} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">线下流式生成</span>
+                                    <span className="menu-desc">仅当前会话：线下 AI 回复边生成边显示；关闭则整段返回</span>
+                                </div>
+                                <div className="menu-right">
+                                    <Toggle
+                                        checked={streamOffline}
+                                        onChange={c => {
+                                            setStreamOffline(c);
+                                            updateSession({ streamOffline: c });
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                        </ChatSettingsGroup>
+                        <ChatSettingsGroup split title="线下互动">
+                            {!session.isSpectator&&<>
+                                <div className="menu-item"><ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.preset}/><div className="menu-label-group"><span className="menu-label">线上走线下动作描写</span><span className="menu-desc">控制TA是否描写动作；你发送【动作正文】不受此开关限制</span></div><div className="menu-right"><Toggle checked={faceActions} onChange={value=>{setFaceActions(value);updateSession({faceToFaceActions:value});}}/></div></div>
+                                {faceActions&&<div className="chat-face-settings"><label className="menu-label">动作字体颜色 <input type="color" value={faceColor||"#909090"} onChange={e=>{setFaceColor(e.target.value);updateSession({faceToFaceActionColor:e.target.value});}}/></label><label className="menu-label">动作字体大小 · {faceSize}%<input type="range" min="70" max="150" step="5" value={faceSize} onChange={e=>{const value=Number(e.target.value);setFaceSize(value);updateSession({faceToFaceActionSize:value});}}/></label><p className="chat-face-to-face-action" style={{color:faceColor||undefined,fontSize:faceSize+"%"}}>他放下手里的杯子，顺手拉开旁边的椅子。</p><button type="button" className="ui-btn ui-btn-outline" onClick={()=>{setFaceColor("");setFaceSize(100);updateSession({faceToFaceActionColor:"",faceToFaceActionSize:100});}}>恢复默认样式</button><label className="menu-label">动作描写提示词<textarea className="ui-input" rows={6} value={facePrompt} onChange={e=>{setFacePrompt(e.target.value);updateSession({faceToFaceActionPrompt:e.target.value});}}/></label><button type="button" className="ui-btn ui-btn-outline" onClick={()=>{setFacePrompt(DEFAULT_FACE_TO_FACE_ACTION_PROMPT);updateSession({faceToFaceActionPrompt:DEFAULT_FACE_TO_FACE_ACTION_PROMPT});}}>恢复默认提示词</button></div>}
+                                {!session.isGroup&&<OfflineMusicIconSetting/>}
+                            </>}
+                            {session.isGroup ? (
+                            <div className="menu-item">
+                                <ChatInfoIcon icon={Sparkles} color={BINDING_ACCENTS.preset} />
+                                <div className="menu-label-group">
+                                    <span className="menu-label">线下摘要自动补提</span>
+                                    <span className="menu-desc">仅当前会话：模型漏写 &lt;summary&gt; 时再发一次请求让它补；关闭则只调一次 API，漏了那轮就没摘要</span>
+                                </div>
+                                <div className="menu-right">
+                                    <Toggle
+                                        checked={offlineSummaryRetry}
+                                        onChange={c => {
+                                            setOfflineSummaryRetry(c);
+                                            updateSession({ offlineSummaryRetry: c });
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                            ) : null}
+                        </ChatSettingsGroup>
+
+                </ChatSettingsCluster>
 
                 {/* 与「设置 → 配置绑定 → 角色绑定 → 语音 API」共用同一字段。 */}
                 {!session.isGroup && (
-                    <div className="menu-group">
+                    <ChatSettingsGroup title="语音方案">
                         <label className="menu-item">
                             <ChatInfoIcon icon={Mic} color={BINDING_ACCENTS.voice} />
                             <div className="menu-label-group">
@@ -1746,7 +1782,7 @@ export function ChatSettingsPanel({
                         {availableVoiceConfigs.length === 0 && (
                             <div className="px-4 pb-3 ts-12 opacity-65">还没有语音方案，请先在设置中添加语音 API。</div>
                         )}
-                    </div>
+                    </ChatSettingsGroup>
                 )}
 
                 {/* 角色专属提示音：私聊单独设置，优先于全局聊天信息 */}
@@ -1754,7 +1790,7 @@ export function ChatSettingsPanel({
                     <SessionChatSoundsSection session={session} onUpdate={updateSession} />
                 )}
 
-                <div className="menu-group">
+                <ChatSettingsGroup title="通话">
                     <label className="menu-item">
                         <div className="menu-label-group">
                             <span className="menu-label">通话时谁先开口</span>
@@ -1774,17 +1810,13 @@ export function ChatSettingsPanel({
                             <option value="random">每通随机</option>
                         </select>
                     </label>
-                </div>
+                </ChatSettingsGroup>
 
-                <div className="menu-group">
-                    <button type="button" className="menu-item" onClick={() => setShowScreenEffects(true)}>
-                        <div className="menu-label-group"><span className="menu-label">全屏特效</span><span className="menu-desc">总开关、表情雨及内置特效；关闭后不会注入AI提示词</span></div>
-                        <div className="menu-right"><ChevronRight size={16} /></div>
-                    </button>
-                </div>
+                {!ios && <div className="menu-group">{effectRow}</div>}
 
                 {/* Backgrounds & UI */}
-                <div className="menu-group">
+                <ChatSettingsGroup title="背景与特效">
+                    {ios && effectRow}
                     <label className="menu-item">
                         <ChatInfoIcon icon={ImageIcon} color={BINDING_ACCENTS.api} />
                         <div className="menu-label-group"><span className="menu-label">聊天背景</span></div>
@@ -1858,10 +1890,10 @@ export function ChatSettingsPanel({
                         </div>
                         <input type="file" accept="image/*" onChange={e => handleImageUpload(e, setVoiceBackground, "voiceBackground")} className="hidden" />
                     </label>
-                </div>
+                </ChatSettingsGroup>
 
                 {/* Advanced */}
-                <div className="menu-group">
+                <ChatSettingsGroup title="输入与自定义样式">
                     <KeyboardAutoSendDebounceItem sessionId={session.id} />
                     <button className="menu-item" onClick={() => setEditingCSS(true)}>
                         <ChatInfoIcon icon={Code} color={BINDING_ACCENTS.embedding} />
@@ -1871,69 +1903,75 @@ export function ChatSettingsPanel({
                             <ChevronRight size={16} />
                         </div>
                     </button>
-                </div>
+                </ChatSettingsGroup>
 
                 {/* Destructive Actions */}
-                <div className="menu-group">
-                    {!session.isGroup && (
-                    <button className="menu-item" onClick={() => setShowConfirmDelete(true)}>
-                        <ChatInfoIcon icon={UserMinus} color="var(--c-danger)" />
-                        <div className="menu-label-group"><span className="menu-label menu-label-danger">删除好友</span></div>
-                    </button>
-                    )}
-                    <button className="menu-item" onClick={() => setShowConfirmClearTools(true)}>
-                        <ChatInfoIcon icon={Code} color="var(--c-danger)" />
-                        <div className="menu-label-group">
-                            <span className="menu-label menu-label-danger">清理原生tool调用历史——防报错</span>
-                            <span className="menu-desc">切换到文本协议 API 前使用</span>
-                        </div>
-                    </button>
-                    <button className="menu-item" onClick={() => setShowConfirmClear(true)}>
-                        <ChatInfoIcon icon={Trash2} color="var(--c-danger)" />
-                        <div className="menu-label-group">
-                            <span className="menu-label menu-label-danger">清空线上聊天记录</span>
-                            <span className="menu-desc">不影响线下模式记录</span>
-                        </div>
-                    </button>
-                    <button
-                        className="menu-item"
-                        disabled={offlineHistoryBusy}
-                        onClick={() => {
-                            if (!offlineHistoryBusy) setShowConfirmClearOffline(true);
-                        }}
-                        style={offlineHistoryBusy ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
-                    >
-                        <ChatInfoIcon icon={Trash2} color="var(--c-danger)" />
-                        <div className="menu-label-group">
-                            <span className="menu-label menu-label-danger">清空线下聊天记录</span>
-                            <span className="menu-desc">
-                                {offlineHistoryBusy ? "线下回复生成中，完成后再清空" : "清空当前及归档线下原文，保留已写入的长期记忆"}
-                            </span>
-                        </div>
-                    </button>
-                    <button
-                        className="menu-item"
-                        disabled={offlineHistoryBusy}
-                        onClick={() => {
-                            if (!offlineHistoryBusy) setShowConfirmDeleteSession(true);
-                        }}
-                        style={offlineHistoryBusy ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
-                    >
-                        <ChatInfoIcon icon={Trash2} color="var(--c-danger)" />
-                        <div className="menu-label-group">
-                            <span className="menu-label menu-label-danger">删除会话</span>
-                            <span className="menu-desc">
-                                {offlineHistoryBusy
-                                    ? "线下回复生成中，完成后再删除"
-                                    : session.isGroup
-                                        ? "解散并移除该群聊，线上线下记录一并删除"
-                                        : "移除该会话及线上线下记录，好友保留"}
-                            </span>
-                        </div>
-                    </button>
-                </div>
+                <ChatSettingsCluster>
+                    <ChatSettingsGroup split title="联系人管理">
+                        {!session.isGroup && (
+                        <button className="menu-item" onClick={() => setShowConfirmDelete(true)}>
+                            <ChatInfoIcon icon={UserMinus} color="var(--c-danger)" />
+                            <div className="menu-label-group"><span className="menu-label menu-label-danger">删除好友</span></div>
+                        </button>
+                        )}
+                    </ChatSettingsGroup>
+                    <ChatSettingsGroup split title="清理记录">
+                        <button className="menu-item" onClick={() => setShowConfirmClearTools(true)}>
+                            <ChatInfoIcon icon={Code} color="var(--c-danger)" />
+                            <div className="menu-label-group">
+                                <span className="menu-label menu-label-danger">清理原生tool调用历史——防报错</span>
+                                <span className="menu-desc">切换到文本协议 API 前使用</span>
+                            </div>
+                        </button>
+                        <button className="menu-item" onClick={() => setShowConfirmClear(true)}>
+                            <ChatInfoIcon icon={Trash2} color="var(--c-danger)" />
+                            <div className="menu-label-group">
+                                <span className="menu-label menu-label-danger">清空线上聊天记录</span>
+                                <span className="menu-desc">不影响线下模式记录</span>
+                            </div>
+                        </button>
+                        <button
+                            className="menu-item"
+                            disabled={offlineHistoryBusy}
+                            onClick={() => {
+                                if (!offlineHistoryBusy) setShowConfirmClearOffline(true);
+                            }}
+                            style={offlineHistoryBusy ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
+                        >
+                            <ChatInfoIcon icon={Trash2} color="var(--c-danger)" />
+                            <div className="menu-label-group">
+                                <span className="menu-label menu-label-danger">清空线下聊天记录</span>
+                                <span className="menu-desc">
+                                    {offlineHistoryBusy ? "线下回复生成中，完成后再清空" : "清空当前及归档线下原文，保留已写入的长期记忆"}
+                                </span>
+                            </div>
+                        </button>
+                    </ChatSettingsGroup>
+                    <ChatSettingsGroup split title="移除会话">
+                        <button
+                            className="menu-item"
+                            disabled={offlineHistoryBusy}
+                            onClick={() => {
+                                if (!offlineHistoryBusy) setShowConfirmDeleteSession(true);
+                            }}
+                            style={offlineHistoryBusy ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
+                        >
+                            <ChatInfoIcon icon={Trash2} color="var(--c-danger)" />
+                            <div className="menu-label-group">
+                                <span className="menu-label menu-label-danger">删除会话</span>
+                                <span className="menu-desc">
+                                    {offlineHistoryBusy
+                                        ? "线下回复生成中，完成后再删除"
+                                        : session.isGroup
+                                            ? "解散并移除该群聊，线上线下记录一并删除"
+                                            : "移除该会话及线上线下记录，好友保留"}
+                                </span>
+                            </div>
+                        </button>
+                    </ChatSettingsGroup>
+                </ChatSettingsCluster>
 
-            </div>
+            </ChatSettingsMenu>
 
             {/* Modal: Group member actions */}
             {memberActionKey && (
@@ -2257,7 +2295,7 @@ export function ChatSettingsPanel({
             {editingCSS && (
                 <div style={{ position: "absolute", inset: 0, zIndex: 9999, background: "#ffffff" }}>
                 <div style={{ position: "absolute", inset: 0, background: "var(--c-page-body-bg)" }}>
-                    <PageShell systemSettings title="自定义 CSS" onBack={() => setEditingCSS(false)}>
+                    <ChatSettingsShell title="自定义 CSS" onBack={() => setEditingCSS(false)}>
                         <div className="theme-section-page">
                             <p className="ts-13 text-[var(--c-text)] mb-3 leading-relaxed">
                                 支持 :root 变量和选择器，仅作用于本会话。填写后只使用本会话 CSS；清空后跟随全局聊天室 CSS。
@@ -2277,7 +2315,7 @@ export function ChatSettingsPanel({
                                 <button type="button" className="ui-btn ui-btn-soft-action flex-1" onClick={() => { updateSession({ customCSS }); window.dispatchEvent(new CustomEvent("chat-session-css-updated", { detail: { sessionId: session.id, css: customCSS } })); setEditingCSS(false); }}>应用</button>
                             </div>
                         </div>
-                    </PageShell>
+                    </ChatSettingsShell>
                 </div>
                 </div>
             )}
@@ -2557,6 +2595,6 @@ export function ChatSettingsPanel({
                     </div>
                 </div>
             )}
-        </PageShell>
+        </ChatSettingsShell>
     );
 }
