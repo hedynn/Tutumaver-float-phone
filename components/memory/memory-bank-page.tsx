@@ -1,4 +1,5 @@
 "use client";
+import { formatMemoryParagraphDisplay } from "@/lib/prose-paragraph-display";
 import {memoryContentLimit,splitMemoryText,joinMemorySegments,compareMemoryChronology,detectMemoryMergeGroups,planMemoryMerge} from "@/lib/memory-entry-parts";
 import {memoryRunState,pauseMemoryRun,resumeMemoryRun} from "@/lib/memory-runtime";
 import { ChatMemorySelector } from './chat-memory-selector';
@@ -690,7 +691,7 @@ export function MemoryBankPage({
                         <p className="ts-12 text-secondary">仅整理现有正文，不重新总结，不调用 API。单条最多 3000 字符。</p>
                     </div>:mergeConfirm?<div className="flex flex-col gap-3">
                         <p className="ts-14">将 {mergeBefore} 条长期记忆合并为 {mergePreview.length} 条。原文及事件来源保留；不调用 API。</p>
-                        {mergePreview.map((e,i)=><div className="g-card" key={e.id} style={{padding:12}}><div className="ts-12 text-secondary">第 {i+1} 条 · {memoryDateLabel(e)||"时间未指定"} · {e.content.length} 字符</div><div className="ts-12" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",marginTop:6,lineHeight:1.65}}>{e.content}</div></div>)}
+                        {mergePreview.map((e,i)=><div className="g-card" key={e.id} style={{padding:12}}><div className="ts-12 text-secondary">第 {i+1} 条 · {memoryDateLabel(e)||"时间未指定"} · {e.content.length} 字符</div><div className="ts-12" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",marginTop:6,lineHeight:1.65}}>{formatMemoryParagraphDisplay(e)}</div></div>)}
                         <button className="ui-btn ui-btn-primary mem-edit-save-btn" disabled={mergeSaving||!mergePreview.length} onClick={executeMemoryMerge}>{mergeSaving?"合并中…":"确认合并"}</button>
                     </div>:<div className="flex flex-col gap-2">
                         <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
@@ -700,8 +701,8 @@ export function MemoryBankPage({
                         </div>
                         {mergeMode==="auto"?detectedMergeGroups.length?detectedMergeGroups.map(g=>{
                             const ids=g.map(e=>e.id),checked=ids.every(id=>mergePicked.has(id)),preview=planMemoryMerge(g),date=memoryDateLabel(preview[0]);
-                            return <button key={g[0].id} className="g-card text-left" role="checkbox" aria-checked={checked} onClick={()=>toggleMergeIds(ids)} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0}}>{check(checked)}<span className="ts-12" style={{flex:1,minWidth:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.65}}>{date||"时间未指定"} · {g.length} 条 → {preview.length} 条<br/>{preview[0].content.slice(0,100)}</span></button>;
-                        }):<p className="ts-12 text-secondary">未发现可以安全自动合并的完整拆分批次。可使用手动选择。</p>:ordered.length?ordered.map(e=><button key={e.id} className="g-card text-left" role="checkbox" aria-checked={mergePicked.has(e.id)} onClick={()=>toggleMergeIds([e.id])} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0}}>{check(mergePicked.has(e.id))}<span className="ts-12" style={{flex:1,minWidth:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.65}}>{memoryDateLabel(e)||`入库 ${relativeTime(e.createdAt)}`} · {e.content.length} 字符<br/>{e.content.length>140?e.content.slice(0,140)+"…":e.content}</span></button>):<p className="ts-12 text-secondary">没有可选的长期记忆。</p>}
+                            return <button key={g[0].id} className="g-card text-left" role="checkbox" aria-checked={checked} onClick={()=>toggleMergeIds(ids)} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0}}>{check(checked)}<span className="ts-12" style={{flex:1,minWidth:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.65}}>{date||"时间未指定"} · {g.length} 条 → {preview.length} 条<br/>{formatMemoryParagraphDisplay(preview[0], 100)}</span></button>;
+                        }):<p className="ts-12 text-secondary">未发现可以安全自动合并的完整拆分批次。可使用手动选择。</p>:ordered.length?ordered.map(e=><button key={e.id} className="g-card text-left" role="checkbox" aria-checked={mergePicked.has(e.id)} onClick={()=>toggleMergeIds([e.id])} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0}}>{check(mergePicked.has(e.id))}<span className="ts-12" style={{flex:1,minWidth:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.65}}>{memoryDateLabel(e)||`入库 ${relativeTime(e.createdAt)}`} · {e.content.length} 字符<br/>{formatMemoryParagraphDisplay(e, 140)}</span></button>):<p className="ts-12 text-secondary">没有可选的长期记忆。</p>}
                         {mergeEligible.length!==longTermEntries.length&&<p className="ts-12 text-secondary">部分记录的关联来源已删除，需先检查原记录，不参与合并。</p>}
                         <div className="mem-edit-footer"><span>已选 {mergeBefore||mergePicked.size} 条</span><span>{mergeChars} 字符 · 预计 {mergePreview.length} 条</span></div>
                         <button className="ui-btn ui-btn-primary mem-edit-save-btn" disabled={!mergePreview.length||mergeBefore<2} onClick={()=>setMergeConfirm(true)}>预览合并</button>
@@ -802,12 +803,7 @@ export function MemoryBankPage({
                                 </div>
                             </div>
                             <div className="ts-12 leading-[1.7]" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                                {expandedId === entry.id
-                                    ? entry.content
-                                    : entry.content.length > 100
-                                        ? entry.content.slice(0, 100) + "..."
-                                        : entry.content
-                                }
+                                {formatMemoryParagraphDisplay(entry, expandedId === entry.id ? undefined : 100)}
                             </div>
                         </div>
                     ))

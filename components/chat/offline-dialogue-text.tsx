@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Volume2, Loader2 } from "lucide-react";
 import { parseOfflineDialogue } from "@/lib/offline-dialogue";
+import { normalizeBilingualTextInput } from "@/lib/bilingual-text";
+import { normalizeProseParagraphDisplay } from "@/lib/prose-paragraph-display";
 import { resolveUserVoiceConfig, resolveVoiceConfig, synthesizeSpeech, playAudioBlobViaMediaElement } from "@/lib/tts-service";
 import { BilingualTextBlock, isStandaloneHtmlPreviewContent } from "./message-bubble";
 
@@ -48,9 +50,29 @@ function Speech({ original, translated, role, characterId, defaultExpanded = fal
         {error ? <span role="alert" className="chat-offline-scenes-error">{error}</span> : null}
     </span>;
 }
-// Display only. Keep single line breaks and the next paragraph's indentation.
+// Retain the old compact behavior for opaque HTML/code. Only plain prose
+// gets the display-only paragraph treatment; speech retains its own layout.
+const opaqueMarkup = /(?:<\/?[a-z][^>\n]*(?:>|$)|^[ \t]*(?:```|~~~))/im;
+const legacyCompact = (text: string) => text.replace(/\r?\n(?:[^\S\r\n]*\r?\n){2,}/g, "\n\n");
+
 export function compactOfflineParagraphs(text: string): string {
-    return text.replace(/\r?\n(?:[^\S\r\n]*\r?\n){2,}/g, "\n\n");
+    return opaqueMarkup.test(text) ? legacyCompact(text) : normalizeProseParagraphDisplay(text);
+}
+
+// Preview is still the lightweight text path. Apply the same plain prose
+// normalization without modifying raw speech spans (including unfinished
+// streamed spans) or introducing blank lines in HTML and code.
+export function formatOfflineStreamParagraphDisplay(text: string): string {
+    const pieces = text.split(/(<speech\b[^>]*>[\s\S]*?(?:<\/speech\s*>|$))/gi);
+    if (pieces.some((piece,index) => index % 2 === 0 && opaqueMarkup.test(piece))) return legacyCompact(text);
+    if (pieces.length === 1) return compactOfflineParagraphs(normalizeBilingualTextInput(text));
+    return pieces.map((piece,index) => {
+        if (index % 2) return piece;
+        const prose = normalizeBilingualTextInput(piece);
+        // Preserve the existing boundary whitespace around speech, but
+        // normalize the plain interior in the same way as the saved prose.
+        return legacyCompact(prose.replace(/\S[\s\S]*\S|\S/, body => compactOfflineParagraphs(body)));
+    }).join("");
 }
 
 export function OfflineDialogueText({ text, role, characterId, speakers, defaultExpanded = false }: { text: string; role: "user" | "assistant"; characterId: string; speakers?: Record<string,string>; defaultExpanded?: boolean }) {
