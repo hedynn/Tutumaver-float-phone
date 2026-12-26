@@ -9,13 +9,15 @@ window.indexedDB = indexedDB;
 const {outputFiles} = esbuild.buildSync({
   stdin: {resolveDir: process.cwd(), contents: `
     export { hydrateKvDb, kvSet } from "./lib/kv-db";
-    export { ensureSettingsStorageHydrated, saveBindingConfig, loadBindingConfig, saveApiConfigs, loadPresets, savePresets, saveUserIdentities } from "./lib/settings-storage";
-    export { saveCharacters } from "./lib/character-storage";
+    export { defaultIdentityId, ensureSettingsStorageHydrated, saveBindingConfig, loadBindingConfig, saveApiConfigs, loadPresets, savePresets, saveUserIdentities } from "./lib/settings-storage";
+    export { loadCharacters, saveCharacters } from "./lib/character-storage";
     export { saveChatSessions, pushChatMessage } from "./lib/chat-storage";
     export { saveChatOfflineTurns } from "./lib/chat-offline-storage";
     export { loadMemoryConfig, saveMemoryConfig } from "./lib/memory-storage";
     export { formatStoryPhoneContext, loadStoryPhoneMessages } from "./lib/story-phone-context";
-    export { hydrateStoryStorage, createOrGetStorySession, loadActiveStorySessionForOwner, saveStoryLaunchTarget } from "./lib/story-storage";
+    export { loadNativeTimeline } from "./lib/short-term-assembler";
+    export { memoryTimelineText } from "./lib/prose-paragraph-display";
+    export { hydrateStoryStorage, pushStoryMessage, soloStoryId, createOrGetStorySession, loadActiveStorySessionForOwner, saveStoryLaunchTarget } from "./lib/story-storage";
     export { splitStoryRenderContent } from "./lib/story-render-segments";
     export { storyExportText } from "./lib/story-fold-tags";
     export { generateStoryCompletion, previewStoryPromptPayload } from "./lib/story-engine";
@@ -166,11 +168,43 @@ async function generate(options = {}) {
   assert.ok(tiny.includes("场景原文故事继续") && !tiny.includes("ACTIVE_DETAIL_A"));
   saveSources(true);
 
-  app.saveUserIdentities([{id:"u-chat", name:"原来的用户"}, {id:"u-story", name:"另一个用户"}]);
+  app.saveUserIdentities([{id:"u-chat", name:"原来的用户"}, {id:"u-story", name:"另一个用户",bio:"SOLO_BIO_MARKER"}]);
   app.saveBindingConfig({...binding, globalDefaults: {apiConfigId:"api", userIdentityId:"u-chat"},
     appDefaults: {...binding.appDefaults, story:{userIdentityId:"u-story"}}}, false);
   const otherUser = await generate();
   assert.ok(!otherUser.includes("ACTIVE_DETAIL_A") && !otherUser.includes("ARCHIVE_DETAIL_A"));
+
+  const initialSolo = app.soloStoryId(null);
+  const firstChapter = app.createOrGetStorySession(initialSolo, {ownerType:"solo"});
+  app.saveStoryLaunchTarget(firstChapter);
+  assert.equal(app.loadActiveStorySessionForOwner("solo",app.soloStoryId({id:"identity-1"}))?.id,firstChapter.id);
+  const solo = app.soloStoryId({id:"u-story"});
+  const otherSolo = app.soloStoryId({id:"u-chat"});
+  const soloMain = app.createOrGetStorySession(solo, {ownerType:"solo", participantIds:["a"]});
+  const soloBranch = app.createOrGetStorySession(solo, {ownerType:"solo", branchId:"isolated", independentStory:false, inheritRecentMemory:true});
+  for (const page of [soloMain,soloBranch]) {
+    assert.equal(page.independentStory,true);
+    assert.equal(page.inheritRecentMemory,false);
+    assert.deepEqual(page.participantIds,[]);
+  }
+  app.saveStoryLaunchTarget(soloBranch);
+  const otherMain = app.createOrGetStorySession(otherSolo,{ownerType:"solo"});
+  app.saveStoryLaunchTarget(otherMain);
+  assert.equal(app.loadActiveStorySessionForOwner("solo",solo).id,soloBranch.id);
+  assert.equal(app.loadActiveStorySessionForOwner("solo",otherSolo).id,otherMain.id);
+  assert.equal(app.loadActiveStorySessionForOwner("single","a").id,isolatedBranch.id);
+  assert.equal(app.loadActiveStorySessionForOwner("group","grp").id,group.id);
+  assert.deepEqual(app.loadCharacters().map(c=>c.id).sort(),["a","b"]);
+  const soloOptions = {settings:{floatingPhoneInContext:true,userPerspective:"username"}, floatingChatContext, participantIds:["a","b"],storyMemory:{independent:false}};
+  const soloPreview = await app.previewStoryPromptPayload(solo,history,soloOptions);
+  await app.generateStoryCompletion(solo,history,soloOptions);
+  for (const payload of [soloPreview.messages,calls.at(-1).messages]) {
+    const text=JSON.stringify(payload);
+    for (const expected of ["独自番外","唯一主角","SOLO_BIO_MARKER","使用用户名“另一个用户”","场景原文故事继续"]) assert.ok(text.includes(expected),"missing "+expected);
+    for (const secret of ["角色卡写着沉稳","原来的用户","ONLINE_FOR_A","ACTIVE_DETAIL_A","PHONE_TRANSCRIPT_SECRET","WORLDLINE_SECRET","GROUP_ONLINE"]) assert.ok(!text.includes(secret),"unexpected "+secret);
+  }
+  await assert.rejects(app.generateStoryCompletion(otherSolo,history),/用户已切换/);
+  console.log("PASS: solo main and branch, identity isolation, role-free prompt, preview and mock generation");
 
   const basePreset = app.loadPresets().find(p => p.builtIn);
   assert.ok(basePreset);
@@ -254,6 +288,29 @@ async function generate(options = {}) {
   assert.deepEqual(segments.map(segment => segment.type), ["markdown","html-page","markdown"]);
   assert.ok(segments[1].content.includes("卡片命中") && !segments[0].content.includes("卡片命中"));
   console.log("PASS: real Story request includes normal online and eligible recent offline text; same-room/privacy, cutoff, no leaks, independent and prompt eligibility, preview, and one mock API per run");
+  const summary="段一\n段二\n\n段三\r\n \r\n　\r\n段四";
+  const addSummary=(sessionId,storySummary)=>app.pushStoryMessage({sessionId,role:"assistant",storySummary,rawContent:"正文",renderedContent:"正文"});
+  const saved=addSummary(main.id,summary);
+  addSummary(soloMain.id,"PRIVATE_SOLO_SUMMARY");
+  const timeline=app.loadNativeTimeline("a");
+  const shown=app.loadNativeTimeline("a",{includeDisplaySummaries:true});
+  const findSummary=rows=>rows.find(e=>e.id==="story_projection_"+saved.id);
+  assert.equal(findSummary(timeline).displaySummary,undefined);
+  assert.ok(findSummary(timeline).content.endsWith("段一 段二 段三 段四"));
+  assert.equal(findSummary(shown).content,findSummary(timeline).content);
+  assert.equal(app.memoryTimelineText(findSummary(shown)),"段一\n\n段二\n\n段三\n\n段四");
+  assert.ok(!JSON.stringify(shown).includes("PRIVATE_SOLO_SUMMARY"));
+  assert.equal(saved.storySummary,summary);
+  app.saveUserIdentities([{id:"identity-1", name:"原始身份"}]);
+  app.saveUserIdentities([]);
+  const replacement = app.soloStoryId(null);
+  assert.notEqual(replacement,initialSolo);
+  assert.equal(app.loadActiveStorySessionForOwner("solo",replacement),undefined);
+  assert.notEqual(app.defaultIdentityId(2),"identity-2");
+  app.saveUserIdentities([{id:app.defaultIdentityId(),name:"新身份"}]);
+  assert.equal(app.soloStoryId({id:app.defaultIdentityId()}),replacement);
+  assert.equal(app.loadActiveStorySessionForOwner("solo",initialSolo)?.id,firstChapter.id);
+  console.log("PASS: story memory display preserves breaks without changing the prompt or original");
   dom.window.close();
   process.exit(0);
 })().catch(error => { console.error(error); process.exit(1); });

@@ -190,7 +190,7 @@ function findBgElements(shell: HTMLElement, activeApp: string | null): HTMLEleme
     '.qa-app-shell',               // 工坊
     '.reading-app-surface',        // 阅读书架/阅读器（暖黄色背景）
     '.page-body',                  // 页面内容底色（page-shell 自身通常透明）
-    '.page-shell',                // 设置/外观/资源库
+    '.page-shell',                // 设置/外观/记忆库
     '[class*="char-page"]',       // 角色管理
     '.chat-app',                  // 聊天 app 容器（联系人/会话列表）
     '.phone-app-pane > *',        // 任何 app 最外层容器（改进 fallback）

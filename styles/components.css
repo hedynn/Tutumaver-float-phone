@@ -5752,6 +5752,8 @@
 }
 
 .mem-tl-card-ex {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   font-size: calc(10.8px*var(--app-text-scale,1));
   line-height: 1.7;
   color: var(--c-text-title);

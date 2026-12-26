@@ -31,7 +31,7 @@ export type IconId =
   | "group_chat"
   | "settings"
   | "theme"
-  | "resources"
+  | "memory"
   | "resource_hub"
   | "characters"
   | "qa"
@@ -40,6 +40,14 @@ export type IconId =
 // 桌面文件夹：以 folder: 前缀的 id 伪装成图标占一个格子参与拖拽/换页，
 // 内容（名字 + 成员图标）另存 DesktopFolderMap。文件夹不允许进 dock。
 export type FolderIconId = `folder:${string}`;
+
+/** Accept saved desktop layouts, themes and launch links from older versions. */
+export function currentDesktopIconId(id: string): string {
+  if (id === "resources") return "memory";
+  if (id === "weibo") return "game";
+  if (id === "fortune") return "interview_magazine";
+  return id;
+}
 
 export function isFolderIconId(id: string): id is FolderIconId {
   return id.startsWith("folder:");
@@ -79,7 +87,7 @@ export const PAGE_2_DEFAULT: IconId[] = [
 // 第三页默认图标：右半边 2×2 排布（左半边留给日历组件），位置见 createDefaultDesktopIconLayout
 export const PAGE_3_DEFAULT: IconId[] = ["qa", "resource_hub", "sms", "twitter", "phone", "theqoo", "question_box"];
 
-export const DOCK_DEFAULT: IconId[] = ["settings", "theme", "resources", "characters"];
+export const DOCK_DEFAULT: IconId[] = ["settings", "theme", "memory", "characters"];
 
 export const ICONS: Record<IconId, IconMeta> = {
   netflix: {id:"netflix",label:"Netflix",tone:"#111114",placeholder:false},
@@ -123,7 +131,7 @@ export const ICONS: Record<IconId, IconMeta> = {
   group_chat: { id: "group_chat", label: "\u7FA4\u804A", tone: "var(--c-icon-teal)", placeholder: false },
   settings: { id: "settings", label: "设置", tone: "var(--c-icon-slate)", placeholder: false },
   theme: { id: "theme", label: "\u4E3B\u9898", tone: "var(--c-icon-violet)", placeholder: true },
-  resources: { id: "resources", label: "\u8D44\u6E90\u5E93", tone: "var(--c-icon-teal)", placeholder: false },
+  memory: { id: "memory", label: "记忆库", tone: "var(--c-icon-teal)", placeholder: false },
   resource_hub: { id: "resource_hub", label: "资源集市", tone: "var(--c-icon-amber)", placeholder: false },
   characters: {
     id: "characters",

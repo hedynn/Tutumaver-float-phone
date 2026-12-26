@@ -1,3 +1,4 @@
+import { defaultIdentityId } from "./settings-storage";
 import { readPalettes, type ReadingColors, type ReadingPalette } from "./story-reading-colors";
 import { storyFoldTags } from "./story-fold-tags";
 import { STORY_DEFAULT_THEATER_RENDER } from "./story-theater-default-render";
@@ -401,7 +402,21 @@ export type StoryCharacterSettings = {
   floatingPhoneInContext?: boolean;
 };
 
-export type StoryOwnerType = "single" | "group";
+// Solo pages use the story app binding. The narrator is never saved as a contact.
+export function soloStoryId(identity: { id: string } | null): string {
+  // Settings creates the initial identity lazily. Keep earlier solo chapters reachable.
+  return "story-solo:user:" + (identity?.id ?? defaultIdentityId());
+}
+
+export function isSoloStoryId(id: string): boolean {
+  return id.startsWith("story-solo:");
+}
+
+export type StoryOwnerType = "single" | "group" | "solo";
+
+function storyOwnerType(value?: StoryOwnerType): StoryOwnerType {
+  return value === "group" || value === "solo" ? value : "single";
+}
 
 /** 多人见面组保存在 KV 中，具体剧情消息仍按 StorySession 分会话存储。 */
 export type StoryGroup = {
@@ -525,6 +540,7 @@ export function isStoryGenerationError(message: StoryMessage): boolean {
 }
 
 export type StoryProjectionEntry = {
+  displaySummary?: string;
   participantIds?: string[];
   id: string;
   timestamp: string;
@@ -592,17 +608,18 @@ function normalizeStorySessions(sessions: StorySession[]): { items: StorySession
       changed = true;
       continue;
     }
-    const ownerType: StoryOwnerType = session.ownerType === "group" ? "group" : "single";
+    const ownerType: StoryOwnerType = storyOwnerType(session.ownerType);
     const ownerId = session.ownerId?.trim() || characterId;
     const branchId = session.branchId?.trim() || "main";
     const branchName = session.branchName?.trim() || (branchId === "main" ? "主线剧情" : session.title?.trim() || "分线剧情");
     const createdAt = session.createdAt || session.updatedAt || new Date().toISOString();
-    const participantIds = ownerType === "group"
+    const participantIds = ownerType === "solo" ? [] : ownerType === "group"
       ? Array.from(new Set((session.participantIds || [characterId]).map((value) => value.trim()).filter(Boolean)))
       : [characterId];
     const branchOrder = branchId === "main" ? 0 : Math.max(1, session.branchOrder ?? 1);
     const item: StorySession = {
       ...session,
+      ...(ownerType === "solo" && { independentStory: true, inheritRecentMemory: false, inheritRecentMemoryLocked: false }),
       id,
       characterId,
       ownerType,
@@ -873,7 +890,7 @@ export type CreateStorySessionOptions = {
 };
 
 export function getStorySessionOwnerKey(session: Pick<StorySession, "characterId" | "ownerType" | "ownerId">): string {
-  const ownerType: StoryOwnerType = session.ownerType === "group" ? "group" : "single";
+  const ownerType: StoryOwnerType = storyOwnerType(session.ownerType);
   return `${ownerType}:${session.ownerId || session.characterId}`;
 }
 
@@ -889,7 +906,7 @@ export function createOrGetStorySession(characterId: string, options: CreateStor
     _sessionsCache = normalized.items;
     persistStorySessionsSnapshot(normalized.items);
   }
-  const ownerType: StoryOwnerType = options.ownerType === "group" ? "group" : "single";
+  const ownerType: StoryOwnerType = storyOwnerType(options.ownerType);
   const ownerId = options.ownerId?.trim() || characterId;
   const branchId = options.branchId?.trim() || "main";
   const existing = _sessionsCache.find((session) => (
@@ -900,20 +917,20 @@ export function createOrGetStorySession(characterId: string, options: CreateStor
 
   const now = new Date().toISOString();
   const base = options.baseSession;
-  const independent = branchId !== "main" && (options.independentStory ?? !options.inheritRecentMemory);
+  const independent = ownerType === "solo" || (branchId !== "main" && (options.independentStory ?? !options.inheritRecentMemory));
   const ownerSessions = loadStorySessionsForOwner(ownerType, ownerId);
   const session: StorySession = {
     id: generateId("story_sess"),
     characterId,
     ownerType,
     ownerId,
-    participantIds: ownerType === "group"
+    participantIds: ownerType === "solo" ? [] : ownerType === "group"
       ? Array.from(new Set((options.participantIds || [characterId]).filter(Boolean)))
       : [characterId],
     branchId,
     branchName: options.branchName?.trim() || (branchId === "main" ? "主线剧情" : `分线剧情 ${ownerSessions.length}`),
     branchOrder: branchId === "main" ? 0 : options.branchOrder ?? Math.max(0, ...ownerSessions.map((item) => item.branchOrder ?? 0)) + 1,
-    inheritRecentMemory: branchId === "main" || (!independent && Boolean(options.inheritRecentMemory)),
+    inheritRecentMemory: !independent && (branchId === "main" || Boolean(options.inheritRecentMemory)),
     inheritRecentMemoryLocked: branchId !== "main" && !independent && Boolean(options.inheritRecentMemory),
     independentStory: independent,
     createdAt: now,
@@ -1491,7 +1508,7 @@ export function loadActiveStorySessionForOwner(ownerType: StoryOwnerType, ownerI
 
 /** 把指定分页设为剧情 APP 下次打开的目标页，可由聊天邀请等跨 APP 流程调用。 */
 export function saveStoryLaunchTarget(session: StorySession): void {
-  const ownerType: StoryOwnerType = session.ownerType === "group" ? "group" : "single";
+  const ownerType: StoryOwnerType = storyOwnerType(session.ownerType);
   const ownerId = session.ownerId || session.characterId;
   kvSet(STORY_ACTIVE_PAGE_MAP_KEY, JSON.stringify({ ...loadStoryActivePageMap(), [getStorySessionOwnerKey(session)]: session.id }));
   kvSet("story-last-active-target-v1", JSON.stringify({ ownerType, ownerId }));
@@ -1564,12 +1581,12 @@ export function replaceStoryMessages(sessionId: string, messages: StoryMessage[]
     }).catch(() => undefined);
 }
 
-function compactProjectionText(text: string, maxLen = 160): string {
+function compactProjectionText(text: string, maxLen: number, preserveLines = false): string {
   const plain = text
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/[#>*_`-]+/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/\s+/g, space => preserveLines && /[\r\n]/.test(space) ? "\n" : " ")
     .trim();
   if (!plain) return "";
   return plain.length > maxLen ? `${plain.slice(0, maxLen)}...` : plain;
@@ -1577,9 +1594,10 @@ function compactProjectionText(text: string, maxLen = 160): string {
 
 export function loadStoryProjectionEntries(
   characterId: string,
-  options?: { afterTimestamp?: string; userName?: string; charName?: string }
+  options?: { includeDisplaySummaries?: boolean; afterTimestamp?: string; userName?: string; charName?: string }
 ): StoryProjectionEntry[] {
   const sessions = _sessionsCache.filter((item) => {
+    if (item.ownerType === "solo") return false;
     const participants = item.participantIds?.length ? item.participantIds : [item.characterId];
     if (!participants.includes(characterId)) return false;
     return !item.independentStory || Boolean(item.includedInMemoryAt);
@@ -1604,6 +1622,7 @@ export function loadStoryProjectionEntries(
       participantIds: sessions.find(s => s.id === current.sessionId)?.participantIds,
       timestamp: current.createdAt,
       content: `[事件 ${ts}] ${summaryText}`,
+      ...(options?.includeDisplaySummaries && { displaySummary: compactProjectionText(current.storySummary, 500, true) }),
     });
   }
 

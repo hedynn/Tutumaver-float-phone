@@ -64,6 +64,10 @@ function normalizeChatReference(value: unknown): WalletCustomChatRef | undefined
 export function customNameKey(value: string) { return value.trim().normalize("NFKC").toLowerCase(); }
 const fiatNames = new Set(["人民币","美元","美金","日元","日圆","韩元","欧元","港元","港币","台币","新台币","澳元","cny","usd","jpy","krw","eur","hkd","twd","aud"]);
 export function isReservedWalletCurrencyName(name:string) { return fiatNames.has(customNameKey(name)); }
+function isCardFinish(value: unknown): value is NonNullable<WalletCustomDraft["cardFinish"]> {
+  return value === "black" || value === "green" || value === "red" || value === "white";
+}
+
 export function normalizeWalletCustomDraft(value: unknown): WalletCustomDraft | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
@@ -73,15 +77,17 @@ export function normalizeWalletCustomDraft(value: unknown): WalletCustomDraft | 
   const rate = v.rate ?? null;
   if (rate !== null && (typeof rate !== "number" || !Number.isFinite(rate) || rate < 1e-8 || rate > 1e8)) return null;
   const cardFinish = v.cardFinish ?? "black";
-  if (typeof cardFinish!=="string" || !["black","green","red","white"].includes(cardFinish)) return null;
-  return {name, unit, side: v.side as WalletCustomDraft["side"], digits: v.digits as WalletCustomDraft["digits"], rate: rate as number|null, cardFinish: cardFinish as WalletCustomDraft["cardFinish"]};
+  if (!isCardFinish(cardFinish)) return null;
+  return {name, unit, side: v.side as WalletCustomDraft["side"], digits: v.digits as WalletCustomDraft["digits"], rate: rate as number|null, cardFinish};
 }
 export function normalizeWalletCustomAccounts(input: unknown): WalletCustomAccount[] {
   if (!Array.isArray(input)) return [];
   const ids = new Set<string>();
   return input.flatMap((raw: unknown) => {
-    const draft = normalizeWalletCustomDraft(raw);
+    if (!raw || typeof raw !== "object") return [];
     const row = raw as Partial<WalletCustomAccount>;
+    // A newer card design must not hide an otherwise valid saved ledger.
+    const draft = normalizeWalletCustomDraft(isCardFinish(row.cardFinish) ? row : { ...row, cardFinish: "black" });
     if (!draft || !isWalletCustomAccountId(row.id) || ids.has(row.id) || !Array.isArray(row.entries)) return [];
     const entries:WalletCustomEntry[] = [], seen = new Set<string>(); let balanceMinor = 0;
     for (const entry of row.entries) {

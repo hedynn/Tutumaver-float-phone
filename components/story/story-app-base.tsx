@@ -64,8 +64,9 @@ import { findStoryRange, type StorySearchTarget } from "./story-search";
 import { StorySettingsPage } from "@/components/story/story-settings-page";
 import { loadCharacters } from "@/lib/character-storage";
 import { captureStoryReading, restoreStoryReading } from "@/lib/story-reading-position";
+import { formatStoryProseDisplay } from "@/lib/prose-paragraph-display";
 import { createStoryStreamPreviews } from "@/lib/story-stream-preview";
-import { loadBindingConfig, loadPresets, resolveBinding, resolveUserIdentity } from "@/lib/settings-storage";
+import { loadBindingConfig, loadPresets, resolveBinding, resolveUserIdentity, USER_IDENTITIES_UPDATED_EVENT } from "@/lib/settings-storage";
 import {
   generateStoryCompletion,
   getStoryRenderSignature,
@@ -84,6 +85,8 @@ import {
   loadStoryGroups,
   loadStoryMessages,
   loadStorySessions,
+  soloStoryId,
+  isSoloStoryId,
   loadStorySessionsForOwner,
   loadStorySchemeRepository,
   resolveActiveStorySchemes,
@@ -160,7 +163,7 @@ type StoryActiveTarget = { ownerType: StoryOwnerType; ownerId: string };
 function loadStoryActiveTarget(): StoryActiveTarget | null {
   try {
     const parsed = JSON.parse(kvGet(STORY_ACTIVE_TARGET_KEY) || "null") as StoryActiveTarget | null;
-    if (!parsed || (parsed.ownerType !== "single" && parsed.ownerType !== "group") || !parsed.ownerId) return null;
+    if (!parsed || (parsed.ownerType !== "single" && parsed.ownerType !== "group" && parsed.ownerType !== "solo") || !parsed.ownerId) return null;
     return parsed;
   } catch {
     return null;
@@ -275,7 +278,7 @@ function StoryReplyContent({
       >
         {children}
       </div>
-      {preview ? <div className="story-stream-preview" aria-live="off">{preview}</div> : null}
+      {preview ? <div className="story-stream-preview" aria-live="off">{formatStoryProseDisplay(preview)}</div> : null}
     </div>
   );
 }
@@ -319,7 +322,7 @@ function StoryGeneratingIndicator({
       </div>
       <div className="story-bubble-wrap">
         {hasPreview ? (
-          <div className="story-bubble story-stream-preview" aria-live="off">{preview}</div>
+          <div className="story-bubble story-stream-preview" aria-live="off">{formatStoryProseDisplay(preview)}</div>
         ) : (
           <div className="story-bubble story-generating-bubble" aria-label="正在生成剧情">
             <span className="story-generating-copy">{status}</span>
@@ -602,18 +605,32 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const autoStartedSessionIdsRef = useRef(new Set<string>());
 
   const characters = useMemo(() => ready ? loadCharacters() : [], [ready]);
+  const [identityVersion, setIdentityVersion] = useState(0);
+  useEffect(() => {
+    const refresh = () => setIdentityVersion(value => value + 1);
+    window.addEventListener(USER_IDENTITIES_UPDATED_EVENT, refresh);
+    window.addEventListener("settings-bindings-updated", refresh);
+    return () => {
+      window.removeEventListener(USER_IDENTITIES_UPDATED_EVENT, refresh);
+      window.removeEventListener("settings-bindings-updated", refresh);
+    };
+  }, []);
+  const solo = isSoloStoryId(activeCharacterId);
+  const soloIdentity = useMemo(() => resolveUserIdentity(undefined, "story"), [ready, identityVersion, visible]);
+  const soloId = soloStoryId(soloIdentity);
   const userIdentity = useMemo(
-    () => resolveUserIdentity(activeCharacterId, "story") ?? resolveUserIdentity(activeCharacterId) ?? resolveUserIdentity(),
-    [activeCharacterId]
+    () => solo ? soloIdentity : resolveUserIdentity(activeCharacterId, "story"),
+    [solo, soloIdentity, activeCharacterId, identityVersion, visible]
   );
   const currentCharacter = useMemo(
-    () => characters.find((character) => character.id === activeCharacterId) || null,
-    [characters, activeCharacterId]
+    () => solo ? { id: activeCharacterId, name: "旁白", avatar: null }
+      : characters.find((character) => character.id === activeCharacterId) || null,
+    [solo, characters, activeCharacterId]
   );
   const sessions = loadStorySessions();
   const storyGroups: StoryGroup[] = loadStoryGroups();
   const activeGroup = storyGroups.find((group) => group.id === activeGroupId) || null;
-  const activeOwnerType: StoryOwnerType = activeGroup ? "group" : "single";
+  const activeOwnerType: StoryOwnerType = activeGroup ? "group" : solo ? "solo" : "single";
   const activeOwnerId = activeGroup?.id || activeCharacterId;
   const ownerSessions = activeOwnerId ? loadStorySessionsForOwner(activeOwnerType, activeOwnerId) : [];
   const ownerMainSession = ownerSessions.find((session) => (session.branchId || "main") === "main") || ownerSessions[0] || null;
@@ -621,8 +638,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     () => sessions.find((session) => session.id === activeSessionId) || null,
     [sessions, activeSessionId]
   );
-  const storyDisplayName = activeGroup?.name || currentCharacter?.name || "剧情";
-  const storyAvatar = ownerMainSession?.storyAvatar || currentCharacter?.avatar || "";
+  const storyDisplayName = solo ? (soloIdentity?.name || "我") + "的番外" : activeGroup?.name || currentCharacter?.name || "剧情";
+  const assistantName = solo ? "旁白" : storyDisplayName;
+  const storyAvatar = ownerMainSession?.storyAvatar || (solo ? soloIdentity?.avatarUrl : currentCharacter?.avatar) || "";
   const uiPrefs = currentSession?.uiPrefs || {};
   const useSerifFont = uiPrefs.useSerifFont === true;
   const storySettings: StoryCharacterSettings = currentSession?.settings || {};
@@ -635,23 +653,23 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const activeTailRender = snapshotStoryTailRender(resolveActiveStorySchemes(storySettings, schemeRepo));
   const boundPreset = useMemo(() => {
     if (!activeCharacterId) return null;
-    const slot = resolveBinding(loadBindingConfig(), activeCharacterId, "story");
+    const slot = resolveBinding(loadBindingConfig(), solo ? undefined : activeCharacterId, "story");
     return (slot.presetId ? loadPresets().find((item) => item.id === slot.presetId) : null)
       || loadPresets().find((item) => item.builtIn)
       || null;
-  }, [activeCharacterId]);
+  }, [activeCharacterId, solo, identityVersion, visible]);
   const floatingGroupChatCandidates = useMemo(() => activeGroup
     ? loadChatSessions().filter((item) => item.isGroup && activeGroup.characterIds.every((id) => item.participantIds?.includes(id)))
     : [], [activeGroup, floatingChatVersion]);
   const floatingChatSession = useMemo(() => {
-    if (!activeCharacterId) return null;
+    if (!activeCharacterId || solo) return null;
     if (activeGroup) {
       const selected = floatingGroupChatCandidates.find((item) => item.id === floatingGroupSessionId);
       if (selected) return selected;
       return floatingGroupChatCandidates[0] || null;
     }
     return loadChatSessions().find((item) => item.contactId === activeCharacterId && !item.isGroup) || null;
-  }, [activeCharacterId, activeGroup, floatingChatVersion, floatingGroupChatCandidates, floatingGroupSessionId]);
+  }, [activeCharacterId, solo, activeGroup, floatingChatVersion, floatingGroupChatCandidates, floatingGroupSessionId]);
   const phoneUser = useMemo(() => resolveUserIdentity(activeGroup ? undefined : activeCharacterId, activeGroup ? "group_chat" : "chat"), [activeGroup, activeCharacterId, floatingPhoneOpen]);
   useEffect(() => {
     if (!floatingPhoneOpen) return;
@@ -803,7 +821,9 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         ? groups.find((group) => group.id === rememberedTarget.ownerId)
         : null;
       const groupPrimary = rememberedGroup?.characterIds.find((id) => availableCharacters.some((character) => character.id === id));
-      if (rememberedGroup && groupPrimary) {
+      if (rememberedTarget?.ownerType === "solo" || !initialChar) {
+        handleSoloSelect();
+      } else if (rememberedGroup && groupPrimary) {
         setActiveGroupId(rememberedGroup.id);
         setActiveCharacterId(groupPrimary);
         activateStorySession(resolveOwnerSession("group", rememberedGroup.id, groupPrimary, rememberedGroup.characterIds));
@@ -1282,6 +1302,26 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     setStorageVersion((value) => value + 1);
   }
 
+  function handleSoloSelect() {
+    const id = soloStoryId(resolveUserIdentity(undefined, "story"));
+    setActiveGroupId("");
+    setActiveCharacterId(id);
+    setFloatingPhoneOpen(false);
+    activateStorySession(resolveOwnerSession("solo", id, id, []));
+  }
+
+  useLayoutEffect(() => {
+    if (ready && solo && activeCharacterId !== soloId) {
+      setActiveMessageId(null);
+      setEditingMessageId(null);
+      setEditingContent("");
+      setQuickStoryOpen(false);
+      setCssModalOpen(false);
+      searchTarget.current = null;
+      handleSoloSelect();
+    }
+  }, [ready, solo, soloId, activeCharacterId]);
+
   function handleStoryCharacterChange(characterId: string) {
     if (!characters.some((character) => character.id === characterId)) return;
     setActiveGroupId("");
@@ -1329,7 +1369,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   }
 
   function handleStorySessionSelect(sessionId: string) {
-    const session = loadStorySessions().find((item) => item.id === sessionId);
+    const session = ownerSessions.find((item) => item.id === sessionId);
     if (!session) return;
     activateStorySession(session);
   }
@@ -1340,7 +1380,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     const session = createOrGetStorySession(activeCharacterId, {
       ownerType: activeOwnerType,
       ownerId: activeOwnerId,
-      participantIds: activeGroup?.characterIds || [activeCharacterId],
+      participantIds: solo ? [] : activeGroup?.characterIds || [activeCharacterId],
       branchId: `branch_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       branchName: input.name,
       inheritRecentMemory: input.inheritRecentMemory,
@@ -1385,7 +1425,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
           ? storyExportText(message.rawContent || message.renderedContent || "", boundPreset?.story_summary_tag, boundPreset?.thinking_tag, session.foldTags)
           : storyBody(message.rawContent || message.renderedContent || "");
         if (!content) return "";
-        const speaker = message.role === "assistant" ? storyDisplayName : message.role === "user" ? (userIdentity?.name || "我") : "旁白";
+        const speaker = message.role === "assistant" ? assistantName : message.role === "user" ? (userIdentity?.name || "我") : "旁白";
         return `${speaker}\n${content}`;
       })
       .filter(Boolean);
@@ -1397,9 +1437,8 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   }
 
   function handleExportStorySession(sessionId: string) {
-    const session = loadStorySessions().find((item) => item.id === sessionId);
+    const session = ownerSessions.find((item) => item.id === sessionId);
     if (!session) return;
-    const ownerSessions = loadStorySessionsForOwner(session.ownerType || "single", session.ownerId || session.characterId);
     const branchIndex = Math.max(1, ownerSessions.filter((item) => (item.branchId || "main") !== "main").findIndex((item) => item.id === session.id) + 1);
     const chapterTitle = storyChapterTitle(session, branchIndex);
     const blob = new Blob([buildStoryTxt(session, chapterTitle)], { type: "text/plain;charset=utf-8" });
@@ -1431,14 +1470,16 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     const session = createOrGetStorySession(activeCharacterId, {
       ownerType: activeOwnerType,
       ownerId: activeOwnerId,
-      participantIds: activeGroup?.characterIds || [activeCharacterId],
+      participantIds: solo ? [] : activeGroup?.characterIds || [activeCharacterId],
       branchId: `quick_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       branchName,
       inheritRecentMemory: !quickStoryIndependent,
       independentStory: quickStoryIndependent,
       baseSession,
     });
-    const prompt = quickStoryIndependent
+    const prompt = solo
+      ? "请以我为唯一主角，开始一篇全新的独自番外，从我自己的生活和经历写起。"
+      : quickStoryIndependent
       ? `这是一个独立的新剧情，不继承主线上下文。请由${storyDisplayName}自然开启一个全新的见面场景。`
       : `当前剧情已经结束，请结合最近上下文，由${storyDisplayName}自然开启一段新的见面剧情。`;
     const next = updateStorySession(session.id, { autoStartPrompt: prompt, autoStartRequestedAt: now.toISOString() }) || session;
@@ -1650,7 +1691,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
 
   async function handleFloatingChatSend(sticker?: { label: string; stickerUrl?: string }) {
     const text = sticker ? `[表情包：${sticker.label}]` : floatingChatDraft.trim();
-    if (!text || !activeCharacterId || floatingChatGenerating) return;
+    if (!text || !activeCharacterId || solo || floatingChatGenerating) return;
     const storySessionId = currentSession?.independentStory ? null : activeSessionId;
     const characterId = activeCharacterId;
     const characterName = currentCharacter?.name || "角色";
@@ -2001,7 +2042,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
   const quickInputOptions = quickInputOptionsRaw.length > 0 ? quickInputOptionsRaw : STORY_DEFAULT_QUICK_INPUT_OPTIONS;
   const quickInputCursor = activeQuickInputScheme.cursor ?? "middle";
 
-  if (!ready || (characters.length > 0 && (!currentCharacter || !currentSession))) {
+  if (!ready || !currentCharacter || !currentSession) {
     return <div className="story-app-shell" data-story-theme="paper">
       <div className="story-shell-inner">
         <div className="story-header">
@@ -2024,43 +2065,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     </div>;
   }
 
-  if (characters.length === 0) {
-    return (
-      <div className="story-app-shell" data-story-theme="paper">
-        <div className="story-shell-inner">
-          <div className="story-header">
-            <div className="story-header-safe-area" />
-            <div className="story-header-content">
-              <div className="story-header-left">
-                <button className="story-top-btn" onClick={onClose} aria-label="关闭剧情模式">
-                  <SolidBackIcon size={16} />
-                </button>
-              </div>
-              <div className="story-header-center" />
-              <div className="story-header-right" />
-            </div>
-          </div>
-
-          <div className="story-stage story-stage-empty">
-            <div className="story-stage-inner">
-              <div className="story-empty story-empty-panel">
-                <BookOpenIcon width={30} height={30} opacity={0.45} />
-                <div>
-                  <div className="story-empty-title">还没有角色卡</div>
-                  <div className="story-empty-desc">请先创建或导入角色卡，再进入剧情 APP 开始故事。</div>
-                </div>
-                <button className="story-empty-action" onClick={onClose}>
-                  返回
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!currentCharacter || !currentSession) return null;
+  if (solo && activeCharacterId !== soloId) return null;
 
   const sessionScope = `.story-session-${currentSession.id}`;
 
@@ -2068,6 +2073,11 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
     return (
       <div className={`story-app-shell story-session-${currentSession.id}`} data-story-theme={uiPrefs.theme || "paper"} data-story-serif={useSerifFont}>
         <StorySettingsPage
+          key={solo ? activeOwnerId : "characters"}
+          solo={solo}
+          soloAvatar={soloIdentity?.avatarUrl || undefined}
+          soloName={soloIdentity?.name || "我"}
+          onSoloSelect={handleSoloSelect}
           characters={characters}
           activeCharacterId={activeCharacterId}
           activeGroupId={activeGroupId}
@@ -2225,7 +2235,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                 <div className="story-meta-body">
                   <div className="story-meta-title">{currentSession?.branchName || "主线剧情"}</div>
                   <div className="story-meta-tags">
-                    {userIdentity?.name || "我"} x {storyDisplayName}
+                    {solo ? "独自 · " + (userIdentity?.name || "我") : (userIdentity?.name || "我") + " × " + storyDisplayName}
                   </div>
                   <div className="story-meta-desc">
                     {/* Character type might not have description, so we use a stylized default text */}
@@ -2287,7 +2297,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                   const speakerName = message.role === "user"
                     ? (userIdentity?.name?.trim() || "我")
                     : message.role === "assistant"
-                      ? storyDisplayName
+                      ? assistantName
                       : "系统";
                   const avatarUrl = message.role === "user"
                     ? (userIdentity?.avatarUrl || undefined)
@@ -2355,6 +2365,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
                               retrying={message.id === inlineRetryTarget}
                             >
                               <StoryHtmlRenderer
+                                spaceProse={message.role === "assistant"}
                                 content={contentMessage.renderedContent || contentMessage.rawContent}
                                 messageId={alternativePreview ? `${message.id}-retry-${displayVersion?.retry}` : message.id}
                                 onOptionSelect={alternativePreview || message.id === inlineRetryTarget ? undefined : handleOptionSelect}
@@ -2497,7 +2508,7 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
       {picture && visible && picture.sessionId === activeSessionId && storyRootRef.current && (
         <OfflineImageComposeDialog
           story={{ ...picture, host: storyRootRef.current, onRemove: () => void savePicture() }}
-          characterId={activeCharacterId} target={picture}
+          characterId={solo ? "" : activeCharacterId} target={picture}
           onClose={() => setPicture(null)}
           onCreate={(_, image) => void savePicture({ ref: image.ref, prompt: image.prompt })}
         />
@@ -2527,10 +2538,10 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
         quickInputCursor={quickInputCursor}
       />
 
-      {storySettings.floatingPhoneEnabled ? (
+      {!solo && storySettings.floatingPhoneEnabled ? (
         <PhoneLauncher onOpen={() => { setShowStickers(false); setFloatingPhoneOpen(true); }}><MiniPhoneIcon size={22} /></PhoneLauncher>
       ) : null}
-      {floatingPhoneOpen ? (
+      {!solo && floatingPhoneOpen ? (
         <PhoneOverlay onClose={() => setFloatingPhoneOpen(false)}>
           <section className="story-mini-phone" role="dialog" aria-label="悬浮小手机" onClick={(event) => event.stopPropagation()}>
             <PhoneStatus />
@@ -2607,10 +2618,10 @@ export function StoryApp({ onClose, visible = true, onGeneratingChange }: StoryA
             <header><strong>快捷进入新剧情</strong><button type="button" onClick={() => setQuickStoryOpen(false)}><XMarkIcon width={16} /></button></header>
             <p className="story-quick-story-question">是否结束当前剧情，快捷进入新剧情？</p>
             <p className="story-settings-note">新分线按当前时间命名。点左上角的名字，可在剧情目录中改名。</p>
-            <label className="story-settings-toggle-row">
+            {!solo && (<label className="story-settings-toggle-row">
               <span><strong>独立剧情分线</strong><small>关闭后会接入角色记忆和近期记录</small></span>
               <input type="checkbox" checked={quickStoryIndependent} onChange={(event) => setQuickStoryIndependent(event.target.checked)} />
-            </label>
+            </label>)}
             <footer><button type="button" onClick={() => setQuickStoryOpen(false)}>取消</button><button type="button" className="story-settings-primary" onClick={handleQuickStoryCreate}>结束并新建</button></footer>
           </section>
         </div>

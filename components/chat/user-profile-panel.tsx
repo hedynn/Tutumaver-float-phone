@@ -366,7 +366,7 @@ export function UserProfilePanel({ onClose, className }: UserProfilePanelProps) 
         return withFullscreenPage(<InlineMomentsSettings onBack={() => { setShowMomentsSettings(false); }} />);
     }
     if (showWalletPanel) {
-        return withFullscreenPage(<WalletPanel cardholderName={identity?.name} onBack={() => { setShowWalletPanel(false); }} />);
+        return withFullscreenPage(<WalletPanel key={identity?.id || "guest"} cardholderName={identity?.name} onBack={() => { setShowWalletPanel(false); }} />);
     }
 
     return (

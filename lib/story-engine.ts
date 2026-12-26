@@ -24,7 +24,7 @@ import { parseStoryResponse } from "./story-parser";
 import { longShotTailTags, resolveLongShotPrompt, resolveStoryLongShot } from "./story-long-shot";
 import { STORY_PARSER_VERSION } from "./story-parser";
 import {
-  loadStoryMessages, replaceStoryMessages, resolveActiveStorySchemes, snapshotStoryTailRender,
+  isSoloStoryId, soloStoryId, loadStoryMessages, replaceStoryMessages, resolveActiveStorySchemes, snapshotStoryTailRender,
   STORY_DEFAULT_STATUS_SCHEME, STORY_DEFAULT_STATUS_HTML_SCHEME,
   STORY_DEFAULT_THEATER_SCHEME, STORY_DEFAULT_FURRY_THEATER_SCHEME,
   type StoryCharacterSettings, type StoryMessage, type StoryTailScheme, type StoryTailRenderSnapshot,
@@ -63,6 +63,21 @@ export type StoryGenerationOptions = {
   signal?: AbortSignal;
   onStreamPreview?: (text: string) => void;
 };
+
+function storyBindingId(id: string) {
+  return isSoloStoryId(id) ? undefined : id;
+}
+
+function resolveStoryCharacter(id: string) {
+  if (!isSoloStoryId(id)) return loadCharacters().find((item) => item.id === id);
+  const identity = resolveUserIdentity(undefined, "story");
+  if (id !== soloStoryId(identity)) throw new ChatEngineError("剧情用户已切换，请重新打开独自番外。");
+  return {
+    id, name: "旁白", avatar: identity?.avatarUrl || null,
+    persona: "你是故事的叙述者，不作为人物出场。用户是这篇番外的唯一主角。",
+    createdAt: "", updatedAt: "",
+  };
+}
 
 function storyPerspectivePrompt(settings: StoryCharacterSettings | undefined, userName: string): string {
   const rule = settings?.userPerspective === "third"
@@ -162,13 +177,13 @@ function resolveStoryConfigs(characterId: string): {
   regexSignature: string;
   summaryTag: string;
 } {
-  const character = loadCharacters().find((item) => item.id === characterId);
+  const character = resolveStoryCharacter(characterId);
   if (!character) {
     throw new ChatEngineError(`Character not found: ${characterId}`);
   }
 
   const bindings = loadBindingConfig();
-  const activeSlot = resolveBinding(bindings, characterId, "story");
+  const activeSlot = resolveBinding(bindings, storyBindingId(characterId), "story");
   if (!activeSlot.apiConfigId) {
     throw new ChatEngineError(`No API Configuration bound for ${character.name}. Please go to Settings -> 绑定管理 -> 剧情 to assign one.`);
   }
@@ -178,7 +193,7 @@ function resolveStoryConfigs(characterId: string): {
     throw new ChatEngineError(`API Configuration not found for ${character.name}.`);
   }
 
-  const presets = loadPresets(characterId);
+  const presets = loadPresets(storyBindingId(characterId));
   let preset = activeSlot.presetId ? presets.find((item) => item.id === activeSlot.presetId) || null : null;
   if (!preset) {
     preset = presets.find((item) => item.builtIn) ?? null;
@@ -228,7 +243,7 @@ export async function generateStoryCompletion(
   history: StoryMessage[],
   options?: StoryGenerationOptions,
 ): Promise<StoryGenerationResult> {
-  const character = loadCharacters().find((item) => item.id === characterId);
+  const character = resolveStoryCharacter(characterId);
   if (!character) {
     throw new ChatEngineError(`Character not found: ${characterId}`);
   }
@@ -253,13 +268,13 @@ export async function generateStoryCompletion(
     activeSchemes,
   );
 
-  const userIdentity = resolveUserIdentity(characterId, "story");
+  const userIdentity = resolveUserIdentity(storyBindingId(characterId), "story");
   const macroEngine = new MacroEngine(character.name, userIdentity?.name ?? "用户");
 
   const meta = { characterName: character.name };
   const requestOptions = {
     operation: "generateStoryCompletion",
-    skipWorldline: options?.storyMemory?.independent === true,
+    skipWorldline: isSoloStoryId(characterId) || options?.storyMemory?.independent === true,
     beforeTimestamp: options?.storyMemory?.beforeTimestamp,
     skipOutputRegex: true,
     appId: "story",
@@ -327,18 +342,19 @@ async function buildStoryPromptMessages(
   storyMemory?: StoryGenerationOptions["storyMemory"],
   activeSchemes = resolveActiveStorySchemes(settings),
 ): Promise<LLMMessage[]> {
-  const character = loadCharacters().find((item) => item.id === characterId);
+  const character = resolveStoryCharacter(characterId);
   if (!character) {
     throw new ChatEngineError(`Character not found: ${characterId}`);
   }
 
-  const userIdentity = resolveUserIdentity(characterId, "story");
+  const userIdentity = resolveUserIdentity(storyBindingId(characterId), "story");
   const excludeTags = contextExcludedTags.split(",").map(tag => tag.trim().toLowerCase());
   const longShot = resolveStoryLongShot(regexes);
   // A Long Shot theater follows the same history-exclusion preference as the native theater.
   const historyExclusions = longShot.theater && excludeTags.includes("story_theater")
     ? `${contextExcludedTags},loom` : contextExcludedTags;
-  const independent = Boolean(storyMemory?.independent);
+  const solo = isSoloStoryId(characterId);
+  const independent = solo || Boolean(storyMemory?.independent);
   const branchHistory = independent ? history.filter(message => message.kind !== "floating-chat-transcript") : history;
   const historyMessages = branchHistory.map((message) => toHistoryMessage(message, historyExclusions));
   const memConfig = loadMemoryConfig();
@@ -390,6 +406,7 @@ async function buildStoryPromptMessages(
     userIdentity,
     appId: "story",
     independentStory: independent,
+    soloStory: solo,
     scheduleSummary: independent ? "" : buildCalendarScheduleMarker("character", characterId, getWeekStartIso(now)),
     currentSchedule: independent ? "" : getCurrentCalendarScheduleForPrompt("character", characterId, now),
     coreMemories: coreMemories ? formatCoreMemories(coreMemories) : "",
@@ -405,7 +422,7 @@ async function buildStoryPromptMessages(
     resolveLongShotPrompt("status", longShot) || storyTailPrompt(status, "status"),
     resolveLongShotPrompt("theater", longShot) || storyTailPrompt(theater, "theater"),
   ].filter(Boolean);
-  const participantCharacters = Array.from(new Set(participantIds || []))
+  const participantCharacters = Array.from(new Set(solo ? [] : participantIds || []))
     .map((id) => loadCharacters().find((item) => item.id === id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   if (participantCharacters.length > 1) {
@@ -418,7 +435,7 @@ async function buildStoryPromptMessages(
       content: `# 多人见面剧情\n当前场景共有以下角色：\n${roster}\n请让每个角色保持各自人设、称呼和行动逻辑，按场景自然分配对白与反应；不要把多人合并成同一个说话者，也不要代替用户决定行动。`,
     });
   }
-  if (independent) {
+  if (independent && !solo) {
     messages.push({ role: "system", content: "# 独立剧情\n本分线不参考角色既有短期、核心或长期记忆，只根据角色设定和本分线已经发生的内容继续。" });
   }
   if (settingsPrompt) messages.push({ role: "system", content: settingsPrompt });
@@ -444,6 +461,7 @@ async function buildStoryPromptMessages(
   }
   messages.push({ role: "system", content: [
     STORY_VOICE_FORMAT_PROMPT,
+    solo ? "【独自番外】以用户（" + (userIdentity?.name?.trim() || "我") + "）为唯一主角，围绕主角自己的经历展开。旁白不出场，不默认安排见面、恋爱或绑定角色。仅在用户设定或本篇情节需要时引入配角。" : "",
     storyPerspectivePrompt(settings, userIdentity?.name?.trim() || "用户"),
     storyLengthPrompt(settings),
     tailPrompts.length ? "【本轮附加输出】逐项遵循下列方案的位置、格式与触发条件。按要求在正文后输出的内容依次列出，与正文和摘要分开，不要遗漏或重复。" : "",
@@ -457,7 +475,7 @@ export async function previewStoryPromptPayload(
   history: StoryMessage[],
   options?: Pick<StoryGenerationOptions, "sessionContextExcludedTags" | "settings" | "floatingChatContext" | "participantIds" | "storyMemory">,
 ): Promise<StoryPreviewResult> {
-  const character = loadCharacters().find((item) => item.id === characterId);
+  const character = resolveStoryCharacter(characterId);
   if (!character) {
     throw new ChatEngineError(`Character not found: ${characterId}`);
   }
@@ -479,8 +497,8 @@ export function rebuildStorySessionRenderCache(characterId: string, sessionId: s
   const { regexes, summaryTag } = resolveStoryConfigs(characterId);
   const effectiveFoldTags = storyFoldTags(options?.sessionFoldTags);
 
-  const character = loadCharacters().find((c) => c.id === characterId);
-  const userIdentity = resolveUserIdentity(characterId, "story");
+  const character = resolveStoryCharacter(characterId);
+  const userIdentity = resolveUserIdentity(storyBindingId(characterId), "story");
   const macroEngine = new MacroEngine(character?.name ?? "", userIdentity?.name ?? "用户");
 
   const rebuilt = loadStoryMessages(sessionId).map((message) => {

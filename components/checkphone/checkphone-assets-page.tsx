@@ -20,7 +20,7 @@ export function CheckPhoneAssetsPage({ character, onBack }: { character: Charact
   }
   return (
     <div style={{ height: "100%", position: "relative" }}>
-      <WalletPanel ownerId={character.id} ownerName={character.name} readOnly onBack={onBack} onRefresh={refresh} refreshLoading={loading}/>
+      <WalletPanel key={character.id} ownerId={character.id} ownerName={character.name} readOnly onBack={onBack} onRefresh={refresh} refreshLoading={loading}/>
     </div>
   );
 }

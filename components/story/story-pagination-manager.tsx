@@ -30,6 +30,10 @@ type StoryPaginationManagerProps = {
   sessions: StorySession[];
   activeSessionId: string;
   userName: string;
+  solo: boolean;
+  soloName: string;
+  soloAvatar?: string;
+  onSoloSelect: () => void;
   onCharacterChange: (characterId: string) => void;
   onGroupSelect: (groupId: string) => void;
   onGroupCreate: (characterIds: string[], name: string) => void;
@@ -85,8 +89,8 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
   }, [activeGroup, props.activeCharacterId, props.characters]);
   const mainSession = props.sessions.find((session) => (session.branchId || "main") === "main") || props.sessions[0] || null;
   const activeSession = props.sessions.find((session) => session.id === props.activeSessionId) || mainSession;
-  const title = activeGroup?.name || activeOwnerCharacters[0]?.name || "剧情";
-  const pairText = activeGroup
+  const title = props.solo ? props.soloName + "的番外" : activeGroup?.name || activeOwnerCharacters[0]?.name || "剧情";
+  const pairText = props.solo ? "独自 · " + props.soloName : activeGroup
     ? `${activeOwnerCharacters.map((character) => character.name).join(" × ")} × ${props.userName}`
     : `${activeOwnerCharacters[0]?.name || "char"} × ${props.userName}`;
   const tags = mainSession?.catalogTags || [];
@@ -145,9 +149,14 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
     <>
       <section className="story-settings-card">
         <div className="story-settings-card-head">
-          <div><h2>选择见面对象</h2><p>点击角色后进入该角色上次停留的剧情分页</p></div>
+          <div><h2>选择剧情对象</h2><p>选择「独自」以自己为主角，或选择角色继续剧情</p></div>
         </div>
         <div className="story-meeting-characters">
+          <button type="button" data-active={props.solo ? "true" : undefined} aria-pressed={props.solo}
+            aria-label={"独自，以" + props.soloName + "为主角"} onClick={props.onSoloSelect}>
+            <Avatar src={props.soloAvatar} name={props.soloName} size="lg" />
+            <span>独自</span>
+          </button>
           {props.characters.map((character) => (
             <button
               key={character.id}
@@ -197,10 +206,10 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
 
       <section className="story-settings-card story-owner-avatar-card">
         <div className="story-owner-avatar-preview">
-          <AvatarCollage characters={activeOwnerCharacters} customAvatar={mainSession?.storyAvatar} />
+          <AvatarCollage characters={activeOwnerCharacters} customAvatar={mainSession?.storyAvatar || (props.solo ? props.soloAvatar : undefined)} />
         </div>
         <button type="button" className="story-owner-avatar-pick" onClick={() => storyAvatarInputRef.current?.click()}>
-          <span><strong>为当前{activeGroup ? "多人组" : "角色"}设置单独头像</strong><small>从相册选取，只用于当前剧情对象</small></span>
+          <span><strong>为{props.solo ? "独自番外" : activeGroup ? "当前多人组" : "当前角色"}设置单独头像</strong><small>从相册选取，只用于当前剧情对象</small></span>
           <ChevronRightIcon width={17} />
         </button>
         {mainSession?.storyAvatar ? <button type="button" className="story-owner-avatar-reset" onClick={() => props.onSessionUpdate(mainSession.id, { storyAvatar: undefined })}>恢复默认</button> : null}
@@ -244,7 +253,7 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
           </header>
           <main className="story-catalog-scroll">
             <section className="story-book-hero">
-              <div className="story-book-cover"><AvatarCollage characters={activeOwnerCharacters} large customAvatar={mainSession?.storyAvatar} /></div>
+              <div className="story-book-cover"><AvatarCollage characters={activeOwnerCharacters} large customAvatar={mainSession?.storyAvatar || (props.solo ? props.soloAvatar : undefined)} /></div>
               <div className="story-book-meta">
                 <h1>{title}</h1>
                 <p>共 {props.sessions.length} 节</p>
@@ -326,7 +335,7 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
                         </span>
                       </div>
                       <div className="story-directory-actions">
-                        {!isMain && session.independentStory && !session.includedInMemoryAt ? (
+                        {!props.solo && !isMain && session.independentStory && !session.includedInMemoryAt ? (
                           <button type="button" className="story-branch-memory" onClick={() => {
                             if (window.confirm("结束这条独立剧情并把剧情摘要加入角色记忆？")) {
                               const now = new Date().toISOString();
@@ -377,6 +386,7 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
           <section className="story-dialog" role="dialog" aria-modal="true" aria-label="增加分线">
             <header><strong>增加分线</strong><button type="button" onClick={() => setBranchModalOpen(false)}><XMarkIcon width={16} /></button></header>
             <label className="story-settings-field"><span>分线命名</span><input autoFocus value={branchName} onChange={(event) => setBranchName(event.target.value)} placeholder="例如：雨夜之后" /></label>
+            {props.solo ? <p className="story-settings-note">只使用当前用户设定和本分线内容，不接入角色记忆。</p> : <>
             <label className="story-settings-toggle-row">
               <span><strong>接入最近记忆</strong><small>关闭独立剧情后可选，仅控制创建前的短期记忆</small></span>
               <input type="checkbox" checked={inheritRecentMemory} disabled={independentStory} onChange={(event) => setInheritRecentMemory(event.target.checked)} />
@@ -388,6 +398,7 @@ export function StoryPaginationManager(props: StoryPaginationManagerProps) {
                 if (event.target.checked) setInheritRecentMemory(false);
               }} />
             </label>
+            </>}
             <footer><button type="button" onClick={() => setBranchModalOpen(false)}>取消</button><button type="button" className="story-settings-primary" disabled={!branchName.trim()} onClick={createBranch}>创建分线</button></footer>
           </section>
         </div>

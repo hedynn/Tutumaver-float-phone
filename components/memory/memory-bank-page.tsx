@@ -1,5 +1,5 @@
 "use client";
-import { formatMemoryParagraphDisplay } from "@/lib/prose-paragraph-display";
+import { formatMemoryParagraphDisplay, memoryTimelineText } from "@/lib/prose-paragraph-display";
 import {memoryContentLimit,splitMemoryText,joinMemorySegments,compareMemoryChronology,detectMemoryMergeGroups,planMemoryMerge} from "@/lib/memory-entry-parts";
 import {memoryRunState,pauseMemoryRun,resumeMemoryRun} from "@/lib/memory-runtime";
 import { ChatMemorySelector } from './chat-memory-selector';
@@ -14,7 +14,7 @@ import { Toggle } from "@/components/ui/form";
 import { loadCharacters } from "@/lib/character-storage";
 import type { Character } from "@/lib/character-types";
 import type { MemoryEntry, MemoryConfig } from "@/lib/memory-types";
-import { DEFAULT_CORE_MEMORY_PROMPT, DEFAULT_SUMMARIZATION_PROMPT } from "@/lib/memory-types";
+import { DEFAULT_MEMORY_CONFIG, DEFAULT_CORE_MEMORY_PROMPT, DEFAULT_SUMMARIZATION_PROMPT } from "@/lib/memory-types";
 import {
     loadMemoryConfig,
     saveMemoryConfig,
@@ -360,7 +360,7 @@ export function MemoryBankPage({
         }
         // Native timeline is sync (localStorage) — no await needed.
         // 只取最近一段（全量可能几万条），防止解析+渲染把 iOS Safari 内存顶爆
-        const timeline = filterTimelineByAllowedSources(loadNativeTimeline(charId)).slice(-MEMORY_TIMELINE_ENTRY_CAP);
+        const timeline = filterTimelineByAllowedSources(loadNativeTimeline(charId, { includeDisplaySummaries: true })).slice(-MEMORY_TIMELINE_ENTRY_CAP);
         setShortTermEvents(timeline.filter(e => !isSharedMemoryEvent(e)));
         setSharedEvents(timeline.filter(isSharedMemoryEvent));
         setLoading(false);
@@ -842,7 +842,7 @@ export function MemoryBankPage({
         if(!selecting)return <MemoryTimeline events={events} userName={resolveUserIdentity(selectedCharId!)?.name||"用户"} activeTags={activeTimelineTags}/>;
         const groups=new Map<string,NativeTimelineEntry[]>();
         for(const e of events.filter(e=>(e.sourceApp!=="chat"||e.sourceDetail==="chat_offline")&&(!activeTimelineTags.size||activeTimelineTags.has(getMemoryEventSourceTag(e))))){const key=memorySelectionKey(e);groups.set(key,[...(groups.get(key)||[]),e]);}
-        return <div className="flex flex-col gap-2">{[...groups].map(([key,rows])=>{const e=rows[0],checked=pickedEntries.has(key);return <button type="button" key={key} className="g-card text-left" role="checkbox" aria-checked={checked} onClick={()=>setPickedEntries(prev=>{const next=new Set(prev);if(next.has(key))next.delete(key);else next.add(key);return next;})} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0,boxSizing:"border-box"}}><span aria-hidden="true" style={{flexShrink:0,display:"grid",placeItems:"center",width:20,height:20,borderRadius:"50%",border:"1px solid currentColor",background:checked?"var(--c-accent)":"transparent"}}>{checked&&<Check size={14}/>}</span><span className="ts-14" style={{whiteSpace:"pre-wrap",minWidth:0,flex:1,overflowWrap:"anywhere",textAlign:"left",fontWeight:400,lineHeight:1.65}}><small className="ts-12">{e.timestamp.slice(0,10)} · {getMemoryEventSourceTag(e)}{rows.length>1?` · ${rows.length} 条关联记录`:""}</small><br/>{[...rows].sort((a,b)=>a.timestamp.localeCompare(b.timestamp)).map(r=>r.content).join("\n\n")}</span></button>;})}</div>;
+        return <div className="flex flex-col gap-2">{[...groups].map(([key,rows])=>{const e=rows[0],checked=pickedEntries.has(key);return <button type="button" key={key} className="g-card text-left" role="checkbox" aria-checked={checked} onClick={()=>setPickedEntries(prev=>{const next=new Set(prev);if(next.has(key))next.delete(key);else next.add(key);return next;})} style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,width:"100%",minWidth:0,boxSizing:"border-box"}}><span aria-hidden="true" style={{flexShrink:0,display:"grid",placeItems:"center",width:20,height:20,borderRadius:"50%",border:"1px solid currentColor",background:checked?"var(--c-accent)":"transparent"}}>{checked&&<Check size={14}/>}</span><span className="ts-14" style={{whiteSpace:"pre-wrap",minWidth:0,flex:1,overflowWrap:"anywhere",textAlign:"left",fontWeight:400,lineHeight:1.65}}><small className="ts-12">{e.timestamp.slice(0,10)} · {getMemoryEventSourceTag(e)}{rows.length>1?` · ${rows.length} 条关联记录`:""}</small><br/>{[...rows].sort((a,b)=>a.timestamp.localeCompare(b.timestamp)).map(memoryTimelineText).join("\n\n")}</span></button>;})}</div>;
     };
 
     // ── Detail View ──
@@ -1308,7 +1308,7 @@ export function MemoryBankPage({
                         color={BINDING_ACCENTS.api}
                         label="总结间隔"
                         desc="每 N 条事件自动触发总结"
-                        value={config.summarizationEventInterval ?? 50}
+                        value={config.summarizationEventInterval ?? DEFAULT_MEMORY_CONFIG.summarizationEventInterval}
                         min={10}
                         max={200}
                         step={10}
@@ -1319,7 +1319,7 @@ export function MemoryBankPage({
                         color={BINDING_ACCENTS.embedding}
                         label="核心记忆总结间隔"
                         desc="每 N 条长期记忆自动触发核心记忆总结"
-                        value={config.coreSummarizationInterval ?? 5}
+                        value={config.coreSummarizationInterval ?? DEFAULT_MEMORY_CONFIG.coreSummarizationInterval}
                         min={1}
                         max={20}
                         step={1}

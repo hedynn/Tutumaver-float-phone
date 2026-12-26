@@ -56,6 +56,8 @@ const opaqueMarkup = /(?:<\/?[a-z][^>\n]*(?:>|$)|^[ \t]*(?:```|~~~))/im;
 const legacyCompact = (text: string) => text.replace(/\r?\n(?:[^\S\r\n]*\r?\n){2,}/g, "\n\n");
 
 export function compactOfflineParagraphs(text: string): string {
+    // Each explicit break in assistant narration starts a paragraph. Soft
+    // wrapping is handled by CSS and never inserts a character here.
     return opaqueMarkup.test(text) ? legacyCompact(text) : normalizeProseParagraphDisplay(text);
 }
 
@@ -69,16 +71,14 @@ export function formatOfflineStreamParagraphDisplay(text: string): string {
     return pieces.map((piece,index) => {
         if (index % 2) return piece;
         const prose = normalizeBilingualTextInput(piece);
-        // Preserve the existing boundary whitespace around speech, but
-        // normalize the plain interior in the same way as the saved prose.
-        return legacyCompact(prose.replace(/\S[\s\S]*\S|\S/, body => compactOfflineParagraphs(body)));
-    }).join("");
+        return compactOfflineParagraphs(prose);
+    }).filter(Boolean).join("\n\n");
 }
 
 export function OfflineDialogueText({ text, role, characterId, speakers, defaultExpanded = false }: { text: string; role: "user" | "assistant"; characterId: string; speakers?: Record<string,string>; defaultExpanded?: boolean }) {
     const parts = useMemo(() => parseOfflineDialogue(text), [text]);
     if (!parts.some(part => part.kind === "dialogue") && isStandaloneHtmlPreviewContent(text)) return <BilingualTextBlock text={text} mode="markdown" defaultExpanded={defaultExpanded} htmlFrameVariant="offline" />;
-    return <div className="offline-prose">{parts.map((part, index) => {
+    return <div className="offline-prose" data-role={role}>{parts.map((part, index) => {
         if (part.kind === "dialogue") {
             const id = role === 'user' ? (part.speaker === 'user' ? characterId : undefined) : speakers?.[part.speaker];
             return id !== undefined ? <Speech key={`${index}:${part.original}`} {...part} defaultExpanded={defaultExpanded} role={role} characterId={id} /> : <span key={index} className="offline-narration">{part.original}{part.translated ? ` | ${part.translated}` : ''}</span>;

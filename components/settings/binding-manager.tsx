@@ -488,7 +488,7 @@ export function BindingManager() {
     const desktopBindingIds: Partial<Record<IconId, string>> = {
         mapmode: "adventure",
     };
-    const nonContentIcons = new Set<IconId>(["settings", "theme", "resources", "characters", "appmarket", "resource_hub"]);
+    const nonContentIcons = new Set<IconId>(["settings", "theme", "memory", "characters", "appmarket", "resource_hub"]);
     const appOverrideEntries = [
         ...(Object.keys(ICONS) as IconId[])
             .filter(iconId => !nonContentIcons.has(iconId))

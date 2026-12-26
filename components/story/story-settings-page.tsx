@@ -42,6 +42,10 @@ type StorySettingsPageProps = {
   foldTags: string;
   contextExcludedTags: string;
   onClose: () => void;
+  solo: boolean;
+  soloName: string;
+  soloAvatar?: string;
+  onSoloSelect: () => void;
   onCharacterChange: (characterId: string) => void;
   onGroupSelect: (groupId: string) => void;
   onGroupCreate: (characterIds: string[], name: string) => void;
@@ -666,6 +670,10 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           sessions={props.ownerSessions}
           activeSessionId={props.activeSessionId}
           userName={props.userName}
+          solo={props.solo}
+          soloAvatar={props.soloAvatar}
+          soloName={props.soloName}
+          onSoloSelect={props.onSoloSelect}
           onCharacterChange={props.onCharacterChange}
           onGroupSelect={props.onGroupSelect}
           onGroupCreate={props.onGroupCreate}
@@ -804,12 +812,12 @@ export function StorySettingsPage(props: StorySettingsPageProps) {
           <SchemeEditor label="小剧场方案" schemes={repo.theaterSchemes} activeId={normalized.activeTheaterSchemeId!} tag="story_theater" contextNote="默认不进上下文" onChange={(schemes, activeId, expected) => props.onTailSchemesChange("theater", schemes, activeId, expected)} />
         </SettingCard>
 
-        <SettingCard title="悬浮小手机" hint="开启后剧情正文右侧出现手机悬浮球">
+        {!props.solo && (<SettingCard title="悬浮小手机" hint="开启后剧情正文右侧出现手机悬浮球">
           <ToggleRow title="启用悬浮小手机" detail="居中打开窄版小手机，显示与当前角色的线上聊天记录" checked={Boolean(normalized.floatingPhoneEnabled)} onChange={(value) => patchSettings({ floatingPhoneEnabled: value })} />
           {props.ownerSessions.find(session => session.id === props.activeSessionId)?.independentStory
             ? <p className="story-settings-note">独立剧情不会把小手机的线上消息带入正文。</p>
             : <ToggleRow title="聊天记录衔接剧情上下文" detail="生成剧情时带入小手机最近的线上消息" checked={Boolean(normalized.floatingPhoneInContext)} onChange={(value) => patchSettings({ floatingPhoneInContext: value })} />}
-        </SettingCard>
+        </SettingCard>)}
 
         <SettingCard title="标签与高级设置">
           <label className="story-settings-field"><span>折叠标签</span><input value={props.foldTags} onChange={(event) => props.onTagsChange(event.target.value, props.contextExcludedTags)} placeholder={DEFAULT_STORY_FOLD_TAGS} /></label>

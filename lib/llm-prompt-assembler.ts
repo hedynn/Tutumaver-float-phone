@@ -61,6 +61,7 @@ export type LLMMessage = {
 export interface AssemblerInput {
     separateReplyHistory?: boolean;
     independentStory?: boolean;
+    soloStory?: boolean;
     character: Character;
     history: ChatMessage[];
     preset: PresetConfig | null;
@@ -645,7 +646,8 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
     }
     const { character, history, preset, worldBooks, regexes, userIdentity: rawUserIdentity, userName = "User",
         longTermMemories, coreMemories, scheduleSummary } = input;
-    const userIdentity = filterUserIdentityForCharacter(rawUserIdentity, character);
+    const userIdentity = input.appId === "story" && input.soloStory
+        ? rawUserIdentity : filterUserIdentityForCharacter(rawUserIdentity, character);
     const appId = input.appId ?? "chat";
     const independentStory = appId === "story" && input.independentStory === true;
     const filterEnabled = input.featureFilterEnabled !== false;

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useContext } from "react";
 import { Plus, User, Trash2, FileEdit, AlertCircle, Camera, Link, X, Check } from "lucide-react";
 import { SettingsContext } from "../phone-settings-app";
-import { loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
+import { defaultIdentityId, loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
 import { Input } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/modal";
 
@@ -19,9 +19,9 @@ export type UserIdentity = {
     closeSettings?: string;
 };
 
-const DEFAULT_IDENTITIES: UserIdentity[] = [
+const createDefaultIdentities = (): UserIdentity[] => [
     {
-        id: "identity-1",
+        id: defaultIdentityId(1),
         name: "李斯特",
         bio: "一个普通的上班族，喜欢在周末去咖啡馆看书。",
         gender: "男",
@@ -30,7 +30,7 @@ const DEFAULT_IDENTITIES: UserIdentity[] = [
         customSettings: "性格温和，说话带有一点理性逻辑。",
     },
     {
-        id: "identity-2",
+        id: defaultIdentityId(2),
         name: "匿名用户",
         bio: "神秘的过客。",
         gender: "保密",
@@ -74,8 +74,9 @@ export function UserIdentitySettings() {
         if (saved.length > 0) {
             setIdentitiesRaw(saved);
         } else {
-            setIdentitiesRaw(DEFAULT_IDENTITIES);
-            saveUserIdentities(DEFAULT_IDENTITIES);
+            const defaults = createDefaultIdentities();
+            setIdentitiesRaw(defaults);
+            saveUserIdentities(defaults);
         }
     }, []);
 

@@ -29,6 +29,7 @@ type ComposeProps = {
  | {story:StoryTarget;target:Target;session?:never});
 export function OfflineImageComposeDialog({target,session,story,characterId,onClose,onCreate}:ComposeProps){
  const appId=story?'story':'offline-chat';
+ const soloStory=!!story&&!characterId;
  const [focus,setFocus]=useState('');
  const [imageSettings]=useState(()=>boundImageSettings(characterId,appId));
  const nai=isNaiImageModel(imageSettings);
@@ -39,7 +40,7 @@ export function OfflineImageComposeDialog({target,session,story,characterId,onCl
  const [source,setSource]=useState<'album'|'generate'>(story?'generate':'album'),[ref,setRef]=useState<string | undefined>(story?.image?.ref),[preview,setPreview]=useState<string>();
  const [prompt,setPrompt]=useState(story?.image?.prompt||''),[description,setDescription]=useState(''),[recognition,setRecognition]=useState<'direct'|'manual'>('direct');
  const [userReferenceMode,setUserReferenceMode]=useState<'solo'|'duo'>('solo');
- const [includeUserReference,setIncludeUserReference]=useState(false),[omitCharacterReference,setOmitCharacterReference]=useState(false);
+ const [includeUserReference,setIncludeUserReference]=useState(soloStory),[omitCharacterReference,setOmitCharacterReference]=useState(false);
  const [usage,setUsage]=useState<'scene'|'interactive'>('scene'),[future,setFuture]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[floorsOpen,setFloorsOpen]=useState(false);
  const turns=session?loadChatOfflineTurns(session.id):[],floors=turns.length*2;
  const [from,setFrom]=useState(Math.max(1,floors-1)),[to,setTo]=useState(Math.max(1,floors));
@@ -92,7 +93,7 @@ export function OfflineImageComposeDialog({target,session,story,characterId,onCl
      userInitiated:true,description:english?.prompt??prompt,englishAppearance:english?.appearance,settings:imageSettings,
      appId,characterId,useReferenceImage:!omitCharacterReference,omitCharacterReference,includeUserReference,userReferenceMode,
    });
-   if(!result)throw Error('请先配置并启用生图 API');const assetId=await saveChatImageToIndexedDB(result.blob);const next='asset://'+assetId;if((target?.role||targetRole)==='user')appendUserGeneratedPhoto({assetId,prompt:result.prompt,appId});else{const now=Date.now();appendPhotoRecords([{id:createPhotoId(),assetId,linkedCharacterIds:[characterId],sharedPairIds:[],usageHistory:[],aiUsable:true,visionStatus:'unprocessed',origin:'generated',generatedByCharacterId:characterId,generationPrompt:result.prompt,sourceAppId:appId,createdAt:now,updatedAt:now}]);}if(mounted.current)setPreview(next);});
+   if(!result)throw Error('请先配置并启用生图 API');const assetId=await saveChatImageToIndexedDB(result.blob);const next='asset://'+assetId;if(soloStory||(target?.role||targetRole)==='user')appendUserGeneratedPhoto({assetId,prompt:result.prompt,appId});else{const now=Date.now();appendPhotoRecords([{id:createPhotoId(),assetId,linkedCharacterIds:[characterId],sharedPairIds:[],usageHistory:[],aiUsable:true,visionStatus:'unprocessed',origin:'generated',generatedByCharacterId:characterId,generationPrompt:result.prompt,sourceAppId:appId,createdAt:now,updatedAt:now}]);}if(mounted.current)setPreview(next);});
  if(!host)return null;
  return createPortal(<div className="offline-image-sheet-overlay" data-theme={dark?'dark':'light'}
    onPointerDown={event=>{

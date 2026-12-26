@@ -90,6 +90,11 @@ assert.equal(r.formatWalletCustomAmount(a[0],9007199254740990),'90,071,992,547,4
 assert(!r.saveWalletCustomCurrency({...a[0],rate:0},'A').ok);
 assert(!r.recordWalletCustomEntry(id,'0.001','错精度','A').ok);
 assert(r.recordWalletCustomEntry(id,'12.34','曲奇','A').ok);
+const savedAccount=r.loadWalletState('A').customAccounts[0];
+const futureAccount={...savedAccount,cardFinish:'future-style'};
+assert.equal(r.normalizeWalletCustomDraft(futureAccount),null);
+assert.deepEqual(r.normalizeWalletCustomAccounts([futureAccount]),[{...savedAccount,cardFinish:'black'}]);
+assert.deepEqual(r.normalizeWalletCustomAccounts([{...futureAccount,digits:7}]),[]);
 assert(!r.recordWalletCustomEntry(id,'-12.35','超支','A').ok);
 assert(!r.recordWalletCustomEntry(id,'1','不可跨角色','B').ok);
 assert.equal(r.getWalletAssetEstimate(r.loadWalletState('A'),'CNY'),r.getWalletAssetEstimate(base,'CNY'));

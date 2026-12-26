@@ -28,12 +28,14 @@ console.log('PASS offline version dialog: six compact options, initial/retry num
  const speech=load('components/chat/offline-dialogue-text.tsx',{'@/lib/prose-paragraph-display':paragraphDisplay,'@/lib/bilingual-text':bilingual,'@/lib/offline-dialogue':dialogue,'@/lib/tts-service':{resolveVoiceConfig:()=>({voice:'test'}),resolveUserVoiceConfig:()=>({voice:'test'}),synthesizeSpeech:text=>text==='OLD'?new Promise(r=>resolveOld=r):Promise.resolve({text}),playAudioBlobViaMediaElement:(blob,onStart)=>{played.push(blob.text);onStart();return{abort(){},promise:Promise.resolve()};}},'./message-bubble':{BilingualTextBlock:({text})=>React.createElement('span',null,text),isStandaloneHtmlPreviewContent:()=>false}});
  const app=createRoot(document.getElementById('speech-root'));
  const prose='甲\n乙\n\n丙\r\n \r\n　\r\n　丁\n\n\n\n戊';
- const expected='甲\n乙\n\n丙\n\n　丁\n\n戊';
+ const expected='甲\n\n乙\n\n丙\n\n　丁\n\n戊';
  assert.equal(speech.compactOfflineParagraphs(prose),expected);
  assert.equal(speech.formatOfflineStreamParagraphDisplay(prose),expected);
- assert.equal(speech.formatOfflineStreamParagraphDisplay('甲\\n乙\\n \\n乙'),'甲\n乙\n\n乙');
+ assert.equal(speech.formatOfflineStreamParagraphDisplay('甲\\n乙\\n \\n乙'),'甲\n\n乙\n\n乙');
  const speechChunk='<speech speaker="a">台词一\n台词二\n\n\n台词三</speech>';
  assert.equal(speech.formatOfflineStreamParagraphDisplay(prose+'\n\n'+speechChunk+'\n\n'+prose),expected+'\n\n'+speechChunk+'\n\n'+expected);
+ assert.equal(speech.compactOfflineParagraphs(expected),expected);
+ assert.equal(speech.formatOfflineStreamParagraphDisplay('纵容。\n冬夜里\n'+speechChunk+'\n奥迪。\n他始终'),'纵容。\n\n冬夜里\n\n'+speechChunk+'\n\n奥迪。\n\n他始终');
  const html='<div>甲\n乙</div>'; assert.equal(speech.formatOfflineStreamParagraphDisplay(html),html);
  const partial='<speech speaker="a">甲\n乙'; assert.equal(speech.formatOfflineStreamParagraphDisplay(partial),partial);
  const show=(text,role)=>React.act(()=>app.render(React.createElement(speech.OfflineDialogueText,{text,role,characterId:'a',speakers:{a:'a'}})));

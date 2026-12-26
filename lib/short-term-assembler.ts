@@ -90,6 +90,8 @@ export function fitContextText(text: string, budget: number): string {
 type MomentBodySpan = {start:number; end:number; commentId?:string};
 
 export type NativeTimelineEntry = {
+    /** Only requested by the memory view. The prompt and source keys use content. */
+    displaySummary?: string;
     transient?: boolean;
     memoryEventGroup?: string;
     memoryCountGroup?: string;
@@ -233,6 +235,7 @@ export function loadNativeTimeline(
         afterTimestamp?: string;
         summaryWatermark?: boolean;
         trackMomentBodySpans?: boolean;
+        includeDisplaySummaries?: boolean;
         beforeTimestamp?: string;
         userName?: string;
         appId?: import("./settings-types").ContentAppId;
@@ -653,6 +656,7 @@ export function loadNativeTimeline(
     }
     // ── Story projections ──
     const storyEntries = loadStoryProjectionEntries(characterId, {
+        includeDisplaySummaries: options?.includeDisplaySummaries,
         afterTimestamp: options?.afterTimestamp,
         userName,
         charName,
@@ -660,6 +664,7 @@ export function loadNativeTimeline(
     for (const storyEntry of storyEntries) {
         entries.push({
             id: storyEntry.id,
+            ...(storyEntry.displaySummary && { displaySummary: storyEntry.displaySummary }),
             shared: (storyEntry.participantIds?.filter(id => loadCharacters().some(c => c.id === id)).length || 0) > 1,
             sourceApp: "story",
             sourceDetail: "story",
@@ -675,6 +680,7 @@ export function loadNativeTimeline(
 
     // ── Offline chat projections ──
     const offlineEntries = loadChatOfflineProjectionEntries(characterId, {
+        includeDisplaySummaries: options?.includeDisplaySummaries,
         afterTimestamp: options?.afterTimestamp,
         excludeSessionId: options?.excludeOfflineSessionId,
         summaryWatermark: options?.summaryWatermark,
@@ -682,6 +688,7 @@ export function loadNativeTimeline(
     for (const offlineEntry of offlineEntries) {
         entries.push({
             id: offlineEntry.id,
+            ...(offlineEntry.displaySummary && { displaySummary: offlineEntry.displaySummary }),
             sourceApp: "chat",
             sourceDetail: "chat_offline",
             sessionId: offlineEntry.sessionId,

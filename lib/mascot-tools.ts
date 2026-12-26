@@ -660,7 +660,7 @@ const REMOVE_DIY_WIDGET_SCHEMA = {
 const NAVIGATE_SCHEMA = {
     type: "object",
     properties: {
-        page: { type: "string", enum: ["chat", "characters", "story", "moments", "calendar", "music", "resources", "settings"], description: "页面名" },
+        page: { type: "string", enum: ["chat", "characters", "story", "moments", "calendar", "music", "memory", "settings"], description: "页面名" },
         subpage: { type: "string", enum: ["presets", "worldbook", "regex", "api", "voice", "binding", "data", "identity"], description: "子页面（仅 settings 下有效）" },
     },
     required: ["page"],
@@ -1097,7 +1097,7 @@ export function buildMascotToolsListPrompt(): string {
     // 导航工具不在套件里，schema 直接在这里展开（只一个工具，省得用 [获取指令] 再加载）
     lines.push("【独立工具】导航 — 跳转到指定页面，可直接调用。");
     lines.push("  参数：");
-    lines.push("    · page (必填) — 页面名。可选值：chat / characters / story / moments / calendar / music / resources / settings");
+    lines.push("    · page (必填) — 页面名。可选值：chat / characters / story / moments / calendar / music / memory / settings");
     lines.push("    · subpage (可选) — 子页面（仅 page=settings 时有效）。可选值：presets / worldbook / regex / api / voice / binding / data / identity");
     lines.push("  调用：[执行动作:导航({\"page\":\"chat\"})] 或 [执行动作:导航({\"page\":\"settings\",\"subpage\":\"presets\"})]");
     lines.push("");
@@ -1610,15 +1610,19 @@ async function resolveStorySession(sessionName: string | undefined, ctx: MascotT
     | { sessionId: string; displayName: string }
     | { error: string; choices?: string[] }
 > {
-    const { loadStorySessions } = await import("./story-storage");
+    const { loadStorySessions, soloStoryId } = await import("./story-storage");
     const { loadCharacters } = await import("./character-storage");
-    const sessions = loadStorySessions();
+    const { resolveUserIdentity } = await import("./settings-storage");
+    const identity = resolveUserIdentity(undefined, "story");
+    const soloId = soloStoryId(identity);
+    const sessions = loadStorySessions().filter(s => s.ownerType !== "solo" || s.characterId === soloId);
     if (sessions.length === 0) return { error: "还没有任何剧情会话" };
     const chars = loadCharacters();
     const charNameById = new Map(chars.map((c) => [c.id, c.name || ""]));
 
     const buildDisplayName = (s: typeof sessions[number]): string => {
-        return s.title || charNameById.get((s as Record<string, unknown>).characterId as string || "") || s.id;
+        if (s.ownerType === "solo") return (identity?.name || "我") + "的独自番外 · " + (s.branchName || "主线剧情");
+        return s.title || charNameById.get(s.characterId) || s.id;
     };
 
     if (sessionName) {
@@ -3192,8 +3196,8 @@ async function handleRemoveDiyWidget(args: Record<string, unknown>): Promise<Too
 // ── Navigation ────────────────────────────────
 
 async function handleNavigate(args: Record<string, unknown>): Promise<ToolResult> {
-    const page = typeof args.page === "string" ? args.page : "";
-    const allowedPages = new Set(["chat", "characters", "story", "moments", "calendar", "music", "resources", "settings"]);
+    const page = args.page === "resources" ? "memory" : typeof args.page === "string" ? args.page : "";
+    const allowedPages = new Set(["chat", "characters", "story", "moments", "calendar", "music", "memory", "settings"]);
     if (!allowedPages.has(page)) return { name: "导航", success: false, error: `页面不存在或已停用：${page || "(空)"}` };
     const subpage = args.subpage as string | undefined;
     const { mascotNavigate } = await import("./mascot-events");

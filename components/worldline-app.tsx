@@ -54,7 +54,7 @@ export function WorldlineApp({ onClose, onGenerationStateChange }: { onClose: ()
   useEffect(() => { onGenerationStateChange?.(retainGeneration); }, [onGenerationStateChange, retainGeneration]);
   const world = state.worlds.find(w => w.id === state.activeId) ?? state.worlds[0];
   const linkedCount = world?.characterIds.filter(id => characters.some(c => c.id === id)).length ?? 0;
-  const apps = [...Object.values(ICONS).filter(item => !["worldline", "appmarket", "resource_hub", "settings", "photos", "music", "reading", "game", "mapmode", "group_chat", "moments", "theme", "resources", "characters", "qa"].includes(item.id)).map(item => ({ id: item.id, name: item.label })), ...loadInstalledCustomApps().map(app => ({ id: `custom_app:${app.id}`, name: app.name }))];
+  const apps = [...Object.values(ICONS).filter(item => !["worldline", "appmarket", "resource_hub", "settings", "photos", "music", "reading", "game", "mapmode", "group_chat", "moments", "theme", "memory", "characters", "qa"].includes(item.id)).map(item => ({ id: item.id, name: item.label })), ...loadInstalledCustomApps().map(app => ({ id: `custom_app:${app.id}`, name: app.name }))];
   const save = (next: WorldlineState) => { setState(next); saveWorldlineState(next); };
   const back = () => {
     if (confirmDelete) { setConfirmDelete(null); return; }

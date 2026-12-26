@@ -3,6 +3,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { LanguageIcon } from "@heroicons/react/24/solid";
+import { formatStoryProseDisplay } from "@/lib/prose-paragraph-display";
 import { foldStorySummary } from "@/lib/story-fold-tags";
 import { splitStoryRenderContent as splitContent } from "@/lib/story-render-segments";
 import { marked } from "marked";
@@ -590,6 +591,7 @@ export interface StoryHtmlRendererProps {
     onOptionSelect?: (text: string) => void;
     htmlPageMode?: "auto" | "contained";
     summaryTag?: string;
+    spaceProse?: boolean;
     /** 剧情页的默认字体，保留生成页自定义样式 */
     iframeFontFallback?: "serif" | "sans";
     onVoicePlay?: (segment: StoryVoiceSegment) => void;
@@ -600,7 +602,7 @@ export interface StoryHtmlRendererProps {
     theaterCanvasFullWidth?: boolean;
 }
 
-function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMode = "auto", summaryTag, iframeFontFallback, onVoicePlay, playingVoiceSegmentId, statusRenderHtml, theaterRenderHtml, theaterCanvasFullWidth = true }: StoryHtmlRendererProps) {
+function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMode = "auto", summaryTag, spaceProse, iframeFontFallback, onVoicePlay, playingVoiceSegmentId, statusRenderHtml, theaterRenderHtml, theaterCanvasFullWidth = true }: StoryHtmlRendererProps) {
     const segments = useMemo(() => splitContent(summaryTag ? foldStorySummary(content, summaryTag) : content), [content, summaryTag]);
     const scopeClass = `smsg-${messageId.slice(-8)}`;
     const containerRef = useRef<HTMLDivElement>(null);
@@ -615,6 +617,7 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
                     return <HtmlPageSegment key={`hp-${i}`} html={seg.content} onOptionSelect={onOptionSelect} htmlPageMode={htmlPageMode} iframeFontFallback={iframeFontFallback} />;
                 }
                 if (seg.type === "fold") {
+                    const isSummary = seg.label.toLowerCase() === "summary" || seg.label.toLowerCase() === summaryTag?.trim().toLowerCase();
                     const tailKind = seg.label.toLowerCase() === "story_status"
                         ? "status"
                         : seg.label.toLowerCase() === "story_theater"
@@ -622,7 +625,7 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
                             : null;
                     const tailRenderHtml = tailKind === "status" ? statusRenderHtml : tailKind === "theater" ? theaterRenderHtml : "";
                     return (
-                        <StoryFoldBlock key={`fold-${i}`} label={tailKind === "status" ? "状态栏" : tailKind === "theater" ? "小剧场" : seg.label} content={seg.content} scopeClass={scopeClass}>
+                        <StoryFoldBlock key={`fold-${i}`} label={isSummary ? "summary" : tailKind === "status" ? "状态栏" : tailKind === "theater" ? "小剧场" : seg.label} content={seg.content} scopeClass={scopeClass}>
                             {tailKind === "theater" && tailRenderHtml ? <StoryTheaterFrame html={tailRenderHtml} raw={seg.content} /> : tailKind === "status" && tailRenderHtml ? (
                                 <CustomStatusFrame
                                     html={tailRenderHtml}
@@ -641,12 +644,13 @@ function StoryHtmlRendererInner({ content, messageId, onOptionSelect, htmlPageMo
                                         </StoryFoldBlock>
                                     );
                                 }
-                                return <MarkdownSegment key={`fold-md-${i}-${innerIndex}`} content={innerSeg.content} scopeClass={scopeClass} voiceIdPrefix={voicePrefix(`fold:${i}:${innerIndex}`)} playingVoiceSegmentId={playingVoiceSegmentId} />;
+                                const body = isSummary ? formatStoryProseDisplay(innerSeg.content) : innerSeg.content;
+                                return <MarkdownSegment key={`fold-md-${i}-${innerIndex}`} content={body} scopeClass={scopeClass} voiceIdPrefix={voicePrefix(`fold:${i}:${innerIndex}`)} playingVoiceSegmentId={playingVoiceSegmentId} />;
                             })}
                         </StoryFoldBlock>
                     );
                 }
-                return <MarkdownSegment key={`md-${i}`} content={seg.content} scopeClass={scopeClass} voiceIdPrefix={voicePrefix(`md:${i}`)} playingVoiceSegmentId={playingVoiceSegmentId} />;
+                return <MarkdownSegment key={`md-${i}`} content={spaceProse ? formatStoryProseDisplay(seg.content) : seg.content} scopeClass={scopeClass} voiceIdPrefix={voicePrefix(`md:${i}`)} playingVoiceSegmentId={playingVoiceSegmentId} />;
             })}
         </div>
     );

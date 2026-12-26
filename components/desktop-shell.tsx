@@ -70,7 +70,7 @@ import { DwellingApp } from "@/components/dwelling/dwelling-app";
 import { MascotFloat } from "@/components/mascot/mascot-float";
 import { MascotPreviewHost } from "@/components/mascot/mascot-preview-host";
 import { useMusicControlsOptional } from "@/lib/music-context";
-import { PhoneResourcesApp, type ResourceSubPage } from "@/components/phone-resources-app";
+import { PhoneMemoryApp } from "@/components/phone-memory-app";
 import { CheckPhoneApp } from "@/components/checkphone/checkphone-app";
 import { ShoppingApp } from "@/components/shopping/shopping-app";
 import { GameHubApp } from "@/components/game/game-hub-app";
@@ -90,12 +90,13 @@ import {
   PAGE_2_DEFAULT,
   PAGE_3_DEFAULT,
   createFolderIconId,
+  currentDesktopIconId,
   isFolderIconId,
   type DesktopIconId,
   type IconId,
   type IconPosition
 } from "@/lib/desktop-config";
-import { customAppIdFromIconId, isCustomAppIconId, toCustomAppIconId } from "@/lib/custom-app-types";
+import { customAppIdFromIconId, toCustomAppIconId } from "@/lib/custom-app-types";
 import type { InstalledCustomApp } from "@/lib/custom-app-types";
 import {
   registerCustomAppBackgroundToolExecutor,
@@ -147,6 +148,7 @@ import {
   getDesktopPageKeys,
   getDesktopPageNumber,
   loadDockLayout,
+  migrateLegacyDesktopIconId,
   normalizeDock,
   writeDockLayout,
   loadDesktopFolders,
@@ -444,13 +446,6 @@ function trimEmptyTrailingPages(layout: DesktopLayout, widgets: WidgetInstance[]
 
 function getInstalledCustomIconIds(): Set<string> {
   return new Set(loadInstalledCustomApps().map(app => toCustomAppIconId(app.id)));
-}
-
-function migrateLegacyDesktopIconId(id: string, customIconIds = getInstalledCustomIconIds()): DesktopIconId | null {
-  if (id === "weibo") return "game";
-  if (id === "fortune") return "interview_magazine";
-  if (isCustomAppIconId(id) && customIconIds.has(id)) return id;
-  return id in ICONS ? id as IconId : null;
 }
 
 /** Validate an IconPosition[] page, dedup by id and position */
@@ -1326,7 +1321,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
   const [customAppBackgroundToolRuns, setCustomAppBackgroundToolRuns] = useState<CustomAppBackgroundToolRun[]>([]);
   const backgroundRunSeqRef = useRef(0);
   const pendingCustomAppBackgroundToolsRef = useRef<Map<string, PendingCustomAppBackgroundTool>>(new Map());
-  const [resourcesInitialPage, setResourcesInitialPage] = useState<ResourceSubPage>("main");
   const [dwellingMounted, setDwellingMounted] = useState(false);
   const [xiaohongshuMounted, setXiaohongshuMounted] = useState(false);
   const [xiaohongshuBusy, setXiaohongshuBusy] = useState(false);
@@ -2308,7 +2302,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       const { app, mode } = (e as CustomEvent).detail ?? {};
       if (app === "desktop") setActiveApp(null);
       else if (app) {
-        setActiveApp(app as DesktopIconId);
+        setActiveApp(currentDesktopIconId(app) as DesktopIconId);
         // Forward mode (e.g. "worldbook") so the target app can jump to the right sub-page
         if (mode) {
           // Store mode for settings page to read on mount (event might miss if component hasn't mounted yet)
@@ -2751,7 +2745,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       return;
     }
     const builtinIconId = iconId as IconId;
-    if (builtinIconId === "resources") setResourcesInitialPage("main");
     if (builtinIconId === "chat" && !recentApps.some(item=>item.id==="chat")) setChatInitSessionId(null);
     setActiveApp(builtinIconId);
   }
@@ -2811,7 +2804,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail?.appId) {
-        const nextAppId = String(detail.appId);
+        const nextAppId = currentDesktopIconId(String(detail.appId));
         const customAppId = customAppIdFromIconId(nextAppId);
         const rawLaunchContext = detail.launchContext;
         const launchContextRecord = rawLaunchContext && typeof rawLaunchContext === "object" && !Array.isArray(rawLaunchContext)
@@ -2831,9 +2824,6 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
           }
           : null);
         setAppMarketLaunchContext(nextAppId === "appmarket" ? launchContextRecord : null);
-        if (detail.appId === "resources") {
-          setResourcesInitialPage(detail.resourcePage === "memory" ? "memory" : "main");
-        }
         setActiveApp(nextAppId as DesktopIconId);
         if (detail.sessionId) setChatInitSessionId(detail.sessionId);
         else setChatInitSessionId(null);
@@ -4511,14 +4501,8 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets, initialL
       );
     }
 
-    if (activeApp === "resources") {
-      return (
-        <PhoneResourcesApp
-          onClose={() => setActiveApp(null)}
-          onNotice={setNotice}
-          initialPage={resourcesInitialPage}
-        />
-      );
+    if (activeApp === "memory") {
+      return <PhoneMemoryApp onClose={() => setActiveApp(null)} onNotice={setNotice} />;
     }
 
     if (activeApp === "music") {
